@@ -1,0 +1,190 @@
+// POLY-211: journal entries by hand on the running server (DESIGN § Journal entries by hand, styled-screens/journal-entry.html at 9672e39a; ruling
+// Addenda 1 and 2; seceng SC7, SC10). The drawn texts and accessible names are the contract; apostrophes are matched with `.` so a straight or a
+// typographic one both pass. The books are journal-fixtures.ts's (Journal Trust: the review owner's, the review viewer a viewer). Cases run in file order.
+import { expect, type Page } from '@playwright/test';
+import { base, seed, test } from './support.ts';
+import type { SeededJournal } from './journal-fixtures.ts';
+
+const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
+const ids = () => seed<SeededJournal>('journal.json');
+const dialog = (page: Page) => page.getByRole('dialog');
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const tab = (page: Page, name: 'For review' | 'Posted') => page.getByRole('tab', { name: new RegExp(`^${name}`) });
+async function open(page: Page, path: string): Promise<void> {
+  await page.goto(`${base}${path}entity=${ids().entity}`);
+  await page.waitForLoadState('networkidle');
+}
+const transactions = (page: Page) => open(page, '/transactions?');
+const chooseAccount = async (page: Page, line: number, option: RegExp) => {
+  await dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();
+  await page.getByRole('option', { name: option }).click();
+};
+/** Fill New journal entry with a three-line entry: expense debited 30.00, asset debited 20.00, income credited 50.00. */
+async function fillThree(page: Page, description: string): Promise<void> {
+  await dialog(page).getByRole('textbox', { name: 'Description' }).fill(description);
+  await chooseAccount(page, 1, /Office supplies/);
+  await dialog(page).getByRole('textbox', { name: 'Debit, line 1' }).fill('30.00');
+  await chooseAccount(page, 2, /Sailboat/);
+  await dialog(page).getByRole('textbox', { name: 'Debit, line 2' }).fill('20.00');
+  await button(page, 'Add line').click();
+  await chooseAccount(page, 3, /Consulting income/);
+  await dialog(page).getByRole('textbox', { name: 'Credit, line 3' }).fill('50.00');
+}
+
+test.describe.configure({ mode: 'default' });
+
+test.describe('a viewer sees no post control', () => {
+  test.use(state('viewer'));
+  test('no New journal entry on Transactions, no menu item on the chart, and no Correct entry  [red if: a control is offered to a viewer]', async ({ page }) => {
+    await transactions(page);
+    await expect(button(page, 'New journal entry')).toHaveCount(0);
+    await tab(page, 'Posted').click();
+    await expect(button(page, 'Correct entry')).toHaveCount(0);
+    await open(page, '/general-ledger?');
+    await expect(page.getByRole('menuitem', { name: /New journal entry|Set opening balance/ })).toHaveCount(0);
+  });
+});
+
+test.describe('an owner posts, sees, corrects and opens', () => {
+  test.use(state('owner'));
+
+  test('New journal entry: a three-line entry balances live, posts, and shows on Posted with a Journal ID toast and a Manual journal entry source line', async ({ page }) => {
+    await transactions(page);
+    await button(page, 'New journal entry').click();
+    await expect(dialog(page).getByText('New journal entry', { exact: true })).toBeVisible();
+    await expect(button(page, 'Post entry')).toHaveAttribute('aria-disabled', 'true');
+    await fillThree(page, 'Marina fees and dock repair');
+    await expect(dialog(page).getByText(/Balanced · \$50\.00/)).toBeVisible();
+    await expect(button(page, 'Post entry')).not.toHaveAttribute('aria-disabled', 'true');
+    await button(page, 'Post entry').click();
+    await expect(page.getByText(/Posted as JE-\d{6} · Marina fees and dock repair/)).toBeVisible();
+    await tab(page, 'Posted').click();
+    const row = page.getByText('Marina fees and dock repair').first();
+    await expect(row).toBeVisible();
+    await expect(page.getByText('Manual journal entry').first()).toBeVisible();
+    await expect(page.getByText('3 lines').first()).toBeVisible();
+  });
+
+  test('the normal-balance badge reads Dr on an asset and Cr on a liability in the picker (Addendum 2)', async ({ page }) => {
+    await transactions(page);
+    await button(page, 'New journal entry').click();
+    await dialog(page).getByRole('combobox', { name: 'Account, line 1' }).click();
+    await expect(page.getByRole('option', { name: /Sailboat/ })).toContainText('Dr');
+    await expect(page.getByRole('option', { name: /Boat loan/ })).toContainText('Cr');
+    await page.keyboard.press('Escape');
+  });
+
+  test('the Journal ID popover lists the legs and offers Correct entry; correcting rolls into one Corrected row with the original and its reversal in the trail', async ({ page }) => {
+    await transactions(page);
+    await tab(page, 'Posted').click();
+    await page.getByRole('button', { name: /^JE-\d{6}$/ }).first().click();
+    await expect(page.getByText(/Sailboat/).first()).toBeVisible();
+    await button(page, 'Correct entry').click();
+    await expect(dialog(page).getByText(/Manual journal entry · .* · posted by Rhea Owner · Corrects JE-\d{6}/)).toBeVisible();
+    await expect(button(page, 'Post correction')).toHaveAttribute('aria-disabled', 'true');
+    await dialog(page).getByRole('textbox', { name: 'Description' }).fill('Marina fees and dock repair, corrected');
+    await expect(button(page, 'Post correction')).not.toHaveAttribute('aria-disabled', 'true');
+    await button(page, 'Post correction').click();
+    await expect(page.getByText(/Posted as JE-\d{6}/)).toBeVisible();
+    await tab(page, 'Posted').click();
+    await expect(page.getByText('Marina fees and dock repair, corrected').first()).toBeVisible();
+    await expect(page.getByText('Corrected', { exact: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: /^JE-\d{6}$/ }).first().click();
+    await expect(page.getByText(/Reversal of JE-\d{6}/)).toBeVisible();
+  });
+
+  test('Set opening balance from the chart menu: an asset reads "Opening balance … Dr, a debit balance, as an asset has."; Post opening balance posts one row; the menu then offers no second one', async ({ page }) => {
+    await open(page, '/general-ledger?');
+    await page.getByRole('button', { name: /^Actions for .*Sailboat$/ }).click();
+    await page.getByRole('menuitem', { name: 'Set opening balance' }).click();
+    await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('12500.00');
+    await expect(dialog(page).getByText(/Opening balance \$12,500\.00 Dr, a debit balance, as an asset has\./)).toBeVisible();
+    await button(page, 'Post opening balance').click();
+    await expect(page.getByText(/Posted as JE-\d{6} · Opening balance · Sailboat/)).toBeVisible();
+    await page.getByRole('button', { name: /^Actions for .*Sailboat$/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Set opening balance' })).toHaveCount(0);
+  });
+
+  test('a liability reads "Opening balance … Cr, a credit balance, as a liability has."', async ({ page }) => {
+    await open(page, '/general-ledger?');
+    await page.getByRole('button', { name: /^Actions for .*Boat loan$/ }).click();
+    await page.getByRole('menuitem', { name: 'Set opening balance' }).click();
+    await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('9000.00');
+    await expect(dialog(page).getByText(/Opening balance \$9,000\.00 Cr, a credit balance, as a liability has\./)).toBeVisible();
+    await button(page, 'Cancel').click();
+  });
+
+  // SC7: Post is disabled synchronously on the first activation, before any await, for Enter as well as a click.
+  test('a double click on Post entry leaves exactly one new entry (SC7)', async ({ page }) => {
+    await transactions(page);
+    await tab(page, 'Posted').click();
+    const before = await page.getByRole('button', { name: /^JE-\d{6}$/ }).count();
+    await button(page, 'New journal entry').click();
+    await fillThree(page, 'Double click once');
+    await button(page, 'Post entry').dblclick();
+    await expect(page.getByText(/Posted as JE-\d{6} · Double click once/)).toBeVisible();
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    await tab(page, 'Posted').click();
+    await expect(page.getByText('Double click once')).toHaveCount(1);
+    expect(await page.getByRole('button', { name: /^JE-\d{6}$/ }).count()).toBe(before + 1);
+  });
+
+  test('a double Enter on the focused Post entry leaves exactly one new entry (SC7)', async ({ page }) => {
+    await transactions(page);
+    await button(page, 'New journal entry').click();
+    await fillThree(page, 'Double enter once');
+    await button(page, 'Post entry').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/Posted as JE-\d{6} · Double enter once/)).toBeVisible();
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    await tab(page, 'Posted').click();
+    await expect(page.getByText('Double enter once')).toHaveCount(1);
+  });
+
+  // SC7 part 2: the three no-answer texts do not claim nothing was saved; the fields stay and the button comes back.
+  test('no answer on New journal entry: the Addendum 1 text, fields kept, Post entry back', async ({ page }) => {
+    await transactions(page);
+    await page.route('**/api/v1/entities/*/journal-entries', (route) => route.abort());
+    await button(page, 'New journal entry').click();
+    await fillThree(page, 'Lost in transit');
+    await button(page, 'Post entry').click();
+    await expect(page.getByText(/No answer\./)).toBeVisible();
+    await expect(dialog(page).getByText(/The server didn.t answer, so we can.t tell whether it was posted\. Check Posted before you try again\./)).toBeVisible();
+    await expect(dialog(page).getByRole('textbox', { name: 'Description' })).toHaveValue('Lost in transit');
+    await expect(button(page, 'Post entry')).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText(/nothing was saved/)).toHaveCount(0);
+  });
+
+  test('no answer on Set opening balance and on Correct entry carry their own texts', async ({ page }) => {
+    await open(page, '/general-ledger?');
+    await page.route('**/api/v1/entities/*/journal-entries', (route) => route.abort());
+    await page.getByRole('button', { name: /^Actions for .*Boat loan$/ }).click();
+    await page.getByRole('menuitem', { name: 'Set opening balance' }).click();
+    await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('9000.00');
+    await button(page, 'Post opening balance').click();
+    await expect(dialog(page).getByText(/The server didn.t answer, so we can.t tell whether the opening balance was posted\. Check Posted before you try again\./)).toBeVisible();
+    await page.unroute('**/api/v1/entities/*/journal-entries');
+    await page.route('**/api/v1/entities/*/journal-entries/*/correct', (route) => route.abort());
+    await transactions(page);
+    await tab(page, 'Posted').click();
+    await page.getByRole('button', { name: /^JE-\d{6}$/ }).first().click();
+    await button(page, 'Correct entry').click();
+    await dialog(page).getByRole('textbox', { name: 'Description' }).fill('never lands');
+    await button(page, 'Post correction').click();
+    await expect(dialog(page).getByText(/The server didn.t answer, so we can.t tell whether the correction was posted\. Check Posted before you try again\./)).toBeVisible();
+  });
+
+  test('a server refusal shows its exact text: 422 not_postable names the account and the line, and nothing is posted', async ({ page }) => {
+    await transactions(page);
+    await page.route('**/api/v1/entities/*/journal-entries', (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ code: 'not_postable', line: 2 }) }));
+    await button(page, 'New journal entry').click();
+    await fillThree(page, 'Refused once');
+    await button(page, 'Post entry').click();
+    await expect(dialog(page).getByText(/Not posted\./)).toBeVisible();
+    await expect(dialog(page).getByText(/can.t take entries by hand, so nothing was saved\. Choose another account for line 2\./)).toBeVisible();
+    await expect(dialog(page).getByText(/Can.t take entries by hand\. Choose another account\./)).toBeVisible();
+  });
+});
