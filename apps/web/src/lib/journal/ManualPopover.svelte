@@ -29,7 +29,7 @@
   {#each list as leg, i (i)}
     <div class="trail-row" class:struck>
       <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
-      <AcctPath path={leg.path} />{#if leg.inactive}<span class="text-muted-foreground text-xs" title={INACTIVE_COPY.badgeTip}>(inactive)</span>{/if}
+      <AcctPath path={leg.path} />{#if leg.inactive}<span class="leg-inactive text-muted-foreground text-xs" title={INACTIVE_COPY.badgeTip}>(inactive)</span>{/if}
       <span>{money(cents(leg.amount))}</span>
     </div>
   {/each}
