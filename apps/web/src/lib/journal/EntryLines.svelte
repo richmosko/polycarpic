@@ -3,7 +3,6 @@
   import { tick } from 'svelte';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
   import Icon from '../shell/Icon.svelte';
-  import InactiveBadge from './InactiveBadge.svelte';
   import NormalBadge from './NormalBadge.svelte';
   import { badAmount, editLine, lineCents, sideOf, type EditLine } from '../transactions/edit';
   import { money } from '../transactions/money';
@@ -126,7 +125,7 @@
             {#snippet empty(query)}{@render nothingFor(query)}{/snippet}
             {#snippet badge(it)}
               {@const a = byId.get(it.id)}
-              {#if a}{#if a.takes === 'inactive'}<InactiveBadge />{/if}<NormalBadge side={a.normalSide} />{/if}
+              {#if a}<NormalBadge side={a.normalSide} class="text-muted-foreground font-mono text-xs" title="Normal balance: {a.normalSide}" />{/if}
             {/snippet}
           </CategoryPicker>
         </span>
@@ -172,8 +171,10 @@
           {/if}
         </span>
       </div>
-      {#if acct && amount !== null}
-        <div class="ml-note ml-effect" class:is-folded={fold} role="row"><span role="cell">{effectSentence(acct.class, side, acct.name, amount)}</span></div>
+      {#if acct}
+        <div class="ml-note ml-effect" class:is-folded={fold} role="row"
+          ><span role="cell">Normal balance <NormalBadge side={acct.normalSide} />{#if amount !== null} · {effectSentence(acct.class, side, acct.name, amount)}{/if}</span></div
+        >
       {/if}
       {#if badAmount(line)}
         <div class="ml-note" role="row"><span role="cell">Enter an amount above $0.00, in dollars and cents.</span></div>
@@ -218,7 +219,7 @@
   {#if !hit}
     Nothing matches “{query}”. Search by an account’s name.
   {:else if hit.takes === 'inactive'}
-    Nothing to choose for “{query}”. <span class="font-mono">{hit.number}</span> {hit.name} <InactiveBadge /> is inactive, so it takes no new entries. Make it active on the <a class="underline" href="/general-ledger">Chart of accounts</a> to use it.
+    Nothing to choose for “{query}”. <span class="font-mono">{hit.number}</span> {hit.name} is inactive, so it takes no new entries. Make it active on the <a class="underline" href="/general-ledger">Chart of accounts</a> to use it.
   {:else if hit.takes === 'custodial'}
     Nothing to choose for “{query}”. {hit.name} takes its entries from its imports, on <a class="underline" href="/transactions">For review</a>.
   {:else if hit.takes === 'securities'}

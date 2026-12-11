@@ -144,7 +144,7 @@
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'} <NormalBadge side={account.normalSide} />{/if}
+            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'}{/if}
           </Dialog.Description>
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
@@ -161,7 +161,6 @@
               <span class="field-label" id="ob-acct-l">Account</span>
               <div class="input input-readonly" role="textbox" aria-readonly="true" aria-labelledby="ob-acct-l">
                 <span class="icon icon-sm"><Icon name="lock" class="" /></span><span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'}
-                <NormalBadge side={account.normalSide} class="ml-1" />
               </div>
             </div>
           {/if}
@@ -182,7 +181,7 @@
               <div class="row-meta" id="ob-amt-help">{asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
             {/if}
             <div class="ob-side" aria-live="polite">
-              Opening balance <strong class="mono">{shown}</strong> <NormalBadge side={account.normalSide} class="align-middle" />, a {account.normalSide === 'debit' ? 'debit' : 'credit'} balance, as {asset ? 'an asset' : 'a liability'} has.
+              Normal balance <NormalBadge side={account.normalSide} />{#if cents !== null} · {asset ? `What you own in ${account.name}` : `What you owe on ${account.name}`} starts at <strong class="mono">{shown}</strong>.{/if}
             </div>
           </div>
           <div class="field">

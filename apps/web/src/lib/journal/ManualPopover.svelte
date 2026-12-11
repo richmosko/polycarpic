@@ -2,7 +2,7 @@
   // The Journal ID of a hand entry on Posted, and its popover: the legs, the correction trail, and Correct entry for a manager (DESIGN § Journal entries by hand).
   import { Popover } from 'bits-ui';
   import AcctPath from '../transactions/AcctPath.svelte';
-  import InactiveBadge from './InactiveBadge.svelte';
+  import { INACTIVE_COPY } from '../accounts/copy-manage';
   import { dateTime, shortDate } from '../transactions/format';
   import { cents, money } from '../transactions/money';
   import { journalId } from '../transactions/requests';
@@ -29,7 +29,7 @@
   {#each list as leg, i (i)}
     <div class="trail-row" class:struck>
       <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
-      <AcctPath path={leg.path} />{#if leg.inactive}<InactiveBadge />{/if}
+      <AcctPath path={leg.path} />{#if leg.inactive}<span class="text-muted-foreground text-xs" title={INACTIVE_COPY.badgeTip}>(inactive)</span>{/if}
       <span>{money(cents(leg.amount))}</span>
     </div>
   {/each}
