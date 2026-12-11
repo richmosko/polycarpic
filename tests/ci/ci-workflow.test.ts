@@ -2,8 +2,9 @@
 // Real `needs`/`skipped` semantics and Docker on the runner are proven by the branch dispatch runs (ruling §6), not here.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ROOT, needsOf, runBodies, steps, wf, wfText, type Job } from './helpers.ts';
+import { ROOT, ci, needsOf, runBodies, steps, wf, wfText, type Job } from './helpers.ts';
 
 const w = wf('ci.yml');
 const NEW = ['changes', 'guard', 'lint', 'unit', 'e2e', 'db', 'image', 'backup', 'provision', 'deploy-real'];
@@ -59,8 +60,8 @@ describe('ci.yml: hardening every job (S96-3..7)', () => {
       for (const [k, v] of Object.entries(j.permissions!)) expect(['contents', 'actions'], `${id}.${k}`).toContain(k), expect(v).toBe('read');
     }
   });
-  it('timeouts: lint 10, unit 15, e2e 15, db 25, image 20, others 5', () => {
-    const t = { lint: 10, unit: 15, e2e: 15, db: 25, image: 20, changes: 5, guard: 5, app: 5 } as Record<string, number>;
+  it('timeouts: lint 10, unit 15, e2e 15, db 15 (each shard), image 20, others 5', () => {
+    const t = { lint: 10, unit: 15, e2e: 15, db: 15, image: 20, changes: 5, guard: 5, app: 5 } as Record<string, number>;
     for (const [id, m] of Object.entries(t)) expect(w.jobs[id]!['timeout-minutes'], id).toBe(m);
   });
   it('no write scope, id-token, or attest anywhere in ci.yml (S96-8)  [red if: image job gains id-token/packages]', () => {
@@ -154,6 +155,15 @@ describe('ci.yml: the work jobs (criteria 2, 5, 6, 10)', () => {
     expect(runOf(j)).toMatch(/-c tests\/db\/vitest\.config\.ts/);
     const others = ['lint', 'unit', 'image', 'cairn'].map((id) => runOf(w.jobs[id]!)).join('\n');
     expect(others).not.toMatch(/tests\/db\/vitest/);
+  });
+  it('db is a matrix of shards 1..SHARD_COUNT (POLY-214): not fail-fast, each shard reads its number into the battery and uploads its own timing artifact  [red if: a shard is dropped, the battery lacks DB_SHARD, or two shards share an artifact name]', async () => {
+    const j = w.jobs.db as { strategy?: { 'fail-fast'?: boolean; matrix?: { shard?: number[] } }; steps: { name?: string; run?: string; env?: Record<string, string>; with?: { name?: string } }[] };
+    const { SHARD_COUNT } = await import(pathToFileURL(ci('db-shards.mjs')).href);
+    expect(j.strategy?.matrix?.shard, 'the matrix list is 1..SHARD_COUNT (infra/ci/db-shards.mjs)').toEqual(Array.from({ length: SHARD_COUNT }, (_, i) => i + 1));
+    expect(j.strategy?.['fail-fast']).toBe(false);
+    const bat = j.steps.find((x) => /tests\/db\/vitest\.config\.ts/.test(x.run ?? ''))!;
+    expect(bat.env?.DB_SHARD).toBe('${{ matrix.shard }}');
+    expect(j.steps.find((x) => /upload-artifact/.test((x as { uses?: string }).uses ?? ''))!.with?.name).toBe('ci-test-runs-db-${{ matrix.shard }}');
   });
   it('image job: A4 built-image check sits between build and scan  [red if: removed or moved after scan]', () => {
     const ss = steps(w.jobs.image!).map((x) => `${x.uses ?? ''} ${x.run ?? ''}`);
@@ -462,7 +472,8 @@ describe('ci.yml: the auth row (POLY-101)', () => {
   });
   it('db: the check directly follows the battery, unconditional; DB_AUTH comes from the filter through env:  [red if: it moves, gains if:, or reads another value]', () => {
     const s = rowStep('db', 'db');
-    unconditional(s);
+    expect(s.if, 'runs in shard 1 only: auth-row.mjs reads both auth files, which db-shards.mjs pins to shard 1').toBe('matrix.shard == 1');
+    unconditional({ ...s, if: undefined });
     expect(stepsOf('db').indexOf(s)).toBe(stepsOf('db').indexOf(battery()) + 1);
     expect(s.env?.DB_AUTH).toBe('${{ needs.changes.outputs.db_auth }}');
     expect(s.run).not.toMatch(/DB_AUTH/);
