@@ -233,11 +233,10 @@ describe('SC4.10, Q1 pin, SC5, catalog', () => {
       await rawLine(q, w, id, 2, h.obe, NEG);
     });
   });
-  it('SC5: poly_journal gains SELECT on ledger_account.currency and no column outside the ruled set; poly_app gains none', () => {
+  it('SC5: poly_journal holds exactly the ruled ledger_account column set (currency is 0053's); poly_app gains none', () => {
     const cols = rowsOf(db, `SELECT column_name FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND privilege_type = 'SELECT' ORDER BY 1`).map((r) => r[0]);
-    expect(cols).toContain('currency');
-    const ALLOWED = ['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'number', 'parent_id', 'system_key', 'tax_tag'];
-    expect(cols.filter((c) => !ALLOWED.includes(c!)), 'nothing wider than the ruled columns').toEqual([]);
+    // the grants of 0036, 0040, 0050 and 0052, plus 0053's currency, exactly (security-conditions §2; 0036:93 grants entity_id and number)
+    expect(cols).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'number', 'parent_id', 'system_key', 'tax_tag']);
     expect(rowsOf(db, `SELECT privilege_type FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND column_name = 'currency' AND privilege_type <> 'SELECT'`), 'currency is read-only for the definer').toEqual([]);
     expect(rowsOf(db, `SELECT 1 FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_app' AND column_name = 'currency' AND privilege_type <> 'SELECT'`)).toEqual([]);
   });
