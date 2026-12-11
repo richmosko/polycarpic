@@ -53,7 +53,7 @@ describe('POST …/journal-entries kind entry: the thin slice', () => {
   });
   // Mutants: the marker missing; the sign convention reversed; the actor not the caller's; the number not returned as text.
   it('a manager posts a balanced two-line entry: 201 {entryId, journalNumber}, marker manual, debit positive, credit negative, actor the caller', async () => {
-    const a = await post(body());
+    const a = await post(body(), w.manager);
     expect(a.status, a.text).toBe(201);
     expect(a.body).toEqual(POSTED_201);
     expect(typeof a.body.journalNumber).toBe('string');
@@ -340,7 +340,7 @@ describe('rate limit and the log (SC9)', () => {
     const u = signedIn(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, db);
     let last = 0;
-    for (let i = 0; i < 61; i++) last = (await postEntryRoute(w, u, body([line(w.expenses, 'debit', '1.00')]))).status;
+    for (let i = 0; i < 61; i++) last = (await postEntryRoute(w, u, body(pair(w.expenses, w.income, '1.00')))).status;
     expect(last).toBe(429);
     expect(refusal(await correctRoute(w, u, '00000000-0000-4000-8000-00000000dead', body()))).toEqual(refused(429, 'too_many'));
   });

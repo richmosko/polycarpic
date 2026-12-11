@@ -231,7 +231,7 @@ export async function refusedAt(u: User, fn: (q: Q) => Promise<unknown>): Promis
 }
 export const bodyOf = (db: string, fn: string): string => one(db, `SELECT prosrc FROM pg_proc WHERE oid = '${fn}'::regprocedure`);
 export const journalNumbers = (db: string, e: string): string[] =>
-  rowsOf(db, `SELECT journal_number::text FROM public.journal_entry WHERE entity_id = '${e}' ORDER BY journal_number`).map((r) => r[0]!);
+  rowsOf(db, `SELECT e.journal_number::text FROM public.journal_entry e WHERE e.entity_id = '${e}' ORDER BY e.journal_number`).map((r) => r[0]!);
 
 /**
  * seceng §7 rule 1: ONE superuser transaction holding the marker, the DISABLE, the planted rows and the poly_app call. Never commits: `end()` rolls back

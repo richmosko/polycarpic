@@ -169,6 +169,7 @@ describe('lines carry normalSide and inactive (Addendum 2)', () => {
     const acc = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
       SELECT entity_id, '1530', 'Loft', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${x.e}' AND system_key = 'assets' RETURNING id`);
     await posted(x, pair(acc, x.income));
+    await posted(x, pair(x.income, acc)); // back to a zero balance, so 0052's L3 lets it go inactive
     must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${acc}'`, db);
     for (const who of ['manager', 'viewer'] as const) {
       const rows = manualOf(await load(x, who));

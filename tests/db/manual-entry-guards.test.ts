@@ -216,7 +216,7 @@ describe('S1 and R1 with both guards live', () => {
       await reverse(q, orig);
     });
     expect([g.code, g.message]).toEqual(['23514', T.R1(id)]);
-    expect(g.stage, 'where the refusal came from').toBe('commit');
+    expect(g.stage, 'the early SET CONSTRAINTS is a statement inside fn: it refuses there, failing closed').toBe('insert');
   });
 });
 
@@ -237,8 +237,8 @@ describe('SC4.10, Q1 pin, SC5, catalog', () => {
     const cols = rowsOf(db, `SELECT column_name FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND privilege_type = 'SELECT' ORDER BY 1`).map((r) => r[0]);
     // the grants of 0036, 0040, 0050 and 0052, plus 0053's currency, exactly (security-conditions §2; 0036:93 grants entity_id and number)
     expect(cols).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'number', 'parent_id', 'system_key', 'tax_tag']);
-    expect(rowsOf(db, `SELECT privilege_type FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND column_name = 'currency' AND privilege_type <> 'SELECT'`), 'currency is read-only for the definer').toEqual([]);
-    expect(rowsOf(db, `SELECT 1 FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_app' AND column_name = 'currency' AND privilege_type <> 'SELECT'`)).toEqual([]);
+    // 0036:49 already grants poly_journal INSERT on currency; what 0053 must not add is any way to change it: nobody gets UPDATE on the column
+    expect(rowsOf(db, `SELECT grantee FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND column_name = 'currency' AND privilege_type = 'UPDATE' AND grantee IN ('poly_journal', 'poly_app', 'poly_auth', 'poly_worker')`), 'no UPDATE on currency').toEqual([]);
   });
   it('catalog: both functions are definers owned by poly_journal with no EXECUTE for a login role; both triggers are ENABLE ALWAYS, deferrable (entry) and BEFORE INSERT (line); the prosrc carries every text', () => {
     for (const fn of MANUAL_FUNCTIONS) {
