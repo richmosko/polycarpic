@@ -1,5 +1,7 @@
 <script lang="ts">
   // Set opening balance, and Correct opening balance (the same dialog, the account fixed): one entry against Opening Balance Equity.
+  import '../transactions/transactions.css';
+  import './journal.css';
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
   import Icon from '../shell/Icon.svelte';

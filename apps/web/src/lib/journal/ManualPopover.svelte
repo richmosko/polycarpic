@@ -1,5 +1,7 @@
 <script lang="ts">
   // The Journal ID of a hand entry on Posted, and its popover: the legs, the correction trail, and Correct entry for a manager (DESIGN § Journal entries by hand).
+  import '../transactions/transactions.css';
+  import './journal.css';
   import { Popover } from 'bits-ui';
   import AcctPath from '../transactions/AcctPath.svelte';
   import { INACTIVE_COPY } from '../accounts/copy-manage';
@@ -47,12 +49,12 @@
       <div class="correction-trail">
         <div class="trail-label">Legs · {row.source === 'opening' ? 'Opening balance' : 'Manual journal entry'}</div>
         {@render legs(row.lines)}
-        {#each row.trail as t, i (t.journalNumber)}
+        {#each [...row.trail].sort((x, y) => (x.role === 'original' ? 0 : 1) - (y.role === 'original' ? 0 : 1)) as t (t.journalNumber)}
           {#if t.role === 'original'}
             <div class="trail-label">Original entry {journalId(t.journalNumber)} ({shortDate(t.postingDate)}) — reversed</div>
             {@render legs(t.lines, true)}
           {:else}
-            <div class="trail-label">Reversal of {journalId(row.trail[i - 1]?.journalNumber ?? t.journalNumber)}: {journalId(t.journalNumber)} ({shortDate(t.postingDate)})</div>
+            <div class="trail-label">Reversal of {journalId(row.trail.find((o) => o.role === 'original')?.journalNumber ?? t.journalNumber)}: {journalId(t.journalNumber)} ({shortDate(t.postingDate)})</div>
             {@render legs(t.lines)}
           {/if}
         {/each}

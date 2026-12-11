@@ -44,12 +44,12 @@
   const items = $derived<PickerItem[]>(accounts.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined })));
 
   let box = $state<HTMLElement | null>(null);
-  let editing = $state<number | null>(null);
+  let editing = $state<number[]>([]);
 
   const same = (a: EditLine, b: EditLine | undefined) => !!b && a.account === b.account && sideOf(a) === sideOf(b) && lineCents(a) === lineCents(b);
   const changed = (l: EditLine, i: number) => changedFrom !== undefined && !same(l, original[i]);
   const bad = (l: EditLine, n: number) => badAmount(l) || refused?.line === n || gone(l) !== null;
-  const folded = (l: EditLine, i: number) => lineDone(l) && !bad(l, i + 1) && textProblem(l.memo, false) === null && editing !== l.key;
+  const folded = (l: EditLine, i: number) => lineDone(l) && !bad(l, i + 1) && textProblem(l.memo, false) === null && !editing.includes(l.key);
 
   async function focusAccount(n: number) {
     await tick();
@@ -65,13 +65,18 @@
     lines = lines.filter((_, at) => at !== i);
     void focusAccount(Math.max(i, 1));
   }
-  function open(l: EditLine, n: number) {
-    editing = l.key;
-    void focusAccount(n);
+  function open(l: EditLine, n: number, focus = true) {
+    if (!editing.includes(l.key)) editing = [...editing, l.key];
+    if (focus) void focusAccount(n);
   }
   function leave(e: FocusEvent, l: EditLine) {
     const next = e.relatedTarget;
-    if (editing === l.key && !(next instanceof Node && (e.currentTarget as HTMLElement).contains(next))) editing = null;
+    const row = e.currentTarget as HTMLElement;
+    if (next instanceof Node && row.contains(next)) return;
+    // The fold waits out the tap that moved the focus: folding at once shifts the page between the press and the release, and the tap lands elsewhere.
+    setTimeout(() => {
+      if (!row.contains(document.activeElement)) editing = editing.filter((k) => k !== l.key);
+    }, 300);
   }
 </script>
 
@@ -106,7 +111,7 @@
       {@const side = sideOf(line)}
       {@const fold = folded(line, i)}
       {@const memoBad = textProblem(line.memo, false)}
-      <div class="ml-row ml-own" class:is-folded={fold} role="row" data-line={n} onfocusout={(e) => leave(e, line)}>
+      <div class="ml-row ml-own" class:is-folded={fold} role="row" data-line={n} onfocusin={() => open(line, n, false)} onfocusout={(e) => leave(e, line)}>
         <span role="cell" class="ml-label">Line {n}{#if changed(line, i)}<span class="ml-changed" title="Changed from {changedFrom}"><span class="sr-only">changed</span></span>{/if}</span>
         <span role="cell" class="ml-acct" data-label="Account">
           <CategoryPicker

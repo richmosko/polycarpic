@@ -1,5 +1,7 @@
 <script lang="ts">
   // New entry, and Correct entry (the same dialog): a balanced hand entry of 2 to 50 lines. Posting disables itself before any await (SC7).
+  import '../transactions/transactions.css';
+  import './journal.css';
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
   import Icon from '../shell/Icon.svelte';
