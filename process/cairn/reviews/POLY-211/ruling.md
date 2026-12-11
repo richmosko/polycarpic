@@ -518,3 +518,14 @@ The rest of §5 stands; there are 46 states at `73ed66c2`, and no state is remov
   - backend-211 edits the schema.
 - **SC9** holds with these key sets, and its log test asserts them exactly. The audit position of seceng's §4 holds unchanged: the entry is its own audit record, no `audit_event` row is written, and no audit list changes.
 - **SECURITY:** only the §9 "Logged" list (l.1715) and C-33's declared-fields sentence gain the two keys and the two event names. That is seceng's text after green.
+
+**SC6 seam: the 42501 mapping lives in the ledger writer, not the route.**
+- **Where:** `packages/ledger/src/manual.ts`, `policyRefusal(tx, entityId, err): Promise<never>`, called by `postManualEntry`, `postOpeningBalance` and `correctManualEntry`.
+- **How:**
+  - Steps 3–6 run inside a savepoint (a nested `tx.transaction`) on the caller's `tx`.
+  - On an error whose SQLSTATE is `42501` (keyed on the code, never the text), the writer rolls back to the savepoint and runs step 2's role read again on the same `tx`. Under READ COMMITTED that read sees a lock committed meanwhile.
+  - No visible entity → `LedgerRefused`. A member below manager → `LedgerForbidden`. Still a manager → the original error is rethrown, which answers 500.
+- **The route** maps `LedgerRefused` and `LedgerForbidden` as it maps every other ledger error; it holds no SQLSTATE logic.
+- **Tests:**
+  - The unit test calls `policyRefusal` with a stub `tx` and a 42501 error whose text varies.
+  - qa's two tx-wrapper tests at `97aefeda` stand as written.
