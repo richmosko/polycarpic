@@ -15,15 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** CI: split the db job
-- **Issue:** POLY-214 (cairn)
-- **Milestone:** POLY-M2
-- **Branch:** `feature/poly-214-ci-split-db-job`
-- **Started:** 2026-12-11
-- **Goal:** the database battery runs as two CI jobs side by side, each under 10 minutes, and the job cap comes back down from 25.
-- **Status:** In Review — PR [#221](https://github.com/richmosko/polycarpic/pull/221)
+_None. POLY-214 (CI: split the db job) merged 2026-12-11 via PR [#221](https://github.com/richmosko/polycarpic/pull/221) — INFRA 1.3.63; the `db` job is three shards with a 15-minute cap each; the rest of the CI follow-ups stay on POLY-187._
 
-- **Before it:** POLY-213 (Caddy image: compress CVE) merged 2026-12-11 via PR [#220](https://github.com/richmosko/polycarpic/pull/220) — no doc changes; the edge runs it as `edge-5` since 2026-12-11.
+- **Before that:** POLY-213 (Caddy image: compress CVE) merged 2026-12-11 via PR [#220](https://github.com/richmosko/polycarpic/pull/220) — no doc changes; the edge runs it as `edge-5` since 2026-12-11.
 
 - **Before that:** POLY-210 (Manual accounts anywhere) merged 2026-12-10 via PR [#218](https://github.com/richmosko/polycarpic/pull/218) — PRD 1.7.0, ARCH 1.55.0, SECURITY 1.48.0, DESIGN 0.44.0, migrations 0051 and 0052; follow-ups on POLY-189, POLY-206 and POLY-187 (which now holds the db job split; the job's cap is 25 minutes until then).
 

@@ -1,7 +1,7 @@
 ---
 id: POLY-214
 title: CI: split the db job
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -38,3 +38,7 @@ Feature started. Branch: `feature/poly-214-ci-split-db-job`. Tier: Light; roster
 
 Runs and review (2026-12-11). Full dispatched run 48868927949 green on a6c0a72d, every job: db (1) 4:47 (47 files), db (2) 7:18 (63), db (3) 4:20 (54); the run took 15:34 end to end against about 19 for the single job. The two-shard run 48865818429 on d2fc8501 gave 9:53 and 9:40, 7 seconds under the target, so the lead asked for three. Its image, backup and provision jobs failed on Docker Hub token errors (dockerstatus: partial degradation) and passed on the next run. The slowest CI job is now backup at 14:53 of 20.
 seceng read a6c0a72d by message (no file): pass on the auth-row guarantee (POLY-101 B2) and on a red or cancelled shard turning the PR red; one low finding, that a test file in a tests/db subfolder would run in no shard, closed in 019ff90e by a preflight test; one stale comment, fixed. `pnpm pre-pr` on d2fc8501 failed only the Compose-version and actionlint steps, both for this Mac's tool versions (POLY-187).
+
+### @team-lead — 2026-12-11
+
+Merging via PR #221 on the Principal's authorization for this loop (2026-12-11), once the PR's own run is green on the head with all three shards. Closing.
