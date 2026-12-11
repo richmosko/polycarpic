@@ -50,7 +50,7 @@ CREATE FUNCTION app.check_manual_line() RETURNS trigger
     -- L2: the account's own currency, base equal to native, no rate.
     SELECT a.currency INTO v_cur FROM public.ledger_account a WHERE a.entity_id = NEW.entity_id AND a.id = NEW.account_id;
     IF FOUND AND (v_cur <> NEW.currency OR NEW.base_amount <> NEW.native_amount OR NEW.fx_rate IS NOT NULL) THEN
-      RAISE EXCEPTION 'journal entry % has a line outside its account''s currency', NEW.entry_id USING ERRCODE = '23514';
+      RAISE EXCEPTION $m$journal entry % has a line outside its account's currency$m$, NEW.entry_id USING ERRCODE = '23514';
     END IF;
 
     IF v_src = 'manual' THEN
@@ -117,7 +117,7 @@ CREATE FUNCTION app.check_manual_entry() RETURNS trigger
     -- C1
     IF EXISTS (SELECT 1 FROM public.journal_line l JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
                 WHERE l.entry_id = NEW.id AND (l.currency <> a.currency OR l.base_amount <> l.native_amount OR l.fx_rate IS NOT NULL)) THEN
-      RAISE EXCEPTION 'journal entry % has a line outside its account''s currency', NEW.id USING ERRCODE = '23514';
+      RAISE EXCEPTION $m$journal entry % has a line outside its account's currency$m$, NEW.id USING ERRCODE = '23514';
     END IF;
 
     IF NEW.source_ref = 'manual' THEN
