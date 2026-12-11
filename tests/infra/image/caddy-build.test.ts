@@ -1,5 +1,5 @@
 // POLY-138 R7 (ruling d5ead294): the property behind the xcaddy rebuild, not the mechanism, so these survive its removal.
-//  - the built Caddy's EFFECTIVE golang.org/x/net (the `=>` replacement when there is one) is >= 0.62.0;
+//  - the built Caddy's EFFECTIVE golang.org/x/net (the `=>` replacement when there is one) is >= 0.62.0, and klauspost/compress >= 1.20.2;
 //  - the pinned builder verifies Go module checksums (sum.golang.org, nothing private, insecure or excluded).
 // The parsers are pure and have their own red/green cases, so each assertion is shown able to fail without a rebuild.
 // Runs in the `image` job (needs a Docker daemon; the builder image is the one the Caddy Dockerfile already pulls).
@@ -11,13 +11,15 @@ import { describe, expect, it } from 'vitest';
 import { ROOT, sh } from './stack.ts';
 
 /** `go version -m` output -> the effective x/net version (a `=>` replacement wins), or null. */
-const effectiveXNet = (out: string): string | null => {
+const effectiveMod = (out: string, mod: string): string | null => {
   const ls = out.split('\n');
-  const i = ls.findIndex((l) => /^\s*dep\s+golang\.org\/x\/net\s/.test(l));
+  const q = mod.replace(/[.\/]/g, '\\$&');
+  const i = ls.findIndex((l) => new RegExp(`^\\s*dep\\s+${q}\\s`).test(l));
   if (i < 0) return null;
-  const rep = /^\s*=>\s+golang\.org\/x\/net\s+(v\S+)/.exec(ls[i + 1] ?? '');
-  return rep ? rep[1]! : (/golang\.org\/x\/net\s+(v\S+)/.exec(ls[i]!)?.[1] ?? null);
+  const rep = new RegExp(`^\\s*=>\\s+${q}\\s+(v\\S+)`).exec(ls[i + 1] ?? '');
+  return rep ? rep[1]! : (new RegExp(`${q}\\s+(v\\S+)`).exec(ls[i]!)?.[1] ?? null);
 };
+const effectiveXNet = (out: string) => effectiveMod(out, 'golang.org/x/net');
 const atLeast = (v: string, min: string) => {
   const a = v.replace(/^v/, '').split('.').map(Number), b = min.replace(/^v/, '').split('.').map(Number);
   for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
@@ -35,6 +37,14 @@ describe('the parsers (pure): each assertion can be red', () => {
   const dep = '\tdep\tgolang.org/x/net\tv0.60.0\th1:abc';
   it('a replacement line wins over the dep line', () => expect(effectiveXNet(`${dep}\n\t=>\tgolang.org/x/net\tv0.62.0\th1:def`)).toBe('v0.62.0'));
   it('no replacement: the dep line is the version', () => expect(effectiveXNet(dep)).toBe('v0.60.0'));
+  it('klauspost/compress: a replacement wins; 1.20.1 is below the fix, 1.20.2 is not; absent is null', () => {
+    const dep = '\tdep\tgithub.com/klauspost/compress\tv1.20.1\th1:abc';
+    expect(effectiveMod(dep, 'github.com/klauspost/compress')).toBe('v1.20.1');
+    expect(effectiveMod(`${dep}\n\t=>\tgithub.com/klauspost/compress\tv1.20.2\th1:def`, 'github.com/klauspost/compress')).toBe('v1.20.2');
+    expect(effectiveMod('\tdep\tgolang.org/x/text\tv0.1.0', 'github.com/klauspost/compress')).toBeNull();
+    expect(atLeast('v1.20.1', 'v1.20.2')).toBe(false);
+    expect(atLeast('v1.20.2', 'v1.20.2')).toBe(true);
+  });
   it('no x/net at all is null (the test then fails, it does not pass)', () => expect(effectiveXNet('\tdep\tgolang.org/x/text\tv0.1.0')).toBeNull());
   it('0.60.0 is below the fix; 0.62.0 and 0.63.1 are not', () => {
     expect(atLeast('v0.60.0', 'v0.62.0')).toBe(false);
@@ -67,6 +77,9 @@ describe('the built Caddy and its builder', () => {
       const eff = effectiveXNet(v.out);
       expect(eff, 'the binary lists golang.org/x/net').not.toBeNull();
       expect(atLeast(eff!, 'v0.62.0'), `effective x/net ${eff}`).toBe(true); // red: no replacement (the stock binary bundles 0.60.0)
+      const kc = effectiveMod(v.out, 'github.com/klauspost/compress');
+      expect(kc, 'the binary lists klauspost/compress').not.toBeNull();
+      expect(atLeast(kc!, 'v1.20.2'), `effective klauspost/compress ${kc}`).toBe(true); // red: no replacement (the stock binary bundles 1.20.1)
     } finally { sh('docker', ['rm', '-f', name]); rmSync(dir, { recursive: true, force: true }); }
   });
   it('the pinned builder verifies checksums: GOSUMDB=sum.golang.org, GONOSUMDB/GOPRIVATE/GOINSECURE empty', () => {

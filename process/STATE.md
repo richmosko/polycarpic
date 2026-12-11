@@ -15,7 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-210 (Manual accounts anywhere) merged 2026-12-10 via PR [#218](https://github.com/richmosko/polycarpic/pull/218) — PRD 1.7.0, ARCH 1.55.0, SECURITY 1.48.0, DESIGN 0.44.0, migrations 0051 and 0052; follow-ups on POLY-189, POLY-206 and POLY-187 (which now holds the db job split; the job's cap is 25 minutes until then)._
+_None. POLY-213 (Caddy image: compress CVE) merged 2026-12-11 via PR [#220](https://github.com/richmosko/polycarpic/pull/220) — no doc changes; the running edge takes the fix with an edge tag cut by the Principal, due by 2026-12-18._
+
+- **Before that:** POLY-210 (Manual accounts anywhere) merged 2026-12-10 via PR [#218](https://github.com/richmosko/polycarpic/pull/218) — PRD 1.7.0, ARCH 1.55.0, SECURITY 1.48.0, DESIGN 0.44.0, migrations 0051 and 0052; follow-ups on POLY-189, POLY-206 and POLY-187 (which now holds the db job split; the job's cap is 25 minutes until then).
 
 - **Before that:** POLY-65 (Transaction categorization + tax-treatment tagging) merged 2026-12-10 via PR [#216](https://github.com/richmosko/polycarpic/pull/216) — ARCH 1.54.0, SECURITY 1.47.0, migrations 0049 and 0050; follow-ups recorded via PR [#217](https://github.com/richmosko/polycarpic/pull/217); read back on staging 2026-12-10 (66725324, 51 migrations; detail on POLY-210).
 

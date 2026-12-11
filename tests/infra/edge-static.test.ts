@@ -45,6 +45,10 @@ describe('R7: nothing in the Caddy build disables Go checksum verification', () 
   it('the build still stages xcaddy with the x/net replacement (the mechanism the property test lets us remove later)', () => {
     expect(read('infra/caddy/Dockerfile')).toMatch(/xcaddy build v2\.11\.9 --replace golang\.org\/x\/net=golang\.org\/x\/net@v0\.62\.0/);
   });
+  it('the build also replaces klauspost/compress with v1.20.2 (CVE-2026-116591)', () => {
+    const code = lines('infra/caddy/Dockerfile').filter((l) => !l.trim().startsWith('#')).join('\n');
+    expect(code).toMatch(/xcaddy build v2\.11\.9 .*--replace github\.com\/klauspost\/compress=github\.com\/klauspost\/compress@v1\.20\.2 /); // red: the replace taken out
+  });
 });
 
 describe('Addendum 2: the Caddy FROM lines take the re-pushed 2.11.9 digests', () => {
