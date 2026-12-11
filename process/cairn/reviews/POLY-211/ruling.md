@@ -496,3 +496,7 @@ The rest of §5 stands; there are 46 states at `73ed66c2`, and no state is remov
 - `TrailLine` (both the ledger and posting shapes) gains `normalSide` and `inactive`.
 - `ChartRow.normalSide`.
 - The two tests of point 2 and an `inactive` row: a leg on an account made inactive after posting reads `inactive: true`, and a viewer's row carries it too.
+
+**Backend's two points (backend-211, ruled):**
+1. **Yes, as built.** A7 changes the existing `correctEntry`'s reversal text; §2.1 says the hand route shares it. No test pins the old text (grep "Reversal of" at `d8747ede`: only `index.ts:188` and qa's `REVERSAL_TEXT`), and no imported correction exists (`correctEntry` has no caller outside tests).
+2. **Yes, as built.** A memo is null or 1 to 500 characters (A9); `""` is refused (400 `invalid`), and the route does not coerce it. The page sends `memo: null` for an empty or whitespace-only memo field, and never `""`.
