@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ['posted-tab', 'for-review', 'menu', 'menu-opening-taken', 'viewer', 'new', 'new-from-account', 'picker', 'picker-inactive', 'picker-kept', 'in-progress', 'unbalanced', 'invalid-amount', 'no-description', 'balanced', 'fifty', 'discard', 'posting', 'posted', 'refused-inactive', 'refused-not-postable', 'refused-role', 'refused-unavailable', 'refused-network', 'refused-date', 'popover', 'viewer-popover', 'correct-unchanged', 'correct', 'correct-posting', 'corrected', 'correct-refused', 'opening', 'opening-loan', 'opening-invalid', 'opening-posting', 'opening-posted', 'opening-refused', 'added-offer'];
+  var states = ['posted-tab', 'for-review', 'menu', 'menu-opening-taken', 'viewer', 'new', 'new-from-account', 'picker', 'picker-inactive', 'picker-kept', 'in-progress', 'unbalanced', 'invalid-amount', 'no-description', 'balanced', 'fifty', 'discard', 'posting', 'posted', 'refused-inactive', 'refused-not-postable', 'refused-role', 'refused-unavailable', 'refused-network', 'refused-date', 'popover', 'viewer-popover', 'correct-unchanged', 'correct', 'correct-posting', 'corrected', 'correct-refused', 'opening', 'opening-loan', 'opening-invalid', 'opening-posting', 'opening-posted', 'opening-refused', 'added-offer', 'opening-on-posted', 'corrected-popover'];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'posted-tab';

@@ -44,3 +44,18 @@ Screens drawn: `docs/DESIGN/styled-screens/journal-entry.html` (39 states, deskt
 7. **Correction.** Drawn: the reversal takes the original's date; the corrected entry's date, description and lines are editable; both post or neither. Confirm. Is Correct entry on an imported entry in scope (its bank line stays locked)? A reverse-only action is not drawn.
 8. **Limits.** Description required: max length and character rule (refuse, never truncate); line memo the same; 2 to 50 lines; amounts above $0.00 in cents.
 9. **Who posted it.** The popover, Journal entries' Actor and the register name the poster of a manual entry, an opening balance and each correction entry: does this need the "posted by" column (the loop's open migration question)?
+
+### @ux-designer — 2026-12-11
+
+Answers to inventory §9 (`reviews/POLY-211/inventory.md`). Spec § Journal entries by hand carries each; the screens are in `journal-entry.html`.
+1. **Seen and corrected on Posted.** Posted lists every entry a person posted: a hand entry (`pen-line` "Manual entry") and an opening balance (`flag` "Opening balance") are rows. A correction rolls into one Corrected row whose popover shows the corrected legs, then the original struck and then the reversal (`#corrected-popover`). This loop needs no Journal entries list. Posted's read must take entries with no raw row.
+2. **Picker:** the app predicate. It leaves out custodial accounts, Cash in Transit, 4100/4200, Opening Balance Equity, 7990, inactive accounts and anything under 1200/1300 (lots). Suspense is listed. Asset, liability, equity, income and expense are all listed, so `PostableAccount.class` needs liability and equity. Open: if bank accounts are offered, the list gains a group, its note changes and the duplicate warning returns.
+3. **The duplicate warning and Match to that entry are out of this loop.** The spec says a hand entry runs neither.
+4. **Opening balance:** account, As of and Balance, with the two lines shown read-only. It starts from the chart's account menu and from the Add account toast, never from New entry. An asset is debited, a liability credited. It is offered on asset and liability accounts only. Open: one opening balance per account (drawn both ways).
+5. **Correct entry** is offered on a hand entry, an opening balance and a corrected entry. Open: imported entries.
+6. **No reverse-only action.** The way to remove a mistaken entry is to correct it. (Note for the Principal: the industry term for reverse-only is "Void" in QuickBooks and "Reverse" in Xero, if one is wanted later.)
+7. **Texts:** the reversal's description is "Reversal of JE-000232". The spec's refusal table gives one exact text per case, including entry not visible (404) and no Opening Balance Equity. Codes are the ruling's to name.
+8. **Amounts:** Debit and Credit columns, unsigned, dollars and cents (more decimals are refused with the existing text), USD only, no currency control.
+9. **Bounds:** 2 to 50 lines (the text at 50 is drawn). The description is required, up to 500 characters; a line memo is optional, up to 500. Text over the limit is refused, never cut. Open: dates after today (`#refused-date` drawn if refused). No earliest date.
+10. **Who posted:** the Posted by column and the popover give the name to a manager or owner, "A manager" to a viewer, and "A former member" for someone who left.
+11. **"Retained earnings" as a user equity account:** open. My recommendation is to refuse it at Name with "The balance sheet works out Retained earnings on its own. Choose another name." (Net income the same).
