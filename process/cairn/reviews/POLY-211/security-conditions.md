@@ -156,3 +156,11 @@ All twelve conditions are met by the ruling as amended.
 - **SC6, the locked-seat row that got 201.** That row is valid only once the fixture is shown to lock: before the request, `app.visible_entities()` read as that user excludes the entity.
   - If the lock holds and the route still answers 201, that is a build failure and blocks the gate: step 2 must refuse a locked seat.
   - If the fixture never locked, fix the fixture; the row stands as written.
+- **SC6 seam (`ruling.md` @ `48cf85c2`) matches the SC6 ruling above.** It keys on the SQLSTATE and re-reads under RLS, and the route holds no SQLSTATE logic.
+  - **Nothing is half-written.** The rollback to the savepoint undoes the entry row, its lines and the counter step, so no number is used (SC12). The error then aborts the outer transaction.
+  - **Nothing leaks.**
+    - The re-read is step 2's own RLS read, so it answers only what step 2 would.
+    - "Still a manager" rethrows as a 500 with the generic body, and the log keeps `{type, code}` only.
+  - **One fix to qa's wrapper at `97aefeda`.** The proxy wraps `execute` only, and `transaction` is bound to the unwrapped `tx`. The writer's savepoint callback therefore gets an unwrapped `tx`, `mutate` never fires, and the two tests fail red against a correct build.
+    - The wrapper must also wrap `transaction`, so the savepoint's `tx` is proxied.
+    - The control test stays.
