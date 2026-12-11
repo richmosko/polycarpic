@@ -182,7 +182,7 @@ export async function handAccounts(w: World): Promise<HandAccounts> {
   const inactive = mk('assets', '1460', 'Closed safe', 'asset', 'debit');
   must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${inactive}'`, w.db);
   const legacy7990 = mk('living_expense', '7990', 'Uncategorized expenses', 'expense', 'debit', { system_key: 'legacy_expenses' });
-  // An untagged category under a group cannot exist: the shape guard refuses the row (23514 needs a tax tag), so SC4.2's "untagged" has no fixture.
+  // No untagged-category fixture: the shape guard refuses such a row (23514 needs a tax tag), and SC4.2 no longer lists it.
   const card = await custodialOf(w.db, w.e, w.owner.handle, 'credit_card', `QA Card ${Math.random().toString(36).slice(2, 6)}`);
   const g = (k: string) => acct(w.db, w.e, k).id;
   const out = {

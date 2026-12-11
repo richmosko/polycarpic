@@ -15,6 +15,14 @@ async function open(page: Page, path: string): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 const transactions = (page: Page) => open(page, '/transactions?');
+/** Hand entries in the database with this description, whatever the page shows (SC7: a page that hides a duplicate must not pass). */
+async function entriesNamed(description: string): Promise<number> {
+  const s = seed<{ testServer: unknown }>('seeds.json');
+  process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
+  const { must } = await import('../../../../tests/db/helpers/sql.ts');
+  const q = description.replace(/'/g, "''");
+  return Number(must(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${ids().entity}' AND description = '${q}'`, ids().db).rows[0]![0]);
+}
 const chooseAccount = async (page: Page, line: number, option: RegExp) => {
   await dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();
   await page.getByRole('option', { name: option }).click();
@@ -131,6 +139,7 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await tab(page, 'Posted').click();
     await expect(page.getByText('Double click once')).toHaveCount(1);
     expect(await page.getByRole('button', { name: /^JE-\d{6}$/ }).count()).toBe(before + 1);
+    expect(await entriesNamed('Double click once'), 'one entry in the database').toBe(1);
   });
 
   test('a double Enter on the focused Post entry leaves exactly one new entry (SC7)', async ({ page }) => {
@@ -145,6 +154,7 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await page.waitForLoadState('networkidle');
     await tab(page, 'Posted').click();
     await expect(page.getByText('Double enter once')).toHaveCount(1);
+    expect(await entriesNamed('Double enter once'), 'one entry in the database').toBe(1);
   });
 
   // SC7 part 2: the three no-answer texts do not claim nothing was saved; the fields stay and the button comes back.
@@ -161,7 +171,7 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(page.getByText(/nothing was saved/)).toHaveCount(0);
   });
 
-  test('no answer on Set opening balance and on Correct entry carry their own texts', async ({ page }) => {
+  test('no answer on Set opening balance: its own Addendum 1 text, the balance kept, Post opening balance back', async ({ page }) => {
     await open(page, '/general-ledger?');
     await page.route('**/api/v1/entities/*/journal-entries', (route) => route.abort());
     await page.getByRole('button', { name: /^Actions for .*Boat loan$/ }).click();
@@ -169,7 +179,12 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('9000.00');
     await button(page, 'Post opening balance').click();
     await expect(dialog(page).getByText(/The server didn.t answer, so we can.t tell whether the opening balance was posted\. Check Posted before you try again\./)).toBeVisible();
-    await page.unroute('**/api/v1/entities/*/journal-entries');
+    await expect(dialog(page).getByRole('textbox', { name: 'Balance' })).toHaveValue('9000.00');
+    await expect(button(page, 'Post opening balance')).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText(/nothing was saved/)).toHaveCount(0);
+  });
+
+  test('no answer on Correct entry: its own Addendum 1 text, the description kept, Post correction back', async ({ page }) => {
     await page.route('**/api/v1/entities/*/journal-entries/*/correct', (route) => route.abort());
     await transactions(page);
     await tab(page, 'Posted').click();
@@ -178,6 +193,9 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await dialog(page).getByRole('textbox', { name: 'Description' }).fill('never lands');
     await button(page, 'Post correction').click();
     await expect(dialog(page).getByText(/The server didn.t answer, so we can.t tell whether the correction was posted\. Check Posted before you try again\./)).toBeVisible();
+    await expect(dialog(page).getByRole('textbox', { name: 'Description' })).toHaveValue('never lands');
+    await expect(button(page, 'Post correction')).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText(/nothing was saved/)).toHaveCount(0);
   });
 
   test('a server refusal shows its exact text: 422 not_postable names the account and the line, and nothing is posted', async ({ page }) => {

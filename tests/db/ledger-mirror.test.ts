@@ -64,6 +64,23 @@ describe('the mirror check (X2): a reversal must mirror its original (refused at
       expect(Number(must(`SELECT count(*) FROM public.journal_entry WHERE id = '${m![1]}'`, f.db).rows[0][0])).toBe(0);
     });
   }
+  // Architect build review B1: since 0053's L1 refuses a wrong line at its insert, every case above stops at L1 and journal_entry_30_mirror (the deferred
+  // whole-entry check) has no failing input left. This one L1 lets through, line by line: each line mirrors a line of the original, the entry balances, and
+  // a balanced pair of the original's lines is simply missing. Only _30 sees the missing pair, so it is refused at COMMIT, never at an insert.
+  it('a reversal that omits a balanced pair of its original is refused by _30 at COMMIT (23514 does not mirror), after every line insert passed', async () => {
+    const e = await scratchEntity(f, O);
+    const a = seedAccounts(f.db, e, `m${++n}`);
+    const original = await f.tenant(O, (tx) => postEntry(f, tx, e, [{ account: a.cash, amount: '5.0000' }, { account: a.sales, amount: '-5.0000' }, { account: a.cash, amount: '5.0000' }, { account: a.sales, amount: '-5.0000' }], { date: '2026-01-10' }));
+    let id = '';
+    let inserted = false;
+    const r = await fail(f.tenant(O, async (tx) => {
+      id = await reversal(tx, e, original, [{ no: 1, account: a.cash, amount: '-5.0000' }, { no: 2, account: a.sales, amount: '5.0000' }]);
+      inserted = true; // every line statement was admitted: the refusal that follows can only be the commit's
+    }));
+    expect(inserted, 'both mirror lines passed L1 at their inserts').toBe(true);
+    expect([r.code, r.message]).toEqual(['23514', `journal entry ${id} does not mirror ${original}`]);
+    expect(Number(must(`SELECT count(*) FROM public.journal_entry WHERE id = '${id}'`, f.db).rows[0][0])).toBe(0);
+  });
   // Mutant: the mirror check not deferred: the reversal's lines do not exist when its entry row is inserted, so every correction would be refused (or the check passes on zero lines).
   it('catalog: the mirror trigger is a constraint trigger, deferrable and initially deferred, a poly_journal definer with an empty search_path', () => {
     const r = must(`SELECT c.condeferrable, c.condeferred, p.prosecdef, pg_get_userbyid(p.proowner), coalesce(p.proconfig @> ARRAY['search_path=""'], false)::text

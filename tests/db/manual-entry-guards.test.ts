@@ -27,7 +27,7 @@ beforeAll(async () => {
 afterAll(() => disconnect());
 
 type Fail = { code: string; message: string };
-/** Every account a hand line must be refused on (SC4.2, F4): custodial cash and card, 3100, Cash in Transit, 4100, 4200, a root, a nature parent, 7990, an untagged category, under 1200 and 1300. */
+/** Every account a hand line must be refused on (SC4.2, F4): custodial cash and card, 3100, Cash in Transit, 4100, 4200, a root, a nature parent, 7990, and the accounts under 1200 and 1300. */
 let OFF: string[] = [];
 const fail = async (p: Promise<unknown>): Promise<Fail> => {
   try { await p; } catch (e: any) { const x = e?.code ? e : (e?.cause ?? e); return { code: String(x.code ?? ''), message: String(x.message ?? e) }; }
