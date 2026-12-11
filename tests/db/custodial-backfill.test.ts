@@ -130,10 +130,10 @@ describe('what the migrated chain leaves behind (M1, POLY-191 D1, POLY-65 P4)', 
   beforeAll(() => { m = at0034('', true); r = m.run(); });
   it('the whole chain runs over the planted entities', () => { expect(r.code, r.err + r.out).toBe(0); });
   // Mutants: the temporary policies or grants left behind (M1: no SELECT on ledger_account, no *_backfill policy anywhere on entity or ledger_account).
-  it('poly_journal holds no SELECT of any kind on entity, on ledger_account exactly the eight columns of POLY-191 plus POLY-65 P4 (parent_id, system_key, tax_tag) plus POLY-210 inactive_at, no *_backfill policy remains, no CREATE on app', () => {
+  it('poly_journal holds no SELECT of any kind on entity, on ledger_account exactly the eight columns of POLY-191 plus POLY-65 P4 (parent_id, system_key, tax_tag) plus POLY-210 inactive_at plus POLY-211 currency, no *_backfill policy remains, no CREATE on app', () => {
     // POLY-191 addendum 2, seceng D1: a column read for the import check, never the table, never `number` (what 0036's backfill borrowed).
     expect(must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
-      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, m.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
+      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, m.db).rows.map((r) => r[0])).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
     expect(must(`SELECT has_table_privilege('poly_journal', 'public.ledger_account', 'SELECT')`, m.db).rows[0]![0]).toBe('f');
     for (const t of ['entity']) {
       expect(must(`SELECT has_table_privilege('poly_journal', 'public.${t}', 'SELECT')`, m.db).rows[0]![0], t).toBe('f');
