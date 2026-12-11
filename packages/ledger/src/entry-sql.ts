@@ -32,7 +32,7 @@ export interface PostedEntry {
 }
 
 /** POLY-191 D31: control and bidirectional-control characters. The database refuses them too, on the same two columns. */
-export const TEXT_CONTROLS = /[\p{Cc}؜‎‏‪-‮⁦-⁩]/u;
+export const TEXT_CONTROLS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 export const checkText = (t: string): void => {
   if (TEXT_CONTROLS.test(t)) throw new LedgerInputError('bad_text', 'description and memo take no control or bidirectional characters');
 };
