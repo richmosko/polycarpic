@@ -5,6 +5,7 @@
   import MenuAction from '../entities/MenuAction.svelte';
   import Icon from '../shell/Icon.svelte';
   import { MENU_COPY as M } from './copy-manage';
+  import { ENTRY_MENU as J } from '../journal/copy';
   import type { CategoryAccount, CategoryList } from './types';
   import { menuReasons } from './view';
 
@@ -12,6 +13,8 @@
     list,
     account,
     onadd,
+    onentry,
+    onopening,
     onrename,
     oninactive,
     onactive,
@@ -20,6 +23,10 @@
     list: CategoryList;
     account: CategoryAccount;
     onadd: () => void;
+    /** New entry on this account. */
+    onentry: () => void;
+    /** Set opening balance. */
+    onopening: () => void;
     onrename: () => void;
     oninactive: () => void;
     onactive: () => void;
@@ -33,6 +40,11 @@
   const offInactive = $derived(reasons.inactive !== null);
   const offRemove = $derived(reasons.remove !== null);
   const canAdd = $derived(!account.inactive && account.add !== null);
+  // An account that takes hand entries leads with New entry on it and, when it is an asset or a liability, Set opening balance (POLY-211).
+  const canEnter = $derived(account.canEnter === true && !account.inactive);
+  const canOpenAny = $derived(canEnter && (account.class === 'asset' || account.class === 'liability'));
+  const openTaken = $derived(account.canOpen !== true);
+  const manage = $derived(account.canRename);
   /** A dialog takes the focus; the menu must not take it back to its trigger as it closes. */
   let chose = false;
 
@@ -59,6 +71,19 @@
       }}
       class="bg-popover text-popover-foreground border-popover-border z-40 w-[288px] max-w-[calc(100vw-1.5rem)] rounded-md border p-1.5 text-left shadow-lg"
     >
+      {#if canEnter}
+        <DropdownMenu.Item onSelect={() => pick(onentry)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="notebook-pen" class="text-muted-foreground size-4 shrink-0" />{J.entryOnAccount}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+      {/if}
+      {#if canOpenAny}
+        <DropdownMenu.Item closeOnSelect={!openTaken} onSelect={() => pick(onopening, openTaken)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={openTaken} reasonId="{uid}-opening-why"><Icon name="flag" class="text-muted-foreground size-4 shrink-0" />{J.setOpening}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+        {#if openTaken}<p id="{uid}-opening-why" class={why}>{J.openingTaken(account.opening?.journalNumber ?? '')}</p>{/if}
+      {/if}
+      {#if canEnter && manage}<DropdownMenu.Separator class="bg-border my-1 h-px" />{/if}
+      {#if manage}
       {#if canAdd}
         <DropdownMenu.Item onSelect={() => pick(onadd)} class={item}>
           {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="plus" class="text-muted-foreground size-4 shrink-0" />{M.addUnder}</MenuAction>{/snippet}
@@ -82,6 +107,7 @@
           {#snippet child({ props })}<MenuAction item={props} unavailable={offRemove} reasonId="{uid}-remove-why"><Icon name="trash" class="size-4 shrink-0" />{M.remove}</MenuAction>{/snippet}
         </DropdownMenu.Item>
         {#if reasons.remove}<p id="{uid}-remove-why" class={why}>{M[reasons.remove]}</p>{/if}
+      {/if}
     </DropdownMenu.Content>
   </DropdownMenu.Portal>
 </DropdownMenu.Root>

@@ -5,6 +5,7 @@
 <script lang="ts">
   // The one searchable category combobox (spec "The category picker"): a search field over a listbox; each option shows the check when chosen,
   // the number, the name, its group path and its tax treatment. Arrow keys move, Enter chooses, Esc closes. Plain text only: bank-supplied text never reaches here.
+  import type { Snippet } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { searchAccounts } from './view';
@@ -22,6 +23,8 @@
     invalid = false,
     describedby,
     id,
+    empty,
+    foot,
   }: {
     items: readonly PickerItem[];
     value: string | null;
@@ -38,6 +41,10 @@
     invalid?: boolean;
     describedby?: string;
     id: string;
+    /** What a search with no match says, when it has more to say than "nothing matches" (it gets the query). */
+    empty?: Snippet<[string]>;
+    /** A line under the list. */
+    foot?: string;
   } = $props();
 
   let open = $state(false);
@@ -139,8 +146,9 @@
             </button>
           </li>
         {/each}
-        {#if shown.length === 0}<li class="text-muted-foreground px-3 py-2 text-sm">{ACCT_COPY.noMatch(query)}</li>{/if}
+        {#if shown.length === 0}<li class="text-muted-foreground px-3 py-2 text-sm">{#if empty}{@render empty(query)}{:else}{ACCT_COPY.noMatch(query)}{/if}</li>{/if}
       </ul>
+      {#if foot}<p class="text-muted-foreground border-border m-0 border-t px-3 py-2 text-xs">{foot}</p>{/if}
     </div>
   {/if}
 </div>

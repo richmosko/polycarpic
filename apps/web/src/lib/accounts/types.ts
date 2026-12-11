@@ -6,8 +6,11 @@ export type { ChartRow, CustodialType, GroupKey };
 export type ChartTreeDTO = ChartTree;
 export type TaxTag = TaxTagRow;
 
+/** What the chart says of hand entries on an account (POLY-211 ruling §2.2): it takes them, may be given an opening balance, or already has one. */
+export type HandEntryFields = { canEnter?: boolean; canOpen?: boolean; opening?: { entryId: string; journalNumber: string } | null };
+
 /** The screens' row: the wire row plus what the tree decides from it. */
-export type CategoryAccount = Omit<ChartRow, 'group'> & {
+export type CategoryAccount = Omit<ChartRow, 'group'> & HandEntryFields & {
   /** The group a category sits in; the four group roots carry their own key. Empty for the other classes. */
   group: string;
   /** One of the four group roots (4000 to 7000): shaded, never renamed, never posted to. */

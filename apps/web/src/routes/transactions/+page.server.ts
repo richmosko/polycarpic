@@ -10,11 +10,13 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
   const handle = locals.handle;
   if (!handle) error(401);
   const { current, switcher } = await parent();
-  const entry = switcher?.find((e) => e.id === current);
-  if (!current || !entry) return { entityId: null, entityName: '', role: 'viewer' as const, review: null };
+  const member = switcher?.find((e) => e.id === current);
+  if (!current || !member) return { entityId: null, entityName: '', role: 'viewer' as const, review: null, entry: null };
   const posted = url.searchParams.get('posted') ?? undefined;
-  const review = withSession(handle, (tx) => reviewList(tx, current, { posted }));
+  // `?entry=<entryId>` asks for that hand entry the same way (POLY-211 ruling §2.3).
+  const entry = url.searchParams.get('entry') ?? undefined;
+  const review = withSession(handle, (tx) => reviewList(tx, current, { posted, entry }));
   // A read that fails before the response is being streamed must not count as an unhandled rejection.
   review.catch(() => {});
-  return { entityId: current, entityName: plainName(entry.name), role: entry.role, review };
+  return { entityId: current, entityName: plainName(member.name), role: member.role, review, entry: entry ?? null };
 };

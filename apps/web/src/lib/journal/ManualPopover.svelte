@@ -1,0 +1,74 @@
+<script lang="ts">
+  // The Journal ID of a hand entry on Posted, and its popover: the legs, the correction trail, and Correct entry for a manager (DESIGN § Journal entries by hand).
+  import { Popover } from 'bits-ui';
+  import AcctPath from '../transactions/AcctPath.svelte';
+  import { dateTime, shortDate } from '../transactions/format';
+  import { cents, money } from '../transactions/money';
+  import { journalId } from '../transactions/requests';
+  import type { PostedBy } from '../transactions/types';
+  import type { ManualLeg, ManualRow } from './types';
+
+  let {
+    row,
+    open = $bindable(false),
+    canPost,
+    oncorrect,
+  }: {
+    row: ManualRow;
+    open?: boolean;
+    canPost: boolean;
+    oncorrect: (row: ManualRow) => void;
+  } = $props();
+
+  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
+  const id = $derived(journalId(row.journalNumber));
+</script>
+
+{#snippet legs(list: ManualLeg[], struck = false)}
+  {#each list as leg, i (i)}
+    <div class="trail-row" class:struck>
+      <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
+      <AcctPath path={leg.path} />
+      <span>{money(cents(leg.amount))}</span>
+    </div>
+  {/each}
+{/snippet}
+
+<Popover.Root bind:open>
+  <Popover.Trigger class="je-link" aria-haspopup="dialog" aria-label="Journal ID {id}, show the entry">{id}</Popover.Trigger>
+  <Popover.Content class="je-popover posted-pop je-pop-manual je-popover-layer" aria-label="Journal entry {id}" side="bottom" align="end" sideOffset={6} collisionPadding={12}>
+    <div class="je-popover-head">
+      <span class="je-id">{id}</span>
+      <span class="je-popover-meta">{shortDate(row.postedDate)} · {who(row.postedBy)} · logged {dateTime(row.postedAt)}</span>
+      <span class="badge badge-outline badge-sm">Posted</span>
+    </div>
+    <div class="je-popover-body">
+      <div class="correction-trail">
+        <div class="trail-label">Legs · {row.source === 'opening' ? 'Opening balance' : 'Manual entry'}</div>
+        {@render legs(row.lines)}
+        {#each row.trail as t, i (t.journalNumber)}
+          {#if t.role === 'original'}
+            <div class="trail-label">Original entry {journalId(t.journalNumber)} ({shortDate(t.postingDate)}) — reversed</div>
+            {@render legs(t.lines, true)}
+          {:else}
+            <div class="trail-label">Reversal of {journalId(row.trail[i - 1]?.journalNumber ?? t.journalNumber)}: {journalId(t.journalNumber)} ({shortDate(t.postingDate)})</div>
+            {@render legs(t.lines)}
+          {/if}
+        {/each}
+      </div>
+    </div>
+    {#if canPost}
+      <div class="je-popover-foot">
+        <button
+          class="btn btn-outline btn-sm"
+          type="button"
+          aria-haspopup="dialog"
+          onclick={() => {
+            open = false;
+            oncorrect(row);
+          }}>Correct entry</button
+        >
+      </div>
+    {/if}
+  </Popover.Content>
+</Popover.Root>
