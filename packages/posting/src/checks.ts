@@ -199,7 +199,7 @@ export interface ReviewList {
   canPost: boolean;
   /** Empty for a viewer. */
   accounts: PostableAccount[];
-  /** A manager's, for New entry's picker; empty for a viewer (POLY-211 §2.3). */
+  /** A manager's, for New journal entry's picker; empty for a viewer (POLY-211 §2.3). */
   entryAccounts: EntryAccountDTO[];
 }
 

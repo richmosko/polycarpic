@@ -10147,7 +10147,7 @@
             "session": []
           }
         ],
-        "summary": "New entry (kind `entry`, 2 to 50 lines) or Set opening balance (kind `opening`) by hand"
+        "summary": "New journal entry (kind `entry`, 2 to 50 lines) or Set opening balance (kind `opening`) by hand"
       }
     },
     "/api/v1/entities/{id}/journal-entries/{entryId}/correct": {

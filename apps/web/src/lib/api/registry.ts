@@ -148,7 +148,7 @@ export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'POST',
     path: '/api/v1/entities/{id}/journal-entries',
-    summary: 'New entry (kind `entry`, 2 to 50 lines) or Set opening balance (kind `opening`) by hand',
+    summary: 'New journal entry (kind `entry`, 2 to 50 lines) or Set opening balance (kind `opening`) by hand',
     request: { params: entityParams, body: journalPostBody },
     responses: {
       201: ok('Posted', journalPosted),

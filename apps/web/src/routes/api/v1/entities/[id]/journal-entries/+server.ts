@@ -1,4 +1,4 @@
-// New entry and Set opening balance (POLY-211 ruling §4, Addendum 1 SC6 to SC9): one body, kind `entry` or `opening`. The order is the body (capped at 128 KiB),
+// New journal entry and Set opening balance (POLY-211 ruling §4, Addendum 1 SC6 to SC9): one body, kind `entry` or `opening`. The order is the body (capped at 128 KiB),
 // the rate limit, the entity id (malformed is 404), then one transaction. A refusal leaves nothing. The log carries ids and counts, never an amount, a text or an account.
 import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';

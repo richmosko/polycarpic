@@ -423,7 +423,7 @@
     },
     {
       "id": "post-split-group-correct",
-      "action": "Post, Split, Group, + New entry, Correct entry",
+      "action": "Post, Split, Group, + New journal entry, Correct entry",
       "tables": [
         "public.journal_entry",
         "public.journal_line"
@@ -445,7 +445,7 @@
           "sql": "with a as (select id from public.ledger_account where entity_id = :entity and system_key = 'suspense'), e as (insert into public.journal_entry (entity_id, posting_date, description) values (:entity, current_date, 'probe') returning id) insert into public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) select e.id, :entity, 1, a.id, 'USD', 1, 1 from a, e"
         }
       ],
-      "note": "enforced by: G6: WITH CHECK app.has_role(entity_id,'manager') on journal_entry/journal_line, with the actor forced by trigger (C-23). Correct entry is a reversal plus a new entry and never an edit (C-21). The database re-checks G1, G2, G4 and G5 at commit for an import, and G1, G2 and journal_entry_45_manual for + New entry, Set opening balance and Correct entry."
+      "note": "enforced by: G6: WITH CHECK app.has_role(entity_id,'manager') on journal_entry/journal_line, with the actor forced by trigger (C-23). Correct entry is a reversal plus a new entry and never an edit (C-21). The database re-checks G1, G2, G4 and G5 at commit for an import, and G1, G2 and journal_entry_45_manual for + New journal entry, Set opening balance and Correct entry."
     },
     {
       "id": "journal-counter-read",

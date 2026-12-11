@@ -40,7 +40,7 @@ export interface ChartRow {
   canRemove: boolean;
   /** The stored `normal_side` (POLY-211 Addendum 2): the side that raises the account. Never computed from the class. */
   normalSide: EntrySide;
-  /** POLY-211: a manager, and the account is on the hand predicate (New entry may name it). */
+  /** POLY-211: a manager, and the account is on the hand predicate (New journal entry may name it). */
   canEnter: boolean;
   /** POLY-211: the live opening entry with a line on this account, or null. */
   opening: { entryId: string; journalNumber: string } | null;

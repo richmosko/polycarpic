@@ -1,5 +1,5 @@
 // Journal entries by hand (POLY-211 ruling §2.1, Addendum 1). Three writers, each on the caller's `withSession` transaction, each writing its own marker
-// (`manual` for New entry, `opening` for Set opening balance, the original's own for a correction). The database holds the same rules at commit
+// (`manual` for New journal entry, `opening` for Set opening balance, the original's own for a correction). The database holds the same rules at commit
 // (migration 0053); the checks here exist for a clear refusal and for the order the ruling fixes: shape, role, date, the entry row (it takes the
 // entity's counter lock), the account checks (which then read under that lock), the lines. A refusal after the entry row rolls it back with the
 // caller's transaction, so no number is used.
@@ -175,7 +175,7 @@ async function writeOpening(tx: Tx, entityId: string, b: OpeningInput, link: Lin
 
 // ---- the public writers -----------------------------------------------------------------------------------------------------------------
 
-/** New entry: a balanced entry of 2 to 50 lines on accounts that take postings by hand. */
+/** New journal entry: a balanced entry of 2 to 50 lines on accounts that take postings by hand. */
 export async function postManualEntry(tx: Tx, entityId: string, b: ManualEntryInput): Promise<ManualPosted> {
   checkEntryBody(b);
   await checkCaller(tx, entityId, b.postingDate);
