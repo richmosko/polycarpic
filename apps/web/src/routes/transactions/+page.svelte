@@ -9,7 +9,7 @@
   let { data } = $props();
 
   // A person with no current entity has nothing to read.
-  const NONE: ReviewData = { forReview: [], posted: [], counts: { forReview: 0, posted: 0 }, lastImportAt: null, canPost: false, accounts: [] };
+  const NONE: ReviewData = { forReview: [], posted: [], counts: { forReview: 0, posted: 0 }, lastImportAt: null, canPost: false, accounts: [], entryAccounts: [] };
 
   // The read is streamed: the skeleton shows until it first arrives, and a later reload keeps what is on screen until the new one does.
   let shown = $state.raw<{ entityId: string | null; data: ReviewData } | null>(null);

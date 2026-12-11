@@ -18,6 +18,10 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   canDeactivate: false,
   canReactivate: false,
   canRemove: false,
+  normalSide: 'debit',
+  canEnter: false,
+  canOpen: false,
+  opening: null,
   ...o,
 });
 
@@ -92,6 +96,10 @@ describe('listOf', () => {
     canDeactivate: false,
     canReactivate: false,
     canRemove: false,
+    normalSide: 'debit',
+    canEnter: false,
+    canOpen: false,
+    opening: null,
     ...o,
   });
   it('marks the four group roots, the lot-sale gains, the legacy bucket, and leaves the other classes as plain read-only rows', () => {

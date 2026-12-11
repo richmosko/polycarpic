@@ -16,7 +16,7 @@
   import * as api from './requests';
   import ReviewDialog from './ReviewDialog.svelte';
   import './transactions.css';
-  import type { ManagerLine, ReviewData, ReviewRow, Submit } from './types';
+  import type { ManagerLine, PostedRow, ReviewData, ReviewRow, Submit } from './types';
 
   let {
     data,
@@ -111,7 +111,7 @@
       entity,
       action,
       group,
-      posted: group ? null : (fresh?.posted.find((p) => p.rawTransactionId === rows[0]!.rawTransactionId) ?? null),
+      posted: group ? null : (fresh?.posted.find((p): p is PostedRow => 'rawTransactionId' in p && p.rawTransactionId === rows[0]!.rawTransactionId) ?? null),
       changedPayee: changed?.payee ?? null,
       badLine: rows.length + 1 + Math.max(bad, 0),
       ruleName: rows[0]!.rule ? ruleName(rows[0]!.rule) : undefined,
