@@ -121,7 +121,7 @@ export function balancingAmount(lines: EditLine[]): { side: Side; amount: string
 export function sentLines(lines: EditLine[]): { accountId: string; side: Side; amount: string; memo: string | null }[] {
   return lines.map((l) => {
     const n = lineCents(l);
-    return { accountId: l.account, side: sideOf(l), amount: n === null ? textOf(l).trim() : decimal(n), memo: l.memo === '' ? null : l.memo };
+    return { accountId: l.account, side: sideOf(l), amount: n === null ? textOf(l).trim() : decimal(n), memo: l.memo.trim() === '' ? null : l.memo };
   });
 }
 
