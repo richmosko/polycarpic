@@ -175,6 +175,19 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
     expect([f.code, f.message]).toEqual(['23514', T.L1(rev, orig)]);
     expect(f.stage, 'where the refusal came from').toBe('insert');
   });
+  it.each([['base_amount differs, native mirrors', { base: 1 }], ['fx_rate set, amounts mirror', { fx: '1.5' }]] as const)(
+    'SC2: a reversal line whose %s is refused at the line insert with the L1 text (each compared column counts)', async (_label, d) => {
+      const orig = await committed();
+      let rev = '';
+      const f = await at(async (q) => {
+        rev = await rawEntry(q, w, null, { reverses: orig });
+        const [o] = (await q(`SELECT line_no, account_id, native_amount::text AS n FROM public.journal_line WHERE entry_id = $1 ORDER BY line_no LIMIT 1`, [orig])) as { line_no: number; account_id: string; n: string }[];
+        const mirror = String(-Number(o!.n));
+        await rawLine(q, w, rev, o!.line_no, o!.account_id, mirror, 'base' in d ? { base: String(-Number(o!.n) + d.base) } : { fx: d.fx });
+      });
+      expect([f.code, f.message]).toEqual(['23514', T.L1(rev, orig)]);
+      expect(f.stage, 'where the refusal came from').toBe('insert');
+    });
   it('SC2 positive: the reversal with exactly its mirror lines commits', async () => {
     const orig = await committed();
     await as(async (q) => { await reverse(q, orig); });
