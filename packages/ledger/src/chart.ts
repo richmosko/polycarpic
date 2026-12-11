@@ -280,7 +280,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
   const manager = role.rows[0].manager;
   const rows = await tx.execute<{
     id: string; number: string; name: string; parent_id: string | null; depth: number; class: ChartRow['class']; tax_tag: string | null;
-    nature_class: string | null; system_key: string | null; group_key: string | null; root_key: string | null; inactive: boolean; legacy: boolean;
+    nature_class: string | null; system_key: string | null; group_key: string | null; root_key: string | null; inactive: boolean; legacy: boolean; normal_side: 'debit' | 'credit';
     c_id: string | null; c_name: string | null; c_institution: string | null; c_type: string | null; c_mask: string | null;
   }>(sql`
     WITH RECURSIVE tree AS (
@@ -293,9 +293,10 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
              tree.root_key, tree.legacy OR c.system_key = 'legacy_expenses', tree.group_key
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
     SELECT t.id, t.number, t.name, t.parent_id, t.depth, t.class, t.tax_tag, t.nature_class, t.system_key, t.group_key, t.root_key, t.legacy,
-           t.inactive_at IS NOT NULL AS inactive,
+           t.inactive_at IS NOT NULL AS inactive, n.normal_side,
            k.id AS c_id, k.name AS c_name, k.institution AS c_institution, k.account_type AS c_type, k.number_mask AS c_mask
-      FROM tree t LEFT JOIN public.custodial_account k ON k.entity_id = ${entityId}::uuid AND k.id = t.custodial_account_id
+      FROM tree t JOIN public.ledger_account n ON n.entity_id = ${entityId}::uuid AND n.id = t.id
+      LEFT JOIN public.custodial_account k ON k.entity_id = ${entityId}::uuid AND k.id = t.custodial_account_id
      ORDER BY t.number COLLATE "C"`);
   if (rows.rows.length === 0) throw new Error('chart tree: a member sees an entity with no accounts');
   const tags = await tx.execute<{ code: string; chart_group: string }>(sql`SELECT t.code, t.chart_group FROM public.tax_tag t ORDER BY t.chart_group, t.code`);
@@ -350,6 +351,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       canDeactivate: manager && own && !r.inactive && !hasActiveChild.has(r.id) && (category || !balanceHeld.has(r.id)),
       canReactivate: manager && own && r.inactive,
       canRemove: manager && own && !hasChild.has(r.id) && !used.has(r.id),
+      normalSide: r.normal_side,
       canEnter,
       opening,
       canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,

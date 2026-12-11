@@ -76,21 +76,23 @@ async function checkCaller(tx: Tx, entityId: string, postingDate: string): Promi
 
 // ---- step 5: the accounts, read under the counter lock --------------------------------------------------------------------------------------
 
-interface AccountFacts {
+type AccountFacts = {
   id: string;
   name: string;
   currency: string;
   class: string;
+  /** The stored column, never derived from the class. */
+  normalSide: 'debit' | 'credit';
   inactive: boolean;
   /** On the hand predicate, leaving inactivity aside (it is answered first, as its own code). */
   ok: boolean;
-}
+};
 
 async function accountFacts(tx: Tx, entityId: string, ids: readonly string[]): Promise<Map<string, AccountFacts>> {
   const valid = [...new Set(ids.filter((i) => UUID.test(i)))];
   if (valid.length === 0) return new Map();
-  const res = await tx.execute<{ id: string; name: string; currency: string; class: string; inactive: boolean; ok: boolean }>(sql`
-    SELECT a.id, a.name, a.currency, a.class, a.inactive_at IS NOT NULL AS inactive,
+  const res = await tx.execute<AccountFacts>(sql`
+    SELECT a.id, a.name, a.currency, a.class, a.normal_side AS "normalSide", a.inactive_at IS NOT NULL AS inactive,
            (a.custodial_account_id IS NULL AND a.parent_id IS NOT NULL
             AND ((a.class IN ('income', 'expense') AND a.system_key IS NULL AND a.tax_tag IS NOT NULL)
               OR (a.class IN ('asset', 'liability', 'equity') AND (a.system_key IS NULL OR a.system_key = 'suspense')))
@@ -159,12 +161,13 @@ async function writeOpening(tx: Tx, entityId: string, b: OpeningInput, link: Lin
   const obe = await obeAccount(tx, entityId);
   const debit = (accountId: string, currency: string): LineInput => ({ accountId, currency, nativeAmount: b.amount, baseAmount: b.amount });
   const credit = (accountId: string, currency: string): LineInput => ({ accountId, currency, nativeAmount: `-${b.amount}`, baseAmount: `-${b.amount}` });
-  // An asset is debited (line 1) against 3100 credited (line 2); a liability the other way round: 3100 debited (line 1), the account credited (line 2).
+  // The account takes its stored normal side (Addendum 2), 3100 the other: a debit-normal account is debited (line 1) against 3100 credited (line 2); a
+  // credit-normal one the other way round, 3100 debited (line 1) and the account credited (line 2).
   await insertLines(
     tx,
     entityId,
     entry.id,
-    f.class === 'asset' ? [debit(f.id, f.currency), credit(obe.id, obe.currency)] : [debit(obe.id, obe.currency), credit(f.id, f.currency)],
+    f.normalSide === 'debit' ? [debit(f.id, f.currency), credit(obe.id, obe.currency)] : [debit(obe.id, obe.currency), credit(f.id, f.currency)],
   );
   return { entryId: entry.id, journalNumber: entry.journalNumber };
 }

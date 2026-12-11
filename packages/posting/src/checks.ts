@@ -119,6 +119,10 @@ export interface ManualLineDTO {
   memo: string | null;
   path: string;
   number: string;
+  /** The account's stored normal side. */
+  normalSide: 'debit' | 'credit';
+  /** The account is inactive at read time. */
+  inactive: boolean;
 }
 export interface ManualTrailEntry {
   journalNumber: string;
@@ -155,6 +159,7 @@ export interface EntryAccountDTO {
   name: string;
   path: string;
   class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
+  normalSide: 'debit' | 'credit';
   takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
 }
 

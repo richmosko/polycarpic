@@ -316,6 +316,7 @@ const chartRow = z.strictObject({
   canDeactivate: z.boolean(),
   canReactivate: z.boolean(),
   canRemove: z.boolean(),
+  normalSide: z.enum(['debit', 'credit']),
   canEnter: z.boolean(),
   opening: z.strictObject({ entryId: z.uuid(), journalNumber: z.string() }).nullable(),
   canOpen: z.boolean(),

@@ -2701,6 +2701,13 @@
                               "null"
                             ]
                           },
+                          "normalSide": {
+                            "enum": [
+                              "debit",
+                              "credit"
+                            ],
+                            "type": "string"
+                          },
                           "number": {
                             "type": "string"
                           },
@@ -2769,6 +2776,7 @@
                           "canDeactivate",
                           "canReactivate",
                           "canRemove",
+                          "normalSide",
                           "canEnter",
                           "opening",
                           "canOpen"

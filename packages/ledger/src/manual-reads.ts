@@ -12,16 +12,16 @@ const SECURITIES = sql`('fixed_income', 'marketable')`;
  * of the answer: custodial, then inactive, then securities, then `yes` on the postable predicate, else `kept`.
  */
 export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAccount[]> {
-  const res = await tx.execute<{ id: string; number: string; name: string; path: string; class: AccountClass; takes: EntryTakes }>(sql`
+  const res = await tx.execute<{ id: string; number: string; name: string; path: string; class: AccountClass; normalSide: EntrySide; takes: EntryTakes }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at
+      SELECT a.id, a.number, a.name, a.name::text AS path, a.class, a.normal_side, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
-      SELECT c.id, c.number, c.name, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at
+      SELECT c.id, c.number, c.name, tree.path || ' › ' || c.name, c.class, c.normal_side, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id
        WHERE c.entity_id = ${entityId}::uuid
     )
-    SELECT id, number, name, path, class,
+    SELECT id, number, name, path, class, normal_side AS "normalSide",
            CASE WHEN custodial_account_id IS NOT NULL THEN 'custodial'
                 WHEN inactive_at IS NOT NULL THEN 'inactive'
                 WHEN nature_class IN ${SECURITIES} THEN 'securities'
@@ -41,6 +41,10 @@ export interface ManualEntryLine {
   memo: string | null;
   path: string;
   number: string;
+  /** The account's stored normal side, read from the column (POLY-211 Addendum 2). */
+  normalSide: EntrySide;
+  /** The account is inactive now (read time), not when the line posted. */
+  inactive: boolean;
 }
 export interface TrailEntry {
   journalNumber: string;
@@ -113,21 +117,21 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
       FROM up JOIN public.journal_entry r ON r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = up.id`);
 
   const all = [...new Set([...live, ...chain.rows.map((r) => r.id)])];
-  const lines = await tx.execute<{ entry_id: string; line_no: number; account_id: string; currency: string; side: EntrySide; amount: string; memo: string | null; path: string; number: string }>(sql`
+  const lines = await tx.execute<{ entry_id: string; line_no: number; account_id: string; currency: string; side: EntrySide; amount: string; memo: string | null; path: string; number: string; normal_side: EntrySide; inactive: boolean }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name::text AS path, a.parent_id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      SELECT a.id, a.number, a.name::text AS path, a.parent_id, a.normal_side, a.inactive_at FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
-      SELECT c.id, c.number, tree.path || ' › ' || c.name, c.parent_id FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
+      SELECT c.id, c.number, tree.path || ' › ' || c.name, c.parent_id, c.normal_side, c.inactive_at FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
     )
     SELECT l.entry_id, l.line_no, l.account_id, l.currency, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side,
-           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path, tree.number
+           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path, tree.number, tree.normal_side, tree.inactive_at IS NOT NULL AS inactive
       FROM public.journal_line l JOIN tree ON tree.id = l.account_id
      WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(all)})
      ORDER BY l.entry_id, l.line_no`);
   const byEntry = new Map<string, { currency: string; lines: ManualEntryLine[] }>();
   for (const l of lines.rows) {
     const slot = byEntry.get(l.entry_id) ?? { currency: l.currency, lines: [] };
-    slot.lines.push({ accountId: l.account_id, side: l.side, amount: l.amount, memo: l.memo, path: l.path, number: l.number });
+    slot.lines.push({ accountId: l.account_id, side: l.side, amount: l.amount, memo: l.memo, path: l.path, number: l.number, normalSide: l.normal_side, inactive: l.inactive });
     byEntry.set(l.entry_id, slot);
   }
   const linesOf = (id: string): ManualEntryLine[] => byEntry.get(id)?.lines ?? [];

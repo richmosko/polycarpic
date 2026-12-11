@@ -38,6 +38,8 @@ export interface ChartRow {
   canDeactivate: boolean;
   canReactivate: boolean;
   canRemove: boolean;
+  /** The stored `normal_side` (POLY-211 Addendum 2): the side that raises the account. Never computed from the class. */
+  normalSide: EntrySide;
   /** POLY-211: a manager, and the account is on the hand predicate (New entry may name it). */
   canEnter: boolean;
   /** POLY-211: the live opening entry with a line on this account, or null. */
@@ -70,6 +72,7 @@ export interface EntryAccount {
   name: string;
   path: string;
   class: AccountClass;
+  normalSide: EntrySide;
   takes: EntryTakes;
 }
 /** The two routes' bodies. Set opening balance names its account; its correction does not (the account is the original's). */
