@@ -8,6 +8,7 @@ import { guarded, nextChildNumber, refused } from './internal.ts';
 
 import { CUSTODIAL_TYPES, GROUP_KEYS, type ChartAdd, type ChartRow, type ChartTree, type CustodialType, type GroupKey } from './chart-types.ts';
 import { postableAccounts } from './reads.ts';
+import { liveOpenings } from './manual-reads.ts';
 
 export { GROUP_KEYS };
 export type { GroupKey };
@@ -321,6 +322,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
           OR EXISTS (SELECT 1 FROM public.provider_category_map m WHERE m.entity_id = a.entity_id AND m.account_id = a.id))`);
     for (const r of refs.rows) used.add(r.id);
   }
+  const openings = manager ? await liveOpenings(tx, entityId) : new Map<string, { entryId: string; journalNumber: string }>();
   const hasChild = new Set<string>();
   const hasActiveChild = new Set<string>();
   for (const r of rows.rows) {
@@ -334,6 +336,9 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
     const own = r.system_key === null && r.c_id === null;
     const closed = r.c_id !== null || (r.system_key !== null && CLOSED_KEYS.includes(r.system_key)) || r.legacy || r.inactive;
     const category = r.class === 'income' || r.class === 'expense';
+    // POLY-211: the hand predicate is the postable one less the securities accounts (a nature class of fixed income or marketable).
+    const canEnter = manager && postable.has(r.id) && r.nature_class !== 'fixed_income' && r.nature_class !== 'marketable';
+    const opening = canEnter ? (openings.get(r.id) ?? null) : null;
     return {
       id: r.id, number: r.number, name: r.name, parentId: r.parent_id, depth: r.depth, class: r.class,
       group: r.group_key as ChartRow['group'], taxTag: r.tax_tag, natureClass: r.nature_class,
@@ -345,6 +350,9 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       canDeactivate: manager && own && !r.inactive && !hasActiveChild.has(r.id) && (category || !balanceHeld.has(r.id)),
       canReactivate: manager && own && r.inactive,
       canRemove: manager && own && !hasChild.has(r.id) && !used.has(r.id),
+      canEnter,
+      opening,
+      canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,
     };
   });
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];

@@ -31,6 +31,12 @@ import {
   errorBody,
   health,
   idParams,
+  journalCorrected,
+  journalCorrectBody,
+  journalCorrectParams,
+  journalError,
+  journalPosted,
+  journalPostBody,
   inviteBody,
   linkBody,
   connectionParams,
@@ -127,7 +133,42 @@ const categoryRefusals = {
   429: refusal('too_many'),
 };
 
+/** The two journal-entry routes (POLY-211 ruling §4, SC6, SC9): managers and owners, no step-up; the body is capped at 128 KiB. */
+const journalRefusals = {
+  400: refusal('invalid'),
+  401: unauthenticated,
+  403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)'),
+  404: refusal('not_found: no such entity or entry, or the caller is not a member'),
+  413: refusal('too_large: the body is over 128 KiB'),
+  415: notJson,
+  429: refusal('too_many'),
+};
+
 export const ROUTES: readonly ApiRoute[] = [
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/journal-entries',
+    summary: 'New entry (kind `entry`, 2 to 50 lines) or Set opening balance (kind `opening`) by hand',
+    request: { params: entityParams, body: journalPostBody },
+    responses: {
+      201: ok('Posted', journalPosted),
+      ...journalRefusals,
+      409: { description: 'opening_exists, with the live opening balance\'s journalNumber', schema: journalError },
+      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), or future_date', schema: journalError },
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/journal-entries/{entryId}/correct',
+    summary: 'Correct a hand entry or an opening balance: a reversal and a replacement, both or neither (never an edit)',
+    request: { params: journalCorrectParams, body: journalCorrectBody },
+    responses: {
+      201: ok('Corrected', journalCorrected),
+      ...journalRefusals,
+      409: { description: 'already_corrected (with who corrected it and when, when visible) or opening_exists', schema: journalError },
+      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date or not_correctable', schema: journalError },
+    },
+  },
   {
     method: 'GET',
     path: '/api/v1/entities/{id}/chart',

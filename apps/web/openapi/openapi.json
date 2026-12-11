@@ -133,7 +133,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -192,7 +199,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -431,7 +445,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -490,7 +511,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -549,7 +577,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -608,7 +643,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -667,7 +709,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -805,7 +854,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -864,7 +920,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -923,7 +986,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -982,7 +1052,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1041,7 +1118,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1100,7 +1184,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1159,7 +1250,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1218,7 +1316,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1314,7 +1419,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1373,7 +1485,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1432,7 +1551,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1491,7 +1617,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1550,7 +1683,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1609,7 +1749,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1668,7 +1815,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1727,7 +1881,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1875,7 +2036,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1934,7 +2102,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -1993,7 +2168,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -2052,7 +2234,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -2111,7 +2300,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -2170,7 +2366,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -2229,7 +2432,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -2288,7 +2498,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -2379,6 +2596,12 @@
                             ]
                           },
                           "canDeactivate": {
+                            "type": "boolean"
+                          },
+                          "canEnter": {
+                            "type": "boolean"
+                          },
+                          "canOpen": {
                             "type": "boolean"
                           },
                           "canReactivate": {
@@ -2481,6 +2704,31 @@
                           "number": {
                             "type": "string"
                           },
+                          "opening": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "entryId": {
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                    "type": "string"
+                                  },
+                                  "journalNumber": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "entryId",
+                                  "journalNumber"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "parentId": {
                             "anyOf": [
                               {
@@ -2520,7 +2768,10 @@
                           "canRename",
                           "canDeactivate",
                           "canReactivate",
-                          "canRemove"
+                          "canRemove",
+                          "canEnter",
+                          "opening",
+                          "canOpen"
                         ],
                         "type": "object"
                       },
@@ -2620,7 +2871,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -2679,7 +2937,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -2738,7 +3003,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3063,7 +3335,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3122,7 +3401,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3181,7 +3467,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3378,7 +3671,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3437,7 +3737,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3496,7 +3803,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3555,7 +3869,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3614,7 +3935,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3673,7 +4001,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3732,7 +4067,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3851,7 +4193,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3910,7 +4259,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -3969,7 +4325,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4028,7 +4391,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4208,7 +4578,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4267,7 +4644,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4326,7 +4710,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4473,7 +4864,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4532,7 +4930,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4591,7 +4996,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4650,7 +5062,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -4709,7 +5128,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5044,7 +5470,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5103,7 +5536,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5162,7 +5602,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5221,7 +5668,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5280,7 +5734,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5339,7 +5800,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5398,7 +5866,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     },
@@ -5468,7 +5943,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5836,7 +6318,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5895,7 +6384,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -5954,7 +6450,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6013,7 +6516,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6072,7 +6582,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6131,7 +6648,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6328,7 +6852,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6387,7 +6918,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6446,7 +6984,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6505,7 +7050,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6564,7 +7116,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6623,7 +7182,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6682,7 +7248,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6741,7 +7314,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6827,7 +7407,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6886,7 +7473,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -6945,7 +7539,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7004,7 +7605,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7063,7 +7671,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7122,7 +7737,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7389,7 +8011,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7448,7 +8077,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7507,7 +8143,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7566,7 +8209,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7625,7 +8275,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7684,7 +8341,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7743,7 +8407,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7906,7 +8577,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -7965,7 +8643,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8024,7 +8709,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8154,7 +8846,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8213,7 +8912,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8272,7 +8978,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8331,7 +9044,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8390,7 +9110,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8449,7 +9176,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8508,7 +9242,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8529,6 +9270,1779 @@
           }
         ],
         "summary": "Invite an address (the sole owner, with a fresh confirmation)"
+      }
+    },
+    "/api/v1/entities/{id}/journal-entries": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "description": {
+                        "maxLength": 4000,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "entry",
+                        "type": "string"
+                      },
+                      "lines": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accountId": {
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                              "type": "string"
+                            },
+                            "amount": {
+                              "maxLength": 40,
+                              "type": "string"
+                            },
+                            "memo": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 4000,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "side": {
+                              "enum": [
+                                "debit",
+                                "credit"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "accountId",
+                            "side",
+                            "amount",
+                            "memo"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 50,
+                        "minItems": 2,
+                        "type": "array"
+                      },
+                      "postingDate": {
+                        "maxLength": 10,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "postingDate",
+                      "description",
+                      "lines"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      "amount": {
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "opening",
+                        "type": "string"
+                      },
+                      "postingDate": {
+                        "maxLength": 10,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "accountId",
+                      "postingDate",
+                      "amount"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entryId": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "journalNumber": {
+                      "pattern": "^\\d+$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "entryId",
+                    "journalNumber"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Posted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity or entry, or the caller is not a member"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "member",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "former",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "manager",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    },
+                    "journalNumber": {
+                      "pattern": "^\\d+$",
+                      "type": "string"
+                    },
+                    "line": {
+                      "maximum": 50,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "opening_exists, with the live opening balance's journalNumber"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_large: the body is over 128 KiB"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "member",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "former",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "manager",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    },
+                    "journalNumber": {
+                      "pattern": "^\\d+$",
+                      "type": "string"
+                    },
+                    "line": {
+                      "maximum": 50,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), or future_date"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "New entry (kind `entry`, 2 to 50 lines) or Set opening balance (kind `opening`) by hand"
+      }
+    },
+    "/api/v1/entities/{id}/journal-entries/{entryId}/correct": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "description": {
+                        "maxLength": 4000,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "entry",
+                        "type": "string"
+                      },
+                      "lines": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accountId": {
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                              "type": "string"
+                            },
+                            "amount": {
+                              "maxLength": 40,
+                              "type": "string"
+                            },
+                            "memo": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 4000,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "side": {
+                              "enum": [
+                                "debit",
+                                "credit"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "accountId",
+                            "side",
+                            "amount",
+                            "memo"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 50,
+                        "minItems": 2,
+                        "type": "array"
+                      },
+                      "postingDate": {
+                        "maxLength": 10,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "postingDate",
+                      "description",
+                      "lines"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "opening",
+                        "type": "string"
+                      },
+                      "postingDate": {
+                        "maxLength": 10,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "postingDate",
+                      "amount"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "replacement": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "entryId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "journalNumber": {
+                          "pattern": "^\\d+$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entryId",
+                        "journalNumber"
+                      ],
+                      "type": "object"
+                    },
+                    "reversal": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "entryId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "journalNumber": {
+                          "pattern": "^\\d+$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entryId",
+                        "journalNumber"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "reversal",
+                    "replacement"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Corrected"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity or entry, or the caller is not a member"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "member",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "former",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "manager",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    },
+                    "journalNumber": {
+                      "pattern": "^\\d+$",
+                      "type": "string"
+                    },
+                    "line": {
+                      "maximum": 50,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "already_corrected (with who corrected it and when, when visible) or opening_exists"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_large: the body is over 128 KiB"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "member",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "former",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "manager",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    },
+                    "journalNumber": {
+                      "pattern": "^\\d+$",
+                      "type": "string"
+                    },
+                    "line": {
+                      "maximum": 50,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), future_date or not_correctable"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Correct a hand entry or an opening balance: a reversal and a replacement, both or neither (never an edit)"
       }
     },
     "/api/v1/entities/{id}/members": {
@@ -8636,7 +11150,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8695,7 +11216,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8754,7 +11282,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8878,7 +11413,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8937,7 +11479,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -8996,7 +11545,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9055,7 +11611,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9114,7 +11677,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9286,7 +11856,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9345,7 +11922,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9404,7 +11988,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9463,7 +12054,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9522,7 +12120,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9581,7 +12186,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9714,7 +12326,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9773,7 +12392,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9832,7 +12458,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9891,7 +12524,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -9950,7 +12590,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10009,7 +12656,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10068,7 +12722,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10246,7 +12907,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10305,7 +12973,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10364,7 +13039,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10423,7 +13105,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10482,7 +13171,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10541,7 +13237,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10738,7 +13441,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10797,7 +13507,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -10856,7 +13573,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11017,7 +13741,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11076,7 +13807,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11135,7 +13873,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11194,7 +13939,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11253,7 +14005,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11312,7 +14071,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11371,7 +14137,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11430,7 +14203,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11526,7 +14306,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11585,7 +14372,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11644,7 +14438,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11703,7 +14504,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11762,7 +14570,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11821,7 +14636,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -11880,7 +14702,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12012,7 +14841,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12071,7 +14907,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12130,7 +14973,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12189,7 +15039,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12333,7 +15190,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12392,7 +15256,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12492,7 +15363,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12551,7 +15429,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12610,7 +15495,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12669,7 +15561,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12813,7 +15712,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -12872,7 +15778,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13004,7 +15917,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13063,7 +15983,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13122,7 +16049,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13181,7 +16115,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13240,7 +16181,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13299,7 +16247,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13425,7 +16380,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13484,7 +16446,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13543,7 +16512,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13602,7 +16578,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13661,7 +16644,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13720,7 +16710,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13818,7 +16815,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13877,7 +16881,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13936,7 +16947,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -13995,7 +17013,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -14054,7 +17079,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }
@@ -14113,7 +17145,14 @@
                         "not_editable",
                         "has_children",
                         "has_balance",
-                        "in_use"
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable"
                       ],
                       "type": "string"
                     }

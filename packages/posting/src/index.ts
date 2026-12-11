@@ -3,7 +3,7 @@
 export const name = '@poly/posting';
 
 export * from './checks.ts';
-export { reviewList } from './list.ts';
+export { reviewList, memberNames } from './list.ts';
 export { PostingRefused, refusalOf, type RefusalCode } from './refusals.ts';
 export { suggest, suggestAccount, type CategoryMap, type Rule, type Suggestion } from './rules.ts';
 export { bankCategories, setBankCategory, BankCategoryBadAccount, BankCategoryRefused, BankCategoryStale, type BankCategoryItem, type BankCategoryList, type SetBankCategoryInput } from './bank-categories.ts';

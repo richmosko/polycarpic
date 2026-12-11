@@ -38,6 +38,54 @@ export interface ChartRow {
   canDeactivate: boolean;
   canReactivate: boolean;
   canRemove: boolean;
+  /** POLY-211: a manager, and the account is on the hand predicate (New entry may name it). */
+  canEnter: boolean;
+  /** POLY-211: the live opening entry with a line on this account, or null. */
+  opening: { entryId: string; journalNumber: string } | null;
+  /** POLY-211: `canEnter`, an asset or liability account, and no live opening balance yet. */
+  canOpen: boolean;
+}
+
+// ---- hand entries (POLY-211 ruling §2, §4): the shapes the entry dialogs and the two routes share --------------------------------------------
+
+/** At most this many lines in a hand entry; at least two. */
+export const MANUAL_MAX_LINES = 50;
+/** Description and line memo: 1 to 500 code points of the NFC form (a memo may be absent). */
+export const MANUAL_TEXT_MAX = 500;
+/** One side, dollars and cents: `^[0-9]{1,14}(\.[0-9]{1,2})?$` and above zero. */
+export const MANUAL_AMOUNT = /^[0-9]{1,14}(\.[0-9]{1,2})?$/;
+
+export type EntrySide = 'debit' | 'credit';
+export interface ManualLine {
+  accountId: string;
+  side: EntrySide;
+  amount: string;
+  memo: string | null;
+}
+export type EntryTakes = 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
+/** Every non-root account with its class and why it takes no entries by hand (`takes` is `yes` when it does). */
+export interface EntryAccount {
+  id: string;
+  number: string;
+  name: string;
+  path: string;
+  class: AccountClass;
+  takes: EntryTakes;
+}
+/** The two routes' bodies. Set opening balance names its account; its correction does not (the account is the original's). */
+export type PostBody =
+  | { kind: 'entry'; postingDate: string; description: string; lines: ManualLine[] }
+  | { kind: 'opening'; accountId: string; postingDate: string; amount: string };
+export type CorrectBody =
+  | { kind: 'entry'; postingDate: string; description: string; lines: ManualLine[] }
+  | { kind: 'opening'; postingDate: string; amount: string };
+export interface ManualPosted {
+  entryId: string;
+  journalNumber: string;
+}
+export interface ManualCorrected {
+  reversal: ManualPosted;
+  replacement: ManualPosted;
 }
 
 /** The custodial account types as stored (the stored key `crypto_wallet` is labelled "Crypto exchange"). */
