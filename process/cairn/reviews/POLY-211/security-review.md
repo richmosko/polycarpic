@@ -91,3 +91,17 @@ The drop-a-trigger cases run on a per-file cloned database (`cloneMigrated`), in
 3. **Follow-up: a stale comment.** `tests/db/manual-entry-guards.test.ts:23` still lists "an untagged category" among the refused accounts; SC4.2 withdrew it. `OFF` itself is correct.
 
 SECURITY (§4.2.1 row, the hand-entry control, Q1's outcome, the §9 log list) follows from this pass, as `security-conditions.md` §6 says.
+
+## 6. After the review
+
+- **Follow-ups closed @ `bb294bd3`.**
+  1. The double-click and double-Enter e2e cases count the entity's `journal_entry` rows by description in the database.
+  2. Set opening balance and Correct entry each have a no-answer e2e test with their own text, the field kept, the button back, and no "nothing was saved".
+  3. The stale comment is gone.
+  - The commit also gives `_30_mirror` an input that L1 admits: a reversal missing a balanced pair, refused at COMMIT, in replica mode too. That keeps the deferred mirror check proven now that L1 runs first.
+- **Gates green on `687242a7`** (qa's run; not re-run here).
+- **Open question, the Principal's: Q1 (entries with no marker).** Nothing in SECURITY accepts it.
+  - The rules of C-96 bind entries marked `manual` or `opening`. An unmarked, non-reversal entry is still governed only by `journal_line_12_postable`, which admits custodial accounts, 3100, Cash in Transit and the realized-gain accounts.
+  - No route reaches it, and the layer test keeps the unmarked writers out of `apps/web`. It is reachable only by code calling `postEntry` without a marker, or by SQL as `poly_app` with a live session.
+  - Recommendation (`security-conditions.md` §3): accept for this loop, and file the database form (refuse an unmarked non-reversal entry) on POLY-189.
+  - If the Principal accepts, the lead writes the R- entry with the Principal's reason. If the Principal declines, the database form is built before merge.
