@@ -15,7 +15,17 @@ const count = async (): Promise<number> => (await mod()).SHARD_COUNT;
 const nums = async (): Promise<number[]> => Array.from({ length: await count() }, (_, i) => i + 1);
 const lines =(s: string) => s.split('\n').filter(Boolean);
 
+// every *.test.ts below a subfolder of `dir`, at any depth
+const nested = (dir: string): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
+  if (!e.isDirectory()) return [];
+  const sub = `${dir}/${e.name}`;
+  return [...readdirSync(join(ROOT, sub)).filter((f) => f.endsWith('.test.ts')).map((f) => `${sub}/${f}`), ...nested(sub)];
+});
+
 describe('db shards: a partition of tests/db', () => {
+  it('no *.test.ts sits in a tests/db subfolder (helpers included)  [red if: one does; the vitest config globs tests/db/**, but the shard lists read the top folder only, so such a file would run in no shard]', () => {
+    expect(nested('tests/db'),'a test file in a tests/db subfolder runs in no shard; move it to tests/db/ or extend the shard lists').toEqual([]);
+  });
   it('every tests/db file is in exactly one shard, and the shard counts add up to the count on disk  [red for a file in none or in two]', async () => {
     const { partition } = await mod();
     const parts: string[][] = partition(FILES, await serial());

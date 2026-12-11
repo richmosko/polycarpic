@@ -680,7 +680,7 @@ jobs:
           echo "shard $DB_SHARD: ${#FILES[@]} files"
           pnpm exec vitest run -c tests/db/vitest.config.ts --reporter=default --reporter=json --outputFile="$VITEST_JSON" "${FILES[@]}"
 
-      # POLY-101 B2: a skipped route-policy or routing-pool test is not a pass. Directly after the battery, no `if:`.
+      # POLY-101 B2: a skipped route-policy or routing-pool test is not a pass. Directly after the battery. It runs on shard 1 only, where infra/ci/db-shards.mjs pins both files, and keeps no other condition.
       - name: "Auth row: route-policy and routing-pool tests ran"
         if: matrix.shard == 1
         env:
