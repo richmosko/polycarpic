@@ -500,3 +500,21 @@ The rest of §5 stands; there are 46 states at `73ed66c2`, and no state is remov
 **Backend's two points (backend-211, ruled):**
 1. **Yes, as built.** A7 changes the existing `correctEntry`'s reversal text; §2.1 says the hand route shares it. No test pins the old text (grep "Reversal of" at `d8747ede`: only `index.ts:188` and qa's `REVERSAL_TEXT`), and no imported correction exists (`correctEntry` has no caller outside tests).
 2. **Yes, as built.** A memo is null or 1 to 500 characters (A9); `""` is refused (400 `invalid`), and the route does not coerce it. The page sends `memo: null` for an empty or whitespace-only memo field, and never `""`.
+
+## Addendum 3: the log keys (backend-211's gap)
+
+`packages/config/log.schema.json` has `additionalProperties: false`, and its `kind` is an enum of mail kinds, so §4's `kind` and `line_count` would be dropped. This addendum replaces §4's and SC9's key lists; nothing else changes.
+
+- **New key `entry_kind`**, not `kind`: `{type: 'string', enum: ['entry', 'opening']}`. Reusing `kind` would mix hand entries with mail kinds in one log search.
+- **New key `line_count`**: `{type: 'integer', minimum: 2, maximum: 50}`. An opening balance logs 2.
+- **Lines:**
+  - `journal.manual_posted` carries exactly `entity_id`, `entry_kind`, `line_count`;
+  - `journal.manual_corrected` carries exactly `entity_id`, `entry_kind`.
+  - Both event names already fit the `event` pattern.
+- **Pins:** in `packages/config/src/log.test.ts` (qa):
+  - the allowed-fields list gains `'entry_kind', 'line_count'` under a `// POLY-211` comment;
+  - the two shapes are pinned with `toEqual` as above;
+  - the existing forbidden-name filter (payee, memo, amount, account, name, description, journal, …) stays and passes, since neither key matches it.
+  - backend-211 edits the schema.
+- **SC9** holds with these key sets, and its log test asserts them exactly. The audit position of seceng's §4 holds unchanged: the entry is its own audit record, no `audit_event` row is written, and no audit list changes.
+- **SECURITY:** only the §9 "Logged" list (l.1715) and C-33's declared-fields sentence gain the two keys and the two event names. That is seceng's text after green.
