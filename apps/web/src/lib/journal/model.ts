@@ -90,15 +90,15 @@ export function readiness(form: { date: string; description: string; lines: Edit
   const badAmounts = at((l) => badAmount(l));
   const badMemo = at((l) => textProblem(l.memo, false) !== null);
   const fail = (hint: string): Readiness => ({ ready: false, hint, debit, credit, nothing });
-  if (!dateOk(form.date, today)) return fail('Choose a date no later than today to post.');
+  if (!dateOk(form.date, today)) return fail(form.date === '' ? 'Choose a date to post.' : 'Choose today or an earlier date to post.');
   const d = textProblem(form.description, true);
-  if (d) return fail(d === 'empty' ? 'Enter a description to post.' : TEXT_PROBLEM[d]);
+  if (d) return fail(d === 'empty' ? 'Enter a description to post.' : d === 'long' ? 'Shorten the description to post.' : TEXT_PROBLEM[d]);
   if (form.lines.length < 2 || form.lines.length > MAX_LINES) return fail('An entry needs 2 to 50 lines to post.');
   if (gone.length) return fail(`Choose another account for ${lineList(gone)} to post.`);
   if (noAccount.length) return fail(`Choose an account for ${lineList(noAccount)} to post.`);
   if (noAmount.length) return fail(`Enter an amount for ${lineList(noAmount)} to post.`);
   if (badAmounts.length) return fail(`Fix the amount on ${lineList(badAmounts)} to post.`);
-  if (badMemo.length) return fail(TEXT_PROBLEM[textProblem(form.lines[badMemo[0]! - 1]!.memo, false)!]);
+  if (badMemo.length) return fail(`Fix the memo on ${lineList(badMemo)} to post.`);
   if (debit !== credit) return fail('Debits and credits must match to post.');
   return { ready: true, hint: '', debit, credit, nothing };
 }

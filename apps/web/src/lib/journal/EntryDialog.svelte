@@ -182,7 +182,13 @@
             <div class="field">
               <label for="je-date">Date</label>
               <input class="input" id="je-date" type="date" bind:value={date} max={today} disabled={locked} />
-              <div class="row-meta">The day it happened. Entries list by this date.</div>
+              {#if date === ''}
+                <div class="row-meta">Choose a date.</div>
+              {:else if date > today}
+                <div class="row-meta">Choose today or an earlier date.</div>
+              {:else}
+                <div class="row-meta">The day it happened. Entries list by this date.</div>
+              {/if}
             </div>
             <div class="field">
               <label for="je-desc">Description</label>

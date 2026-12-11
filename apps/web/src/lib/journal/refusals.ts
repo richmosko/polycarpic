@@ -52,8 +52,9 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   if (status === 404) return dead(`${c.entity} isn’t available to you now, so nothing was saved. Close to reload the page.`, { reloads: true });
   if (status === 409 && code === 'already_corrected') {
     const id = c.journalId ?? 'this entry';
-    const at = a.at ? ` at ${clockTime(a.at)}` : '';
-    return dead(`${who(a)} corrected ${id}${at}, so it can’t be corrected again and nothing was saved. Close to see the latest entry.`);
+    // A bare body (nothing visible to name) takes the designer's text with no name and no time.
+    if (!a.at) return dead(`${id} was corrected after this form opened, so it can’t be corrected again and nothing was saved. Close to see the latest entry.`, { reloads: true });
+    return dead(`${who(a)} corrected ${id} at ${clockTime(a.at)}, so it can’t be corrected again and nothing was saved. Close to see the latest entry.`, { reloads: true });
   }
   if (status === 409 && code === 'opening_exists') {
     const id = a.journalNumber ? journalId(a.journalNumber) : 'another entry';
