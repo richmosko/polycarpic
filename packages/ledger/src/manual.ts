@@ -182,7 +182,7 @@ export async function postManualEntry(tx: Tx, entityId: string, b: ManualEntryIn
   return atSavepoint(tx, entityId, (sp) => writeHandEntry(sp, entityId, b, {}));
 }
 
-/** Set opening balance: an asset is debited and Opening Balance Equity credited; a liability the other way round. */
+/** Set opening balance: the sign comes from the account's stored `normal_side` (Addendum 2): a debit-normal account is debited and Opening Balance Equity credited, a credit-normal account the other way round. */
 export async function postOpeningBalance(tx: Tx, entityId: string, b: OpeningInput): Promise<ManualPosted> {
   checkDate(b.postingDate);
   cents(b.amount);
