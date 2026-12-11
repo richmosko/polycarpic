@@ -65,13 +65,14 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(page.getByText('3 lines').first()).toBeVisible();
   });
 
-  test('the normal-balance badge reads Dr on an asset and Cr on a liability in the picker (Addendum 2)', async ({ page }) => {
+  test('the picker options read Dr on an asset and Cr on a liability, and the chosen line reads Normal balance (Addendum 2, design db0c8505)', async ({ page }) => {
     await transactions(page);
     await button(page, 'New journal entry').click();
     await dialog(page).getByRole('combobox', { name: 'Account, line 1' }).click();
     await expect(page.getByRole('option', { name: /Sailboat/ })).toContainText('Dr');
     await expect(page.getByRole('option', { name: /Boat loan/ })).toContainText('Cr');
-    await page.keyboard.press('Escape');
+    await page.getByRole('option', { name: /Sailboat/ }).click();
+    await expect(dialog(page).getByText('Normal balance Dr')).toBeVisible();
   });
 
   test('the Journal ID popover lists the legs and offers Correct entry; correcting rolls into one Corrected row with the original and its reversal in the trail', async ({ page }) => {
@@ -93,12 +94,12 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(page.getByText(/Reversal of JE-\d{6}/)).toBeVisible();
   });
 
-  test('Set opening balance from the chart menu: an asset reads "Opening balance … Dr, a debit balance, as an asset has."; Post opening balance posts one row; the menu then keeps it, aria-disabled, with the reason', async ({ page }) => {
+  test('Set opening balance from the chart menu: an asset reads "Normal balance Dr · What you own in … starts at …"; Post opening balance posts one row; the menu then keeps it, aria-disabled, with the reason', async ({ page }) => {
     await open(page, '/general-ledger?');
     await page.getByRole('button', { name: /^Actions for .*Sailboat$/ }).click();
     await page.getByRole('menuitem', { name: 'Set opening balance' }).click();
     await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('12500.00');
-    await expect(dialog(page).getByText(/Opening balance \$12,500\.00 Dr, a debit balance, as an asset has\./)).toBeVisible();
+    await expect(dialog(page).getByText(/Normal balance Dr · What you own in Sailboat starts at \$12,500\.00\./)).toBeVisible();
     await button(page, 'Post opening balance').click();
     await expect(page.getByText(/Opening balance posted as JE-\d{6} · Sailboat \$12,500\.00/)).toBeVisible();
     await page.getByRole('button', { name: /^Actions for .*Sailboat$/ }).click();
