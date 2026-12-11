@@ -34,7 +34,7 @@ Against the ruling `ruling.md` @ `d62b25cc`, the inventory @ `d62b25cc`, the des
 
 **Interaction with the chain and append-only triggers.** None harmful. `_45` sorts before `_50_chain`, so at commit the check runs first and a refusal leaves no chain row. If the chain is fired early on its own, `journal_line_15_chain_guard` refuses any later line, which covers the late-line case only when the chain fired; SC1 must not rely on that. 0053 replaces no existing function (the ruling says one `CREATE FUNCTION`); if the build turns any of it into `CREATE OR REPLACE` of an existing guard, its diff against the latest prior body goes in the build review (0052 dropped 0042's rules that way).
 
-**Definer privileges.** `poly_journal` reads `journal_entry`, `journal_line` and `ledger_account` under `USING (true)` policies, so RLS hides nothing from the check. It holds column SELECT on `ledger_account` for `id, entity_id, number, custodial_account_id, class, nature_class, parent_id, system_key, tax_tag, inactive_at` and **not `currency`**: C1 needs `GRANT SELECT (currency) ON public.ledger_account TO poly_journal` in 0053 (SC5).
+**Definer privileges.** `poly_journal` reads `journal_entry`, `journal_line` and `ledger_account` under `USING (true)` policies, so RLS hides nothing from the check. It holds column SELECT on `ledger_account` for `id, entity_id, custodial_account_id, class, nature_class, parent_id, system_key, tax_tag, inactive_at` (not `number`: granted at `0036:93`, revoked at `0036:133`) and **not `currency`**: C1 needs `GRANT SELECT (currency) ON public.ledger_account TO poly_journal` in 0053 (SC5).
 
 ## 3. Q1 for the Principal: entries with no marker
 
@@ -164,3 +164,4 @@ All twelve conditions are met by the ruling as amended.
   - **One fix to qa's wrapper at `97aefeda`.** The proxy wraps `execute` only, and `transaction` is bound to the unwrapped `tx`. The writer's savepoint callback therefore gets an unwrapped `tx`, `mutate` never fires, and the two tests fail red against a correct build.
     - The wrapper must also wrap `transaction`, so the savepoint's `tx` is proxied.
     - The control test stays.
+- **SC5, the required set:** after 0053, `poly_journal` holds exactly these ten SELECT columns on `ledger_account`: `class, currency, custodial_account_id, entity_id, id, inactive_at, nature_class, parent_id, system_key, tax_tag`. No `number`: neither 0053 function reads it. This is the set qa pins at `8de9faef`.
