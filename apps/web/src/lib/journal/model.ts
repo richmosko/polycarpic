@@ -134,3 +134,10 @@ export const offered = (accounts: readonly EntryAccount[]) => accounts.filter((a
 /** Asset and liability accounts that take an entry are the ones that take an opening balance (the chart says which). */
 export const OPENING_SIDES = { asset: { account: 'debit', equity: 'credit' }, liability: { account: 'credit', equity: 'debit' } } as const;
 
+
+/** What follows "Normal balance Dr" under a line: nothing until the line has an amount, then " · " and what it does. */
+export const normalTail = (sentence: string | null): string => (sentence === null ? '' : ` · ${sentence}`);
+
+/** The opening dialog's tail after "Normal balance Dr": nothing until the amount is valid. */
+export const openingTail = (cls: 'asset' | 'liability', name: string, shown: string | null): string =>
+  normalTail(shown === null ? null : `${cls === 'asset' ? 'What you own in' : 'What you owe on'} ${name} starts at ${shown}.`);

@@ -7,7 +7,7 @@
   import { shortDate } from '../transactions/format';
   import { fieldText, decimal, money, typedCents } from '../transactions/money';
   import { journalId } from '../transactions/requests';
-  import { dateOk, localToday } from './model';
+  import { dateOk, localToday, openingTail } from './model';
   import NormalBadge from './NormalBadge.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
   import { sendCorrection, sendEntry, type JournalAnswer, type Summary } from './requests';
@@ -181,7 +181,7 @@
               <div class="row-meta" id="ob-amt-help">{asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
             {/if}
             <div class="ob-side" aria-live="polite">
-              Normal balance <NormalBadge side={account.normalSide} />{#if cents !== null} · {asset ? `What you own in ${account.name}` : `What you owe on ${account.name}`} starts at <strong class="mono">{shown}</strong>.{/if}
+              Normal balance <NormalBadge side={account.normalSide} />{openingTail(account.class, account.name, cents === null ? null : shown)}
             </div>
           </div>
           <div class="field">

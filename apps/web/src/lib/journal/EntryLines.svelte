@@ -6,7 +6,7 @@
   import NormalBadge from './NormalBadge.svelte';
   import { badAmount, editLine, lineCents, sideOf, type EditLine } from '../transactions/edit';
   import { money } from '../transactions/money';
-  import { balancingAmount, effectSentence, lineDone, MAX_LINES, started, textProblem, TEXT_PROBLEM, totals } from './model';
+  import { balancingAmount, effectSentence, normalTail, lineDone, MAX_LINES, started, textProblem, TEXT_PROBLEM, totals } from './model';
   import type { EntryAccount } from './types';
 
   let {
@@ -173,7 +173,7 @@
       </div>
       {#if acct}
         <div class="ml-note ml-effect" class:is-folded={fold} role="row"
-          ><span role="cell">Normal balance <NormalBadge side={acct.normalSide} />{#if amount !== null} · {effectSentence(acct.class, side, acct.name, amount)}{/if}</span></div
+          ><span role="cell">Normal balance <NormalBadge side={acct.normalSide} />{normalTail(amount === null ? null : effectSentence(acct.class, side, acct.name, amount))}</span></div
         >
       {/if}
       {#if badAmount(line)}
