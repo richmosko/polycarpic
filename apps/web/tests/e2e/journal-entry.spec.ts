@@ -15,6 +15,25 @@ async function open(page: Page, path: string): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 const transactions = (page: Page) => open(page, '/transactions?');
+/** The toast is laid out: its icon is small and its text lies inside the viewport (an unstyled toast drew a page-sized icon and no text). */
+async function expectToastLaidOut(page: Page): Promise<void> {
+  const toast = page.getByRole('status').filter({ hasText: /JE-\d{6}/ }).first();
+  await expect(toast).toBeVisible();
+  const size = page.viewportSize()!;
+  const text = await toast.boundingBox();
+  expect(text, 'the toast has a box').not.toBeNull();
+  expect(text!.width, 'the toast is not wider than the viewport').toBeLessThanOrEqual(size.width);
+  expect(text!.x, 'inside on the left').toBeGreaterThanOrEqual(0);
+  expect(text!.y, 'inside at the top').toBeGreaterThanOrEqual(0);
+  expect(text!.x + text!.width, 'inside on the right').toBeLessThanOrEqual(size.width);
+  expect(text!.y + text!.height, 'inside at the bottom').toBeLessThanOrEqual(size.height);
+  const icons = toast.locator('svg');
+  for (let i = 0; i < (await icons.count()); i++) {
+    const box = await icons.nth(i).boundingBox();
+    if (box) expect(box.width, `toast icon ${i} is at most 32px wide`).toBeLessThanOrEqual(32);
+  }
+}
+
 /** Hand entries in the database with this description, whatever the page shows (SC7: a page that hides a duplicate must not pass). */
 async function entriesNamed(description: string): Promise<number> {
   const s = seed<{ testServer: unknown }>('seeds.json');
@@ -66,6 +85,7 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(button(page, 'Post entry')).not.toHaveAttribute('aria-disabled', 'true');
     await button(page, 'Post entry').click();
     await expect(page.getByText(/Posted as JE-\d{6} · Marina fees and dock repair/)).toBeVisible();
+    await expectToastLaidOut(page);
     await tab(page, 'Posted').click();
     const row = page.getByText('Marina fees and dock repair').first();
     await expect(row).toBeVisible();
@@ -95,9 +115,11 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(button(page, 'Post correction')).not.toHaveAttribute('aria-disabled', 'true');
     await button(page, 'Post correction').click();
     await expect(page.getByText(/Corrected JE-\d{6}: reversed by JE-\d{6}, replaced by JE-\d{6}/)).toBeVisible();
+    await expectToastLaidOut(page);
     await tab(page, 'Posted').click();
     await expect(page.getByText('Marina fees and dock repair, corrected').first()).toBeVisible();
     await expect(page.getByText('Corrected', { exact: true }).first()).toBeVisible();
+    expect(await page.getByText('Corrected', { exact: true }).first().evaluate((el) => { const c = getComputedStyle(el); return `${c.borderTopWidth} ${c.borderTopColor}`; }), 'the Corrected badge has a border').not.toMatch(/^0px|rgba\(0, 0, 0, 0\)/);
     await page.getByRole('button', { name: /^JE-\d{6}$/ }).first().click();
     await expect(page.getByText(/Reversal of JE-\d{6}/)).toBeVisible();
   });
