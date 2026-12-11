@@ -16,8 +16,8 @@ export const DB_SHARED = [
   // S8: the root manifests and config every package resolves through.
   /^package\.json$/, /^pnpm-workspace\.yaml$/, /^\.npmrc$/, /^tsconfig[^/]*\.json$/, /^apps\/web\/package\.json$/, /^apps\/web\/tsconfig\.json$/,
   // C25: the files the db job itself executes (its steps, the area selector, the timing report, the preflight).
-  /^\.github\/workflows\/ci\.yml$/, /^infra\/ci\/(changes\.mjs|job-report\.mjs|budgets\.json)$/,
-  /^tests\/ci\/(db-filter-imports\.test\.ts|db-areas\.test\.ts|db-harness\.test\.ts|helpers\.ts|vitest\.config\.ts)$/,
+  /^\.github\/workflows\/ci\.yml$/, /^infra\/ci\/(changes\.mjs|db-shards\.mjs|job-report\.mjs|budgets\.json)$/,
+  /^tests\/ci\/(db-filter-imports\.test\.ts|db-areas\.test\.ts|db-harness\.test\.ts|db-shards\.test\.ts|helpers\.ts|vitest\.config\.ts)$/,
 ];
 const T = (names) => names.map((n) => `tests/db/${n}.test.ts`);
 export const DB_AREAS = {
@@ -147,7 +147,7 @@ export function gateClass(paths) {
 
 // `--db-select`: env DB_AUTH DB_TENANCY DB_MIGRATE DB_OPS, each exactly true|false. Prints `all`, or the selected test files.
 // Exit 1 on a map that disagrees with the disk, on no area on, or on a bad value. The caller checks every line again (S7).
-function dbSelect() {
+async function dbSelect() {
   const fail = (m) => { console.error(`changes.mjs --db-select: ${m}`); process.exit(1); };
   const root = fileURLToPath(new URL('../../', import.meta.url));
   const listed = AREA_NAMES.flatMap((n) => DB_AREAS[n].tests);
@@ -165,13 +165,22 @@ function dbSelect() {
     if (v === 'true') on.push(n);
   }
   if (on.length === 0) fail('no area is on');
+  const shard = process.env.DB_SHARD;
+  if (shard !== undefined) {
+    // POLY-214: one shard's part of the selection, always an explicit list (an empty one prints nothing).
+    const { SHARD_COUNT, partition, loadSerial } = await import('./db-shards.mjs');
+    if (!/^[1-9]$/.test(shard) || Number(shard) > SHARD_COUNT) fail(`DB_SHARD is ${JSON.stringify(shard)}, not 1..${SHARD_COUNT}`);
+    const sel = on.length === AREA_NAMES.length ? onDisk : on.flatMap((n) => DB_AREAS[n].tests);
+    for (const f of partition(sel, await loadSerial())[Number(shard) - 1]) console.log(f);
+    return;
+  }
   if (on.length === AREA_NAMES.length) console.log('all');
   else for (const f of on.flatMap((n) => DB_AREAS[n].tests).sort()) console.log(f);
 }
 
 if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   if (process.argv.includes('--db-select')) {
-    dbSelect();
+    await dbSelect();
   } else if (process.argv.includes('--none')) {
     // A ledger-only push (anchor.mjs): no heavy suite reruns. Every key false.
     for (const k of ALL_KEYS) console.log(`${k}=false`);
