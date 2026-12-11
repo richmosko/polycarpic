@@ -39,3 +39,8 @@ Each new pin follows the ruling: the chart keys (§2.2), the `poly_journal` SELE
 **F2 (follow-up): dead file.** `apps/web/src/lib/journal/InactiveBadge.svelte` is imported nowhere since the redraw at `db0c8505`. Remove it.
 
 **F3 (follow-up): partial mock.** `apps/web/src/routes/custodial-accounts/page.server.test.ts` now spreads the real `@poly/db` into its mock, because `@poly/ledger` once built `sql` at import. `c6f89757` removed the module-level `sql` from `manual-reads.ts`. If no other module-level `sql` remains in `@poly/ledger`, restore the full mock, so the test cannot reach a real connection.
+
+**B1 closed @ `bb294bd3`.**
+- `ledger-mirror.test.ts` and `ledger-rules.test.ts` (replica mode) each gain a reversal of a four-line original that mirrors lines 1–2 and omits the balanced pair 3–4.
+- Both lines are admitted at insert: the ledger-mirror case asserts `inserted`, and the ledger-rules case makes plain `line()` calls before the commit. The mirror text is asserted at **commit**, and the count shows nothing was kept.
+- qa planted `_30` broken three ways, and each was red on the named case (run at `2516bc66`).
