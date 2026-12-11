@@ -74,7 +74,12 @@ Against the ruling `ruling.md` @ `d62b25cc`, the inventory @ `d62b25cc`, the des
 
 **SC4 — must-fail-first at the database** (each as `poly_app` under a session marker, raw SQL past the package, shown red with the planted fault named, then green):
   1. M1: a `manual` line on a custodial cash account. Fault: M1 copies P1's `WHERE a.custodial_account_id IS NULL`.
-  2. M1: lines on 3100, Cash in Transit, 4100, 4200, 7990, an account under 1300, a root, an untagged category. Fault: M1 uses the line trigger's system-key list.
+  2. M1: lines on 3100, Cash in Transit, 4100, 4200, 7990, an account under 1300, a root. Fault: M1 uses the line trigger's system-key list. (The untagged category is withdrawn because no such account can exist:
+     - every income and expense root is a category group, the legacy group included, since it sits under 7000;
+     - the shape guard's R3 refuses an untagged account under a group for every inserter (`0052:85–87`);
+     - 0052's postcondition left none on live data (`0052:335–346`).
+
+     The other rows still show the fault.)
   3. M1 is written as "no account on the hand predicate for this line" (`NOT EXISTS` over the account row, entity-scoped), never as "an account off it" through an inner join, so an account the definer cannot read refuses rather than passes. Reviewed in the build, no test.
   4. C1 three ways: currency `EUR` on a USD account; `base_amount <> native_amount`; `fx_rate` set.
   5. D1: dated UTC today + 2 refused, today + 1 commits; both dates computed from the database clock in the same transaction.
