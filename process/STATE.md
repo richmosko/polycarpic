@@ -15,7 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-210 (Manual accounts anywhere) merged 2026-12-10 via PR [#218](https://github.com/richmosko/polycarpic/pull/218) — PRD 1.7.0, ARCH 1.55.0, SECURITY 1.48.0, DESIGN 0.44.0, migrations 0051 and 0052; follow-ups on POLY-189, POLY-206 and POLY-187 (which now holds the db job split; the job's cap is 25 minutes until then)._
+- **Feature:** Caddy image: compress CVE
+- **Issue:** POLY-213 (cairn)
+- **Milestone:** POLY-M2
+- **Branch:** `feature/poly-213-caddy-compress-cve`
+- **Started:** 2026-12-11
+- **Goal:** the `build` workflow on `main` is green again: the Caddy binary carries the fixed `klauspost/compress` (CVE-2026-116591).
+- **Status:** In Progress
+
+- **Before it:** POLY-210 (Manual accounts anywhere) merged 2026-12-10 via PR [#218](https://github.com/richmosko/polycarpic/pull/218) — PRD 1.7.0, ARCH 1.55.0, SECURITY 1.48.0, DESIGN 0.44.0, migrations 0051 and 0052; follow-ups on POLY-189, POLY-206 and POLY-187 (which now holds the db job split; the job's cap is 25 minutes until then).
 
 - **Before that:** POLY-65 (Transaction categorization + tax-treatment tagging) merged 2026-12-10 via PR [#216](https://github.com/richmosko/polycarpic/pull/216) — ARCH 1.54.0, SECURITY 1.47.0, migrations 0049 and 0050; follow-ups recorded via PR [#217](https://github.com/richmosko/polycarpic/pull/217); read back on staging 2026-12-10 (66725324, 51 migrations; detail on POLY-210).
 
