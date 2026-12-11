@@ -1,7 +1,7 @@
 ---
 id: POLY-213
 title: Caddy image: compress CVE
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [process/cairn/issues/POLY-213.md, infra/caddy/**, infra/lint/**, tests/infra/**, tests/ci/**, docs/INFRA/**, docs/SECURITY/**, docs/*/*.pdf, process/STATE.md, process/cairn/reviews/POLY-213/**]
 labels: [infra, security]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/220
 created: 2026-12-10
 updated: 2026-12-10
 ---
@@ -32,3 +32,7 @@ Tier: Light with seceng's review of the exact sha (a dependency patch inside an 
 ### @team-lead — 2026-12-10
 
 Feature started. Branch: `feature/poly-213-caddy-compress-cve`. Tier: Light with seceng's review of the exact sha; roster devops-engineer and seceng.
+
+### @team-lead — 2026-12-10
+
+PR opened: https://github.com/richmosko/polycarpic/pull/220. CI run 48735676303 green on ec42f6b5; seceng passed it (review @ 41f7cb78). Awaiting the Principal's word to merge.

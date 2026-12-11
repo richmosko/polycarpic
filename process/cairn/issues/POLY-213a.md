@@ -1,7 +1,7 @@
 ---
 id: POLY-213a
 title: Security review
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-213
 blocked_by: []

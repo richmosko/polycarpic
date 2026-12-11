@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-213-caddy-compress-cve`
 - **Started:** 2026-12-11
 - **Goal:** the `build` workflow on `main` is green again: the Caddy binary carries the fixed `klauspost/compress` (CVE-2026-116591).
-- **Status:** In Progress
+- **Status:** In Review — PR [#220](https://github.com/richmosko/polycarpic/pull/220)
 
 - **Before it:** POLY-210 (Manual accounts anywhere) merged 2026-12-10 via PR [#218](https://github.com/richmosko/polycarpic/pull/218) — PRD 1.7.0, ARCH 1.55.0, SECURITY 1.48.0, DESIGN 0.44.0, migrations 0051 and 0052; follow-ups on POLY-189, POLY-206 and POLY-187 (which now holds the db job split; the job's cap is 25 minutes until then).
 
