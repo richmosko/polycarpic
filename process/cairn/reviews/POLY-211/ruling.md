@@ -386,3 +386,51 @@ Where this addendum differs from §0–§11, this addendum governs.
   - As a new table: row-level security, grants, purge and export coverage.
 - What the two parts above leave: a person who ignores "Check Posted" can post twice, visibly, and corrects it with Correct entry.
 - **Recommend:** not in this loop. File it on POLY-189.
+
+## Lead's question 1: normal balance and contra accounts (facts from the tree; no ruling change)
+
+Read at `4a0877c1`.
+
+**(a) Where an account's normal balance comes from, and whether the pages get it.**
+- It is a column: `ledger_account.normal_side`, NOT NULL, `'debit'` or `'credit'` (`0033_ledger_tables.sql:65, 72`).
+- It is not free. The shape guard refuses, for every inserter, a side that does not follow the class: asset and expense debit, everything else credit. The text is `ledger account % normal side does not follow its class` (23514, `0052:80–82`).
+- So today it is derived from the class in effect. It is stored, never chosen, and never differs from the class rule:
+  - the writers set it from the class (`packages/ledger/src/chart.ts:156`, `custodial.ts:64`);
+  - the templates carry it (`0050:25–43`).
+- **No DTO carries it.**
+  - `ChartRow` (`chart-types.ts:19–`), `PostableAccount`, `EntrySummary` and the ruling's `EntryAccount` carry `class` only.
+  - No read in `packages/ledger` or `packages/posting` selects `normal_side`. The only uses are the two INSERTs above.
+- A Dr/Cr badge can therefore be drawn from `class` today, or from a new `normalSide` field read from the column; both give the same answer now.
+
+**(b) Contra accounts.**
+- **No contra concept exists anywhere.** There is no column, no template row, no Add account option, and no word in PRD, ARCH or DESIGN (searched for "contra" at `4a0877c1`; the only hit, `0050:51`, is "Section 1256 contracts").
+- An account such as Accumulated depreciation under Assets, or Draws under Equity, can be added today (POLY-210). It takes its class's side: Accumulated depreciation is `debit`, Draws is `credit`.
+- **Nothing refuses a balance on the "wrong" side.** No rule checks the sign of a balance. Such an account simply carries a negative balance for its class (credit on an asset, debit on equity).
+- **Where the class-based assumption is used:**
+  - **Opening balance sign (ruling §2.1, A4):** by class. An asset is debited and a liability credited. So an opening balance on Accumulated depreciation would debit it, the wrong way. The form offers no other sign, because the amount is above zero.
+  - **The per-line sentences (spec § Journal entries by hand):** by class and side. A credit to Accumulated depreciation reads "What you own in Accumulated depreciation goes down by …", which is correct in effect but not in the contra account's own terms. A debit to Draws reads "… part of the owners' stake, goes down", which is correct.
+  - **Inactive (L3, `0052:380–391`):** needs a zero balance; it is sign-blind and unaffected.
+  - **Reports:** none built. POLY-206's balances and register, and POLY-63's net worth, will sum signed lines, so a contra balance lowers its group's total correctly whatever the badge says. Only the display sign (show a balance positive on its normal side) would depend on `normal_side`.
+  - **Posted list:** unsigned sum of debits; no use.
+
+**(c) What a contra flag would cost.**
+- **Schema (one migration):**
+  - `ledger_account.contra boolean NOT NULL DEFAULT false`. `ADD COLUMN` with a constant default rewrites no row; existing rows read `false`.
+  - A `poly_app` INSERT grant on the column, and SELECT.
+  - The export picks it up by itself: columns come from the catalog (`export-tables.ts:1–3`). The column changes the export's ledger_account column list; the hash chain covers only entries and lines, so it does not change.
+- **Guard:** `ledger_account_shape` is rewritten (`CREATE OR REPLACE`, a guard replacement that seceng reviews against 0052's body).
+  - The side rule becomes: the class's side, or its opposite when `contra`.
+  - Plus: `contra` only on an account with a parent and no `system_key`, and no custodial account; it does not change after insert (or does, by a ruled path).
+  - The audit payload (`0052:511–`) gains it.
+- **Add account:** a checkbox in the form ("Contra account: its balance runs against its group"), the request body and DTO, the openapi entry, and design states.
+- **Opening balance:** the sign rule becomes "debit on the normal side": by `normal_side`, not class. It is one line in `postOpeningBalance` and one in 0053's O1/L4 (asset or liability → normal side). If this loop signs by `normal_side` now, it equals class today and needs no change later.
+- **Picker and postable predicate:** unchanged.
+- **Sentences:** a contra variant per class, five new sentences (design).
+- **Where it belongs:** neither this loop nor POLY-212 (move and renumber change where an account sits, not how it balances). It is its own issue, sized Standard (one migration, one guard rewrite, Add account and design), placed before POLY-206, whose balances, register and Dr/Cr display read it.
+- **Recommendation:** in this loop, sign the opening balance and read the badge from `normal_side` rather than `class`, so nothing here changes when the flag lands. File "Contra accounts" as its own issue ahead of POLY-206. A badge drawn now is correct for every account that exists.
+
+**(d) How a manager can give an asset account a credit balance today.**
+- **On `main` today:** through the import review. A manager's line on a postable non-custodial asset may be a credit (POLY-191 Addendum 5 manager lines; POLY-210 made such assets postable), and nothing checks the account's resulting sign. That is the only path.
+- **After this loop:** also by New entry, as a credit line on the asset; nothing refuses it.
+- **Not by Set opening balance:** it always debits an asset.
+- **Not by the custodial sub-accounts' feeds,** whose locked line follows the bank's sign: a checking account can go negative on an overdraft, by the bank's own row.
