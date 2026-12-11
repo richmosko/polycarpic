@@ -446,18 +446,25 @@ Where it differs from §0–§11 and Addendum 1, this addendum governs. No route
   - Correct entry's subtitle reads "Manual journal entry · {date} · posted by {actor} · Corrects {journalId}".
   - "Correct entry" keeps its name. "New entry" in §0–§11 means this action wherever it names the screen; the state ids keep their names (`#new`, …).
 - **The gloss** gains: "Each account carries its normal balance, Dr or Cr: the side that raises it. What you own and what you spend are Dr; what you owe, what you earn and the owners' stake are Cr."
-- **The badge** reads `Dr` or `Cr`, titled "Normal balance: debit. A debit raises it." or "Normal balance: credit. A credit raises it."
+- **The normal balance is text, never a badge.**
+  - **A line's sentence:**
+    - with an account chosen: "Normal balance Dr" (or "Cr") alone;
+    - with an amount too: "Normal balance Dr · " followed by the class sentence, for example "Normal balance Dr · What you own in Sailboat goes up by $500.00." or "Normal balance Cr · What you owe on Car loan goes down by $407.50."
+    - "Dr" or "Cr" is an `abbr` titled "debit: a debit raises it" or "credit: a credit raises it".
+  - **A picker option** shows plain "Dr" or "Cr" in its tag column, titled "Normal balance: debit" or "Normal balance: credit".
+  - Set opening balance's subtitle and Correct opening balance's fixed account carry no normal balance.
 - **The live opening line:**
-  - asset: "Opening balance {amount} Dr, a debit balance, as an asset has.";
-  - liability: "Opening balance {amount} Cr, a credit balance, as a liability has."
-  - Dr or Cr comes from `normalSide` (point 2); "an asset" or "a liability" comes from `class`.
+  - asset: "Normal balance Dr · What you own in {name} starts at {amount}.";
+  - liability: "Normal balance Cr · What you owe on {name} starts at {amount}.";
+  - with the amount empty or invalid, "Normal balance Dr" (or "Cr") alone.
+  - Dr or Cr comes from `normalSide` (point 2); "What you own in" or "What you owe on" comes from `class`.
 - **§4 is unchanged:** none of its texts names the action. The §4 header "Page text (New entry and Correct entry)" reads "(New journal entry and Correct entry)".
 - **Still to apply (ux-designer):** Addendum 1's SC7 no-answer texts. At `73ed66c2`, the spec's "No answer" row and `#refused-network` still read "…so nothing was saved. Try again." That is the false claim SC7 removes. The Addendum 1 texts govern and tests take them from there.
 
 **2. The normal balance reads the stored column, not the class.**
 - **DTOs:**
   - `EntryAccount.normalSide: 'debit' | 'credit'`;
-  - `ChartRow.normalSide` (Set opening balance's subtitle and its live line, opened from the chart);
+  - `ChartRow.normalSide` (Set opening balance's live line, opened from the chart);
   - `normalSide` on every line of `manualEntries` (ledger) and `ManualRow` (posting): `lines` and each trail entry's lines. Correct entry and Correct opening balance pre-fill from these.
   - Each is selected from `ledger_account.normal_side`, never computed from `class`.
 - **Opening sign:** `postOpeningBalance` and `correctManualEntry` (kind `opening`) debit the account when its `normal_side` is `debit` and credit it when it is `credit`; 3100 takes the other side. This replaces §2.1's "asset … liability" rule; the result is the same for every account that can exist today (shape guard `0052:80`).
@@ -468,15 +475,18 @@ Where it differs from §0–§11 and Addendum 1, this addendum governs. No route
      - `postOpeningBalance` on it credits it;
      - `entryAccounts` reports `credit`.
      - Red if either reads `class`.
-  3. **e2e:** the badge reads Dr on an asset and Cr on a liability in the picker and in Set opening balance.
+  3. **e2e:**
+     - A line on an asset reads "Normal balance Dr · …" and a line on a liability "Normal balance Cr · …".
+     - The picker options read Dr and Cr.
+     - The live opening line reads "Normal balance Dr · What you own in {name} starts at {amount}."
 
-**3. The Inactive badge** (`#correct-inactive`, `#popover-inactive`; `#picker-inactive` already reads `takes`).
+**3. Inactive accounts** (`#correct-inactive`, `#popover-inactive`; `#picker-inactive` already reads `takes`). No Inactive badge anywhere in this dialog's flow.
 - **Read:** `inactive: boolean` on every line of `manualEntries` and `ManualRow` (`lines` and trail lines), set from `ledger_account.inactive_at IS NOT NULL` at read time. The same read carries `normalSide`.
 - **`#correct-inactive`:**
-  - the dialog marks that line invalid with "Inactive: it takes no new entries. Choose another account.";
+  - the line keeps the account (number and name only) and is marked invalid with "Inactive: it takes no new entries. Choose another account." in place of its sentence;
   - Post correction is disabled with "Choose another account for line {line} to post.";
   - the server's `inactive_account` (§4) is the backstop.
-- **`#popover-inactive`:** the badge after the leg's path.
+- **`#popover-inactive`:** the leg's leaf is followed by "(inactive)" in muted 12px (`.leg-inactive`), titled "Takes no new entries and is left out of the account lists. It stays in reports, its register and exports."
 - **Correct opening balance on an inactive account:** the account is fixed, so the dialog shows the §4 `inactive_account` text, Close only, with Post correction disabled. That is the drawn opening variant of the rule; no new state.
 
 **§5 map, the new states:**
