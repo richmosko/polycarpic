@@ -153,7 +153,7 @@ PR opened: <PR-URL>. Awaiting Validate.
 EOF
 ```
 
-Commit this tracker edit as a final chore commit on the branch (`chore(PT-14): tracker → in-review`) and push — the PR then carries its own status change.
+Run `scripts/cairn/cairn check` (it prints `ok`) before pushing: one bad field fails the PR's `cairn` job and costs a full run. Commit this tracker edit as a final chore commit on the branch (`chore(PT-14): tracker → in-review`) and push — the PR then carries its own status change.
 
 ### 4. Update process/STATE.md
 
