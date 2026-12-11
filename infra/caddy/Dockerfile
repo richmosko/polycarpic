@@ -1,9 +1,11 @@
 # Caddy 2.11.9 with golang.org/x/net raised to the fixed release: the published 2.11.9 binary bundles x/net 0.60.0
 # (CVE-2026-78661, HIGH, fixed in 0.62.0) and there is no newer 2.11 tag. Drop the replace when a Caddy release carries it.
+# The same binary bundles github.com/klauspost/compress v1.20.1 (CVE-2026-116591, HIGH, fixed in 1.20.2); 2.11.9 is the newest release.
+# Drop that replace when a Caddy release bundles klauspost/compress 1.20.2 or later.
 FROM caddy:2.11.9-builder@sha256:f9beaa5ddbe7df6f26ebbcf9cbf44e05a1917b9bba464f0c3229038d7e2e6e13 AS build
 # XCADDY_SETCAP=0 (the builder image sets 1): the binary must carry no file capability. edge.yml drops every capability, and the kernel then refuses
 # to exec a binary with an effective one (`operation not permitted`, POLY-104 F18). Caddy listens on 8080 and 8443 and needs none.
-RUN XCADDY_SETCAP=0 xcaddy build v2.11.9 --replace golang.org/x/net=golang.org/x/net@v0.62.0 --output /usr/bin/caddy
+RUN XCADDY_SETCAP=0 xcaddy build v2.11.9 --replace golang.org/x/net=golang.org/x/net@v0.62.0 --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 --output /usr/bin/caddy
 
 FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
 # CVE-2026-124709 (HIGH): the pinned base ships OpenSSL 3.5.9-r0, and the 2.11.9 tag on the registry is this same digest. A floor, not `=`:
