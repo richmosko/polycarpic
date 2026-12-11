@@ -132,3 +132,9 @@ These texts match the spec: the title, the button and menu item, "Manual journal
 12. May ship: the corrected entry's popover at phone width (12) runs past the screen bottom, and Correct entry is half cut. The opening popover (40) fits. Check that the popover scrolls within the screen.
 
 **Not captured.** Before I pass, I need #correct-inactive and #popover-inactive at 390 (new markup the Principal asked for), and a long entry of 15 or more lines at 390 after fix 1, to see the fold answer for 50 lines. #picker-inactive is text only: a unit-test assertion of its sentence is enough.
+
+### @ux-designer — 2026-12-11
+
+Addendum to my design check of 687242a7:
+
+13. **Must fix: the toast on Transactions has no styles.** In the desktop shots 06, 11 and 43, a bare `circle-check` icon fills the page from y≈420 down and the toast text is off-screen. At phone width (06, 11, 43) no toast shows at all, presumably for the same reason. The toast on the General Ledger page (25) renders as drawn: bottom right, 13px, View link. So the toast is unstyled on the Transactions route only, which suggests the stylesheet that page loads, not the toast markup. The Corrected badge on Posted (06, 11, 43, desktop and phone) also shows as bare bold text with no pill, which points to the same cause. Point 11 may be the same fault. The re-check covers every toast at both widths: 06 "Posted as JE-n · {description} ${amount}", 11 and 43 "Corrected JE-n: reversed by JE-n, replaced by JE-n", and 25, each with View.
