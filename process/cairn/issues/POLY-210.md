@@ -136,3 +136,7 @@ The Principal's decision, 2026-12-10: PR #218's CI `db` job was cancelled at its
 ### @team-lead — 2026-12-10
 
 Validate passed (architect approve, seceng pass, design sign-off; CI run 48642353397 green on 3c6d383d); merging via PR #218 on the Principal's word. Closing.
+
+### @team-lead — 2026-12-10
+
+Staging read-back after the merge (2026-12-10 23:48Z, over SSH, read-only): main build green on 8abe4745, deployed 23:46Z and healthy, 53 migrations (0051 and 0052 applied), 4 entities, 290 ledger accounts, 0 journal entries, `app.ledger_account_shape` present. Loop cost about $113 against a $155 estimate.

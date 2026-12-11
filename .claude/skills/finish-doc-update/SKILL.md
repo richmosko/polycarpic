@@ -57,6 +57,8 @@ Doc PDFs live at `docs/<DOC>/<DOC>.pdf` and are committed to the repo so they re
 
 ### 3. Push and open PR
 
+If the branch edits any tracker file, run `scripts/cairn/cairn check` first (it prints `ok`).
+
 ```bash
 git push -u origin HEAD
 ```

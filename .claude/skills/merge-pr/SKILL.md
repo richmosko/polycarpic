@@ -134,10 +134,18 @@ Do **not** tag automatically. Releases are human decisions. **Definition milesto
 
 ### 6. Hand off
 
+**Watch the push `build` run on `main` to its end** (`gh run list --branch main --event push`, the run on the merge sha) before saying anything about staging: a shared CI script or a new CVE can turn it red after a green PR, and a red build deploys nothing. Staging deploys the latest green build within about five minutes; reading it back needs the Principal's `ssh-add` and go-ahead.
+
 Report: "Feature <ID> merged. Pick next feature or transition phase."
 
 The lead reads process/STATE.md + `scripts/cairn/cairn ls --status todo` and decides: another feature in the current session cycle, plan a fresh session, or phase escalation.
 
 ### 7. Tear down the team
 
-Once the next move is decided: "Clean up the team." The shared task list disappears with it — any state that mattered should already be in the issue file / STATE.md per `/finish-feature` step 6. The next feature spawns a fresh team.
+Once the next move is decided: "Clean up the team." In this order:
+
+1. Send each teammate the shutdown request, asking it to say first whether it saved a memory this loop. Acks can arrive late; poll `ps` for the teammate processes instead of waiting for them.
+2. Per worktree, read `git -C <worktree> status --porcelain --ignored`: ignored files do not block removal and are deleted with it. Move the worktree's `temp/` to the main checkout's `temp/`. Copy each file under its `.claude/agent-memory/<role>/` to the main checkout's folder one by one, **never its `MEMORY.md`** (it holds only that loop's lines): append each of its lines to the main index only when that file is not listed there, then check that every file is indexed.
+3. Remove a worktree only when the pid in its lock reason is gone (`ps -p <pid>`) and its tree is clean: `git worktree unlock`, `git worktree remove`, `git branch -d`. A branch that needs `-D` waits for the Principal's word.
+
+The shared task list disappears with it — any state that mattered should already be in the issue file / STATE.md per `/finish-feature` step 6. The next feature spawns a fresh team.

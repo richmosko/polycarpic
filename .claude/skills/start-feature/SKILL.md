@@ -66,6 +66,8 @@ EOF
 
 Commit these two edits right away, by pathspec — `git commit -m "chore(<ID>): feature started" -- process/cairn/issues/<ID>.md process/STATE.md` (STATE after step 8) — so the tracker state change lands on the feature branch before any teammate touches the file. `cairn comment` refuses to append while another author's comment is uncommitted (PT-94 E15), so an uncommitted feature-start comment blocks the architect's gate-1 ruling.
 
+**Sub-issue `paths`.** The push guard matches every file in an assignee's commits against its sub-issue's `paths:`, read from origin's copy, and each refusal is a round-trip. Set them wide when filing, before the first teammate commit: beyond the issue's own list add `tests/**`, `layers.json`, `eslint.config.js`, `apps/*/package.json`, `packages/*/package.json`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml`, `.gitignore`, `process/cairn/reviews/<ID>/**`, `.github/workflows/**`, `infra/ci/**`, `scripts/layers/**`, the `docs/<DOC>/**` the ruling will bump, and the parent issue file for whoever ticks the criteria. Write `cairn set <ID> paths=a, b` without brackets. A sub-issue filed mid-loop lists every path its assignee has already pushed. Run `scripts/cairn/cairn check` before pushing any tracker edit.
+
 ### 5. Post the feature plan
 
 Drop a markdown block in the conversation with:
