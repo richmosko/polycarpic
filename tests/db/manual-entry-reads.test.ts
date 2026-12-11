@@ -44,7 +44,7 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
   it('has the exact keys, number order (C collation), no root, and the five classes', async () => {
     const rows = await read();
     expect(rows.length).toBeGreaterThan(10);
-    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['class', 'id', 'name', 'number', 'path', 'takes']);
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['class', 'id', 'name', 'normalSide', 'number', 'path', 'takes']);
     expect(rows.map((r) => r.number)).toEqual([...rows.map((r) => r.number)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
     expect(rows.find((r) => r.id === h.root), 'a root').toBeUndefined();
     expect(new Set(rows.map((r) => r.class))).toEqual(new Set(['asset', 'liability', 'equity', 'income', 'expense']));

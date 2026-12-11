@@ -7,6 +7,7 @@ import { count, world, type World } from './helpers/posting';
 import { must } from './helpers/pg';
 import { clearLog, logLines, rawLog, webErrors, logStream } from './helpers/web-log';
 import { connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
+import { lockOnly } from './helpers/locked';
 import {
   CORRECTED_201, LONGEST_TEXT, OPENING_TEXT, POSTED_201, Rb, asUser, rawEntry, rawLine, R, REVERSAL_TEXT, correctRoute, handAccounts, journalNumbers, line, opened, one, pair, postEntryRoute, posted, rowsOf, utcToday,
   type HandAccounts,
@@ -20,17 +21,26 @@ vi.mock('../../packages/config/src/log.ts', async (orig) => {
 let db: string;
 let w: World;
 let h: HandAccounts;
+/** The `entry` budget is 60 a minute per account: a pool of managers spreads this file's calls (item 9); the rate-limit row has its own user. */
+let pool: World['manager'][] = [];
+let turn = 0;
+const nextManager = () => pool[turn++ % pool.length]!;
 beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
   w = await world(db);
   h = await handAccounts(w);
+  pool = Array.from({ length: 12 }, () => {
+    const u = signedIn(db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, db);
+    return u;
+  });
 });
 afterAll(() => disconnect());
 
 const body = (lines = pair(w.expenses, w.income), o: Record<string, unknown> = {}) => ({ kind: 'entry', postingDate: '2026-01-15', description: 'Boat repair', lines, ...o });
 const entries = () => count(db, `SELECT count(*) FROM public.journal_entry WHERE entity_id = '${w.e}'`);
-const post = (b: unknown, who = w.manager) => postEntryRoute(w, who, b);
+const post = (b: unknown, who?: World['manager']) => postEntryRoute(w, who ?? nextManager(), b);
 const n = (k: number) => Array.from({ length: k }, (_, i) => line(i % 2 === 0 ? w.expenses : w.income, i % 2 === 0 ? 'debit' : 'credit', '1.00'));
 
 describe('POST …/journal-entries kind entry: the thin slice', () => {
@@ -60,7 +70,8 @@ describe('who may post, and the one 404 (SC6)', () => {
     const orig = await posted(w, pair(w.expenses, w.income));
     const locked = signedIn(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${locked.id}', 'manager')`, db);
-    must(`UPDATE public."user" SET two_factor_enabled = false WHERE id = '${locked.id}'`, db);
+    lockOnly(db, locked.id);
+    expect(one(db, `SELECT app.seat_locked('${w.e}', '${locked.id}')::text`), 'the fixture really locks the seat').toBe('true');
     const unknown = '00000000-0000-4000-8000-00000000dead';
     const answers = [
       await postEntryRoute(w, w.outsider, body()),
@@ -173,7 +184,7 @@ describe('account checks (step 5): the first failing line wins, and nothing is u
   it('an inactive account before a not-postable one: line order wins, and inactive is checked first for the same line', async () => {
     const a = await post(body([line(h.inactive, 'debit', '1.00'), line(h.obe, 'credit', '1.00')]));
     expect(a.body).toEqual(Rb.inactive(1).body);
-    const b = await post(body([line(w.expenses, 'debit', '1.00'), line(h.obe, 'credit', '1.00'), line(h.inactive, 'credit', '1.00')]));
+    const b = await post(body([line(w.expenses, 'debit', '2.00'), line(h.obe, 'credit', '1.00'), line(h.inactive, 'credit', '1.00')]));
     expect(b.body).toEqual(Rb.notPostable(2).body);
   });
   it('an account of another entity and an unknown id are not_postable at their line, byte for byte alike (SC8)', async () => {
@@ -281,13 +292,13 @@ describe('POST …/journal-entries/{entryId}/correct', () => {
     expect(both.find((r) => r.status === 409)!.body.code).toBe('already_corrected');
     expect(count(db, `SELECT count(*) FROM public.journal_entry WHERE reverses_entry_id = '${orig.entryId}'`)).toBe(1);
   });
-  it('a replacement on an account made inactive since is 422 inactive_account at its line', async () => {
+  it('a replacement on an account made inactive since is 422 inactive_account at its line, and neither the reversal nor the replacement is written', async () => {
     const acc = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
       SELECT entity_id, '1510', 'Shed', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
-    const orig = await posted(w, pair(acc, w.income));
-    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${acc}'`, db);
+    const orig = await posted(w, pair(w.expenses, w.income));
+    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${acc}'`, db); // no entries yet: a zero balance, so 0052's L3 admits it
     const before = journalNumbers(db, w.e);
-    const c = await correctRoute(w, w.manager, orig.entryId, body(pair(acc, w.income)));
+    const c = await correctRoute(w, nextManager(), orig.entryId, body(pair(acc, w.income)));
     expect(c.body).toEqual(Rb.inactive(1).body);
     expect(journalNumbers(db, w.e), 'both post or neither').toEqual(before);
   });
@@ -340,9 +351,9 @@ describe('rate limit and the log (SC9)', () => {
     const c = lines.find((l) => l.event === 'journal.manual_corrected')!;
     const std = new Set(['event', 'level', 'time', 'ts', 'msg', 'service', 'name', 'pid', 'hostname', 'v']);
     const keys = (l: Record<string, unknown>) => Object.keys(l).filter((k) => !std.has(k)).sort();
-    expect(keys(p)).toEqual(['entity_id', 'kind', 'line_count']);
-    expect(p).toMatchObject({ entity_id: w.e, kind: 'entry', line_count: 2 });
-    expect(keys(c)).toEqual(['entity_id', 'kind']);
+    expect(keys(p)).toEqual(['entity_id', 'entry_kind', 'line_count']);
+    expect(p).toMatchObject({ entity_id: w.e, entry_kind: 'entry', line_count: 2 });
+    expect(keys(c)).toEqual(['entity_id', 'entry_kind']);
     const raw = rawLog();
     for (const s of ['77.31', '78.31', 'secretive', 'another secret', w.expenses, w.income, w.manager.name]) expect(raw, s).not.toContain(s);
     expect(webErrors()).toEqual([]);

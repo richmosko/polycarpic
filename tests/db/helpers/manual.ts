@@ -18,7 +18,7 @@
 // (Q1's pinned limit), so every existing fixture that posts an opening balance on a bank or card account without a marker keeps working
 // unchanged. No existing fixture changes.
 import { expect } from 'vitest';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle } from '../../../packages/db/node_modules/drizzle-orm/node-postgres';
 import { pgmod } from './second-step';
 import { server } from './pg';
 import { api, type Answer } from './web-api';

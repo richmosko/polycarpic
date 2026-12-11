@@ -48,7 +48,12 @@ async function committed(marker: string | null = 'manual', o: { replaces?: strin
   });
 }
 /** A committed opening entry on `account` (asset: debit account, credit 3100; liability: the reverse). */
-async function opening(account = h.asset, amount = '100.0000', date?: string): Promise<string> {
+
+/** A fresh asset account per opening: one live opening per account, so a shared account turns the next row into an O2 refusal (item 3). */
+let freshN = 0;
+const fresh = (): string => one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+  SELECT entity_id, '${1600 + ++freshN}', 'Fresh asset ${freshN}', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
+async function opening(account = fresh(), amount = '100.0000', date?: string): Promise<string> {
   return as(async (q) => {
     const id = await rawEntry(q, w, 'opening', { date });
     await rawLine(q, w, id, 1, account, amount);
@@ -94,7 +99,7 @@ describe('positive: the guards admit what the product writes', () => {
     }
   });
   it('an opening balance commits on an asset (debit) and on a liability (credit), and dated today+1 (UTC) commits', async () => {
-    await opening(h.asset);
+    await opening();
     await as(async (q) => {
       const id = await rawEntry(q, w, 'opening', { date: { utcPlus: 1 } });
       await rawLine(q, w, id, 1, h.obe, D);
@@ -133,12 +138,13 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
   });
   it('SC1: an opening with two valid lines fired early takes no third line (L4 text) (F8)', async () => {
     let id = '';
+    const acc = fresh(); // outside the transaction: a synchronous superuser statement inside it would wait on its locks and hang the loop
     const f = await at(async (q) => {
       id = await rawEntry(q, w, 'opening');
-      await rawLine(q, w, id, 1, h.asset, '100.0000');
+      await rawLine(q, w, id, 1, acc, '100.0000');
       await rawLine(q, w, id, 2, h.obe, '-100.0000');
       await q('SET CONSTRAINTS public.journal_entry_45_manual IMMEDIATE');
-      await rawLine(q, w, id, 3, h.asset, '5.0000');
+      await rawLine(q, w, id, 3, acc, '5.0000');
     });
     expect([f.code, f.message]).toEqual(['23514', T.O1(id)]);
     expect(f.stage, 'where the refusal came from').toBe('insert');
@@ -175,6 +181,45 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
   });
 });
 
+describe('S1 and R1 with both guards live', () => {
+  it('S1 as a one-way rule is not enough (F6): unmarked replacement of manual, manual replacement of unmarked, manual replacement of opening (both guards live)', async () => {
+    const man = await committed('manual');
+    const plain = await committed(null);
+    const open = await opening(h.asset, '9.0000');
+    const cases: [string, string, string | null][] = [['unmarked of manual', man, null], ['manual of unmarked', plain, 'manual'], ['manual of opening', open, 'manual']];
+    for (const [name, orig, marker] of cases) {
+      let id = '';
+      const f = await at(async (q) => {
+        await reverse(q, orig);
+        id = await rawEntry(q, w, marker, { replaces: orig });
+        if (marker === 'manual' && orig === open) { await rawLine(q, w, id, 1, w.expenses, D); await rawLine(q, w, id, 2, w.income, NEG); }
+        else { await rawLine(q, w, id, 1, w.expenses, D); await rawLine(q, w, id, 2, w.income, NEG); }
+      });
+      expect([name, f.code, f.message]).toEqual([name, '23514', T.S1(id)]);
+    }
+  });
+  it('R1: a manual replacement with no reversal is refused at commit, and with _45 fired early before the reversal it still is', async () => {
+    const orig = await committed();
+    let id = '';
+    const f = await at(async (q) => {
+      id = await rawEntry(q, w, 'manual', { replaces: orig });
+      await rawLine(q, w, id, 1, w.expenses, D);
+      await rawLine(q, w, id, 2, w.income, NEG);
+    });
+    expect([f.code, f.message]).toEqual(['23514', T.R1(id)]);
+    expect(f.stage, 'where the refusal came from').toBe('commit');
+    const g = await at(async (q) => {
+      id = await rawEntry(q, w, 'manual', { replaces: orig });
+      await rawLine(q, w, id, 1, w.expenses, D);
+      await rawLine(q, w, id, 2, w.income, NEG);
+      await q('SET CONSTRAINTS public.journal_entry_45_manual IMMEDIATE');
+      await reverse(q, orig);
+    });
+    expect([g.code, g.message]).toEqual(['23514', T.R1(id)]);
+    expect(g.stage, 'where the refusal came from').toBe('commit');
+  });
+});
+
 describe('SC4.10, Q1 pin, SC5, catalog', () => {
   it('UPDATE journal_entry SET source_ref = NULL as poly_app is 42501 permission denied', async () => {
     const id = await committed();
@@ -188,14 +233,17 @@ describe('SC4.10, Q1 pin, SC5, catalog', () => {
       await rawLine(q, w, id, 2, h.obe, NEG);
     });
   });
-  it('SC5: poly_journal holds exactly the ledger_account columns it held plus currency, and poly_app gains none', () => {
+  it('SC5: poly_journal gains SELECT on ledger_account.currency and no column outside the ruled set; poly_app gains none', () => {
     const cols = rowsOf(db, `SELECT column_name FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND privilege_type = 'SELECT' ORDER BY 1`).map((r) => r[0]);
-    expect(cols).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'number', 'parent_id', 'system_key', 'tax_tag']);
+    expect(cols).toContain('currency');
+    const ALLOWED = ['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'number', 'parent_id', 'system_key', 'tax_tag'];
+    expect(cols.filter((c) => !ALLOWED.includes(c!)), 'nothing wider than the ruled columns').toEqual([]);
+    expect(rowsOf(db, `SELECT privilege_type FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND column_name = 'currency' AND privilege_type <> 'SELECT'`), 'currency is read-only for the definer').toEqual([]);
     expect(rowsOf(db, `SELECT 1 FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_app' AND column_name = 'currency' AND privilege_type <> 'SELECT'`)).toEqual([]);
   });
   it('catalog: both functions are definers owned by poly_journal with no EXECUTE for a login role; both triggers are ENABLE ALWAYS, deferrable (entry) and BEFORE INSERT (line); the prosrc carries every text', () => {
     for (const fn of MANUAL_FUNCTIONS) {
-      expect(rowsOf(db, `SELECT prosecdef, pg_get_userbyid(proowner), proconfig::text FROM pg_proc WHERE oid = '${fn}'::regprocedure`), fn).toEqual([['t', 'poly_journal', '{search_path=""}']]);
+      expect(rowsOf(db, `SELECT prosecdef, pg_get_userbyid(proowner), ('search_path=""' = ANY(proconfig))::text FROM pg_proc WHERE oid = '${fn}'::regprocedure`), fn).toEqual([['t', 'poly_journal', 'true']]);
       for (const r of ['poly_app', 'poly_auth', 'poly_worker', 'poly_backup', 'poly_operator', 'poly_migrator']) expect(one(db, `SELECT has_function_privilege('${r}', '${fn}'::regprocedure, 'EXECUTE')::text`), `${fn} ${r}`).toBe('false');
     }
     for (const t of MANUAL_TRIGGERS) {

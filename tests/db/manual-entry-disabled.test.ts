@@ -12,7 +12,7 @@ import { must } from './helpers/pg';
 import { connect, disconnect } from './helpers/web-api';
 import { openSuper } from './helpers/ledger';
 import { world, type World } from './helpers/posting';
-import { MANUAL_FUNCTIONS, MANUAL_TRIGGERS, PROSRC_FRAGMENTS, T, asUser, bodyOf, handAccounts, one, rawEntry, openPlanted, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
+import { utcToday, MANUAL_FUNCTIONS, MANUAL_TRIGGERS, PROSRC_FRAGMENTS, T, asUser, bodyOf, handAccounts, one, rawEntry, openPlanted, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
 
 let db: string;
 let w: World;
@@ -55,7 +55,12 @@ async function committed(marker: string | null = 'manual', o: { replaces?: strin
   });
 }
 /** A committed opening entry on `account` (asset: debit account, credit 3100; liability: the reverse). */
-async function opening(account = h.asset, amount = '100.0000', date?: string): Promise<string> {
+
+/** A fresh asset account per opening: one live opening per account, so a shared account turns the next row into an O2 refusal (item 3). */
+let freshN = 0;
+const fresh = (): string => one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+  SELECT entity_id, '${1600 + ++freshN}', 'Fresh asset ${freshN}', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
+async function opening(account = fresh(), amount = '100.0000', date?: string): Promise<string> {
   return as(async (q) => {
     const id = await rawEntry(q, w, 'opening', { date });
     await rawLine(q, w, id, 1, account, amount);
@@ -71,10 +76,10 @@ async function reverse(q: Q, orig: string, marker: string | null = null): Promis
   return rev;
 }
 /** Run `fn` on a raw superuser connection with `_13` and/or `_45` dropped in this transaction; always rolls back; resolves to what `fn` threw. */
-async function alone(drop: ('_13' | '_45')[], fn: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<void>): Promise<Fail | null> {
+async function alone(drop: ('_13' | '_45' | '_12')[], fn: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<void>): Promise<Fail | null> {
   const c = await openSuper(db, w.manager.id);
   try {
-    for (const d of drop) await c.q(d === '_13' ? 'DROP TRIGGER journal_line_13_manual ON public.journal_line' : 'DROP TRIGGER journal_entry_45_manual ON public.journal_entry');
+    for (const d of drop) await c.q(d === '_13' ? 'DROP TRIGGER journal_line_13_manual ON public.journal_line' : d === '_12' ? 'DROP TRIGGER journal_line_12_postable ON public.journal_line' : 'DROP TRIGGER journal_entry_45_manual ON public.journal_entry');
     await c.q('SET LOCAL ROLE poly_app'); // seceng §7 rule 1: the call under test is poly_app's, in the same transaction as the DISABLE and the planted rows
     await fn(c.q);
     return null;
@@ -90,7 +95,7 @@ const superLine = (q: (t: string, v?: unknown[]) => Promise<any[]>, entry: strin
   q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate) VALUES ($1,$2,$3,$4,$5,$6::numeric,$7::numeric,$8::numeric)`, [entry, w.e, n, account, o.cur ?? 'USD', amt, o.base ?? amt, o.fx ?? null]);
 
 describe('journal_entry_45_manual alone (the line guard dropped in the same transaction); each refusal comes at COMMIT, not at the insert', () => {
-  const commitRefusal = async (build: (q: any) => Promise<string>, drop: ('_13' | '_45')[] = ['_13']) => {
+  const commitRefusal = async (build: (q: any) => Promise<string>, drop: ('_13' | '_45' | '_12')[] = ['_13', '_12']) => {
     let id = '';
     let atCommit = false;
     const f = await alone(drop, async (q) => {
@@ -316,42 +321,6 @@ describe('journal_line_13_manual alone (the entry check dropped): each refusal c
       });
       expect([marker, f?.code, f?.message]).toEqual([marker, '23514', T.L0(rev)]);
     }
-  });
-  it('S1 as a one-way rule is not enough (F6): unmarked replacement of manual, manual replacement of unmarked, manual replacement of opening (_13 and _45 both live, whole transaction)', async () => {
-    const man = await committed('manual');
-    const plain = await committed(null);
-    const open = await opening(h.asset, '9.0000');
-    const cases: [string, string, string | null][] = [['unmarked of manual', man, null], ['manual of unmarked', plain, 'manual'], ['manual of opening', open, 'manual']];
-    for (const [name, orig, marker] of cases) {
-      let id = '';
-      const f = await at(async (q) => {
-        await reverse(q, orig);
-        id = await rawEntry(q, w, marker, { replaces: orig });
-        if (marker === 'manual' && orig === open) { await rawLine(q, w, id, 1, w.expenses, D); await rawLine(q, w, id, 2, w.income, NEG); }
-        else { await rawLine(q, w, id, 1, w.expenses, D); await rawLine(q, w, id, 2, w.income, NEG); }
-      });
-      expect([name, f.code, f.message]).toEqual([name, '23514', T.S1(id)]);
-    }
-  });
-  it('R1: a manual replacement with no reversal is refused at commit, and with _45 fired early before the reversal it still is', async () => {
-    const orig = await committed();
-    let id = '';
-    const f = await at(async (q) => {
-      id = await rawEntry(q, w, 'manual', { replaces: orig });
-      await rawLine(q, w, id, 1, w.expenses, D);
-      await rawLine(q, w, id, 2, w.income, NEG);
-    });
-    expect([f.code, f.message]).toEqual(['23514', T.R1(id)]);
-    expect(f.stage, 'where the refusal came from').toBe('commit');
-    const g = await at(async (q) => {
-      id = await rawEntry(q, w, 'manual', { replaces: orig });
-      await rawLine(q, w, id, 1, w.expenses, D);
-      await rawLine(q, w, id, 2, w.income, NEG);
-      await q('SET CONSTRAINTS public.journal_entry_45_manual IMMEDIATE');
-      await reverse(q, orig);
-    });
-    expect([g.code, g.message]).toEqual(['23514', T.R1(id)]);
-    expect(g.stage, 'where the refusal came from').toBe('commit');
   });
 });
 
