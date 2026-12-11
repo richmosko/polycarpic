@@ -81,7 +81,7 @@
     note = { kind: wasEntry ? 'posted' : 'opening', jid: journalId(r.answer.posted.journalNumber), text: r.summary.text, amount: r.summary.amount, entryId };
   };
   const entryHref = (entryId: string) => `/transactions?${new URLSearchParams({ entity: entity.id, entry: entryId })}`;
-  const optionOf = (a: CategoryAccount) => ({ id: a.id, number: a.number, name: a.name, path: [pathOf(list!, a), a.name].filter(Boolean).join(' › '), class: a.class as 'asset' | 'liability' });
+  const optionOf = (a: CategoryAccount) => ({ id: a.id, number: a.number, name: a.name, path: [pathOf(list!, a), a.name].filter(Boolean).join(' › '), class: a.class as 'asset' | 'liability', normalSide: a.normalSide ?? (a.class === 'asset' ? 'debit' : 'credit'), inactive: a.inactive });
   const offered = $derived(offer && list ? (list.accounts.find((a) => a.id === offer) ?? null) : null);
 
   // Yes then Continue: this dialog gives way to New custodial account, which offers the types that sit where it was opened.

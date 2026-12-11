@@ -11,6 +11,7 @@
   import NormalBadge from './NormalBadge.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
   import { sendCorrection, sendEntry, type JournalAnswer, type Summary } from './requests';
+  import type { Side } from '../transactions/types';
   import type { EntryClass, ManualRow } from './types';
 
   let {
@@ -25,7 +26,7 @@
     entityId: string;
     entity: string;
     /** The account the balance is for: an asset or a liability. */
-    account: { id: string; number: string; name: string; path: string; class: Extract<EntryClass, 'asset' | 'liability'> };
+    account: { id: string; number: string; name: string; path: string; class: Extract<EntryClass, 'asset' | 'liability'>; normalSide: Side; inactive: boolean };
     /** Set for Correct opening balance: the live opening entry. */
     original?: ManualRow | null;
     onclose: () => void;
@@ -42,7 +43,10 @@
   let amount = $state(start.amount);
   let date = $state(start.date);
   let busy = $state(false);
-  let refusal = $state<JournalRefusal | null>(null);
+  // A correction of an opening balance on an account made inactive since: the drawn variant is Close only, with nothing to post.
+  let refusal = $state<JournalRefusal | null>(
+    untrack(() => (original && account.inactive ? refusalOf({ status: 422, code: 'inactive_account', line: 1 }, { entity, mode: 'opening-correct', account: () => `${account.number} ${account.name}`, journalId: '' }) : null)),
+  );
   let working = false;
 
   const cents = $derived(typedCents(amount));
@@ -57,7 +61,7 @@
   const accountLine = $derived(`${account.number} ${account.name}`);
   // An asset is debited and Opening Balance Equity credited; a liability the other way round.
   const rows = $derived(
-    asset
+    account.normalSide === 'debit'
       ? [
           { side: 'DR', title: 'Debit', path: account.path, group: 'Assets' },
           { side: 'CR', title: 'Credit', path: 'Equity › Opening Balance Equity', group: 'Equity' },
@@ -140,7 +144,7 @@
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'} <NormalBadge cls={account.class} />{/if}
+            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'} <NormalBadge side={account.normalSide} />{/if}
           </Dialog.Description>
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
@@ -157,7 +161,7 @@
               <span class="field-label" id="ob-acct-l">Account</span>
               <div class="input input-readonly" role="textbox" aria-readonly="true" aria-labelledby="ob-acct-l">
                 <span class="icon icon-sm"><Icon name="lock" class="" /></span><span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'}
-                <NormalBadge cls={account.class} class="ml-1" />
+                <NormalBadge side={account.normalSide} class="ml-1" />
               </div>
             </div>
           {/if}
@@ -178,7 +182,7 @@
               <div class="row-meta" id="ob-amt-help">{asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
             {/if}
             <div class="ob-side" aria-live="polite">
-              Opening balance <strong class="mono">{shown}</strong> <NormalBadge cls={account.class} class="align-middle" />, a {asset ? 'debit' : 'credit'} balance, as {asset ? 'an asset' : 'a liability'} has.
+              Opening balance <strong class="mono">{shown}</strong> <NormalBadge side={account.normalSide} class="align-middle" />, a {account.normalSide === 'debit' ? 'debit' : 'credit'} balance, as {asset ? 'an asset' : 'a liability'} has.
             </div>
           </div>
           <div class="field">

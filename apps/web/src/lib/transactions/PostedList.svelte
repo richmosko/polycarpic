@@ -17,7 +17,6 @@
     marked = null,
     opened = $bindable(null),
     oncorrect,
-    inactive = new Set<string>(),
   }: {
     rows: (PostedRow | ManualRow)[];
     total: number;
@@ -27,8 +26,6 @@
     /** The entry whose Journal ID popover is open. */
     opened?: string | null;
     oncorrect?: (row: ManualRow) => void;
-    /** Ids of the accounts that are inactive now. */
-    inactive?: ReadonlySet<string>;
   } = $props();
   const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
   const isManual = (r: PostedRow | ManualRow): r is ManualRow => (r as { kind?: string }).kind === 'manual';
@@ -61,7 +58,6 @@
           <ManualPopover
             {row}
             {canPost}
-            {inactive}
             bind:open={() => opened === row.entryId, (v) => (opened = v ? row.entryId : opened === row.entryId ? null : opened)}
             oncorrect={(r) => oncorrect?.(r)}
           />

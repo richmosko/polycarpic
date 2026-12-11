@@ -1,10 +1,8 @@
 <script lang="ts">
-  // The normal-balance badge: Dr for assets and expenses, Cr for liabilities, equity and income. It comes from the account's class, never from a line's side.
-  import type { EntryClass } from './types';
-  import { normalSide } from './model';
+  // The normal-balance badge: Dr for an account a debit raises, Cr for one a credit raises. It reads the account's stored side, never a line's side.
+  import type { Side } from '../transactions/types';
 
-  let { cls, class: extra = '' }: { cls: EntryClass; class?: string } = $props();
-  const side = $derived(normalSide(cls));
+  let { side, class: extra = '' }: { side: Side; class?: string } = $props();
   const word = $derived(side === 'debit' ? 'debit' : 'credit');
 </script>
 

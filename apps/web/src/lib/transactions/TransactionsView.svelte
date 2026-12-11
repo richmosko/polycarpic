@@ -70,7 +70,6 @@
   let newButton = $state<HTMLButtonElement | null>(null);
   let handOpener: HTMLElement | null = null;
   const entryAccounts = $derived((data as { entryAccounts?: EntryAccount[] } | null)?.entryAccounts ?? []);
-  const inactive = $derived(new Set(entryAccounts.filter((a) => a.takes === 'inactive').map((a) => a.id)));
   let working = false;
   let root = $state<HTMLElement | null>(null);
   let focusAfter: string | null = null;
@@ -502,7 +501,7 @@
             </div>
           {/each}
         {:else}
-          <PostedList rows={data.posted} total={data.counts.posted} {canPost} {marked} {inactive} bind:opened oncorrect={correct} />
+          <PostedList rows={data.posted} total={data.counts.posted} {canPost} {marked} bind:opened oncorrect={correct} />
         {/if}
       </div>
     </div>
@@ -539,7 +538,7 @@
   <OpeningDialog
     {entityId}
     {entity}
-    account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.side === 'debit' ? 'asset' : 'liability' }}
+    account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide, inactive: leg.inactive }}
     original={hand.row}
     onclose={() => (hand = null)}
     ondone={handDone}

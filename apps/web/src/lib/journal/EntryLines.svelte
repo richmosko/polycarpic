@@ -126,7 +126,7 @@
             {#snippet empty(query)}{@render nothingFor(query)}{/snippet}
             {#snippet badge(it)}
               {@const a = byId.get(it.id)}
-              {#if a}{#if a.takes === 'inactive'}<InactiveBadge />{/if}<NormalBadge cls={a.class} />{/if}
+              {#if a}{#if a.takes === 'inactive'}<InactiveBadge />{/if}<NormalBadge side={a.normalSide} />{/if}
             {/snippet}
           </CategoryPicker>
         </span>

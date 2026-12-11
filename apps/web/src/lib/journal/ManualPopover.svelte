@@ -14,14 +14,11 @@
     open = $bindable(false),
     canPost,
     oncorrect,
-    inactive = new Set<string>(),
   }: {
     row: ManualRow;
     open?: boolean;
     canPost: boolean;
     oncorrect: (row: ManualRow) => void;
-    /** Accounts that are inactive now, so a leg on one carries the chart’s badge. */
-    inactive?: ReadonlySet<string>;
   } = $props();
 
   const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
@@ -32,7 +29,7 @@
   {#each list as leg, i (i)}
     <div class="trail-row" class:struck>
       <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
-      <AcctPath path={leg.path} />{#if inactive.has(leg.accountId)}<InactiveBadge />{/if}
+      <AcctPath path={leg.path} />{#if leg.inactive}<InactiveBadge />{/if}
       <span>{money(cents(leg.amount))}</span>
     </div>
   {/each}

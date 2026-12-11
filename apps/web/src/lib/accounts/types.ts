@@ -7,7 +7,7 @@ export type ChartTreeDTO = ChartTree;
 export type TaxTag = TaxTagRow;
 
 /** What the chart says of hand entries on an account (POLY-211 ruling §2.2): it takes them, may be given an opening balance, or already has one. */
-export type HandEntryFields = { canEnter?: boolean; canOpen?: boolean; opening?: { entryId: string; journalNumber: string } | null };
+export type HandEntryFields = { normalSide?: 'debit' | 'credit'; canEnter?: boolean; canOpen?: boolean; opening?: { entryId: string; journalNumber: string } | null };
 
 /** The screens' row: the wire row plus what the tree decides from it. */
 export type CategoryAccount = Omit<ChartRow, 'group'> & HandEntryFields & {

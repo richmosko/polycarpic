@@ -5,9 +5,10 @@ export type EntryClass = 'asset' | 'liability' | 'equity' | 'income' | 'expense'
 export type EntryTakes = 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
 
 /** One account of the chart with the class its line sentence needs, and why it takes no hand entry when it does not. */
-export type EntryAccount = { id: string; number: string; name: string; path: string; class: EntryClass; takes: EntryTakes };
+export type EntryAccount = { id: string; number: string; name: string; path: string; class: EntryClass; normalSide: Side; takes: EntryTakes };
 
-export type ManualLeg = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string };
+/** A leg of a hand entry, with the account's stored normal side and whether the account is inactive now (ruling Addendum 2). */
+export type ManualLeg = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: Side; inactive: boolean };
 export type TrailEntry = { journalNumber: string; role: 'original' | 'reversal'; postingDate: string; postedBy: PostedBy; postedAt: string; lines: ManualLeg[] };
 
 /** A live hand entry on Posted: one row, however many lines. */
