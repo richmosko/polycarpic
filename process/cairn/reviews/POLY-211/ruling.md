@@ -1,10 +1,10 @@
 # POLY-211 ruling: journal entries by hand (architect)
 
-Against the tree at `7bf74260` (design `docs/DESIGN/styled-screens/journal-entry.html`, spec § Journal entries by hand, flow 5.22) and the inventory (`inventory.md` @ `231fad3c`). Counts were taken at `7bf74260`. Error codes and texts in this file are exact; tests take them from here.
+Against the tree at `5b486784` (design `docs/DESIGN/styled-screens/journal-entry.html`, spec § Journal entries by hand, flow 5.22) the designer's answers to the inventory (comment on POLY-211.md @ `5b486784`), and the inventory (`inventory.md` @ `231fad3c`). Counts were taken at `5b486784`. Error codes and texts in this file are exact; tests take them from here.
 
 ## 0. In one paragraph
 
-A hand entry is a normal journal entry carrying a marker: `source_ref = 'manual'` for New entry, and `'opening'` for Set opening balance. Both are written by three new `@poly/ledger` functions behind two new routes. A new deferred check, `journal_entry_45_manual` (migration 0053), holds the hand-entry rules in the database for any entry with either marker. Rules held: the one postable predicate on every line, Opening Balance Equity only in an opening entry, one live opening balance per account, the account's currency, no date after tomorrow (UTC), and a correction keeps its original's marker and needs a reversal. A hand entry appears on the Posted tab as one row with a Journal ID popover, which carries Correct entry. Who posted it is the existing stamped `actor_id`, so no new column is added.
+A hand entry is a normal journal entry carrying a marker: `source_ref = 'manual'` for New entry, and `'opening'` for Set opening balance. Both are written by three new `@poly/ledger` functions behind two new routes. A new deferred check, `journal_entry_45_manual` (migration 0053), holds the hand-entry rules in the database for any entry with either marker. Rules held: the hand predicate (the one postable predicate, less the securities accounts under 1200 and 1300) on every line, Opening Balance Equity only in an opening entry, one live opening balance per account, the account's currency, no date after tomorrow (UTC), and a correction keeps its original's marker and needs a reversal. A hand entry appears on the Posted tab as one row with a Journal ID popover, which carries Correct entry. Who posted it is the existing stamped `actor_id`, so no new column is added.
 
 ## 1. The points, each answered once
 
@@ -13,17 +13,17 @@ Architect's points (A1 to A11, inventory §9) and the designer's (D1 to D9, comm
 | # | Answer |
 |---|---|
 | A1 (and D-scope) | **Where an entry is seen.** On the Posted tab, as the design draws (`#posted`). Each live hand entry is one row with `kind: 'manual'`; the original and its reversal fold into the corrected row. The Journal ID popover is built for manual rows in this loop (§6). The General Ledger's Journal entries tab and the register stay POLY-206's. |
-| A2 = D1 | **Picker accounts:** exactly the one postable predicate (`postableAccounts`, ARCH §3.2). No custodial account, no Opening Balance Equity, no Cash in Transit, no 4100/4200, no inactive account. It is the design's "not listed" outcome; nothing is removed. Hand lines on accounts under 1200/1300 (securities nature) are allowed: no lot exists yet (inventory §3, G7), and POLY-67 must handle existing hand lines when it adds lots (lead files the note). |
+| A2 = D1 | **Picker accounts: the hand predicate**, which is the one postable predicate (`postableAccounts`, ARCH §3.2) AND `(nature_class IS NULL OR nature_class NOT IN ('fixed_income', 'marketable'))`. A child carries its nature parent's class (shape guard R6, `0052:92–100`), so this removes everything under 1200 and 1300, as the design draws (5b486784): a securities line needs its lot (G7), and no lot exists before POLY-67. So there is no custodial account, no Opening Balance Equity, no Cash in Transit, no 4100/4200, no 7990 and no inactive account; Suspense is listed. It is the design's "not listed" outcome. |
 | A3 | **Duplicate warning and Match to that entry:** out of this loop. With custodial accounts unlisted, no hand line can name a custodial account, so the duplicate warning has nothing to compare. Match needs new draft-link rules (D10, D11). The spec's sentence "The potential-duplicate warning … applies where a line names a custodial account" is removed from § Journal entries by hand. |
-| A4 = D2 | **Opening balance:** its own route and marker (`'opening'`); it is a person's entry, stamped with their `actor_id` (the stamp refuses any other kind; no "system entry"). Accounts: asset or liability accounts on the postable predicate, as drawn. An asset is debited and 3100 credited; a liability is the other way round (`#opening`, `#opening-loan`). The description is the fixed text `Opening balance`. |
+| A4 = D2 | **Opening balance:** its own route and marker (`'opening'`); it is a person's entry, stamped with their `actor_id` (the stamp refuses any other kind; no "system entry"). Accounts: asset or liability accounts on the postable predicate, as drawn. An asset is debited and 3100 credited; a liability is the other way round (`#opening`, `#opening-loan`). The description is `Opening balance · {account name}`, the account's name at posting (the payee cell, 5b486784); it is not rewritten on a rename. |
 | D3 | **One live opening balance per account**, held in the database (§3, O2). Both drawn outcomes stay: `#menu-opening-taken` and `#opening-refused`. An account that already has entries may take one. As of need not come before them, and the help text "should" stays advice, never checked. |
-| A5 = D7 | **Correct entry:** for manual and opening entries only; an imported entry offers none in this loop. The reversal takes the original's date; the corrected entry's date, description and lines are editable; both post or neither. **No reverse-only action** (the route requires a replacement). The correction of an opening balance opens Set opening balance as **Correct opening balance**: the amount and As of are editable, and the account is fixed. That needs three new states (§5). |
+| A5 = D7 | **Correct entry:** for manual and opening entries only; an imported entry offers none in this loop. The reversal takes the original's date; the corrected entry's date, description and lines are editable; both post or neither. **No reverse-only action** (the route requires a replacement). The correction of an opening balance opens Set opening balance as **Correct opening balance**: the amount and As of are editable, and the account is fixed. That needs three new states (§5). Correct entry is offered on a hand entry, an opening balance and a corrected entry (the live end of a chain). |
 | A6 | Covered by A5: no empty replacement. |
 | A7 | **Reversal description:** `Reversal of JE-000232` (the original's Journal ID, `formatJournalId`), replacing `Reversal of <uuid>` for every new reversal (closes POLY-189 F5). Existing rows are untouched. |
 | A8 = D8 | **Amounts:** Debit and Credit columns, one side per line; the API takes `{side, amount}` with `amount` matching `^[0-9]{1,14}(\.[0-9]{1,2})?$` and above 0 (`lineAmountOk`, the import's rule). Currency is the account's (USD for every account today), base = native, no rate. |
 | A9 = D4, D8 | **Bounds:** 2 to 50 lines. The date is a calendar date and **not after today**. The server refuses a date later than its UTC date plus one day (the slack covers every time zone), and the page caps the date field at the person's local today. There is no earliest date and no closed period (`posting_date_allowed` stays the hook). The description is required: 1 to 500 characters, not only whitespace, no control or bidirectional character, refused and never trimmed or cut. A line memo is optional, with the same rule. |
 | A10 = D9 | **Who posted:** `journal_entry.actor_id`, stamped by the database (SECURITY A-5). There is no new column. A manager reads the name (`app.my_entity_members()`) or "A former member"; a viewer reads "A manager" (POLY-191 decision 10). |
-| A11 | A user-made equity account named "Retained earnings" is allowed: nothing double-counts (§9). POLY-206 labels the computed line. |
+| A11 | A user-made equity account named "Retained earnings" stays allowed in this loop: nothing double-counts (§9). The designer recommends refusing the name at Add account; that changes POLY-210's create and rename, so it goes to the lead as Q4. |
 | D5 | Codes in §4, one per row of the spec's refusal table. |
 | D6 | **Picker data:** a new ledger read, `entryAccounts` (§2.2), on both pages for a manager: every non-root account with its class and why it takes no entries. |
 
@@ -46,7 +46,7 @@ Step 5 after step 4 makes the account reads and the opening-balance check serial
   - `ManualLine = {accountId, side: 'debit' | 'credit', amount, memo: string | null}`.
   - `source_ref = 'manual'`. Debit is a positive `native_amount`, credit a negative one; `base_amount = native_amount`; `fx_rate` null; `currency` is the account's.
 - `postOpeningBalance(tx, entityId, {accountId, postingDate, amount}) → {entryId, journalNumber}`.
-  - `source_ref = 'opening'`, description `Opening balance`.
+  - `source_ref = 'opening'`, description `Opening balance · {account name}` (A4).
   - Asset: line 1 debits the account, line 2 credits 3100. Liability: line 1 debits 3100, line 2 credits the account.
   - 3100 is found by `system_key = 'opening_balance_equity'`. If it is missing, that is a plain `Error` (a 500): 0050's postcondition and the remove and inactive guards make it unreachable.
 - `correctManualEntry(tx, entityId, entryId, body) → {reversal: {entryId, journalNumber}, replacement: {entryId, journalNumber}}`.
@@ -71,16 +71,16 @@ Step 5 after step 4 makes the account reads and the opening-balance check serial
 | 2 (correct) | the original is unknown, another entity's, or malformed | `LedgerRefused` |
 | 2 (correct) | the original is not `manual` or `opening`, is a reversal, or the body's kind differs | `not_correctable` |
 | 2 (correct) | the original already has a reversal (and the 23505 race) | `already_corrected` |
-| 5 | a line's account is not in the entity's chart, or `takes` is `kept` or `custodial`; for an opening balance, also a class other than asset or liability | `not_postable` + `line` |
+| 5 | a line's account is not in the entity's chart, or `takes` is `kept`, `custodial` or `securities`; for an opening balance, also a class other than asset or liability | `not_postable` + `line` |
 | 5 | a line's account is inactive | `inactive_account` + `line` (checked before `not_postable` for the same line; the first failing line in line order wins) |
 | 5 (opening) | a live opening entry already has a line on the account | `opening_exists` + `journalNumber` |
 
 ### 2.2 Reads (the journal-SQL lint keeps them here)
 
-- **`entryAccounts(tx, entityId) → EntryAccount[]`**: `{id, number, name, path, class: 'asset' | 'liability' | 'equity' | 'income' | 'expense', takes: 'yes' | 'inactive' | 'custodial' | 'kept'}`.
+- **`entryAccounts(tx, entityId) → EntryAccount[]`**: `{id, number, name, path, class: 'asset' | 'liability' | 'equity' | 'income' | 'expense', takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept'}`.
   - It covers every account with a parent, in number order (`COLLATE "C"`).
-  - `takes` is decided in this order: custodial if `custodial_account_id` is set; else inactive if `inactive_at` is set; else `yes` if the account is on the postable predicate; else `kept`.
-  - **Parity:** the `yes` set equals `postableAccounts`' set (K2.3 extended).
+  - `takes` is decided in this order: custodial if `custodial_account_id` is set; else inactive if `inactive_at` is set; else securities if `nature_class` is `fixed_income` or `marketable`; else `yes` if the account is on the postable predicate; else `kept`.
+  - **Parity:** the `yes` set equals `postableAccounts`' set less the `securities` accounts, and equals the accounts on which a `manual` line commits (K2.3 extended).
   - Also: `PostableAccount.class` widens to the same five values (inventory §4).
 - **`manualEntries(tx, entityId, {limit, focus?}) → ManualEntry[]`** and **`manualEntryCount(tx, entityId) → number`**.
   - The rows are live hand entries: `source_ref IN ('manual', 'opening')`, `reverses_entry_id IS NULL`, and no reversal points at them.
@@ -121,8 +121,8 @@ Step 5 after step 4 makes the account reads and the opening-balance check serial
 | — | | anything else with a marker other than `manual` or `opening` returns here | |
 | D1 | `manual`, `opening` | `posting_date > (statement_timestamp() AT TIME ZONE 'UTC')::date + 1` | `journal entry % is dated after today` |
 | C1 | `manual`, `opening` | a line whose currency differs from its account's, or `base_amount <> native_amount`, or `fx_rate` not null | `journal entry % has a line outside its account's currency` |
-| M1 | `manual` | a line on an account off the predicate (the exact P1 predicate, `0052:273–279`, with no custodial exemption) | `journal line posts to account %, which takes no postings` (the existing text; `%` = account id) |
-| O1 | `opening` | not exactly two lines, or not exactly one on the entity's `opening_balance_equity`, or the other line not on an asset or liability account on the predicate | `journal entry % is not an opening balance` |
+| M1 | `manual` | a line on an account off the hand predicate (the exact P1 predicate, `0052:273–279`, with no custodial exemption, AND `(a.nature_class IS NULL OR a.nature_class NOT IN ('fixed_income', 'marketable'))`) | `journal line posts to account %, which takes no postings` (the existing text; `%` = account id) |
+| O1 | `opening` | not exactly two lines, or not exactly one on the entity's `opening_balance_equity`, or the other line not on an asset or liability account on the hand predicate | `journal entry % is not an opening balance` |
 | O2 | `opening` | another `opening` entry of the entity, with no reversal, has a line on the same account | `ledger account % already has an opening balance` |
 
 - **Serialization (unmeasured, tested in §8):** two concurrent opening balances on one account serialize on the counter lock taken by the stamp. Under READ COMMITTED, each statement of the deferred function takes a new snapshot, so the second commit's O2 sees the first.
@@ -169,7 +169,7 @@ In Set opening balance, `inactive_account` and `not_postable` drop the last sent
 
 **Changed from the design:** the `not_postable` text. Under the predicate no account stops taking hand entries because "an account was added under it" (a parent category stays postable, POLY-65 Addendum 1 (b)), so that clause is wrong.
 
-## 5. Every drawn state → route and data (39 states; three added, four edited)
+## 5. Every drawn state → route and data (41 states at 5b486784; three added, five edits)
 
 | State | Source |
 |---|---|
@@ -179,29 +179,33 @@ In Set opening balance, `inactive_account` and `not_postable` drop the last sent
 | `#viewer` | `reviewList` for a viewer: manual rows, `postedBy` `manager`, no New entry |
 | `#new`, `#new-from-account` | client; `entryAccounts` (Transactions: `ReviewList.entryAccounts`; General Ledger: the loader adds `entryAccounts` for a manager) |
 | `#picker` | `entryAccounts` with `takes = 'yes'` |
-| `#picker-inactive`, `#picker-kept` | `entryAccounts` `takes` = `inactive` / `kept`; `custodial` gives the third text |
+| `#picker-inactive`, `#picker-kept` | `entryAccounts` `takes` = `inactive` / `kept`; `custodial` and `securities` give the texts of edit 5 and the drawn custodial text |
 | `#in-progress`, `#unbalanced`, `#invalid-amount`, `#no-description`, `#balanced`, `#fifty`, `#discard`, `#posting` | client (the A8 and A9 rules, mirrored) |
 | `#posted` | POST `journal-entries` 201, then `invalidate` + `?entry=<entryId>`; toast View opens the popover |
 | `#refused-inactive`, `#refused-not-postable`, `#refused-role`, `#refused-unavailable`, `#refused-date` | §4 rows |
 | `#refused-network` | client |
-| `#popover`, `#viewer-popover` | `ManualRow` (legs, `postedBy`, `postedAt`, `corrected`, `trail`); Correct entry when `canPost` |
+| `#popover`, `#viewer-popover`, `#corrected-popover` | `ManualRow` (legs, `postedBy`, `postedAt`, `corrected`, `trail`); Correct entry when `canPost` |
 | `#correct-unchanged`, `#correct`, `#correct-posting` | client, from the `ManualRow` |
 | `#corrected` | POST `…/correct` 201; row = the replacement (`corrected: true`) |
 | `#correct-refused` | 409 `already_corrected` |
 | `#opening`, `#opening-loan`, `#opening-invalid`, `#opening-posting` | `chartTree` row (class); client |
-| `#opening-posted` | POST `journal-entries` `{kind: 'opening'}` 201 |
+| `#opening-posted` | POST `journal-entries` `{kind: 'opening'}` 201; View → `/transactions?entry=<entryId>` |
+| `#opening-on-posted` | `ManualRow` with `source: 'opening'` |
 | `#opening-refused` | 409 `opening_exists` |
 | `#added-offer` | the Add account answer plus the class the form sent |
 
 **Edits (ux-designer, before the build):**
-1. `#popover`, `#viewer-popover`: drop **Open in General Ledger**; it has no target until POLY-206, which adds it back.
+1. `#popover`, `#viewer-popover`, `#corrected-popover`: drop **Open in General Ledger**; it has no target until POLY-206, which adds it back. The note "all three show in the General Ledger" already reads "the entry's history shows all three" in the dialog (5b486784); the spec's § Correcting a posted entry follows.
 2. `#corrected`: View opens the corrected entry's popover on Posted, not the General Ledger.
-3. `#opening-posted`: **View register** becomes **View**, which opens Transactions' Posted tab at `?entry=<entryId>` with that entry's popover. The opening balance **is a Posted row**: source line `flag` "Opening balance", category cell "2 lines" over the two account names. In the spec, "It is a system entry … not a Posted row" is replaced to match.
-4. `#refused-not-postable`: the §4 text.
+3. `#refused-not-postable`: the §4 text.
+4. The spec's refusal table: remove "The entry being corrected no longer exists or isn't visible" (a member never loses sight of an entry: the journal is append-only and same-entity, so the only 404 is the entity's, and it takes the entity's text) and "Set opening balance: the entity's books lack Opening Balance Equity" (unreachable, §2.1; a 500 with the unexpected-error text).
+5. The picker's search texts gain two (exact):
+   - kept, other than 3100: "Nothing to choose for "{query}". {number} {name} is kept by the books, so it takes no entries by hand." (3100 keeps its drawn text, which points to Set opening balance.)
+   - securities: "Nothing to choose for "{query}". {number} {name} holds securities, whose entries come with their lots, so it takes no entries by hand."
 
-**Added (ux-designer):** `#opening-row` (the opening balance's row on Posted, and its popover with Correct entry); `#opening-correct` (Correct entry on an opening balance: titled "Correct opening balance", subtitle "Opening balance · {date} · posted by {actor} · Corrects {journalId}", the Balance and As of fields pre-filled, the account fixed, the reversal note as Correct entry's, and **Post correction** `aria-disabled` until the amount or the date differs); `#opening-corrected` (its toast, as `#corrected`).
+**Added (ux-designer):** `#opening-popover` (the popover of `#opening-on-posted`'s row, with Correct entry); `#opening-correct` (Correct entry on an opening balance: titled "Correct opening balance", subtitle "Opening balance · {date} · posted by {actor} · Corrects {journalId}", the Balance and As of fields pre-filled, the account fixed, the reversal note as Correct entry's, and **Post correction** `aria-disabled` until the amount or the date differs); `#opening-corrected` (its toast, as `#corrected`).
 
-**Removed:** none. No outcome drawn both ways loses: D1 was drawn as ruled, and D3 and D4 rule for the states drawn "only if".
+**Removed:** no state. No outcome drawn both ways loses: D1 was drawn as ruled, and D3 and D4 rule for the states drawn "only if". Two refusal-table rows go (edit 4).
 
 ## 6. Pages (frontend)
 
@@ -229,7 +233,7 @@ In Set opening balance, `inactive_account` and `not_postable` drop the last sent
   - unbalanced → 422 `unbalanced`;
   - a date of today+2 (UTC) → 422 `future_date`, and today+1 → 201;
   - each `takes` kind at line 2 → 422 with `line: 2`;
-  - a custodial account, 3100, 1500, 4100 and a root → `not_postable`;
+  - a custodial account, 3100, 1500, 4100, a root and an account under 1300 → `not_postable`;
   - an inactive account → `inactive_account`;
   - a description of 500 characters → 201, 501 → 400; whitespace only → 400; a control character → 400;
   - rate limit at 61 → 429.
@@ -276,12 +280,13 @@ In Set opening balance, `inactive_account` and `not_postable` drop the last sent
    - **Recommend:** accept for this loop, with a ledger unit test that each exported writer sets a marker. File the database form on POLY-189.
 2. **Journal ID popover on imported rows.** **Recommend:** out of this loop, with POLY-206 (its criterion 4). In this loop only manual rows open one, so a Journal ID is clickable on some Posted rows and not others until then.
 3. **Future-dated entries.** Ruled refused (A9), the safer default, since a typed year would otherwise move every balance shown "as of today". This is a product choice the Principal may reverse; reversing it deletes D1, the `future_date` row and `#refused-date`.
+4. **An equity account named "Retained earnings" or "Net income".** The designer recommends refusing those names at Add account and rename ("The balance sheet works out Retained earnings on its own. Choose another name."). **Recommend:** not in this loop. It changes POLY-210's create and rename (`chart.ts`), and the clash appears only once POLY-206 draws the computed lines, so it goes on POLY-206 to settle beside them.
 
 ## 11. Who builds what
 
 | Sub-issue | Owner | Builds | Paths |
 |---|---|---|---|
-| POLY-211c | ux-designer | §5 edits 1–4 and the three added states; the spec lines of A3 and edit 3 | `docs/DESIGN/**` |
+| POLY-211c | ux-designer | §5 edits 1–5 and the three added states | `docs/DESIGN/**` |
 | POLY-211b | seceng | conditions against this sha; the 0053 review; SECURITY §4.2.1 | `docs/SECURITY/**`, `process/cairn/reviews/POLY-211/**` |
 | POLY-211f | qa-engineer | §8, red first; the seam (`entryAccounts`, `ManualRow`, the two DTOs) first | `tests/**`, `packages/*/src/*.test.ts`, `apps/web/src/**/*.test.ts`, `apps/web/tests/e2e/**` |
 | POLY-211d | backend-lead | 0053 + meta; `packages/ledger/src/manual.ts`, `index.ts`, `errors.ts`, `reads.ts`, `chart.ts`, `chart-types.ts`; `packages/posting/src/list.ts`, `checks.ts`; the two routes; `apps/web/src/lib/api/schemas.ts`, `registry.ts`, `posting.ts` (or a sibling); `apps/web/openapi/openapi.json`; `apps/web/src/lib/server/rate-limit.ts`; `packages/db/sql/definers.json`; `infra/postgres/gate-check.sql`; `infra/backup/restore-lib.sh`; `packages/tenancy/permission-matrix.json` (the note) | as listed |
