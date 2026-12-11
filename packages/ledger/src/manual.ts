@@ -5,6 +5,7 @@
 // caller's transaction, so no number is used.
 import { sql, type Tx } from '@poly/db';
 import { LedgerForbidden, LedgerInputError, LedgerRefused } from './errors.ts';
+import { refused } from './internal.ts';
 import { checkDate, insertEntry, insertLines, TEXT_CONTROLS, UUID, writeReversal, type LineInput } from './entry-sql.ts';
 import { MANUAL_AMOUNT, MANUAL_MAX_LINES, MANUAL_TEXT_MAX, type CorrectBody, type ManualCorrected, type ManualLine, type ManualPosted } from './chart-types.ts';
 
@@ -178,7 +179,7 @@ async function writeOpening(tx: Tx, entityId: string, b: OpeningInput, link: Lin
 export async function postManualEntry(tx: Tx, entityId: string, b: ManualEntryInput): Promise<ManualPosted> {
   checkEntryBody(b);
   await checkCaller(tx, entityId, b.postingDate);
-  return writeHandEntry(tx, entityId, b, {});
+  return atSavepoint(tx, entityId, (sp) => writeHandEntry(sp, entityId, b, {}));
 }
 
 /** Set opening balance: an asset is debited and Opening Balance Equity credited; a liability the other way round. */
@@ -186,7 +187,31 @@ export async function postOpeningBalance(tx: Tx, entityId: string, b: OpeningInp
   checkDate(b.postingDate);
   cents(b.amount);
   await checkCaller(tx, entityId, b.postingDate);
-  return writeOpening(tx, entityId, b, {});
+  return atSavepoint(tx, entityId, (sp) => writeOpening(sp, entityId, b, {}));
+}
+
+/**
+ * SC6 seam (ruling Addendum 3): a write that the database refuses with SQLSTATE 42501 (a role or seat lost since step 2, never read off the text) is
+ * answered by what the database says now. The caller's role is read again on the same transaction: no visible entity is `LedgerRefused`, a member
+ * below manager `LedgerForbidden`, and a caller who is still a manager gets the original error back (a 500).
+ */
+export async function policyRefusal(tx: Tx, entityId: string, err: unknown): Promise<never> {
+  const res = await tx.execute<{ member: boolean; manager: boolean }>(sql`
+    SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`);
+  const r = res.rows[0]!;
+  if (!r.member) throw new LedgerRefused();
+  if (!r.manager) throw new LedgerForbidden();
+  throw err;
+}
+
+/** Steps 3 to 6 run in a savepoint, so a 42501 can be rolled back and the role read again on the caller's transaction. */
+async function atSavepoint<T>(tx: Tx, entityId: string, work: (sp: Tx) => Promise<T>): Promise<T> {
+  try {
+    return await tx.transaction((sp) => work(sp as unknown as Tx));
+  } catch (e) {
+    if (refused(e)) return policyRefusal(tx, entityId, e);
+    throw e;
+  }
 }
 
 const isReversedKey = (err: unknown): boolean => {
@@ -215,23 +240,25 @@ export async function correctManualEntry(tx: Tx, entityId: string, entryId: stri
   if (original.reverses_entry_id !== null || original.source_ref !== marker) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
   if (original.reversed) throw new LedgerInputError('already_corrected', 'this entry has already been corrected');
 
-  let reversal;
-  try {
-    reversal = await writeReversal(tx, { id: entryId, entityId, postingDate: original.posting_date, journalNumber: original.journal_number });
-  } catch (e) {
-    if (isReversedKey(e)) throw new LedgerInputError('already_corrected', 'this entry has already been corrected');
-    throw e;
-  }
-  let replacement: ManualPosted;
-  if (body.kind === 'entry') {
-    replacement = await writeHandEntry(tx, entityId, body, { replaces: entryId });
-  } else {
-    const acct = await tx.execute<{ account_id: string }>(sql`
-      SELECT l.account_id FROM public.journal_line l JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
-       WHERE l.entry_id = ${entryId}::uuid AND a.system_key IS DISTINCT FROM 'opening_balance_equity' LIMIT 1`);
-    const accountId = acct.rows[0]?.account_id;
-    if (!accountId) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
-    replacement = await writeOpening(tx, entityId, { accountId, postingDate: body.postingDate, amount: body.amount }, { replaces: entryId });
-  }
-  return { reversal: { entryId: reversal.id, journalNumber: reversal.journalNumber }, replacement };
+  return atSavepoint(tx, entityId, async (sp) => {
+    let reversal;
+    try {
+      reversal = await writeReversal(sp, { id: entryId, entityId, postingDate: original.posting_date, journalNumber: original.journal_number });
+    } catch (e) {
+      if (isReversedKey(e)) throw new LedgerInputError('already_corrected', 'this entry has already been corrected');
+      throw e;
+    }
+    let replacement: ManualPosted;
+    if (body.kind === 'entry') {
+      replacement = await writeHandEntry(sp, entityId, body, { replaces: entryId });
+    } else {
+      const acct = await sp.execute<{ account_id: string }>(sql`
+        SELECT l.account_id FROM public.journal_line l JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+         WHERE l.entry_id = ${entryId}::uuid AND a.system_key IS DISTINCT FROM 'opening_balance_equity' LIMIT 1`);
+      const accountId = acct.rows[0]?.account_id;
+      if (!accountId) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
+      replacement = await writeOpening(sp, entityId, { accountId, postingDate: body.postingDate, amount: body.amount }, { replaces: entryId });
+    }
+    return { reversal: { entryId: reversal.id, journalNumber: reversal.journalNumber }, replacement };
+  });
 }
