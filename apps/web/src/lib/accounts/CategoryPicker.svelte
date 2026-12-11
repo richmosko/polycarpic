@@ -17,6 +17,7 @@
     label,
     listLabel = label,
     placeholder = PICKER_COPY.placeholder,
+    searchHint = PICKER_COPY.search,
     clearLabel,
     inline = false,
     disabled = false,
@@ -35,6 +36,8 @@
     /** The listbox's own name when it differs from the button's ("Search accounts"). */
     listLabel?: string;
     placeholder?: string;
+    /** The search box's placeholder. */
+    searchHint?: string;
     /** When given, the list opens with this option, which chooses nothing ("Not mapped: suggest nothing"). */
     clearLabel?: string;
     /** The list opens in the flow instead of floating, for a picker inside a scrolling dialog body that would clip it. */
@@ -127,7 +130,7 @@
         type="search"
         autocomplete="off"
         aria-label={PICKER_COPY.search}
-        placeholder={PICKER_COPY.search}
+        placeholder={searchHint}
         aria-controls="{id}-list"
         aria-activedescendant="{id}-opt-{active}"
         class="border-border w-full border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"

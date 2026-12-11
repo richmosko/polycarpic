@@ -69,8 +69,8 @@
           { side: 'CR', title: 'Credit', path: 'Equity › Opening Balance Equity', group: 'Equity' },
         ]
       : [
-          { side: 'DR', title: 'Debit', path: 'Equity › Opening Balance Equity', group: 'Equity' },
           { side: 'CR', title: 'Credit', path: account.path, group: 'Liabilities' },
+          { side: 'DR', title: 'Debit', path: 'Equity › Opening Balance Equity', group: 'Equity' },
         ],
   );
 

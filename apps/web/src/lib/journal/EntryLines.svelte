@@ -125,6 +125,7 @@
             disabled={locked}
             invalid={refused?.line === n || !!gone(line)}
             current={gone(line) ? asItem(gone(line)!) : null}
+            searchHint="Search by name or number"
             foot="Not listed: bank, brokerage and card accounts, which their imports fill; inactive accounts; and accounts the books keep for themselves."
           >
             {#snippet empty(query)}{@render nothingFor(query)}{/snippet}
@@ -169,7 +170,7 @@
             <button class="ml-fold-btn" type="button" aria-expanded={!fold} aria-label="Line {n}: {side === 'debit' ? 'Debit' : 'Credit'} {money(amount)}, {acct.number} {acct.name}. Edit" onclick={() => open(line, n)}>
               <span class="ml-fold-n">{n}</span>
               <abbr class="leg-side" title={side === 'debit' ? 'Debit' : 'Credit'}>{side === 'debit' ? 'DR' : 'CR'}</abbr>
-              <span class="ml-fold-acct"><span class="combo-num mono">{acct.number}</span>{acct.name}</span>
+              <span class="ml-fold-acct"><span class="combo-num mono">{acct.number}</span><span class="ml-fold-name">{acct.name}</span></span>
               <span class="ml-fold-amt mono">{money(amount)}</span>
               <span class="icon icon-sm"><Icon name="chevronDown" class="" /></span>
             </button>
