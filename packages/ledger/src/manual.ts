@@ -196,10 +196,11 @@ export async function postOpeningBalance(tx: Tx, entityId: string, b: OpeningInp
  * below manager `LedgerForbidden`, and a caller who is still a manager gets the original error back (a 500).
  */
 export async function policyRefusal(tx: Tx, entityId: string, err: unknown): Promise<never> {
+  if (!refused(err)) throw err;
   const res = await tx.execute<{ member: boolean; manager: boolean }>(sql`
     SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`);
-  const r = res.rows[0]!;
-  if (!r.member) throw new LedgerRefused();
+  const r = res.rows[0];
+  if (!r?.member) throw new LedgerRefused();
   if (!r.manager) throw new LedgerForbidden();
   throw err;
 }
