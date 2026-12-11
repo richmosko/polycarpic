@@ -276,7 +276,7 @@ In Set opening balance, `inactive_account` and `not_postable` drop the last sent
 
 1. **The marker is the trigger's scope (risk).** 0053 binds the hand-entry rules to entries marked `manual` or `opening`. An entry inserted with no marker gets only today's line trigger, which admits a custodial account, 3100 and the gains accounts.
    - Who can reach that: only code inside `packages/ledger` (the journal-SQL lint keeps every journal statement there), or a direct database login as `poly_app`. No route or request can.
-   - The stronger option: refuse any new non-reversal entry without a known marker. That touches every test and fixture that posts with no marker (45 files under `tests/`, `apps/web/tests/` and `packages/` name a journal insert or `postEntry`; not every one lacks a marker).
+   - The stronger option: refuse any new non-reversal entry without a known marker. That touches every test and fixture that posts with no marker (44 files under `tests/`, `apps/web/tests/` and `packages/` name a journal insert or `postEntry`, 34 of them with no marker; seceng's count at `d62b25cc`, security-conditions §3).
    - **Recommend:** accept for this loop, with a ledger unit test that each exported writer sets a marker. File the database form on POLY-189.
 2. **Journal ID popover on imported rows.** **Recommend:** out of this loop, with POLY-206 (its criterion 4). In this loop only manual rows open one, so a Journal ID is clickable on some Posted rows and not others until then.
 3. **Future-dated entries.** Ruled refused (A9), the safer default, since a typed year would otherwise move every balance shown "as of today". This is a product choice the Principal may reverse; reversing it deletes D1, the `future_date` row and `#refused-date`.
@@ -294,3 +294,95 @@ In Set opening balance, `inactive_account` and `not_postable` drop the last sent
 | POLY-211a | architect | the pins review, the build review, ARCH after green: §2.4 DTOs, §3.2 (the marker, 0053, one opening per account), §3.2a (the manual-entry paragraph, G7's note for hand lines), §4 routes | `docs/ARCH/**` |
 
 Order: ux edits and seceng's conditions in parallel; then qa's seam and reds; then the builders. Backend pushes first (the DTOs the pages read).
+
+## Addendum 1: seceng's conditions (`security-conditions.md` @ `76ca385d`), all twelve
+
+Where this addendum differs from §0–§11, this addendum governs.
+
+**SC1 (blocker): ruled, form (b), as a line guard that needs no "has it run" state.**
+- The rules that depend on a line move to a new `BEFORE INSERT` row trigger, so `SET CONSTRAINTS` cannot move them. The trigger is `journal_line_13_manual` → `app.check_manual_line()`: definer, owner `poly_journal`, `SET search_path = ''`, ENABLE ALWAYS. It sorts after `_12_postable` and before `_15_chain_guard`.
+- It reads the line's entry once (`source_ref`, `reverses_entry_id`, by `(entity_id, id)`); if no entry is found, it returns `NEW` (the foreign key answers). Then, in order, each 23514:
+
+| # | When the line's entry is | Refuses the line if | Text |
+|---|---|---|---|
+| L0 | marked `manual` or `opening`, with `reverses_entry_id` set | always | `journal entry % is a reversal and carries a hand-entry marker` |
+| L1 | a reversal (SC2) | the original has no line with this `line_no` whose account, currency and `fx_rate` are equal and whose amounts are this line's negated | `journal entry % does not mirror %` (the existing text; entry, original) |
+| L2 | marked | C1 fails for this line | `journal entry % has a line outside its account's currency` |
+| L3 | `manual` | no account row on the hand predicate exists for this line (`NOT EXISTS`, entity-scoped, SC4.3) | `journal line posts to account %, which takes no postings` |
+| L4 | `opening` | the entry already has two lines; or this line is on neither 3100 nor an asset or liability account on the hand predicate; or it repeats the side the entry's existing line already holds (3100 twice, or two non-3100 lines) | `journal entry % is not an opening balance` |
+
+- **Why the early fire is then harmless.** Every line passes L0 to L4 when it is inserted. An `opening` entry fired early over two valid lines can take no third line (L4). Fired early over fewer, O1 refuses it at once.
+- The entry-level `journal_entry_45_manual` keeps S1, R1, D1, O1, O2, and C1 and M1 as a commit backstop. It gains L0's rule over the entry itself.
+- **No "fired" flag exists** for `_45`, and none is needed.
+- **Order under `SET CONSTRAINTS ALL IMMEDIATE`:** a bad line added after the early fire is refused by `_13` with L2/L3/L4's text, because it sorts before `_15_chain_guard`. A good line is refused by `_15` with `journal entry % is chained` (42501). qa asserts the refusal of each.
+- **Cost (unmeasured):** one primary-key read of the entry per line, for every line, imports included. The guard is qa's POLY-200 harness, case (b) (one entry of 200 lines): the 0053/0052 ratio of the five-round middle values must be ≤ 1.05.
+  - **Over 1.05:** the builder drops the read from `_13` and instead takes `source_ref` and `reverses_entry_id` in the read `journal_line_10_open_entry` already makes. That is a `CREATE OR REPLACE` from 0034's body, passing them to `app.check_manual_line` called from there. seceng reviews that diff. No re-ruling.
+
+**SC2: folded into 0053 as L1.**
+- Cost: one branch in the same trigger, plus a read of the original's line only for reversal lines (one per reversal line; only corrections write them).
+- Reason to fold: 0053 is open, this loop makes reversals routine, and the extra pair of SC2 is refused at insert.
+- The deferred mirror check `_30` stays: it still proves every original line is present.
+
+**SC3: accepted.**
+- L0, and the same rule at `_45`.
+- S1's *Applies to* becomes: any entry with `replaces_entry_id` where the original's marker *or* this entry's is `manual` or `opening`. The rule: the two markers are equal, or the S1 text.
+
+**SC4, SC5, SC6, SC8, SC10, SC12: accepted as written.**
+- SC5: 0053 grants `poly_journal` `SELECT (currency)` on `ledger_account` and nothing more.
+- SC8: `correctionOf` runs as the caller; if it reads nothing, the answer is 409 `{code: 'already_corrected'}` alone.
+
+**SC7: posts once, ruled in two parts; the request key goes to the lead as Q5.**
+1. Post entry, Post opening balance and Post correction are disabled synchronously on first activation, before any `await`, for Enter as well as a click, until the answer.
+2. The no-answer text, replacing §4's last row (exact):
+   - New entry: "**No answer.** The server didn't answer, so we can't tell whether it was posted. Check Posted before you try again."
+   - Set opening balance: "**No answer.** The server didn't answer, so we can't tell whether the opening balance was posted. Check Posted before you try again."
+   - Correct entry: "**No answer.** The server didn't answer, so we can't tell whether the correction was posted. Check Posted before you try again."
+   - In each case the fields stay, the post button comes back, and the Posted list behind the dialog reloads (`invalidate`).
+- ux-designer updates `#refused-network` and the spec row (edit 6).
+
+**SC9: accepted.**
+- Both routes read with `readCappedBody`, 131072 bytes (128 KiB). The largest valid body is about 110 KB: 50 lines × (500-character memo × 4 bytes + about 150), plus a 500-character description.
+- The 500-character limits count code points of the NFC form (`[...t.normalize('NFC')].length`). The text is stored as sent; the stamp normalizes it.
+- The log keys are exactly `entity_id`, `kind`, `line_count` (posted) and `entity_id`, `kind` (corrected).
+
+**SC11: accepted.**
+- New `tests/layers/poly-211-unmarked-writers.test.ts`: no non-test file under `apps/web/src` imports `postEntry`, `postEntries`, `correctEntry` or `reverseEntry` from `@poly/ledger`. It is shown red with a planted import in a route file.
+- A ledger unit test (`packages/ledger/src/manual.test.ts`): each of `postManualEntry`, `postOpeningBalance` and `correctManualEntry` writes its marker.
+- Q1 itself stays with the Principal.
+
+**Counts moved by this addendum:**
+- `definers.json` 129 → 131 (`check_manual_entry`, `check_manual_line`).
+- gate-check `definers` + 2.
+- `LEDGER_TRIGGERS` + 2 (`public.journal_entry:journal_entry_45_manual`, `public.journal_line:journal_line_13_manual`).
+- The prosrc pin covers both functions and the L0–L4 texts.
+- The other numbers of §3 and §4 are unchanged.
+
+**§8 gains (qa; red first with the planted fault named):**
+- **SC1:**
+  - a `manual` entry; `SET CONSTRAINTS public.journal_entry_45_manual IMMEDIATE`; a custodial/3100 pair → the L3 text. The same with a EUR line → the L2 text.
+  - an `opening` entry with two lines, fired early, then a third line → the L4 text;
+  - the `ALL IMMEDIATE` order case;
+  - a rolled-back savepoint → refused at commit.
+- **SC2:** the mirror lines, `_30` fired early, then a custodial pair → the L1 text.
+- **SC3:**
+  - a reversal marked `opening` → the L0 text;
+  - three marker mismatches → the S1 text.
+- **SC4.1–SC4.11** as listed by seceng, the SC4.8 early-fire case included.
+- **SC5:** the column-grant pin.
+- **SC6:** every 404 case, compared byte for byte; a seat locked mid-request → 404.
+- **SC7:**
+  - e2e: a double click and a double Enter each leave one new entry, counted by `journal_number`;
+  - the three no-answer texts.
+- **SC8:** each body compared whole; a foreign account at line 2 → `{code: 'not_postable', line: 2}`.
+- **SC9:** 129 KiB → 413 `too_large`; 500 × U+0958 → 400; the log keys exact.
+- **SC10:** the viewer's serialized page data carries no member user id; `?entry=` foreign, unknown or malformed adds nothing.
+- **SC11:** the two tests above.
+- **SC12:** a step-5 refusal, then a post → number n+1.
+- **The cost guard:** the POLY-200 case (b) ratio of SC1.
+
+**Q5 for the lead: a request key per dialog open, so a retry is always safe (seceng's stronger form).**
+- What it costs: the key must be stored where the server can find it again.
+  - As a journal column: the chain covers every entry column but `created_txid`, so this needs chain encoding version 2.
+  - As a new table: row-level security, grants, purge and export coverage.
+- What the two parts above leave: a person who ignores "Check Posted" can post twice, visibly, and corrects it with Correct entry.
+- **Recommend:** not in this loop. File it on POLY-189.
