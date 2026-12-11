@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-214-ci-split-db-job`
 - **Started:** 2026-12-11
 - **Goal:** the database battery runs as two CI jobs side by side, each under 10 minutes, and the job cap comes back down from 25.
-- **Status:** In Progress
+- **Status:** In Review — PR [#221](https://github.com/richmosko/polycarpic/pull/221)
 
 - **Before it:** POLY-213 (Caddy image: compress CVE) merged 2026-12-11 via PR [#220](https://github.com/richmosko/polycarpic/pull/220) — no doc changes; the edge runs it as `edge-5` since 2026-12-11.
 
