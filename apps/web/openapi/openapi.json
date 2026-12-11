@@ -9350,6 +9350,8 @@
                           ],
                           "type": "object"
                         },
+                        "maxItems": 50,
+                        "minItems": 2,
                         "type": "array"
                       },
                       "postingDate": {
@@ -10228,6 +10230,8 @@
                           ],
                           "type": "object"
                         },
+                        "maxItems": 50,
+                        "minItems": 2,
                         "type": "array"
                       },
                       "postingDate": {

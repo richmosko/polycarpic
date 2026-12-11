@@ -385,8 +385,7 @@ export const JOURNAL_BODY_MAX_BYTES = 131072;
 const handLine = z.strictObject({ accountId: z.uuid(), side: z.enum(['debit', 'credit']), amount: z.string().max(40), memo: z.string().max(4000).nullable() });
 const handDate = z.string().max(10);
 const handText = z.string().max(4000);
-// The count (2 to 50) is the ledger's rule, so a body with too few or too many lines is counted by the rate limit and then refused 400 `invalid`.
-const handLines = z.array(handLine);
+const handLines = z.array(handLine).min(2).max(MANUAL_MAX_LINES);
 export const journalPostBody = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('entry'), postingDate: handDate, description: handText, lines: handLines }),
   z.strictObject({ kind: z.literal('opening'), accountId: z.uuid(), postingDate: handDate, amount: z.string().max(40) }),
