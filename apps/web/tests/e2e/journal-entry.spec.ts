@@ -113,7 +113,7 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await page.getByRole('button', { name: /^Actions for .*Sailboat$/ }).click();
     const item = page.getByRole('menuitem', { name: /Set opening balance/ });
     await expect(item).toHaveAttribute('aria-disabled', 'true');
-    await expect(item).toContainText(/It has an opening balance, JE-\d{6}\. To change it, use Correct entry on that entry\./);
+    await expect(item).toHaveAccessibleDescription(/It has an opening balance, JE-\d{6}\. To change it, use Correct entry on that entry\./);
   });
 
   test('a liability reads "Normal balance Cr · What you owe on … starts at …"', async ({ page }) => {
