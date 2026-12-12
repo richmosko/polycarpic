@@ -29,6 +29,7 @@ ga: false
 | POLY-189 + POLY-190 Ledger and drill follow-ups | Full | architect, seceng | One folded loop: triggers, timeouts and guards on ledger tables, and the drill's checks that read them |
 | POLY-210 Manual accounts anywhere | Full | architect, seceng | Replaces the account guard and the postable rule, adds a delete path and an inactive column |
 | POLY-211 Manual journal entry | Full | architect, seceng | A new write route onto the journal |
+| POLY-216 Hand entries on linked accounts | Full | architect, seceng | Widens the hand-entry guards of POLY-211 to linked accounts and adds the database refusal of an unmarked entry (SECURITY R-46) |
 | POLY-206 General Ledger screens | Standard | seceng | Read-only screens over ledger reads; the first register of an entity's lines |
 | POLY-63 Per-entity dashboard and search | Standard | seceng | Reads behind guards already built; the first page of an entity's data (404, never 403) |
 | POLY-192 Custodial account create control | Standard | seceng | A control over an API that exists; the R-41 decision is the Principal's |

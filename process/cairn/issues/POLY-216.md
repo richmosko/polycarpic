@@ -1,7 +1,7 @@
 ---
 id: POLY-216
 title: Hand entries on linked accounts
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -28,3 +28,9 @@ Use cases, the Principal's:
 - [ ] Opening Balance Equity and the realized-gain accounts stay closed to hand lines.
 - [ ] The database refuses an unmarked, non-reversal entry (ruling Q1 of POLY-211, accepted for that loop only), with every existing writer shown to carry a marker.
 - [ ] The screens are designed by ux-designer before the build.
+
+## Comments
+
+### @team-lead — 2026-12-12
+
+Feature started. Branch: `feature/poly-216-hand-entries-linked-accounts`. The Principal's word, 2026-12-12: "POLY-216 next" (ahead of POLY-206).
