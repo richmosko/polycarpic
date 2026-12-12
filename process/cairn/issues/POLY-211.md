@@ -23,7 +23,7 @@ A manager posts a journal entry by hand on any account that takes postings, so a
 - [x] The entry records who posted it, and the import gates that need a raw row are restated for an entry that has none (the ruling lists which hold and which do not apply). (proved: manual-entry-routes.test.ts (actor, step 5 gates), manual-entry-reads.test.ts (postedBy); a08a4dea)
 - [x] An inactive account and an account the postable rule refuses take no hand-posted line; a reversal is exempt as it is for import. (proved: manual-entry-guards.test.ts (L3, M1, inactive), manual-entry-disabled.test.ts (each guard alone), L1 rows for the reversal exemption; a08a4dea)
 - [x] The architect's ruling states how a year's income and expenses reach equity (computed on read, or posted closing entries) and brings the question to the Principal if it needs a decision (raised by the Principal on POLY-210, 2026-12-10). (proved: ruling.md §9 rules computed on read, as recorded in DECISIONS 2026-12-10 "Income and expenses reach equity on read; no closing entries are posted", put to the Principal that day with no objection; ARCH §3.2 "Income and expense reach equity on read" states it; hand entries change nothing in it.)
-- [ ] The screens are designed by ux-designer before the build.
+- [x] The screens are designed by ux-designer before the build. — proved: docs/DESIGN/styled-screens/journal-entry.html and design-system-spec.md § Journal entries by hand, DESIGN 0.45.0, drawn at dbc3bd4d and folded with the ruling at 0da41f06, before the build; the design check of the built screens passes @ 31d029af.
 
 ## Comments
 
