@@ -41,7 +41,7 @@
   let renaming = $state<CategoryAccount | null>(null);
   let deactivating = $state<CategoryAccount | null>(null);
   let removing = $state<CategoryAccount | null>(null);
-  // Hand entries (POLY-211): New entry on an account, Set opening balance, the toast after one posts, and the offer after Add account.
+  // Hand entries (POLY-211): New journal entry on an account, Set opening balance, the toast after one posts, and the offer after Add account.
   let entering = $state<CategoryAccount | null>(null);
   let opening = $state<CategoryAccount | null>(null);
   let note = $state<Note | null>(null);

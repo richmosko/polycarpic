@@ -23,7 +23,7 @@
     list: CategoryList;
     account: CategoryAccount;
     onadd: () => void;
-    /** New entry on this account. */
+    /** New journal entry on this account. */
     onentry: () => void;
     /** Set opening balance. */
     onopening: () => void;
@@ -40,7 +40,7 @@
   const offInactive = $derived(reasons.inactive !== null);
   const offRemove = $derived(reasons.remove !== null);
   const canAdd = $derived(!account.inactive && account.add !== null);
-  // An account that takes hand entries leads with New entry on it and, when it is an asset or a liability, Set opening balance (POLY-211).
+  // An account that takes hand entries leads with New journal entry on it and, when it is an asset or a liability, Set opening balance (POLY-211).
   const canEnter = $derived(account.canEnter === true && !account.inactive);
   const canOpenAny = $derived(canEnter && (account.class === 'asset' || account.class === 'liability'));
   const openTaken = $derived(account.canOpen !== true);

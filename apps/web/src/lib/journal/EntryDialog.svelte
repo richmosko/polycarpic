@@ -1,5 +1,5 @@
 <script lang="ts">
-  // New entry, and Correct entry (the same dialog): a balanced hand entry of 2 to 50 lines. Posting disables itself before any await (SC7).
+  // New journal entry, and Correct entry (the same dialog): a balanced hand entry of 2 to 50 lines. Posting disables itself before any await (SC7).
   import '../transactions/transactions.css';
   import './journal.css';
   import { Dialog } from 'bits-ui';
@@ -30,7 +30,7 @@
     accounts: EntryAccount[];
     /** Set for Correct entry: the live entry being corrected. */
     original?: ManualRow | null;
-    /** New entry from an account's menu: line 1 holds it. */
+    /** New journal entry from an account's menu: line 1 holds it. */
     startAccount?: string | null;
     onclose: () => void;
     /** The request was answered 201, or not answered at all (the list behind is read again). */
