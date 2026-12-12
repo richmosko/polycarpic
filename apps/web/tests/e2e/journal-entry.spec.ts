@@ -230,4 +230,39 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(dialog(page).getByText(/can.t take entries by hand, so nothing was saved\. Choose another account for line 2\./)).toBeVisible();
     await expect(dialog(page).getByText(/Can.t take entries by hand\. Choose another account\./)).toBeVisible();
   });
+
+  // Design db0c8505 / 7704d9da: an account made inactive since the entry was posted. The popover leg reads "(inactive)" after the account (no badge); the
+  // Correct entry dialog keeps the line and shows the inactive error under it ("Inactive: it takes no new entries. Choose another account."), and Post correction waits.
+  test('an account made inactive after posting: the popover leg reads "(inactive)" after the account, and Correct entry shows the inactive error on that line', async ({ page }) => {
+    const s = seed<{ testServer: unknown }>('seeds.json');
+    process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
+    const { must } = await import('../../../../tests/db/helpers/sql.ts');
+    const mk = (parentKey: string, number: string, name: string, cls: string, side: string) =>
+      must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+        SELECT entity_id, '${number}', '${name}', '${cls}', '${side}', 'USD', id FROM public.ledger_account WHERE entity_id = '${ids().entity}' AND system_key = '${parentKey}'`, ids().db);
+    mk('assets', '1470', 'Dormant asset', 'asset', 'debit');
+    mk('equity', '3470', 'Dormant capital', 'equity', 'credit');
+    await transactions(page);
+    for (const [description, first, second] of [['Dormant out', ['Debit', 'Dormant asset'], ['Credit', 'Dormant capital']], ['Dormant back', ['Credit', 'Dormant asset'], ['Debit', 'Dormant capital']]] as const) {
+      await button(page, 'New journal entry').click();
+      await dialog(page).getByRole('textbox', { name: 'Description' }).fill(description);
+      await chooseAccount(page, 1, new RegExp(first[1]));
+      await dialog(page).getByRole('textbox', { name: `${first[0]}, line 1` }).fill('5.00');
+      await chooseAccount(page, 2, new RegExp(second[1]));
+      await dialog(page).getByRole('textbox', { name: `${second[0]}, line 2` }).fill('5.00');
+      await button(page, 'Post entry').click();
+      await expect(page.getByText(new RegExp(`Posted as JE-\\d{6} · ${description}`))).toBeVisible();
+    }
+    // its balance is zero again, so it may go inactive (0052's L3 refuses a balance)
+    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE entity_id = '${ids().entity}' AND number = '1470'`, ids().db);
+    await transactions(page);
+    await tab(page, 'Posted').click();
+    await page.getByRole('row').filter({ hasText: 'Dormant out' }).getByRole('button', { name: /^JE-\d{6}$/ }).click();
+    const leg = page.locator('.leg-acct').filter({ hasText: 'Dormant asset' });
+    await expect(leg).toContainText(/Dormant asset\s*\(inactive\)/);
+    await expect(leg.locator('.leg-inactive')).toHaveText('(inactive)');
+    await button(page, 'Correct entry').click();
+    await expect(dialog(page).getByText('Inactive: it takes no new entries. Choose another account.')).toBeVisible();
+    await expect(button(page, 'Post correction')).toHaveAttribute('aria-disabled', 'true');
+  });
 });
