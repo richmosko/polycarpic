@@ -149,3 +149,7 @@ Re-check of the built screens at bca706c4 (frontend-211's new shots, 390 and 128
 15. May ship: #popover-inactive (50) puts "(inactive)" in the amount column, before $75.00, and wraps the leaf to the next line, so it reads as if the amount were inactive. The drawing puts it straight after the leaf ("Consulting income (inactive)").
 
 **Verdict:** pass once 14 is fixed; the may-ship items do not block. No new shots of the rest are needed; a shot of 51 at 390 after the fix is enough.
+
+### @ux-designer — 2026-12-11
+
+Design check of 7704d9da: **pass.** 14 is fixed: in #correct-inactive at 390, the combo has a red border and the red "Inactive: it takes no new entries. Choose another account." replaces the sentence. 15 is fixed: #popover-inactive reads "Consulting income (inactive)". These may ship and do not block: 7, 8, 9, 12, and the dotted underline on the picker tag.
