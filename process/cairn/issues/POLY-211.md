@@ -1,7 +1,7 @@
 ---
 id: POLY-211
 title: Manual journal entry
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-210]
@@ -10,7 +10,7 @@ labels: []
 priority: P1
 pr: https://github.com/richmosko/polycarpic/pull/222
 created: 2026-12-10
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 A manager posts a journal entry by hand on any account that takes postings, so an account with no feed carries a balance: a boat, a loan, cash on hand, a payable. Runs as its own loop straight after POLY-210 and ahead of POLY-63 (Principal, 2026-12-10). Tier proposed: Full (architect, seceng): it is a new write route onto the journal. Design first. Source: POLY-210's inventory §4 (`postEntry` and `correctEntry` exist in `packages/ledger/src/index.ts` with every database guard; no route and no screen call them).
@@ -157,3 +157,7 @@ Design check of 7704d9da: **pass.** 14 is fixed: in #correct-inactive at 390, th
 ### @team-lead — 2026-12-11
 
 PR opened: https://github.com/richmosko/polycarpic/pull/222. Awaiting Validate.
+
+### @team-lead — 2026-12-12
+
+Validate passed; merging via PR #222. Closing. The Principal accepted ruling Q1 for this loop on 2026-12-12 (SECURITY R-46); the widening of hand entries to linked accounts is POLY-216.
