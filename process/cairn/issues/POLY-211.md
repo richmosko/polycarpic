@@ -138,3 +138,14 @@ These texts match the spec: the title, the button and menu item, "Manual journal
 Addendum to my design check of 687242a7:
 
 13. **Must fix: the toast on Transactions has no styles.** In the desktop shots 06, 11 and 43, a bare `circle-check` icon fills the page from y≈420 down and the toast text is off-screen. At phone width (06, 11, 43) no toast shows at all, presumably for the same reason. The toast on the General Ledger page (25) renders as drawn: bottom right, 13px, View link. So the toast is unstyled on the Transactions route only, which suggests the stylesheet that page loads, not the toast markup. The Corrected badge on Posted (06, 11, 43, desktop and phone) also shows as bare bold text with no pill, which points to the same cause. Point 11 may be the same fault. The re-check covers every toast at both widths: 06 "Posted as JE-n · {description} ${amount}", 11 and 43 "Corrected JE-n: reversed by JE-n, replaced by JE-n", and 25, each with View.
+
+### @ux-designer — 2026-12-11
+
+Re-check of the built screens at bca706c4 (frontend-211's new shots, 390 and 1280):
+
+- Fixed: 1 (lines fold on blur, 05; 16 lines at 390 fold to one row each, 52/53), 2, 3, 4, 5, 10, 11, 13 (the toast renders at both widths on Transactions, and the Corrected badge has its pill). 6 is fixed in the line sentence; the picker tag still shows the dotted underline at 390 (03), may ship.
+- Open, may ship: 7, 8, 9 (the button still wraps to three lines at 390, 23), 12.
+14. **Must fix: #correct-inactive (51, both widths).** Line 2's inactive account is not marked as an error. The spec has the combo `aria-invalid` with the destructive border, and "Inactive: it takes no new entries. Choose another account." as its `.cap-error` in place of the Normal balance sentence. Built, the sentence stays, the Inactive line sits under it in muted ink, and the combo looks normal, so the only signal is the disabled button's hint.
+15. May ship: #popover-inactive (50) puts "(inactive)" in the amount column, before $75.00, and wraps the leaf to the next line, so it reads as if the amount were inactive. The drawing puts it straight after the leaf ("Consulting income (inactive)").
+
+**Verdict:** pass once 14 is fixed; the may-ship items do not block. No new shots of the rest are needed; a shot of 51 at 390 after the fix is enough.
