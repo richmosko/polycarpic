@@ -8,7 +8,7 @@ export interface PostableAccount {
   number: string;
   /** Names from the root, joined with " › ". */
   path: string;
-  class: 'asset' | 'income' | 'expense';
+  class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
   /** The tax-treatment tag of a category; null on Suspense and other plain assets. */
   taxTag: string | null;
 }

@@ -84,13 +84,13 @@ describe('the seed trigger and function (S0.2, S4.2, S4.3)', () => {
   });
   // Mutant: table SELECT, UPDATE or DELETE granted to poly_journal on ledger_account to make RETURNING work.
   // POLY-191 addendum 2, seceng D1: since 0040 it also reads exactly five columns, through one SELECT policy.
-  it('poly_journal holds INSERT on eleven named columns (system_key added), SELECT on eight (parent_id, system_key, tax_tag added), and nothing else on ledger_account; no *_backfill policy remains', () => {
+  it('poly_journal holds INSERT on eleven named columns (system_key added), SELECT on ten (parent_id, system_key, tax_tag, then inactive_at and currency added), and nothing else on ledger_account; no *_backfill policy remains', () => {
     const cols = must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
       AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'INSERT') ORDER BY 1`, f.db).rows.map((r) => r[0]);
     expect(cols).toEqual(['class', 'currency', 'entity_id', 'id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'system_key', 'tax_tag']);
     expect(must(`SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'].map((p) => `has_table_privilege('poly_journal', 'public.ledger_account', '${p}')`).join(', ')}, has_any_column_privilege('poly_journal', 'public.ledger_account', 'UPDATE')`, f.db).rows[0]).toEqual(['f', 'f', 'f', 't', 'f', 'f']); // POLY-210 §4: DELETE (the remove definer), through the one policy below
     expect(must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
-      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
+      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
     expect(must(`SELECT polname, polcmd FROM pg_policy WHERE polrelid = 'public.ledger_account'::regclass AND 'poly_journal'::regrole = ANY(polroles) ORDER BY 1`, f.db).rows).toEqual([['ledger_account_journal_delete', 'd'], ['ledger_account_journal_select', 'r'], ['ledger_account_seed_insert', 'a']]);
     expect(must(`SELECT polname FROM pg_policy WHERE polrelid IN ('public.ledger_account'::regclass, 'public.entity'::regclass) AND polname LIKE '%\\_backfill' ORDER BY 1`, f.db).rows).toEqual([]);
     expect(must(`SELECT polname, polcmd FROM pg_policy WHERE polrelid = 'public.ledger_account'::regclass AND polname = 'ledger_account_seed_insert'`, f.db).rows).toEqual([['ledger_account_seed_insert', 'a']]);

@@ -1,7 +1,7 @@
 // The /api/v1 request and response shapes (POLY-129 R3): the routes validate with them and openapi.ts publishes them. Server only:
 // it reads the creatable types from @poly/tenancy. Zod stays in apps/web. Imports carry .ts so scripts/openapi.ts runs under node.
 import { LINKABLE_PROVIDERS, type LinkableProviderId } from '@poly/import';
-import { ACCOUNT_TYPES } from '@poly/ledger';
+import { ACCOUNT_TYPES, MANUAL_MAX_LINES } from '@poly/ledger';
 import { CHECK_CODES, GATES, MAX_GROUP_ROWS, MAX_MANAGER_LINES, MAX_SELECTED_ROWS, hasControls, lineAmountOk, MAX_MEMO } from '@poly/posting/checks';
 import {
   CREATABLE_TYPES,
@@ -218,6 +218,13 @@ export const ERROR_CODES = [
   'has_children',
   'has_balance',
   'in_use',
+  'unbalanced',
+  'inactive_account',
+  'not_postable',
+  'future_date',
+  'already_corrected',
+  'opening_exists',
+  'not_correctable',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -309,6 +316,10 @@ const chartRow = z.strictObject({
   canDeactivate: z.boolean(),
   canReactivate: z.boolean(),
   canRemove: z.boolean(),
+  normalSide: z.enum(['debit', 'credit']),
+  canEnter: z.boolean(),
+  opening: z.strictObject({ entryId: z.uuid(), journalNumber: z.string() }).nullable(),
+  canOpen: z.boolean(),
 });
 export const chartTree = z.strictObject({
   accounts: z.array(chartRow),
@@ -367,3 +378,31 @@ export const postResults = z.strictObject({
 });
 /** A posting refusal: the code, and the failed gate on a 422 `gate_failed`. */
 export const postingError = z.strictObject({ code: z.enum(ERROR_CODES), gate: z.enum(GATES).optional() });
+
+// Journal entries by hand (POLY-211 ruling §4, Addendum 1 SC8, SC9). Strict bodies; the ledger owns every text and amount rule (500 code points of the NFC
+// form, cents), so a shape the schema lets through but the ledger refuses is the same 400 `invalid`. Both routes read at most 128 KiB.
+export const JOURNAL_BODY_MAX_BYTES = 131072;
+const handLine = z.strictObject({ accountId: z.uuid(), side: z.enum(['debit', 'credit']), amount: z.string().max(40), memo: z.string().max(4000).nullable() });
+const handDate = z.string().max(10);
+const handText = z.string().max(4000);
+const handLines = z.array(handLine).min(2).max(MANUAL_MAX_LINES);
+export const journalPostBody = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('entry'), postingDate: handDate, description: handText, lines: handLines }),
+  z.strictObject({ kind: z.literal('opening'), accountId: z.uuid(), postingDate: handDate, amount: z.string().max(40) }),
+]);
+export const journalCorrectBody = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('entry'), postingDate: handDate, description: handText, lines: handLines }),
+  z.strictObject({ kind: z.literal('opening'), postingDate: handDate, amount: z.string().max(40) }),
+]);
+export const journalCorrectParams = z.strictObject({ id: z.uuid(), entryId: z.uuid() });
+const handPosted = z.strictObject({ entryId: z.uuid(), journalNumber });
+export const journalPosted = handPosted;
+export const journalCorrected = z.strictObject({ reversal: handPosted, replacement: handPosted });
+/** A refusal of the two journal routes: the code, and only these additions (`line`, `journalNumber`, `by` with `at`). */
+export const journalError = z.strictObject({
+  code: z.enum(ERROR_CODES),
+  line: z.int().min(1).max(MANUAL_MAX_LINES).optional(),
+  journalNumber: journalNumber.optional(),
+  by: z.union([z.strictObject({ kind: z.literal('member'), name: z.string() }), z.strictObject({ kind: z.literal('former') }), z.strictObject({ kind: z.literal('manager') })]).optional(),
+  at: z.string().optional(),
+});

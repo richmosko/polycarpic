@@ -1,0 +1,49 @@
+// POLY-211f ruling §4 and Addendum 1 (SC8, SC9): the two routes are registered with their answers, the seven new codes exist, the body schemas are
+// strict, and the new rate-limit action is `entry` at 60 per account. Titles end [red if: <mutation>].
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { ROUTES } from './registry.ts';
+import { ERROR_CODES } from './schemas.ts';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const find = (path: string) => ROUTES.find((r) => r.method === 'POST' && r.path === path);
+const POST = '/api/v1/entities/{id}/journal-entries';
+const CORRECT = '/api/v1/entities/{id}/journal-entries/{entryId}/correct';
+
+describe('the registry', () => {
+  it('registers both routes, with 201 and the ruled refusals  [red if: a route has no entry or drops a status]', () => {
+    for (const [p, ok] of [[POST, 201], [CORRECT, 201]] as const) {
+      const r = find(p);
+      expect(r, p).toBeDefined();
+      expect(Object.keys(r!.responses).map(Number)).toEqual(expect.arrayContaining([ok, 400, 401, 403, 404, 409, 413, 415, 422, 429]));
+      expect(r!.request?.body, 'a strict body schema').toBeDefined();
+    }
+    expect(Object.keys(find(POST)!.responses).map(Number)).toContain(201);
+  });
+  it('the request bodies are strict: an unknown key (sourceRef) and a wrong kind are refused  [red if: the schema passes unknown keys]', () => {
+    const body = find(POST)!.request!.body as { safeParse: (v: unknown) => { success: boolean } };
+    const line = (side: string) => ({ accountId: '22222222-2222-4222-8222-222222222222', side, amount: '1.00', memo: null });
+    const ok = { kind: 'entry', postingDate: '2026-01-15', description: 'x', lines: [line('debit'), line('credit')] };
+    expect(body.safeParse(ok).success).toBe(true);
+    expect(body.safeParse({ ...ok, sourceRef: 'manual' }).success).toBe(false);
+    expect(body.safeParse({ ...ok, kind: 'other' }).success).toBe(false);
+    expect(body.safeParse({ ...ok, lines: [line('debit')] }).success).toBe(false);
+    expect(body.safeParse({ ...ok, lines: Array.from({ length: 51 }, () => line('debit')) }).success).toBe(false);
+    expect(body.safeParse({ kind: 'opening', accountId: '22222222-2222-4222-8222-222222222222', postingDate: '2026-01-15', amount: '5.00' }).success).toBe(true);
+    expect(body.safeParse({ kind: 'opening', accountId: '22222222-2222-4222-8222-222222222222', postingDate: '2026-01-15', amount: '5.00', description: 'x' }).success).toBe(false);
+  });
+  it('ERROR_CODES holds the seven new codes and the forbidden and too_large codes  [red if: a code is missing]', () => {
+    for (const c of ['unbalanced', 'inactive_account', 'not_postable', 'future_date', 'already_corrected', 'opening_exists', 'not_correctable', 'forbidden', 'too_large', 'too_many', 'not_found', 'invalid']) {
+      expect(ERROR_CODES as readonly string[], c).toContain(c);
+    }
+  });
+});
+
+describe('the rate limit', () => {
+  const src = readFileSync(`${here}../server/rate-limit.ts`, 'utf8');
+  it("LimitedAction has 'entry' and its per-account ceiling is 60  [red if: the action is missing or has another number]", () => {
+    expect(src).toMatch(/LimitedAction\s*=[^;]*'entry'/);
+    expect(src).toMatch(/POSTING_PER_ACCOUNT[^=]*=\s*\{[^}]*\bentry:\s*60\b/);
+  });
+});

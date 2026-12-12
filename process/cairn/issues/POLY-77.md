@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -88,3 +88,7 @@ From POLY-210 (Principal's decisions, 2026-12-10; inventory §3 and §8):
 ### @team-lead — 2026-12-10
 
 Principal, 2026-12-10: the loan and mortgage custodial types noted above are to be built before the production launch.
+
+### @team-lead — 2026-12-12
+
+From the Principal, 2026-12-12: years of history predate the aggregator's window and must be ported, on accounts that keep importing going forward. File import is the path for that volume; product-manager to say whether this issue moves ahead of POLY-1.0.

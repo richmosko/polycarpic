@@ -1,5 +1,5 @@
 import { withSession } from '@poly/db';
-import { chartTree } from '@poly/ledger';
+import { chartTree, entryAccounts } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
 import { plainName } from '../../lib/shell/entity-switcher';
 import type { PageServerLoad } from './$types';
@@ -11,9 +11,12 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
   if (!handle) error(401);
   const { current, switcher } = await parent();
   const entry = switcher?.find((e) => e.id === current);
-  if (!current || !entry) return { entityId: null, entityName: '', chart: null };
+  if (!current || !entry) return { entityId: null, entityName: '', chart: null, entryAccounts: null };
   const chart = withSession(handle, (tx) => chartTree(tx, current));
+  // POLY-211 ruling §2.2: the accounts a hand entry may name, with why each other one may not be, for a manager; a viewer reads none.
+  const accounts = entry.role === 'viewer' ? Promise.resolve([]) : withSession(handle, (tx) => entryAccounts(tx, current));
   // A read that fails before the response is streamed must not count as an unhandled rejection.
   chart.catch(() => {});
-  return { entityId: current, entityName: plainName(entry.name), chart };
+  accounts.catch(() => {});
+  return { entityId: current, entityName: plainName(entry.name), chart, entryAccounts: accounts };
 };

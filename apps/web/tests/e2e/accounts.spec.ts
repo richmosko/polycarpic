@@ -57,7 +57,7 @@ test.describe('a manager adds an account anywhere', () => {
     await d.getByRole('button', { name: /^add account$/i }).click();
     await expect.poll(() => posts).toEqual([201]);
     await expect(SEL.table(page).getByText(NAME, { exact: true })).toBeVisible();
-    await expect(SEL.toast(page)).toContainText(/^Added 1100-\d{3} .* under Cash and cash equivalents$/);
+    await expect(SEL.toast(page)).toContainText(/^Added 1100-\d{3} .* under Cash and cash equivalents Set opening balance$/);
   });
   test('a boat under Assets: outside Allocation, an asset with no tax treatment  [red if: the Allocation line is wrong, or a tax treatment is asked for]', async ({ page }) => {
     const e = ids().accounts;

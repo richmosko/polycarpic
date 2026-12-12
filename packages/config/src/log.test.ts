@@ -43,11 +43,32 @@ describe('the committed schema', () => {
       // POLY-109 ruling §5.4: ledger_verify.run, four counts
       'live', 'ok', 'broken', 'unreadable',
       // POLY-205 ruling §4, §9: credential_keyring.state, credential_keys.published and the web's link.key_state
-      'key_id', 'key_ids', 'replaced', 'state', 'published', 'retired', 'flagged', 'restored'].sort());
+      'key_id', 'key_ids', 'replaced', 'state', 'published', 'retired', 'flagged', 'restored',
+      // POLY-211 ruling Addendum 3: journal.manual_posted and journal.manual_corrected
+      'entry_kind', 'line_count'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
     // D30, D40: nothing that could carry a payee, memo, amount, account or database text
     expect(keys.filter((k) => /payee|memo|amount|account(?!_)|name|description|pattern|journal|detail|text/i.test(k))).toEqual([]);
+  });
+  // POLY-211 ruling Addendum 3: two new keys; the two lines carry exactly these and nothing else.
+  it('POLY-211: journal.manual_posted and journal.manual_corrected arrive whole with entry_kind and line_count  [red if: the allowlist drops either key]', () => {
+    expect(schema().properties.entry_kind).toEqual({ type: 'string', enum: ['entry', 'opening'] });
+    expect(schema().properties.line_count).toEqual({ type: 'integer', minimum: 2, maximum: 50 });
+    const posted = { entity_id: UUID, entry_kind: 'entry', line_count: 3 };
+    const corrected = { entity_id: UUID, entry_kind: 'opening' };
+    for (const [event, fields] of [['journal.manual_posted', posted], ['journal.manual_corrected', corrected]] as const) {
+      const { log, json } = make();
+      log.info(event, fields);
+      const { ts: _ts, level: _l, service: _s, event: _e, ...rest } = json()[0];
+      expect(rest).toEqual(fields);
+      expect(validate(json()[0]), JSON.stringify(validate.errors)).toBe(true);
+    }
+    const line = { ts: '2026-12-06T12:00:00.000Z', level: 'info', service: 'web', event: 'journal.manual_posted' };
+    expect(validate({ ...line, ...posted })).toBe(true);
+    expect(validate({ ...line, ...posted, line_count: 1 })).toBe(false);
+    expect(validate({ ...line, ...posted, line_count: 51 })).toBe(false);
+    expect(validate({ ...line, ...posted, entry_kind: 'other' })).toBe(false);
   });
   const COUNTS = ['count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed'] as const;
   it('POLY-191: the gate is G1 to G6 and the posting counts are integers bounded by the route caps  [red if: a posting field is free text or unbounded]', () => {

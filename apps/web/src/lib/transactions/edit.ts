@@ -9,7 +9,7 @@ export const MAX_LINES = 50;
 export type EditLine = { key: number; account: string; memo: string; debit: string; credit: string };
 
 let nextKey = 0;
-const editLine = (account: string | null, memo: string | null, side: Side, amount: string): EditLine => ({
+export const editLine = (account: string | null, memo: string | null, side: Side, amount: string): EditLine => ({
   key: nextKey++,
   account: account ?? '',
   memo: memo ?? '',

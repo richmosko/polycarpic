@@ -128,7 +128,7 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
     const dbRows = rowsOf(db, `SELECT id, number FROM public.ledger_account WHERE entity_id = '${w.e}' ORDER BY number COLLATE "C"`);
     expect(accounts.map((r) => [r.id, r.number])).toEqual(dbRows);
     for (const r of accounts) {
-      expect(Object.keys(r).sort(), r.number).toEqual(['add', 'canDeactivate', 'canReactivate', 'canRemove', 'canRename', 'class', 'custodial', 'depth', 'group', 'id', 'inactive', 'name', 'natureClass', 'number', 'parentId', 'postable', 'taxTag']);
+      expect(Object.keys(r).sort(), r.number).toEqual(['add', 'canDeactivate', 'canEnter', 'canOpen', 'canReactivate', 'canRemove', 'canRename', 'class', 'custodial', 'depth', 'group', 'id', 'inactive', 'name', 'natureClass', 'normalSide', 'number', 'opening', 'parentId', 'postable', 'taxTag']);
       if (r.id === acct(db, w.e, 'suspense').id || r.parentId === null) expect([r.canRename, r.canRemove, r.canDeactivate], `${r.number} is kept by the books`).toEqual([false, false, false]);
     }
     expect(accounts.filter((r) => r.parentId === null).map((r) => r.number)).toEqual(['1000', '2000', '3000', '4000', '5000', '6000', '7000']);
@@ -150,9 +150,9 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
     const v = await get(w, 'viewer', '/chart');
     expect(v.status).toBe(200);
     // POLY-210 §8: the hints (add and the four flags) say what this caller's write would do, so a viewer's are off; everything else is the manager's.
-    const hint = ({ add, canRename, canDeactivate, canReactivate, canRemove, ...rest }: any) => rest;
+    const hint = ({ add, canRename, canDeactivate, canReactivate, canRemove, canEnter, canOpen, ...rest }: any) => rest;
     expect(v.body.accounts.map(hint)).toEqual(m.body.accounts.map(hint));
-    expect(v.body.accounts.every((r: any) => r.add === null && !r.canRename && !r.canDeactivate && !r.canReactivate && !r.canRemove)).toBe(true);
+    expect(v.body.accounts.every((r: any) => r.add === null && !r.canRename && !r.canDeactivate && !r.canReactivate && !r.canRemove && !r.canEnter && !r.canOpen)).toBe(true);
     expect(v.body.tags).toEqual(m.body.tags);
     expect([m.body.canEdit, v.body.canEdit]).toEqual([true, false]);
     expect(JSON.stringify(v.body)).not.toMatch(/number_mask|numberMask|created_by|actor/i);

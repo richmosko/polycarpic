@@ -26,7 +26,7 @@ const onDisk = (): string[] =>
     return exportedMethods(readFileSync(f, 'utf8')).map((m) => `${m} ${path}`);
   }).sort();
 
-// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1), and POLY-64's two (ruling §6), and POLY-191's four (ruling §5, addendum 7), and POLY-110's two (export and re-check, ruling R6, R7), and POLY-210's three (accounts replace categories, ruling §8).
+// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1), and POLY-64's two (ruling §6), and POLY-191's four (ruling §5, addendum 7), and POLY-211's two (ruling §4), and POLY-110's two (export and re-check, ruling R6, R7), and POLY-210's three (accounts replace categories, ruling §8).
 const WANT = [
   'DELETE /api/v1/entities/{id}/accounts/{accountId}',
   'DELETE /api/v1/entities/{id}/connections/{cid}',
@@ -55,6 +55,8 @@ const WANT = [
   'POST /api/v1/entities/{id}/export',
   'POST /api/v1/entities/{id}/export/recheck',
   'POST /api/v1/entities/{id}/invitations',
+  'POST /api/v1/entities/{id}/journal-entries',
+  'POST /api/v1/entities/{id}/journal-entries/{entryId}/correct',
   'POST /api/v1/entities/{id}/offers',
   'POST /api/v1/me/notices/read',
   'POST /api/v1/me/offers/lookup',

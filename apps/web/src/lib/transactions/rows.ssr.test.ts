@@ -15,7 +15,7 @@ const expenses = (amount: string) => line('exp', 'Expenses', amount);
 const income = (amount: string) => line('inc', 'Income', amount);
 
 const posted = (lines: PostedRow['lines']): PostedRow => ({
-  rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source,
+  kind: 'imported', rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source,
   journalNumber: '1', description: 'Office Supply Co.', lines, postedBy: { kind: 'manager' }, postedAt: '2026-09-12T09:41:00.000Z',
 });
 const postedText = (lines: PostedRow['lines']) => text(render(PostedList, { props: { rows: [posted(lines)], total: 1 } }).body);
@@ -78,7 +78,7 @@ describe('what a viewer is not told to do', () => {
     expect(rowText(unmapped, true)).toContain('No suggestion: no rule for this payee, and the bank’s category isn’t mapped yet.');
   });
   it('no imports yet: the manager reviews and posts, the viewer reads who does and gets no button  [red if: a viewer reads "You review"]', () => {
-    const empty: ReviewData = { forReview: [], posted: [], counts: { forReview: 0, posted: 0 }, lastImportAt: null, canPost: false, accounts: [] };
+    const empty: ReviewData = { forReview: [], posted: [], counts: { forReview: 0, posted: 0 }, lastImportAt: null, canPost: false, accounts: [], entryAccounts: [] };
     const view = (role: 'viewer' | 'manager') =>
       text(render(TransactionsView, { props: { data: { ...empty, canPost: role !== 'viewer' }, entityId: 'e', entity: 'Family Trust', role, reload: async () => null } }).body);
     const lead = 'When a linked bank account syncs, its transactions arrive here as drafts.';
@@ -105,7 +105,7 @@ describe('the list while loading, and when all is posted', () => {
     expect(text(html)).not.toContain('All caught up');
   });
   it('all caught up: nothing waiting and something posted  [red if: it reads as no imports yet]', () => {
-    const out = text(view({ forReview: [], posted: [], counts: { forReview: 0, posted: 3 }, lastImportAt: '2026-09-12T09:41:00.000Z', canPost: true, accounts: [] }));
+    const out = text(view({ forReview: [], posted: [], counts: { forReview: 0, posted: 3 }, lastImportAt: '2026-09-12T09:41:00.000Z', canPost: true, accounts: [], entryAccounts: [] }));
     expect(out).toContain('All caught up');
     expect(out).toContain('Every imported transaction has been posted. New ones arrive here after the next sync.');
     expect(out).toContain('View posted transactions');

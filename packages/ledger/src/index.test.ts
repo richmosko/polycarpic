@@ -49,6 +49,16 @@ test('the export list is exactly the ruled one', () => {
       'exportTables',
       'lastExport',
       'recheckExport',
+      // POLY-211 ruling §2: hand entries (three writers, four reads, the 403 error and the line cap)
+      'postManualEntry',
+      'postOpeningBalance',
+      'correctManualEntry',
+      'entryAccounts',
+      'manualEntries',
+      'manualEntryCount',
+      'correctionOf',
+      'LedgerForbidden',
+      'MANUAL_MAX_LINES',
     ].sort(),
   );
 });

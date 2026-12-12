@@ -1,7 +1,7 @@
 // The For review and Posted lists (POLY-191 ruling §4, D34, D54; seceng P1). A read and nothing else: no statement here writes, and none
 // names raw_transaction_payload (D21). Everything is read under the caller's own session and row-level security.
 import { sql, type Tx } from '@poly/db';
-import { accountPaths, entrySummaries, inactiveAccounts, lockedLegAccounts, postableAccounts } from '@poly/ledger';
+import { accountPaths, entryAccounts, entrySummaries, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, postableAccounts } from '@poly/ledger';
 import {
   decimalOf,
   type AccountType,
@@ -12,6 +12,7 @@ import {
   scaled,
   type LineDTO,
   type ManagerLine,
+  type ManualRow,
   type PostableAccount,
   type PostedBy,
   type PostedRow,
@@ -216,6 +217,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
     // D54: a viewer's rows carry no name and no actor id.
     const postedBy: PostedBy = !manager ? { kind: 'manager' } : name === undefined ? { kind: 'former' } : { kind: 'member', name };
     return {
+      kind: 'imported',
       rawTransactionId: r.id,
       postedDate: r.posted_date,
       payee: payeeOf(r.payee),
@@ -232,13 +234,63 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
   return rows.sort(presentOrder);
 }
 
-export async function reviewList(tx: Tx, entityId: string, opts: { posted?: string | undefined } = {}): Promise<ReviewList> {
+/** The live hand entries as Posted rows (POLY-211 §2.3). A viewer's rows carry `{ kind: 'manager' }` and no actor id, in the trail too. */
+async function manualRows(tx: Tx, entityId: string, manager: boolean, focus: string | undefined): Promise<ManualRow[]> {
+  const entries = await manualEntries(tx, entityId, { limit: POSTED_LIMIT, focus });
+  if (entries.length === 0) return [];
+  const names = manager ? await memberNames(tx, entityId) : new Map<string, string>();
+  const by = (actorId: string): PostedBy => {
+    if (!manager) return { kind: 'manager' };
+    const name = names.get(actorId);
+    return name === undefined ? { kind: 'former' } : { kind: 'member', name };
+  };
+  return entries.map((e): ManualRow => ({
+    kind: 'manual',
+    entryId: e.entryId,
+    journalNumber: e.journalNumber,
+    postedDate: e.postingDate,
+    description: e.description,
+    source: e.source,
+    amount: e.amount,
+    currency: e.currency,
+    postedAt: e.postedAt,
+    postedBy: by(e.actorId),
+    lines: e.lines,
+    trail: e.trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines })),
+    corrected: e.trail.length > 0,
+  }));
+}
+
+/** The union's order: posted date, journal number as an integer, then payee or description, amount, and id. */
+const unionOrder = (a: PostedRow | ManualRow, b: PostedRow | ManualRow): number => {
+  const name = (r: PostedRow | ManualRow) => (r.kind === 'imported' ? r.payee : r.description);
+  const id = (r: PostedRow | ManualRow) => (r.kind === 'imported' ? r.rawTransactionId : r.entryId);
+  return (
+    b.postedDate.localeCompare(a.postedDate) ||
+    compare(BigInt(b.journalNumber), BigInt(a.journalNumber)) ||
+    name(a).localeCompare(name(b)) ||
+    compare(scaled(a.amount)!, scaled(b.amount)!) ||
+    id(a).localeCompare(id(b))
+  );
+};
+
+/** The first POSTED_LIMIT rows, and any later row that shares a journal number with a kept one (an entry's rows stay together at the cut). */
+function cutAtLimit(rows: (PostedRow | ManualRow)[], focus: ReadonlySet<string>): (PostedRow | ManualRow)[] {
+  if (rows.length <= POSTED_LIMIT) return rows;
+  const kept = rows.slice(0, POSTED_LIMIT);
+  const numbers = new Set(kept.map((r) => r.journalNumber));
+  const focused = (r: PostedRow | ManualRow) => focus.has(r.kind === 'imported' ? r.rawTransactionId : r.entryId);
+  return [...kept, ...rows.slice(POSTED_LIMIT).filter((r) => numbers.has(r.journalNumber) || focused(r))];
+}
+
+export async function reviewList(tx: Tx, entityId: string, opts: { posted?: string | undefined; entry?: string | undefined } = {}): Promise<ReviewList> {
   const { manager } = await roleOf(tx, entityId);
   const counts = (
     await tx.execute<{ for_review: number; posted: number }>(sql`
       SELECT count(*) FILTER (WHERE r.status = 'unposted')::int AS for_review, count(*) FILTER (WHERE r.status = 'posted')::int AS posted
         FROM public.raw_transaction r WHERE r.entity_id = ${entityId}::uuid`)
   ).rows[0]!;
+  const manualCount = await manualEntryCount(tx, entityId);
   const last = (
     await tx.execute<{ at: string | null }>(sql`
       SELECT ${iso('max(b.finished_at)')} AS at FROM public.import_batch b WHERE b.entity_id = ${entityId}::uuid AND b.status = 'done'`)
@@ -246,10 +298,14 @@ export async function reviewList(tx: Tx, entityId: string, opts: { posted?: stri
   const postable = await postableAccounts(tx, entityId);
   return {
     forReview: await forReviewRows(tx, entityId, postable),
-    posted: await postedRows(tx, entityId, manager, opts.posted),
-    counts: { forReview: counts.for_review, posted: counts.posted },
+    posted: cutAtLimit(
+      [...(await postedRows(tx, entityId, manager, opts.posted)), ...(await manualRows(tx, entityId, manager, opts.entry))].sort(unionOrder),
+      new Set([opts.posted, opts.entry].flatMap((f) => (f === undefined ? [] : [f.toLowerCase()]))),
+    ),
+    counts: { forReview: counts.for_review, posted: counts.posted + manualCount },
     lastImportAt: last.at,
     canPost: manager,
     accounts: manager ? postable : [],
+    entryAccounts: manager ? await entryAccounts(tx, entityId) : [],
   };
 }
