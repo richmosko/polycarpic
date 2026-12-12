@@ -1,14 +1,14 @@
 ---
 id: POLY-211
 title: Manual journal entry
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-210]
 assignee: null
 labels: []
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/222
 created: 2026-12-10
 updated: 2026-12-11
 ---
@@ -153,3 +153,7 @@ Re-check of the built screens at bca706c4 (frontend-211's new shots, 390 and 128
 ### @ux-designer — 2026-12-11
 
 Design check of 7704d9da: **pass.** 14 is fixed: in #correct-inactive at 390, the combo has a red border and the red "Inactive: it takes no new entries. Choose another account." replaces the sentence. 15 is fixed: #popover-inactive reads "Consulting income (inactive)". These may ship and do not block: 7, 8, 9, 12, and the dotted underline on the picker tag.
+
+### @team-lead — 2026-12-11
+
+PR opened: https://github.com/richmosko/polycarpic/pull/222. Awaiting Validate.
