@@ -109,9 +109,10 @@
     aria-expanded={open}
     aria-label={label}
     data-invalid={invalid ? 'true' : undefined}
+    aria-invalid={invalid ? 'true' : undefined}
     aria-describedby={describedby}
     onclick={() => (open ? close(false) : show())}
-    class="border-input bg-card focus-visible:ring-ring flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+    class="border-input bg-card focus-visible:ring-ring flex w-full items-center justify-between gap-2 data-[invalid=true]:border-destructive rounded-md border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
   >
     {#if chosen}
       <span class="flex min-w-0 flex-1 items-center gap-1.5"><span class="min-w-0 truncate"><span class="text-muted-foreground font-mono">{chosen.number}</span> {chosen.name}</span></span>

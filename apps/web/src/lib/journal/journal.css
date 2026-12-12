@@ -17,7 +17,7 @@
 }
 .txn .correction-trail .trail-label:first-child { margin-top: 0; }
 .txn .correction-trail .trail-row { display: flex; align-items: baseline; gap: 8px; font-size: 13px; padding: 2px 0; }
-.txn .correction-trail .trail-row > .acct-path { flex: 1; min-width: 0; }
+.txn .correction-trail .trail-row > .acct-path, .txn .correction-trail .trail-row > .leg-acct { flex: 1; min-width: 0; }
 .txn .correction-trail .trail-row.struck { text-decoration: line-through; color: var(--muted-foreground); opacity: 0.75; }
 .txn .correction-trail .trail-row > span:last-child { flex-shrink: 0; margin-left: 4px; white-space: nowrap; }
 .txn .je-id { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; font-style: normal; color: var(--foreground); white-space: nowrap; }
@@ -127,3 +127,4 @@
 .txn .ml-gloss-body p.ml-gloss-nb { color: inherit; }
 
 .txn .je-opening .je-modal-footer { align-items: center; position: sticky; bottom: -28px; margin-bottom: -28px; padding: 12px 0 28px; background: var(--card); border-top: 1px solid var(--border); }
+.txn .cap-error { font-size: 12px; margin-top: 4px; color: color-mix(in srgb, var(--destructive) 80%, var(--foreground)); }

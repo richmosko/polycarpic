@@ -177,7 +177,7 @@
           {/if}
         </span>
       </div>
-      {#if acct}
+      {#if acct && !gone(line)}
         <div class="ml-note ml-effect" class:is-folded={fold} role="row"
           ><span role="cell">Normal balance <NormalBadge side={acct.normalSide} />{normalTail(amount === null ? null : effectSentence(acct.class, side, acct.name, amount))}</span></div
         >
@@ -188,7 +188,7 @@
       {#if refused?.line === n}
         <div class="ml-note" role="row"><span role="cell">{refused.help}</span></div>
       {:else if gone(line)}
-        <div class="ml-note" role="row"><span role="cell">{goneHelp(gone(line)!)}</span></div>
+        <div class="ml-note ml-err" role="row"><span role="cell" class="cap-error">{goneHelp(gone(line)!)}</span></div>
       {/if}
       {#if memoBad}
         <div class="ml-note" role="row"><span role="cell">{TEXT_PROBLEM[memoBad]}</span></div>
