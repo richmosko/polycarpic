@@ -10,7 +10,7 @@ labels: [ledger, db, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
@@ -91,3 +91,7 @@ From POLY-210 (seceng, 2026-12-10, optional hardening): `suggestAccount` (`packa
 ### @team-lead — 2026-12-10
 
 From POLY-210 (seceng's build review, 2026-12-10): migration 0052 replaced `app.refuse_journal_row` and its first draft dropped 0042's chain-head rules; only behaviour tests caught it. Add a catalog pin that each guard function's source (`pg_proc.prosrc`) still carries every ruled refusal message, so a later `CREATE OR REPLACE` cannot drop a branch unseen. Cover at least `refuse_journal_row`, `refuse_journal_statement`, `ledger_account_shape`, `journal_line_postable` and `check_import_entry`.
+
+### @team-lead — 2026-12-12
+
+From POLY-211 (2026-12-12): ruling Q5, a request key so a retried post never posts twice, with a Void action, is filed here (lead's recommendation; the Principal has not ruled). The Q1 database form moved to the "Hand entries on linked accounts" issue.

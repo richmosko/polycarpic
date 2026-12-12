@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-09
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 Split from POLY-65 (Principal, 2026-12-10). The General Ledger page beyond what POLY-65 built: balances and register links on the Chart of accounts tab, the account register page, the Balance sheet map tab, the Journal entries tab and the Journal ID entry popover. Read-only for all roles. Source: ARCH §2.4; DESIGN `styled-screens/general-ledger.html` and `account-register.html`; POLY-65's comment of 2026-10-02. Tier proposed: Standard (seceng), reads behind guards already built.
@@ -28,3 +28,7 @@ Split from POLY-65 (Principal, 2026-12-10). The General Ledger page beyond what 
 ### @team-lead — 2026-12-10
 
 From POLY-210 (ruling §7 and build review B2, 2026-12-10): the Balance sheet's equity section shows two computed lines beside posted equity: Retained earnings (income less expenses before the calendar year) and Net income (the year to date). No closing entry is posted (DECISIONS 2026-12-10; ARCH §2.4, §3.2). POLY-210 ruled it and did not build it; it is built with this issue's Balance sheet.
+
+### @team-lead — 2026-12-12
+
+From POLY-211 (2026-12-12): the reserved account names "Retained earnings" and "Net income", the Journal ID popover on imported rows, and the "Open in General Ledger" link from the popover belong to this issue.
