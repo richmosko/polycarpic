@@ -1,7 +1,7 @@
 ---
 id: POLY-211e
 title: Build: journal entry screens
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-211
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-211/**, process/cairn/issues/POLY-211.md, pnp
 stage: execute
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "11.3928"
+actual.tokens: 69573077
+actual.gate_cycles: 7
+actual.wall_clock: 180
+ratio: "0.76"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-11

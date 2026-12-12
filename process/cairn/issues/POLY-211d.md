@@ -1,7 +1,7 @@
 ---
 id: POLY-211d
 title: Build: routes and ledger
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-211
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [process/cairn/reviews/POLY-211/**, process/cairn/issues/POLY-211.md, pnp
 stage: execute
 estimate.cost_usd: "18.00"
 estimate.gate_cycles: 4
+actual.cost_usd: "7.6030"
+actual.tokens: 44711318
+actual.gate_cycles: 4
+actual.wall_clock: 164
+ratio: "0.42"
 labels: []
 priority: null
 pr: null

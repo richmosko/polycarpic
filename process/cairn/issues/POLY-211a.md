@@ -1,7 +1,7 @@
 ---
 id: POLY-211a
 title: Plan: inventory, ruling and review
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-211
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-211/**, process/cairn/issues/POLY-211.md, doc
 stage: plan
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "17.8037"
+actual.tokens: 47876517
+actual.gate_cycles: 8
+actual.wall_clock: 162
+ratio: "0.89"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-11
