@@ -2,21 +2,33 @@
   // General Ledger › Chart of accounts (chart-of-accounts.html: loading, list, empty, viewer, empty-viewer, tax-treatments, add, custodial, rename, menu, remove, inactive).
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
+  import type { ComponentProps } from 'svelte';
+  import { journalId } from '../transactions/requests';
+  import EntryDialog from '../journal/EntryDialog.svelte';
+  import JournalToast, { type Note } from '../journal/JournalToast.svelte';
+  import OpeningDialog from '../journal/OpeningDialog.svelte';
+  import type { EntryAccount } from '../journal/types';
   import NewAccountDialog from '../custodial/NewAccountDialog.svelte';
   import Icon from '../shell/Icon.svelte';
   import { withEntity } from '../shell/shell-data';
   import { setInactive } from './api';
   import ActionsMenu from './ActionsMenu.svelte';
   import AddDialog from './AddDialog.svelte';
+  import { ENTRY_MENU as J } from '../journal/copy';
   import { ACCT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
   import { CUSTODIAL_ADDED, INACTIVE_COPY as I, TYPE_HELP, TYPE_HELP_GENERAL } from './copy-manage';
   import InactiveDialog from './InactiveDialog.svelte';
   import RemoveDialog from './RemoveDialog.svelte';
   import RenameDialog from './RenameDialog.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
-  import { groupHasChildren, isBare, rowsOf, tagsFor } from './view';
+  import { groupHasChildren, isBare, pathOf, rowsOf, tagsFor } from './view';
 
-  let { list, entity, canEdit }: { list: CategoryList | null; entity: { id: string; name: string }; canEdit: boolean } = $props();
+  let {
+    list,
+    entity,
+    canEdit,
+    entryAccounts = [],
+  }: { list: CategoryList | null; entity: { id: string; name: string }; canEdit: boolean; entryAccounts?: EntryAccount[] } = $props();
 
   const canManage = $derived(canEdit);
   const rows = $derived(list ? rowsOf(list) : []);
@@ -29,6 +41,11 @@
   let renaming = $state<CategoryAccount | null>(null);
   let deactivating = $state<CategoryAccount | null>(null);
   let removing = $state<CategoryAccount | null>(null);
+  // Hand entries (POLY-211): New journal entry on an account, Set opening balance, the toast after one posts, and the offer after Add account.
+  let entering = $state<CategoryAccount | null>(null);
+  let opening = $state<CategoryAccount | null>(null);
+  let note = $state<Note | null>(null);
+  let offer = $state<string | null>(null);
   let opener = $state<HTMLElement | null>(null);
   let marked = $state<string | null>(null);
   let toast = $state<{ text: string; refused: boolean } | null>(null);
@@ -42,7 +59,30 @@
     opener = document.getElementById(trigger);
     what();
   }
-  const done = (text: string, id: string) => ((toast = { text, refused: false }), (marked = id));
+  const done = (text: string, id: string) => ((toast = { text, refused: false }), (note = null), (marked = id), (offer = null));
+  /** After Add account: an asset or a liability may be given its opening balance from the toast. */
+  function added(text: string, id: string) {
+    done(text, id);
+    const parent = list?.accounts.find((a) => a.id === adding?.parentId);
+    if (parent && (parent.class === 'asset' || parent.class === 'liability') && !parent.inactive) offer = id;
+  }
+  const handDone: ComponentProps<typeof EntryDialog>['ondone'] = async (r) => {
+    if (r.kind === 'unknown') return void (await invalidateAll());
+    if (r.kind === 'reload') return location.reload();
+    const entryId = r.answer.posted?.entryId;
+    const wasEntry = entering !== null;
+    const what = entering ?? opening;
+    entering = null;
+    opening = null;
+    await invalidateAll();
+    if (!entryId || !r.answer.posted || !what) return;
+    toast = null;
+    marked = what.id;
+    note = { kind: wasEntry ? 'posted' : 'opening', jid: journalId(r.answer.posted.journalNumber), text: r.summary.text, amount: r.summary.amount, entryId };
+  };
+  const entryHref = (entryId: string) => `/transactions?${new URLSearchParams({ entity: entity.id, entry: entryId })}`;
+  const optionOf = (a: CategoryAccount) => ({ id: a.id, number: a.number, name: a.name, path: [pathOf(list!, a), a.name].filter(Boolean).join(' › '), class: a.class as 'asset' | 'liability', normalSide: a.normalSide ?? (a.class === 'asset' ? 'debit' : 'credit'), inactive: a.inactive });
+  const offered = $derived(offer && list ? (list.accounts.find((a) => a.id === offer) ?? null) : null);
 
   // Yes then Continue: this dialog gives way to New custodial account, which offers the types that sit where it was opened.
   function toCustodial(types: CustodialType[], row: CategoryAccount | null) {
@@ -89,7 +129,8 @@
   </div>
 
   {#if list && !canManage}<p class="border-border bg-card m-0 flex items-center gap-2 rounded-md border px-3 py-2 text-sm" data-testid="viewer-note"><Icon name="eye" class="size-4 shrink-0" />{C.viewer(entity.name)}</p>{/if}
-  {#if toast}<p role={toast.refused ? 'alert' : 'status'} class="m-0 text-sm {toast.refused ? 'text-destructive' : ''}">{#if toast.refused}<strong>{I.activeRefusedLead}</strong> {/if}{toast.text}</p>{/if}
+  {#if toast}<p role={toast.refused ? 'alert' : 'status'} class="m-0 text-sm {toast.refused ? 'text-destructive' : ''}">{#if toast.refused}<strong>{I.activeRefusedLead}</strong> {/if}{toast.text}{#if offered?.canOpen}{' '}<button type="button" aria-haspopup="dialog" class="underline" onclick={(e) => open(e, () => ((opening = offered), (offer = null)))}>{J.setOpening}</button>{/if}</p>{/if}
+  {#if note}<JournalToast {note} href={entryHref(note.entryId)} />{/if}
 
   <div class="border-border bg-card overflow-hidden rounded-xl border">
     {#if !list}
@@ -118,11 +159,13 @@
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
               <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:row-span-2 max-md:px-2">
-                {#if canManage && r.canRename}
+                {#if canManage && (r.canRename || r.canEnter)}
                   <ActionsMenu
                     {list}
                     account={r}
                     onadd={() => fromMenu(`am-${r.id}-btn`, () => (adding = { parentId: r.id }))}
+                    onentry={() => fromMenu(`am-${r.id}-btn`, () => (entering = r))}
+                    onopening={() => fromMenu(`am-${r.id}-btn`, () => (opening = r))}
                     onrename={() => fromMenu(`am-${r.id}-btn`, () => (renaming = r))}
                     oninactive={() => fromMenu(`am-${r.id}-btn`, () => (deactivating = r))}
                     onactive={() => makeActive(r)}
@@ -158,7 +201,7 @@
 </section>
 
 {#if adding && list}
-  <AddDialog {entity} {list} parentId={adding.parentId} returnFocus={back} onadded={done} oncustodial={toCustodial} onclose={() => (adding = null)} />
+  <AddDialog {entity} {list} parentId={adding.parentId} returnFocus={back} onadded={added} oncustodial={toCustodial} onclose={() => (adding = null)} />
 {/if}
 {#if custodial}
   <NewAccountDialog
@@ -179,4 +222,10 @@
 {/if}
 {#if removing}
   <RemoveDialog {entity} account={removing} returnFocus={back} onremoved={(t) => (toast = { text: t, refused: false })} onclose={() => (removing = null)} />
+{/if}
+{#if entering}
+  <EntryDialog entity={entity.name} entityId={entity.id} accounts={entryAccounts} startAccount={entering.id} returnFocus={back} onclose={() => (entering = null)} ondone={handDone} />
+{/if}
+{#if opening && list}
+  <OpeningDialog entityId={entity.id} entity={entity.name} account={optionOf(opening)} returnFocus={back} onclose={() => (opening = null)} ondone={handDone} />
 {/if}

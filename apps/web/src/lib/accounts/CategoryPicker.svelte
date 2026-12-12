@@ -5,6 +5,7 @@
 <script lang="ts">
   // The one searchable category combobox (spec "The category picker"): a search field over a listbox; each option shows the check when chosen,
   // the number, the name, its group path and its tax treatment. Arrow keys move, Enter chooses, Esc closes. Plain text only: bank-supplied text never reaches here.
+  import type { Snippet } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { searchAccounts } from './view';
@@ -16,12 +17,17 @@
     label,
     listLabel = label,
     placeholder = PICKER_COPY.placeholder,
+    searchHint = PICKER_COPY.search,
     clearLabel,
     inline = false,
     disabled = false,
     invalid = false,
     describedby,
     id,
+    empty,
+    foot,
+    badge,
+    current = null,
   }: {
     items: readonly PickerItem[];
     value: string | null;
@@ -30,6 +36,8 @@
     /** The listbox's own name when it differs from the button's ("Search accounts"). */
     listLabel?: string;
     placeholder?: string;
+    /** The search box's placeholder. */
+    searchHint?: string;
     /** When given, the list opens with this option, which chooses nothing ("Not mapped: suggest nothing"). */
     clearLabel?: string;
     /** The list opens in the flow instead of floating, for a picker inside a scrolling dialog body that would clip it. */
@@ -38,6 +46,14 @@
     invalid?: boolean;
     describedby?: string;
     id: string;
+    /** What a search with no match says, when it has more to say than "nothing matches" (it gets the query). */
+    empty?: Snippet<[string]>;
+    /** A line under the list. */
+    foot?: string;
+    /** Drawn after the name on the button and in the tag column of each option. */
+    badge?: Snippet<[PickerItem]>;
+    /** The chosen account when it is not among `items` (an account that no longer takes entries still shows on its line). */
+    current?: PickerItem | null;
   } = $props();
 
   let open = $state(false);
@@ -46,7 +62,7 @@
   let button = $state<HTMLButtonElement | null>(null);
   let search = $state<HTMLInputElement | null>(null);
 
-  const chosen = $derived(items.find((i) => i.id === value) ?? null);
+  const chosen = $derived(items.find((i) => i.id === value) ?? (current && current.id === value ? current : null));
   const shown = $derived(searchAccounts(items, query));
   // The clear option, when there is one, is entry 0 of the keyboard order.
   const count = $derived(shown.length + (clearLabel ? 1 : 0));
@@ -93,12 +109,13 @@
     aria-expanded={open}
     aria-label={label}
     data-invalid={invalid ? 'true' : undefined}
+    aria-invalid={invalid ? 'true' : undefined}
     aria-describedby={describedby}
     onclick={() => (open ? close(false) : show())}
-    class="border-input bg-card focus-visible:ring-ring flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+    class="border-input bg-card focus-visible:ring-ring flex w-full items-center justify-between gap-2 data-[invalid=true]:border-destructive rounded-md border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
   >
     {#if chosen}
-      <span class="min-w-0 truncate"><span class="text-muted-foreground font-mono">{chosen.number}</span> {chosen.name}</span>
+      <span class="flex min-w-0 flex-1 items-center gap-1.5"><span class="min-w-0 truncate"><span class="text-muted-foreground font-mono">{chosen.number}</span> {chosen.name}</span></span>
     {:else}
       <span class="text-muted-foreground">{placeholder}</span>
     {/if}
@@ -114,7 +131,7 @@
         type="search"
         autocomplete="off"
         aria-label={PICKER_COPY.search}
-        placeholder={PICKER_COPY.search}
+        placeholder={searchHint}
         aria-controls="{id}-list"
         aria-activedescendant="{id}-opt-{active}"
         class="border-border w-full border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
@@ -136,11 +153,13 @@
                 {#if it.path}<span class="text-muted-foreground block text-xs">{it.path}</span>{/if}
               </span>
               {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs max-md:basis-full max-md:pl-6">{tagName(it.tag)}</span>{/if}
+              {#if badge}<span class="shrink-0">{@render badge(it)}</span>{/if}
             </button>
           </li>
         {/each}
-        {#if shown.length === 0}<li class="text-muted-foreground px-3 py-2 text-sm">{ACCT_COPY.noMatch(query)}</li>{/if}
+        {#if shown.length === 0}<li class="text-muted-foreground px-3 py-2 text-sm">{#if empty}{@render empty(query)}{:else}{ACCT_COPY.noMatch(query)}{/if}</li>{/if}
       </ul>
+      {#if foot}<p class="text-muted-foreground border-border m-0 border-t px-3 py-2 text-xs">{foot}</p>{/if}
     </div>
   {/if}
 </div>

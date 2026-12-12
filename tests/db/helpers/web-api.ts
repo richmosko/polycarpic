@@ -39,7 +39,10 @@ const TABLE: Route[] = [
   // POLY-110: export and re-check (arch-ruling R6, R7).
   route('/api/v1/entities/[id]/export', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/export/+server.ts')),
   route('/api/v1/entities/[id]/export/recheck', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/export/recheck/+server.ts')),
-  route('/api/v1/invitations/[id]', () =>import('../../../apps/web/src/routes/api/v1/invitations/[id]/+server.ts')),
+  // POLY-211: journal entries by hand and their correction (ruling §4).
+  route('/api/v1/entities/[id]/journal-entries', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/journal-entries/+server.ts')),
+  route('/api/v1/entities/[id]/journal-entries/[entryId]/correct', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/journal-entries/[entryId]/correct/+server.ts')),
+  route('/api/v1/invitations/[id]',() =>import('../../../apps/web/src/routes/api/v1/invitations/[id]/+server.ts')),
   route('/api/v1/me/notices', () => import('../../../apps/web/src/routes/api/v1/me/notices/+server.ts')),
   route('/api/v1/me/notices/read', () => import('../../../apps/web/src/routes/api/v1/me/notices/read/+server.ts')),
   route('/api/v1/me/offers',() => import('../../../apps/web/src/routes/api/v1/me/offers/+server.ts')),

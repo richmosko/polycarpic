@@ -3,10 +3,11 @@
 // a caller gets a clear message before a statement is sent. Amounts are decimal strings, summed as scaled bigints, never as floats.
 import { sql, type Tx } from '@poly/db';
 import { LedgerInputError } from './errors.ts';
+import { checkDate, checkId, checkText, insertEntry, insertLines, writeReversal, type EntryInput, type PostedEntry } from './entry-sql.ts';
 
 export const name = '@poly/ledger';
 
-export { journalRefusalGate, LedgerInputError, LedgerRefused, type JournalRefusal, type LedgerInputCode } from './errors.ts';
+export { journalRefusalGate, LedgerForbidden, LedgerInputError, LedgerRefused, type JournalRefusal, type LedgerInputCode } from './errors.ts';
 export { head, type ChainHead } from './chain.ts';
 export type { ExportHeader, RecheckBody, RecheckCode, RecheckResult, LastExport, ExportCard, ExportCounts, ExportPageData } from './export-types.ts';
 export { EXPORT_CONTENT_TYPE } from './export-types.ts';
@@ -15,70 +16,24 @@ export * from './chart.ts';
 export * from './reads.ts';
 
 export type { Decimal } from './errors.ts';
+export { formatJournalId, type EntryInput, type LineInput, type PostedEntry } from './entry-sql.ts';
+// Named, not `export *`: policyRefusal stays inside the package (ruling line 523; the export list is pinned).
+export { MANUAL_MAX_LINES, postManualEntry, postOpeningBalance, correctManualEntry } from './manual.ts';
+export type { CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes, ManualEntryInput, OpeningInput } from './manual.ts';
+export { entryAccounts, manualEntries, manualEntryCount, correctionOf, type ManualEntry, type ManualEntryLine, type TrailEntry } from './manual-reads.ts';
 import type { Decimal } from './errors.ts';
-
-export interface LineInput {
-  accountId: string;
-  currency: string;
-  nativeAmount: Decimal;
-  baseAmount: Decimal;
-  fxRate?: string;
-  memo?: string;
-}
-export interface EntryInput {
-  entityId: string;
-  /** YYYY-MM-DD */
-  postingDate: string;
-  description: string;
-  sourceRef?: string;
-  lines: LineInput[];
-}
-export interface PostedEntry {
-  id: string;
-  entityId: string;
-  /** bigint as text */
-  journalNumber: string;
-  postingDate: string;
-  actorKind: 'user' | 'rule' | 'system';
-  actorId: string;
-  reversesEntryId: string | null;
-  replacesEntryId: string | null;
-}
 
 /** The fixed bounds, each named in the review and given a case at its edge. */
 const MAX_LINES = 500;
 const AMOUNT = /^-?\d{1,16}(\.\d{1,4})?$/;
 const FX_RATE = /^\d{1,10}(\.\d{1,10})?$/;
 const SCALE = 4;
-/** POLY-191 D31: control and bidirectional-control characters. The database refuses them too, on the same two columns. */
-const TEXT_CONTROLS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
-const checkText = (t: string): void => {
-  if (TEXT_CONTROLS.test(t)) throw new LedgerInputError('bad_text', 'description and memo take no control or bidirectional characters');
-};
-const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-
-/** 'JE-000214': six digits minimum, more when needed. The number is text, so no float ever touches it. */
-export function formatJournalId(n: string): string {
-  return `JE-${n.padStart(6, '0')}`;
-}
-
 function scaled(amount: unknown, what: string): bigint {
   if (typeof amount !== 'string' || !AMOUNT.test(amount)) throw new LedgerInputError('bad_amount', `${what} is not a decimal with at most 16 integer digits and 4 decimals`);
   const neg = amount.startsWith('-');
   const [int = '0', frac = ''] = (neg ? amount.slice(1) : amount).split('.');
   const v = BigInt(int + frac.padEnd(SCALE, '0'));
   return neg ? -v : v;
-}
-
-function checkId(id: unknown): void {
-  if (typeof id !== 'string' || !UUID.test(id)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
-}
-
-function checkDate(d: unknown): string {
-  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new LedgerInputError('bad_date', 'a date is YYYY-MM-DD');
-  const t = new Date(`${d}T00:00:00Z`);
-  if (Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== d) throw new LedgerInputError('bad_date', `${d} is not a calendar date`);
-  return d;
 }
 
 /** Everything the package can refuse without the database, in one place and before anything is sent. */
@@ -95,45 +50,6 @@ function validate(e: Pick<EntryInput, 'postingDate' | 'description' | 'lines'>):
     if (l.fxRate !== undefined && (typeof l.fxRate !== 'string' || !FX_RATE.test(l.fxRate))) throw new LedgerInputError('bad_amount', 'fxRate is not a decimal with at most 10 decimals');
   }
   if (sum !== 0n) throw new LedgerInputError('unbalanced', 'the base amounts of an entry sum to zero');
-}
-
-type EntryRow = {
-  id: string;
-  entity_id: string;
-  journal_number: string;
-  posting_date: string;
-  actor_kind: PostedEntry['actorKind'];
-  actor_id: string;
-  reverses_entry_id: string | null;
-  replaces_entry_id: string | null;
-};
-const posted = (r: EntryRow): PostedEntry => ({
-  id: r.id,
-  entityId: r.entity_id,
-  journalNumber: r.journal_number,
-  postingDate: r.posting_date,
-  actorKind: r.actor_kind,
-  actorId: r.actor_id,
-  reversesEntryId: r.reverses_entry_id,
-  replacesEntryId: r.replaces_entry_id,
-});
-
-async function insertEntry(tx: Tx, e: Omit<EntryInput, 'lines'>, link: { reverses?: string; replaces?: string }): Promise<PostedEntry> {
-  const res = await tx.execute<EntryRow>(sql`
-    INSERT INTO public.journal_entry (entity_id, posting_date, description, reverses_entry_id, replaces_entry_id, source_ref)
-    VALUES (${e.entityId}::uuid, ${e.postingDate}::date, ${e.description}, ${link.reverses ?? null}::uuid, ${link.replaces ?? null}::uuid, ${e.sourceRef ?? null})
-    RETURNING id, entity_id, journal_number::text, posting_date::text, actor_kind, actor_id, reverses_entry_id, replaces_entry_id`);
-  return posted(res.rows[0]!);
-}
-
-async function insertLines(tx: Tx, entityId: string, entryId: string, lines: LineInput[]): Promise<void> {
-  const values = lines.map(
-    (l, i) =>
-      sql`(${entryId}::uuid, ${entityId}::uuid, ${i + 1}, ${l.accountId}::uuid, ${l.currency}, ${l.nativeAmount}::numeric, ${l.baseAmount}::numeric, ${l.fxRate ?? null}::numeric, ${l.memo ?? null})`,
-  );
-  await tx.execute(sql`
-    INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate, memo)
-    VALUES ${sql.join(values, sql`, `)}`);
 }
 
 /** Post one balanced entry. The database numbers it, stamps the actor and checks the balance again at commit. */
@@ -173,8 +89,8 @@ export async function correctEntry(
   originalId: string,
   replacement: Omit<EntryInput, 'entityId'> | null,
 ): Promise<{ reversal: PostedEntry; replacement: PostedEntry | null }> {
-  const found = await tx.execute<{ entity_id: string; posting_date: string; description: string; reverses_entry_id: string | null; reversed: boolean }>(sql`
-    SELECT e.entity_id, e.posting_date::text, e.description, e.reverses_entry_id,
+  const found = await tx.execute<{ entity_id: string; posting_date: string; journal_number: string; reverses_entry_id: string | null; reversed: boolean }>(sql`
+    SELECT e.entity_id, e.posting_date::text, e.journal_number::text, e.reverses_entry_id,
            EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.reverses_entry_id = e.id) AS reversed
     FROM public.journal_entry e WHERE e.id = ${originalId}::uuid`);
   const original = found.rows[0];
@@ -183,15 +99,7 @@ export async function correctEntry(
   if (original.reversed) throw new LedgerInputError('already_corrected', 'this entry has already been reversed');
   if (replacement) validate(replacement);
 
-  const reversal = await insertEntry(
-    tx,
-    { entityId: original.entity_id, postingDate: original.posting_date, description: `Reversal of ${originalId}` },
-    { reverses: originalId },
-  );
-  await tx.execute(sql`
-    INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate, memo)
-    SELECT ${reversal.id}::uuid, l.entity_id, l.line_no, l.account_id, l.currency, -l.native_amount, -l.base_amount, l.fx_rate, l.memo
-    FROM public.journal_line l WHERE l.entry_id = ${originalId}::uuid`);
+  const reversal = await writeReversal(tx, { id: originalId, entityId: original.entity_id, postingDate: original.posting_date, journalNumber: original.journal_number });
 
   if (!replacement) return { reversal, replacement: null };
   const entry = await insertEntry(tx, { ...replacement, entityId: original.entity_id }, { replaces: originalId });

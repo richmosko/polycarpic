@@ -111,7 +111,60 @@ export interface ReviewRow {
 
 export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
 
+/** One leg of a hand entry as the popover draws it (POLY-211 ruling §2.3). */
+export interface ManualLineDTO {
+  accountId: string;
+  side: 'debit' | 'credit';
+  amount: string;
+  memo: string | null;
+  path: string;
+  number: string;
+  /** The account's stored normal side. */
+  normalSide: 'debit' | 'credit';
+  /** The account is inactive at read time. */
+  inactive: boolean;
+}
+export interface ManualTrailEntry {
+  journalNumber: string;
+  role: 'original' | 'reversal';
+  postingDate: string;
+  postedBy: PostedBy;
+  /** ISO 8601. */
+  postedAt: string;
+  lines: ManualLineDTO[];
+}
+/** A live hand entry on the Posted list: a manual entry or an opening balance. A viewer's `postedBy` is `{ kind: 'manager' }` and no actor id appears. */
+export interface ManualRow {
+  kind: 'manual';
+  entryId: string;
+  journalNumber: string;
+  postedDate: string;
+  description: string;
+  source: 'entry' | 'opening';
+  amount: string;
+  currency: string;
+  /** ISO 8601. */
+  postedAt: string;
+  postedBy: PostedBy;
+  lines: ManualLineDTO[];
+  trail: ManualTrailEntry[];
+  /** The entry replaced an earlier one: its trail holds the originals and their reversals. */
+  corrected: boolean;
+}
+
+/** What the entry dialogs offer: every non-root account with its class and why it takes no entry by hand (`yes` when it does). */
+export interface EntryAccountDTO {
+  id: string;
+  number: string;
+  name: string;
+  path: string;
+  class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
+  normalSide: 'debit' | 'credit';
+  takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
+}
+
 export interface PostedRow {
+  kind: 'imported';
   rawTransactionId: string;
   postedDate: string;
   payee: string;
@@ -132,20 +185,22 @@ export interface PostableAccount {
   id: string;
   number: string;
   path: string;
-  class: 'asset' | 'income' | 'expense';
+  class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
   /** A category's tax-treatment tag; null on Suspense and other plain assets. */
   taxTag: string | null;
 }
 
 export interface ReviewList {
   forReview: ReviewRow[];
-  posted: PostedRow[];
+  posted: (PostedRow | ManualRow)[];
   counts: { forReview: number; posted: number };
   /** ISO 8601 of the last finished import. */
   lastImportAt: string | null;
   canPost: boolean;
   /** Empty for a viewer. */
   accounts: PostableAccount[];
+  /** A manager's, for New journal entry's picker; empty for a viewer (POLY-211 §2.3). */
+  entryAccounts: EntryAccountDTO[];
 }
 
 // ---- the texts the screen and the server share ------------------------------------------------------------------------------------------

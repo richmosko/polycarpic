@@ -15,8 +15,9 @@ beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(() => disconnect());
 
 const ROW_KEYS = ['amount', 'bank', 'bankCategory', 'blocked', 'currency', 'draftVersion', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
-const POSTED_KEYS = ['amount', 'currency', 'description', 'journalNumber', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source'];
-const PAGE_KEYS = ['accounts', 'canPost', 'counts', 'forReview', 'lastImportAt', 'posted'];
+const POSTED_KEYS = ['amount', 'currency', 'description', 'journalNumber', 'kind', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source'];
+const PAGE_KEYS = ['accounts', 'canPost', 'counts', 'entryAccounts', 'forReview', 'lastImportAt', 'posted']; // entryAccounts: ruling §2.3
+
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const keys = (o: object) => Object.keys(o).sort();
 

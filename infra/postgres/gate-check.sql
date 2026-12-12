@@ -118,7 +118,9 @@ WITH logins AS (
          ('app.apply_chart_template(uuid,text)', 'poly_journal'), ('app.seed_chart()', 'poly_journal'), ('app.journal_line_postable()', 'poly_journal'),
          ('app.audit_provider_category_map()', 'poly_govern'), ('app.audit_account_change()', 'poly_govern'),
          -- POLY-210: the lifecycle trigger and the one remove path
-         ('app.ledger_account_lifecycle()', 'poly_journal')
+         ('app.ledger_account_lifecycle()', 'poly_journal'),
+         -- POLY-211: the hand-entry line guard and the entry check
+         ('app.check_manual_line()', 'poly_journal'), ('app.check_manual_entry()', 'poly_journal')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'), ('app.remove_ledger_account(uuid,uuid)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),

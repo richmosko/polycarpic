@@ -1,6 +1,10 @@
 <script lang="ts">
   // The Transactions screen: For review and Posted, the bulk bar, the review dialog and what a post leaves behind.
-  import { tick } from 'svelte';
+  import { tick, untrack, type ComponentProps } from 'svelte';
+  import EntryDialog from '../journal/EntryDialog.svelte';
+  import JournalToast, { type Note } from '../journal/JournalToast.svelte';
+  import OpeningDialog from '../journal/OpeningDialog.svelte';
+  import type { EntryAccount, ManualRow } from '../journal/types';
   import Icon from '../shell/Icon.svelte';
   import { banner, postMany, type Banner } from './bulk';
   import DraftRow from './DraftRow.svelte';
@@ -12,7 +16,7 @@
   import * as api from './requests';
   import ReviewDialog from './ReviewDialog.svelte';
   import './transactions.css';
-  import type { ManagerLine, ReviewData, ReviewRow, Submit } from './types';
+  import type { ManagerLine, PostedRow, ReviewData, ReviewRow, Submit } from './types';
 
   let {
     data,
@@ -21,23 +25,26 @@
     role,
     reload,
     failed = false,
+    entry = null,
   }: {
     /** Null until a read has arrived. */
     data: ReviewData | null;
     entityId: string;
     entity: string;
     role: 'viewer' | 'manager' | 'owner';
-    /** Reads the page data again; `posted` asks for that row's posted record too. Null when the read failed. */
-    reload: (posted?: string) => Promise<ReviewData | null>;
+    /** Reads the page data again; `posted` asks for that row's posted record too, and `entry` for that hand entry's. Null when the read failed. */
+    reload: (posted?: string, entry?: string) => Promise<ReviewData | null>;
     /** The last read failed. */
     failed?: boolean;
+    /** `?entry=` on arrival: the hand entry to show, on Posted, with its popover open. */
+    entry?: string | null;
   } = $props();
 
   const canPost = $derived(role !== 'viewer');
   let retrying = $state(false);
   const loading = $derived(retrying || (!data && !failed));
   const broken = $derived(failed && !retrying);
-  let tab = $state<'review' | 'posted'>('review');
+  let tab = $state<'review' | 'posted'>(untrack(() => (entry ? 'posted' : 'review')));
 
   const waiting = $derived(data?.forReview ?? []);
   let picked = $state<string[]>([]);
@@ -55,6 +62,14 @@
   let result = $state<Banner | null>(null);
   let toast = $state<{ journalId: string | null; text: string; amount?: string } | null>(null);
   let rowRefusal = $state<{ refusal: Refusal; row: ReviewRow } | null>(null);
+  // Hand entries (POLY-211): the dialog that is open, the note after it posts, the entry whose popover is open and the one just posted.
+  let hand = $state<{ kind: 'new' } | { kind: 'correct'; row: ManualRow } | { kind: 'opening'; row: ManualRow } | null>(null);
+  let note = $state<Note | null>(null);
+  let opened = $state<string | null>(untrack(() => entry));
+  let marked = $state<string | null>(untrack(() => entry));
+  let newButton = $state<HTMLButtonElement | null>(null);
+  let handOpener: HTMLElement | null = null;
+  const entryAccounts = $derived((data as { entryAccounts?: EntryAccount[] } | null)?.entryAccounts ?? []);
   let working = false;
   let root = $state<HTMLElement | null>(null);
   let focusAfter: string | null = null;
@@ -64,6 +79,7 @@
     result = null;
     toast = null;
     rowRefusal = null;
+    note = null;
   };
 
   function openDialog(rows: ReviewRow[]) {
@@ -95,7 +111,7 @@
       entity,
       action,
       group,
-      posted: group ? null : (fresh?.posted.find((p) => p.rawTransactionId === rows[0]!.rawTransactionId) ?? null),
+      posted: group ? null : (fresh?.posted.find((p): p is PostedRow => 'rawTransactionId' in p && p.rawTransactionId === rows[0]!.rawTransactionId) ?? null),
       changedPayee: changed?.payee ?? null,
       badLine: rows.length + 1 + Math.max(bad, 0),
       ruleName: rows[0]!.rule ? ruleName(rows[0]!.rule) : undefined,
@@ -243,6 +259,40 @@
     result = null;
   };
 
+  function newEntry() {
+    clearNotes();
+    handOpener = newButton;
+    hand = { kind: 'new' };
+  }
+  function correct(row: ManualRow) {
+    clearNotes();
+    handOpener = root?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(row.entryId)}"] .je-link`) ?? null;
+    hand = row.source === 'opening' ? { kind: 'opening', row } : { kind: 'correct', row };
+  }
+  const handDone: ComponentProps<typeof EntryDialog>['ondone'] = async (r) => {
+    if (r.kind === 'unknown') {
+      // Nothing is known of the request: the list behind the dialog is read again, and the dialog stays (SC7).
+      await reload();
+      return;
+    }
+    if (r.kind === 'reload') return location.reload();
+    const at = hand;
+    const entryId = r.kind === 'corrected' ? r.answer.replacement?.entryId : r.answer.posted?.entryId;
+    await reload(undefined, entryId);
+    hand = null;
+    if (!entryId) return;
+    tab = 'posted';
+    marked = entryId;
+    if (r.kind === 'corrected' && at && at.kind !== 'new' && r.answer.reversal) {
+      note = { kind: 'corrected', original: api.journalId(at.row.journalNumber), reversal: api.journalId(r.answer.reversal.journalNumber), replacement: api.journalId(r.answer.replacement!.journalNumber), entryId };
+    } else if (r.answer.posted) note = { kind: 'posted', jid: api.journalId(r.answer.posted.journalNumber), text: r.summary.text, amount: r.summary.amount, entryId };
+  };
+  const viewNote = () => {
+    if (!note) return;
+    opened = note.entryId;
+    note = null;
+  };
+
   function tabKey(e: KeyboardEvent) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
@@ -283,6 +333,9 @@
         >
       {/each}
     </div>
+    {#if canPost}
+      <button bind:this={newButton} class="btn btn-default btn-sm je-new" type="button" aria-haspopup="dialog" onclick={newEntry}><span class="icon icon-sm"><Icon name="plus" class="" /></span>New journal entry</button>
+    {/if}
   </div>
 
   {#if tab === 'review'}
@@ -448,7 +501,7 @@
             </div>
           {/each}
         {:else}
-          <PostedList rows={data.posted} total={data.counts.posted} />
+          <PostedList rows={data.posted} total={data.counts.posted} {canPost} {marked} bind:opened oncorrect={correct} />
         {/if}
       </div>
     </div>
@@ -473,6 +526,25 @@
     </div>
   {/if}
 </div>
+
+{#if note}<JournalToast {note} onview={viewNote} />{/if}
+
+{#if hand?.kind === 'new'}
+  <EntryDialog {entityId} {entity} accounts={entryAccounts} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
+{:else if hand?.kind === 'correct'}
+  <EntryDialog {entityId} {entity} accounts={entryAccounts} original={hand.row} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
+{:else if hand?.kind === 'opening'}
+  {@const leg = hand.row.lines.find((l) => l.number !== '3100') ?? hand.row.lines[0]!}
+  <OpeningDialog
+    {entityId}
+    {entity}
+    account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide, inactive: leg.inactive }}
+    original={hand.row}
+    onclose={() => (hand = null)}
+    ondone={handDone}
+    returnFocus={() => handOpener}
+  />
+{/if}
 
 {#if open && data}
   {#key open.map((r) => r.rawTransactionId).join()}

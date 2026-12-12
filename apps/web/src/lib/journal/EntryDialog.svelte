@@ -1,0 +1,264 @@
+<script lang="ts">
+  // New journal entry, and Correct entry (the same dialog): a balanced hand entry of 2 to 50 lines. Posting disables itself before any await (SC7).
+  import '../transactions/transactions.css';
+  import './journal.css';
+  import { Dialog } from 'bits-ui';
+  import { tick, untrack } from 'svelte';
+  import Icon from '../shell/Icon.svelte';
+  import { editLine, emptyLine, fingerprint, type EditLine } from '../transactions/edit';
+  import { money } from '../transactions/money';
+  import { shortDate } from '../transactions/format';
+  import { journalId } from '../transactions/requests';
+  import EntryLines from './EntryLines.svelte';
+  import { balanceText, linesOf, localToday, offered, readiness, sentLines, textProblem, TEXT_PROBLEM } from './model';
+  import { refusalOf, type JournalRefusal } from './refusals';
+  import { sendCorrection, sendEntry, type JournalAnswer, type Summary } from './requests';
+  import type { EntryAccount, EntryTakes, ManualRow } from './types';
+
+  let {
+    entityId,
+    entity,
+    accounts,
+    original = null,
+    startAccount = null,
+    onclose,
+    ondone,
+    returnFocus,
+  }: {
+    entityId: string;
+    entity: string;
+    accounts: EntryAccount[];
+    /** Set for Correct entry: the live entry being corrected. */
+    original?: ManualRow | null;
+    /** New journal entry from an account's menu: line 1 holds it. */
+    startAccount?: string | null;
+    onclose: () => void;
+    /** The request was answered 201, or not answered at all (the list behind is read again). */
+    ondone: (r: { kind: 'posted' | 'corrected'; answer: JournalAnswer; summary: Summary } | { kind: 'unknown' } | { kind: 'reload' }) => void;
+    returnFocus?: () => HTMLElement | null;
+  } = $props();
+
+  const correcting = $derived(original !== null);
+  const today = localToday();
+  const jid = $derived(original ? journalId(original.journalNumber) : '');
+
+  const start = untrack(() => ({
+    date: original ? original.postedDate : today,
+    description: original ? original.description : '',
+    lines: original ? linesOf(original.lines) : [editLine(startAccount ?? '', '', 'debit', ''), emptyLine()],
+  }));
+  let date = $state(start.date);
+  let description = $state(start.description);
+  let lines = $state<EditLine[]>(start.lines);
+  const baseline = untrack(() => fingerprint(`${date}|${description}`, lines));
+  const original_lines = untrack(() => lines.map((l) => ({ ...l })));
+
+  let busy = $state(false);
+  let refusal = $state<JournalRefusal | null>(null);
+  let discarding = $state(false);
+  /** An account the server refused: the picker stops offering it. */
+  let stale = $state<Map<string, EntryTakes>>(new Map());
+  let working = false;
+
+  const listed = $derived(offered(accounts).filter((a) => !stale.has(a.id)));
+  const unlisted = $derived([...accounts.filter((a) => a.takes !== 'yes'), ...offered(accounts).filter((a) => stale.has(a.id)).map((a) => ({ ...a, takes: stale.get(a.id)! }))]);
+  const check = $derived(readiness({ date, description, lines }, today, new Set(listed.map((a) => a.id))));
+  const moved = $derived(fingerprint(`${date}|${description}`, lines) !== baseline);
+  const entered = $derived(moved || (!correcting && lines.some((l) => l.account !== '' || l.debit !== '' || l.credit !== '' || l.memo !== '')));
+  const closeOnly = $derived(refusal?.closeOnly === true);
+  const locked = $derived(busy || closeOnly);
+  const canPost = $derived(check.ready && !locked && (!correcting || moved));
+  const hint = $derived(!check.ready ? check.hint : correcting && !moved ? 'Change a line, the date or the description to post a correction.' : '');
+  const balance = $derived(balanceText(check));
+  const descriptionProblem = $derived(textProblem(description, false));
+
+  const label = (n: number) => {
+    const a = accounts.find((x) => x.id === lines[n - 1]?.account);
+    return a ? `${a.number} ${a.name}` : 'That account';
+  };
+
+  async function post() {
+    if (working || !canPost) return;
+    // Before any await: a second click or Enter finds the flag set (SC7).
+    working = true;
+    busy = true;
+    refusal = null;
+    const body = { kind: 'entry' as const, postingDate: date, description, lines: sentLines(lines) };
+    const answer = original ? await sendCorrection(entityId, original.entryId, body) : await sendEntry(entityId, body);
+    if (answer.status === 401) return location.assign('/sign-in');
+    if (answer.status === 201) {
+      ondone({ kind: original ? 'corrected' : 'posted', answer, summary: { text: description, amount: money(check.debit) } satisfies Summary });
+      return;
+    }
+    const r = refusalOf(answer, { entity, mode: original ? 'correct' : 'entry', account: label, journalId: jid });
+    if (r.line) {
+      const id = lines[r.line - 1]?.account;
+      if (id) stale = new Map(stale).set(id, answer.code === 'inactive_account' ? 'inactive' : 'kept');
+    }
+    refusal = r;
+    busy = false;
+    working = false;
+    if (r.unknown) ondone({ kind: 'unknown' });
+  }
+
+  function cancel() {
+    if (busy) return;
+    if (entered && !closeOnly) discarding = true;
+    else leave();
+  }
+  function leave() {
+    if (refusal?.reloads) ondone({ kind: 'reload' });
+    else onclose();
+  }
+
+  // Any edit clears a refusal the person can fix.
+  let last = untrack(() => baseline);
+  $effect(() => {
+    const now = fingerprint(`${date}|${description}`, lines);
+    untrack(() => {
+      if (now !== last && refusal && !refusal.closeOnly) refusal = null;
+      last = now;
+    });
+  });
+
+  let content = $state<HTMLElement | null>(null);
+  let closeButton = $state<HTMLButtonElement | null>(null);
+  $effect(() => {
+    if (closeOnly) void tick().then(() => closeButton?.focus());
+  });
+  function focusFirst(e: Event) {
+    e.preventDefault();
+    const target = correcting ? '#je-desc' : startAccount ? '#je-desc' : '#ml-acct-1';
+    content?.querySelector<HTMLElement>(target)?.focus();
+  }
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key !== 'Enter' || e.isComposing || !(e.target instanceof HTMLInputElement)) return;
+    e.preventDefault();
+    void post();
+  }
+</script>
+
+<Dialog.Root open={true} onOpenChange={(o) => !o && cancel()}>
+  <Dialog.Portal>
+    <Dialog.Content
+      bind:ref={content}
+      class="txn txn-dialog"
+      aria-busy={busy ? 'true' : undefined}
+      onOpenAutoFocus={focusFirst}
+      onInteractOutside={(e) => e.preventDefault()}
+      onEscapeKeydown={(e) => {
+        e.preventDefault();
+        cancel();
+      }}
+      onCloseAutoFocus={(e) => {
+        const to = returnFocus?.();
+        if (!to?.isConnected) return;
+        e.preventDefault();
+        to.focus();
+      }}
+      {onkeydown}
+    >
+      <div class="modal-layer">
+        <div class="je-modal confirm-modal je-entry">
+          <div class="je-modal-head">
+            <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct entry' : 'New journal entry'}</Dialog.Title>
+            <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={cancel}><span class="icon"><Icon name="x" class="" /></span></button>
+          </div>
+          <Dialog.Description class="je-modal-subtitle">
+            {#if original}Manual journal entry · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager'} ·
+              <span class="cl-jid">Corrects {jid}</span>{:else}In {entity}’s books · <span class="cl-jid">Journal ID assigned at posting</span>{/if}
+          </Dialog.Description>
+          {#if refusal}
+            <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
+          {/if}
+          {#if original}
+            <div class="auth-note je-correct-note">
+              <span class="icon icon-sm"><Icon name="info" class="" /></span>
+              <span
+                ><strong>{jid} stays in the books.</strong> A posted entry is never edited. Posting adds two entries, each with its own Journal ID: a reversal that cancels {jid} line for line, and this corrected
+                entry in its place. {jid} is then marked Reversed, and the entry’s history shows all three.</span
+              >
+            </div>
+          {/if}
+          <div class="cl-fields">
+            <div class="field">
+              <label for="je-date">Date</label>
+              <input class="input" id="je-date" type="date" bind:value={date} max={today} disabled={locked} />
+              {#if date === ''}
+                <div class="row-meta">Choose a date.</div>
+              {:else if date > today}
+                <div class="row-meta">Choose today or an earlier date.</div>
+              {:else}
+                <div class="row-meta">The day it happened. Entries list by this date.</div>
+              {/if}
+            </div>
+            <div class="field">
+              <label for="je-desc">Description</label>
+              <input
+                class="input"
+                id="je-desc"
+                bind:value={description}
+                disabled={locked}
+                aria-invalid={descriptionProblem ? 'true' : undefined}
+                aria-describedby={descriptionProblem ? 'je-desc-err' : undefined}
+              />
+              {#if descriptionProblem}<div class="row-meta" id="je-desc-err">{TEXT_PROBLEM[descriptionProblem]}</div>{/if}
+            </div>
+          </div>
+
+          <EntryLines
+            bind:lines
+            accounts={listed}
+            {unlisted}
+            {locked}
+            refused={refusal?.line ? { line: refusal.line, help: refusal.lineHelp ?? '' } : null}
+            changedFrom={original ? jid : undefined}
+            original={original_lines}
+          />
+
+          {#if original}
+            <div class="je-adds">
+              <span class="eyebrow">Posting adds</span>
+              <ol class="je-adds-list">
+                <li><span class="icon icon-sm"><Icon name="rotate-ccw" class="" /></span><span>A reversal of {jid}, dated {shortDate(original.postedDate)}: its lines with debit and credit swapped.</span></li>
+                <li><span class="icon icon-sm"><Icon name="pen-line" class="" /></span><span>This corrected entry, dated as above.</span></li>
+              </ol>
+            </div>
+          {/if}
+
+          {#if discarding}
+            <div class="rule-remove je-discard" role="group" aria-labelledby="dc-q">
+              <p id="dc-q"><strong>Discard this entry?</strong> Nothing has been posted. The lines you entered are not kept.</p>
+              <div class="rule-remove-actions">
+                <button class="btn btn-outline btn-sm" type="button" onclick={() => (discarding = false)}>Keep editing</button>
+                <button class="btn btn-destructive-outline btn-sm" type="button" onclick={onclose}>Discard</button>
+              </div>
+            </div>
+          {:else}
+            <div class="je-modal-footer">
+              {#if closeOnly}
+                <button bind:this={closeButton} class="btn btn-default" type="button" onclick={leave}>Close</button>
+              {:else}
+                <span class="footer-status">
+                  <span class="footer-balance" class:is-balanced={balance.tone === 'balanced'} class:is-off={balance.tone === 'off'}>
+                    {#if balance.tone !== 'quiet'}<span class="icon icon-sm"><Icon name={balance.tone === 'balanced' ? 'circle-check' : 'circle-x'} class="" /></span>{/if}{balance.text}
+                  </span>
+                  <span class="footer-hint" id="je-hint">{hint}</span>
+                </span>
+                <button class="btn btn-ghost" type="button" disabled={busy} onclick={cancel}>Cancel</button>
+                <button
+                  class="btn btn-default"
+                  class:is-pending={busy}
+                  type="button"
+                  aria-disabled={canPost ? undefined : 'true'}
+                  aria-describedby={hint ? 'je-hint' : undefined}
+                  onclick={post}>{busy ? 'Posting…' : correcting ? 'Post correction' : 'Post entry'}</button
+                >
+              {/if}
+            </div>
+          {/if}
+        </div>
+      </div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>

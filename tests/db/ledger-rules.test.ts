@@ -511,7 +511,20 @@ describe('replica mode: the entry triggers fire (ENABLE ALWAYS)', () => {
     const c = await replica();
     try {
       const id = (await c.q(ENTRY, [e, 9004, O, original]))[0].id;
-      await line(c, id, e, a.cash, 1, '-5.0000'); await line(c, id, e, a.sales, 2, '5.0000');
+      // ruling Addendum 1 (SC2 L1): refused at the line insert, with the entry's id, not at commit
+      expect(await failOf(line(c, id, e, a.cash, 1, '-5.0000'))).toMatchObject({ code: '23514', message: `journal entry ${id} does not mirror ${original}` });
+    } finally { await c.end(); }
+    expect(Number(one(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${e}'`)[0])).toBe(1);
+  });
+  // Architect build review B1: the case above stops at L1 (0053) at the line insert, so _30 itself needs an input L1 admits: a reversal whose lines each
+  // mirror a line of the original and balance, with a balanced pair of the original's lines missing. Replica mode, so _30's ENABLE ALWAYS is what is proved.
+  it('a reversal omitting a balanced pair of its original: every line insert passes, and _30 refuses it at COMMIT in replica mode (23514)', async () => {
+    const { e, a } = await fresh();
+    const original = await f.tenant(O, (tx) => postEntry(f, tx, e, [{ account: a.cash, amount: '2.0000' }, { account: a.sales, amount: '-2.0000' }, { account: a.cash, amount: '2.0000' }, { account: a.sales, amount: '-2.0000' }]));
+    const c = await replica();
+    try {
+      const id = (await c.q(ENTRY, [e, 9005, O, original]))[0].id;
+      await line(c, id, e, a.cash, 1, '-2.0000'); await line(c, id, e, a.sales, 2, '2.0000'); // both admitted: no throw before the commit
       expect(await failOf(c.commit())).toMatchObject({ code: '23514', message: `journal entry ${id} does not mirror ${original}` });
     } finally { await c.end(); }
     expect(Number(one(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${e}'`)[0])).toBe(1);

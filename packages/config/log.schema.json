@@ -51,6 +51,8 @@
     "per_address": { "type": "integer", "minimum": 0, "maximum": 1000000 },
     "peak_waiting": { "type": "integer", "minimum": 0, "maximum": 1000000 },
     "gate": { "type": "string", "enum": ["G1", "G2", "G3", "G4", "G5", "G6"] },
+    "entry_kind": { "type": "string", "enum": ["entry", "opening"] },
+    "line_count": { "type": "integer", "minimum": 2, "maximum": 50 },
     "draft_count": { "type": "integer", "minimum": 1, "maximum": 200 },
     "requested": { "type": "integer", "minimum": 1, "maximum": 100 },
     "count_posted": { "type": "integer", "minimum": 0, "maximum": 100 },

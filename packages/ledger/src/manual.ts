@@ -1,0 +1,265 @@
+// Journal entries by hand (POLY-211 ruling §2.1, Addendum 1). Three writers, each on the caller's `withSession` transaction, each writing its own marker
+// (`manual` for New journal entry, `opening` for Set opening balance, the original's own for a correction). The database holds the same rules at commit
+// (migration 0053); the checks here exist for a clear refusal and for the order the ruling fixes: shape, role, date, the entry row (it takes the
+// entity's counter lock), the account checks (which then read under that lock), the lines. A refusal after the entry row rolls it back with the
+// caller's transaction, so no number is used.
+import { sql, type Tx } from '@poly/db';
+import { LedgerForbidden, LedgerInputError, LedgerRefused } from './errors.ts';
+import { refused } from './internal.ts';
+import { checkDate, insertEntry, insertLines, TEXT_CONTROLS, UUID, writeReversal, type LineInput } from './entry-sql.ts';
+import { MANUAL_AMOUNT, MANUAL_MAX_LINES, MANUAL_TEXT_MAX, type CorrectBody, type ManualCorrected, type ManualLine, type ManualPosted } from './chart-types.ts';
+
+export { MANUAL_MAX_LINES };
+export type { CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes } from './chart-types.ts';
+
+export interface ManualEntryInput {
+  postingDate: string;
+  description: string;
+  lines: ManualLine[];
+}
+export interface OpeningInput {
+  accountId: string;
+  postingDate: string;
+  amount: string;
+}
+
+// ---- step 1: shape ----------------------------------------------------------------------------------------------------------------------
+
+/** A text field: 1 to 500 code points of the NFC form, not only whitespace, no control or bidirectional character. Refused, never cut. */
+function checkField(t: unknown, required: boolean): void {
+  if (typeof t !== 'string') throw new LedgerInputError('bad_text', 'a description or memo is text');
+  const n = t.normalize('NFC');
+  const len = [...n].length;
+  if (len > MANUAL_TEXT_MAX || (required ? n.trim() === '' : len === 0) || TEXT_CONTROLS.test(n)) {
+    throw new LedgerInputError('bad_text', 'text is 1 to 500 characters with no control or bidirectional characters');
+  }
+}
+
+/** Cents of a positive amount: dollars and at most two decimals, at most 14 integer digits. */
+function cents(amount: unknown): bigint {
+  if (typeof amount !== 'string' || !MANUAL_AMOUNT.test(amount)) throw new LedgerInputError('bad_amount', 'an amount is dollars and cents above zero');
+  const [int = '0', frac = ''] = amount.split('.');
+  const v = BigInt(int + frac.padEnd(2, '0'));
+  if (v <= 0n) throw new LedgerInputError('bad_amount', 'an amount is dollars and cents above zero');
+  return v;
+}
+
+function checkEntryBody(b: ManualEntryInput): void {
+  if (!Array.isArray(b.lines) || b.lines.length < 2) throw new LedgerInputError('too_few_lines', 'an entry has at least two lines');
+  if (b.lines.length > MANUAL_MAX_LINES) throw new LedgerInputError('too_many_lines', `an entry has at most ${MANUAL_MAX_LINES} lines`);
+  checkDate(b.postingDate);
+  checkField(b.description, true);
+  let debit = 0n;
+  let credit = 0n;
+  for (const l of b.lines) {
+    if (l.side !== 'debit' && l.side !== 'credit') throw new LedgerInputError('bad_amount', 'a line is a debit or a credit');
+    const c = cents(l.amount);
+    if (l.side === 'debit') debit += c;
+    else credit += c;
+    if (l.memo !== null) checkField(l.memo, false);
+  }
+  if (debit !== credit) throw new LedgerInputError('unbalanced', 'an entry needs debits and credits that match');
+}
+
+// ---- step 2 and 3: role and date --------------------------------------------------------------------------------------------------------
+
+async function checkCaller(tx: Tx, entityId: string, postingDate: string): Promise<void> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerRefused();
+  const res = await tx.execute<{ member: boolean; manager: boolean; future: boolean }>(sql`
+    SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member,
+           coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager,
+           ${postingDate}::date > ((pg_catalog.statement_timestamp() AT TIME ZONE 'UTC')::date + 1) AS future`);
+  const r = res.rows[0]!;
+  if (!r.member) throw new LedgerRefused();
+  if (!r.manager) throw new LedgerForbidden();
+  if (r.future) throw new LedgerInputError('future_date', 'the date is after today');
+}
+
+// ---- step 5: the accounts, read under the counter lock --------------------------------------------------------------------------------------
+
+type AccountFacts = {
+  id: string;
+  name: string;
+  currency: string;
+  class: string;
+  /** The stored column, never derived from the class. */
+  normalSide: 'debit' | 'credit';
+  inactive: boolean;
+  /** On the hand predicate, leaving inactivity aside (it is answered first, as its own code). */
+  ok: boolean;
+};
+
+async function accountFacts(tx: Tx, entityId: string, ids: readonly string[]): Promise<Map<string, AccountFacts>> {
+  const valid = [...new Set(ids.filter((i) => UUID.test(i)))];
+  if (valid.length === 0) return new Map();
+  const res = await tx.execute<AccountFacts>(sql`
+    SELECT a.id, a.name, a.currency, a.class, a.normal_side AS "normalSide", a.inactive_at IS NOT NULL AS inactive,
+           (a.custodial_account_id IS NULL AND a.parent_id IS NOT NULL
+            AND ((a.class IN ('income', 'expense') AND a.system_key IS NULL AND a.tax_tag IS NOT NULL)
+              OR (a.class IN ('asset', 'liability', 'equity') AND (a.system_key IS NULL OR a.system_key = 'suspense')))
+            AND (a.nature_class IS NULL OR a.nature_class NOT IN ('fixed_income', 'marketable'))) AS ok
+      FROM public.ledger_account a
+     WHERE a.entity_id = ${entityId}::uuid AND a.id IN (${sql.join(valid.map((i) => sql`${i}::uuid`), sql`, `)})`);
+  return new Map(res.rows.map((r) => [r.id, r]));
+}
+
+/** The first failing line in line order (1-based): inactive before not postable. `balanceSheetOnly` is Set opening balance's extra class rule. */
+function refuseLine(facts: Map<string, AccountFacts>, accountIds: readonly string[], balanceSheetOnly: boolean): void {
+  for (let i = 0; i < accountIds.length; i++) {
+    const f = facts.get(accountIds[i]!.toLowerCase());
+    if (f?.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: i + 1 });
+    if (!f || !f.ok || (balanceSheetOnly && f.class !== 'asset' && f.class !== 'liability')) {
+      throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: i + 1 });
+    }
+  }
+}
+
+async function obeAccount(tx: Tx, entityId: string): Promise<{ id: string; currency: string }> {
+  const res = await tx.execute<{ id: string; currency: string }>(sql`
+    SELECT a.id, a.currency FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.system_key = 'opening_balance_equity'`);
+  const row = res.rows[0];
+  if (!row) throw new Error('the entity has no Opening Balance Equity account');
+  return row;
+}
+
+async function liveOpening(tx: Tx, entityId: string, accountId: string): Promise<string | null> {
+  const res = await tx.execute<{ journal_number: string }>(sql`
+    SELECT o.journal_number::text FROM public.journal_entry o
+      JOIN public.journal_line l ON l.entry_id = o.id
+     WHERE o.entity_id = ${entityId}::uuid AND o.source_ref = 'opening' AND o.reverses_entry_id IS NULL AND l.account_id = ${accountId}::uuid
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = o.entity_id AND r.reverses_entry_id = o.id)
+     LIMIT 1`);
+  return res.rows[0]?.journal_number ?? null;
+}
+
+// ---- the entry and its lines ------------------------------------------------------------------------------------------------------------
+
+type Link = { replaces?: string };
+
+async function writeHandEntry(tx: Tx, entityId: string, b: ManualEntryInput, link: Link): Promise<ManualPosted> {
+  const entry = await insertEntry(tx, { entityId, postingDate: b.postingDate, description: b.description, sourceRef: 'manual' }, link);
+  const facts = await accountFacts(tx, entityId, b.lines.map((l) => l.accountId));
+  refuseLine(facts, b.lines.map((l) => l.accountId), false);
+  const lines: LineInput[] = b.lines.map((l) => {
+    const f = facts.get(l.accountId.toLowerCase())!;
+    const native = l.side === 'debit' ? l.amount : `-${l.amount}`;
+    return { accountId: f.id, currency: f.currency, nativeAmount: native, baseAmount: native, ...(l.memo === null ? {} : { memo: l.memo }) };
+  });
+  await insertLines(tx, entityId, entry.id, lines);
+  return { entryId: entry.id, journalNumber: entry.journalNumber };
+}
+
+async function writeOpening(tx: Tx, entityId: string, b: OpeningInput, link: Link): Promise<ManualPosted> {
+  // The description names the account as it is now. An account that is not the entity's is refused before any number is taken.
+  const pre = (await accountFacts(tx, entityId, [b.accountId])).get(b.accountId.toLowerCase());
+  if (!pre) throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: 1 });
+  const entry = await insertEntry(tx, { entityId, postingDate: b.postingDate, description: `Opening balance · ${pre.name}`, sourceRef: 'opening' }, link);
+  const facts = await accountFacts(tx, entityId, [b.accountId]);
+  refuseLine(facts, [b.accountId], true);
+  const taken = await liveOpening(tx, entityId, pre.id);
+  if (taken !== null) throw new LedgerInputError('opening_exists', 'the account has an opening balance', { journalNumber: taken });
+  const f = facts.get(b.accountId.toLowerCase())!;
+  const obe = await obeAccount(tx, entityId);
+  const debit = (accountId: string, currency: string): LineInput => ({ accountId, currency, nativeAmount: b.amount, baseAmount: b.amount });
+  const credit = (accountId: string, currency: string): LineInput => ({ accountId, currency, nativeAmount: `-${b.amount}`, baseAmount: `-${b.amount}` });
+  // The account takes its stored normal side (Addendum 2), 3100 the other: a debit-normal account is debited (line 1) against 3100 credited (line 2); a
+  // credit-normal one the other way round, 3100 debited (line 1) and the account credited (line 2).
+  await insertLines(
+    tx,
+    entityId,
+    entry.id,
+    f.normalSide === 'debit' ? [debit(f.id, f.currency), credit(obe.id, obe.currency)] : [debit(obe.id, obe.currency), credit(f.id, f.currency)],
+  );
+  return { entryId: entry.id, journalNumber: entry.journalNumber };
+}
+
+// ---- the public writers -----------------------------------------------------------------------------------------------------------------
+
+/** New journal entry: a balanced entry of 2 to 50 lines on accounts that take postings by hand. */
+export async function postManualEntry(tx: Tx, entityId: string, b: ManualEntryInput): Promise<ManualPosted> {
+  checkEntryBody(b);
+  await checkCaller(tx, entityId, b.postingDate);
+  return atSavepoint(tx, entityId, (sp) => writeHandEntry(sp, entityId, b, {}));
+}
+
+/** Set opening balance: the sign comes from the account's stored `normal_side` (Addendum 2): a debit-normal account is debited and Opening Balance Equity credited, a credit-normal account the other way round. */
+export async function postOpeningBalance(tx: Tx, entityId: string, b: OpeningInput): Promise<ManualPosted> {
+  checkDate(b.postingDate);
+  cents(b.amount);
+  await checkCaller(tx, entityId, b.postingDate);
+  return atSavepoint(tx, entityId, (sp) => writeOpening(sp, entityId, b, {}));
+}
+
+/**
+ * SC6 seam (ruling Addendum 3): a write that the database refuses with SQLSTATE 42501 (a role or seat lost since step 2, never read off the text) is
+ * answered by what the database says now. The caller's role is read again on the same transaction: no visible entity is `LedgerRefused`, a member
+ * below manager `LedgerForbidden`, and a caller who is still a manager gets the original error back (a 500).
+ */
+export async function policyRefusal(tx: Tx, entityId: string, err: unknown): Promise<never> {
+  if (!refused(err)) throw err;
+  const res = await tx.execute<{ member: boolean; manager: boolean }>(sql`
+    SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`);
+  const r = res.rows[0];
+  if (!r?.member) throw new LedgerRefused();
+  if (!r.manager) throw new LedgerForbidden();
+  throw err;
+}
+
+/** Steps 3 to 6 run in a savepoint, so a 42501 can be rolled back and the role read again on the caller's transaction. */
+async function atSavepoint<T>(tx: Tx, entityId: string, work: (sp: Tx) => Promise<T>): Promise<T> {
+  try {
+    return await tx.transaction((sp) => work(sp as unknown as Tx));
+  } catch (e) {
+    if (refused(e)) return policyRefusal(tx, entityId, e);
+    throw e;
+  }
+}
+
+const isReversedKey = (err: unknown): boolean => {
+  for (let e = err as { code?: unknown; constraint?: unknown; cause?: unknown } | undefined, i = 0; e && typeof e === 'object' && i < 5; e = e.cause as typeof e, i++) {
+    if (e.code === '23505' && e.constraint === 'journal_entry_reverses_entry_id_key') return true;
+  }
+  return false;
+};
+
+/** Correct entry: a reversal of the original and a replacement that keeps its marker, both or neither. Never an edit, never reverse-only. */
+export async function correctManualEntry(tx: Tx, entityId: string, entryId: string, body: CorrectBody): Promise<ManualCorrected> {
+  if (body.kind === 'entry') checkEntryBody(body);
+  else if (body.kind === 'opening') {
+    checkDate(body.postingDate);
+    cents(body.amount);
+  } else throw new LedgerInputError('not_correctable', 'a correction is an entry or an opening balance');
+  await checkCaller(tx, entityId, body.postingDate);
+  if (typeof entryId !== 'string' || !UUID.test(entryId)) throw new LedgerRefused();
+  const found = await tx.execute<{ posting_date: string; journal_number: string; source_ref: string | null; reverses_entry_id: string | null; reversed: boolean }>(sql`
+    SELECT e.posting_date::text, e.journal_number::text, e.source_ref, e.reverses_entry_id,
+           EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id) AS reversed
+      FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = ${entryId}::uuid`);
+  const original = found.rows[0];
+  if (!original) throw new LedgerRefused();
+  const marker = body.kind === 'entry' ? 'manual' : 'opening';
+  if (original.reverses_entry_id !== null || original.source_ref !== marker) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
+  if (original.reversed) throw new LedgerInputError('already_corrected', 'this entry has already been corrected');
+
+  return atSavepoint(tx, entityId, async (sp) => {
+    let reversal;
+    try {
+      reversal = await writeReversal(sp, { id: entryId, entityId, postingDate: original.posting_date, journalNumber: original.journal_number });
+    } catch (e) {
+      if (isReversedKey(e)) throw new LedgerInputError('already_corrected', 'this entry has already been corrected');
+      throw e;
+    }
+    let replacement: ManualPosted;
+    if (body.kind === 'entry') {
+      replacement = await writeHandEntry(sp, entityId, body, { replaces: entryId });
+    } else {
+      const acct = await sp.execute<{ account_id: string }>(sql`
+        SELECT l.account_id FROM public.journal_line l JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+         WHERE l.entry_id = ${entryId}::uuid AND a.system_key IS DISTINCT FROM 'opening_balance_equity' LIMIT 1`);
+      const accountId = acct.rows[0]?.account_id;
+      if (!accountId) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
+      replacement = await writeOpening(sp, entityId, { accountId, postingDate: body.postingDate, amount: body.amount }, { replaces: entryId });
+    }
+    return { reversal: { entryId: reversal.id, journalNumber: reversal.journalNumber }, replacement };
+  });
+}

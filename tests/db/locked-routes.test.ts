@@ -159,6 +159,9 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
       'PUT /provider-categories': { provider: 'fake', providerCategory: 'LOCKED_PROBE', accountId: books.income },
       'POST /drafts/post': { rows: [row], lines: [line] },
       'POST /drafts/post-selected': { rows: [{ ...row, basis: { kind: 'saved', line } }] },
+      // POLY-211: a valid hand entry (and correction), so the answer under test is the lock's and not the body check's
+      'POST /journal-entries': { kind: 'entry', postingDate: '2026-01-15', description: 'Locked probe', lines: [{ accountId: books.cash, side: 'debit', amount: '1.00', memo: null }, { accountId: books.income, side: 'credit', amount: '1.00', memo: null }] },
+      'POST /journal-entries/[entryId]/correct': { kind: 'entry', postingDate: '2026-01-15', description: 'Locked probe', lines: [{ accountId: books.cash, side: 'debit', amount: '1.00', memo: null }, { accountId: books.income, side: 'credit', amount: '1.00', memo: null }] },
       'PUT /drafts/[rawTransactionId]': { draftVersion: 1, lines: null, memo: null },
     };
   };
@@ -169,7 +172,7 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
     for (const r of ['/chart', '/accounts', '/accounts/[accountId]', '/provider-categories']) expect(API, r).toContain(`/api/v1/entities/[id]${r}`);
     expect(PAGES, 'the Rules page is swept').toContain('/transactions/rules');
     const rule = val(db, `SELECT id FROM public.rule WHERE entity_id = '${entity}'`);
-    const fill = (route: string, id: string) => route.replace('[id]', id).replace('[pa]', books.providerAccount).replace('[userId]', founder).replace('[rawTransactionId]', books.raw).replace('[ruleId]', rule).replace('[accountId]', books.income);
+    const fill = (route: string, id: string) => route.replace('[id]', id).replace('[pa]', books.providerAccount).replace('[userId]', founder).replace('[rawTransactionId]', books.raw).replace('[ruleId]', rule).replace('[entryId]', '00000000-0000-4000-8000-0000000000e1').replace('[accountId]', books.income);
     const snapshot = () => val(db, `SELECT (SELECT count(*) FROM public.audit_event) || '|' || (SELECT count(*) FROM public.custodial_account) || '|' || (SELECT count(*) FROM public.journal_entry) || '|' || (SELECT count(*) FROM public.invitation) || '|' || (SELECT count(*) FROM public.rule) || '|' || (SELECT string_agg(version::text, ',' ORDER BY id) FROM public.draft)`);
     const before = snapshot();
     let asked = 0;
