@@ -57,3 +57,10 @@ NOT decided, the Principal's: D1, D2 (now with the architect's variant: fixed tw
 
 Lead pick on ruling.md @ e4a78198, §8 O1: as recommended, no stored possible-duplicate badge and no Dismiss this loop; `#dup-on-posted` and `#dup-popover` are not built.
 NOT decided, the Principal's: O2 (Match to that entry), with D1, D2, D7, D8, D11, D12 and A2 as before.
+
+### @team-lead — 2026-12-12
+
+Principal's picks, 2026-12-12:
+- Resolve transfer leaves this loop and goes to POLY-71 (transfer matching). The lead brings a proposal for moving POLY-71 earlier; the milestone move goes through architect and product-manager.
+- Ruling O2, "Match to that entry" for an import that arrives after a hand adjustment: not built here, queued on POLY-71. This loop builds only "Match to that transaction instead" (the import is already present) and the advisory duplicate check.
+Still open with the Principal: the adjustment form (two-line dialog or free lines), D1, A2, D12, D7/D8.
