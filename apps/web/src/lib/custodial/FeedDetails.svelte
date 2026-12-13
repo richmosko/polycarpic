@@ -22,7 +22,9 @@
     if (!entityId || busy) return;
     busy = true;
     failed = false;
-    const before = rows.at(-1)?.date;
+    // The cursor is opaque to the page: the date and id of the last row shown, sent back as is (addendum 2 §5).
+    const last = rows.at(-1);
+    const before = last ? `${last.date}_${last.rawTransactionId}` : undefined;
     try {
       const res = await fetch(`/api/v1/entities/${entityId}/custodial-accounts/${id}/held${before ? `?before=${encodeURIComponent(before)}` : ''}`, { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(String(res.status));
