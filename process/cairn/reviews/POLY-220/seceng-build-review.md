@@ -183,6 +183,16 @@ What the delta read from `6bbf0782` checked:
   - *Required:* the `map-provider-account` and `move-feed-start` notes list the definers' checks but leave out the first one. Both must begin with "a session identity, else 42501 `no user in context`" (N2).
   - **Fixed at `2f7b0843`: met.** Both notes name the session-kind check first. `matrix.test.ts` adds `read-feed-ranges` to the exact list of active rows, which comes to twenty-two.
 
+- **`ledger-numbering` at `f1930aed`: met.**
+  - `feedReader` pins `app.feed_start_at` whole: one overload (the count runs over the signature or the name), `prosecdef` false, sql, `provolatile` `s`, the empty `search_path`, EXECUTE grantees exactly `poly_app,poly_journal`, a body that reads `custodial_feed_current`, and no INSERT, UPDATE or DELETE.
+  - The test checks itself on its own throwaway clone:
+    - a `SECURITY DEFINER` plant must read `t`;
+    - a PUBLIC grant must change the grantee list.
+
+    No shared database is touched.
+  - My line on its red waits for the run's counts in `qa-run-full-findings.md`.
+- **`per-entity-lock` T22 at `48152098`: met.** The title names the one ruled exception, `seat_locked(uuid, uuid)` for `poly_journal`, and keeps the rest.
+
 ## 4. Gate and drill (SC16)
 
 - **`gate-check.sql`:**
