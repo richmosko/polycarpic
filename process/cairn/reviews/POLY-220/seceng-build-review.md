@@ -148,6 +148,32 @@ What the delta read from `6bbf0782` checked:
 
   The test is shown red with `prosecdef` set true.
 
+- **qa's re-pins at `5f98e8a0`: every pin adds the new objects by name, with the grants the ruling gives them. None loosens an existing assertion, and nothing is to be reverted.** One change is required.
+  - **`import-grants`: tightens.** `poly_app`'s UPDATE on `provider_account` is now exactly `['tracked']`, which is D1.
+  - **`per-entity-lock`: met.**
+    - T1's count of tables with a `visible_entities` policy goes from 15 to 16. The new table must still show rows for the enrolled twin and none for each locked role.
+    - T22's exact list gains only `poly_journal:app.seat_locked(uuid, uuid)` (ruling §3.5, SC8). The planted-grant case still finds the plant.
+    - *Required:* T22's title still says it is false for `poly_journal`. It must name the one ruled exception.
+  - **`second-step-gates` and `second-step-reset`: met.** The same exact lists gain the same one entry.
+  - **`locked-routes` and `helpers/locked.ts`: met, and coverage widens.** The `[ca]` route gets a probe, with a valid move body so the answer comes from the lock rather than the body check.
+  - **`ledger-chain-grants` and `helpers/grants.ts`: met.**
+    - `FEED_GRANTS` holds only `poly_govern`'s owner EXECUTE on `audit_feed_range`.
+    - The function catalogue pins `feed_start_at` as an invoker returning `date`, and both definers exactly, with no dynamic SQL and nothing for PUBLIC.
+    - Every other function keeps the trigger-shape rule.
+  - **pgTAP `04`, `07` and `11`: met.**
+    - The truncate-trigger count goes from 45 to 46.
+    - `seat_locked=>poly_journal` is added.
+    - `audit_feed_range` joins the definer list.
+    - `poly_app` SELECT on `custodial_feed_current` matches §3.2.
+    - The view and the table leave only the column-grant exclusion list, because their grants are table-level and pinned whole elsewhere.
+    - `poly_app`'s exact EXECUTE list gains exactly `feed_start_at`, `map_provider_account` and `move_feed_start`.
+  - **`ledger-numbering`: the bare exemption only. It does not yet meet the terms at `6c146554`.** The ledger-chain-grants pin covers part of them (invoker, return type, no PUBLIC). Still owed, in `ledger-numbering` or beside the catalogue pin:
+    - one overload;
+    - `prolang` sql and `provolatile` `s`;
+    - EXECUTE for exactly `poly_journal` and `poly_app`;
+    - a body that reads only `custodial_feed_current` and does not write;
+    - the test seen red with `prosecdef` set true.
+
 ## 4. Gate and drill (SC16)
 
 - **`gate-check.sql`:**
