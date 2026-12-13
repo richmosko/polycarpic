@@ -148,6 +148,26 @@ describe('before_opening (POLY-216 R10)', () => {
   });
 });
 
+describe('Post selected: the count clause', () => {
+  const run = async (codes: (string | null)[]) => {
+    const rows = codes.map((_, i) => row({ rawTransactionId: `r${i}` }));
+    const r = await postMany(rows, async (part) => ({ status: 200, code: null, results: part.map((x, i) => ({ rawTransactionId: x.rawTransactionId, status: 'needs_review', code: codes[i] ?? 'bank_line_mismatch' })) }));
+    return banner(r, 'Family Trust').rest;
+  };
+  it('all can stay selected: "N are still here and stay selected:"  [red if: the verb or the count changes]', async () => {
+    expect(await run([null, null, null])).toBe('3 are still here and stay selected:');
+    expect(await run([null])).toBe('1 is still here and stays selected:');
+  });
+  it('none can: "N are still here:"', async () => {
+    expect(await run(['before_opening', 'before_opening', 'before_opening'])).toBe('3 are still here:');
+    expect(await run(['before_opening'])).toBe('1 is still here:');
+  });
+  it('some can: "N are still here and K stay selected:"', async () => {
+    expect(await run(['before_opening', null, null])).toBe('3 are still here and 2 stay selected:');
+    expect(await run(['before_opening', 'before_opening', null])).toBe('3 are still here and 1 stays selected:');
+  });
+});
+
 describe('posting many', () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => row({ rawTransactionId: `r${i}` }));
   const ok = (part: ReviewRow[], from: number): Answer => ({ status: 200, code: null, results: part.map((r, i) => ({ rawTransactionId: r.rawTransactionId, status: 'posted', journalNumber: String(from + i) })) });

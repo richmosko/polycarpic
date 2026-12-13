@@ -116,6 +116,6 @@ export function banner(run: Run, entity: string): Banner {
   const lead = posted.length === 0 ? 'Nothing was posted.' : `Posted ${posted.length} of ${run.selected.length} selected${range}.`;
   const stays = left.filter((r) => !held(r)).length;
   const here = `${left.length} ${left.length === 1 ? 'is' : 'are'} still here`;
-  const rest = left.length === 0 ? '' : stays === 0 ? `${here}:` : stays === left.length ? `${here} and ${left.length === 1 ? 'stays' : 'stay'} selected:` : `${here}, ${stays} still selected:`;
+  const rest = left.length === 0 ? '' : stays === 0 ? `${here}:` : stays === left.length ? `${here} and ${left.length === 1 ? 'stays' : 'stay'} selected:` : `${here} and ${stays} ${stays === 1 ? 'stays' : 'stay'} selected:`;
   return { ...base, lead, rest, lines };
 }
