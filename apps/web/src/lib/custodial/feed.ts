@@ -11,7 +11,7 @@ export type FeedFacts = {
   ranges: FeedRange[];
   latestHand: { date: string; journalNumber: string } | null;
   handCount: number;
-  firstPostedImport: { date: string; count: number; lastDate: string } | null;
+  firstPostedImport: string | null;
   held: { count: number };
   moves: FeedMove[];
   canMove: boolean;
