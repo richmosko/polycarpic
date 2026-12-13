@@ -8,7 +8,7 @@
   import { longDate } from '../transactions/format';
   import { reasonProblem } from '../journal/adjust';
   import { dayBefore, openRange, providerLabel, type FeedFacts } from './feed';
-  import { MOVE_COPY as C, moveProblem, moveRange, moveRefusal, readPreview, sendMove } from './move';
+  import { MOVE_COPY as C, type Side, moveProblem, moveRange, moveRefusal, readPreview, sendMove } from './move';
 
   type SecondStep = { on: boolean; hasPassword: boolean; hasApp: boolean; hasPasskey: boolean; resume: unknown };
   let {
@@ -46,7 +46,7 @@
   let busy = $state(false);
   let step = $state<'edit' | 'check' | 'setup'>('edit');
   let note = $state<{ text: string; closeOnly: boolean } | null>(null);
-  let preview = $state<{ for: string; offered: number; stopped: number } | null>(null);
+  let preview = $state<{ for: string; offered: Side; stopped: Side } | null>(null);
   let working = false;
 
   const problem = $derived(moveProblem(name, facts, date, today));
@@ -76,7 +76,7 @@
     const a = await sendMove(entityId, custodialId, date, reason);
     if (a.status === 401) return location.assign('/sign-in');
     if (a.status === 200) {
-      ondone({ feedStart: a.feedStart ?? date, waiting: shown?.offered ?? 0 });
+      ondone({ feedStart: a.feedStart ?? date, waiting: shown?.offered.count ?? 0 });
       return;
     }
     if (a.status === 403 && a.code === 'step_up_required' && !checked) {
@@ -150,9 +150,9 @@
           <div class="text-[13px] font-medium">What changes</div>
           <ul class="m-0 mt-1.5 flex list-none flex-col gap-2 p-0">
             {#if shown && earlier}
-              {@const t = shown.offered > 0 ? C.offered(shown.offered, source) : C.nothingOffered(source)}
+              {@const t = shown.offered.count > 0 ? C.offered(shown.offered, source) : C.nothingOffered(source, date, dayBefore(open.start))}
               <li class="grid grid-cols-[20px_1fr] gap-2.5"><Icon name="inbox" class="mt-0.5 size-5" /><span><strong>{t.lead}</strong>{t.rest}</span></li>
-            {:else if shown && !earlier && shown.stopped > 0}
+            {:else if shown && !earlier && shown.stopped.count > 0}
               {@const t = C.stopped(shown.stopped)}
               <li class="grid grid-cols-[20px_1fr] gap-2.5"><Icon name="eye-off" class="mt-0.5 size-5" /><span><strong>{t.lead}</strong>{t.rest}</span></li>
             {/if}

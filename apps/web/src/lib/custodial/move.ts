@@ -26,6 +26,8 @@ export function moveProblem(name: string, f: FeedFacts, date: string, today: str
   return { kind: 'none', text: null };
 }
 
+const span = (s: { from: string | null; to: string | null }) => (s.from && s.to && s.from !== s.to ? `${longDate(s.from)} to ${longDate(s.to)}` : s.from ? longDate(s.from) : '');
+
 export const MOVE_COPY = {
   title: 'Move feed start',
   nowHelp: (name: string, f: FeedFacts) =>
@@ -39,9 +41,9 @@ export const MOVE_COPY = {
   hints: { date: 'Choose a new feed start to move it.', badDate: 'Fix the new feed start to move it.', reason: 'Enter a reason to move it.' },
   moving: 'Moving…',
   toast: (name: string, date: string, waiting: number) => `${name}’s feed start is now ${longDate(date)}.${waiting > 0 ? ` ${waiting} ${waiting === 1 ? 'transaction is' : 'transactions are'} waiting in For review.` : ''}`,
-  offered: (n: number, source: string) => ({ lead: `${n} ${n === 1 ? 'transaction' : 'transactions'} ${source} sent ${n === 1 ? 'is' : 'are'} offered in For review.`, rest: ' Until now they were kept but not offered.' }),
-  nothingOffered: (source: string) => ({ lead: 'Nothing new is offered in For review.', rest: ` ${source} sent nothing in the days the new start adds.` }),
-  stopped: (n: number) => ({ lead: `${n} ${n === 1 ? 'transaction' : 'transactions'} waiting in For review ${n === 1 ? 'is' : 'are'} no longer offered.`, rest: ' They are kept, not deleted, and come back if the feed start moves back.' }),
+  offered: (s: Side, source: string) => ({ lead: `${s.count} ${s.count === 1 ? 'transaction' : 'transactions'} ${source} sent, dated ${span(s)}, ${s.count === 1 ? 'is' : 'are'} offered in For review.`, rest: ' Until now they were kept but not offered.' }),
+  nothingOffered: (source: string, from: string, to: string) => ({ lead: 'Nothing new is offered in For review.', rest: ` ${source} sent nothing dated ${longDate(from)} to ${longDate(to)}.` }),
+  stopped: (s: Side) => ({ lead: `${s.count} ${s.count === 1 ? 'transaction' : 'transactions'} waiting in For review, dated ${span(s)}, ${s.count === 1 ? 'is' : 'are'} no longer offered.`, rest: ' They are kept, not deleted, and come back if the feed start moves back.' }),
   lastHand: (date: string) => `The new last day for entries by hand is ${longDate(date)}.`,
   kept: { lead: 'The move is kept on its card', rest: ' with who made it, when, the two dates and the reason.' },
 } as const;
@@ -76,8 +78,15 @@ export async function sendMove(entity: string, custodial: string, date: string, 
 }
 
 /** What a move to `date` would change; null when it could not be read (the dialog then shows no counts). */
-export async function readPreview(entity: string, custodial: string, date: string, fetcher: typeof fetch = fetch): Promise<{ offered: number; stopped: number } | null> {
+export type Side = { count: number; from: string | null; to: string | null };
+
+export async function readPreview(entity: string, custodial: string, date: string, fetcher: typeof fetch = fetch): Promise<{ offered: Side; stopped: Side } | null> {
   const r = await call('GET', `${base(entity, custodial)}?date=${encodeURIComponent(date)}`, undefined, fetcher);
-  const { offered, stopped } = r.data;
-  return r.status === 200 && typeof offered === 'number' && typeof stopped === 'number' ? { offered, stopped } : null;
+  const side = (v: unknown): Side | null => {
+    const o = v as { count?: unknown; from?: unknown; to?: unknown } | null;
+    return o && typeof o.count === 'number' && (o.from === null || typeof o.from === 'string') && (o.to === null || typeof o.to === 'string') ? { count: o.count, from: o.from, to: o.to } : null;
+  };
+  const offered = side(r.data.offered);
+  const stopped = side(r.data.stopped);
+  return r.status === 200 && offered && stopped ? { offered, stopped } : null;
 }
