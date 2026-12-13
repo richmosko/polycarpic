@@ -6,7 +6,7 @@ import { cloneMigrated } from './helpers/api';
 import { api, connect, disconnect } from './helpers/web-api';
 import { world, type World } from './helpers/posting';
 import { asUser, correctRoute, line, one, opened, posted, rowsOf } from './helpers/manual';
-import { plantRange, unfed, type Fed } from './helpers/feeds';
+import { fedFrom, moveRoute, nextManager, plantRange, unfed, type Fed } from './helpers/feeds';
 import { linkedInfo, type LinkedInfo } from '../../packages/ledger/src/custodial.ts';
 
 let db: string;
@@ -99,5 +99,24 @@ describe('what the answer carries', () => {
     for (const s of [w.manager.id, w.owner.id, w.manager.name, 'postedBy', 'posted_by', 'actor']) expect(text, `handSpans must not carry ${s}`).not.toContain(s);
     expect(Object.keys(m.handSpans[0]!).sort()).toEqual(['count', 'end', 'latest', 'start']);
     void rowsOf;
+  });
+});
+
+// Addendum 6, the line under it: a viewer reads who moved a feed start as { kind: 'manager' }, with no actor id and no name.
+describe('moves.by on the card read', () => {
+  it('a manager reads the mover by name; a viewer reads { kind: manager } and no id or name is in their moves  [red until the build hides the actor from a viewer]', async () => {
+    const f = await fedFrom(w, '2026-03-10');
+    const mover = nextManager(w);
+    const r = await moveRoute(w, mover.handle, f.custodial, { date: '2026-03-01', reason: 'Statement starts earlier' });
+    expect(r.status, r.text).toBe(200);
+    const m = await read(f);
+    expect(m.moves).toHaveLength(1);
+    expect(m.moves[0]!.by, 'a manager sees the member').toEqual({ kind: 'member', name: mover.name });
+    const v = await read(f, false);
+    expect(v.moves).toHaveLength(1);
+    expect(v.moves[0]!.by).toEqual({ kind: 'manager' });
+    const text = JSON.stringify(v.moves);
+    for (const x of [mover.id, mover.name]) expect(text, `a viewer's moves must not carry ${x}`).not.toContain(x);
+    expect({ from: v.moves[0]!.from, to: v.moves[0]!.to, reason: v.moves[0]!.reason }).toEqual({ from: '2026-03-10', to: '2026-03-01', reason: 'Statement starts earlier' });
   });
 });
