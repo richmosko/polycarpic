@@ -222,6 +222,21 @@ test.describe('the possible duplicate (#adjust-dup): a warning, never a control 
 });
 
 // seceng build review §4.1(b) (SC10): the check runs once per commit of Date, direction or amount (blur or change), never per keystroke.
+// G1 (DESIGN spec, Entries on linked accounts @ d780a426): the caution for more than one staged draft names the oldest and counts the rest.
+test.describe('G1: several staged drafts on the account', () => {
+  test.use(state('owner'));
+  test('Primary Checking has two unposted bank rows: the caution counts them, names the oldest, and links to For review [red if: the one-draft text shows, or no count]', async ({ page }) => {
+    await openCards(page);
+    await openAdjust(page);
+    const d = dialog(page);
+    await expect(d.getByText(/2 staged drafts on Primary Checking aren.t posted yet:/)).toBeVisible();
+    await expect(d.getByText(/Feb 20 · Comcast −\$42\.00 and 1 more, in For review\. If one of them explains the difference, post it instead\./)).toBeVisible();
+    await expect(d.getByRole('link', { name: 'Open them in For review' })).toBeVisible();
+    await expect(d.getByText('Open it in For review')).toHaveCount(0);
+    await expect(button(page, 'Post adjustment')).toBeVisible();
+  });
+});
+
 test.describe('SC10: the duplicates check is not asked per keystroke', () => {
   test.use(state('owner'));
   // Mutant: the check is wired to input events, so each character sends a request.

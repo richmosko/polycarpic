@@ -6,7 +6,7 @@
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
 type Ledger = typeof import('@poly/ledger');
-export type SeededLinked = { entity: string; db: string; checking: string; brokerage: string; bare: string; feedStart: string; dupDate: string };
+export type SeededLinked = { entity: string; db: string; checking: string; brokerage: string; bare: string; card: string; feedStart: string; dupDate: string };
 
 export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: Record<'owner' | 'viewer', string>; tenant: Tenant; L: Ledger }): Promise<SeededLinked> {
   const { db, must, users: u, tenant, L } = o;
@@ -19,6 +19,8 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
   const checking = await make('Primary Checking', 'Bank Y', 'checking', '1234');
   const brokerage = await make('Brokerage', 'Custodian X', 'brokerage', '4821');
   const bare = await make('Spare Checking', 'Bank Y', 'checking', '9999');
+  // ux-216's recheck: a card (liability) with a feed and one bank row, so the adjust-card state is reachable
+  const card = await make('Travel Card', 'Bank Z', 'credit_card', '7777');
   const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
   const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-linked-${entity}', 'Primary Checking', '${checking}') RETURNING id`);
   const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${entity}', '${connection}', 'done', '2026-02-01', '2026-03-31', now()) RETURNING id`);
@@ -31,7 +33,10 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
   const brokerAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-broker-${entity}', 'Brokerage', '${brokerage}') RETURNING id`);
   one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
     VALUES ('${entity}', '${connection}', '${batch}', '${brokerAccount}', '${feedStart}', -3.00, 'USD', 'Broker fee', sha256(convert_to('${entity}|broker|1', 'UTF8'))) RETURNING id`);
+  const cardAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-card-${entity}', 'Travel Card', '${card}') RETURNING id`);
+  one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
+    VALUES ('${entity}', '${connection}', '${batch}', '${cardAccount}', '${feedStart}', -25.00, 'USD', 'Card purchase', sha256(convert_to('${entity}|card|1', 'UTF8'))) RETURNING id`);
   raw('Comcast', '-42.00', feedStart, 1);
   raw('Stripe Payout', '1500.00', dupDate, 2);
-  return { entity, db, checking, brokerage, bare, feedStart, dupDate };
+  return { entity, db, checking, brokerage, bare, card, feedStart, dupDate };
 }
