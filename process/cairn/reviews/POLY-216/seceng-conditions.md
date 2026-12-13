@@ -202,3 +202,24 @@ Step 2 is the assertion the race rested on. If a later change moves `raw_transac
 
 With that test and the sequential R8 cases at `a94bf28a`, SC12 is met.
 - **B as superuser (`import-opening.test.ts` @ `16a2e237`) is accepted.** The lock is taken by `app.bump_write_seq()`, a `SECURITY DEFINER` trigger (`0044:47–48`) on `raw_transaction_95_write_seq_ins`, ENABLE ALWAYS (`0044:106`). It fires the same for every inserting role, replica mode included, so a worker connection would prove nothing more. The pin stands as long as B's insert really reaches the table: if a later change refuses a superuser insert before the trigger, B gets a different error code, and the test fails rather than passing.
+
+## 15. F2: no adjustment before the feed (`architect-points.md` §5 @ `b3aca92e`, the Principal's pick)
+
+F2 closes a real gap: itemised pre-feed history through the adjustment door, which a later backfill would double-count. It needs four conditions and no new race test.
+
+**The cases the lead named:**
+- **Unlink.** With no linked provider account left, no raw row is found, so F2 refuses. That fails closed.
+- **Relink to a later feed.** It raises the floor, which is the safe direction.
+- **Relink to a provider account with older rows.** It lowers the floor, and adjustments can then be dated earlier. This is a manager action on the map route, audited by `provider_account_50_audit`. The adjustments it admits are chained, attributed, and counted on the card. A computed floor can move this way; a stored floor that cannot is POLY-220's `feed_start`. **Accepted for this loop**, because the reach is one manager's own books, visible in two places, and no login role can do more than post adjustments it could already post inside the window.
+- **The race with a raw-row insert, or with an unlink.** It is serialized. The adjustment's `journal_entry` insert takes the entity's write-sequence row lock (`journal_entry_95_write_seq_ins`, `0044:79`) and holds it until commit. A `raw_transaction` insert (`0044:106`) and a `provider_account` UPDATE (§8) both wait on that lock. So F2's commit-time read sees exactly the rows and links committed before the adjustment's first insert, and §14's lock pin already proves the wait. **No new race test.**
+- **An early fire.** `SET CONSTRAINTS journal_entry_45_manual IMMEDIATE` before both lines are in makes A1 refuse, because it requires exactly two lines. F2 can therefore never run on a partial entry.
+
+**Conditions:**
+1. **One feed-start read.** F1 and F2 compute feed start with the same SQL: min `posted_date` over raw rows of **any status**, on provider accounts whose custodial is line A's custodial, read under `poly_journal`'s `USING (true)` policy. Use either one shared helper or identical text. The `prosrc` pin asserts it in both branches, so they cannot drift apart. **Test:** a feed start set only by an **unposted** row binds the adjustment.
+2. **Correction is bound too.** `correctManualEntry` with kind `adjustment`: the replacement is checked by F2 in the database and at step 5. **Test:** correct an in-window adjustment to a date before feed start → 409 `before_feed` at the route, and 23514 with the F2 text from raw SQL.
+3. **Fail closed.** No raw row gives a refusal, never a pass: the code must not read a NULL minimum as "no bound". **Test:** a locked account with its only provider account unlinked → refused with the F2 text.
+4. **SC6 holds.** The 0054 `check_manual_entry` diff against 0053 may now also add F2 in the adjustment branch. Nothing else changes in that branch. The backend's changed lines are diffed in the build review.
+
+**Product note, not security (for the architect):** an adjustment that later falls before feed start, after an unlink, is not re-checked. It stays valid, but correcting it is refused until the account is linked again, because the replacement must pass F2. The custodial account that never had a feed, and so cannot have its balance set by hand at all, is POLY-220's to solve.
+
+**On the re-issued ruling:** I pass it if it carries F2 as in `architect-points.md` §5 with conditions 1–4 above and changes nothing else. I review it at its sha when the architect sends it.
