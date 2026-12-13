@@ -16,7 +16,7 @@ export * from './chart.ts';
 export * from './reads.ts';
 
 export type { Decimal } from './errors.ts';
-export { formatJournalId, type EntryInput, type LineInput, type PostedEntry } from './entry-sql.ts';
+export { formatJournalId, type EntryInput, type EntryMarker, type LineInput, type PostedEntry } from './entry-sql.ts';
 // Named, not `export *`: policyRefusal stays inside the package (ruling line 523; the export list is pinned).
 export { MANUAL_MAX_LINES, postManualEntry, postOpeningBalance, correctManualEntry, postAdjustment } from './manual.ts';
 export type { AdjustmentInput, AdjustmentFields, DuplicateCandidate, CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes, ManualEntryInput, OpeningInput } from './manual.ts';

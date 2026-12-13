@@ -168,7 +168,9 @@ export const journalEntry = pgTable(
     check('journal_entry_actor_kind_check', sql`${t.actorKind} IN ('user','rule','system')`),
     check('journal_entry_source_ref_check', sql`char_length(${t.sourceRef}) <= 200`),
     check('journal_entry_one_link_check', sql`num_nonnulls(${t.reversesEntryId}, ${t.replacesEntryId}) <= 1`),
-    check('journal_entry_not_self_check', sql`${t.reversesEntryId} <> ${t.id} AND ${t.replacesEntryId} <> ${t.id}`),
+    // POLY-216 §2 / SC1: created NOT VALID by migration 0054 (older unmarked rows stay); never NULL.
+    check('journal_entry_marked', sql`CASE WHEN ${t.reversesEntryId} IS NULL THEN ${t.sourceRef} IS NOT NULL AND ${t.sourceRef} IN ('import', 'manual', 'opening', 'adjustment') ELSE ${t.sourceRef} IS NULL END`),
+    check('journal_entry_not_self_check',sql`${t.reversesEntryId} <> ${t.id} AND ${t.replacesEntryId} <> ${t.id}`),
   ],
 ).enableRLS();
 

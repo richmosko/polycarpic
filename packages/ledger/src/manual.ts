@@ -88,6 +88,9 @@ type AccountFacts = {
   inactive: boolean;
   /** On the hand predicate, leaving inactivity aside (it is answered first, as its own code). */
   ok: boolean;
+  /** The locked account of a custodial account: a card's liability account, or the cash account of a checking, savings or brokerage account (check_import_entry's definition). */
+  locked: boolean;
+  custodialAccountId: string | null;
 };
 
 async function accountFacts(tx: Tx, entityId: string, ids: readonly string[]): Promise<Map<string, AccountFacts>> {
@@ -98,18 +101,22 @@ async function accountFacts(tx: Tx, entityId: string, ids: readonly string[]): P
            (a.custodial_account_id IS NULL AND a.parent_id IS NOT NULL
             AND ((a.class IN ('income', 'expense') AND a.system_key IS NULL AND a.tax_tag IS NOT NULL)
               OR (a.class IN ('asset', 'liability', 'equity') AND (a.system_key IS NULL OR a.system_key = 'suspense')))
-            AND (a.nature_class IS NULL OR a.nature_class NOT IN ('fixed_income', 'marketable'))) AS ok
+            AND (a.nature_class IS NULL OR a.nature_class NOT IN ('fixed_income', 'marketable'))) AS ok,
+           EXISTS (SELECT 1 FROM public.custodial_account c WHERE c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+                    AND ((c.account_type = 'credit_card' AND a.class = 'liability')
+                      OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))) AS locked,
+           a.custodial_account_id AS "custodialAccountId"
       FROM public.ledger_account a
      WHERE a.entity_id = ${entityId}::uuid AND a.id IN (${sql.join(valid.map((i) => sql`${i}::uuid`), sql`, `)})`);
   return new Map(res.rows.map((r) => [r.id, r]));
 }
 
-/** The first failing line in line order (1-based): inactive before not postable. `balanceSheetOnly` is Set opening balance's extra class rule. */
-function refuseLine(facts: Map<string, AccountFacts>, accountIds: readonly string[], balanceSheetOnly: boolean): void {
+/** The first failing line in line order (1-based): inactive before not postable. `balanceSheetOnly` is Set opening balance's extra class rule; `allowLocked` (opening only) admits a locked account. */
+function refuseLine(facts: Map<string, AccountFacts>, accountIds: readonly string[], balanceSheetOnly: boolean, allowLocked = false): void {
   for (let i = 0; i < accountIds.length; i++) {
     const f = facts.get(accountIds[i]!.toLowerCase());
     if (f?.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: i + 1 });
-    if (!f || !f.ok || (balanceSheetOnly && f.class !== 'asset' && f.class !== 'liability')) {
+    if (!f || !(f.ok || (allowLocked && f.locked)) || (balanceSheetOnly && f.class !== 'asset' && f.class !== 'liability')) {
       throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: i + 1 });
     }
   }
@@ -121,6 +128,24 @@ async function obeAccount(tx: Tx, entityId: string): Promise<{ id: string; curre
   const row = res.rows[0];
   if (!row) throw new Error('the entity has no Opening Balance Equity account');
   return row;
+}
+
+/**
+ * F1's two clauses (POLY-216 ruling R7, SC2), read under the counter lock like the rest of step 5. Feed start: the earliest raw row, any status, of the provider
+ * accounts now linked to the custodial account. The opening is refused with `no_imports` when there is none (D7), and with `before_feed` when it is dated on
+ * or after the feed or on or after any live non-opening line already on the account. `feedStart` is then the earlier of the two dates.
+ */
+async function checkFeed(tx: Tx, entityId: string, accountId: string, custodialId: string, postingDate: string): Promise<void> {
+  const res = await tx.execute<{ feed: string | null; first: string | null }>(sql`
+    SELECT (SELECT min(r.posted_date)::text FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+             WHERE p.entity_id = ${entityId}::uuid AND p.custodial_account_id = ${custodialId}::uuid) AS feed,
+           (SELECT min(e.posting_date)::text FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+             WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.reverses_entry_id IS NULL AND e.source_ref IS DISTINCT FROM 'opening'
+               AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)) AS first`);
+  const { feed, first } = res.rows[0]!;
+  if (feed === null) throw new LedgerInputError('no_imports', 'the account has no imported transactions yet');
+  const start = first !== null && first < feed ? first : feed;
+  if (postingDate >= start) throw new LedgerInputError('before_feed', 'an opening balance is dated before the feed starts', { feedStart: start });
 }
 
 async function liveOpening(tx: Tx, entityId: string, accountId: string): Promise<string | null> {
@@ -156,10 +181,11 @@ async function writeOpening(tx: Tx, entityId: string, b: OpeningInput, link: Lin
   if (!pre) throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: 1 });
   const entry = await insertEntry(tx, { entityId, postingDate: b.postingDate, description: `Opening balance · ${pre.name}`, sourceRef: 'opening' }, link);
   const facts = await accountFacts(tx, entityId, [b.accountId]);
-  refuseLine(facts, [b.accountId], true);
+  refuseLine(facts, [b.accountId], true, true);
   const taken = await liveOpening(tx, entityId, pre.id);
   if (taken !== null) throw new LedgerInputError('opening_exists', 'the account has an opening balance', { journalNumber: taken });
   const f = facts.get(b.accountId.toLowerCase())!;
+  if (f.locked) await checkFeed(tx, entityId, f.id, f.custodialAccountId!, b.postingDate);
   const obe = await obeAccount(tx, entityId);
   const debit = (accountId: string, currency: string): LineInput => ({ accountId, currency, nativeAmount: b.amount, baseAmount: b.amount });
   const credit = (accountId: string, currency: string): LineInput => ({ accountId, currency, nativeAmount: `-${b.amount}`, baseAmount: `-${b.amount}` });

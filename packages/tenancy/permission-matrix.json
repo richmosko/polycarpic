@@ -305,6 +305,7 @@
     },
     {
       "id": "upload-csv-ofx",
+      "noGrant": true,
       "action": "Upload CSV / OFX",
       "tables": [
         "public.import_batch",
@@ -312,8 +313,8 @@
       ],
       "cells": {
         "viewer": "deny",
-        "manager": "allow",
-        "owner": "allow"
+        "manager": "deny",
+        "owner": "deny"
       },
       "probe": [
         {
@@ -327,7 +328,7 @@
           "sql": "insert into public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash) select :entity, b.connection_id, b.id, a.id, current_date, 1, 'USD', 'probe', '', sha256(gen_random_uuid()::text::bytea) from public.import_batch b join public.provider_account a on a.connection_id = b.connection_id where b.entity_id = :entity limit 1"
         }
       ],
-      "note": "enforced by: Insert policy on import_batch and raw_transaction"
+      "note": "enforced by: no INSERT grant and no insert policy on import_batch, raw_transaction or raw_transaction_payload for poly_app (migration 0054, POLY-216 SC3); only the worker writes bank rows until file import (POLY-77)."
     },
     {
       "id": "link-connection",
