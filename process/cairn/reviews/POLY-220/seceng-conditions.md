@@ -33,8 +33,15 @@ Against the tree at `6a56ddc6`, the issue, the lead's brief, SECURITY C-96 / R-4
 - *Test (two connections, both orders, as in POLY-216 §14):* A opens a hand entry dated D and holds. B maps with start D and sets `lock_timeout = '500ms'` → 55P03. A commits; B retries → refused. Then the reverse: B's map commits first; A's line dated D → 23514. Red on the fault: a `BEFORE` guard without the explicit lock lets B commit once A commits.
 - *Test:* the same pair under `REPEATABLE READ` ends in a refusal or 40001, never two commits.
 
-**PC5. Unlink, unmap and relink never move a range.** Nothing but the move path (PC6) and the end path (PC7) changes a range: not a connection unlink, not the worker's revoke, not unmapping, not remapping, not deleting unposted raw rows. While a range is open and no provider account is mapped, the account takes no hand line inside it. It stays locked until an end is set.
-- *Tests:* for each of unlink (the definer), revoke (worker job), unmap, remap to another custodial account, and deleting an unposted raw row, assert the ranges are byte-identical before and after. Then a `manual` line dated inside the open range → 23514.
+**PC5. Only a manager's action changes a range, and never its start as a side effect** (revised for the Principal's P3). Three things change ranges:
+- a move (PC6);
+- the automatic end (PC7), written only in the transaction of the manager's action that stops the feed;
+- a map that opens or joins a range (PC3).
+
+Nothing else changes a range: not the worker (its `unlinking → unlinked` step, the `connection_revoke` job, an ingest), not a provider-side revoke, not deleting unposted raw rows, not an unmap or unlink that leaves another provider account on a linked connection still mapped, and not remapping a provider account away from a custodial account that keeps another such provider account. An end never moves a start. A provider-side revoke changes no `provider_connection.state` today (`0045:19`, the only states are `linked`, `unlinking` and `unlinked`, and a manager's unlink is the only way into `unlinking`). The range therefore stays open, and the account stays locked from its start, until a manager unlinks or unmaps. That fails closed.
+- *Tests:*
+  - For each of: the worker's `unlinking → unlinked`, the revoke job, an ingest, deleting an unposted raw row, and an unmap or unlink that leaves another mapped provider account on a linked connection, assert the ranges are byte-identical before and after. Then a `manual` line dated inside the open range → 23514.
+  - As `poly_worker`, an insert into the ranges table → 42501.
 - *Test (R-47 closed):* map a second provider account whose raw rows are older than the start → the start is unchanged; an adjustment dated before the start → 23514; that provider account's old rows → never posted.
 
 **PC6. A move is one path, with its own checks.** The ranges are written only by `poly_journal`-owned definers, with EXECUTE for `poly_app`, and a guard trigger (ENABLE ALWAYS) refuses every other writer. `poly_app` gets no INSERT, UPDATE or DELETE on the ranges table (pgTAP `11_poly_app_grants`). The move definer checks, in this order: a session user, step-up if the Principal picks it (§3), the manager or owner role, an unlocked seat, then the entity lock, then the dates.
@@ -43,8 +50,23 @@ Against the tree at `6a56ddc6`, the issue, the lead's brief, SECURITY C-96 / R-4
 - Every move writes its audit record in the same transaction (§3, decision 1).
 - *Tests:* each refusal case → 23514; each happy case commits and writes exactly one audit row; as `poly_app`, a direct `UPDATE`/`INSERT`/`DELETE` on the ranges table → 42501; as superuser, a write outside the definer → refused by the guard trigger, replica mode included.
 
-**PC7. Ending a feed is bounded below.** An end `E` must be later than every live `import` and `adjustment` line on the account. Bank rows dated on or after `E` are never posted. The floor itself is the Principal's choice (§3, decision 3).
-- *Test:* a posted import dated D; end at D → refused; end at D+1 → commits; then a raw row dated D+1 → never posted (23514 at commit).
+**PC7. The automatic end (the Principal's P3).** A feed ends, in the same transaction, when a manager's action leaves the custodial account with no mapped provider account on a `linked` connection. That action is the unmap of the last such provider account, a remap of it away, or `app.unlink_connection` on its connection.
+- **The end date `E`** is the day after the greatest of three dates, over the account at that moment:
+  - every raw row, of any status, of every provider account mapped to it;
+  - every live `import` line on its locked account;
+  - every live `adjustment` line on its locked account.
+
+  A provider account unmapped earlier can have posted rows on the account, and an adjustment can be dated after the last bank row. Without the last two, either one could end up outside every range.
+- **E is read after the entity lock is held** (PC4 a). A raw-row insert from an ingest already running then either counts in E, or commits after it, dated on or after E, and is never posted (PC8).
+- **That action carries step-up in the database.** An unmap that ends a feed checks `app.step_up_fresh()` inside the definer, and an unmap that ends nothing does not. `app.unlink_connection` already checks it.
+- **Unmapping stays available for a provider account on a connection in any state,** so a manager can always end a feed whose connection has gone quiet.
+- *Tests:*
+  - A posted import dated D and a raw row of status `new` dated D+3 → the unmap writes E = D+4.
+  - The same with an adjustment dated D+5 → E = D+6.
+  - An earlier-unmapped provider account's posted import dated D+7 → E = D+8.
+  - Race: an ingest holds a raw-row insert dated D+9 open while the unmap waits on the lock → after both commit, E counts it, or the row is outside every range and listed.
+  - An unmap that ends a feed with a stale stamp → 403 `step_up_required` from the definer. An unmap that ends nothing with a stale stamp → commits.
+  - After the end, a raw row dated E → never posted (23514 at commit), and a `manual` line dated E → commits.
 
 **PC8. Rows a range leaves out stay visible.** Today a bank row that is not posted shows on For review. A row kept "but never offered" because a move or an end put it outside every range would otherwise disappear from view. This matters because a move or an end could be used to hide a real bank transaction. Required: such rows are counted, and listed read-only, on the account card for every member who reads the account.
 - *Test (page data or route):* after an end at E, a raw row dated E+1 appears in the account's "not counted" count. Red on the fault: it is in no list.
@@ -64,10 +86,10 @@ Against the tree at `6a56ddc6`, the issue, the lead's brief, SECURITY C-96 / R-4
 | Hand entry, opening or adjustment on an unfed custodial account | `POST …/journal-entries` | ✗ 403 | ✓ | ✓ | none | none (C-96 as today) |
 | Link a connection | `POST …/connections` | ✗ | ✓ | ✓ | **yes, database** | unchanged |
 | Map a provider account and pick the first start (the "link" of criterion 2) | `PATCH …/provider-accounts/{pa}` | ✗ 404 | ✓ | ✓ | **none** | **decision 2** |
-| Unmap or remap a provider account | same | ✗ | ✓ | ✓ | none | none, provided PC5 holds (no range moves) |
+| Unmap or remap a provider account that ends nothing | definer (D1) | ✗ | ✓ | ✓ | none | none (PC5) |
 | Unlink a connection | `app.unlink_connection` | ✗ | own links | any | **yes, database** | unchanged; changes no range (PC5) |
 | Move a feed start | new definer + route | ✗ | decision 1 | decision 1 | — | **decision 2** |
-| Set a feed end | new definer + route | ✗ | decision 1 | decision 1 | — | **decision 2** |
+| Stop a feed: unmap or remap the last mapped provider account, or unlink its connection (automatic end, PC7) | map definer / `app.unlink_connection` | ✗ | ✓ (unlink: own links) | ✓ | unlink only | **step-up, in the database (P2)** |
 | Read ranges, the history, and rows left out | page load | read | read | read | — | — |
 
 **PC12. The route rules carry over from POLY-194 and POLY-211.** For each new route:
@@ -142,7 +164,7 @@ SC1, SC3, SC7–SC10 and SC13 are not reopened, provided that `poly_app` gains n
 | T8 | an older provider account mapped in leaves the start unchanged | R-47 (PC5) |
 | T9 | move earlier over a hand line, and later over an import or adjustment → refused | an unbounded move (PC6) |
 | T10 | direct write by `poly_app` → 42501; by superuser outside the definer → refused | a back door around the move path (PC6) |
-| T11 | end ≤ the latest import or adjustment line (or raw row, if decision 3 is C) → refused | an unbounded end (PC7) |
+| T11 | automatic end = day after the greatest raw row (any status), live import or adjustment; race with an ingest; step-up only on an ending unmap | a low end, a wrong scope, or a missing step-up (PC7) |
 | T12 | rows left out are counted on the card | silent hiding (PC8) |
 | T13 | the backfill postcondition aborts on a mismatch | a silent zero-row backfill (PC9) |
 | T14 | a move bumps `entity_write_seq` | the fingerprint is blind to it, and PC4 loses its lock (PC10) |
@@ -163,3 +185,16 @@ None proposed yet. POLY-216's accepted forms (§4.1 and §7 of its conditions) c
 3. **Overlaps are caught after the fact.** `gate-check.sql`, and the restore drill's checks, run a query for overlapping ranges per custodial account and expect zero. That catches a disabled trigger or a `--disable-triggers` restore after the fact, which is the gap a constraint would have closed.
 
 **D1** (revoke `poly_app`'s `UPDATE (custodial_account_id)`; the map goes through a definer): agreed. pgTAP `11_poly_app_grants` lists `poly_app`'s `UPDATE` columns on `provider_account` as exactly `(tracked)`. *Test:* a manager's direct `UPDATE … SET custodial_account_id` → 42501.
+
+## 8. The automatic end (the Principal's P3) against my option C
+
+**It leaves no reach that C would have closed. It is narrower than C.** Under C a manager picked an end at or above a floor. Here there is no pick at all: the end is that floor, so the end date gives a manager nothing to choose. C's other limit, "only once no mapped provider account is on a linked connection", is exactly the trigger for the automatic end (PC7).
+
+**What remains, the same under every option:** a manager can stop a feed at E, enter hand entries from E, then map again with a start X > E. Bank rows dated in `[E, X)` then never count. This is "move a start later" done in two steps. It is the reach the Principal's P4/P5 already accepted, under the same controls:
+- step-up on both steps (P2);
+- the range history and an `audit_event` for each step;
+- the rows left out listed on For review with a reason line (U1 / PC8).
+
+No new reach, so nothing to carry to the Principal.
+
+**A provider-side revoke does not end a feed** (agreeing with the lead). The worker writes no range, and the range stays open, which fails closed: the account takes no hand entry from its start until a manager unlinks or unmaps it, with step-up (PC5, PC7).
