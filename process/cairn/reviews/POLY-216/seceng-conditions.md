@@ -147,3 +147,12 @@ Conditions (the build review checks each):
   3. The CHECK's own coverage stays in `journal-entry-marked.test.ts`, where it is never dropped.
 
 **Noted:** the adjustment S1 cells of §9 are red until the 3200 seed lands (build part 2). That is expected and not a fault.
+
+## 11. `adjustment-shape.test.ts:32–34` @ `ea23ec77`: `ledger_account_45_lifecycle` off to plant an inactive locked account
+
+**Accepted on two conditions.** No product path makes a locked account inactive: `0052`'s L1 refuses it for every custodial or system account. So the "inactive locked account is refused" branch of L5 and A1 is defence in depth, and it can only be reached through a plant. The plant runs on this file's own `cloneMigrated()` database. It touches only the lifecycle trigger, never a journal guard, and it re-arms with `ENABLE ALWAYS`.
+
+1. **One transaction.** Wrap the three statements in `BEGIN; … COMMIT;` within the same `must` call. As written they run one by one, so an UPDATE that fails stops the list with the trigger left disabled for the rest of the file. Inside a transaction, a failure rolls back the DISABLE too, because DDL is transactional in Postgres.
+2. **Pin re-arming.** Add an `afterAll` that asserts `tgenabled = 'A'` for `ledger_account_45_lifecycle` on this clone, before `disconnect`.
+
+The test's comment should say the branch is unreachable through the product (defence in depth), so that a later reader does not take it for a product path.
