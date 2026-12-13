@@ -46,8 +46,11 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
   it('has the exact keys, number order (C collation), no root, and the five classes', async () => {
     const rows = await read();
     expect(rows.length).toBeGreaterThan(10);
-    // POLY-216: systemKey. POLY-220 (ruling §4): a locked, active account also carries feedRanges; no other row has the key.
-    for (const r of rows) expect(Object.keys(r).sort(), `${r.id} takes=${r.takes} locked=${lockedIds().has(r.id)}`).toEqual([...(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes', 'lockedAccount'] as string[]), ...(lockedIds().has(r.id) ? ['feedRanges'] : [])].sort());
+    // POLY-216: systemKey. POLY-220 (Addendum 5 §7, §9): lockedAccount and feedRanges ride on every row.
+    for (const r of rows) expect(Object.keys(r).sort(), `${r.id} takes=${r.takes} locked=${lockedIds().has(r.id)}`).toEqual([...(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes', 'lockedAccount', 'feedRanges'] as string[])].sort());
+    // Addendum 5 section 9: every row carries feedRanges, an array: the ranges on a locked, active account, [] on every other (never null, never absent)
+    for (const r of rows) if (!lockedIds().has(r.id)) expect((r as any).feedRanges, `${r.id} takes=${r.takes} (not a locked account)`).toEqual([]);
+    expect(rows.some((r) => r.takes === 'kept'), 'a kept account is in the fixture').toBe(true);
     expect(rows.map((r) => r.number)).toEqual([...rows.map((r) => r.number)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
     expect(rows.find((r) => r.id === h.root), 'a root').toBeUndefined();
     expect(new Set(rows.map((r) => r.class))).toEqual(new Set(['asset', 'liability', 'equity', 'income', 'expense']));
