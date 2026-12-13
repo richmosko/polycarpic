@@ -223,8 +223,8 @@
               <span class="icon"><Icon name="alert" class="" /></span>
               <span
                 ><strong>{staged.count} staged {staged.count === 1 ? 'draft' : 'drafts'} on {target.custodialName} {staged.count === 1 ? 'isn’t' : 'aren’t'} posted yet:</strong>
-                {shortDate(staged.first.date)} · {staged.first.payee} {signed(centsOf(staged.first.amount))}, in For review. If it explains the difference, post it instead.
-                <a class="je-link" href="/transactions" onclick={() => onclose()}>Open it in For review</a></span
+                {shortDate(staged.first.date)} · {staged.first.payee} {signed(centsOf(staged.first.amount))}{staged.count > 1 ? ` and ${staged.count - 1} more` : ''}, in For review. If {staged.count > 1 ? 'one of them explains' : 'it explains'} the difference, post it instead.
+                <a class="je-link" href="/transactions" onclick={() => onclose()}>{staged.count > 1 ? 'Open them in For review' : 'Open it in For review'}</a></span
               >
             </div>
           {/if}
