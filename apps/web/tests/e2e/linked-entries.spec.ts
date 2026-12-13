@@ -166,20 +166,21 @@ test.describe('F2: an adjustment starts at the feed', () => {
     const before = await adjustments();
     await fillAdjust(page, { dir: 'Decrease', amount: '5.00', date: '2026-02-19', reason: 'Too early' });
     await expect(dialog(page).getByText('Choose a date on or after Feb 20, 2026.')).toBeVisible();
-    await expect(dialog(page).getByText(/From Feb 20, 2026, the first day its imports cover: a difference before then belongs in the opening balance\./)).toBeVisible();
+    await expect(dialog(page).getByText(/From Feb 20, 2026, its feed start: a difference before then belongs in the opening balance or in entries by hand\./)).toBeVisible();
     await button(page, 'Post adjustment').click({ force: true });
     expect(await adjustments()).toBe(before);
     await fillAdjust(page, { date: '2026-02-20' });
     await expect(dialog(page).getByText('Choose a date on or after Feb 20, 2026.')).toHaveCount(0);
   });
-  // Mutant: Adjust balance offered on an account with no import (Spare Checking has none).
-  test('on an account with no import both items are listed disabled, each with its reason [red if: either is enabled or the reason is missing]', async ({ page }) => {
+  // Design spec, the actions menu, "No feed": New journal entry on this account and Set opening balance; no Adjust balance (no bank balance to reconcile against).
+  // Mutant: Adjust balance offered on an account with no feed (Spare Checking has none), or Set opening balance or the hand entry disabled.
+  test('on an account with no feed the menu offers New journal entry and Set opening balance, enabled, and no Adjust balance [red if: Adjust balance is listed, or either offered item is disabled]', async ({ page }) => {
     await openCards(page);
     await openMenu(page, 'Spare Checking');
-    await expect(page.getByRole('menuitem', { name: 'Adjust balance' })).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('menuitem', { name: 'Set opening balance' })).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByText('Available after its first import: an adjustment plugs a difference with what the feed brings in.')).toBeVisible();
-    await expect(page.getByText('Available after its first import, so its date can sit before the feed.')).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'New journal entry on this account' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('menuitem', { name: 'Set opening balance' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('menuitem', { name: 'Adjust balance' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Move feed start' })).toHaveCount(0);
   });
 });
 
@@ -325,14 +326,15 @@ test.describe('SC10: the duplicates check is not asked per keystroke', () => {
 test.describe('Set opening balance on a linked account (#opening)', () => {
   test.use(state('owner'));
   // F1 on the page: the date must be before the first imported day (Feb 20, 2026), and the page says the day.
-  test('a date on or after the first imported day is refused with "Choose a date before Feb 20, 2026, the first day Bank Y’s imports cover." and nothing posts [red if: the refusal text or the bound differ]', async ({ page }) => {
+  test('a date on or after the feed start is refused with "Choose a date before Feb 20, 2026, its feed start." and the hint "Choose a date before Feb 20, 2026 to post.", and nothing posts [red if: the refusal text or the bound differ]', async ({ page }) => {
     await openCards(page);
     await openMenu(page);
     await page.getByRole('menuitem', { name: 'Set opening balance' }).click();
     await expect(dialog(page).getByText('Set opening balance', { exact: true })).toBeVisible();
     await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('12480.00');
     await dialog(page).getByLabel('As of').fill(ids().feedStart);
-    await expect(dialog(page).getByText(new RegExp(apos('Choose a date before Feb 20, 2026, the first day Bank Y’s imports cover.')))).toBeVisible();
+    await expect(dialog(page).getByText('Choose a date before Feb 20, 2026, its feed start.')).toBeVisible();
+    await expect(dialog(page).getByText('Choose a date before Feb 20, 2026 to post.')).toBeVisible();
     // Savings carries its own opening from the fixture (ruling §8's V12 row); only Primary Checking's is counted here.
     const open = await rows(`SELECT count(DISTINCT e.id) FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id JOIN public.ledger_account a ON a.id = l.account_id
       WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'opening' AND a.custodial_account_id = '${ids().checking}'`);
