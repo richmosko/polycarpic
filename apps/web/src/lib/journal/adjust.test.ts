@@ -86,9 +86,9 @@ describe('the line sentence and the signed amounts', () => {
 
 describe('before_feed (ruling §5)', () => {
   // Addendum 3: the bound is either a feed start (the imports clause) or an entry by hand (none); the spec's #opening-refused-feed and #opening-refused-entry.
-  const ctx = { entity: 'Mosko household', mode: 'opening' as const, account: () => '1100-001 Bank Y checking', custodial: 'Primary Checking', institution: 'Bank Y', feedStarts: ['2025-02-20'] };
+  const ctx = { entity: 'Mosko household', mode: 'opening' as const, account: () => '1100-001 Bank Y checking', custodial: 'Primary Checking', institution: 'Bank Y' };
   it('opening, the bound is a feed start: the imports clause, the cap moves, the day is named', () => {
-    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, ctx);
+    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20', bound: 'feed' } as never, ctx);
     expect(r.lead).toBe('Not posted.');
     expect(r.text).toBe('An opening balance on Primary Checking must be dated before Feb 20, 2025, its feed start, and nothing was saved. Choose an earlier date.');
     expect(r.feedStart).toBe('2025-02-20');
@@ -96,7 +96,7 @@ describe('before_feed (ruling §5)', () => {
     expect(r.closeOnly).toBe(false);
   });
   it('opening, the bound is an entry by hand (no feed starts there): no imports clause', () => {
-    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { ...ctx, feedStarts: ['2025-03-03'] });
+    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20', bound: 'entry' } as never, ctx);
     expect(r.text).toBe('Primary Checking has an entry dated Feb 20, 2025, so its opening balance must be dated before that, and nothing was saved. Choose an earlier date.');
     expect(r.text).not.toMatch(/imports/);
     expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
@@ -203,7 +203,7 @@ describe('in_feed_range footer hint (P4)', () => {
   });
   it('no other refusal carries a hint, so Post is not held by one', () => {
     expect(refusalOf({ status: 422, code: 'not_postable', line: 2 }, ctx).hint).toBeUndefined();
-    expect(refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { ...ctx, mode: 'opening' as const, feedStarts: ['2025-02-20'] }).hint).toBeUndefined();
+    expect(refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { ...ctx, mode: 'opening' as const }).hint).toBeUndefined();
   });
 });
 
@@ -212,20 +212,15 @@ describe('before_feed wording follows the answer\'s bound', () => {
   const answer = (o: Record<string, unknown>) => ({ status: 409, code: 'before_feed', ...o }) as unknown as Parameters<typeof refusalOf>[0];
   const ctx = { entity: 'Mosko household', mode: 'opening' as const, account: () => '1100-001 Bank Y checking', custodial: 'Primary Checking', institution: 'Bank Y' };
   it("bound 'feed': the feed-start sentence and field mark, even when the page loaded a different start (a start moved earlier after the form opened)", () => {
-    const r = refusalOf(answer({ feedStart: '2025-02-10', bound: 'feed' }), { ...ctx, feedStarts: ['2025-02-20'] });
+    const r = refusalOf(answer({ feedStart: '2025-02-10', bound: 'feed' }), ctx);
     expect(r.text).toBe('An opening balance on Primary Checking must be dated before Feb 10, 2025, its feed start, and nothing was saved. Choose an earlier date.');
     expect(r.asOfHelp).toBe('Choose a date before Feb 10, 2025, its feed start.');
     expect(r.plain, 'not an entry').not.toBe(true);
   });
   it("bound 'entry': the entry sentence and the plain field mark, even when feedStart equals a loaded start", () => {
-    const r = refusalOf(answer({ feedStart: '2025-02-20', bound: 'entry' }), { ...ctx, feedStarts: ['2025-02-20'] });
+    const r = refusalOf(answer({ feedStart: '2025-02-20', bound: 'entry' }), ctx);
     expect(r.text).toBe('Primary Checking has an entry dated Feb 20, 2025, so its opening balance must be dated before that, and nothing was saved. Choose an earlier date.');
     expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
     expect(r.plain).toBe(true);
-  });
-  it('the wording ignores the loaded feed starts altogether', () => {
-    const a = refusalOf(answer({ feedStart: '2025-02-10', bound: 'feed' }), { ...ctx, feedStarts: [] });
-    const b = refusalOf(answer({ feedStart: '2025-02-10', bound: 'feed' }), { ...ctx, feedStarts: ['2025-02-20'] });
-    expect(a.text).toBe(b.text);
   });
 });
