@@ -142,7 +142,7 @@
 .txn .treatment-text { display: flex; flex-direction: column; gap: 4px; }
 .txn .treatment-text > span { color: var(--muted-foreground); }
 .txn .je-linked .je-modal-footer { flex-wrap: wrap; align-items: center; position: sticky; bottom: -28px; z-index: 2; margin: 20px -28px -28px; padding: 12px 28px 16px; background: var(--card); border-top: 1px solid var(--border); }
-.txn .je-linked .je-modal-footer .footer-hint { flex: 1 1 16rem; min-width: 0; }
+.txn .je-linked .je-modal-footer > .footer-hint { flex: 1 1 16rem; min-width: 0; }
 .txn .je-linked .je-modal-footer .footer-hint:empty { display: none; }
 .txn .je-linked .je-modal-footer .btn { white-space: nowrap; }
 .txn .je-linked .je-modal-footer .lk-foot-warn { flex: 1 1 100%; margin: 0 0 4px; }
@@ -163,5 +163,6 @@
 
 /* The hint sits beside Cancel and the primary button while there is room and takes its own row above them when there is not; the two buttons never split (spec § Phone). */
 .txn .je-modal-footer .footer-actions { display: flex; flex: none; gap: 8px; margin-left: auto; }
-.txn .je-opening .je-modal-footer .footer-status, .txn .je-linked .je-modal-footer .footer-status, .txn .je-modal-footer .footer-hint { flex: 1 1 16rem; min-width: 0; }
+.txn .je-opening .je-modal-footer .footer-status, .txn .je-linked .je-modal-footer .footer-status, .txn .je-modal-footer > .footer-hint { flex: 1 1 16rem; min-width: 0; }
 @media (max-width: 760px) { .txn .je-modal-footer .footer-actions { flex: 1 1 100%; } .txn .je-modal-footer .footer-actions .btn { flex: 1 1 auto; justify-content: center; } }
+.txn .je-modal-footer { align-content: flex-start; align-items: center; }
