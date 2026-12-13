@@ -188,7 +188,7 @@ describe('poly_journal on provider_account (Addendum 5 section 8, compared whole
   const cols = (priv: string) => rowsOf(db, `SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_account'::regclass AND a.attnum > 0 AND NOT a.attisdropped
     AND has_column_privilege('poly_journal', 'public.provider_account', a.attname, '${priv}') ORDER BY 1`).map((r) => r[0]);
   it('SELECT (connection_id, tracked) and UPDATE (custodial_account_id, tracked), no INSERT, and no table-level privilege', () => {
-    expect(cols('SELECT')).toEqual(['connection_id', 'tracked']);
+    expect(cols('SELECT'), '0040:42 gave (id, entity_id, custodial_account_id); 0055 adds connection_id and tracked').toEqual(['connection_id', 'custodial_account_id', 'entity_id', 'id', 'tracked']);
     expect(cols('UPDATE')).toEqual(['custodial_account_id', 'tracked']);
     expect(cols('INSERT')).toEqual([]);
     expect(one(db, `SELECT (has_table_privilege('poly_journal', 'public.provider_account', 'DELETE') OR has_table_privilege('poly_journal', 'public.provider_account', 'INSERT'))::text`)).toBe('false');
