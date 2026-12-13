@@ -9,7 +9,7 @@
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
   import Icon from '../shell/Icon.svelte';
   import AcctPath from '../transactions/AcctPath.svelte';
-  import { shortDate } from '../transactions/format';
+  import { longDate, shortDate } from '../transactions/format';
   import { journalId } from '../transactions/requests';
   import { fieldText, cents as centsOf, decimal, money, signed, typedCents } from '../transactions/money';
   import { maskOf } from '../custodial/display';
@@ -75,7 +75,10 @@
   const usualChosen = $derived(other !== null && other.id === usual?.id);
   const cents = $derived(typedCents(amount));
   const badAmount = $derived(amount.trim() !== '' && cents === null);
-  const ready = $derived(adjustReadiness({ direction, amount, date, reason }, today));
+  /** The first imported day: an adjustment is dated on or after it. A before_feed refusal moves it. */
+  let feedStart = $state(untrack(() => target.feedStart));
+  const dateBefore = $derived(feedStart !== null && date !== '' && date < feedStart);
+  const ready = $derived(adjustReadiness({ direction, amount, date, reason }, today, feedStart));
   const closeOnly = $derived(refusal?.closeOnly === true);
   const locked = $derived(busy || closeOnly);
   const reasonText = $derived(reasonProblem(reason));
@@ -129,6 +132,7 @@
     }
     const r = refusalOf(answer, { entity, mode: correcting ? 'adjust-correct' : 'adjust', journalId: jid, account: (n) => (n === 2 ? `${other?.number ?? ''} ${other?.name ?? 'That account'}` : accountLine), custodial: target.custodialName });
     if (r.line === 2 && otherId) refusedOther = otherId;
+    if (r.feedStart) feedStart = r.feedStart;
     refusal = r;
     busy = false;
     working = false;
@@ -283,8 +287,9 @@
 
           <div class="field">
             <label for="adj-date">Date{#if correcting && date !== start.date}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
-            <input class="input" id="adj-date" type="date" bind:value={date} max={today} disabled={locked} onchange={() => void check()} />
-            <div class="row-meta">The day the difference arose, if you know it; otherwise today.</div>
+            <input class="input" id="adj-date" type="date" bind:value={date} min={feedStart ?? undefined} max={today} disabled={locked} aria-invalid={dateBefore || refusal?.feedStart ? 'true' : undefined} aria-describedby={dateBefore || refusal?.feedStart ? 'adj-date-help adj-date-err' : 'adj-date-help'} onchange={() => void check()} />
+            {#if dateBefore || refusal?.feedStart}<div class="cap-error" id="adj-date-err">{feedStart ? `Choose a date on or after ${longDate(feedStart)}.` : ''}</div>{/if}
+            <div class="row-meta" id="adj-date-help">The day the difference arose, if you know it; otherwise today.{#if feedStart} From {longDate(feedStart)}, the first day its imports cover: a difference before then belongs in the opening balance.{/if}</div>
           </div>
 
           <div class="field">

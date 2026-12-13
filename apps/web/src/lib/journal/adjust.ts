@@ -42,7 +42,7 @@ export const reasonProblem = (reason: string) => {
 export type AdjustReadiness = { ready: boolean; hint: string };
 
 /** Whether the adjustment can post, and the one hint that says what is missing (first match wins, as DESIGN lists them). */
-export function adjustReadiness(f: { direction: Direction | null; amount: string; date: string; reason: string }, today: string): AdjustReadiness {
+export function adjustReadiness(f: { direction: Direction | null; amount: string; date: string; reason: string }, today: string, feedStart: string | null = null): AdjustReadiness {
   const fail = (hint: string): AdjustReadiness => ({ ready: false, hint });
   if (f.direction === null) return fail('Choose decrease or increase to post.');
   if (f.amount.trim() !== '' && typedCents(f.amount) === null) return fail('Fix the amount to post.');
@@ -52,6 +52,7 @@ export function adjustReadiness(f: { direction: Direction | null; amount: string
   if (r === 'long') return fail('Shorten the reason to post.');
   if (r === 'hidden') return fail(REASON_PROBLEM.hidden);
   if (!dateOk(f.date, today)) return fail(f.date === '' ? 'Choose a date to post.' : 'Choose today or an earlier date to post.');
+  if (feedStart !== null && f.date < feedStart) return fail('Fix the date to post.');
   return { ready: true, hint: '' };
 }
 

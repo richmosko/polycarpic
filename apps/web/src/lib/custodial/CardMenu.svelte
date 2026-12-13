@@ -11,7 +11,8 @@
 
   const uid = $derived(`cm-${id}`);
   const taken = $derived(linked.opening !== null);
-  const unavailable = $derived(taken || linked.feedStart === null);
+  const noFeed = $derived(linked.feedStart === null);
+  const unavailable = $derived(taken || noFeed);
   /** A dialog takes the focus; the menu must not take it back to its trigger as it closes. */
   let chose = false;
   const item = 'flex cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px] outline-none data-highlighted:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
@@ -41,9 +42,12 @@
       }}
       class="bg-popover text-popover-foreground border-popover-border z-40 w-[288px] max-w-[calc(100vw-1.5rem)] rounded-md border p-1.5 text-left shadow-lg"
     >
-      <DropdownMenu.Item onSelect={() => pick(onadjust)} class={item}>
-        {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="scale" class="text-muted-foreground size-4 shrink-0" />{J.adjust}</MenuAction>{/snippet}
+      <DropdownMenu.Item closeOnSelect={!noFeed} onSelect={() => pick(onadjust, noFeed)} class={item}>
+        {#snippet child({ props })}<MenuAction item={props} unavailable={noFeed} reasonId="{uid}-adjust-why"><Icon name="scale" class="text-muted-foreground size-4 shrink-0" />{J.adjust}</MenuAction>{/snippet}
       </DropdownMenu.Item>
+      {#if noFeed}
+        <p id="{uid}-adjust-why" class="text-muted-foreground m-0 px-2 pt-0.5 pb-1.5 text-xs">{J.adjustNoImports}</p>
+      {/if}
       <DropdownMenu.Item closeOnSelect={!unavailable} onSelect={() => pick(onopening, unavailable)} class={item}>
         {#snippet child({ props })}<MenuAction item={props} {unavailable} reasonId="{uid}-opening-why"><Icon name="flag" class="text-muted-foreground size-4 shrink-0" />{J.setOpening}</MenuAction>{/snippet}
       </DropdownMenu.Item>

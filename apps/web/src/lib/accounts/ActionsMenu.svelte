@@ -46,6 +46,7 @@
   // An account that takes hand entries leads with New journal entry on it and, when it is an asset or a liability, Set opening balance (POLY-211).
   const canEnter = $derived(account.canEnter === true && !account.inactive);
   const linked = $derived(account.canAdjust === true);
+  const noFeed = $derived(account.feedStart === null);
   const canOpenAny = $derived((canEnter && (account.class === 'asset' || account.class === 'liability')) || linked);
   const openTaken = $derived(account.canOpen !== true);
   const manage = $derived(account.canRename);
@@ -76,9 +77,10 @@
       class="bg-popover text-popover-foreground border-popover-border z-40 w-[288px] max-w-[calc(100vw-1.5rem)] rounded-md border p-1.5 text-left shadow-lg"
     >
       {#if linked}
-        <DropdownMenu.Item onSelect={() => pick(onadjust)} class={item}>
-          {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="scale" class="text-muted-foreground size-4 shrink-0" />{J.adjust}</MenuAction>{/snippet}
+        <DropdownMenu.Item closeOnSelect={!noFeed} onSelect={() => pick(onadjust, noFeed)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={noFeed} reasonId="{uid}-adjust-why"><Icon name="scale" class="text-muted-foreground size-4 shrink-0" />{J.adjust}</MenuAction>{/snippet}
         </DropdownMenu.Item>
+        {#if noFeed}<p id="{uid}-adjust-why" class={why}>{J.adjustNoImports}</p>{/if}
       {/if}
       {#if canEnter}
         <DropdownMenu.Item onSelect={() => pick(onentry)} class={item}>

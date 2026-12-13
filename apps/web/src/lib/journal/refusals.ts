@@ -65,6 +65,13 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
     if (!a.at) return dead(`${id} was corrected after this form opened, so it can’t be corrected again and nothing was saved. Close to see the latest entry.`, { reloads: true });
     return dead(`${who(a)} corrected ${id} at ${clockTime(a.at)}, so it can’t be corrected again and nothing was saved. Close to see the latest entry.`, { reloads: true });
   }
+  if (adjusting && status === 409 && code === 'before_feed' && a.feedStart) {
+    const day = longDate(a.feedStart);
+    return live(`${c.custodial ?? c.account(1)}’s imports now start on ${day}, so an adjustment must be dated on or after that. Choose a later date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date on or after ${day}.` });
+  }
+  if (adjusting && status === 422 && code === 'no_imports') {
+    return dead(`${c.custodial ?? c.account(1)} has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.`);
+  }
   if (status === 409 && code === 'before_feed' && a.feedStart) {
     const day = longDate(a.feedStart);
     return live(`${c.custodial ?? c.account(0)} now has imports from ${day}, so its opening balance must be dated before that. Choose an earlier date.`, {

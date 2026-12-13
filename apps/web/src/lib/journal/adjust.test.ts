@@ -35,6 +35,12 @@ describe('directionCards', () => {
 });
 
 describe('adjustReadiness: first match wins, as DESIGN lists them', () => {
+  it('a date before the feed holds Post back after every other hint', () => {
+    const f = { direction: 'decrease' as const, amount: '1.00', date: '2025-02-01', reason: 'Why.' };
+    expect(adjustReadiness(f, '2025-03-01', '2025-02-20').hint).toBe('Fix the date to post.');
+    expect(adjustReadiness({ ...f, reason: '' }, '2025-03-01', '2025-02-20').hint).toBe('Enter a reason to post.');
+    expect(adjustReadiness({ ...f, date: '2025-02-20' }, '2025-03-01', '2025-02-20').ready).toBe(true);
+  });
   const ok = { direction: 'decrease' as const, amount: '37.18', date: today, reason: 'Interest the feed rounded down.' };
   it('names the first thing missing', () => {
     expect(adjustReadiness({ ...ok, direction: null, amount: '', reason: '' }, today).hint).toBe('Choose decrease or increase to post.');
@@ -82,10 +88,17 @@ describe('before_feed (ruling §5)', () => {
     expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
     expect(r.closeOnly).toBe(false);
   });
-  it('answers the unexpected-error text for not_adjustable and no_imports, and names "the adjustment" when nothing answers', () => {
-    for (const code of ['not_adjustable', 'no_imports']) {
-      expect(refusalOf({ status: 422, code }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toMatch(/^Something went wrong on our side/);
-    }
+  it('an adjustment before the feed: live, the day named, the cap moves', () => {
+    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { entity: 'E', mode: 'adjust', account: () => '', custodial: 'Primary Checking' });
+    expect(r.text).toBe('Primary Checking’s imports now start on Feb 20, 2025, so an adjustment must be dated on or after that. Choose a later date.');
+    expect(r.feedStart).toBe('2025-02-20');
+    expect(r.closeOnly).toBe(false);
+  });
+  it('no_imports closes the dialog with the drawn text; not_adjustable keeps the unexpected-error text, and "the adjustment" is named when nothing answers', () => {
+    const none = refusalOf({ status: 422, code: 'no_imports' }, { entity: 'E', mode: 'adjust', account: () => '', custodial: 'Primary Checking' });
+    expect(none.text).toBe('Primary Checking has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.');
+    expect(none.closeOnly).toBe(true);
+    expect(refusalOf({ status: 422, code: 'not_adjustable' }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toMatch(/^Something went wrong on our side/);
     expect(refusalOf({ status: 0, code: null }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toContain('whether the adjustment was posted');
   });
   it('an offset the server refuses leaves the dialog open on the other side; the linked account closes it', () => {

@@ -6,6 +6,7 @@ export const ENTRY_MENU = {
   setOpening: 'Set opening balance',
   adjust: 'Adjust balance',
   openingTaken: (journalNumber: string) => `It has an opening balance, ${journalId(journalNumber)}. To change it, use Correct entry on that entry.`,
+  adjustNoImports: 'Available after its first import: an adjustment plugs a difference with what the feed brings in.',
   openingNoImports: 'Available after its first import, so its date can sit before the feed.',
 } as const;
 
