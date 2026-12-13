@@ -95,3 +95,14 @@ With SC1 fixed, the revokes (SC3) and SC8 built: no entry without a marker can b
 - **SC2:** the clause binds to lines already on the locked account, not to provider links, so a relink moves nothing. Excluding `opening` lines and reversed entries is right: a corrected opening's original and its reversal cancel, and the replacement opening is the entry being checked. It also refuses an opening dated on or after a live adjustment on the account, which is intended: an opening comes before every hand or imported line.
 - SC3–SC13 and §4 stand unchanged.
 - **At `de5cc7ad`: the pass stands.** The diff from `b4b30e57` adds only SC10's cadence (as SC10 states it, now a frontend rule) and the counts table; the SC1 and SC2 text is unchanged.
+
+## 7. Exemption ruling: `withLineGuardOff` (`qa-fixture-changes.md` @ `584a255b`, `tests/db/ledger-tables.test.ts`)
+
+**Accepted, as a second permitted form beside §4.1's, under the conditions below.** §4.1 asked for one superuser transaction so that a disabled guard is never visible to another session. Here the `poly_app` write needs its own connection, so a single transaction cannot hold both. The autocommit bracket is safe because no other session can reach that database: `ledgerFixture` builds a fresh database per file (`freshDb`, `tests/db/helpers/api.ts:38`), the file has no `concurrent` test, and the CHECK `journal_entry_marked` stays on throughout. The difference from §4.1 is that the planted rows **commit** in that file's database. That is contained to the file, and the database is discarded.
+
+Conditions (the build review checks each):
+1. `withLineGuardOff` is used only in files whose fixture is a fresh per-file database (`ledgerFixture` or `cloneMigrated`), never on a shared or template database. Today that is `ledger-tables.test.ts` only. Each new user is listed in `qa-fixture-changes.md` with the guard named.
+2. It disables exactly `journal_line_13_manual` and `journal_entry_45_manual` and nothing else. It never touches `journal_entry_marked`, the balance, chain or append-only triggers.
+3. The re-enable is in `finally` and uses `ENABLE ALWAYS` (not `ENABLE`), and a failed re-enable throws (`must`). Every calling file's `afterAll` runs `expectGuardsArmed` before `close` (present at `ledger-tables.test.ts:22`).
+4. No later test in the same file asserts a count, sum, opening or number that the rows committed under the bracket would change, unless it accounts for them. A later test in that file that needs the guards' refusals passes only with the guards re-armed (the bracket's `finally` provides that).
+5. No test in the file uses `.concurrent`, and the file does not share its database with another file.
