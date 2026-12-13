@@ -2,7 +2,8 @@
 // strict, and the new rate-limit action is `entry` at 60 per account. Titles end [red if: <mutation>].
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { EntryAccount } from '@poly/ledger';
 import { ROUTES } from './registry.ts';
 import { ERROR_CODES } from './schemas.ts';
 
@@ -60,10 +61,8 @@ describe('the rate limit', () => {
 
 describe('the picker mark (Addendum 5 section 7)', () => {
   it('EntryAccount names lockedAccount as a boolean, beside feedRanges  [red if: the key is missing or not a boolean]', () => {
-    const src = readFileSync(fileURLToPath(new URL('../../../../../packages/ledger/src/chart-types.ts', import.meta.url)), 'utf8');
-    const entry = src.slice(src.indexOf('export interface EntryAccount'));
-    expect(entry.length).toBeGreaterThan(0);
-    expect(entry).toMatch(/lockedAccount:\s*boolean/);
-    expect(entry).toMatch(/feedRanges:/);
+    // the type itself, through the package's public name: a missing or non-boolean key stops svelte-check, and the runtime shape is read from a typed value
+    expectTypeOf<EntryAccount['lockedAccount']>().toEqualTypeOf<boolean>();
+    expectTypeOf<EntryAccount['feedRanges']>().toBeArray();
   });
 });

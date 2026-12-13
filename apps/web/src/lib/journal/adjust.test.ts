@@ -115,7 +115,8 @@ describe('before_feed (ruling §5)', () => {
     const ctx = { entity: 'E', mode: 'adjust' as const, account: () => '', custodial: 'Primary Checking' };
     expect(refusalOf({ status: 422, code: 'no_imports' }, ctx).text).toMatch(/^Something went wrong on our side/);
     expect(refusalOf({ status: 422, code: 'not_adjustable' }, ctx).text).toMatch(/^Something went wrong on our side/);
-    for (const f of ['refusals.ts', 'copy.ts']) expect(readFileSync(new URL(`./${f}`, import.meta.url), 'utf8'), f).not.toContain('no_imports');
+    expect(readFileSync(new URL('./refusals.ts', import.meta.url), 'utf8'), 'refusals.ts').not.toContain('no_imports');
+    expect(readFileSync(new URL('./copy.ts', import.meta.url), 'utf8'), 'copy.ts').not.toContain('no_imports');
   });
   it('an offset the server refuses leaves the dialog open on the other side; the linked account closes it', () => {
     const ctx = { entity: 'E', mode: 'adjust' as const, account: (n: number) => (n === 2 ? '6100 Fees' : '1100-001 Bank Y checking') };
