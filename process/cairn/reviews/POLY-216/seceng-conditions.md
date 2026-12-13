@@ -244,3 +244,4 @@ F2 closes a real gap: itemised pre-feed history through the adjustment door, whi
 - five replaced functions with their diff rule (l.77).
 
 **The header names my §4, §9, §12 and §15. The rulings in §7, §10, §11, §13 and §14 bind as well.** They govern the test exemptions (`withLineGuardOff`, the golden-vector drop, the two `adjustment-shape` plants) and the SC12 lock pin. They live in this file, and the build review checks them from here.
+- **At `e435c9c9`: the pass stands.** The diff from `41051d82` makes two changes. R16 gains my §15 product note: a posted adjustment is never re-checked, and its correction is refused until the account is linked again. The F2 line names the `prosrc` pin for the shared read (§15.1). Neither changes a rule.
