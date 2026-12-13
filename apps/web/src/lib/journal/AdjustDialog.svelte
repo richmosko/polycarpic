@@ -336,9 +336,9 @@
               {#if candidate && !correcting}
                 <button class="btn btn-outline" type="button" class:is-pending={busy} disabled={busy} onclick={() => post(true)}>{busy ? 'Posting…' : 'Post anyway'}</button>
                 {#if candidate.status === 'review'}
-                  <a class="btn btn-default" href="/transactions" onclick={() => onclose()}>Match to that transaction instead</a>
-                {:else}
-                  <a class="btn btn-default" href="/transactions" onclick={() => onclose()}>Open that entry</a>
+                  <a class="btn btn-default" href={`/transactions?${new URLSearchParams({ entity: entityId, review: candidate.rawTransactionId })}`}>Match to that transaction instead</a>
+                {:else if candidate.entryId}
+                  <a class="btn btn-default" href={`/transactions?${new URLSearchParams({ entity: entityId, entry: candidate.entryId })}`}>Open that entry</a>
                 {/if}
               {:else}
                 <button

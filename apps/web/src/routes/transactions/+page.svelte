@@ -55,5 +55,5 @@
 <SectionNav label="Transactions" sections={TXN_SECTIONS} />
 
 {#key data.entityId}
-  <TransactionsView data={current} entityId={data.entityId ?? ''} entity={data.entityName} role={data.role} {reload} entry={data.entry} failed={failedFor !== null && failedFor === data.entityId} />
+  <TransactionsView data={current} entityId={data.entityId ?? ''} entity={data.entityName} role={data.role} {reload} entry={data.entry} review={page.url.searchParams.get('review')} failed={failedFor !== null && failedFor === data.entityId} />
 {/key}

@@ -28,6 +28,7 @@
     reload,
     failed = false,
     entry = null,
+    review = null,
   }: {
     /** Null until a read has arrived. */
     data: ReviewData | null;
@@ -40,6 +41,8 @@
     failed?: boolean;
     /** `?entry=` on arrival: the hand entry to show, on Posted, with its popover open. */
     entry?: string | null;
+    /** `?review=` on arrival: the For review row whose review dialog opens once the list is read (Adjust balance's "Match to that transaction instead"). */
+    review?: string | null;
   } = $props();
 
   const canPost = $derived(role !== 'viewer');
@@ -83,6 +86,14 @@
     rowRefusal = null;
     note = null;
   };
+
+  let reviewAsked = untrack(() => review);
+  $effect(() => {
+    const row = reviewAsked ? waiting.find((r) => r.rawTransactionId === reviewAsked) : undefined;
+    if (!row) return;
+    reviewAsked = null;
+    openDialog([row]);
+  });
 
   function openDialog(rows: ReviewRow[]) {
     clearNotes();
