@@ -1,7 +1,7 @@
 ---
 id: POLY-220c
 title: Design: link, unlink and hand-kept screens
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-220
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [process/cairn/reviews/POLY-220/**, process/cairn/issues/POLY-220.md, doc
 stage: plan
 estimate.cost_usd: "28.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "11.8746"
+actual.tokens: 31131042
+actual.gate_cycles: 2
+actual.wall_clock: 53
+ratio: "0.42"
 labels: []
 priority: null
 pr: null

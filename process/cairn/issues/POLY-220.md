@@ -62,3 +62,7 @@ Principal's decision, 2026-12-13 (P3): a feed ends automatically when a manager 
 Lead pick (P1): the feed start is picked at every map to a custodial account with no open range, not only the first ever (the other form cannot serve criterion 4).
 For the ruling, architect with seceng's word: whether a provider-side revoke (the worker's path, no manager acting) ends a feed. The lead's lean: it does not; only a manager's unmap or unlink does, and the worker writes no range.
 Still the Principal's: P6, closing R-47, at the build review.
+
+### @team-lead — 2026-12-13
+
+The ruling is frozen at `130e9662` (`reviews/POLY-220/ruling.md`, its second revision), against the design at `56721099` (50 states). seceng's binding conditions SC1-SC16 are at `b5174fbf` (`seceng-conditions.md` §9a-§13); seceng passes the ruling, with no guard exemption. Any later change is a numbered addendum. Counts: ERROR_CODES 49 to 54, operations 38 to 41, definers.json 132 to 137, LEDGER_TRIGGERS 126 to 135, export tables 15 to 16, migration 0055. Plan-stage sub-issues a, b, c closed at those shas; the build review and design check re-close them.
