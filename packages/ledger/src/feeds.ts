@@ -39,10 +39,10 @@ async function latestHand(tx: Tx, entityId: string, custodialId: string): Promis
   return r ? { date: r.date, journalNumber: r.journal_number } : null;
 }
 
-/** The latest live import or adjustment line on the locked account in `[from, before)`: the date `import_posted` names. */
-async function latestPosted(tx: Tx, entityId: string, custodialId: string, from: string, before: string): Promise<string | null> {
+/** The earliest live import or adjustment line on the locked account in `[from, before)`: the date `import_posted` names (Addendum 2 §6 row 4). */
+async function earliestPosted(tx: Tx, entityId: string, custodialId: string, from: string, before: string): Promise<string | null> {
   const res = await tx.execute<{ date: string }>(sql`
-    SELECT max(e.posting_date)::text AS date
+    SELECT min(e.posting_date)::text AS date
       FROM public.journal_line l
       JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
       JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
@@ -79,7 +79,7 @@ async function refusal(tx: Tx, entityId: string, custodialId: string | null, e: 
   if (FEED_OPEN.test(m)) return new LedgerInputError('feed_open', 'the account already has an open feed');
   if (FEED_OVERLAP.test(m)) return new LedgerInputError('feed_overlap', 'the feed start reaches into an earlier feed');
   if (IMPORT_POSTED.test(m)) {
-    const d = custodialId === null || openStart === undefined || wanted === undefined ? null : await latestPosted(tx, entityId, custodialId, openStart, wanted);
+    const d = custodialId === null || openStart === undefined || wanted === undefined ? null : await earliestPosted(tx, entityId, custodialId, openStart, wanted);
     return new LedgerInputError('import_posted', 'an import or adjustment is dated before the new start', d === null ? undefined : { date: d });
   }
   if (FUTURE.test(m)) return new LedgerInputError('future_date', 'the date is after today');

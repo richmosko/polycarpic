@@ -7426,7 +7426,7 @@
           {
             "in": "query",
             "name": "before",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 60,
               "type": "string"

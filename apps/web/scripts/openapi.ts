@@ -26,7 +26,7 @@ function operation(route: ApiRoute): Record<string, unknown> {
   const query = Object.entries(route.request?.query?.shape ?? {}).map(([name, schema]) => ({
     name,
     in: 'query',
-    required: true,
+    required: !(schema as z.ZodType).isOptional(),
     schema: jsonSchema(schema as z.ZodType, 'input'),
   }));
   const responses = Object.fromEntries(

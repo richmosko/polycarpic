@@ -145,7 +145,7 @@ GRANT EXECUTE ON FUNCTION app.step_up_fresh() TO poly_journal;--> statement-brea
 SET ROLE poly_authz;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.seat_locked(uuid, uuid) TO poly_journal;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
-GRANT SELECT (id, entity_id, state) ON public.provider_connection TO poly_journal;--> statement-breakpoint
+GRANT SELECT (id, entity_id, state, created_at) ON public.provider_connection TO poly_journal;--> statement-breakpoint
 CREATE POLICY provider_connection_journal_select ON public.provider_connection FOR SELECT TO poly_journal USING (true);--> statement-breakpoint
 GRANT SELECT (connection_id) ON public.provider_account TO poly_journal;--> statement-breakpoint
 GRANT UPDATE (custodial_account_id, tracked) ON public.provider_account TO poly_journal;--> statement-breakpoint
@@ -718,7 +718,7 @@ INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, fe
          s.connection_id, s.provider_account_id
     FROM (
       SELECT x.entity_id, x.custodial_id, x.connection_id, x.provider_account_id,
-             least(x.raw_min, x.imp_min, x.adj_min) AS start_on,
+             coalesce(least(x.raw_min, x.imp_min, x.adj_min), x.conn_min) AS start_on,
              greatest(x.raw_max, x.imp_max, x.adj_max) AS last_on,
              EXISTS (SELECT 1 FROM public.provider_account q JOIN public.provider_connection k ON k.entity_id = q.entity_id AND k.id = q.connection_id
                       WHERE q.entity_id = x.entity_id AND q.custodial_account_id = x.custodial_id AND k.state = 'linked') AS linked
@@ -730,6 +730,9 @@ INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, fe
                  (SELECT p.id FROM public.provider_account p
                    WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.id
                    ORDER BY (SELECT min(rt.posted_date) FROM public.raw_transaction rt WHERE rt.entity_id = p.entity_id AND rt.provider_account_id = p.id) NULLS LAST, p.id LIMIT 1) AS provider_account_id,
+                 -- Addendum 2 §7 (d): mapped on a linked connection, so an account with no row at all starts at the connection's UTC creation date (earliest of several)
+                 (SELECT min((k.created_at AT TIME ZONE 'UTC')::date) FROM public.provider_account p JOIN public.provider_connection k ON k.entity_id = p.entity_id AND k.id = p.connection_id
+                   WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.id AND k.state = 'linked') AS conn_min,
                  (SELECT min(rt.posted_date) FROM public.raw_transaction rt JOIN public.provider_account p ON p.entity_id = rt.entity_id AND p.id = rt.provider_account_id
                    WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.id) AS raw_min,
                  (SELECT max(rt.posted_date) FROM public.raw_transaction rt JOIN public.provider_account p ON p.entity_id = rt.entity_id AND p.id = rt.provider_account_id
@@ -756,7 +759,7 @@ INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, fe
                      AND e.reverses_entry_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)) AS adj_max
             FROM public.custodial_account c JOIN public.entity en ON en.id = c.entity_id AND en.purged_at IS NULL
         ) x
-       WHERE least(x.raw_min, x.imp_min, x.adj_min) IS NOT NULL
+       WHERE coalesce(least(x.raw_min, x.imp_min, x.adj_min), x.conn_min) IS NOT NULL
     ) s, LATERAL (SELECT gen_random_uuid() AS id) g;--> statement-breakpoint
 
 DO $mig$
@@ -789,7 +792,13 @@ BEGIN
    WHERE e.source_ref IN ('manual', 'opening') AND e.reverses_entry_id IS NULL
      AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))
      AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)
-     AND app.feed_start_at(a.entity_id, a.custodial_account_id, e.posting_date) IS NOT NULL;
+     AND (app.feed_start_at(a.entity_id, a.custodial_account_id, e.posting_date) IS NOT NULL
+          -- Addendum 2 §7: any live hand line, whatever its date, on the locked account of a case-(d) account (a range opened from the connection's creation date)
+          OR EXISTS (SELECT 1 FROM public.custodial_feed_range f WHERE f.entity_id = a.entity_id AND f.custodial_account_id = a.custodial_account_id AND f.kind = 'backfilled'
+                      AND NOT EXISTS (SELECT 1 FROM public.raw_transaction rt JOIN public.provider_account p ON p.entity_id = rt.entity_id AND p.id = rt.provider_account_id
+                                       WHERE p.entity_id = a.entity_id AND p.custodial_account_id = a.custodial_account_id)
+                      AND NOT EXISTS (SELECT 1 FROM public.journal_line l2 JOIN public.journal_entry e2 ON e2.entity_id = l2.entity_id AND e2.id = l2.entry_id
+                                       WHERE l2.entity_id = a.entity_id AND l2.account_id = a.id AND e2.source_ref IN ('import', 'adjustment'))));
   IF v_n <> 0 THEN RAISE EXCEPTION 'POLY-220: backfill check % failed', 3 USING ERRCODE = '23514'; END IF;
   -- 4: custodial accounts with two current open ranges, or overlapping current ranges.
   SELECT count(DISTINCT a.custodial_account_id) INTO v_n FROM public.custodial_feed_current a
@@ -804,6 +813,12 @@ BEGIN
    WHERE p.custodial_account_id IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM public.custodial_feed_current c WHERE c.entity_id = p.entity_id AND c.custodial_account_id = p.custodial_account_id);
   IF v_n <> 0 THEN RAISE EXCEPTION 'POLY-220: backfill check % failed', 5 USING ERRCODE = '23514'; END IF;
+  -- 6 (Addendum 2): open current ranges with no provider account mapped on a linked connection (an unmap could never end them).
+  SELECT count(*) INTO v_n FROM public.custodial_feed_current c
+   WHERE c.ends_on IS NULL
+     AND NOT EXISTS (SELECT 1 FROM public.provider_account p JOIN public.provider_connection k ON k.entity_id = p.entity_id AND k.id = p.connection_id
+                      WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.custodial_account_id AND k.state = 'linked');
+  IF v_n <> 0 THEN RAISE EXCEPTION 'POLY-220: backfill check % failed', 6 USING ERRCODE = '23514'; END IF;
 END
 $mig$;--> statement-breakpoint
 
