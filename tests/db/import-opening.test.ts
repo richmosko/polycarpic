@@ -141,7 +141,7 @@ describe('the new definer as the catalog holds it (SC12 pin)', () => {
   });
   it('journal_entry_47_import_opening is a deferrable initially deferred constraint trigger AFTER INSERT, ENABLE ALWAYS [red if: immediate, not constraint, or disabled in replica]', () => {
     expect(rowsOf(db, `SELECT tgenabled, tgdeferrable::text, tginitdeferred::text, (tgtype & 1)::int, (tgtype & 2)::int, (tgtype & 4)::int
-      FROM pg_trigger WHERE tgname = 'journal_entry_47_import_opening' AND tgrelid = 'public.journal_entry'::regclass AND NOT tgisinternal`)).toEqual([['A', 'true', 'true', 1, 0, 4]]);
+      FROM pg_trigger WHERE tgname = 'journal_entry_47_import_opening' AND tgrelid = 'public.journal_entry'::regclass AND NOT tgisinternal`)).toEqual([['A', 'true', 'true', '1', '0', '4']]);
     expect(rowsOf(db, `SELECT 1 FROM pg_trigger WHERE tgname = 'journal_entry_47_import_opening' AND tgconstraint <> 0`)).toEqual([['1']]);
   });
   it('the prosrc carries the ruled text and returns at once unless the marker is import', () => {
