@@ -12,8 +12,9 @@ export type LinkedInfoIn = {
   custodialId: string;
   canAdjust: boolean;
   lockedAccountId: string | null;
-  opening: { entryId: string; journalNumber: string } | null;
+  opening: { entryId: string; journalNumber: string; date: string } | null;
   ranges: FeedRangeIn[];
+  handSpans: FeedFacts['handSpans'];
   latestHand: FeedFacts['latestHand'];
   handCount: number;
   firstPostedImport: string | null;
@@ -40,6 +41,8 @@ function feedOf(i: LinkedInfoIn, manager: boolean): FeedFacts {
     ranges: i.ranges,
     latestHand: i.latestHand,
     handCount: i.handCount,
+    handSpans: i.handSpans,
+    opening: i.opening ? { journalNumber: i.opening.journalNumber, date: i.opening.date } : null,
     firstPostedImport: i.firstPostedImport,
     held: i.held,
     moves: i.moves.map((m) => ({ from: m.from, to: m.to, by: m.by.kind === 'member' ? m.by.name : 'a former member', at: m.at, reason: m.reason })),

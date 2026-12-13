@@ -5,6 +5,8 @@ import { journalId } from '../transactions/requests';
 
 export type FeedProvider = { name: string; mask: string | null; institution: string | null; unlinkedAt: string | null };
 export type FeedRange = { id: string; start: string; end: string | null; provider: FeedProvider | null };
+/** Addendum 6: a By hand gap around the ranges, half-open like them; `count` leaves out the opening, adjustments and reversed lines. */
+export type HandSpan = { start: string | null; end: string | null; count: number; latest: { date: string; journalNumber: string } | null };
 export type FeedMove = { from: string; to: string; by: string; at: string; reason: string };
 
 /** The ledger's feed facts for one custodial account, as the card read carries them (ruling §4). */
@@ -12,6 +14,9 @@ export type FeedFacts = {
   ranges: FeedRange[];
   latestHand: { date: string; journalNumber: string } | null;
   handCount: number;
+  handSpans: HandSpan[];
+  /** The opening balance entry, shown apart on the first span. */
+  opening: { journalNumber: string; date: string } | null;
   firstPostedImport: string | null;
   held: { count: number };
   moves: FeedMove[];
@@ -47,24 +52,25 @@ export const providerLabel = (p: FeedProvider | null): string => (p ? `${p.name}
 
 export type Span = { kind: 'hand' | 'feed'; text: string };
 
-/** The ordered list of "Where its entries come from", oldest first. */
+/** The ordered list of "Where its entries come from", oldest first: the ranges and the By hand spans between them, each span with its own count and latest entry. */
 export function spans(f: FeedFacts): Span[] {
-  const out: Span[] = [];
-  const hand = (to: string | null, first: boolean): Span => {
-    const upTo = to ? `to ${longDate(dayBefore(to))}` : 'since the feed ended';
-    const detail = first && f.latestHand ? ` · ${f.handCount} ${f.handCount === 1 ? 'entry' : 'entries'}, the latest ${journalId(f.latestHand.journalNumber)} (${longDate(f.latestHand.date)})` : '';
-    return { kind: 'hand', text: `By hand ${upTo}${detail}` };
-  };
-  if (f.ranges.length === 0) return f.handCount > 0 ? [{ kind: 'hand', text: `By hand · ${f.handCount} ${f.handCount === 1 ? 'entry' : 'entries'}${f.latestHand ? `, the latest ${journalId(f.latestHand.journalNumber)} (${longDate(f.latestHand.date)})` : ''}` }] : [];
-  f.ranges.forEach((r, i) => {
-    if (i === 0) out.push(hand(r.start, true));
+  const feed = (r: FeedRange): Span => {
     const days = r.end ? `${longDate(r.start)} to ${longDate(dayBefore(r.end))}` : `from ${longDate(r.start)}`;
     const un = r.provider?.unlinkedAt ? `, unlinked ${longDate(r.provider.unlinkedAt.slice(0, 10))}` : '';
-    out.push({ kind: 'feed', text: `Feed ${days} · ${providerLabel(r.provider)}${un}` });
-    const next = f.ranges[i + 1];
-    if (r.end && (!next || next.start !== r.end)) out.push({ kind: 'hand', text: `By hand from ${longDate(r.end)}${next ? ` to ${longDate(dayBefore(next.start))}` : ''}` });
-  });
-  return out;
+    return { kind: 'feed', text: `Feed ${days} · ${providerLabel(r.provider)}${un}` };
+  };
+  const hand = (h: HandSpan, first: boolean): Span => {
+    const where = h.start === null && h.end === null ? '' : h.start === null ? ` to ${longDate(dayBefore(h.end!))}` : h.end === null ? ` from ${longDate(h.start)}` : ` from ${longDate(h.start)} to ${longDate(dayBefore(h.end))}`;
+    const open = first && f.opening ? `opening balance ${journalId(f.opening.journalNumber)} (${longDate(f.opening.date)})` : '';
+    const n = h.count > 0 && h.latest ? `${h.count} ${h.count === 1 ? 'entry' : 'entries'}, the latest ${journalId(h.latest.journalNumber)} (${longDate(h.latest.date)})` : '';
+    const detail = open && n ? ` · ${open} and ${n}` : open || n ? ` · ${open || n}` : '';
+    return { kind: 'hand', text: `By hand${where}${detail}` };
+  };
+  const items: { key: string; span: Span }[] = [
+    ...f.ranges.map((r) => ({ key: r.start, span: feed(r) })),
+    ...f.handSpans.map((h, i) => ({ key: h.start ?? '', span: hand(h, i === 0) })),
+  ];
+  return items.sort((x, y) => x.key.localeCompare(y.key)).map((i) => i.span);
 }
 
 export const FEED_COPY = {
