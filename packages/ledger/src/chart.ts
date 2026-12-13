@@ -324,14 +324,13 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
     for (const r of refs.rows) used.add(r.id);
   }
   const openings = manager ? await liveOpenings(tx, entityId) : new Map<string, { entryId: string; journalNumber: string }>();
-  // POLY-216: the feed start of each custodial account, for the locked rows of a manager's screen.
-  const feeds = new Map<string, string>();
+  // POLY-220: the current feed ranges of each custodial account, for the locked rows of a manager's screen.
+  const feeds = new Map<string, { start: string; end: string | null }[]>();
   if (manager) {
-    const fr = await tx.execute<{ custodial: string; feed: string }>(sql`
-      SELECT p.custodial_account_id AS custodial, min(r.posted_date)::text AS feed
-        FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-       WHERE r.entity_id = ${entityId}::uuid AND p.custodial_account_id IS NOT NULL GROUP BY p.custodial_account_id`);
-    for (const r of fr.rows) feeds.set(r.custodial, r.feed);
+    const fr = await tx.execute<{ custodial: string; start: string; end: string | null }>(sql`
+      SELECT f.custodial_account_id AS custodial, f.starts_on::text AS start, f.ends_on::text AS end
+        FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid ORDER BY f.starts_on`);
+    for (const r of fr.rows) feeds.set(r.custodial, [...(feeds.get(r.custodial) ?? []), { start: r.start, end: r.end }]);
   }
   const hasChild = new Set<string>();
   const hasActiveChild = new Set<string>();
@@ -347,9 +346,11 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
     const closed = r.c_id !== null || (r.system_key !== null && CLOSED_KEYS.includes(r.system_key)) || r.legacy || r.inactive;
     const category = r.class === 'income' || r.class === 'expense';
     // POLY-211: the hand predicate is the postable one less the securities accounts (a nature class of fixed income or marketable).
-    const canEnter = manager && postable.has(r.id) && r.nature_class !== 'fixed_income' && r.nature_class !== 'marketable';
+    const lockedAccount = r.c_id !== null && ((r.c_type === 'credit_card' && r.class === 'liability') || (r.c_type !== null && ['checking', 'savings', 'brokerage'].includes(r.c_type) && r.nature_class === 'cash'));
+    // POLY-220 H1: an active locked account takes a hand entry (on a day no feed covers; the day rule is the dialog's and the database's).
+    const canEnter = manager && ((postable.has(r.id) && r.nature_class !== 'fixed_income' && r.nature_class !== 'marketable') || (lockedAccount && !r.inactive));
     const locked = r.c_id !== null && ((r.c_type === 'credit_card' && r.class === 'liability') || (r.c_type !== null && ['checking', 'savings', 'brokerage'].includes(r.c_type) && r.nature_class === 'cash'));
-    const feedStart = locked && manager ? (feeds.get(r.c_id!) ?? null) : null;
+    const feedRanges = locked && manager ? (feeds.get(r.c_id!) ?? []) : [];
     const opening = canEnter || (locked && manager) ? (openings.get(r.id) ?? null) : null;
     return {
       id: r.id, number: r.number, name: r.name, parentId: r.parent_id, depth: r.depth, class: r.class,
@@ -365,9 +366,9 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       normalSide: r.normal_side,
       canEnter,
       opening,
-      canOpen: (canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null) || (locked && manager && !r.inactive && feedStart !== null && opening === null),
-      canAdjust: locked && manager && !r.inactive,
-      feedStart,
+      canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,
+      canAdjust: locked && manager && !r.inactive && feedRanges.length > 0,
+      feedRanges,
     };
   });
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];

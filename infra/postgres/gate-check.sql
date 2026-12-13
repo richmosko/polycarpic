@@ -13,7 +13,9 @@ WITH logins AS (
 ), forced(t) AS (
   -- POLY-65 S34: tables a migration lifts FORCE from, or adds; the runtime roles write some of them, so they are not in `tbls`
   VALUES ('public.ledger_account'), ('public.entity'), ('public.entity_type'), ('app.entity_write_seq'), ('public.tax_tag'),
-         ('public.chart_template'), ('public.chart_template_account'), ('public.chart_template_for_type'), ('public.provider_category_map')
+         ('public.chart_template'), ('public.chart_template_account'), ('public.chart_template_for_type'), ('public.provider_category_map'),
+         -- POLY-220: the feed range versions
+         ('public.custodial_feed_range')
 ), tbls_read(t) AS (
   -- POLY-137, POLY-169 R9: these tables are read by no runtime login role (poly_backup reads them through pg_read_all_data)
   VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code'),
@@ -36,7 +38,9 @@ WITH logins AS (
          ('public."user"', 'user_21_email_fixed'), ('public.two_factor', 'two_factor_84_codes_replaced'),
          ('public.account', 'account_80_password_changed'),
          -- POLY-169 (seceng, the architect's F3): the bound on a session's life, and the reset code's no-truncate guard
-         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate')
+         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate'),
+         -- POLY-220: the feed range guard (invoker, so it is not in `definers`; its pin is this row, LEDGER_TRIGGERS and the prosrc pin)
+         ('public.custodial_feed_range', 'custodial_feed_range_10_guard')
 ), trig_fn(tbl, name, fn) AS (
   VALUES ('public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'),
          ('public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'),
@@ -80,7 +84,9 @@ WITH logins AS (
          ('app.begin_export(uuid)', 'poly_govern', 'poly_app'), ('app.complete_export(uuid,text,bigint)', 'poly_govern', 'poly_app'),
          ('app.recheck_export(uuid,bigint,text)', 'poly_verify', 'poly_app'), ('app.export_mail_actor(uuid)', 'poly_govern', 'poly_worker'),
          -- POLY-210: the one account-removal path, a poly_journal definer that poly_app alone executes
-         ('app.remove_ledger_account(uuid,uuid)', 'poly_journal', 'poly_app')
+         ('app.remove_ledger_account(uuid,uuid)', 'poly_journal', 'poly_app'),
+         -- POLY-220: the map and the move of a feed start, poly_journal definers that poly_app alone executes
+         ('app.map_provider_account(uuid,uuid,uuid,date)', 'poly_journal', 'poly_app'), ('app.move_feed_start(uuid,uuid,date,text)', 'poly_journal', 'poly_app')
 ), cnt(k, n) AS (
   -- Lines 19, 22, 23, 24: what a missed run leaves behind. A count over a table that is missing is 0 here; line 1 names the missing table.
   -- The text of each count is run through query_to_xml (the gate runs as a superuser) so a missing table is a FAIL line, not a failed script.
@@ -95,6 +101,10 @@ WITH logins AS (
   UNION ALL
   SELECT 'mail_sent_old', CASE WHEN to_regclass('app.mail_outbox') IS NULL THEN 0 ELSE
     (xpath('/row/c/text()', query_to_xml('SELECT count(*) AS c FROM app.mail_outbox WHERE sent_at IS NOT NULL AND created_at < now() - interval ''31 days''', false, true, '')))[1]::text::bigint END
+  UNION ALL
+  -- POLY-220 (seceng 7.3): custodial accounts with two current open ranges, or two current ranges that overlap. An empty range covers no day.
+  SELECT 'feed_overlap', CASE WHEN to_regclass('public.custodial_feed_range') IS NULL OR to_regclass('public.custodial_feed_current') IS NULL THEN 0 ELSE
+    (xpath('/row/c/text()', query_to_xml('SELECT count(DISTINCT a.custodial_account_id) AS c FROM public.custodial_feed_current a JOIN public.custodial_feed_current b ON b.entity_id = a.entity_id AND b.custodial_account_id = a.custodial_account_id AND b.id <> a.id WHERE (a.ends_on IS NULL AND b.ends_on IS NULL) OR (a.ends_on IS DISTINCT FROM a.starts_on AND b.ends_on IS DISTINCT FROM b.starts_on AND a.starts_on < coalesce(b.ends_on, ''infinity''::date) AND b.starts_on < coalesce(a.ends_on, ''infinity''::date))', false, true, '')))[1]::text::bigint END
 ), sync_trig(tbl, name) AS (
   -- the two method-change triggers must run app.sync_second_step(), the function that writes the audit event
   VALUES ('public.two_factor', 'two_factor_80_sync'), ('public.passkey', 'passkey_80_sync')
@@ -122,7 +132,9 @@ WITH logins AS (
          -- POLY-211: the hand-entry line guard and the entry check
          ('app.check_manual_line()', 'poly_journal'), ('app.check_manual_entry()', 'poly_journal'),
          -- POLY-216: no import on or before a live opening balance
-         ('app.check_import_opening()', 'poly_journal')
+         ('app.check_import_opening()', 'poly_journal'),
+         -- POLY-220: the connection's feed end, the import's feed check, the feed range audit
+         ('app.end_connection_feeds()', 'poly_journal'), ('app.check_import_feed()', 'poly_journal'), ('app.audit_feed_range()', 'poly_govern')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'), ('app.remove_ledger_account(uuid,uuid)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),
@@ -139,7 +151,9 @@ WITH logins AS (
          -- POLY-166: the lock's four caller-bound definers
          ('app.my_locked_count()'), ('app.own_person_present()'), ('app.seat_locked_self(uuid)'), ('app.role_entities(text)'),
          -- POLY-110: the export's begin and complete, and the re-check
-         ('app.begin_export(uuid)'), ('app.complete_export(uuid,text,bigint)'), ('app.recheck_export(uuid,bigint,text)')
+         ('app.begin_export(uuid)'), ('app.complete_export(uuid,text,bigint)'), ('app.recheck_export(uuid,bigint,text)'),
+         -- POLY-220: the feed map and move, and the one reader of coverage (an invoker function: poly_app reads under row-level security)
+         ('app.map_provider_account(uuid,uuid,uuid,date)'), ('app.move_feed_start(uuid,uuid,date,text)'), ('app.feed_start_at(uuid,uuid,date)')
 ), member_want(m, r, inh, st, adm) AS (
   -- pg_auth_members, both ways (roles.sql is the source): poly_migrator holds the owner and the eight definer-owner roles
   -- (inherit false, set true, admin false); poly_backup holds pg_read_all_data (its inherit and set are not compared).
@@ -336,6 +350,9 @@ WITH logins AS (
   SELECT 'FAIL purge: app.sign_in_record holds ' || 'rows older than 401 days' FROM cnt WHERE k = 'sign_in_record' AND n > 0
   UNION ALL
   SELECT 'FAIL purge: app.mail_outbox holds ' || 'sent rows older than 31 days' FROM cnt WHERE k = 'mail_sent_old' AND n > 0
+  -- 26. (POLY-220 seceng 7.3) no custodial account has two open feed ranges or two that overlap
+  UNION ALL
+  SELECT 'FAIL feeds: ' || n || ' custodial accounts have overlapping or two open feed ranges' FROM cnt WHERE k = 'feed_overlap' AND n > 0
   -- 25. (POLY-169 seceng A1.1) app.reset_pending(): EXECUTE belongs to its owner and poly_authz, which calls it, and to nothing else
   UNION ALL
   SELECT 'FAIL function app.reset_pending(): poly_authz cannot execute it'

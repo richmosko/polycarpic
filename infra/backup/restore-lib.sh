@@ -318,6 +318,9 @@ public.import_batch:import_batch_95_write_seq_ins public.import_batch:import_bat
 public.provider_account:provider_account_95_write_seq_ins public.provider_account:provider_account_95_write_seq_upd public.provider_account:provider_account_95_write_seq_del
 public.provider_connection:provider_connection_95_write_seq_ins public.provider_connection:provider_connection_95_write_seq_upd public.provider_connection:provider_connection_95_write_seq_del
 public.draft:draft_95_write_seq_ins public.draft:draft_95_write_seq_upd public.draft:draft_95_write_seq_del
+public.custodial_feed_range:custodial_feed_range_10_guard public.custodial_feed_range:custodial_feed_range_50_audit public.custodial_feed_range:custodial_feed_range_91_no_truncate
+public.custodial_feed_range:custodial_feed_range_95_write_seq_ins public.custodial_feed_range:custodial_feed_range_95_write_seq_upd public.custodial_feed_range:custodial_feed_range_95_write_seq_del
+public.provider_connection:provider_connection_46_feed_end public.journal_entry:journal_entry_48_import_feed public.draft:draft_48_import_feed
 public.draft_line:draft_line_95_write_seq_ins public.draft_line:draft_line_95_write_seq_upd public.draft_line:draft_line_95_write_seq_del
 public.rule:rule_95_write_seq_ins public.rule:rule_95_write_seq_upd public.rule:rule_95_write_seq_del'
 # ledger_exists <container>: 1 when any ledger table is in the catalog
@@ -369,6 +372,15 @@ ledger_check() {
     if IFS= read -r row; then unread 4; fi
   } <<< "$rows"
   if [ -n "$missing" ]; then part 4 "L4 a ledger trigger is missing or not ENABLE ALWAYS: $missing"; fi
+  # POLY-220 (seceng 7.3): no custodial account holds two current open feed ranges or two that overlap (a restore of a dump older than 0055 has none to read).
+  local feeds ov
+  feeds=$(q "select to_regclass('public.custodial_feed_current') is not null")
+  case "$feeds" in
+    t) ov=$(q "select count(distinct a.custodial_account_id) from public.custodial_feed_current a join public.custodial_feed_current b on b.entity_id = a.entity_id and b.custodial_account_id = a.custodial_account_id and b.id <> a.id where (a.ends_on is null and b.ends_on is null) or (a.ends_on is distinct from a.starts_on and b.ends_on is distinct from b.starts_on and a.starts_on < coalesce(b.ends_on, 'infinity'::date) and b.starts_on < coalesce(a.ends_on, 'infinity'::date))")
+       case "$ov" in 0) ;; '' | *[!0-9]*) unread 4 ;; *) part 4 "L4 $ov custodial accounts hold overlapping or two open feed ranges" ;; esac ;;
+    f) ;;
+    *) unread 4 ;;
+  esac
   e=$(q "select count(*) from public.entity where purged_at is null"); entries=$(q "select count(*) from public.journal_entry"); lines=$(q "select count(*) from public.journal_line")
   case "$e/$entries/$lines" in *[!0-9/]* | */ | *//* | /*) part 0 "L0 could not be read" ;; esac
   # L5 (R15a): the newest entry within [T - 20 min, T + 5 min]; the base only. min is minutes before T (negative: after).

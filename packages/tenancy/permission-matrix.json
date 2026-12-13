@@ -407,7 +407,53 @@
           "sql": "update public.provider_account set tracked = tracked where entity_id = :entity"
         }
       ],
-      "note": "enforced by: UPDATE policy on provider_account (custodial_account_id, tracked): manager+. The target must belong to the same entity (composite FK provider_account_custodial_fk). A mapping change writes an audit_event (provider_account.mapped)."
+      "note": "manager: ✓ step-up when the call opens or ends a feed range; owner: same; enforced by: app.map_provider_account (poly_journal): role and unlocked seat on the entity, then the entity lock, then app.step_up_fresh() when the call opens or ends a range (POLY-220 P2), then the dates. poly_app holds UPDATE (tracked) on provider_account and no longer custodial_account_id. The target must belong to the same entity (composite FK provider_account_custodial_fk). A mapping change writes an audit_event (provider_account.mapped); a range write writes custodial_feed.started, .moved or .ended."
+    },
+    {
+      "id": "move-feed-start",
+      "action": "Move a custodial account's feed start",
+      "tables": [
+        "public.custodial_feed_range"
+      ],
+      "cells": {
+        "viewer": "deny",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": null,
+      "db": false,
+      "note": "manager: ✓ step-up; owner: ✓ step-up; enforced by: app.move_feed_start (poly_journal): app.step_up_fresh() first, then role and unlocked seat, the entity lock, the reason (NFC, 1 to 500 code points, no control or bidirectional character) and the dates. The route answers a viewer 403 and a non-member, unknown or foreign id the one 404. Versions are insert-only (app.guard_feed_range); poly_app can only read them (POLY-220)."
+    },
+    {
+      "id": "preview-feed-move",
+      "action": "Preview a feed-start move",
+      "tables": [
+        "public.custodial_feed_range"
+      ],
+      "cells": {
+        "viewer": "deny",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": null,
+      "db": false,
+      "note": "enforced by: the ledger package refuses a member below manager (403) and counts as the caller under the raw_transaction and custodial_feed_range select policies. A read: no step-up, no write, and the date appears in no log line (POLY-220 SC10)."
+    },
+    {
+      "id": "read-held-rows",
+      "action": "Read the bank rows no feed covers",
+      "tables": [
+        "public.custodial_feed_range",
+        "public.raw_transaction"
+      ],
+      "cells": {
+        "viewer": "allow",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": null,
+      "db": false,
+      "note": "enforced by: SELECT policies on raw_transaction and custodial_feed_range: entity_id = any ((select app.visible_entities())). Every member reads the held rows (POLY-220 V1); a non-member, unknown or foreign id is the one 404."
     },
     {
       "id": "sync-now",

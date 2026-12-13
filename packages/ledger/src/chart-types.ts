@@ -44,12 +44,12 @@ export interface ChartRow {
   canEnter: boolean;
   /** POLY-211: the live opening entry with a line on this account, or null. */
   opening: { entryId: string; journalNumber: string } | null;
-  /** POLY-211: `canEnter`, an asset or liability account, and no live opening balance yet. POLY-216: also a locked account with a feed start and no opening. */
+  /** POLY-211: `canEnter`, an asset or liability account, and no live opening balance yet. POLY-216: also a locked account with a feed start and no opening. POLY-220: with no feed an opening is a hand-kept account's. */
   canOpen: boolean;
-  /** POLY-216: a manager, and this is the active locked account of a custodial account (Adjust balance may name it). */
+  /** POLY-216: a manager, and this is the active locked account of a custodial account (Adjust balance may name it). POLY-220: and it has a current feed range. */
   canAdjust: boolean;
-  /** POLY-216: the first day of the feed of this locked account's custodial account (the earliest raw row, any status), or null. */
-  feedStart: string | null;
+  /** POLY-220: the current feed ranges of this locked account's custodial account, earliest first (a manager's screen); `end` null is the open range. Empty when none. */
+  feedRanges: { start: string; end: string | null }[];
 }
 
 // ---- hand entries (POLY-211 ruling §2, §4): the shapes the entry dialogs and the two routes share --------------------------------------------
@@ -78,6 +78,8 @@ export interface EntryAccount {
   class: AccountClass;
   normalSide: EntrySide;
   takes: EntryTakes;
+  /** POLY-220: the current feed ranges of a locked, active account (`takes` is `yes`); the dialog marks the days they cover. Empty otherwise. */
+  feedRanges: { start: string; end: string | null }[];
   /** The system key the picker words its texts by (`#picker-*`), or null. */
   systemKey: string | null;
 }

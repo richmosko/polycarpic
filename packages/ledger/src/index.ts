@@ -12,7 +12,8 @@ export { head, type ChainHead } from './chain.ts';
 export type { ExportHeader, RecheckBody, RecheckCode, RecheckResult, LastExport, ExportCard, ExportCounts, ExportPageData } from './export-types.ts';
 export { EXPORT_CONTENT_TYPE } from './export-types.ts';
 export * from './custodial.ts';
-export { adjustmentMatches, openingsBefore, type AdjustmentMatch, type OpeningBefore } from './review-reads.ts';
+export { adjustmentMatches, openingsBefore, heldInfo, type AdjustmentMatch, type OpeningBefore, type HeldInfo } from './review-reads.ts';
+export { mapProviderAccount, moveFeedStart, feedPreview, heldRows, type HeldRow } from './feeds.ts';
 export * from './chart.ts';
 export * from './reads.ts';
 

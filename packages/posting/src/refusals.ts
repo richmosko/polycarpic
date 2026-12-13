@@ -2,6 +2,7 @@
 // Database refusals map by SQLSTATE and exact message, or by constraint name (RR5): anything not listed is not a refusal, and the caller
 // answers 500. The journal's own rows are @poly/ledger's. No database text ever leaves this module.
 import { journalRefusalGate } from '@poly/ledger';
+import type { HeldInfo } from '@poly/ledger';
 import type { CheckCode, Gate } from './checks.ts';
 
 export type RefusalCode =
@@ -15,6 +16,7 @@ export type RefusalCode =
   | 'gate_failed'
   | 'invalid_account'
   | 'before_opening'
+  | 'in_hand_range'
   | 'rule_not_possible'
   | 'rule_exists'
   | 'rule_limit_reached';
@@ -23,12 +25,15 @@ export class PostingRefused extends Error {
   readonly code: RefusalCode;
   readonly gate: Gate | undefined;
   readonly check: CheckCode | undefined;
-  constructor(code: RefusalCode, gate?: Gate, check?: CheckCode) {
+  /** POLY-220: why a row is held (`in_hand_range`): the next feed's start, or the end of the one before. */
+  readonly held: HeldInfo | undefined;
+  constructor(code: RefusalCode, gate?: Gate, check?: CheckCode, held?: HeldInfo) {
     super(code);
     this.name = 'PostingRefused';
     this.code = code;
     this.gate = gate;
     this.check = check;
+    this.held = held;
   }
 }
 
@@ -64,7 +69,7 @@ export function refusalOf(error: unknown): PostingRefused | null {
   if (error instanceof PostingRefused) return error;
   const journal = journalRefusalGate(error);
   if (journal) {
-    const code: RefusalCode = journal.code === 'already_posted' ? 'already_posted' : journal.code === 'invalid_account' ? 'invalid_account' : journal.code === 'before_opening' ? 'before_opening' : 'gate_failed';
+    const code: RefusalCode = journal.code === 'already_posted' ? 'already_posted' : journal.code === 'invalid_account' ? 'invalid_account' : journal.code === 'before_opening' ? 'before_opening' : journal.code === 'in_hand_range' ? 'in_hand_range' : 'gate_failed';
     return new PostingRefused(code, journal.gate, journal.code);
   }
   for (let e = error as PgError | undefined, i = 0; e && typeof e === 'object' && i < 5; e = e.cause as PgError | undefined, i++) {

@@ -62,7 +62,7 @@ export async function duplicateCandidates(
  * of the answer: custodial, then inactive, then securities, then `yes` on the postable predicate, else `kept`.
  */
 export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAccount[]> {
-  const res = await tx.execute<{ id: string; number: string; name: string; path: string; class: AccountClass; normalSide: EntrySide; takes: EntryTakes; systemKey: string | null }>(sql`
+  const res = await tx.execute<{ id: string; number: string; name: string; path: string; class: AccountClass; normalSide: EntrySide; takes: EntryTakes; systemKey: string | null; feedRanges: { start: string; end: string | null }[] }>(sql`
     WITH RECURSIVE tree AS (
       SELECT a.id, a.number, a.name, a.name::text AS path, a.class, a.normal_side, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
@@ -71,16 +71,26 @@ export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAcco
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id
        WHERE c.entity_id = ${entityId}::uuid
     )
-    SELECT id, number, name, path, class, normal_side AS "normalSide", system_key AS "systemKey",
-           CASE WHEN custodial_account_id IS NOT NULL THEN 'custodial'
+    SELECT tree.id, tree.number, tree.name, tree.path, tree.class, tree.normal_side AS "normalSide", tree.system_key AS "systemKey",
+           -- POLY-220 H1: an active locked account takes a hand entry on a day no feed covers; the dialog reads its ranges to mark the days.
+           CASE WHEN locked.is_locked AND tree.inactive_at IS NULL THEN 'yes'
+                WHEN custodial_account_id IS NOT NULL THEN 'custodial'
                 WHEN inactive_at IS NOT NULL THEN 'inactive'
                 WHEN nature_class IN ('fixed_income', 'marketable') THEN 'securities'
                 WHEN parent_id IS NOT NULL
                  AND ((class IN ('income', 'expense') AND system_key IS NULL AND tax_tag IS NOT NULL)
                    OR (class IN ('asset', 'liability', 'equity') AND (system_key IS NULL OR system_key = 'suspense'))) THEN 'yes'
-                ELSE 'kept' END AS takes
-      FROM tree WHERE parent_id IS NOT NULL
-     ORDER BY number COLLATE "C"`);
+                ELSE 'kept' END AS takes,
+           CASE WHEN locked.is_locked AND tree.inactive_at IS NULL
+                THEN coalesce((SELECT jsonb_agg(jsonb_build_object('start', f.starts_on::text, 'end', f.ends_on::text) ORDER BY f.starts_on)
+                                 FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid AND f.custodial_account_id = tree.custodial_account_id), '[]'::jsonb)
+                ELSE '[]'::jsonb END AS "feedRanges"
+      FROM tree
+      LEFT JOIN public.custodial_account kc ON kc.entity_id = ${entityId}::uuid AND kc.id = tree.custodial_account_id
+      CROSS JOIN LATERAL (SELECT coalesce((kc.account_type = 'credit_card' AND tree.class = 'liability')
+                                        OR (kc.account_type IN ('checking', 'savings', 'brokerage') AND tree.nature_class = 'cash'), false) AS is_locked) locked
+     WHERE tree.parent_id IS NOT NULL
+     ORDER BY tree.number COLLATE "C"`);
   return res.rows;
 }
 
@@ -111,7 +121,6 @@ export interface LinkedCustodial {
   institution: string;
   last4: string | null;
   accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card';
-  feedStart: string | null;
 }
 export interface ManualEntry {
   entryId: string;
@@ -199,16 +208,14 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
   const adj = main.rows.filter((m) => m.source_ref === 'adjustment' || m.source_ref === 'opening').map((m) => m.id);
   const custodial = new Map<string, { custodial: LinkedCustodial; signed: string }>();
   if (adj.length > 0) {
-    const cr = await tx.execute<{ entry_id: string; id: string; name: string; institution: string; last4: string | null; account_type: LinkedCustodial['accountType']; feed: string | null; signed: string }>(sql`
-      SELECT l.entry_id, c.id, c.name, c.institution, c.number_mask AS last4, c.account_type, l.native_amount::text AS signed,
-             (SELECT min(r.posted_date)::text FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-               WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.id) AS feed
+    const cr = await tx.execute<{ entry_id: string; id: string; name: string; institution: string; last4: string | null; account_type: LinkedCustodial['accountType']; signed: string }>(sql`
+      SELECT l.entry_id, c.id, c.name, c.institution, c.number_mask AS last4, c.account_type, l.native_amount::text AS signed
         FROM public.journal_line l
         JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
         JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
        WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(adj)})
          AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
-    for (const r of cr.rows) custodial.set(r.entry_id, { custodial: { id: r.id, name: r.name, institution: r.institution, last4: r.last4, accountType: r.account_type, feedStart: r.feed }, signed: r.signed });
+    for (const r of cr.rows) custodial.set(r.entry_id, { custodial: { id: r.id, name: r.name, institution: r.institution, last4: r.last4, accountType: r.account_type }, signed: r.signed });
   }
   const linesOf = (id: string): ManualEntryLine[] => byEntry.get(id)?.lines ?? [];
 

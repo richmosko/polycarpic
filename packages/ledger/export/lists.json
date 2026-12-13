@@ -41,6 +41,21 @@
       "number_mask",
       "currency"
     ],
+    "public.custodial_feed_range": [
+      "id",
+      "entity_id",
+      "custodial_account_id",
+      "feed_id",
+      "supersedes_id",
+      "kind",
+      "starts_on",
+      "ends_on",
+      "connection_id",
+      "provider_account_id",
+      "reason",
+      "actor_user_id",
+      "created_at"
+    ],
     "public.draft": [
       "id",
       "entity_id",

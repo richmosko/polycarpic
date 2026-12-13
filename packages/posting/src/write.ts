@@ -2,7 +2,7 @@
 // there: a refusal is thrown, so nothing of the action commits (D34, D37, D50). The entry goes through @poly/ledger; the raw row flips and
 // the draft's lines go by the database's triggers, never by a statement here (D4, D60).
 import { sql, type Tx } from '@poly/db';
-import { lockedLegAccounts, postableAccounts, postEntry, type LineInput } from '@poly/ledger';
+import { heldInfo, lockedLegAccounts, postableAccounts, postEntry, type LineInput } from '@poly/ledger';
 import {
   decimalOf,
   evaluate,
@@ -137,6 +137,10 @@ const badMemo = (memo: string | null | undefined): boolean => typeof memo === 's
 
 /** Run the gates over what is about to post, then post it and link the drafts. */
 async function post(tx: Tx, entityId: string, raws: Raw[], drafts: Locked[], lines: ManagerLine[], memo: string | null, rule: boolean): Promise<Posted> {
+  // POLY-220 G3: a row held on a day its account is kept by hand is refused before anything is written (the database's H4 says the same at commit).
+  const held = await heldInfo(tx, entityId, raws.map((r) => r.id));
+  const first = raws.find((r) => held.has(r.id));
+  if (first) throw new PostingRefused('in_hand_range', 'G3', 'in_hand_range', held.get(first.id));
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const bank = raws.map((r) => (r.custodial_account_id === null ? null : (legs.get(r.custodial_account_id) ?? null)));
   const result = evaluate({
