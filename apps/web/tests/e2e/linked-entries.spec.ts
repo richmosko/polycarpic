@@ -226,6 +226,20 @@ test.describe('Set opening balance on a linked account (#opening)', () => {
       WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'opening' ORDER BY acct`);
     expect(lines).toEqual([['3100', '-12480.0000'], ['locked', '12480.0000']]);
   });
+  // A2 (R8, decided: refuse at posting): a bank row dated on or before the opening is held in For review with the drawn sentence, and cannot post. The row is
+  // added after the opening, as a late backfill (F1 keeps one from existing before it).
+  test('a backfilled row dated before the opening reads "Dated before this account’s opening balance, JE-… (Feb 19, 2026), which already counts it, so it can’t post." and has no Post [red if: it posts, or the sentence differs]', async ({ page }) => {
+    await rows(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
+      SELECT r.entity_id, r.connection_id, r.batch_id, r.provider_account_id, '2026-02-10', -2100.00, 'USD', 'Rent Backfill', sha256(convert_to('rent-backfill-e2e', 'UTF8'))
+        FROM public.raw_transaction r WHERE r.entity_id = '$ENTITY' AND r.payee = 'Comcast' RETURNING id`);
+    await page.goto(`${base}/transactions?entity=${ids().entity}`);
+    await page.waitForLoadState('networkidle');
+    const row = page.getByRole('row').filter({ hasText: 'Rent Backfill' }).first();
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(/Dated before this account.s opening balance, JE-\d{6} \(Feb 19, 2026\), which already counts it, so it can.t post\./);
+    await expect(row).toContainText('To post it, use Correct entry on the opening balance with an earlier date.');
+    await expect(row.getByRole('button', { name: /^Post/ })).toHaveCount(0);
+  });
   test('afterwards the menu says "It has an opening balance, JE-… . To change it, use Correct entry on that entry." and offers no second opening [red if: a second opening can be started]', async ({ page }) => {
     await openCards(page);
     await openMenu(page);
