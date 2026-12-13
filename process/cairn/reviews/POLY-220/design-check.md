@@ -1,93 +1,79 @@
 # POLY-220e design check (ux-designer)
 
-This check compares the shots of the build at 129c18ad against `docs/DESIGN/styled-screens/custodial-feeds.html`, `linked-entries.html` and the spec § Custodial accounts and their feeds. All 54 states were read at 1280 and at 390. Page shots were read in full; shots longer than 2600px were read to their end.
+This check compares the shots of the build at 5692a730 against `docs/DESIGN/styled-screens/custodial-feeds.html`, `linked-entries.html` and the spec § Custodial accounts and their feeds. All 54 states were read at 1280 and at 390. Page shots were read in full; shots longer than 2600px were read to their end.
 
 A finding number below points to the list after the table. ✓ means the state matches.
 
 | State | 1280 | 390 |
 |---|---|---|
-| cards | ✓ | R1 |
-| card-held | ✓ | R1 |
-| card-moved | ✓ | R1 |
-| card-spans-gap (empty By hand span, opening apart) | ✓ | R1 |
-| card-after-unlink | ✓ | R1 |
-| card-after-unlink-brokerage | ✓ | R1 |
-| menu-fed | ✓ | R1 |
-| menu-unfed | ✓ | R1 |
-| menu-new | ✓ | R1 |
-| menu-ended | ✓ | R1, M3 |
-| viewer | F10 | F10 |
+| cards | ✓ | ✓ |
+| card-held | ✓ | ✓ |
+| card-moved | ✓ | ✓ |
+| card-spans-gap (empty By hand span, opening apart) | ✓ | ✓ |
+| card-after-unlink | ✓ | ✓ |
+| card-after-unlink-brokerage | ✓ | ✓ |
+| menu-fed | ✓ | ✓ |
+| menu-unfed | ✓ | ✓ |
+| menu-new | ✓ | ✓ |
+| menu-ended | ✓ | ✓ |
+| viewer | ✓ | ✓ |
 | ca-empty (Seedless Co) | ✓ | ✓ |
 | add-held-yes | ✓ | ✓ |
-| added-custodial | F8 | F8 |
-| link-map | ✓ | M1 |
-| link-map-empty | ✓ | M1 |
-| link-map-error | ✓ | M1 |
-| link-map-future | ✓ | M1 |
-| link-map-none | ✓ | M1 |
+| added-custodial | ✓ | ✓ |
+| link-map | ✓ | ✓ |
+| link-map-empty | N2 | N2 |
+| link-map-error | N2 | N2 |
+| link-map-future | N2 | N2 |
+| link-map-none | ✓ | ✓ |
 | FORCED link-map-refused | ✓ | ✓ |
-| change-ended | ✓ | M1 |
+| change-ended | ✓ | ✓ |
 | change-mfa | ✓ | ✓ |
 | change-untrack | ✓ | ✓ |
 | change-untrack-mfa | ✓ | ✓ |
 | unlink-confirm | ✓ | ✓ |
 | unlink-confirm-brokerage | ✓ | ✓ |
 | unlinking | ✓ | ✓ |
-| unlinked | F9 | F9 |
+| unlinked | ✓ | ✓ |
 | fr-held | ✓ | ✓ |
-| fr-post-selected | M4 | M4 |
-| fr-refused-review | ✓ | ✓ |
+| fr-post-selected | N3 | N3 |
+| fr-refused-review | ✓ | N1 |
 | fr-refused-row | ✓ | ✓ |
-| je-fed | F2 | F2 |
-| je-fed-date-error | F3 | F3 |
-| je-line-in-feed | F4 | F4 |
+| je-fed | ✓ | ✓ |
+| je-fed-date-error | ✓ | ✓ |
+| je-line-in-feed | ✓ | ✓ |
 | je-picker | ✓ | ✓ |
 | je-unfed | ✓ | ✓ |
 | opening-unfed | ✓ | ✓ |
-| FORCED je-fed-refused | F5 | F5 |
-| FORCED je-linked-meanwhile | F5 | F5 |
-| move | ✓ | M1 |
+| FORCED je-fed-refused | W, N2 | W, N2 |
+| FORCED je-linked-meanwhile | W, N2 | W, N2 |
+| move | ✓ | ✓ |
 | move-earlier | ✓ | ✓ |
-| move-earlier-blocked | F1 | F1, M1 |
+| move-earlier-blocked | ✓ | ✓ |
 | move-later | ✓ | ✓ |
-| move-later-blocked | ✓ | M1 |
-| move-no-reason | M2 | M1, M2 |
+| move-later-blocked | ✓ | ✓ |
+| move-no-reason | ✓ | ✓ |
 | move-nothing-held | ✓ | ✓ |
 | move-mfa | ✓ | ✓ |
 | FORCED move-moving | ✓ | ✓ |
 | FORCED move-refused-hand | ✓ | ✓ |
 | FORCED move-refused-posted | ✓ | ✓ |
 | FORCED move-refused-role | ✓ | ✓ |
-| FORCED move-refused-network | F6 | F6 |
-| FORCED moved | F7 | R1 |
+| FORCED move-refused-network | ✓ | ✓ |
+| FORCED moved | ✓ | ✓ |
 
-The seven findings of the first check are fixed in this build: Journal IDs on the card, the opening balance in the By hand span, counts per span, the help sentence said once, the caution border on change-untrack, no Review button on held rows, and the link style.
+Every finding of the check at 129c18ad is fixed in this build: F1 to F10, M1 to M4 and the phone card row (R1). The viewer's card reads "a manager". The unlink toast shows when the job starts (unlinking), with **See its card**; unlinked shows the page after it, with the toast gone. That is accepted.
 
-## To fix before the verdict
+## Verdict
 
-1. **The move-earlier-blocked error prints a bare number.** It reads "the latest 4"; it should read "the latest JE-000004" (spec § Move feed start, "Too early").
-2. **je-fed opens already wrong.** Opened from a fed card, Date starts on today, which is past the cap, so the date error shows before anyone types. It should start on the day before the feed start, the last day the account takes (Mar 2, 2025), with the help line and no error.
-3. **je-fed-date-error shows the wrong footer hint.** It reads "Enter a description to post."; it should read "Choose a date before Mar 3, 2025 to post." A date that blocks posting outranks an empty description in the hint.
-4. **je-line-in-feed shows the date error, not the line error.** The state opens New journal entry from Transactions or the General Ledger (not from the card), dated in the covered range, with Bank Y checking chosen in the picker. The mark sits under line 1's account: "Bank Y checking takes entries by hand dated before Mar 3, 2025, its feed start. Choose an earlier date, or another account." The footer hint reads "Choose a date before Mar 3, 2025, or another account for line 1, to post."
-5. **FORCED je-fed-refused and je-linked-meanwhile show no refusal.** The note at the top ("**Not posted.** …", spec § Entries by hand, `in_feed_range`) and the date marked invalid are missing; both shots show the form as opened.
-6. **FORCED move-refused-network shows no dialog.** Both shots show the page alone. The dialog stays open with its network note at the top.
-7. **The FORCED moved toast differs by width.** At 1280 it reads only "Primary Checking's feed start is now Feb 27, 2025." At 390 it has the full text: "… 4 transactions are waiting in For review." with **Open For review**. Both widths need the full toast.
-8. **added-custodial shows the form with a validation error** ("Choose the account type."), not the result. The state is after Add account succeeds: the dialog closed, with the new card or its toast.
-9. **unlinked shows no toast.** After the unlink job, the toast reads "Unlinking Bank Y via Plaid. Primary Checking takes entries by hand from Sep 14, 2026." with **See its card**, worded with the seed's names.
-10. **The viewer sees "a former member" as the mover.** On a viewer's card every mover reads "a manager", never the name (architect, Addendum 6 @ 24dc9e84; spec § Feed start moves). "a former member" appears only on a manager's or owner's card, for a mover who has left.
+**Passes**, with N1 to fix and W to take in. N2 and N3 may follow.
+
+- **N1. fr-refused-review at 390 shows no dialog.** The shot shows the list with a "Posted as JE-000018" toast. At 1280 the Review and post dialog shows its refusal note and Close. Re-shoot at 390, or fix it if the page does this.
+- **W. The in_feed_range refusals name the ledger account once.** They use number and name, as the picker shows it, then "it". The custodial name is not needed. "**Not posted.** 1100-001 Bank Y checking's feed start moved to Feb 27, 2025 after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date." The linked-meanwhile refusal reads the same way, ending "Choose an earlier date, or another account." (spec § Custodial feeds, entries by hand, @ this commit).
 
 ## Minor
 
-- **M1. On a phone, the dialog footer wraps badly.** The hint and Cancel share one row and the primary button drops to a row of its own. On a phone the hint takes its own row above Cancel and the primary button (spec § Phone).
-- **M2. move-no-reason shows "Enter a reason." but leaves the Reason box border neutral.** Mark the box invalid, as the date field is.
-- **M3. menu-ended on a phone opens the menu detached from its trigger,** over the totals card. It should anchor to the ⋯ it came from.
-- **M4. fr-post-selected lists two identical bullets** ("Corner Market: dated before …"). Lead each with its date and amount, "Mar 7 · Corner Market · −$27.17:", so the two can be told apart.
-
-## Rulings made in this check (spec @ this commit)
-
-- **R1. Phone card row.** The mask and institution leave the name's row and lead the line under it: "··1234 Bank Y · Feed from Mar 3, 2025 · by hand before it". The name row holds the name, ⋯ and the chevron, and the name truncates only when it alone is too long.
-- The card line "Feed from Mar 15, 2026 · by hand before it and between feeds" (an account with two feeds) is accepted and added to the spec.
-- The Confirm it's you button names the action it confirms (Save, Move feed start), as the step-up component does elsewhere. Accepted.
+- **N2. A date with an error keeps a neutral border** in link-map-empty, link-map-error, link-map-future, je-fed-refused and je-linked-meanwhile. Mark it invalid, as the Move feed start dialog does.
+- **N3. fr-post-selected shows the warning triangle** on "Posted 2 of 2 selected". When every selected row posts, the banner takes the success icon. The triangle is for a run that skipped rows.
 
 ## Not checked
 
