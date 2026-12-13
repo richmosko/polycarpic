@@ -11,7 +11,7 @@ import { acct } from './helpers/chart';
 import { handDraft, providerAccountOf, world, type World } from './helpers/posting';
 import { postEntry as postLedgerEntry } from '../../packages/ledger/src/index.ts';
 import { T, asUser, handAccounts, one, rawEntry, rawLine, refusedAt, rowsOf, type HandAccounts } from './helpers/manual';
-import { feedRowOn, linkProviderAccount, linked } from './helpers/adjust';
+import { feedRowOn, linked } from './helpers/adjust';
 
 let db: string;
 let w: World;
@@ -92,8 +92,8 @@ describe('adjustment (the new marker): a locked account against any of the four 
 });
 
 describe('SC12, reverse order: an import commits first, the opening that was racing it is refused at commit by the line already on the account', () => {
-  // The racing opening starts while the import's transaction holds the entity's counter lock, so it waits; the import commits; the provider account
-  // that fed it is unlinked (so links alone say the feed starts later); the opening then commits and is refused: SC2's clause 2, not clause 1.
+  // The racing opening starts while the import's transaction holds the entity's counter lock, so it waits; the import commits;
+  // the opening then commits and is refused by F1 (the feed starts on the import's date; clause 2 alone is the sequential case in linked-opening.test.ts).
   it('B (import, D) holds the lock; A (opening D+1) waits, then is refused F1 at commit; D-1 would have committed (sequential positive in linked-opening)', async () => {
     const D = '2026-02-10';
     const a = await linked(w, 'race');
@@ -137,7 +137,8 @@ describe('SC12, reverse order: an import commits first, the opening that was rac
     await B;
     // A got the lock after B committed and wrote its lines; if a line was refused at insert, A ends early and the test says so instead of hanging
     await Promise.race([aReady, A.then((x) => { throw new Error(`A was refused before commit: ${JSON.stringify(x)}`); })]);
-    linkProviderAccount(db, a.providerAccount, null); // the import is posted; the links alone now say the feed starts on 2026-03-15
+    // No unlink here: a provider_account UPDATE takes the entity's write-sequence lock, which A holds from its first insert until it ends (POLY-110), and the
+    // synchronous psql would freeze this process, and with it A. Clause 2 in isolation (unlink first) is the sequential case in linked-opening.test.ts.
     expect(one(db, `SELECT count(*) FROM public.journal_line WHERE account_id = '${a.account}'`), 'the import committed').toBe('1');
     aMayCommit();
     const x = await A;

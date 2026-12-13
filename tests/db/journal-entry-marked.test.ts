@@ -50,7 +50,13 @@ async function insertIn(mode: Mode, marker: string | null, reverses: string | nu
   try {
     if (mode === 'replica') await c.q(`SET LOCAL session_replication_role = replica`);
     else await c.q(`ALTER TABLE public.journal_entry DISABLE TRIGGER USER`);
-    return await failOf(c.q(INSERT, [w.e, marker, reverses]));
+    if (mode === 'replica') return await failOf(c.q(INSERT, [w.e, marker, reverses]));
+    // `DISABLE TRIGGER USER` also switches off the stamp trigger (ENABLE ALWAYS is disabled too), which fills the NOT NULL stamp columns; the fixture supplies them,
+    // so the only thing left to refuse the row is the constraint (a missing column would answer 23502 first: a fixture fault, not a build fault).
+    return await failOf(c.q(
+      `INSERT INTO public.journal_entry (entity_id, journal_number, posting_date, description, actor_kind, actor_id, source_ref, reverses_entry_id, created_txid)
+       VALUES ($1, 900000000 + (random() * 1000000)::bigint, DATE '2026-01-15', 'qa', 'user', $4, $2, $3, pg_current_xact_id()) RETURNING id`,
+      [w.e, marker, reverses, w.manager.id]));
   } finally {
     await c.end();
   }
