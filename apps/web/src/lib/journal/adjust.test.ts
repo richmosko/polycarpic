@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { leadFirst } from '../accounts/view';
 import { splitAmount } from './model';
@@ -105,12 +106,14 @@ describe('before_feed (ruling §5)', () => {
     expect(r.feedStart).toBe('2025-02-20');
     expect(r.closeOnly).toBe(false);
   });
-  it('no_imports closes the dialog with the drawn text; not_adjustable keeps the unexpected-error text, and "the adjustment" is named when nothing answers', () => {
-    const none = refusalOf({ status: 422, code: 'no_imports' }, { entity: 'E', mode: 'adjust', account: () => '', custodial: 'Primary Checking' });
-    expect(none.text).toBe('Primary Checking has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.');
-    expect(none.closeOnly).toBe(true);
-    expect(refusalOf({ status: 422, code: 'not_adjustable' }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toMatch(/^Something went wrong on our side/);
+  it('with no answer the adjustment dialog says it cannot tell whether the adjustment was posted', () => {
     expect(refusalOf({ status: 0, code: null }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toContain('whether the adjustment was posted');
+  });
+  it('no_imports is gone (ruling U6): no server sends it, so the page reads it as any unknown answer, and no web source names it  [red while the dead branch stays]', () => {
+    const ctx = { entity: 'E', mode: 'adjust' as const, account: () => '', custodial: 'Primary Checking' };
+    expect(refusalOf({ status: 422, code: 'no_imports' }, ctx).text).toMatch(/^Something went wrong on our side/);
+    expect(refusalOf({ status: 422, code: 'not_adjustable' }, ctx).text).toMatch(/^Something went wrong on our side/);
+    for (const f of ['refusals.ts', 'copy.ts']) expect(readFileSync(new URL(`./${f}`, import.meta.url), 'utf8'), f).not.toContain('no_imports');
   });
   it('an offset the server refuses leaves the dialog open on the other side; the linked account closes it', () => {
     const ctx = { entity: 'E', mode: 'adjust' as const, account: (n: number) => (n === 2 ? '6100 Fees' : '1100-001 Bank Y checking') };
