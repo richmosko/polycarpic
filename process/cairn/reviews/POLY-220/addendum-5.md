@@ -24,3 +24,27 @@ An unmap of a provider account that is unmapped but `tracked = true` therefore w
 `import-persona-link`'s "Skip for now" expectation holds: all four end `tracked = false` and unmapped. Its PATCH body drops `tracked` (`mapBody` is strict; Part B of pins-review), so it is `{custodialAccountId: null}`. The build changes: the definer's no-op test compares both columns.
 
 **qa adds one case:** the first unmap of such an account sets `tracked = false` and writes no audit event. The same unmap sent a second time writes nothing, again with no audit event.
+
+## 7. The picker's "By hand, no feed" mark (`#je-picker`)
+
+`EntryAccount` gains **`lockedAccount: boolean`**. The name keeps the ruling's own term: the **locked account** of a custodial account, defined in ruling §1 as a card's one liability account, or the cash sub-account of a checking, savings or brokerage account. Its definition:
+
+- **true** exactly when the account is the locked account of a custodial account and is active, the accounts §4 gives `takes = 'yes'` and `feedRanges`;
+- **false** on every other account, including an ordinary hand-kept account, an inactive account and every non-locked custodial sub-account.
+
+`entryAccounts` sets it in the same query that computes `takes`.
+
+**The picker text it feeds:**
+- `lockedAccount` true and `feedRanges` empty: the row's note is "By hand, no feed".
+- `lockedAccount` true with ranges: the row shows the days its feed covers, as drawn.
+- `lockedAccount` false: no note.
+
+The help line under the picker ("A bank, brokerage or card account is listed for the days its feed doesn't cover…") is unchanged.
+
+**qa:**
+- An unfed locked account → `{lockedAccount: true, feedRanges: []}`.
+- A fed one → `true` with its ranges.
+- A plain hand account and a non-locked custodial sub-account → `false`.
+- `entryAccounts`' answer schema and the web contract test name the key.
+
+This is a read only; no security condition changes.
