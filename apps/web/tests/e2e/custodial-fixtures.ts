@@ -2,7 +2,7 @@
 // the identity marker; the custodial accounts, their ledger sub-accounts and the opening entries go through @poly/ledger as the owner's
 // session, as the app writes them (createCustodialAccount, subAccountFor, postEntry), so the chart (the entity trigger's seed), the RLS and
 // the balance rule are all exercised and no journal SQL is written here (the U5 lint rule). The viewer's seat is a superuser statement.
-import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from '../../../../tests/db/helpers/hand-guards';
+import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from '../../../../tests/db/helpers/hand-guards.ts';
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 export type CustodialUsers = Record<'owner' | 'viewer', string>;
 const PEOPLE: [key: keyof CustodialUsers, name: string][] = [['owner', 'Cora Owner'], ['viewer', 'Vic Viewer']];

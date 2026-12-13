@@ -1,7 +1,7 @@
 // POLY-110 (export.spec.ts and the screenshot walk): its own owner, manager and viewer, enrolled and signed in by serve.ts, and two entities nobody else lists:
 // Harbor Co (Business, shared with a second owner, a manager and a viewer, with three posted entries so the ledger fingerprint exists) and Harbor Empty (Trust,
 // nothing posted or imported). Entries go through @poly/ledger in the owner's session, as the app writes them; no journal SQL is written here (the U5 lint rule).
-import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from '../../../../tests/db/helpers/hand-guards';
+import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from '../../../../tests/db/helpers/hand-guards.ts';
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 export type ExportUsers = Record<'owner' | 'coowner' | 'manager' | 'viewer', string>;
 const PEOPLE: [key: keyof ExportUsers, name: string][] = [['owner', 'Xena Owner'], ['coowner', 'Xan Coowner'], ['manager', 'Xavi Manager'], ['viewer', 'Xia Viewer']];
