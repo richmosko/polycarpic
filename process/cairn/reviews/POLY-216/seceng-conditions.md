@@ -106,3 +106,9 @@ Conditions (the build review checks each):
 3. The re-enable is in `finally` and uses `ENABLE ALWAYS` (not `ENABLE`), and a failed re-enable throws (`must`). Every calling file's `afterAll` runs `expectGuardsArmed` before `close` (present at `ledger-tables.test.ts:22`).
 4. No later test in the same file asserts a count, sum, opening or number that the rows committed under the bracket would change, unless it accounts for them. A later test in that file that needs the guards' refusals passes only with the guards re-armed (the bracket's `finally` provides that).
 5. No test in the file uses `.concurrent`, and the file does not share its database with another file.
+
+## 8. SC12's reverse-order race without the unlink (`closed-accounts-markers.test.ts` @ `aa26f971`)
+
+**SC12 is met as the test stands.** SC12 asked that the import committing first leave the racing opening refused "by F1 or SC2's rule". The race shows that through clause 1 (the import's raw row sets feed start). Clause 2 is isolated in the sequential cases in `linked-opening.test.ts:105–`, which keep a second provider account linked with a later row, so only clause 2 can refuse: D at the database with the F1 text at commit, and D+1 at the route with 409 `before_feed`.
+
+**No concurrent clause-2 case is needed.** The hang is the reason. A `provider_account` UPDATE takes the entity's write-sequence lock, which the opening's transaction holds from its first insert until it ends (POLY-110). An unlink therefore cannot land inside a running opening; it lands before the opening's first insert or after it ends. Before is the sequential case. After it, the opening has already been checked. An unlink committed before the race starts is the sequential case again, so it adds nothing.
