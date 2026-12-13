@@ -2,7 +2,7 @@
 
 Reviewed at exactly `bfc72734`, against `ruling.md` @ `e435c9c9` and `seceng-conditions.md` (SC1–SC13, §4, §7–§16). This is a reading: the functions were diffed mechanically against their latest prior bodies, and the tests are judged from their code. The gate results are qa's (`gate-run.md` @ `b3987baa`, rerun at `bfc72734`) and were not re-run here.
 
-**Verdict: pass, with two test additions due before merge (§4.1, §4.2) and one open item (§4.3). No blocker in the product code.**
+**Verdict: pass, with two test additions due before merge (§4.1, §4.2). No blocker in the product code. The backup drill seed at `50d81d94` is reviewed on top of this sha (§4.3).**
 
 ## 1. Migration 0054 (`packages/db/migrations/0054_linked_hand_entries.sql`)
 
@@ -82,7 +82,14 @@ No other line changed in any of the five. The locked-account definition is the s
    - a 42501 raised inside `postAdjustment` gets the one 404 or 403 after the re-read.
 
    Three cases in `adjustment-routes.test.ts`.
-3. **Open: the backup drill seed** (`tests/infra/backup/ledger-seed.ts`) writes unmarked entries. The architect is ruling its markers. I review that diff when the lead sends it. It is test-only, but the drill is DR12's proof, so the seed must stay a ledger the guards admit, or use a ruled exemption.
+3. **The backup drill seed: met at `50d81d94`, and no exemption is involved. I agree.** `tests/infra/backup/ledger-seed.ts` now marks every non-reversal entry `'manual'` and leaves the reversal unmarked. Each of its entries passes every guard, armed:
+   - L3/M1: the lines are on Suspense, a tagged income category and a tagged investment-expense category, all three on the hand predicate.
+   - L2/C1: USD, with base equal to native.
+   - D1: dated 2026-03-02.
+   - S1/R1: the replacement is `manual` of a `manual` original, reversed in the same transaction.
+   - L0/L1 and the CHECK's reversal branch: the reversal carries no marker and mirrors its original.
+
+   The drill's fault plants (`chainFault`, `ledger-check.test.ts`, `global-setup.ts`) only UPDATE or DELETE seeded rows, and never `source_ref`. A NOT VALID CHECK still binds an UPDATE, so those updates pass because the seeded rows are marked. `chainFault` disables triggers only, never the CHECK. An older unmarked row in a restore is covered separately by `tests/db/journal-entry-marked-restore.test.ts` (SC7). The drill seed is CI-only and was not run here.
 4. **Nit, not blocking:** two internal error messages in `manual.ts` read backwards (§15). Users do not see them.
 
 ## 5. R-46: recommendation to the lead (closing it is the Principal's decision)
