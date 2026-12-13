@@ -44,7 +44,7 @@ ALTER TABLE public.custodial_feed_range FORCE ROW LEVEL SECURITY;--> statement-b
 REVOKE ALL ON public.custodial_feed_range FROM PUBLIC;--> statement-breakpoint
 GRANT SELECT ON public.custodial_feed_range TO poly_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON public.custodial_feed_range TO poly_journal;--> statement-breakpoint
-GRANT SELECT, DELETE ON public.custodial_feed_range TO poly_purge;--> statement-breakpoint
+GRANT SELECT (entity_id), DELETE ON public.custodial_feed_range TO poly_purge;--> statement-breakpoint
 CREATE POLICY custodial_feed_range_select ON public.custodial_feed_range FOR SELECT TO poly_app
   USING (entity_id = any (((SELECT app.visible_entities()))::uuid[]));--> statement-breakpoint
 CREATE POLICY custodial_feed_range_journal_select ON public.custodial_feed_range FOR SELECT TO poly_journal USING (true);--> statement-breakpoint
