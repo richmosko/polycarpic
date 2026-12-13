@@ -12,7 +12,7 @@ export const HELD_COPY = {
   question: 'Is it held at a bank, brokerage or other financial institution?',
   yes: 'Yes',
   yesBody:
-    'A checking, savings, brokerage, crypto exchange or credit card account that an institution holds. It gets a card on Custodial Accounts, a connection’s account can import into it, and its type decides where it sits in the chart.',
+    'A checking, savings, brokerage, crypto exchange or credit card account that an institution holds. It gets a card on Custodial Accounts, its type decides where it sits in the chart, and you enter its transactions by hand until a connection’s account imports into it.',
   no: 'No',
   noBody:
     'Cash on hand, a crypto wallet you hold yourself, a home, a vehicle, a loan or mortgage, money owed to or by you, equity, or an income or expense account. You choose where it sits. It can’t be linked to a connection later.',
@@ -20,7 +20,7 @@ export const HELD_COPY = {
   loanRest: ' There is no loan type for a connection to import into. Add it under 2000 Liabilities.',
   cardHelp: 'A card from an issuer is Yes, even if you will enter it by hand.',
   walletHelp: 'A crypto wallet you hold yourself is No; an exchange such as Coinbase is Yes.',
-  next: 'Next: its name, institution, type and last 4. Polycarpic places its accounts in the chart.',
+  next: 'Next: its name, institution, type and last 4. Polycarpic places its accounts in the chart. It is ready for entries by hand as soon as it is added, with or without a feed.',
   choose: 'Choose Yes or No to go on.',
   continue: 'Continue',
 } as const;
@@ -95,4 +95,4 @@ export const INACTIVE_COPY = {
   activeFailed: 'Not changed. Something went wrong on our side. Try again.',
 } as const;
 
-export const CUSTODIAL_ADDED = (name: string, parent: string) => `Added ${name} under ${parent}. Its card is on Custodial Accounts.`;
+export const CUSTODIAL_ADDED = (name: string, parent: string) => `Added ${name} under ${parent}. Its card is on Custodial Accounts; it takes entries by hand until a feed is linked.`;
