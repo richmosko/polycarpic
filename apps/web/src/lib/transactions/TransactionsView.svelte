@@ -57,7 +57,8 @@
   const ready = $derived(selection.filter((r) => notReady(r) === null));
   const unready = $derived(selection.filter((r) => notReady(r) !== null));
   const problem = $derived(selection.length > 1 ? groupProblem(selection) : null);
-  const allPicked = $derived(waiting.length > 0 && selection.length === waiting.length);
+  const selectable = $derived(waiting.filter((r) => r.beforeOpening === null));
+  const allPicked = $derived(selectable.length > 0 && selection.length === selectable.length);
   const toggle = (id: string) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
 
   let open = $state<ReviewRow[] | null>(null);
@@ -412,13 +413,13 @@
                   <input
                     type="checkbox"
                     class="pending-checkbox"
-                    aria-label="Select all {waiting.length}"
+                    aria-label="Select all {selectable.length}"
                     checked={allPicked}
                     disabled={progress !== null}
                     use:indeterminate={selection.length > 0 && !allPicked}
-                    onchange={() => (picked = allPicked ? [] : waiting.map((r) => r.rawTransactionId))}
+                    onchange={() => (picked = allPicked ? [] : selectable.map((r) => r.rawTransactionId))}
                   />
-                  <span>Select all {waiting.length}</span>
+                  <span>Select all {selectable.length}</span>
                 </label>
               </div>
             {/if}

@@ -87,7 +87,7 @@
   const otherOk = $derived(other !== null && other.id !== refusedOther);
   const moved = $derived(direction !== start.direction || amount !== start.amount || date !== start.date || reason !== start.reason || otherId !== start.otherId);
   const canPost = $derived(ready.ready && otherOk && !locked && (!correcting || moved));
-  const hint = $derived(!ready.ready ? ready.hint : !otherOk ? 'Choose an account for the other side to post.' : correcting && !moved ? 'Change the amount, the date, the reason or the other side to post a correction.' : '');
+  const hint = $derived(!ready.ready ? ready.hint : !otherOk ? 'Choose an account for the other side to post.' : correcting && !moved ? 'Change the direction, amount, other side, date or reason to post a correction.' : '');
   const accountLine = $derived(`${target.account.number} ${target.account.name}`);
   const sideTag = (s: 'linked' | 'other') => (sides === null ? { side: '—', title: 'Choose a direction first' } : sides[s] === 'debit' ? { side: 'DR', title: 'Debit' } : { side: 'CR', title: 'Credit' });
 
@@ -188,12 +188,16 @@
       <div class="modal-layer">
         <div class="je-modal conn-dialog je-opening je-linked">
           <div class="je-modal-head">
-            <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct entry' : 'Adjust balance'}</Dialog.Title>
+            <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct adjustment' : 'Adjust balance'}</Dialog.Title>
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            <span class="combo-num mono">{target.account.number}</span> {target.account.name} · {target.custodialName}{mask ? ` ${mask}` : ''}{target.institution ? `, ${target.institution}` : ''} ·
-            <span class="lk-term">a reconciliation adjustment</span>{#if original} · {shortDate(original.postedDate)} · <span class="cl-jid">Corrects {jid}</span>{/if}
+            {#if original}
+              Reconciliation adjustment · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager'} · Corrects <span class="mono">{jid}</span>
+            {:else}
+              <span class="combo-num mono">{target.account.number}</span> {target.account.name} · {target.custodialName}{mask ? ` ${mask}` : ''}{target.institution ? `, ${target.institution}` : ''} ·
+              <span class="lk-term">a reconciliation adjustment</span>
+            {/if}
           </Dialog.Description>
           {#if original}
             <div class="auth-note je-correct-note">
@@ -234,7 +238,7 @@
           </div>
 
           <div class="field">
-            <label for="adj-amt">Amount</label>
+            <label for="adj-amt">Amount{#if correcting && amount !== start.amount}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
             <input
               class="input ml-money ob-amt"
               id="adj-amt"
@@ -253,7 +257,7 @@
           </div>
 
           <div class="field">
-            <label for="adj-other">Other side</label>
+            <label for="adj-other">Other side{#if correcting && otherId !== start.otherId}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
             <CategoryPicker
               id="adj-other"
               label="Other side"
@@ -278,13 +282,13 @@
           </div>
 
           <div class="field">
-            <label for="adj-date">Date</label>
+            <label for="adj-date">Date{#if correcting && date !== start.date}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
             <input class="input" id="adj-date" type="date" bind:value={date} max={today} disabled={locked} onchange={() => void check()} />
             <div class="row-meta">The day the difference arose, if you know it; otherwise today.</div>
           </div>
 
           <div class="field">
-            <label for="adj-reason">Reason</label>
+            <label for="adj-reason">Reason{#if correcting && reason !== start.reason}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
             <textarea
               class="input"
               id="adj-reason"

@@ -2,7 +2,7 @@
   // One bank transaction waiting for review.
   import Icon from '../shell/Icon.svelte';
   import AcctPath from './AcctPath.svelte';
-  import { shortDate, sourceLine } from './format';
+  import { longDate, shortDate, sourceLine } from './format';
   import { cannotPost, notReady, openLabel, opposite, postLabel, rowName, rowNote, ruleTag } from './list';
   import { tagName } from '../accounts/copy';
   import { cents, signed } from './money';
@@ -56,11 +56,16 @@
   /** R10 from the review side: a live adjustment on this account of the same signed amount within a day. Advice only; Post stays available. */
   const match = $derived(row.adjustmentMatch);
   const matchHref = $derived(match ? entryHref(match.entryId) : '');
+  /** A2: dated on or after a live opening balance that already counts it; the books refuse it, so it cannot be selected or posted. */
+  const before = $derived(row.beforeOpening);
+  const postable = $derived(canPost && before === null);
 </script>
 
 <div class="draft-row" class:is-selected={selected} data-row={row.rawTransactionId}>
-  {#if canPost}
+  {#if postable}
     <input type="checkbox" class="pending-checkbox" aria-label="Select {rowName(row)}" checked={selected} onchange={ontoggle} />
+  {:else if before}
+    <input type="checkbox" class="pending-checkbox" aria-label="Select {rowName(row)}" disabled />
   {:else}
     <span class="draft-check-gap" aria-hidden="true"></span>
   {/if}
@@ -100,11 +105,16 @@
     <button class="btn btn-outline btn-sm draft-open" type="button" aria-haspopup="dialog" aria-label={openLabel(row, canPost ? 'Review' : 'View')} onclick={onopen}>
       <span class="draft-open-text">{canPost ? 'Review' : 'View'}</span><span class="icon draft-open-chev"><Icon name="chevronRight" class="" /></span>
     </button>
-    {#if canPost && notReady(row) === null}
+    {#if postable && notReady(row) === null}
       <button class="btn btn-default btn-sm draft-post" type="button" aria-label={postLabel(row)} onclick={onpost}>Post</button>
     {/if}
   </span>
-  {#if match}
+  {#if before}
+    <div class="je-dup-warning draft-mirror" role="status">
+      <span class="icon"><Icon name="alert" class="" /></span>
+      <span>Dated before this account’s opening balance, <span class="mono">{journalId(before.journalNumber)}</span> ({longDate(before.date)}), which already counts it, so it can’t post. To post it, use Correct entry on the opening balance with an earlier date.</span>
+    </div>
+  {:else if match}
     <div class="je-dup-warning draft-mirror" role="status">
       <span class="icon"><Icon name="alert" class="" /></span>
       <span>Looks like adjustment <a class="je-link" href={matchHref}>{journalId(match.journalNumber)}</a> · {shortDate(match.date)} · {signed(cents(match.amount))}</span>

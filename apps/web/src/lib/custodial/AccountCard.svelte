@@ -32,7 +32,6 @@
         <h4 class="m-0 text-sm font-medium">Adjustments by hand</h4>
         <p class="text-muted-foreground m-0 mt-1 text-xs">{adjusted}</p>
       </div>
-      <a class="text-[13px] underline underline-offset-2" href="/transactions">See them on Posted</a>
     </div>
   {/if}
 </article>
