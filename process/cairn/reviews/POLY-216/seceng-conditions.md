@@ -1,0 +1,89 @@
+# POLY-216 security conditions (seceng)
+
+Against `ruling.md` @ `e4a78198`, my preconditions @ `d0218ef5`, the design at `daf6206c`/`48ab6d35`, and the tree at `e4a78198`. Ids are `SC1…`; the ruling's own ids (R1–R15, L0–L5, O1, F1, A1, §10.n) are kept. Each condition names the test that shows it red on the fault. **Two blockers on the ruling text (SC1, SC2); the rest bind the build.**
+
+## 1. Preconditions answered
+
+| P | Answered by | Holds? |
+|---|---|---|
+| P1.1–P1.3 account, shape, marker | R1, R2, R3, L5, A1 | yes |
+| P1.4 reason | R5 (description, chained) | yes; SC9 |
+| P1.5 visibility | card `adjustments {count, net, last}` (§4), Posted row | yes |
+| P1.6 pending imports | card `staged` and `#adjust-pending`: a warning, not a refusal | accepted: advisory, the adjustment is chained and visible beside the staged count |
+| P1.7 dating | R1 (D1) | yes; no period lock until POLY-217 |
+| P2.1 later import | R8 / `check_import_opening` | yes; SC2 adds the case it misses |
+| P2.2 O2 | R7 | yes |
+| P2.3 replaced functions | §3.4–3.7 | yes; diffs at build (SC6) |
+| P3 resolve transfer | R11, split to POLY-71 | yes; Cash in Transit closed to every line (SC5) |
+| P4 who | R14 | yes; §2 below |
+| P5 duplicate | R10 advisory, under RLS | yes; SC10 |
+| P6.1–P6.3 reach, import path | §2 CHECK + revokes | **SC1** |
+| P6.4 writers | §2 Type, §11 | yes; SC8 |
+| P6.5–P6.6 form, restore | CHECK NOT VALID | yes; SC1, SC7 |
+| P6.7 R-46 | closes | §4 below |
+| P7 existing rows | §2 Existing rows | yes |
+| P8 edge cases | R6, R13 (POLY-67) | yes |
+| P9 carried | §5 "as POLY-211" | yes; SC11 |
+
+## 2. Every drawn action against §4.2.1
+
+| Action (drawn states) | Route | viewer | manager / owner | non-member, unknown or malformed entity, locked seat | step-up |
+|---|---|---|---|---|---|
+| Adjust balance (`#ca-menu`, `#chart-menu`, `#adjust*`) | `POST …/journal-entries` `{kind:'adjustment'}` | 403 `forbidden`; menu item absent (`canAdjust` false) | 201 | one identical 404 `not_found` | none |
+| Set opening balance on a linked account (`#opening*`) | same, `{kind:'opening'}` | 403; not offered | 201 | 404 | none |
+| Correct entry on an adjustment (`#adjust-popover`) | `POST …/journal-entries/{entryId}/correct` `{kind:'adjustment'}` | 403 | 201 | 404, and the same 404 for an unknown, foreign or malformed `entryId` | none |
+| Duplicate check (`#adjust-dup*`) | `GET …/custodial-accounts/{ca}/duplicates` | 403 | 200 | 404, and the same 404 for an unknown, foreign or malformed `ca` | — |
+| Read adjustments: Posted row, popover, card rows (`#posted`, `#viewer-posted`, `#viewer-popover`, `#ca-viewer`) | page loads | read; `postedBy: {kind:'manager'}`, no actor id | read with names | page's existing 404 | — |
+| For review mirror / before-opening lines (`#for-review-mirror`, `#for-review-before-opening`) | review list | as the review list today | read | 404 | — |
+| Open that entry (O2 pick) | read only | — | — | — | — |
+
+**Step-up: none, agreed (D12).** An adjustment moves no money and touches no credential; it is chained, attributed by the database (C-23), shown on Posted and on the card, and undone only by a visible correction, the same exposure as a hand entry or an import post. If the Principal picks step-up, §9's D12 row applies and the matrix cells gain it.
+
+`permission-matrix.json` gains the duplicates GET row and the adjustment note on the hand-entry row; `upload-csv-ofx` becomes manager deny. Test: the matrix test runs the probes for each row above (SC11).
+
+## 3. Conditions
+
+**SC1 (blocker on the ruling) — the CHECK as written admits an unmarked entry.** A CHECK passes when its expression is NULL. For `reverses_entry_id IS NULL AND source_ref IS NULL`: `(TRUE AND NULL) OR (FALSE AND TRUE)` = `NULL OR FALSE` = `NULL` → **the row is admitted**. `source_ref IN (…)` is NULL on a NULL marker. The constraint as written refuses only a non-null marker outside the four and a marked reversal; it does not refuse the one thing criterion 6 names. Required form (or any form that is never NULL):
+
+`CHECK (CASE WHEN reverses_entry_id IS NULL THEN source_ref IS NOT NULL AND source_ref IN ('import','manual','opening','adjustment') ELSE source_ref IS NULL END) NOT VALID`
+
+Tests, each as `poly_app` with a manager session **and** as superuser under `session_replication_role = replica` (§10.3): a non-reversal with `source_ref` NULL → 23514 naming `journal_entry_marked` (red against the ruling's text); `'Manual'`, `''` and `'other'` → 23514; a reversal carrying `'import'` → 23514; a reversal with NULL → passes the CHECK. The pin compares `pg_get_constraintdef` whole and asserts `convalidated = false`.
+
+**SC2 (blocker on the ruling) — feed start can be moved by a relink, so the opening can double-count posted history.** `poly_app` keeps `UPDATE (custodial_account_id)` on `provider_account` (`0038:62`, policy `0038:66–67`; audited by `provider_account_50_audit`, not refused). A manager can unlink the provider account whose rows are already posted to a locked account; F1's feed start (min `posted_date` over provider accounts *currently* linked) then has no rows, or later ones; an opening dated after the posted imports passes F1; relinking restores the provider account. The posted imports stay, and R8 checks only *later* imports, so the opening and the posted history both count. Reach: a manager, attributed and audited, by product routes (the map route), no SQL needed. Required: F1 also refuses an opening dated on or after the earliest `posting_date` of any live (not reversed, not a reversal) line already on the locked account. Text: the F1 text. Test: post an import on the locked account dated D; unlink its provider account; opening dated D+1 → 23514 F1 (red against F1 as written); dated D−1 → commits.
+
+**SC3 — the revokes are exact and nothing re-grants them.** 0054 revokes from `poly_app` exactly the four grants in §2 and drops `raw_transaction_insert`, `raw_transaction_payload_insert`, `import_batch_insert`. Tests (§10.8, red before 0054): each INSERT as `poly_app` with a manager session → 42501, the `provider_category` column alone too; the worker's ingest still inserts; pgTAP `11_poly_app_grants` lists the surviving `poly_app` grants on the five import tables exactly (a later re-grant fails it). `poly_worker`'s grants are unchanged.
+
+**SC4 — the adjustment's shape holds at each line and at commit.** L5 per line (`BEFORE INSERT`, ENABLE ALWAYS), A1 at commit. Tests (§10.7), each with the planted fault named: locked + 3100; locked + Cash in Transit; locked + 4100; locked + another entity's account; locked + another custodial's locked account; 3200 + a hand account (no locked line); a third line after two good ones with `SET CONSTRAINTS ALL IMMEDIATE`; the first line on 3100 → each 23514 with the L5 text at `insert`. A1 with `_13` dropped in a rolled-back transaction: one line; same side twice (balance answers first; assert which); locked + 3200 + a third → A1 text at commit. Locked account of an inactive custodial → refused.
+
+**SC5 — closed accounts stay closed to every marker.** After 0054: 3100 takes only an `opening` line; 3200 only an `adjustment` line (refused for `manual` by L3, for `import` by `_postable`'s key list, for `opening` by L4/O1); Cash in Transit, 4100, 4200 take no line from any marked entry. Test: a matrix of marker × account, each refused with its text; 3200 cannot be made inactive, re-parented or given a child as `poly_app` (L1 at `0052:371`, the shape guard's key list).
+
+**SC6 — replaced functions keep every earlier rule.** Each `CREATE OR REPLACE` in §3.4–3.7 is diffed in the build review against its latest prior body (0052 for the shape and postable functions, 0053 for the two manual functions). The diff may only (a) add `'reconciliation_adjustments'` / `'adjustment'` to the listed sets, (b) widen L4/O1 by the locked-account branch, (c) add L5, F1, A1. Any other changed line fails the review. Test: the `prosrc` pin carries every POLY-211 text and every new text; POLY-211's guard tests run unchanged and green.
+
+**SC7 — restore and replica mode.** A restore of a dump holding an unmarked non-reversal entry loads, and the constraint is present afterwards with `convalidated = false` (`tests/infra/backup`, CI). `pg_restore --disable-triggers` does not remove the CHECK: an unmarked insert after such a restore is refused. The lead runs the §2 staging count (expected 0) before merge and reports it.
+
+**SC8 — every writer carries a marker.** `EntryInput.sourceRef` is required and typed to the four values (compile-time); `correctEntry`'s replacement requires it; `writeReversal` writes NULL. Test: a type test that omitting `sourceRef` fails to compile; `poly-211-unmarked-writers.test.ts` stays green unchanged.
+
+**SC9 — the reason.** 1–500 code points of NFC, no control or bidi, refused and never cut, checked in `postAdjustment` and in the route (§10.10). The Posted name is composed on read; no column stores it. Test: a viewer's page data holds the reason only as the description it already reads.
+
+**SC10 — the duplicate read discloses nothing new and costs no posting.**
+  - Runs as `poly_app` under RLS, no definer; filters `entity_id` and the custodial account of that entity; a foreign `ca` → the one 404 (§10.9's cases).
+  - The query string (date, amount) appears in no log line: Caddy drops it (`infra/caddy/Caddyfile:6`); the app logs no URL for this route. Test: capture the log on a 200 and assert the amount is absent.
+  - The page calls it at most once per Post press (or per field commit), never per keystroke, so the shared `entry` limit (60/min) is not spent by typing. Test (e2e or unit): typing an amount sends no request; one Post sends one.
+  - It is advice only: SECURITY says so, and no condition relies on it.
+
+**SC11 — POLY-211's route conditions carry over to the new kind and the new GET.** SC6 (one 404, four causes, role before entry, 42501 re-read on the SQLSTATE), SC8 (error bodies: `before_feed` adds only `feedStart`, a date the manager already reads on the card; `not_adjustable` and `no_imports` are `{code}` alone), SC9 (128 KiB cap; log keys exactly `entity_id`, `entry_kind`, `line_count`), SC12 (a refusal uses no number), SC7 (synchronous disable; no-answer text names "the adjustment" and claims nothing). Tests: the POLY-211 route tests parametrised over `kind: 'adjustment'` and opening-on-locked.
+
+**SC12 — R8 and F1 at their edges, and racing.** §10.5 and §10.6 as written, plus: the R8 race on two connections held open (opening commits, then the import is refused at commit; and the reverse order: import commits, then the opening is refused by F1 or SC2's rule). The definer `check_import_opening` reads under `poly_journal`'s `USING (true)` policies; catalog pin: prosecdef, owner `poly_journal`, `search_path=''`, no EXECUTE for any login role, `tgenabled = 'A'`, on `LEDGER_TRIGGERS`, `gate-check.sql`, `definers.json`.
+
+**SC13 — the 3200 seed.** §3.3 and §10.11–12 as written; the seed reads as `poly_owner` under NO FORCE and restores FORCE in the next statement; a postcondition failure aborts the migration. Test: after 0054, `relforcerowsecurity` is true on `ledger_account`; a new entity created after 0054 holds 3200 from the template.
+
+## 4. Guard exemptions (mine to rule; §11's fixture work)
+
+1. **Tests that need a line no marker admits** (FX or zero-base lines, `'src-1'`): change marker where a marker fits. Otherwise POLY-211 §7's containment, extended: a per-file cloned database (`cloneMigrated`), a superuser transaction opened with an explicit `BEGIN`, the named hand triggers disabled and, if needed, `journal_entry_marked` dropped, **inside that transaction only**, ending in `ROLLBACK` from a `finally`; serial group; an `afterAll` that asserts `tgenabled = 'A'` on every hand trigger and that `journal_entry_marked` exists with the pinned definition. Each such test names, in a comment, the guard it switches off and why no marker fits.
+2. **Not exempt:** a helper that drops or disables the CHECK outside such a transaction; a shared (non-cloned) database; any test helper under `packages/*/src`.
+3. **E2E fixtures** (`custodial-fixtures.ts:49`, `export-fixtures.ts:33`): as §11 says, through `postOpeningBalance`. The one raw row inserted as superuser to set feed start is a fixture, not an exemption: it is dated after the opening and its file says so.
+4. The build review lists every file using item 1, with the guard named.
+
+## 5. R-46 (recommendation to the lead; the closure is the Principal's)
+
+With SC1 fixed, the revokes (SC3) and SC8 built: no entry without a marker can be written by any role, superuser included, short of dropping the constraint; an `import` entry is bound to bank rows that only the worker (`poly_worker`, under a job grant for its own connection) or the owner can write. The two paths R-46 names are closed. What remains is the worker's credential and the owner's, which are outside R-46's scope (SECURITY's secret-management and host controls). **I expect to recommend closing R-46** at the build review; file import (POLY-77) reopens the bank-row path by design and carries its own criterion @ `1a8aa7bd`.
