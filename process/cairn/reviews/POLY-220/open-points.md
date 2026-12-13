@@ -40,3 +40,49 @@ Each point gives its mechanism and a recommendation. **P** = the Principal's (th
 - **U5 Refusal codes the copy is keyed on:** `in_feed_range` (a hand post on a covered day), `hand_entry_after` (map or move under an entry by hand posted meanwhile), `import_posted` (a move past an import posted meanwhile), `in_hand_range` (posting a bank row on a day kept by hand). `before_feed` keeps its code; its text says the feed start moved.
 - **U6 Superseded on linked accounts:** with the start stored at the map, an account with no imports yet already has a start, so § Entries on linked accounts drops the "Available after its first import" reasons and the `no_imports` refusal (and their states in `linked-entries.html`). Confirm.
 - **U7 One open range per custodial account:** the map's select marks a fed account "(fed)" and no other provider account can choose it; a start is no later than today (`#link-map-future`). Confirm both.
+
+### Architect's answers to U2–U7 (design @ `aeb66106`; the state walk is `state-walk.md`)
+
+- **U2: drop "Everything it sends"; the start date is required.**
+  - **Why the startless range is not sound.** A provider account is created untracked at the connection link, and the map sets `tracked`. So at the map the feed has sent no row yet, and the start would be set later by the worker at its first ingest. That needs three things:
+    - (i) a new writer of ranges, `poly_worker`, which also needs PC6's guard exemption and PC4's lock;
+    - (ii) the account locked on **every** date from the map until that ingest. A pending range has no lower bound, so a hand post at any date could land under it. If the feed never sends anything, the account stays locked with no way out except an unmap;
+    - (iii) the start taken from the first batch's earliest row. A later back-fill batch with older rows would then be held, which is the behaviour the choice was meant to avoid.
+  - **The cheap sound form.** An account with nothing posted needs no floor, because no hand line can sit under any start. A start picked too late is corrected by Move feed start, earlier. The definer refuses the move only over a hand line, and there are none, so it always succeeds. Rows held before the old start then become postable.
+  - **The page.** The date field alone. For an account with nothing posted, the field has no floor and is empty until chosen. Its help says a later move can bring it earlier.
+  - **Seceng.** seceng-220 is asked for its word. If it differs from this, I add it here before the ruling.
+- **U3: confirmed, with two precisions.**
+  - (a) It counts only lines on the custodial account's **locked account**, from live entries (not a reversal, and not reversed). The floor is the later of that line's date and the end of the account's last range. That end matters on `#change-ended`.
+  - (b) The definer enforces the same floor, so the page's text and the refusal agree.
+- **U4: one read per account, plus one preview route.**
+  - **The card read** (`linkedInfo`; the same read feeds the connections page's targets and `entryAccounts`) carries, per account:
+    - `ranges: {start, end | null, provider: {name, mask, connection, unlinkedAt | null}}[]`;
+    - `latestHand: {date, journalNumber} | null`, and `handCount` with `opening`;
+    - `firstPostedImport: date | null` per open range;
+    - `held: {count}` (rows outside every range, PC8; every member);
+    - `lastMove: {from, to, by: displayName, at, reason} | null`.
+  - **The move's "What changes"** depends on the candidate date and on row dates the page does not hold (61 in the fixture, and unbounded). So it is a preview GET: `GET …/custodial-accounts/{ca}/feed-start?date=` → `{offered: n, stopped: n}`. It answers like the duplicates GET: manager only, runs as `poly_app` under RLS, one 404, rate limit, no dates in the log. It is called at most once per date commit, never per keystroke. The move definer re-checks everything.
+- **U5: the four codes confirmed, with one widening and two backstops.**
+  - **`import_posted` also covers an adjustment** dated in the dates a later start gives up (PC6: "a live `import` or `adjustment`"). The copy says "an import or adjustment". `#move-later-blocked`'s floor is the earlier of the first posted import and the first live adjustment.
+  - **Two backstop codes, with no drawn state**, which show the unexpected-error text:
+    - `feed_overlap`: a move earlier reaching into the previous range. The page's floor prevents it.
+    - `feed_open`: a map into an account that already has an open range. U7's select prevents it.
+  - **`before_feed`** keeps its code and body `{code, feedStart}`.
+  - **Bodies:**
+    - `in_feed_range`: `{code, feedStart}` (`#je-fed-refused`, `#je-linked-meanwhile`);
+    - `hand_entry_after`: `{code, date, journalNumber}`;
+    - `import_posted`: `{code, date}`;
+    - `in_hand_range` (G3): `{code, feedStart}`, a single-post 409 and the bulk row `needs_review`.
+  - `ERROR_CODES` 49 → 54 (+6, −1 with U6).
+- **U6: confirmed.**
+  - `no_imports` leaves `ERROR_CODES`, `LedgerInputError`, the route map and the page. Its three states in `linked-entries.html` go.
+  - What replaces the "no feed" case:
+    - an opening on a never-fed account is admitted (`#opening-unfed`);
+    - an adjustment on an account with no range is `not_adjustable` (422, A2), which already exists, with the unexpected-error text, since no page offers it.
+  - Tests that pin `no_imports` (`adjustment-feed.test.ts:59,138,155`, `manual-entry-routes`, `adjust.test.ts`) are re-pinned to `not_adjustable`. The one with an unmapped provider account (`:107`) now holds a range, so an adjustment inside it commits (A1).
+- **U7: both confirmed.** The database holds them:
+  - one open range per custodial account (the overlap guard: an open range overlaps every later start);
+  - a refused map into a custodial account whose open range already has a mapped provider account (`feed_open`).
+
+  The start's upper bound is D1's: no later than today UTC + 1. The page caps at the local today.
+  - **Staging read before merge:** custodial accounts with two or more provider accounts mapped today. The backfill gives them one range, and the read confirms the case exists or not.
