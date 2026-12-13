@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 Batch of small items left by POLY-211 (PR #222).
@@ -20,3 +20,9 @@ Batch of small items left by POLY-211 (PR #222).
 - [ ] `docs/DESIGN/styled-screens/transactions.html` no longer draws the General Ledger link or "Dismiss possible duplicate" in its popover.
 - [ ] The Corrected badge border assert in `journal-entry.spec.ts` is shown red on a planted fault (it was never reached on the pre-fix build).
 - [ ] ARCH §3.2 cross-references that drifted are corrected.
+
+## Comments
+
+### @team-lead — 2026-12-13
+
+From POLY-216 (design check): the For review row's Post answer for a `changed` row reads "Close and open it again", which differs from the DESIGN spec's text for that state. It predates POLY-216 and was left as found. Align the text or the spec.

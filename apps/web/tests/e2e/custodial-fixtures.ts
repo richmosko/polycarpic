@@ -2,6 +2,7 @@
 // the identity marker; the custodial accounts, their ledger sub-accounts and the opening entries go through @poly/ledger as the owner's
 // session, as the app writes them (createCustodialAccount, subAccountFor, postEntry), so the chart (the entity trigger's seed), the RLS and
 // the balance rule are all exercised and no journal SQL is written here (the U5 lint rule). The viewer's seat is a superuser statement.
+import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from '../../../../tests/db/helpers/hand-guards.ts';
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 export type CustodialUsers = Record<'owner' | 'viewer', string>;
 const PEOPLE: [key: keyof CustodialUsers, name: string][] = [['owner', 'Cora Owner'], ['viewer', 'Vic Viewer']];
@@ -47,6 +48,7 @@ export async function seedCustodial(o: { db: string; must: Must; asUserSql: (uid
   const open = (account: string, amount: string, other = obe) =>
     tenant(u.owner, (tx) =>
       L.postEntry(tx, {
+        sourceRef: 'opening', // POLY-216 SC1/SC8: every entry carries a marker
         entityId: full,
         postingDate: '2026-01-15',
         description: 'opening balance',
@@ -56,11 +58,18 @@ export async function seedCustodial(o: { db: string; must: Must; asUserSql: (uid
         ],
       }),
     );
-  await open(sub(checking, 'cash'), '17634.75');
-  await open(sub(brokerage, 'cash'), '13504.98');
-  await open(marketable, '186605.02');
-  await open(sub(wallet, 'alternative'), '6900.00');
-  // the card owes: Opening Balance Equity is the debit side, the liability the credit
-  await open(obe, '1204.00', sub(card, null));
+  // POLY-216 (seceng §4.3, recorded in qa-fixture-changes.md): two of these six balances sit on a securities and an alternative sub-account, which only the lot and
+  // wallet loops will own and no hand marker admits; the hand-entry guards are off while this one-shot seed runs (a throwaway e2e database), then armed again.
+  must(HAND_GUARDS_OFF, db);
+  try {
+    await open(sub(checking, 'cash'), '17634.75');
+    await open(sub(brokerage, 'cash'), '13504.98');
+    await open(marketable, '186605.02');
+    await open(sub(wallet, 'alternative'), '6900.00');
+    // the card owes: Opening Balance Equity is the debit side, the liability the credit
+    await open(obe, '1204.00', sub(card, null));
+  } finally {
+    must(HAND_GUARDS_ON, db);
+  }
   return { empty, full, taxOnly };
 }

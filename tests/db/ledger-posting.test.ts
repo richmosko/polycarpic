@@ -20,7 +20,7 @@ const one = (sql: string) => must(sql, f.db).rows[0];
 const lineRows = (id: string) => must(`SELECT line_no, account_id, currency, native_amount::text, base_amount::text FROM public.journal_line WHERE entry_id = '${id}' ORDER BY line_no`, f.db).rows;
 const last = (e: string) => Number(one(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`)[0]);
 const entryCount = (e: string) => Number(one(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${e}'`)[0]);
-const post = (uid: string, e: string, lines: any[], over: object = {}) => f.tenant(uid, (tx) => L.postEntry(tx, { entityId: e, postingDate: '2026-01-15', description: 'p', lines, ...over }));
+const post = (uid: string, e: string, lines: any[], over: object = {}) => f.tenant(uid, (tx) => L.postEntry(tx, { sourceRef: 'manual', entityId: e, postingDate: '2026-01-15', description: 'p', lines, ...over }));
 
 beforeAll(async () => {
   f = await ledgerFixture();
@@ -31,11 +31,11 @@ afterAll(async () => { await f?.close(); });
 describe('postEntry', () => {
   it('returns the posted entry as the contract says and stores lines with line_no 1..n, amounts as given', async () => {
     const { e, a } = await ent();
-    const p = await post(O, e, in3(a), { sourceRef: 'src-1' });
+    const p = await post(O, e, in3(a), { sourceRef: 'manual' });
     expect(p).toMatchObject({ entityId: e, journalNumber: '1', postingDate: '2026-01-15', actorKind: 'user', actorId: O, reversesEntryId: null, replacesEntryId: null });
     expect(typeof p.journalNumber).toBe('string');
     expect(lineRows(p.id)).toEqual([['1', a.cash, 'USD', '10.0000', '10.0000'], ['2', a.sales, 'USD', '-4.0000', '-4.0000'], ['3', a.sales, 'USD', '-6.0000', '-6.0000']]);
-    expect(one(`SELECT description, source_ref FROM public.journal_entry WHERE id = '${p.id}'`)).toEqual(['p', 'src-1']);
+    expect(one(`SELECT description, source_ref FROM public.journal_entry WHERE id = '${p.id}'`)).toEqual(['p', 'manual']);
   });
   // The line bound at the database edge (the package's validation is tested in input.test.ts): 500 lines post and commit, 501 are refused by the package.
   it('an entry of 500 lines posts and commits with line_no 1..500 and a zero sum; 501 lines are refused by the package, nothing stored', async () => {
@@ -55,7 +55,7 @@ describe('postEntry', () => {
   });
   it('an account of another entity is refused 23503 and rolls the whole posting back, the number included', async () => {
     const x = await ent(), y = await ent();
-    const r = await fail(post(O, x.e, L2(y.a, '1.0000')));
+    const r = await fail(post(O, x.e, L2(y.a, '1.0000'), { sourceRef: 'import' })); // POLY-216: the 'manual' line guard (23514) would answer before the foreign key
     expect(r.code).toBe('23503');
     expect(entryCount(x.e)).toBe(0);
     expect(last(x.e)).toBe(0);
@@ -71,7 +71,7 @@ describe('postEntries: insert order and lock order (X4, assertions 11 and 11a)',
     const [lo, hi] = idOrder(x.e, y.e);
     const acc = (e: string) => (e === x.e ? x.a : y.a);
     for (const input of [[lo, hi], [hi, lo]]) {
-      const out = await f.tenant(O, (tx) => L.postEntries(tx, input.map((e) => ({ entityId: e, postingDate: '2026-01-15', description: 'b', lines: L2(acc(e), '1.0000') }))));
+      const out = await f.tenant(O, (tx) => L.postEntries(tx, input.map((e) => ({ sourceRef: 'manual', entityId: e, postingDate: '2026-01-15', description: 'b', lines: L2(acc(e), '1.0000') }))));
       expect(out.map((p) => p.entityId), 'returned in input order').toEqual(input);
       expect(heapOrder(out.map((p) => p.id)), `inserted ascending for input ${input === undefined ? '' : 'order'}`).toEqual([lo, hi]);
     }
@@ -79,7 +79,7 @@ describe('postEntries: insert order and lock order (X4, assertions 11 and 11a)',
   // Mutant: the sort removed: opposite orders deadlock (40P01); with it, both commit.
   it('two transactions posting to {A, B} in opposite caller order, repeatedly and concurrently, both commit: no 40P01', async () => {
     const x = await ent(), y = await ent();
-    const mk = (first: typeof x, second: typeof x) => f.tenantFresh(O, (tx) => L.postEntries(tx, [first, second].map((q) => ({ entityId: q.e, postingDate: '2026-01-15', description: 'c', lines: L2(q.a, '1.0000') }))));
+    const mk = (first: typeof x, second: typeof x) => f.tenantFresh(O, (tx) => L.postEntries(tx, [first, second].map((q) => ({ sourceRef: 'manual', entityId: q.e, postingDate: '2026-01-15', description: 'c', lines: L2(q.a, '1.0000') }))));
     for (let round = 0; round < 8; round++) {
       const r = await Promise.allSettled([mk(x, y), mk(y, x)]);
       expect(r.map((s) => (s.status === 'rejected' ? String((s.reason as any)?.code ?? s.reason) : 'ok')), `round ${round}`).toEqual(['ok', 'ok']);
@@ -101,12 +101,12 @@ describe('postEntries: insert order and lock order (X4, assertions 11 and 11a)',
       if (swap) batch.reverse();
       let refusal = '';
       await f.tenant(M, async (tx) => {
-        try { await L.postEntries(tx, batch.map((q) => ({ entityId: q.entityId, postingDate: '2026-01-15', description: 'x', lines: L2(q.a, '1.0000') }))); } catch (e: any) { refusal = String(e?.code ?? e?.cause?.code ?? e); }
+        try { await L.postEntries(tx, batch.map((q) => ({ sourceRef: 'manual', entityId: q.entityId, postingDate: '2026-01-15', description: 'x', lines: L2(q.a, '1.0000') }))); } catch (e: any) { refusal = String(e?.code ?? e?.cause?.code ?? e); }
         // the refused transaction is still open here: a manager of B must post on another connection without waiting
         const o = await open(f.db, { role: 'poly_app', user: O });
         try {
           await o.q(`SET LOCAL lock_timeout = '1s'`);
-          const id = (await o.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ('${b.e}', '2026-01-15', 'other') RETURNING id`)).rows[0].id;
+          const id = (await o.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${b.e}', '2026-01-15', 'other', 'manual') RETURNING id`)).rows[0].id;
           await o.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1), ($1, $2, 2, $4, 'USD', -1, -1)`, [id, b.e, b.a.cash, b.a.sales]);
           expect(await o.commit(), 'no lock wait on B (55P03)').toBeNull();
         } finally { await o.end(); }
@@ -125,7 +125,7 @@ describe('correctEntry (assertion 16)', () => {
     const original = await post(O, e, in3(a), { postingDate: '2026-01-10' });
     return { e, a, original };
   };
-  const replacement = (a: Acc, date = '2026-02-01') => ({ postingDate: date, description: 'fixed', lines: L2(a, '9.0000') });
+  const replacement = (a: Acc, date = '2026-02-01') => ({ sourceRef: 'manual' as const, postingDate: date, description: 'fixed', lines: L2(a, '9.0000') });
   it('writes a reversal that is the exact negation (account, currency, line_no, amounts) dated as the original, then the replacement: numbers n+1 and n+2', async () => {
     const { e, a, original } = await setup();
     const r = await f.tenant(O, (tx) => L.correctEntry(tx, original.id, replacement(a)));
@@ -145,7 +145,7 @@ describe('correctEntry (assertion 16)', () => {
   it('a replacement refused by the database (an account of another entity, 23503) leaves neither entry and the counter unchanged', async () => {
     const { e, original } = await setup();
     const other = await ent();
-    const r = await fail(f.tenant(O, (tx) => L.correctEntry(tx, original.id, replacement(other.a))));
+    const r = await fail(f.tenant(O, (tx) => L.correctEntry(tx, original.id, { ...replacement(other.a), sourceRef: 'import' }))); // 'import': the hand guard would answer 23514 before the foreign key
     expect(r.code).toBe('23503');
     expect(entryCount(e)).toBe(1);
     expect(last(e)).toBe(1);

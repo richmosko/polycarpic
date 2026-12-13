@@ -30,6 +30,12 @@ export function localToday(now: Date = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+/** The calendar day before a date, "2025-03-02" for "2025-03-03". */
+export function dayBefore(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! - 1)).toISOString().slice(0, 10);
+}
+
 /** A calendar date no later than today. */
 export function dateOk(date: string, today: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -139,5 +145,12 @@ export const OPENING_SIDES = { asset: { account: 'debit', equity: 'credit' }, li
 export const normalTail = (sentence: string | null): string => (sentence === null ? '' : ` · ${sentence}`);
 
 /** The opening dialog's tail after "Normal balance Dr": nothing until the amount is valid. */
-export const openingTail = (cls: 'asset' | 'liability', name: string, shown: string | null): string =>
-  normalTail(shown === null ? null : `${cls === 'asset' ? 'What you own in' : 'What you owe on'} ${name} starts at ${shown}.`);
+export const openingSentence = (cls: 'asset' | 'liability', name: string, shown: string | null): string | null =>
+  shown === null ? null : `${cls === 'asset' ? 'What you own in' : 'What you owe on'} ${name} starts at ${shown}.`;
+export const openingTail = (cls: 'asset' | 'liability', name: string, shown: string | null): string => normalTail(openingSentence(cls, name, shown));
+
+/** A line sentence split around its amount, so the amount can be drawn in bold mono: "What you own in X goes down by |$37.18|." Null when it holds no amount. */
+export function splitAmount(sentence: string | null): [string, string, string] | null {
+  const m = sentence === null ? null : /^(.*)(\$[\d,]+\.\d{2})(.*)$/s.exec(sentence);
+  return m ? [m[1]!, m[2]!, m[3]!] : null;
+}

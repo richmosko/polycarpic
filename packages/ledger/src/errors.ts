@@ -3,19 +3,22 @@
 /** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
 export type Decimal = string;
 
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable' | 'not_adjustable' | 'no_imports' | 'before_feed';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   /** 1-based line of a hand entry that a step-5 refusal names (POLY-211 §2.1). */
   line?: number;
   /** The journal number of the live opening balance (`opening_exists`). */
   journalNumber?: string;
-  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string }) {
+  /** The first day of the custodial account's feed (`before_feed`, POLY-216 ruling §4). */
+  feedStart?: string;
+  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string; feedStart?: string }) {
     super(message);
     this.name = 'LedgerInputError';
     this.code = code;
     if (extra?.line !== undefined) this.line = extra.line;
     if (extra?.journalNumber !== undefined) this.journalNumber = extra.journalNumber;
+    if (extra?.feedStart !== undefined) this.feedStart = extra.feedStart;
   }
 }
 
@@ -39,7 +42,7 @@ export class LedgerRefused extends Error {
 
 export interface JournalRefusal {
   gate: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6';
-  code: 'unbalanced' | 'invalid_account' | 'dates_differ' | 'already_posted' | 'unmapped_account' | 'card_account_missing' | 'bank_line_mismatch' | 'not_manager';
+  code: 'unbalanced' | 'invalid_account' | 'dates_differ' | 'already_posted' | 'unmapped_account' | 'card_account_missing' | 'bank_line_mismatch' | 'not_manager' | 'before_opening';
 }
 
 const whole = (text: string): RegExp => new RegExp(`^${text.replaceAll('%', '[0-9a-f-]{36}')}$`);
@@ -50,6 +53,8 @@ const BY_MESSAGE: [sqlstate: string, message: RegExp, gate: JournalRefusal['gate
   ['23514', whole('journal entry % has fewer than two lines'), 'G1', 'unbalanced'],
   ['23514', whole('journal entry % is not balanced'), 'G1', 'unbalanced'],
   ['23514', whole('journal entry % date differs from its raw transactions'), 'G3', 'dates_differ'],
+  // POLY-216 R10 (A2, architect-points §8): an import dated on or before a live opening balance on its account; the dates gate, its own code.
+  ['23514', whole("raw transaction % is dated on or before its account's opening balance"), 'G3', 'before_opening'],
   ['23514', whole('journal entry % is linked to no draft'), 'G4', 'already_posted'],
   ['23514', whole('journal entry % links drafts but is not marked imported'), 'G4', 'already_posted'],
   ['23514', whole('raw transaction % is posted without an entry'), 'G4', 'already_posted'],

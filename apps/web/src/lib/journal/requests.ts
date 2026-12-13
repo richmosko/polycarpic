@@ -1,9 +1,13 @@
 // The two hand-entry routes (ruling §4). An error body is a code plus the few fields §4 names; nothing the service sends is ever shown.
 import type { PostedBy, Side } from '../transactions/types';
+import type { DuplicateCandidate } from './types';
 
 export type SentLine = { accountId: string; side: Side; amount: string; memo: string | null };
 export type EntryBody = { kind: 'entry'; postingDate: string; description: string; lines: SentLine[] };
 export type OpeningBody = { kind: 'opening'; accountId: string; postingDate: string; amount: string };
+export type Direction = 'increase' | 'decrease';
+export type AdjustmentBody = { kind: 'adjustment'; custodialAccountId: string; direction: Direction; amount: string; postingDate: string; reason: string; offsetAccountId: string | null };
+export type CorrectAdjustmentBody = Omit<AdjustmentBody, 'custodialAccountId'>;
 export type CorrectOpeningBody = { kind: 'opening'; postingDate: string; amount: string };
 
 type Posted = { entryId: string; journalNumber: string };
@@ -13,6 +17,8 @@ export type JournalAnswer = {
   status: number;
   code: string | null;
   line?: number;
+  /** before_feed: the day the account's imports start. */
+  feedStart?: string;
   journalNumber?: string;
   by?: PostedBy;
   at?: string;
@@ -41,6 +47,7 @@ async function send(path: string, body: unknown, fetcher: typeof fetch): Promise
       status: r.status,
       code: text(data.code) ?? null,
       line: typeof data.line === 'number' ? data.line : undefined,
+      feedStart: text(data.feedStart),
       journalNumber: text(data.journalNumber),
       by: by(data.by),
       at: text(data.at),
@@ -55,6 +62,31 @@ async function send(path: string, body: unknown, fetcher: typeof fetch): Promise
 
 const base = (entityId: string) => `/api/v1/entities/${encodeURIComponent(entityId)}/journal-entries`;
 
-export const sendEntry = (entityId: string, body: EntryBody | OpeningBody, fetcher: typeof fetch = fetch) => send(base(entityId), body, fetcher);
-export const sendCorrection = (entityId: string, entryId: string, body: EntryBody | CorrectOpeningBody, fetcher: typeof fetch = fetch) =>
+export const sendEntry = (entityId: string, body: EntryBody | OpeningBody | AdjustmentBody, fetcher: typeof fetch = fetch) => send(base(entityId), body, fetcher);
+export const sendCorrection = (entityId: string, entryId: string, body: EntryBody | CorrectOpeningBody | CorrectAdjustmentBody, fetcher: typeof fetch = fetch) =>
   send(`${base(entityId)}/${encodeURIComponent(entryId)}/correct`, body, fetcher);
+
+const isCandidate = (v: unknown): v is DuplicateCandidate => {
+  const r = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  return typeof r.rawTransactionId === 'string' && typeof r.date === 'string' && typeof r.payee === 'string' && typeof r.amount === 'string' && (r.status === 'review' || r.status === 'posted');
+};
+
+/**
+ * The advisory duplicate check (ruling R10): one GET per field commit or Post press, never per keystroke (SC10). Any failure answers "none": the check is advice, never a gate.
+ */
+export async function sendDuplicates(
+  entityId: string,
+  custodialId: string,
+  q: { date: string; direction: Direction; amount: string },
+  fetcher: typeof fetch = fetch,
+): Promise<DuplicateCandidate[]> {
+  const qs = new URLSearchParams({ date: q.date, direction: q.direction, amount: q.amount });
+  try {
+    const r = await fetcher(`/api/v1/entities/${encodeURIComponent(entityId)}/custodial-accounts/${encodeURIComponent(custodialId)}/duplicates?${qs}`);
+    if (!r.ok) return [];
+    const data = (await r.json().catch(() => null)) as { candidates?: unknown } | null;
+    return Array.isArray(data?.candidates) ? data.candidates.filter(isCandidate) : [];
+  } catch {
+    return [];
+  }
+}

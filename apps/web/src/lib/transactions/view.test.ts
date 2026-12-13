@@ -13,6 +13,7 @@ const rule = { ruleId: 'r1', ruleVersion: 1, accountId: 'exp', path: 'Expenses',
 const ref = { ...rule, pattern: 'office supply co.', displayName: 'Office Supply Co.' };
 const row = (over: Partial<ReviewRow> = {}): ReviewRow => ({
   rawTransactionId: 'a',
+  adjustmentMatch: null, beforeOpening: null,
   postedDate: '2026-09-12',
   payee: 'Office Supply Co.',
   amount: '-84.20',
@@ -121,6 +122,53 @@ describe('the dialog', () => {
     expect(typedCents('1,500.00')).toBe(150000n);
     expect(typedCents('0.01')).toBe(1n);
     for (const bad of ['0', '-1', '0.001', '1e3', 'NaN', '1,50', '100000000000000']) expect(typedCents(bad), bad).toBeNull();
+  });
+});
+
+const many1 = () => [row({ rawTransactionId: 'r0' })];
+describe('before_opening (POLY-216 R10)', () => {
+  const note = 'Primary Checking has an opening balance dated on or after this transaction, which already counts it, so nothing was saved. To post it, use Correct entry on the opening balance with an earlier date.';
+  const ctx = { entity: 'Family Trust', group: false, account: 'Primary Checking' };
+  it('Review and post, and a row’s Post: the 409 reads the drawn note, Close only, with the account named  [red if: the generic changed-since text]', () => {
+    for (const action of ['post', 'save'] as const) {
+      const r = refusalOf({ status: 409, code: 'before_opening' }, { ...ctx, action });
+      expect(r.lead).toBe(action === 'post' ? 'Not posted.' : 'Not saved.');
+      expect(r.text).toBe(note);
+      expect(r.closeOnly).toBe(true);
+    }
+  });
+  it('offers no Review action: the row’s toast carries only the note  [red if: the toast offers Review]', () => {
+    expect(refusalOf({ status: 409, code: 'before_opening' }, { ...ctx, action: 'post' }).noAction).toBe(true);
+    expect(refusalOf({ status: 409, code: 'already_posted' }, { ...ctx, action: 'post' }).noAction).toBeUndefined();
+  });
+  it('wins over the group 409 text  [red if: a group post reads "changed since you opened this group"]', () => {
+    expect(refusalOf({ status: 409, code: 'before_opening' }, { ...ctx, action: 'post', group: true }).text).toBe(note);
+  });
+  it('Post selected: the row comes back needing review and its banner line says why  [red if: the generic check text]', async () => {
+    const run = await postMany(many1(), async (part) => ({ status: 200, code: null, results: part.map((r) => ({ rawTransactionId: r.rawTransactionId, status: 'needs_review', gate: 'G3', code: 'before_opening' })) }));
+    expect(banner(run, 'Family Trust').rest).toBe('1 is still here:');
+    expect(banner(run, 'Family Trust').left).toEqual([]);
+    expect(banner(run, 'Family Trust').lines).toEqual(['Office Supply Co.: dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.']);
+  });
+});
+
+describe('Post selected: the count clause', () => {
+  const run = async (codes: (string | null)[]) => {
+    const rows = codes.map((_, i) => row({ rawTransactionId: `r${i}` }));
+    const r = await postMany(rows, async (part) => ({ status: 200, code: null, results: part.map((x, i) => ({ rawTransactionId: x.rawTransactionId, status: 'needs_review', code: codes[i] ?? 'bank_line_mismatch' })) }));
+    return banner(r, 'Family Trust').rest;
+  };
+  it('all can stay selected: "N are still here and stay selected:"  [red if: the verb or the count changes]', async () => {
+    expect(await run([null, null, null])).toBe('3 are still here and stay selected:');
+    expect(await run([null])).toBe('1 is still here and stays selected:');
+  });
+  it('none can: "N are still here:"', async () => {
+    expect(await run(['before_opening', 'before_opening', 'before_opening'])).toBe('3 are still here:');
+    expect(await run(['before_opening'])).toBe('1 is still here:');
+  });
+  it('some can: "N are still here and K stay selected:"', async () => {
+    expect(await run(['before_opening', null, null])).toBe('3 are still here and 2 stay selected:');
+    expect(await run(['before_opening', 'before_opening', null])).toBe('3 are still here and 1 stays selected:');
   });
 });
 

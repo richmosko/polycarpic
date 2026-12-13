@@ -3,14 +3,16 @@
 import { must } from './pg';
 import { scratchEntity, type LedgerFx, type Tx } from './ledger';
 
-/** The 17 base rows of a new entity (ruling §5 `base`), key -> [number, parent key]. Numbers are the ruling's map (§3), the only literals. */
+/** The 18 base rows of a new entity (ruling §5 `base`), key -> [number, parent key]. Numbers are the ruling's map (§3), the only literals. */
 export const BASE_NUMBERS: Readonly<Record<string, [string, string | null]>> = {
   assets: ['1000', null], cash: ['1100', 'assets'], fixed_income: ['1200', 'assets'], marketable: ['1300', 'assets'],
   alternative: ['1400', 'assets'], cash_in_transit: ['1500', 'assets'], suspense: ['1900', 'assets'],
-  liabilities: ['2000', null], credit_cards: ['2100', 'liabilities'], equity: ['3000', null], opening_balance_equity: ['3100', 'equity'],
+  liabilities: ['2000', null], credit_cards: ['2100', 'liabilities'], equity: ['3000', null], opening_balance_equity: ['3100', 'equity'], reconciliation_adjustments: ['3200', 'equity'], // 3200: POLY-216 D1 (ruling R2), one per entity
   income: ['4000', null], st_gain: ['4100', 'income'], lt_gain: ['4200', 'income'],
   investment_expense: ['5000', null], deductible_expense: ['6000', null], living_expense: ['7000', null],
 };
+/** The count of base rows an entity holds. */
+export const BASE_COUNT = Object.keys(BASE_NUMBERS).length;
 export const GROUP_KEYS = ['income', 'investment_expense', 'deductible_expense', 'living_expense'] as const;
 /** Keys that take no posting from a product path (ruling §6, Addendum 2 P1): the roots, the groups, the custodial parents. */
 export const SYSTEM_KEYS = Object.keys(BASE_NUMBERS);

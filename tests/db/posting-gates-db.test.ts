@@ -3,7 +3,7 @@
 // Every refusal asserts SQLSTATE and message, beside a positive case. Titles end [red if: <wrong build>].
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { fail, openSuper, expectRefused, runAs } from './helpers/ledger';
+import { expectGuardsArmed, fail, openSuper, expectRefused, runAs, withLineGuardOff } from './helpers/ledger';
 import { must, psql } from './helpers/pg';
 import { cardWith, count, custodialOf,draftOf, entry, handDraft, handPost, legs, asUser, one, providerAccountOf, raw, statusOf, world, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
@@ -13,7 +13,7 @@ import { postEntry } from '../../packages/ledger/src/index.ts';
 let db: string;
 let w: World;
 beforeAll(async () => { db = cloneMigrated(); connect(db); w = await world(db); });
-afterAll(() => disconnect());
+afterAll(async () => { try { expectGuardsArmed(db); } finally { await disconnect(); } });
 
 const UUID = '[0-9a-f-]{36}';
 const re = (text: string) => new RegExp(`^${text.replace('%', UUID)}$`);
@@ -154,18 +154,21 @@ describe('G3: one bank date (decision 3)', () => {
 });
 
 describe('G4: an import entry and its bank transactions come together (D10, test 6)', () => {
-  it("an entry marked 'import' with no draft is refused; the same entry unmarked commits [red if: a manual entry can pose as imported]", async () => {
-    const make = (sourceRef?: string) => asUser(w.manager, (_q, tx) => postEntry(tx, {
-      entityId: w.e, postingDate: '2026-01-12', description: 'manual', ...(sourceRef ? { sourceRef } : {}),
+  it("an entry marked 'import' with no draft is refused; the same entry marked manual commits [red if: a manual entry can pose as imported]", async () => {
+    const make = (sourceRef: 'import' | 'manual') => asUser(w.manager, (_q, tx) => postEntry(tx, {
+      entityId: w.e, postingDate: '2026-01-12', description: 'manual', sourceRef,
       lines: [{ accountId: w.expenses, currency: 'USD', nativeAmount: '1.00', baseAmount: '1.00' }, { accountId: w.income, currency: 'USD', nativeAmount: '-1.00', baseAmount: '-1.00' }],
     }));
     await refusedAt(make('import'), '23514', re('journal entry % is linked to no draft'));
-    await expect(make()).resolves.toBeTruthy();
+    await expect(make('manual')).resolves.toBeTruthy();
   });
   it('an entry a draft links that is not marked imported is refused [red if: the mark is not checked from the draft side]', async () => {
     const r = raw(w);
-    await refusedAt(handPost(w, w.manager, [r], legs(w, r), { sourceRef: null }), '23514', re('journal entry % links drafts but is not marked imported'));
-    await refusedAt(handPost(w, w.manager, [r], legs(w, r), { sourceRef: 'other' }), '23514', re('journal entry % links drafts but is not marked imported'));
+    // POLY-216: an unmarked or foreign-marked entry no longer reaches this guard (journal_entry_marked refuses it at the insert); a hand marker does, once the hand
+    // line guards are off (the locked cash leg is refused by L3 under every hand marker). SC §4.1 exemption, per-file database, re-armed in finally.
+    for (const sourceRef of ['manual', 'adjustment'] as const) {
+      await refusedAt(withLineGuardOff(db, () => handPost(w, w.manager, [r], legs(w, r), { sourceRef })), '23514', re('journal entry % links drafts but is not marked imported'));
+    }
   });
   it('as the table owner, flipping a bank transaction to posted with no entry fails at COMMIT (D10 third text) [red if: raw_transaction_40_import is missing]', () => {
     const r = raw(w);

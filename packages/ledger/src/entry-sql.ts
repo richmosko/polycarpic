@@ -11,12 +11,14 @@ export interface LineInput {
   fxRate?: string;
   memo?: string;
 }
+/** POLY-216 SC8: every entry that is not a reversal carries one of these; the database refuses any other (journal_entry_marked). */
+export type EntryMarker = 'import' | 'manual' | 'opening' | 'adjustment';
 export interface EntryInput {
   entityId: string;
   /** YYYY-MM-DD */
   postingDate: string;
   description: string;
-  sourceRef?: string;
+  sourceRef: EntryMarker;
   lines: LineInput[];
 }
 export interface PostedEntry {
@@ -75,10 +77,12 @@ const posted = (r: EntryRow): PostedEntry => ({
   replacesEntryId: r.replaces_entry_id,
 });
 
-export async function insertEntry(tx: Tx, e: Omit<EntryInput, 'lines'>, link: { reverses?: string; replaces?: string }): Promise<PostedEntry> {
+/** A reversal alone is unmarked (`sourceRef: null`, written by writeReversal); everything else names its marker. */
+export type EntryHead = Omit<EntryInput, 'lines' | 'sourceRef'> & { sourceRef: EntryMarker | null };
+export async function insertEntry(tx: Tx, e: EntryHead, link: { reverses?: string; replaces?: string }): Promise<PostedEntry> {
   const res = await tx.execute<EntryRow>(sql`
     INSERT INTO public.journal_entry (entity_id, posting_date, description, reverses_entry_id, replaces_entry_id, source_ref)
-    VALUES (${e.entityId}::uuid, ${e.postingDate}::date, ${e.description}, ${link.reverses ?? null}::uuid, ${link.replaces ?? null}::uuid, ${e.sourceRef ?? null})
+    VALUES (${e.entityId}::uuid, ${e.postingDate}::date, ${e.description}, ${link.reverses ?? null}::uuid, ${link.replaces ?? null}::uuid, ${e.sourceRef})
     RETURNING id, entity_id, journal_number::text, posting_date::text, actor_kind, actor_id, reverses_entry_id, replaces_entry_id`);
   return posted(res.rows[0]!);
 }
@@ -100,7 +104,7 @@ export async function writeReversal(
 ): Promise<PostedEntry> {
   const reversal = await insertEntry(
     tx,
-    { entityId: original.entityId, postingDate: original.postingDate, description: `Reversal of ${formatJournalId(original.journalNumber)}` },
+    { entityId: original.entityId, postingDate: original.postingDate, description: `Reversal of ${formatJournalId(original.journalNumber)}`, sourceRef: null },
     { reverses: original.id },
   );
   await tx.execute(sql`

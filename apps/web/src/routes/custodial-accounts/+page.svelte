@@ -6,6 +6,13 @@
   import { CREATE_COPY } from '../../lib/custodial/create';
   import { writeGroupBy, type GroupBy } from '../../lib/custodial/group-by';
   import NewAccountDialog from '../../lib/custodial/NewAccountDialog.svelte';
+  import { invalidateAll } from '$app/navigation';
+  import AdjustDialog from '../../lib/journal/AdjustDialog.svelte';
+  import JournalToast, { type Note } from '../../lib/journal/JournalToast.svelte';
+  import OpeningDialog from '../../lib/journal/OpeningDialog.svelte';
+  import type { LinkedTarget } from '../../lib/journal/types';
+  import type { ComponentProps } from 'svelte';
+  import { journalId } from '../../lib/transactions/requests';
   import Icon from '../../lib/shell/Icon.svelte';
 
   let { data } = $props();
@@ -21,6 +28,42 @@
   let creating = $state(false);
   let added = $state<string | null>(null);
   let opener = $state<HTMLElement | null>(null);
+  // Adjust balance and Set opening balance on a linked account (POLY-216): one dialog at a time, the toast after it posts.
+  type AccountOf = (typeof data.byInstitution)[number]['accounts'][number];
+  let adjusting = $state<AccountOf | null>(null);
+  let setting = $state<AccountOf | null>(null);
+  let note = $state<Note | null>(null);
+  const back = () => opener;
+  const targetOf = (a: AccountOf): LinkedTarget | null => {
+    const l = data.linked[a.id];
+    if (!l?.account) return null;
+    return {
+      custodialId: a.id,
+      custodialName: a.name,
+      institution: a.institution,
+      last4: a.numberLast4,
+      accountType: a.accountType as LinkedTarget['accountType'],
+      account: l.account,
+      feedStart: l.feedStart,
+      staged: l.staged,
+    };
+  };
+  const from = (a: AccountOf, what: (a: AccountOf) => void) => {
+    opener = document.getElementById(`cm-${a.id}-btn`);
+    what(a);
+  };
+  const handDone: ComponentProps<typeof AdjustDialog>['ondone'] = async (r) => {
+    if (r.kind === 'unknown') return void (await invalidateAll());
+    if (r.kind === 'reload') return location.reload();
+    const adjust = adjusting !== null;
+    adjusting = null;
+    setting = null;
+    await invalidateAll();
+    const posted = r.answer.posted;
+    if (!posted) return;
+    note = { kind: adjust ? 'adjustment' : 'opening', jid: journalId(posted.journalNumber), text: r.summary.text, amount: r.summary.amount, entryId: posted.entryId };
+  };
+  const entryHref = (entryId: string) => `/transactions?${new URLSearchParams({ entity: data.entityId ?? '', entry: entryId })}`;
   const owed = $derived(t.owed === null ? null : owedLine(t.owed, t.net, t.netOf));
 </script>
 
@@ -62,7 +105,7 @@
     {#if t.count === 0}
       <p class="text-muted-foreground py-2 text-[13px]">
         No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash.
-        {data.canManage ? 'Add the first with New account.' : 'An owner or manager of this entity adds them.'}
+        {data.canManage ? 'Add the first with New account. Adjust balance and Set opening balance appear on each card once it exists.' : 'An owner or manager of this entity adds them.'}
       </p>
     {:else}
       <div class="mt-3.5 grid grid-cols-2 gap-4 min-[1101px]:grid-cols-4">
@@ -119,10 +162,27 @@
         </div>
         <div class="flex flex-col gap-6">
           {#each g.accounts as account (account.id)}
-            <AccountCard {account} />
+            <AccountCard {account} linked={data.linked[account.id] ?? null} onadjust={() => from(account, (a) => (adjusting = a))} onopening={() => from(account, (a) => (setting = a))} />
           {/each}
         </div>
       </section>
     {/each}
   {/if}
 </div>
+
+{#if adjusting && data.entityId && targetOf(adjusting)}
+  <AdjustDialog entityId={data.entityId} entity={data.entity?.name ?? 'this entity'} target={targetOf(adjusting)!} accounts={data.entryAccounts} returnFocus={back} onclose={() => (adjusting = null)} ondone={handDone} />
+{/if}
+{#if setting && data.entityId && targetOf(setting)}
+  {@const t = targetOf(setting)!}
+  <OpeningDialog
+    entityId={data.entityId}
+    entity={data.entity?.name ?? 'this entity'}
+    account={{ ...t.account, inactive: false }}
+    linked={{ custodialName: t.custodialName, institution: t.institution, last4: t.last4, accountType: t.accountType, feedStart: t.feedStart }}
+    returnFocus={back}
+    onclose={() => (setting = null)}
+    ondone={handDone}
+  />
+{/if}
+{#if note}<JournalToast {note} href={entryHref(note.entryId)} />{/if}

@@ -46,4 +46,12 @@ describe('the rate limit', () => {
     expect(src).toMatch(/LimitedAction\s*=[^;]*'entry'/);
     expect(src).toMatch(/POSTING_PER_ACCOUNT[^=]*=\s*\{[^}]*\bentry:\s*60\b/);
   });
+  // ruling.md §8 (POLY-216): one new code, before_opening, on the error bodies (48 to 49) and on the bulk row's check enum.
+  it('ERROR_CODES is 49 with before_opening, and CHECK_CODES carries before_opening  [red if: the code is missing or another is added]', async () => {
+    expect(ERROR_CODES).toHaveLength(49);
+    expect(ERROR_CODES as readonly string[]).toContain('before_opening');
+    const { CHECK_CODES } = await import('@poly/posting/checks');
+    expect(CHECK_CODES as readonly string[]).toContain('before_opening');
+    expect(CHECK_CODES).toHaveLength(14);
+  });
 });

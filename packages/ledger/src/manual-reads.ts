@@ -1,16 +1,68 @@
 // The reads of journal entries by hand (POLY-211 ruling §2.2). Each runs on the caller's transaction as `poly_app`, under row-level security,
 // and filters `entity_id` itself (SC10); none is a definer. The journal-SQL lint keeps journal tables inside this package, reads included.
 import { sql, type Tx } from '@poly/db';
-import type { Decimal } from './errors.ts';
-import { UUID } from './entry-sql.ts';
-import type { AccountClass, EntryAccount, EntrySide, EntryTakes } from './chart-types.ts';
+import { LedgerForbidden, LedgerInputError, LedgerRefused, type Decimal } from './errors.ts';
+import { checkDate, UUID } from './entry-sql.ts';
+import { MANUAL_AMOUNT } from './chart-types.ts';
+import type { AccountClass, DuplicateCandidate, EntryAccount, EntrySide, EntryTakes } from './chart-types.ts';
+
+/**
+ * The possible-duplicate read of Adjust balance (POLY-216 ruling R10): bank rows of the custodial account with the same signed amount on its locked
+ * account, dated within a day of the adjustment, For review (`unposted`) or Posted. Advice only, never a control. Runs as the caller under row-level
+ * security (no definer), so it shows only rows the caller already reads. Nearest date first, For review first on a tie, at most 3.
+ */
+export async function duplicateCandidates(
+  tx: Tx, entityId: string, custodialAccountId: string, q: { date: string; direction: 'increase' | 'decrease'; amount: string },
+): Promise<DuplicateCandidate[]> {
+  // Who may ask: a manager of the entity (a viewer is 403, anyone else and any custodial account that is not the entity's is the one 404).
+  if (typeof entityId !== 'string' || !UUID.test(entityId) || typeof custodialAccountId !== 'string' || !UUID.test(custodialAccountId)) throw new LedgerRefused();
+  const who = await tx.execute<{ member: boolean; manager: boolean; known: boolean }>(sql`
+    SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager,
+           EXISTS (SELECT 1 FROM public.custodial_account c WHERE c.entity_id = ${entityId}::uuid AND c.id = ${custodialAccountId}::uuid) AS known`);
+  const w = who.rows[0]!;
+  if (!w.member) throw new LedgerRefused();
+  if (!w.manager) throw new LedgerForbidden();
+  if (!w.known) throw new LedgerRefused();
+  checkDate(q.date);
+  if (typeof q.amount !== 'string' || !MANUAL_AMOUNT.test(q.amount) || Number(q.amount) <= 0) throw new LedgerInputError('bad_amount', 'an amount is dollars and cents above zero');
+  if (q.direction !== 'increase' && q.direction !== 'decrease') throw new LedgerInputError('bad_amount', 'an adjustment increases or decreases the balance');
+  const res = await tx.execute<{ id: string; date: string; payee: string; amount: string; status: string; entry_id: string | null; journal_number: string | null }>(sql`
+    WITH locked AS (
+      SELECT a.normal_side FROM public.ledger_account a JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+       WHERE a.entity_id = ${entityId}::uuid AND a.custodial_account_id = ${custodialAccountId}::uuid
+         AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))
+    ), want AS (
+      -- The signed amount of the adjustment's line on the locked account: an increase lies on the stored normal side (debit is positive).
+      SELECT CASE WHEN (${q.direction}::text = 'increase') = (l.normal_side = 'debit') THEN ${q.amount}::numeric ELSE -(${q.amount}::numeric) END AS amount
+        FROM locked l
+    )
+    SELECT r.id, r.posted_date::text AS date, r.payee, round(r.amount, 2)::text AS amount, r.status, d.entry_id, e.journal_number::text AS journal_number
+      FROM public.raw_transaction r
+      JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+      JOIN want w ON r.amount = w.amount
+      LEFT JOIN public.draft d ON d.entity_id = r.entity_id AND d.raw_transaction_id = r.id AND d.entry_id IS NOT NULL
+      LEFT JOIN public.journal_entry e ON e.entity_id = d.entity_id AND e.id = d.entry_id
+     WHERE r.entity_id = ${entityId}::uuid AND p.custodial_account_id = ${custodialAccountId}::uuid AND r.status IN ('unposted', 'posted')
+       AND r.posted_date BETWEEN (${q.date}::date - 1) AND (${q.date}::date + 1)
+     ORDER BY abs(r.posted_date - ${q.date}::date), CASE WHEN r.status = 'unposted' THEN 0 ELSE 1 END, r.id
+     LIMIT 3`);
+  return res.rows.map((r) => ({
+    rawTransactionId: r.id,
+    date: r.date,
+    payee: r.payee,
+    amount: r.amount,
+    status: r.status === 'posted' ? 'posted' : 'review',
+    entryId: r.status === 'posted' ? r.entry_id : null,
+    journalNumber: r.status === 'posted' ? r.journal_number : null,
+  }));
+}
 
 /**
  * Every non-root account of the entity, in number order, with its class and whether a hand line may name it (`takes`, ruling §2.2). The order
  * of the answer: custodial, then inactive, then securities, then `yes` on the postable predicate, else `kept`.
  */
 export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAccount[]> {
-  const res = await tx.execute<{ id: string; number: string; name: string; path: string; class: AccountClass; normalSide: EntrySide; takes: EntryTakes }>(sql`
+  const res = await tx.execute<{ id: string; number: string; name: string; path: string; class: AccountClass; normalSide: EntrySide; takes: EntryTakes; systemKey: string | null }>(sql`
     WITH RECURSIVE tree AS (
       SELECT a.id, a.number, a.name, a.name::text AS path, a.class, a.normal_side, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
@@ -19,7 +71,7 @@ export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAcco
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id
        WHERE c.entity_id = ${entityId}::uuid
     )
-    SELECT id, number, name, path, class, normal_side AS "normalSide",
+    SELECT id, number, name, path, class, normal_side AS "normalSide", system_key AS "systemKey",
            CASE WHEN custodial_account_id IS NOT NULL THEN 'custodial'
                 WHEN inactive_at IS NOT NULL THEN 'inactive'
                 WHEN nature_class IN ('fixed_income', 'marketable') THEN 'securities'
@@ -53,12 +105,23 @@ export interface TrailEntry {
   postedAt: string;
   lines: ManualEntryLine[];
 }
+export interface LinkedCustodial {
+  id: string;
+  name: string;
+  institution: string;
+  last4: string | null;
+  accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card';
+  feedStart: string | null;
+}
 export interface ManualEntry {
   entryId: string;
   journalNumber: string;
   postingDate: string;
   description: string;
-  source: 'entry' | 'opening';
+  source: 'entry' | 'opening' | 'adjustment';
+  /** An adjustment, or an opening balance on a locked account: the custodial account it sets or adjusts, and its line on the locked account signed (debit positive); null otherwise. */
+  custodial: LinkedCustodial | null;
+  signedAmount: Decimal | null;
   /** The sum of the debits, two decimals. */
   amount: Decimal;
   currency: string;
@@ -70,7 +133,7 @@ export interface ManualEntry {
 }
 
 const LIVE = (entityId: string) => sql`
-  e.entity_id = ${entityId}::uuid AND e.source_ref IN ('manual', 'opening') AND e.reverses_entry_id IS NULL
+  e.entity_id = ${entityId}::uuid AND e.source_ref IN ('manual', 'opening', 'adjustment') AND e.reverses_entry_id IS NULL
   AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)`;
 
 const list = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
@@ -79,7 +142,7 @@ const ISO = (col: string) => sql.raw(`to_char(${col} AT TIME ZONE 'UTC', 'YYYY-M
 type EntryCols = { id: string; journal_number: string; posting_date: string; description: string; source_ref: string; actor_id: string; posted_at: string; replaces_entry_id: string | null };
 
 /**
- * The live hand entries (marked `manual` or `opening`, not a reversal, not reversed), newest posting date first, then highest journal number: at
+ * The live hand entries (marked `manual`, `opening` or `adjustment`, not a reversal, not reversed), newest posting date first, then highest journal number: at
  * most `limit` rows, plus the entry `focus` names when it is a live hand entry of this entity (anything else adds nothing).
  */
 export async function manualEntries(tx: Tx, entityId: string, o: { limit: number; focus?: string | undefined }): Promise<ManualEntry[]> {
@@ -132,6 +195,21 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
     slot.lines.push({ accountId: l.account_id, side: l.side, amount: l.amount, memo: l.memo, path: l.path, number: l.number, normalSide: l.normal_side, inactive: l.inactive });
     byEntry.set(l.entry_id, slot);
   }
+  // An adjustment's or an opening's custodial account and the signed amount of its line on the locked account (the one line of a custodial account's locked kind).
+  const adj = main.rows.filter((m) => m.source_ref === 'adjustment' || m.source_ref === 'opening').map((m) => m.id);
+  const custodial = new Map<string, { custodial: LinkedCustodial; signed: string }>();
+  if (adj.length > 0) {
+    const cr = await tx.execute<{ entry_id: string; id: string; name: string; institution: string; last4: string | null; account_type: LinkedCustodial['accountType']; feed: string | null; signed: string }>(sql`
+      SELECT l.entry_id, c.id, c.name, c.institution, c.number_mask AS last4, c.account_type, l.native_amount::text AS signed,
+             (SELECT min(r.posted_date)::text FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+               WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.id) AS feed
+        FROM public.journal_line l
+        JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+        JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+       WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(adj)})
+         AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
+    for (const r of cr.rows) custodial.set(r.entry_id, { custodial: { id: r.id, name: r.name, institution: r.institution, last4: r.last4, accountType: r.account_type, feedStart: r.feed }, signed: r.signed });
+  }
   const linesOf = (id: string): ManualEntryLine[] => byEntry.get(id)?.lines ?? [];
 
   const rows = main.rows.map((m): ManualEntry => {
@@ -147,7 +225,9 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
       journalNumber: m.journal_number,
       postingDate: m.posting_date,
       description: m.description,
-      source: m.source_ref === 'opening' ? 'opening' : 'entry',
+      source: m.source_ref === 'opening' ? 'opening' : m.source_ref === 'adjustment' ? 'adjustment' : 'entry',
+      custodial: custodial.get(m.id)?.custodial ?? null,
+      signedAmount: custodial.get(m.id)?.signed ?? null,
       amount: `${digits.slice(0, -2)}.${digits.slice(-2)}`,
       currency: byEntry.get(m.id)?.currency ?? 'USD',
       actorId: m.actor_id,

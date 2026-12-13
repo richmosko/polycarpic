@@ -3,6 +3,8 @@
   import { tick, untrack, type ComponentProps } from 'svelte';
   import EntryDialog from '../journal/EntryDialog.svelte';
   import JournalToast, { type Note } from '../journal/JournalToast.svelte';
+  import AdjustDialog from '../journal/AdjustDialog.svelte';
+  import { targetOfAdjustment } from '../journal/adjust';
   import OpeningDialog from '../journal/OpeningDialog.svelte';
   import type { EntryAccount, ManualRow } from '../journal/types';
   import Icon from '../shell/Icon.svelte';
@@ -26,6 +28,7 @@
     reload,
     failed = false,
     entry = null,
+    review = null,
   }: {
     /** Null until a read has arrived. */
     data: ReviewData | null;
@@ -38,6 +41,8 @@
     failed?: boolean;
     /** `?entry=` on arrival: the hand entry to show, on Posted, with its popover open. */
     entry?: string | null;
+    /** `?review=` on arrival: the For review row whose review dialog opens once the list is read (Adjust balance's "Match to that transaction instead"). */
+    review?: string | null;
   } = $props();
 
   const canPost = $derived(role !== 'viewer');
@@ -52,7 +57,8 @@
   const ready = $derived(selection.filter((r) => notReady(r) === null));
   const unready = $derived(selection.filter((r) => notReady(r) !== null));
   const problem = $derived(selection.length > 1 ? groupProblem(selection) : null);
-  const allPicked = $derived(waiting.length > 0 && selection.length === waiting.length);
+  const selectable = $derived(waiting.filter((r) => r.beforeOpening === null));
+  const allPicked = $derived(selectable.length > 0 && selection.length === selectable.length);
   const toggle = (id: string) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
 
   let open = $state<ReviewRow[] | null>(null);
@@ -63,7 +69,7 @@
   let toast = $state<{ journalId: string | null; text: string; amount?: string } | null>(null);
   let rowRefusal = $state<{ refusal: Refusal; row: ReviewRow } | null>(null);
   // Hand entries (POLY-211): the dialog that is open, the note after it posts, the entry whose popover is open and the one just posted.
-  let hand = $state<{ kind: 'new' } | { kind: 'correct'; row: ManualRow } | { kind: 'opening'; row: ManualRow } | null>(null);
+  let hand = $state<{ kind: 'new' } | { kind: 'correct'; row: ManualRow } | { kind: 'opening'; row: ManualRow } | { kind: 'adjustment'; row: ManualRow } | null>(null);
   let note = $state<Note | null>(null);
   let opened = $state<string | null>(untrack(() => entry));
   let marked = $state<string | null>(untrack(() => entry));
@@ -81,6 +87,14 @@
     rowRefusal = null;
     note = null;
   };
+
+  let reviewAsked = untrack(() => review);
+  $effect(() => {
+    const row = reviewAsked ? waiting.find((r) => r.rawTransactionId === reviewAsked) : undefined;
+    if (!row) return;
+    reviewAsked = null;
+    openDialog([row]);
+  });
 
   function openDialog(rows: ReviewRow[]) {
     clearNotes();
@@ -117,6 +131,7 @@
       ruleName: rows[0]!.rule ? ruleName(rows[0]!.rule) : undefined,
       blockedRow: rows.map((r) => now.get(r.rawTransactionId)).find((r) => r?.blocked) ?? null,
       payee: rows[0]!.payee,
+      account: rows[0]!.source.accountName,
     });
   }
 
@@ -267,7 +282,7 @@
   function correct(row: ManualRow) {
     clearNotes();
     handOpener = root?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(row.entryId)}"] .je-link`) ?? null;
-    hand = row.source === 'opening' ? { kind: 'opening', row } : { kind: 'correct', row };
+    hand = row.source === 'opening' ? { kind: 'opening', row } : row.source === 'adjustment' ? { kind: 'adjustment', row } : { kind: 'correct', row };
   }
   const handDone: ComponentProps<typeof EntryDialog>['ondone'] = async (r) => {
     if (r.kind === 'unknown') {
@@ -399,13 +414,13 @@
                   <input
                     type="checkbox"
                     class="pending-checkbox"
-                    aria-label="Select all {waiting.length}"
+                    aria-label="Select all {selectable.length}"
                     checked={allPicked}
                     disabled={progress !== null}
                     use:indeterminate={selection.length > 0 && !allPicked}
-                    onchange={() => (picked = allPicked ? [] : waiting.map((r) => r.rawTransactionId))}
+                    onchange={() => (picked = allPicked ? [] : selectable.map((r) => r.rawTransactionId))}
                   />
-                  <span>Select all {waiting.length}</span>
+                  <span>Select all {selectable.length}</span>
                 </label>
               </div>
             {/if}
@@ -475,6 +490,7 @@
                   onopen={() => openDialog([row])}
                   onpost={() => postRow(row)}
                   onuserule={() => useRulesAccount(row)}
+                  entryHref={(id) => `/transactions?${new URLSearchParams({ entity: entityId, entry: id })}`}
                 />
               {/each}
             </div>
@@ -520,7 +536,7 @@
   {:else if rowRefusal}
     <div class="toast post-refusal" role="alert">
       <span class="icon"><Icon name="circle-alert" class="" /></span><span><strong>{rowRefusal.refusal.lead}</strong> {rowRefusal.refusal.text}</span>
-      {#if waiting.some((r) => r.rawTransactionId === rowRefusal?.row.rawTransactionId)}
+      {#if !rowRefusal.refusal.noAction && waiting.some((r) => r.rawTransactionId === rowRefusal?.row.rawTransactionId)}
         <button class="link-btn toast-action" type="button" onclick={() => openDialog([waiting.find((r) => r.rawTransactionId === rowRefusal!.row.rawTransactionId)!])}>Review</button>
       {/if}
     </div>
@@ -533,6 +549,8 @@
   <EntryDialog {entityId} {entity} accounts={entryAccounts} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
 {:else if hand?.kind === 'correct'}
   <EntryDialog {entityId} {entity} accounts={entryAccounts} original={hand.row} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
+{:else if hand?.kind === 'adjustment' && targetOfAdjustment(hand.row)}
+  <AdjustDialog {entityId} {entity} target={targetOfAdjustment(hand.row)!} accounts={entryAccounts} original={hand.row} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
 {:else if hand?.kind === 'opening'}
   {@const leg = hand.row.lines.find((l) => l.number !== '3100') ?? hand.row.lines[0]!}
   <OpeningDialog
@@ -540,6 +558,7 @@
     {entity}
     account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide, inactive: leg.inactive }}
     original={hand.row}
+    linked={hand.row.custodial ? { custodialName: hand.row.custodial.name, institution: hand.row.custodial.institution, last4: hand.row.custodial.last4, accountType: hand.row.custodial.accountType, feedStart: hand.row.custodial.feedStart } : null}
     onclose={() => (hand = null)}
     ondone={handDone}
     returnFocus={() => handOpener}

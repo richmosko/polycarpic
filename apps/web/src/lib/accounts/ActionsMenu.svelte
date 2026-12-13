@@ -15,6 +15,7 @@
     onadd,
     onentry,
     onopening,
+    onadjust,
     onrename,
     oninactive,
     onactive,
@@ -27,6 +28,8 @@
     onentry: () => void;
     /** Set opening balance. */
     onopening: () => void;
+    /** Adjust balance, on a linked account's cash or liability line (POLY-216). */
+    onadjust: () => void;
     onrename: () => void;
     oninactive: () => void;
     onactive: () => void;
@@ -42,7 +45,9 @@
   const canAdd = $derived(!account.inactive && account.add !== null);
   // An account that takes hand entries leads with New journal entry on it and, when it is an asset or a liability, Set opening balance (POLY-211).
   const canEnter = $derived(account.canEnter === true && !account.inactive);
-  const canOpenAny = $derived(canEnter && (account.class === 'asset' || account.class === 'liability'));
+  const linked = $derived(account.canAdjust === true);
+  const noFeed = $derived(account.feedStart === null);
+  const canOpenAny = $derived((canEnter && (account.class === 'asset' || account.class === 'liability')) || linked);
   const openTaken = $derived(account.canOpen !== true);
   const manage = $derived(account.canRename);
   /** A dialog takes the focus; the menu must not take it back to its trigger as it closes. */
@@ -71,6 +76,12 @@
       }}
       class="bg-popover text-popover-foreground border-popover-border z-40 w-[288px] max-w-[calc(100vw-1.5rem)] rounded-md border p-1.5 text-left shadow-lg"
     >
+      {#if linked}
+        <DropdownMenu.Item closeOnSelect={!noFeed} onSelect={() => pick(onadjust, noFeed)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={noFeed} reasonId="{uid}-adjust-why"><Icon name="scale" class="text-muted-foreground size-4 shrink-0" />{J.adjust}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+        {#if noFeed}<p id="{uid}-adjust-why" class={why}>{J.adjustNoImports}</p>{/if}
+      {/if}
       {#if canEnter}
         <DropdownMenu.Item onSelect={() => pick(onentry)} class={item}>
           {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="notebook-pen" class="text-muted-foreground size-4 shrink-0" />{J.entryOnAccount}</MenuAction>{/snippet}
@@ -80,9 +91,9 @@
         <DropdownMenu.Item closeOnSelect={!openTaken} onSelect={() => pick(onopening, openTaken)} class={item}>
           {#snippet child({ props })}<MenuAction item={props} unavailable={openTaken} reasonId="{uid}-opening-why"><Icon name="flag" class="text-muted-foreground size-4 shrink-0" />{J.setOpening}</MenuAction>{/snippet}
         </DropdownMenu.Item>
-        {#if openTaken}<p id="{uid}-opening-why" class={why}>{J.openingTaken(account.opening?.journalNumber ?? '')}</p>{/if}
+        {#if openTaken}<p id="{uid}-opening-why" class={why}>{account.opening ? J.openingTaken(account.opening.journalNumber) : J.openingNoImports}</p>{/if}
       {/if}
-      {#if canEnter && manage}<DropdownMenu.Separator class="bg-border my-1 h-px" />{/if}
+      {#if (canEnter || linked) && manage}<DropdownMenu.Separator class="bg-border my-1 h-px" />{/if}
       {#if manage}
       {#if canAdd}
         <DropdownMenu.Item onSelect={() => pick(onadd)} class={item}>

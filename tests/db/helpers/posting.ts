@@ -140,12 +140,12 @@ export async function handDraft(q: Q, w: World, r: Raw): Promise<string> {
  * An import entry written without posting.confirm: the entry through @poly/ledger (debits positive), then each bank transaction's
  * draft linked to it. None of the application's gates run, so what refuses here is the database.
  */
-export async function handPost(w: World, as: User, rows: Raw[], lines: HandLine[], o: { date?: string; sourceRef?: string | null } = {}): Promise<{ entry: string; drafts: string[] }> {
+export async function handPost(w: World, as: User, rows: Raw[], lines: HandLine[], o: { date?: string; sourceRef?: 'import' | 'manual' | 'opening' | 'adjustment' } = {}): Promise<{ entry: string; drafts: string[] }> {
   return asUser(as, async (q, tx) => {
     const drafts: string[] = [];
     for (const r of rows) drafts.push(await handDraft(q, w, r));
     const made = await postEntry(tx, {
-      entityId: w.e, postingDate: o.date ?? rows[0]!.date, description: 'by hand', ...(o.sourceRef === null ? {} : { sourceRef: o.sourceRef ?? 'import' }),
+      entityId: w.e, postingDate: o.date ?? rows[0]!.date, description: 'by hand', sourceRef: o.sourceRef ?? 'import', // POLY-216 SC8: the marker is required; no caller can ask for none any more
       lines: lines.map((l) => ({ accountId: l.account, currency: l.currency ?? 'USD', nativeAmount: l.amount, baseAmount: l.amount })),
     });
     for (const d of drafts) await q(`UPDATE public.draft SET entry_id = $1 WHERE id = $2`, [made.id, d]);

@@ -23,13 +23,19 @@ function operation(route: ApiRoute): Record<string, unknown> {
     required: true,
     schema: jsonSchema(schema as z.ZodType, 'input'),
   }));
+  const query = Object.entries(route.request?.query?.shape ?? {}).map(([name, schema]) => ({
+    name,
+    in: 'query',
+    required: true,
+    schema: jsonSchema(schema as z.ZodType, 'input'),
+  }));
   const responses = Object.fromEntries(
     Object.entries(route.responses).map(([status, r]) => [status, { description: r.description, ...(r.schema ? { content: content(r.schema, 'output') } : {}) }]),
   );
   return {
     summary: route.summary,
     security: route.public ? [] : [{ [SESSION]: [] }],
-    ...(params.length ? { parameters: params } : {}),
+    ...(params.length + query.length ? { parameters: [...params, ...query] } : {}),
     ...(route.request?.body ? { requestBody: { required: true, content: content(route.request.body, 'input') } } : {}),
     responses,
   };

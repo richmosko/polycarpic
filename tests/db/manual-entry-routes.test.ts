@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
-import { count, world, type World } from './helpers/posting';
+import { count, handPost, legs, raw, world, type World } from './helpers/posting';
 import { must } from './helpers/pg';
 import { clearLog, logLines, rawLog, webErrors, logStream } from './helpers/web-log';
 import { connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
@@ -227,8 +227,9 @@ describe('Set opening balance (kind opening)', () => {
     expect(rl.status, rl.text).toBe(201);
     expect(rowsOf(db, `SELECT line_no, account_id, native_amount::text FROM public.journal_line WHERE entry_id = '${rl.body.entryId}' ORDER BY line_no`)).toEqual([['1', obe, '9000.0000'], ['2', l, '-9000.0000']]);
   });
-  it.each(['income', 'custodial', 'obe', 'root', 'lots', 'equity'] as const)('an opening on %s account is 422 not_postable', async (k) => {
-    const id = { income: w.income, custodial: w.cash, obe: h.obe, root: h.root, lots: h.lots, equity: h.equity }[k];
+  // POLY-216 (ruling §3.7, R7): a locked custodial account (w.cash) is now a legal opening target; its answers (no_imports, before_feed) are in linked-opening.test.ts.
+  it.each(['income', 'obe', 'root', 'lots', 'equity'] as const)('an opening on %s account is 422 not_postable', async (k) => {
+    const id = { income: w.income, obe: h.obe, root: h.root, lots: h.lots, equity: h.equity }[k];
     const a = await post(opening(id));
     expect(a.status).toBe(422);
     expect(a.body.code).toBe('not_postable');
@@ -318,12 +319,9 @@ describe('not_correctable (the original is not a hand entry, is a reversal, or t
     let target = orig.entryId;
     let b: unknown = body();
     if (what.startsWith('imported')) {
-      target = await asUser(w.manager, async (q) => {
-        const id = await rawEntry(q, w, null);
-        await rawLine(q, w, id, 1, w.expenses, '5.0000');
-        await rawLine(q, w, id, 2, w.income, '-5.0000');
-        return id;
-      });
+      // POLY-216: an imported entry is one posted from a bank row (marker 'import', linked to its draft); an unmarked entry cannot exist
+      const r = raw(w, { date: '2026-01-05', amount: '-5.00' });
+      target = (await handPost(w, w.manager, [r], legs(w, r))).entry;
     }
     if (what === 'reversal') {
       const c = await correctRoute(w, w.manager, orig.entryId, body());

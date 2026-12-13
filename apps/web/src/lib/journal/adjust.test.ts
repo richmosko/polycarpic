@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import { leadFirst } from '../accounts/view';
+import { splitAmount } from './model';
+import { stagedCaution, targetOfAdjustment, adjustmentFields, adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
+import { refusalOf } from './refusals';
+import type { LinkedTarget } from './types';
+
+const t = (kind: 'asset' | 'card'): LinkedTarget => ({
+  custodialId: 'ca1',
+  custodialName: kind === 'asset' ? 'Primary Checking' : 'Travel Card',
+  institution: 'Bank Y',
+  last4: '1234',
+  accountType: kind === 'asset' ? 'checking' : 'credit_card',
+  account: kind === 'asset'
+    ? { id: 'a1', number: '1100-001', name: 'Bank Y checking', path: 'Assets › Cash › Bank Y checking', class: 'asset', normalSide: 'debit' }
+    : { id: 'a2', number: '2100-001', name: 'Travel Card', path: 'Liabilities › Travel Card', class: 'liability', normalSide: 'credit' },
+  feedStart: '2025-03-03',
+  staged: null,
+});
+const today = '2026-09-14';
+
+describe('adjustSides (R4)', () => {
+  it('signs by the stored normal side, not by class', () => {
+    expect(adjustSides('debit', 'decrease')).toEqual({ linked: 'credit', other: 'debit' });
+    expect(adjustSides('debit', 'increase')).toEqual({ linked: 'debit', other: 'credit' });
+    // A card: "Decrease what you owe" debits the liability.
+    expect(adjustSides('credit', 'decrease')).toEqual({ linked: 'debit', other: 'credit' });
+    expect(adjustSides('credit', 'increase')).toEqual({ linked: 'credit', other: 'debit' });
+  });
+});
+
+describe('directionCards', () => {
+  it('speaks of what is owed on a card', () => {
+    expect(directionCards(t('card')).map((c) => c.title)).toEqual(['Decrease what you owe', 'Increase what you owe']);
+    expect(directionCards(t('asset')).map((c) => c.title)).toEqual(['Decrease the balance', 'Increase the balance']);
+  });
+});
+
+describe('adjustReadiness: first match wins, as DESIGN lists them', () => {
+  it('a date before the feed holds Post back after every other hint', () => {
+    const f = { direction: 'decrease' as const, amount: '1.00', date: '2025-02-01', reason: 'Why.' };
+    expect(adjustReadiness(f, '2025-03-01', '2025-02-20').hint).toBe('Fix the date to post.');
+    expect(adjustReadiness({ ...f, reason: '' }, '2025-03-01', '2025-02-20').hint).toBe('Enter a reason to post.');
+    expect(adjustReadiness({ ...f, date: '2025-02-20' }, '2025-03-01', '2025-02-20').ready).toBe(true);
+  });
+  const ok = { direction: 'decrease' as const, amount: '37.18', date: today, reason: 'Interest the feed rounded down.' };
+  it('names the first thing missing', () => {
+    expect(adjustReadiness({ ...ok, direction: null, amount: '', reason: '' }, today).hint).toBe('Choose decrease or increase to post.');
+    expect(adjustReadiness({ ...ok, amount: '0' , reason: '' }, today).hint).toBe('Fix the amount to post.');
+    expect(adjustReadiness({ ...ok, amount: '', reason: '' }, today).hint).toBe('Enter an amount to post.');
+    expect(adjustReadiness({ ...ok, reason: '  ' }, today).hint).toBe('Enter a reason to post.');
+    expect(adjustReadiness({ ...ok, date: '2026-09-15' }, today).hint).toBe('Choose today or an earlier date to post.');
+    expect(adjustReadiness({ ...ok, date: '' }, today).hint).toBe('Choose a date to post.');
+  });
+  it('posts when everything is there', () => expect(adjustReadiness(ok, today)).toEqual({ ready: true, hint: '' }));
+  it('refuses, never cuts, a reason over 500 characters or with a hidden character', () => {
+    expect(reasonProblem('x'.repeat(501))).toBe('Use 500 characters or fewer.');
+    expect(reasonProblem('x'.repeat(500))).toBeNull();
+    expect(reasonProblem('a\u202eb')).toBe('Remove the hidden formatting characters.');
+    expect(reasonProblem('')).toBe('Enter a reason.');
+  });
+});
+
+describe('the line sentence and the signed amounts', () => {
+  it('reads what the linked line does', () => {
+    expect(adjustEffect(t('asset'), 'decrease', 3718n)).toBe('What you own in Bank Y checking goes down by $37.18.');
+    expect(adjustEffect(t('asset'), 'increase', 150000n)).toBe('What you own in Bank Y checking goes up by $1,500.00.');
+    expect(adjustEffect(t('card'), 'decrease', 1000n)).toBe('What you owe on Travel Card goes down by $10.00.');
+    expect(adjustEffect(t('asset'), null, 100n)).toBeNull();
+    expect(adjustEffect(t('asset'), 'decrease', null)).toBeNull();
+  });
+  it('signs the toast like a bank row: a debit is plus, a credit minus', () => {
+    expect(adjustToastAmount(t('asset'), 'decrease', 3718n)).toBe('−$37.18');
+    expect(adjustToastAmount(t('asset'), 'increase', 3718n)).toBe('+$37.18');
+    expect(adjustToastAmount(t('card'), 'decrease', 3718n)).toBe('+$37.18');
+  });
+  it('shows a candidate signed as the route sends it', () => {
+    const c = { rawTransactionId: 'r', date: '2026-09-12', payee: 'Stripe Payout', amount: '1500.00', status: 'review' as const, entryId: null, journalNumber: null };
+    expect(candidateAmount(c)).toBe('+$1,500.00');
+    expect(candidateAmount({ ...c, amount: '-1500.00' })).toBe('−$1,500.00');
+  });
+});
+
+describe('before_feed (ruling §5)', () => {
+  it('moves the cap and names the day', () => {
+    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { entity: 'Mosko household', mode: 'opening', account: () => '1100-001 Bank Y checking', custodial: 'Primary Checking' });
+    expect(r.lead).toBe('Not posted.');
+    expect(r.text).toBe('Primary Checking now has imports from Feb 20, 2025, so its opening balance must be dated before that. Choose an earlier date.');
+    expect(r.feedStart).toBe('2025-02-20');
+    expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
+    expect(r.closeOnly).toBe(false);
+  });
+  it('an adjustment before the feed: live, the day named, the cap moves', () => {
+    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { entity: 'E', mode: 'adjust', account: () => '', custodial: 'Primary Checking' });
+    expect(r.text).toBe('Primary Checking’s imports now start on Feb 20, 2025, so an adjustment must be dated on or after that. Choose a later date.');
+    expect(r.feedStart).toBe('2025-02-20');
+    expect(r.closeOnly).toBe(false);
+  });
+  it('no_imports closes the dialog with the drawn text; not_adjustable keeps the unexpected-error text, and "the adjustment" is named when nothing answers', () => {
+    const none = refusalOf({ status: 422, code: 'no_imports' }, { entity: 'E', mode: 'adjust', account: () => '', custodial: 'Primary Checking' });
+    expect(none.text).toBe('Primary Checking has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.');
+    expect(none.closeOnly).toBe(true);
+    expect(refusalOf({ status: 422, code: 'not_adjustable' }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toMatch(/^Something went wrong on our side/);
+    expect(refusalOf({ status: 0, code: null }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toContain('whether the adjustment was posted');
+  });
+  it('an offset the server refuses leaves the dialog open on the other side; the linked account closes it', () => {
+    const ctx = { entity: 'E', mode: 'adjust' as const, account: (n: number) => (n === 2 ? '6100 Fees' : '1100-001 Bank Y checking') };
+    const two = refusalOf({ status: 422, code: 'not_postable', line: 2 }, ctx);
+    expect(two.closeOnly).toBe(false);
+    expect(two.line).toBe(2);
+    expect(refusalOf({ status: 422, code: 'inactive_account', line: 1 }, ctx).closeOnly).toBe(true);
+  });
+});
+
+describe('adjustmentFields (Correct entry)', () => {
+  const leg = (accountId: string, side: 'debit' | 'credit') => ({ accountId, side, amount: '37.18', memo: null, path: accountId, number: '1', normalSide: side, inactive: false });
+  const row = (signedAmount: string | null, lines = [leg('bank', 'credit'), leg('adj', 'debit')]) =>
+    ({ signedAmount, lines }) as unknown as import('./types').ManualRow;
+  it('reads direction from the linked leg against the stored normal side', () => {
+    expect(adjustmentFields(row('-37.18'), 'debit')).toEqual({ direction: 'decrease', offsetAccountId: 'adj', linkedAccountId: 'bank' });
+    expect(adjustmentFields(row('37.18', [leg('bank', 'debit'), leg('adj', 'credit')]), 'debit')?.direction).toBe('increase');
+    // A card: a debit of the liability is "Decrease what you owe".
+    expect(adjustmentFields(row('37.18', [leg('card', 'debit'), leg('adj', 'credit')]), 'credit')?.direction).toBe('decrease');
+  });
+  it('answers null for a row that is not a linked adjustment', () => expect(adjustmentFields(row(null), 'debit')).toBeNull());
+});
+
+describe('design check', () => {
+  it('splitAmount cuts a line sentence around its amount', () => {
+    expect(splitAmount('What you own in X goes down by $1,037.18.')).toEqual(['What you own in X goes down by ', '$1,037.18', '.']);
+    expect(splitAmount(null)).toBeNull();
+    expect(splitAmount('no amount')).toBeNull();
+  });
+});
+
+describe('design check V2, V3', () => {
+  it('V3: the usual account leads the Other side list, whatever its number', () => {
+    const list = [{ id: 'sus', number: '1900' }, { id: 'rec', number: '3200' }, { id: 'fee', number: '6100' }];
+    expect(leadFirst(list, 'rec').map((a) => a.id)).toEqual(['rec', 'sus', 'fee']);
+    expect(leadFirst(list, null).map((a) => a.id)).toEqual(['sus', 'rec', 'fee']);
+    expect(leadFirst(list, 'gone').map((a) => a.id)).toEqual(['sus', 'rec', 'fee']);
+  });
+  it('V2: Correct adjustment carries the feed start of its account, so the date rule applies', () => {
+    const row = {
+      entryId: 'e', journalNumber: '1', postedDate: '2026-03-01', description: 'Why', source: 'adjustment', amount: '5.00', currency: 'USD', postedAt: '', postedBy: { kind: 'manager' }, corrected: false, trail: [],
+      custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking', feedStart: '2026-02-20' }, signedAmount: '-5.00',
+      lines: [
+        { accountId: 'a', side: 'credit', amount: '5.00', memo: null, path: 'Assets › Bank Y checking', number: '1100-001', normalSide: 'debit', inactive: false },
+        { accountId: 'b', side: 'debit', amount: '5.00', memo: null, path: 'Equity › Reconciliation adjustments', number: '3200', normalSide: 'credit', inactive: false },
+      ],
+    } as unknown as Parameters<typeof targetOfAdjustment>[0];
+    const t = targetOfAdjustment(row)!;
+    expect(t.feedStart).toBe('2026-02-20');
+    expect(t.institution).toBe('Bank Y');
+    expect(adjustReadiness({ direction: 'decrease', amount: '5.00', date: '2026-02-01', reason: 'Why' }, '2026-03-01', t.feedStart).hint).toBe('Fix the date to post.');
+  });
+});
+
+describe('G1: the caution over staged drafts', () => {
+  const first = { date: '2026-09-13', payee: 'Comcast', amount: '-42.00' };
+  it('one draft keeps the singular text', () => {
+    expect(stagedCaution(1, 'Primary Checking', first)).toEqual({
+      lead: '1 staged draft on Primary Checking isn’t posted yet:',
+      body: 'Sep 13 · Comcast −$42.00, in For review. If it explains the difference, post it instead.',
+      link: 'Open it in For review',
+    });
+  });
+  it('several name the first and count the rest', () => {
+    const c = stagedCaution(2, 'Primary Checking', first);
+    expect(c.lead).toBe('2 staged drafts on Primary Checking aren’t posted yet:');
+    expect(c.body).toBe('Sep 13 · Comcast −$42.00 and 1 more, in For review. If one of them explains the difference, post it instead.');
+    expect(c.link).toBe('Open them in For review');
+    expect(stagedCaution(3, 'X', first).body).toContain('and 2 more');
+  });
+});

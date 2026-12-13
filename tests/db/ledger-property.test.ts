@@ -59,22 +59,22 @@ describe('the trial balance is zero after random postings', () => {
       let posted = 0, refused = 0, corrected = 0;
       // two guaranteed uncorrected postings per entity so that the books are never empty
       for (const i of [0, 1] as const) for (const c of [12_345, 777]) {
-        await f.tenant(O, (tx) => L.postEntry(tx, { entityId: ents[i]!, postingDate: date(1), description: 'seed', lines: lines(i, [c, -c]) }));
+        await f.tenant(O, (tx) => L.postEntry(tx, { sourceRef: 'manual', entityId: ents[i]!, postingDate: date(1), description: 'seed', lines: lines(i, [c, -c]) }));
         posted++;
       }
       for (const o of ops) {
         const i = o.entity;
         if (o.kind === 'post') {
-          const p = await f.tenant(O, (tx) => L.postEntry(tx, { entityId: ents[i]!, postingDate: date(o.day), description: 'p', lines: lines(i, balanced(o.amounts)) }));
+          const p = await f.tenant(O, (tx) => L.postEntry(tx, { sourceRef: 'manual', entityId: ents[i]!, postingDate: date(o.day), description: 'p', lines: lines(i, balanced(o.amounts)) }));
           plain[i]!.push(p.id); posted++;
         } else if (o.kind === 'bad') {
           // unbalanced by `skew` cents: refused by the package's own check, and (raw, around the package) by the database at commit
           const bad = [...balanced(o.amounts)];
           bad[bad.length - 1] = bad[bad.length - 1]! - o.skew;
           const before = Number(must(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${ents[i]}'`, f.db).rows[0][0]);
-          await expect(f.tenant(O, (tx) => L.postEntry(tx, { entityId: ents[i]!, postingDate: date(1), description: 'bad', lines: lines(i, bad) }))).rejects.toThrow();
+          await expect(f.tenant(O, (tx) => L.postEntry(tx, { sourceRef: 'manual', entityId: ents[i]!, postingDate: date(1), description: 'bad', lines: lines(i, bad) }))).rejects.toThrow();
           const raw = await f.tenant(O, async (tx) => {
-            const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-03-01', 'raw-bad') RETURNING id`, [ents[i]]))[0].id;
+            const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-03-01', 'raw-bad', 'manual') RETURNING id`, [ents[i]]))[0].id;
             for (let k = 0; k < bad.length; k++)
               await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [id, ents[i], k + 1, accts[i]![k % 4], signed(bad[k]!)]);
           }).then(() => 'committed', (e: any) => e?.code ?? e?.cause?.code ?? String(e));
@@ -85,7 +85,7 @@ describe('the trial balance is zero after random postings', () => {
           const pool = plain[i]!; // the two guaranteed postings are not in it, so they are never corrected
           if (pool.length === 0) continue;
           const original = pool[o.pick % pool.length]!;
-          const r = await f.tenant(O, (tx) => L.correctEntry(tx, original, { postingDate: date(o.day), description: 'fix', lines: lines(i, balanced(o.amounts)) }));
+          const r = await f.tenant(O, (tx) => L.correctEntry(tx, original, { sourceRef: 'manual', postingDate: date(o.day), description: 'fix', lines: lines(i, balanced(o.amounts)) }));
           plain[i] = plain[i]!.filter((x) => x !== original);
           plain[i]!.push(r.replacement!.id); // a replacement may itself be corrected
           corrected++; posted += 2;

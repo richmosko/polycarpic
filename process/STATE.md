@@ -15,9 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-211 (Manual journal entry) merged 2026-12-12 via PR [#222](https://github.com/richmosko/polycarpic/pull/222) — ARCH 1.56.0, SECURITY 1.49.1 (R-46), DESIGN 0.46.0, migration 0053; follow-ups on POLY-216, POLY-217, POLY-218, POLY-215, POLY-189, POLY-206, POLY-67 and POLY-77._
+_None. POLY-216 (Hand entries on linked accounts) merged 2026-12-13 via PR [#223](https://github.com/richmosko/polycarpic/pull/223) — ARCH 1.57.0, SECURITY 1.50.0 (R-46 closed, R-47 accepted until POLY-220), DESIGN 0.47.0, migration 0054; follow-ups on POLY-220, POLY-71, POLY-218 and POLY-189._
 
-- **Next:** POLY-216 (Hand entries on linked accounts) is the lead's recommendation, ahead of POLY-206, on the Principal's word.
+- **Next:** POLY-220 (Custodial accounts without a feed), then POLY-219, each on the Principal's word.
+
+- **Before it:** POLY-211 (Manual journal entry) merged 2026-12-12 via PR [#222](https://github.com/richmosko/polycarpic/pull/222) — ARCH 1.56.0, SECURITY 1.49.1 (R-46), DESIGN 0.46.0, migration 0053; read back on staging 2026-12-12 (98322569, 54 migrations); follow-ups on POLY-217, POLY-218, POLY-215, POLY-189, POLY-206, POLY-67 and POLY-77.
 
 - **Before it:** POLY-214 (CI: split the db job) merged 2026-12-11 via PR [#221](https://github.com/richmosko/polycarpic/pull/221) — INFRA 1.3.63; the `db` job is three shards with a 15-minute cap each; the rest of the CI follow-ups stay on POLY-187.
 

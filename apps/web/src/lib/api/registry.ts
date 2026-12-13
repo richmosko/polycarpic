@@ -35,6 +35,9 @@ import {
   journalCorrectBody,
   journalCorrectParams,
   journalError,
+  duplicatesAnswer,
+  duplicatesParams,
+  duplicatesQuery,
   journalPosted,
   journalPostBody,
   inviteBody,
@@ -73,7 +76,7 @@ export interface ApiRoute {
   summary: string;
   /** No session is needed. */
   public?: boolean;
-  request?: { params?: z.ZodObject; body?: z.ZodType };
+  request?: { params?: z.ZodObject; query?: z.ZodObject; body?: z.ZodType };
   responses: Record<number, ApiResponse>;
 }
 
@@ -148,25 +151,39 @@ export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'POST',
     path: '/api/v1/entities/{id}/journal-entries',
-    summary: 'New journal entry (kind `entry`, 2 to 50 lines) or Set opening balance (kind `opening`) by hand',
+    summary: 'New journal entry (kind `entry`, 2 to 50 lines), Set opening balance (kind `opening`) or Adjust balance (kind `adjustment`) by hand',
     request: { params: entityParams, body: journalPostBody },
     responses: {
       201: ok('Posted', journalPosted),
       ...journalRefusals,
-      409: { description: 'opening_exists, with the live opening balance\'s journalNumber', schema: journalError },
-      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), or future_date', schema: journalError },
+      409: { description: 'opening_exists, with the live opening balance\'s journalNumber, or before_feed, with the feedStart date', schema: journalError },
+      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date, no_imports or not_adjustable', schema: journalError },
     },
   },
   {
     method: 'POST',
     path: '/api/v1/entities/{id}/journal-entries/{entryId}/correct',
-    summary: 'Correct a hand entry or an opening balance: a reversal and a replacement, both or neither (never an edit)',
+    summary: 'Correct a hand entry, an opening balance or an adjustment: a reversal and a replacement, both or neither (never an edit)',
     request: { params: journalCorrectParams, body: journalCorrectBody },
     responses: {
       201: ok('Corrected', journalCorrected),
       ...journalRefusals,
-      409: { description: 'already_corrected (with who corrected it and when, when visible) or opening_exists', schema: journalError },
-      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date or not_correctable', schema: journalError },
+      409: { description: 'already_corrected (with who corrected it and when, when visible), opening_exists or before_feed (with the feedStart date)', schema: journalError },
+      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date, not_correctable, not_adjustable or no_imports', schema: journalError },
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/custodial-accounts/{ca}/duplicates',
+    summary: 'Possible duplicates of an adjustment: bank rows of the account with the same amount and direction within a day (managers and owners; advice only)',
+    request: { params: duplicatesParams, query: duplicatesQuery },
+    responses: {
+      200: ok('At most three candidates, nearest date first', duplicatesAnswer),
+      400: refusal('invalid'),
+      401: unauthenticated,
+      403: refusal('cross_origin, second_step_required, or forbidden (a member below manager)'),
+      404: refusal('not_found: no such entity or account, or the caller is not a member'),
+      429: refusal('too_many'),
     },
   },
   {

@@ -7,7 +7,7 @@ const E = '00000000-0000-4000-8000-000000000001';
 const A = '00000000-0000-4000-8000-000000000002';
 const tx = { execute: () => { throw new Error('the database was reached'); } } as never;
 const entry = (description: string, memo?: string) => ({
-  entityId: E, postingDate: '2026-01-12', description,
+  entityId: E, postingDate: '2026-01-12', description, sourceRef: 'import' as const, // POLY-216 SC8
   lines: [{ accountId: A, currency: 'USD', nativeAmount: '1.00', baseAmount: '1.00', ...(memo === undefined ? {} : { memo }) }, { accountId: A, currency: 'USD', nativeAmount: '-1.00', baseAmount: '-1.00' }],
 });
 const refusedAs = async (p: Promise<unknown>) => p.then(() => 'posted', (e: any) => [e.name, e.code ?? '', e.message]);

@@ -118,6 +118,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -140,7 +141,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -184,6 +188,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -206,7 +211,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -430,6 +438,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -452,7 +461,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -496,6 +508,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -518,7 +531,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -562,6 +578,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -584,7 +601,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -628,6 +648,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -650,7 +671,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -694,6 +718,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -716,7 +741,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -839,6 +867,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -861,7 +890,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -905,6 +937,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -927,7 +960,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -971,6 +1007,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -993,7 +1030,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1037,6 +1077,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1059,7 +1100,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1103,6 +1147,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1125,7 +1170,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1169,6 +1217,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1191,7 +1240,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1235,6 +1287,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1257,7 +1310,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1301,6 +1357,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1323,7 +1380,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1404,6 +1464,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1426,7 +1487,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1470,6 +1534,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1492,7 +1557,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1536,6 +1604,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1558,7 +1627,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1602,6 +1674,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1624,7 +1697,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1668,6 +1744,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1690,7 +1767,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1734,6 +1814,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1756,7 +1837,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1800,6 +1884,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1822,7 +1907,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1866,6 +1954,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -1888,7 +1977,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2021,6 +2113,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2043,7 +2136,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2087,6 +2183,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2109,7 +2206,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2153,6 +2253,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2175,7 +2276,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2219,6 +2323,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2241,7 +2346,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2285,6 +2393,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2307,7 +2416,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2351,6 +2463,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2373,7 +2486,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2417,6 +2533,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2439,7 +2556,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2483,6 +2603,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2505,7 +2626,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2595,6 +2719,9 @@
                               }
                             ]
                           },
+                          "canAdjust": {
+                            "type": "boolean"
+                          },
                           "canDeactivate": {
                             "type": "boolean"
                           },
@@ -2667,6 +2794,18 @@
                             "maximum": 9007199254740991,
                             "minimum": 0,
                             "type": "integer"
+                          },
+                          "feedStart": {
+                            "anyOf": [
+                              {
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "group": {
                             "anyOf": [
@@ -2779,7 +2918,9 @@
                           "normalSide",
                           "canEnter",
                           "opening",
-                          "canOpen"
+                          "canOpen",
+                          "canAdjust",
+                          "feedStart"
                         ],
                         "type": "object"
                       },
@@ -2864,6 +3005,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2886,7 +3028,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2930,6 +3075,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -2952,7 +3098,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2996,6 +3145,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3018,7 +3168,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3328,6 +3481,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3350,7 +3504,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3394,6 +3551,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3416,7 +3574,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3460,6 +3621,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3482,7 +3644,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3664,6 +3829,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3686,7 +3852,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3730,6 +3899,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3752,7 +3922,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3796,6 +3969,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3818,7 +3992,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3862,6 +4039,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3884,7 +4062,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3928,6 +4109,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -3950,7 +4132,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3994,6 +4179,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4016,7 +4202,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4060,6 +4249,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4082,7 +4272,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4186,6 +4379,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4208,7 +4402,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4252,6 +4449,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4274,7 +4472,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4318,6 +4519,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4340,7 +4542,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4384,6 +4589,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4406,7 +4612,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4571,6 +4780,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4593,7 +4803,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4637,6 +4850,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4659,7 +4873,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4703,6 +4920,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4725,7 +4943,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4857,6 +5078,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4879,7 +5101,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4923,6 +5148,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -4945,7 +5171,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4989,6 +5218,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5011,7 +5241,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5055,6 +5288,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5077,7 +5311,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5121,6 +5358,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5143,7 +5381,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5164,6 +5405,500 @@
           }
         ],
         "summary": "Create a custodial account and its ledger sub-accounts (managers and owners)"
+      }
+    },
+    "/api/v1/entities/{id}/custodial-accounts/{ca}/duplicates": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ca",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "maxLength": 10,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "required": true,
+            "schema": {
+              "enum": [
+                "increase",
+                "decrease"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "amount",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "candidates": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "journalNumber": {
+                            "anyOf": [
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "payee": {
+                            "type": "string"
+                          },
+                          "rawTransactionId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "review",
+                              "posted"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "rawTransactionId",
+                          "date",
+                          "payee",
+                          "amount",
+                          "status",
+                          "entryId",
+                          "journalNumber"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "candidates"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "At most three candidates, nearest date first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin, second_step_required, or forbidden (a member below manager)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity or account, or the caller is not a member"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Possible duplicates of an adjustment: bank rows of the account with the same amount and direction within a day (managers and owners; advice only)"
       }
     },
     "/api/v1/entities/{id}/drafts/post": {
@@ -5463,6 +6198,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5485,7 +6221,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5529,6 +6268,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5551,7 +6291,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5595,6 +6338,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5617,7 +6361,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5661,6 +6408,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5683,7 +6431,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5727,6 +6478,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5749,7 +6501,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5793,6 +6548,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5815,7 +6571,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5859,6 +6618,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5881,7 +6641,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     },
@@ -5936,6 +6699,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -5958,7 +6722,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6185,6 +6952,7 @@
                               "no_account",
                               "invalid_account",
                               "dates_differ",
+                              "before_opening",
                               "already_posted",
                               "bank_line_mismatch",
                               "unmapped_account",
@@ -6311,6 +7079,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6333,7 +7102,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6377,6 +7149,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6399,7 +7172,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6443,6 +7219,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6465,7 +7242,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6509,6 +7289,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6531,7 +7312,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6575,6 +7359,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6597,7 +7382,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6641,6 +7429,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6663,7 +7452,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6845,6 +7637,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6867,7 +7660,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6911,6 +7707,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6933,7 +7730,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6977,6 +7777,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -6999,7 +7800,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7043,6 +7847,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7065,7 +7870,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7109,6 +7917,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7131,7 +7940,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7175,6 +7987,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7197,7 +8010,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7241,6 +8057,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7263,7 +8080,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7307,6 +8127,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7329,7 +8150,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7400,6 +8224,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7422,7 +8247,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7466,6 +8294,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7488,7 +8317,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7532,6 +8364,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7554,7 +8387,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7598,6 +8434,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7620,7 +8457,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7664,6 +8504,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7686,7 +8527,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7730,6 +8574,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -7752,7 +8597,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8004,6 +8852,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8026,7 +8875,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8070,6 +8922,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8092,7 +8945,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8136,6 +8992,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8158,7 +9015,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8202,6 +9062,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8224,7 +9085,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8268,6 +9132,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8290,7 +9155,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8334,6 +9202,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8356,7 +9225,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8400,6 +9272,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8422,7 +9295,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8570,6 +9446,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8592,7 +9469,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8636,6 +9516,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8658,7 +9539,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8702,6 +9586,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8724,7 +9609,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8839,6 +9727,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8861,7 +9750,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8905,6 +9797,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8927,7 +9820,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8971,6 +9867,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -8993,7 +9890,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9037,6 +9937,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9059,7 +9960,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9103,6 +10007,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9125,7 +10030,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9169,6 +10077,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9191,7 +10100,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9235,6 +10147,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9257,7 +10170,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9395,6 +10311,61 @@
                       "amount"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "custodialAccountId": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "increase",
+                          "decrease"
+                        ],
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "adjustment",
+                        "type": "string"
+                      },
+                      "offsetAccountId": {
+                        "anyOf": [
+                          {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "postingDate": {
+                        "maxLength": 10,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "maxLength": 4000,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "custodialAccountId",
+                      "direction",
+                      "amount",
+                      "postingDate",
+                      "reason",
+                      "offsetAccountId"
+                    ],
+                    "type": "object"
                   }
                 ]
               }
@@ -9459,6 +10430,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9481,7 +10453,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9525,6 +10500,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9547,7 +10523,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9591,6 +10570,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9613,7 +10593,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9657,6 +10640,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9679,7 +10663,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9773,6 +10760,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9795,8 +10783,16 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
                     },
                     "journalNumber": {
@@ -9816,7 +10812,7 @@
                 }
               }
             },
-            "description": "opening_exists, with the live opening balance's journalNumber"
+            "description": "opening_exists, with the live opening balance's journalNumber, or before_feed, with the feedStart date"
           },
           "413": {
             "content": {
@@ -9848,6 +10844,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9870,7 +10867,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9914,6 +10914,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -9936,7 +10937,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10030,6 +11034,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10052,8 +11057,16 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
                     },
                     "journalNumber": {
@@ -10073,7 +11086,7 @@
                 }
               }
             },
-            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), or future_date"
+            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), future_date, no_imports or not_adjustable"
           },
           "429": {
             "content": {
@@ -10105,6 +11118,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10127,7 +11141,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10147,7 +11164,7 @@
             "session": []
           }
         ],
-        "summary": "New journal entry (kind `entry`, 2 to 50 lines) or Set opening balance (kind `opening`) by hand"
+        "summary": "New journal entry (kind `entry`, 2 to 50 lines), Set opening balance (kind `opening`) or Adjust balance (kind `adjustment`) by hand"
       }
     },
     "/api/v1/entities/{id}/journal-entries/{entryId}/correct": {
@@ -10269,6 +11286,55 @@
                       "amount"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "increase",
+                          "decrease"
+                        ],
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "adjustment",
+                        "type": "string"
+                      },
+                      "offsetAccountId": {
+                        "anyOf": [
+                          {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "postingDate": {
+                        "maxLength": 10,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "maxLength": 4000,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "direction",
+                      "amount",
+                      "postingDate",
+                      "reason",
+                      "offsetAccountId"
+                    ],
+                    "type": "object"
                   }
                 ]
               }
@@ -10362,6 +11428,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10384,7 +11451,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10428,6 +11498,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10450,7 +11521,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10494,6 +11568,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10516,7 +11591,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10560,6 +11638,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10582,7 +11661,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10676,6 +11758,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10698,8 +11781,16 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
                     },
                     "journalNumber": {
@@ -10719,7 +11810,7 @@
                 }
               }
             },
-            "description": "already_corrected (with who corrected it and when, when visible) or opening_exists"
+            "description": "already_corrected (with who corrected it and when, when visible), opening_exists or before_feed (with the feedStart date)"
           },
           "413": {
             "content": {
@@ -10751,6 +11842,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10773,7 +11865,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10817,6 +11912,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10839,7 +11935,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10933,6 +12032,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -10955,8 +12055,16 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
                     },
                     "journalNumber": {
@@ -10976,7 +12084,7 @@
                 }
               }
             },
-            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), future_date or not_correctable"
+            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), future_date, not_correctable, not_adjustable or no_imports"
           },
           "429": {
             "content": {
@@ -11008,6 +12116,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11030,7 +12139,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11050,7 +12162,7 @@
             "session": []
           }
         ],
-        "summary": "Correct a hand entry or an opening balance: a reversal and a replacement, both or neither (never an edit)"
+        "summary": "Correct a hand entry, an opening balance or an adjustment: a reversal and a replacement, both or neither (never an edit)"
       }
     },
     "/api/v1/entities/{id}/members": {
@@ -11143,6 +12255,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11165,7 +12278,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11209,6 +12325,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11231,7 +12348,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11275,6 +12395,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11297,7 +12418,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11406,6 +12530,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11428,7 +12553,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11472,6 +12600,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11494,7 +12623,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11538,6 +12670,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11560,7 +12693,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11604,6 +12740,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11626,7 +12763,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11670,6 +12810,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11692,7 +12833,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11849,6 +12993,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11871,7 +13016,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11915,6 +13063,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -11937,7 +13086,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11981,6 +13133,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12003,7 +13156,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12047,6 +13203,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12069,7 +13226,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12113,6 +13273,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12135,7 +13296,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12179,6 +13343,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12201,7 +13366,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12319,6 +13487,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12341,7 +13510,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12385,6 +13557,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12407,7 +13580,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12451,6 +13627,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12473,7 +13650,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12517,6 +13697,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12539,7 +13720,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12583,6 +13767,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12605,7 +13790,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12649,6 +13837,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12671,7 +13860,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12715,6 +13907,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12737,7 +13930,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12900,6 +14096,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12922,7 +14119,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12966,6 +14166,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -12988,7 +14189,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13032,6 +14236,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13054,7 +14259,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13098,6 +14306,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13120,7 +14329,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13164,6 +14376,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13186,7 +14399,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13230,6 +14446,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13252,7 +14469,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13434,6 +14654,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13456,7 +14677,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13500,6 +14724,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13522,7 +14747,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13566,6 +14794,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13588,7 +14817,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13734,6 +14966,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13756,7 +14989,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13800,6 +15036,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13822,7 +15059,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13866,6 +15106,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13888,7 +15129,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13932,6 +15176,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -13954,7 +15199,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13998,6 +15246,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14020,7 +15269,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14064,6 +15316,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14086,7 +15339,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14130,6 +15386,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14152,7 +15409,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14196,6 +15456,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14218,7 +15479,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14299,6 +15563,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14321,7 +15586,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14365,6 +15633,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14387,7 +15656,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14431,6 +15703,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14453,7 +15726,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14497,6 +15773,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14519,7 +15796,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14563,6 +15843,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14585,7 +15866,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14629,6 +15913,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14651,7 +15936,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14695,6 +15983,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14717,7 +16006,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14834,6 +16126,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14856,7 +16149,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14900,6 +16196,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14922,7 +16219,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14966,6 +16266,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -14988,7 +16289,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15032,6 +16336,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15054,7 +16359,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15183,6 +16491,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15205,7 +16514,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15249,6 +16561,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15271,7 +16584,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15356,6 +16672,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15378,7 +16695,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15422,6 +16742,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15444,7 +16765,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15488,6 +16812,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15510,7 +16835,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15554,6 +16882,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15576,7 +16905,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15705,6 +17037,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15727,7 +17060,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15771,6 +17107,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15793,7 +17130,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15910,6 +17250,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15932,7 +17273,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15976,6 +17320,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -15998,7 +17343,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16042,6 +17390,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16064,7 +17413,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16108,6 +17460,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16130,7 +17483,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16174,6 +17530,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16196,7 +17553,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16240,6 +17600,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16262,7 +17623,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16373,6 +17737,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16395,7 +17760,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16439,6 +17807,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16461,7 +17830,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16505,6 +17877,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16527,7 +17900,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16571,6 +17947,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16593,7 +17970,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16637,6 +18017,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16659,7 +18040,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16703,6 +18087,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16725,7 +18110,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16808,6 +18196,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16830,7 +18219,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16874,6 +18266,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16896,7 +18289,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16940,6 +18336,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -16962,7 +18359,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -17006,6 +18406,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -17028,7 +18429,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -17072,6 +18476,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -17094,7 +18499,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -17138,6 +18546,7 @@
                         "changed",
                         "needs_review",
                         "gate_failed",
+                        "before_opening",
                         "invalid_account",
                         "bad_account",
                         "rule_not_possible",
@@ -17160,7 +18569,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }

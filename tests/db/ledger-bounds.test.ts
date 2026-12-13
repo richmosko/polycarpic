@@ -20,7 +20,7 @@ beforeEach(async () => {
   const g = await scratchEntity(f, ID.owner);
   const a = seedAccounts(f.db, e, 'b');
   const tx = await openSuper(f.db, ID.owner);
-  entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-01', 'host') RETURNING id`, [e]))[0].id;
+  entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-01', 'host', 'import') RETURNING id`, [e]))[0].id;
   E = e; F = g; A = a; c = tx; ready = true;
 });
 afterAll(async () => { await c?.end(); await f?.close(); });
@@ -33,7 +33,8 @@ async function attempt(sql: string, values: unknown[] = []) {
   await c.q(`ROLLBACK TO SAVEPOINT ${sp}`);
   return r;
 }
-const ENTRY = (col: string, v: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description${col === 'description' ? '' : `, ${col}`}) VALUES ($1, '2026-01-01', ${col === 'description' ? v : `'d', ${v}`})`;
+// POLY-216: 'import' is the marker the hand guards leave alone, so the column bounds under test are the only refusal; source_ref itself is the column under test in its own case.
+const ENTRY = (col: string, v: string) => col === 'source_ref' ? `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-01', 'd', ${v})` : `INSERT INTO public.journal_entry (entity_id, posting_date, description${col === 'description' ? '' : `, ${col}`}, source_ref) VALUES ($1, '2026-01-01', ${col === 'description' ? v : `'d', ${v}`}, 'import')`;
 const LINE = (over: Record<string, string>) => {
   const v: Record<string, string> = { line_no: '1', currency: `'USD'`, native_amount: '1', base_amount: '1', fx_rate: 'NULL', memo: 'NULL', ...over };
   return `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate, memo)
@@ -47,16 +48,18 @@ describe('journal_entry bounds', () => {
     expect(await attempt(ENTRY('description', x(500)), [E])).toBeNull();
     refused(await attempt(ENTRY('description', x(501)), [E]), 'description');
   });
-  it('source_ref: 200 passes, 201 is refused', async () => {
-    expect(await attempt(ENTRY('source_ref', x(200)), [E])).toBeNull();
-    refused(await attempt(ENTRY('source_ref', x(201)), [E]), 'source_ref');
+  // POLY-216 SC1: source_ref is one of four constants, so the old 200-character bound is shadowed by journal_entry_marked (no longer reachable); the marker set is pinned in journal-entry-marked.test.ts.
+  it('source_ref: a marker passes; a 201-character string is refused 23514 by journal_entry_marked', async () => {
+    expect(await attempt(ENTRY('source_ref', `'import'`), [E])).toBeNull();
+    const r = await attempt(ENTRY('source_ref', x(201)), [E]);
+    expect([r?.code, r?.constraint]).toEqual(['23514', 'journal_entry_marked']);
   });
   it('posting_date: infinity and -infinity are refused 23514, an ordinary date passes', async () => {
     for (const d of ['infinity', '-infinity']) {
-      const r = await attempt(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '${d}', 'd')`, [E]);
+      const r = await attempt(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '${d}', 'd', 'import')`, [E]);
       refused(r, 'posting_date');
     }
-    expect(await attempt(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '1999-12-31', 'd')`, [E])).toBeNull();
+    expect(await attempt(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '1999-12-31', 'd', 'import')`, [E])).toBeNull();
   });
   it('an entry cannot reverse and replace at once, and cannot name itself: 23514', async () => {
     const r = await attempt(`INSERT INTO public.journal_entry (entity_id, posting_date, description, reverses_entry_id, replaces_entry_id) VALUES ($1, '2026-01-01', 'd', $2, $2)`, [E, entry]);

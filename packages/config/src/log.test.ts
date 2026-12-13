@@ -53,7 +53,7 @@ describe('the committed schema', () => {
   });
   // POLY-211 ruling Addendum 3: two new keys; the two lines carry exactly these and nothing else.
   it('POLY-211: journal.manual_posted and journal.manual_corrected arrive whole with entry_kind and line_count  [red if: the allowlist drops either key]', () => {
-    expect(schema().properties.entry_kind).toEqual({ type: 'string', enum: ['entry', 'opening'] });
+    expect(schema().properties.entry_kind).toEqual({ type: 'string', enum: ['entry', 'opening', 'adjustment'] }); // POLY-216 §5: the log's entry_kind gains 'adjustment'
     expect(schema().properties.line_count).toEqual({ type: 'integer', minimum: 2, maximum: 50 });
     const posted = { entity_id: UUID, entry_kind: 'entry', line_count: 3 };
     const corrected = { entity_id: UUID, entry_kind: 'opening' };

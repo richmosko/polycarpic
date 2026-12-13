@@ -44,8 +44,12 @@ export interface ChartRow {
   canEnter: boolean;
   /** POLY-211: the live opening entry with a line on this account, or null. */
   opening: { entryId: string; journalNumber: string } | null;
-  /** POLY-211: `canEnter`, an asset or liability account, and no live opening balance yet. */
+  /** POLY-211: `canEnter`, an asset or liability account, and no live opening balance yet. POLY-216: also a locked account with a feed start and no opening. */
   canOpen: boolean;
+  /** POLY-216: a manager, and this is the active locked account of a custodial account (Adjust balance may name it). */
+  canAdjust: boolean;
+  /** POLY-216: the first day of the feed of this locked account's custodial account (the earliest raw row, any status), or null. */
+  feedStart: string | null;
 }
 
 // ---- hand entries (POLY-211 ruling §2, §4): the shapes the entry dialogs and the two routes share --------------------------------------------
@@ -74,14 +78,39 @@ export interface EntryAccount {
   class: AccountClass;
   normalSide: EntrySide;
   takes: EntryTakes;
+  /** The system key the picker words its texts by (`#picker-*`), or null. */
+  systemKey: string | null;
 }
 /** The two routes' bodies. Set opening balance names its account; its correction does not (the account is the original's). */
 export type PostBody =
   | { kind: 'entry'; postingDate: string; description: string; lines: ManualLine[] }
-  | { kind: 'opening'; accountId: string; postingDate: string; amount: string };
+  | { kind: 'opening'; accountId: string; postingDate: string; amount: string }
+  | ({ kind: 'adjustment'; custodialAccountId: string } & AdjustmentFields);
 export type CorrectBody =
   | { kind: 'entry'; postingDate: string; description: string; lines: ManualLine[] }
-  | { kind: 'opening'; postingDate: string; amount: string };
+  | { kind: 'opening'; postingDate: string; amount: string }
+  | ({ kind: 'adjustment' } & AdjustmentFields);
+/** POLY-216 ruling §4/§5. `offsetAccountId: null` = the entity's Reconciliation adjustments account; else a hand-predicate account. `reason` becomes the entry's description. */
+export interface AdjustmentFields {
+  direction: 'increase' | 'decrease';
+  amount: string;
+  postingDate: string;
+  reason: string;
+  offsetAccountId: string | null;
+}
+export interface AdjustmentInput extends AdjustmentFields {
+  custodialAccountId: string;
+}
+/** POLY-216 ruling §4: one candidate of the possible-duplicate read. */
+export interface DuplicateCandidate {
+  rawTransactionId: string;
+  date: string;
+  payee: string;
+  amount: string;
+  status: 'review' | 'posted';
+  entryId: string | null;
+  journalNumber: string | null;
+}
 export interface ManualPosted {
   entryId: string;
   journalNumber: string;

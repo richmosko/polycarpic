@@ -305,6 +305,7 @@
     },
     {
       "id": "upload-csv-ofx",
+      "noGrant": true,
       "action": "Upload CSV / OFX",
       "tables": [
         "public.import_batch",
@@ -312,8 +313,8 @@
       ],
       "cells": {
         "viewer": "deny",
-        "manager": "allow",
-        "owner": "allow"
+        "manager": "deny",
+        "owner": "deny"
       },
       "probe": [
         {
@@ -327,7 +328,7 @@
           "sql": "insert into public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash) select :entity, b.connection_id, b.id, a.id, current_date, 1, 'USD', 'probe', '', sha256(gen_random_uuid()::text::bytea) from public.import_batch b join public.provider_account a on a.connection_id = b.connection_id where b.entity_id = :entity limit 1"
         }
       ],
-      "note": "enforced by: Insert policy on import_batch and raw_transaction"
+      "note": "enforced by: no INSERT grant and no insert policy on import_batch, raw_transaction or raw_transaction_payload for poly_app (migration 0054, POLY-216 SC3); only the worker writes bank rows until file import (POLY-77)."
     },
     {
       "id": "link-connection",
@@ -423,7 +424,7 @@
     },
     {
       "id": "post-split-group-correct",
-      "action": "Post, Split, Group, + New journal entry, Correct entry",
+      "action": "Post, Split, Group, + New journal entry, Adjust balance, Correct entry",
       "tables": [
         "public.journal_entry",
         "public.journal_line"
@@ -437,15 +438,28 @@
         {
           "op": "insert",
           "table": "public.journal_entry",
-          "sql": "insert into public.journal_entry (entity_id, posting_date, description) values (:entity, current_date, 'probe')"
+          "sql": "insert into public.journal_entry (entity_id, posting_date, description, source_ref) values (:entity, current_date, 'probe', 'manual')"
         },
         {
           "op": "insert",
           "table": "public.journal_line",
-          "sql": "with a as (select id from public.ledger_account where entity_id = :entity and system_key = 'suspense'), e as (insert into public.journal_entry (entity_id, posting_date, description) values (:entity, current_date, 'probe') returning id) insert into public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) select e.id, :entity, 1, a.id, 'USD', 1, 1 from a, e"
+          "sql": "with a as (select id from public.ledger_account where entity_id = :entity and system_key = 'suspense'), e as (insert into public.journal_entry (entity_id, posting_date, description, source_ref) values (:entity, current_date, 'probe', 'manual') returning id) insert into public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) select e.id, :entity, 1, a.id, 'USD', 1, 1 from a, e"
         }
       ],
-      "note": "enforced by: G6: WITH CHECK app.has_role(entity_id,'manager') on journal_entry/journal_line, with the actor forced by trigger (C-23). Correct entry is a reversal plus a new entry and never an edit (C-21). The database re-checks G1, G2, G4 and G5 at commit for an import, and G1, G2 and journal_entry_45_manual for + New journal entry, Set opening balance and Correct entry."
+      "note": "enforced by: G6: WITH CHECK app.has_role(entity_id,'manager') on journal_entry/journal_line, with the actor forced by trigger (C-23). Correct entry is a reversal plus a new entry and never an edit (C-21). The database re-checks G1, G2, G4 and G5 at commit for an import, and G1, G2 and journal_entry_45_manual for + New journal entry, Set opening balance, Adjust balance and Correct entry; journal_entry_marked refuses any entry with no marker."
+    },
+    {
+      "id": "adjust-duplicates-read",
+      "action": "Check an adjustment for possible duplicates",
+      "tables": [],
+      "cells": {
+        "viewer": "deny",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": null,
+      "db": false,
+      "note": "enforced by: the duplicates read refuses a member below manager in the ledger package (403) and reads as the caller under the raw_transaction select policy, so it shows only rows a viewer already reads on Posted. Advice only; no step-up (POLY-216 R10, D12)."
     },
     {
       "id": "journal-counter-read",

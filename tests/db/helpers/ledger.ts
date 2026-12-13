@@ -5,6 +5,7 @@
 import { expect, vi } from 'vitest';
 import { REAL_MIGRATIONS, dbEnv, freshDb, migrateCli } from './api';
 import { must, psql, server } from './pg';
+import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from './hand-guards';
 import { pgmod } from './second-step';
 import { ID, seedTenancy, type Seed } from './tenancy';
 import { tenantBy } from './handle';
@@ -61,18 +62,22 @@ export function seedAccounts(db: string, entity: string, _tag = ''): { cash: str
   // suffix form under those roots' numbers. `_tag` is kept for the callers; uniqueness now comes from a counter. No parent, no tag:
   // fixtures insert as the superuser, which the shape guard's poly_app branch does not bind, and the numbers are never read back.
   const n = String(++seedN % 900 + 100);
-  const one = (number: string, name: string, cls: string, side: string) =>
-    must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency)
-      VALUES ('${entity}', '${number}-${n}', '${name}', '${cls}', '${side}', 'USD') RETURNING id`, db).rows[0][0];
-  return { cash: one('1000', 'Cash', 'asset', 'debit'), sales: one('4000', 'Sales', 'income', 'credit') };
+  // POLY-216 (SC8, ruling §11): `postEntry` below now writes the `manual` marker, whose guards (L3) admit only an account with a parent, so the
+  // two accounts hang under the assets root and the income group (the tax tag a category needs). Fixture change recorded: process/cairn/reviews/POLY-216/qa-fixture-changes.md.
+  const one = (number: string, name: string, cls: string, side: string, parentKey: string, tag: string | null) =>
+    must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id${tag ? ', tax_tag' : ''})
+      SELECT '${entity}', '${number}-${n}', '${name}', '${cls}', '${side}', 'USD', id${tag ? `, '${tag}'` : ''} FROM public.ledger_account
+       WHERE entity_id = '${entity}' AND system_key = '${parentKey}' RETURNING id`, db).rows[0][0];
+  return { cash: one('1000', `Cash ${n}`, 'asset', 'debit', 'assets', null), sales: one('4000', `Sales ${n}`, 'income', 'credit', 'income', 'ordinary_income') };
 }
 
 export type LineSpec = { account: string; amount: string; native?: string; line?: number; entity?: string };
 
 /** Insert one entry as the caller (poly_app, real marker). Lines are inserted one statement each, so deferral is exercised. */
-export async function postEntry(f: LedgerFx, tx: Tx, entity: string, lines: LineSpec[], o: { date?: string; description?: string } = {}): Promise<string> {
-  const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, $2, $3) RETURNING id`,
-    [entity, o.date ?? '2026-01-15', o.description ?? 'qa'])) [0].id as string;
+export async function postEntry(f: LedgerFx, tx: Tx, entity: string, lines: LineSpec[], o: { date?: string; description?: string; marker?: 'import' | 'manual' | 'opening' | 'adjustment' } = {}): Promise<string> {
+  // POLY-216 (SC1, SC8): every non-reversal entry carries a marker; `manual` unless the test names another.
+  const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, $2, $3, $4) RETURNING id`,
+    [entity, o.date ?? '2026-01-15', o.description ?? 'qa', o.marker ?? 'manual'])) [0].id as string;
   let n = 0;
   for (const l of lines) await addLine(f, tx, entity, id, l, ++n);
   return id;
@@ -131,4 +136,22 @@ export async function scratchEntity(f: LedgerFx, owner: string): Promise<string>
 /** Superuser: tombstone an entity as the purge will (name, type, classification and founder cleared, purged_at set). */
 export function tombstone(db: string, entity: string): void {
   must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${entity}'`, db);
+}
+
+/**
+ * POLY-216 SC §4.1 (guard exemption, recorded in qa-fixture-changes.md): run `fn` with the hand-entry guards `journal_line_13_manual` and `journal_entry_45_manual` disabled, for the
+ * test that needs a line no marker admits (an FX or zero-base line: L2 refuses it under every marker). Bracketed: ENABLE ALWAYS in `finally`. It runs in
+ * a per-file cloned database, tests of a file run one at a time, and the calling file pins `tgenabled = 'A'` in its afterAll (`expectGuardsArmed`).
+ */
+export async function withLineGuardOff<T>(db: string, fn: () => Promise<T>): Promise<T> {
+  must(HAND_GUARDS_OFF, db); // _13 (lines, L0-L4) and _45 (the entry at commit; its C1 currency rule is the same rule)
+  try {
+    return await fn();
+  } finally {
+    must(HAND_GUARDS_ON, db);
+  }
+}
+export function expectGuardsArmed(db: string): void {
+  const r = must(`SELECT tgname, tgenabled FROM pg_trigger WHERE tgname IN ('journal_line_13_manual', 'journal_entry_45_manual') ORDER BY 1`, db).rows;
+  expect(r, 'the hand-entry guards are armed again').toEqual([['journal_entry_45_manual', 'A'], ['journal_line_13_manual', 'A']]);
 }

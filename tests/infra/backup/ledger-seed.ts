@@ -11,9 +11,11 @@ import type { Stack } from './stack.ts';
 export const SEED = { entities: 2, entries: 7, lines: 16 } as const;
 const U = '5eed0000-0000-4000-8000-000000000001';
 
+// POLY-216 (architect-points.md §7): every entry carries the 'manual' marker except a reversal, whose marker is NULL (the CHECK's reversal branch).
+const marker = (extra: string): boolean => !extra.startsWith('reverses_entry_id');
 const post = (var_: string, lines: Array<[string, string]>, extra = '') => `
-  INSERT INTO public.journal_entry (entity_id, posting_date, description${extra ? ', ' + extra.split('=')[0] : ''})
-    VALUES (e, '2026-03-02', 'seed'${extra ? ', ' + extra.split('=')[1] : ''}) RETURNING id INTO ${var_};
+  INSERT INTO public.journal_entry (entity_id, posting_date, description${extra ? ', ' + extra.split('=')[0] : ''}${marker(extra) ? ", source_ref" : ''})
+    VALUES (e, '2026-03-02', 'seed'${extra ? ', ' + extra.split('=')[1] : ''}${marker(extra) ? ", 'manual'" : ''}) RETURNING id INTO ${var_};
   ${lines.map(([acct, amt], i) => `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES (${var_}, e, ${i + 1}, ${acct}, 'USD', ${amt}, ${amt});`).join('\n  ')}`;
 
 function entitySql(name: string, body: string): string {

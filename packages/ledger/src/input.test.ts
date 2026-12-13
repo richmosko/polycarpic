@@ -10,7 +10,7 @@ const A = '00000000-0000-4000-8000-0000000000a1';
 const B = '00000000-0000-4000-8000-0000000000b1';
 const ENTITY = '00000000-0000-4000-8000-0000000000e1';
 const line = (accountId: string, amount: string, over: object = {}) => ({ accountId, currency: 'USD', nativeAmount: amount, baseAmount: amount, ...over });
-const entry = (lines: any[], over: Partial<EntryInput> = {}): EntryInput => ({ entityId: ENTITY, postingDate: '2026-01-15', description: 'd', lines, ...over });
+const entry = (lines: any[], over: Partial<EntryInput> = {}): EntryInput => ({ entityId: ENTITY, postingDate: '2026-01-15', description: 'd', sourceRef: 'import', lines, ...over }) // POLY-216 SC8: the marker is required;
 const pair = (x: string, y = `-${x.replace(/^-/, '')}`) => [line(A, x), line(B, y)];
 
 /** The outcome of postEntry on `e`: the LedgerInputError code, 'db' when validation passed, or the unexpected error. */

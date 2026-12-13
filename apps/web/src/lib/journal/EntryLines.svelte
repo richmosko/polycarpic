@@ -4,6 +4,8 @@
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
   import Icon from '../shell/Icon.svelte';
   import NormalBadge from './NormalBadge.svelte';
+  import NothingFor from './NothingFor.svelte';
+  import { PICKER_FOOT } from './copy';
   import { badAmount, editLine, lineCents, sideOf, type EditLine } from '../transactions/edit';
   import { money } from '../transactions/money';
   import { balancingAmount, effectSentence, normalTail, lineDone, MAX_LINES, started, textProblem, TEXT_PROBLEM, totals } from './model';
@@ -126,9 +128,9 @@
             invalid={refused?.line === n || !!gone(line)}
             current={gone(line) ? asItem(gone(line)!) : null}
             searchHint="Search by name or number"
-            foot="Not listed: bank, brokerage and card accounts, which their imports fill; inactive accounts; and accounts the books keep for themselves."
+            foot={PICKER_FOOT}
           >
-            {#snippet empty(query)}{@render nothingFor(query)}{/snippet}
+            {#snippet empty(query)}<NothingFor {query} {unlisted} />{/snippet}
             {#snippet badge(it)}
               {@const a = byId.get(it.id)}
               {#if a}<NormalBadge side={a.normalSide} class="text-muted-foreground font-mono text-xs" title="Normal balance: {a.normalSide}" />{/if}
@@ -219,20 +221,3 @@
   {/if}
 </div>
 
-{#snippet nothingFor(query: string)}
-  {@const words = query.toLowerCase().split(/\s+/).filter(Boolean)}
-  {@const hit = unlisted.find((a) => words.length > 0 && words.every((w) => a.name.toLowerCase().split(/\s+/).some((p) => p.startsWith(w)) || a.number.startsWith(w)))}
-  {#if !hit}
-    Nothing matches “{query}”. Search by an account’s name.
-  {:else if hit.takes === 'inactive'}
-    Nothing to choose for “{query}”. <span class="font-mono">{hit.number}</span> {hit.name} is inactive, so it takes no new entries. Make it active on the <a class="underline" href="/general-ledger">Chart of accounts</a> to use it.
-  {:else if hit.takes === 'custodial'}
-    Nothing to choose for “{query}”. {hit.name} takes its entries from its imports, on <a class="underline" href="/transactions">For review</a>.
-  {:else if hit.takes === 'securities'}
-    Nothing to choose for “{query}”. {hit.number} {hit.name} holds securities, whose entries come with their lots, so it takes no entries by hand.
-  {:else if hit.number === '3100'}
-    Nothing to choose for “{query}”. {hit.number} {hit.name} is kept by the books, so it takes no entries by hand. To give an account its starting balance, use Set opening balance in its menu on the <a class="underline" href="/general-ledger">Chart of accounts</a>.
-  {:else}
-    Nothing to choose for “{query}”. {hit.number} {hit.name} is kept by the books, so it takes no entries by hand.
-  {/if}
-{/snippet}

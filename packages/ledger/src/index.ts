@@ -12,15 +12,16 @@ export { head, type ChainHead } from './chain.ts';
 export type { ExportHeader, RecheckBody, RecheckCode, RecheckResult, LastExport, ExportCard, ExportCounts, ExportPageData } from './export-types.ts';
 export { EXPORT_CONTENT_TYPE } from './export-types.ts';
 export * from './custodial.ts';
+export { adjustmentMatches, openingsBefore, type AdjustmentMatch, type OpeningBefore } from './review-reads.ts';
 export * from './chart.ts';
 export * from './reads.ts';
 
 export type { Decimal } from './errors.ts';
-export { formatJournalId, type EntryInput, type LineInput, type PostedEntry } from './entry-sql.ts';
+export { formatJournalId, type EntryInput, type EntryMarker, type LineInput, type PostedEntry } from './entry-sql.ts';
 // Named, not `export *`: policyRefusal stays inside the package (ruling line 523; the export list is pinned).
-export { MANUAL_MAX_LINES, postManualEntry, postOpeningBalance, correctManualEntry } from './manual.ts';
-export type { CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes, ManualEntryInput, OpeningInput } from './manual.ts';
-export { entryAccounts, manualEntries, manualEntryCount, correctionOf, type ManualEntry, type ManualEntryLine, type TrailEntry } from './manual-reads.ts';
+export { MANUAL_MAX_LINES, postManualEntry, postOpeningBalance, correctManualEntry, postAdjustment } from './manual.ts';
+export type { AdjustmentInput, AdjustmentFields, DuplicateCandidate, CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes, ManualEntryInput, OpeningInput } from './manual.ts';
+export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, type ManualEntry, type ManualEntryLine, type TrailEntry } from './manual-reads.ts';
 import type { Decimal } from './errors.ts';
 
 /** The fixed bounds, each named in the review and given a case at its edge. */

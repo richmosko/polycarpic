@@ -10,6 +10,7 @@ export const CHECK_CODES = [
   'no_account',
   'invalid_account',
   'dates_differ',
+  'before_opening',
   'already_posted',
   'bank_line_mismatch',
   'unmapped_account',
@@ -107,6 +108,10 @@ export interface ReviewRow {
   /** The proposed lines pass every check. A display hint: the server checks again at post. */
   ready: boolean;
   bank: { description: string; reference: string | null; importedAt: string };
+  /** POLY-216 R10: a live adjustment on this row's custodial account with the same signed amount, dated within a day of the row (computed on read). Advice only. */
+  adjustmentMatch: { entryId: string; journalNumber: string; date: string; amount: string } | null;
+  /** POLY-216 R8 (A2): the live opening balance on this row's account that is dated on or after the row, so posting it is refused. Computed on read. */
+  beforeOpening: { journalNumber: string; date: string } | null;
 }
 
 export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
@@ -140,7 +145,10 @@ export interface ManualRow {
   journalNumber: string;
   postedDate: string;
   description: string;
-  source: 'entry' | 'opening';
+  source: 'entry' | 'opening' | 'adjustment';
+  /** An adjustment, or an opening balance on a locked account: the custodial account and its line on the locked account, signed (debit positive); null otherwise. */
+  custodial: { id: string; name: string; institution: string; last4: string | null; accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card'; feedStart: string | null } | null;
+  signedAmount: string | null;
   amount: string;
   currency: string;
   /** ISO 8601. */
@@ -161,6 +169,7 @@ export interface EntryAccountDTO {
   class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
   normalSide: 'debit' | 'credit';
   takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
+  systemKey: string | null;
 }
 
 export interface PostedRow {
@@ -209,6 +218,8 @@ export interface ReviewList {
 const CONTROLS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 export const hasControls = (text: string): boolean => CONTROLS.test(text);
 
+/** The Post selected banner line for a row dated on or before its account's opening balance (POLY-216, design-system-spec Post selected). One source: the page imports it. */
+export const BEFORE_OPENING_TEXT = 'dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.';
 export const MEMO_PROBLEM_TEXT = 'A memo can be up to 500 characters with no hidden formatting characters.';
 
 /** The memo's error line, or null when the memo may be stored. */
@@ -408,6 +419,7 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
   },
   invalid_account: (_check, c) => `That account isn’t in ${c.entityName}’s books. Choose another account.`,
   dates_differ: () => 'These transactions are from more than one bank date. Group transactions from one date at a time.',
+  before_opening: () => BEFORE_OPENING_TEXT,
   already_posted: (_check, c) => (c.poster ? `${c.poster.name} posted it at ${c.poster.time} as ${c.poster.journalId}.` : 'Another manager posted it.'),
   bank_line_mismatch: () => "The bank line no longer matches the bank’s amount. Close and open the transaction again.",
   currency: (check) => `This transaction is in ${check.currency ?? ''}; only US dollars post for now.`,

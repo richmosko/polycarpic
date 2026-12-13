@@ -92,3 +92,17 @@ Principal, 2026-12-10: the loan and mortgage custodial types noted above are to 
 ### @team-lead — 2026-12-12
 
 From the Principal, 2026-12-12: years of history predate the aggregator's window and must be ported, on accounts that keep importing going forward. File import is the path for that volume; product-manager to say whether this issue moves ahead of POLY-1.0.
+
+### @team-lead — 2026-12-12
+
+From POLY-216 (architect-points.md §3 @ 6ff228d2, seceng-preconditions.md § P6.2 @ d0218ef5): POLY-216 revokes poly_app's INSERT on import_batch, raw_transaction and raw_transaction_payload so a manager session cannot write a bank row. A manager-uploaded CSV/OFX file is a bank row the manager wrote, so this loop brings that ability back by design.
+Proposed acceptance criterion (the architect's recommendation; the Principal has not ruled it): the batch records whether it came from a file or a feed and who uploaded it, and Posted shows it. seceng re-evaluates SECURITY R-46 in this loop.
+
+### @team-lead — 2026-12-12
+
+From POLY-216 (Principal's question, 2026-12-12). Proposed acceptance criterion, not ruled: a transaction present both in an uploaded file and in the feed for the same account is detected and shown as a likely duplicate before posting; neither row is dropped silently.
+For the architect at this issue's ruling: the feed start date above is picked by the manager at linking, while POLY-216 (ruling A3) computes it as the earliest imported transaction date. One rule has to hold for both.
+
+### @team-lead — 2026-12-12
+
+From POLY-216 (A2, Principal 2026-12-12): a bank row dated on or before a linked account's opening balance is refused at posting and stays For review until the opening is moved earlier. The dismiss action noted above must cover such rows, for a manager who does not have the earlier balance.

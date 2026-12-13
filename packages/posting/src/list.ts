@@ -1,7 +1,7 @@
 // The For review and Posted lists (POLY-191 ruling §4, D34, D54; seceng P1). A read and nothing else: no statement here writes, and none
 // names raw_transaction_payload (D21). Everything is read under the caller's own session and row-level security.
 import { sql, type Tx } from '@poly/db';
-import { accountPaths, entryAccounts, entrySummaries, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, postableAccounts } from '@poly/ledger';
+import { accountPaths, adjustmentMatches, entryAccounts, entrySummaries, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, openingsBefore, postableAccounts } from '@poly/ledger';
 import {
   decimalOf,
   type AccountType,
@@ -129,6 +129,8 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
   const byId = new Map(postable.map((a) => [a.id, a]));
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const saved = await savedLines(tx, entityId, raws.flatMap((r) => r.draft_id ?? []));
+  const matches = await adjustmentMatches(tx, entityId, raws.map((r) => r.id));
+  const openings = await openingsBefore(tx, entityId, raws.map((r) => r.id));
   const wanted = [...legs.values(), ...rules.map((r) => r.accountId), ...maps.map((m) => m.accountId), ...[...saved.values()].flat().map((l) => l.accountId)];
   const paths = await accountPaths(tx, entityId, [...new Set(wanted.filter((id): id is string => id !== null))]);
   const withPath = (l: ManagerLine): LineDTO => ({ ...l, path: l.accountId === null ? null : (paths.get(l.accountId) ?? null), number: l.accountId === null ? null : (byId.get(l.accountId)?.number ?? null), taxTag: l.accountId === null ? null : (byId.get(l.accountId)?.taxTag ?? null) });
@@ -191,6 +193,8 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
       bankCategory,
       ready,
       bank: { description: payee, reference: r.provider_txn_id === null ? null : cleanBankText(r.provider_txn_id, REFERENCE_MAX) || null, importedAt: r.imported_at },
+      adjustmentMatch: matches.get(r.id) ?? null,
+      beforeOpening: openings.get(r.id) ?? null,
     };
   });
 }
@@ -251,6 +255,8 @@ async function manualRows(tx: Tx, entityId: string, manager: boolean, focus: str
     postedDate: e.postingDate,
     description: e.description,
     source: e.source,
+    custodial: e.custodial,
+    signedAmount: e.signedAmount,
     amount: e.amount,
     currency: e.currency,
     postedAt: e.postedAt,

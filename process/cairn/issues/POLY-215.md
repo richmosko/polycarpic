@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 A manager can mark an account as a contra account, so its normal balance is the opposite of its class: accumulated depreciation under Assets is credit-normal, owner draws under Equity are debit-normal. Raised by the Principal on POLY-211's screens (2026-12-11), who asked for a toggle at account creation; agreed as its own issue, to run before POLY-206.
@@ -24,3 +24,9 @@ Facts (architect, POLY-211 ruling, "Lead's question 1"): `ledger_account.normal_
 - [ ] A contra account shows a badge wherever accounts are listed.
 - [ ] Whether an existing account can be changed to or from contra once it has entries is ruled, and enforced.
 - [ ] POLY-206's balances and register show a contra account under its parent with the correct sign.
+
+## Comments
+
+### @team-lead — 2026-12-12
+
+From POLY-216 (seceng-conditions.md §13 @ 6b2f7981): the shape guard on ledger_account runs on insert only. If this issue grants a login role UPDATE on normal_side, it must add an update-time guard that keeps an account's side consistent with its class.

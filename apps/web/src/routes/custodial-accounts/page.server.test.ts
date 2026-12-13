@@ -27,6 +27,8 @@ vi.mock('@poly/db', async (orig) => ({
 vi.mock('@poly/ledger', async (orig) => ({
   ...((await orig()) as object),
   custodialSummary: async (...a: unknown[]) => (calls.summary.push(a), [item]),
+  linkedInfo: async () => [],
+  entryAccounts: async () => [],
   // rollUp([]) runs at import (EMPTY_VIEW), before any case sets `rolled`: it answers the empty roll-up then.
   rollUp: (items: unknown[]) => (items.length === 0 ? { byInstitution: [], byType: [], totals: { count: 0, market: '0.0000', book: '0.0000', cash: '0.0000', unrealized: '0.0000', owed: null, net: null, netOf: 'market' } } : rolled),
 }));

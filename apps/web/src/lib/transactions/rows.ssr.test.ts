@@ -2,7 +2,9 @@
 // (the offset line, the split bullet, "A viewer", "No imports yet" and
 // "The Posted tab", as of 85bae0d8). Titles end [red if: <mutation>].
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('$app/navigation', () => ({ goto: async () => {} }));
 import DraftRow from './DraftRow.svelte';
 import PostedList from './PostedList.svelte';
 import TransactionsView from './TransactionsView.svelte';
@@ -35,14 +37,14 @@ describe('Posted: the account column', () => {
 });
 
 const split: ReviewRow = {
-  rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source,
+  rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source, adjustmentMatch: null, beforeOpening: null,
   lockedAccount: { accountId: 'cash', path: 'Assets › Cash and cash equivalents › Bank Y checking' }, memo: null, draftVersion: 2, rule: null,
   proposal: { kind: 'saved', draftVersion: 2, lines: [expenses('80.00'), expenses('4.20')] }, ready: false, blocked: null, bankCategory: null,
   bank: { description: 'OFFICE SUPPLY CO', reference: null, importedAt: '2026-09-12T09:41:00.000Z' },
 };
 const nothing = () => {};
 const rowText = (row: ReviewRow, canPost: boolean) =>
-  text(render(DraftRow, { props: { row, canPost, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing } }).body);
+  text(render(DraftRow, { props: { row, canPost, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing, entryHref: (id: string) => `/transactions?entry=${id}` } }).body);
 const splitText = (canPost: boolean) => rowText(split, canPost);
 
 describe('For review: a saved split', () => {
@@ -110,5 +112,55 @@ describe('the list while loading, and when all is posted', () => {
     expect(out).toContain('Every imported transaction has been posted. New ones arrive here after the next sync.');
     expect(out).toContain('View posted transactions');
     expect(out).not.toContain('No imported transactions yet');
+  });
+});
+
+// POLY-216e: the For review mirror line and a reconciliation adjustment on Posted (DESIGN § Entries on linked accounts, #for-review-mirror, #posted).
+describe('For review: the mirror of an adjustment', () => {
+  const match = { entryId: 'e246', journalNumber: '246', date: '2026-09-11', amount: '1500.00' };
+  it('names the adjustment, its date and amount, and links to it  [red if: the line is drawn with no match, or without the link]', () => {
+    const html = render(DraftRow, { props: { row: { ...split, adjustmentMatch: match }, canPost: true, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing, entryHref: (id: string) => `/transactions?entry=${id}` } }).body;
+    expect(text(html)).toContain('Looks like adjustment JE-000246 · Sep 11 · +$1,500.00');
+    expect(html).toContain('href="/transactions?entry=e246"');
+    expect(rowText(split, true)).not.toContain('Looks like adjustment');
+  });
+  it('is shown to a viewer too: it states a fact and asks for nothing  [red if: it depends on canPost]', () => {
+    expect(rowText({ ...split, adjustmentMatch: match }, false)).toContain('Looks like adjustment JE-000246');
+  });
+});
+
+// POLY-216e A2: an import dated on or after a live opening balance cannot be selected or posted (#for-review-before-opening).
+describe('For review: dated before the opening balance', () => {
+  const before = { journalNumber: '101', date: '2025-03-02' };
+  const html = () => render(DraftRow, { props: { row: { ...split, beforeOpening: before }, canPost: true, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing, entryHref: () => '' } }).body;
+  it('says why, with the opening balance named, and offers neither a selection nor Post  [red if: the row can be picked or posted]', () => {
+    expect(text(html())).toContain('Dated on or before this account’s opening balance, JE-000101 (Mar 2, 2025), which already counts it, so it can’t post. To post it, use Correct entry on the opening balance with an earlier date.');
+    expect(html()).toMatch(/type="checkbox"[^>]*disabled/);
+    expect(html()).not.toContain('draft-post');
+    expect(html()).toMatch(/draft-open[^>]*aria-disabled="true"/);
+    expect(html()).toContain('aria-describedby="before-a"');
+  });
+});
+
+describe('Posted: a reconciliation adjustment', () => {
+  const leg = (side: 'debit' | 'credit', path: string) => ({ accountId: path, side, amount: '37.18', memo: null, path, number: '1', normalSide: side, inactive: false });
+  const adjustment = {
+    kind: 'manual' as const, entryId: 'e245', journalNumber: '245', postedDate: '2026-09-14', description: 'Bank fee of Aug 30 that the feed never sent.', source: 'adjustment' as const, amount: '37.18', currency: 'USD',
+    postedAt: '2026-09-14T21:20:00.000Z', postedBy: { kind: 'manager' as const }, lines: [leg('credit', 'Assets › Cash and cash equivalents › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,
+    custodial: { id: 'ca', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking' as const, feedStart: '2026-02-20' }, signedAmount: '-37.18',
+  };
+  it('reads as one bank-shaped row: composed name, source line, reason, other side, signed amount  [red if: it reads "2 lines" or an unsigned amount]', () => {
+    const out = text(render(PostedList, { props: { rows: [adjustment], total: 1 } }).body);
+    for (const part of ['Balance adjustment · Primary Checking', 'Reconciliation adjustment', 'Bank fee of Aug 30 that the feed never sent.', 'Equity', 'Reconciliation adjustments', '−$37.18', 'JE-000245']) expect(out, part).toContain(part);
+    expect(out).not.toContain('2 lines');
+  });
+  it('an opening balance on a linked account reads the same way: its account in the source line, Opening Balance Equity, a bank-row sign  [red if: "2 lines" or an unsigned amount]', () => {
+    const opening = {
+      ...adjustment, entryId: 'e101', journalNumber: '101', source: 'opening' as const, description: 'Opening balance · Bank Y checking', amount: '12480.00', signedAmount: '12480.00',
+      lines: [{ ...leg('debit', 'Assets › Cash and cash equivalents › Bank Y checking'), amount: '12480.00' }, { ...leg('credit', 'Equity › Opening Balance Equity'), amount: '12480.00' }],
+    };
+    const out = text(render(PostedList, { props: { rows: [opening], total: 1 } }).body);
+    for (const part of ['Opening balance · Bank Y checking', 'Opening balance · Primary Checking', 'Opening Balance Equity', '+$12,480.00']) expect(out, part).toContain(part);
+    expect(out).not.toContain('2 lines');
   });
 });

@@ -22,6 +22,11 @@ test('the export list is exactly the ruled one', () => {
       'createOtherAsset',
       'custodialSummary',
       'formatJournalId',
+      // POLY-216: the linked-account facts the cards read (feed start, feed presence)
+      'linkedInfo',
+      // POLY-216: the two review-side reads moved out of @poly/posting (journal SQL stays in the ledger, POLY-108 U5)
+      'adjustmentMatches',
+      'openingsBefore',
       // POLY-109 ruling §6
       'head',
       'name',
@@ -53,6 +58,9 @@ test('the export list is exactly the ruled one', () => {
       'postManualEntry',
       'postOpeningBalance',
       'correctManualEntry',
+      // POLY-216 ruling §4: the adjustment writer and the possible-duplicate read
+      'postAdjustment',
+      'duplicateCandidates',
       'entryAccounts',
       'manualEntries',
       'manualEntryCount',

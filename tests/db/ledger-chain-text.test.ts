@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must, psql } from './helpers/pg';
-import { ID, ledgerFixture, postEntry, scratchEntity, seedAccounts, type LedgerFx } from './helpers/ledger';
+import { ID, expectGuardsArmed, ledgerFixture, postEntry, scratchEntity, seedAccounts, withLineGuardOff, type LedgerFx } from './helpers/ledger';
 import { CHAIN_DIR, fields, type Row } from './helpers/chain-encoder';
 import { chainOf, expectedChain, headOf } from './helpers/chain';
 
@@ -30,7 +30,9 @@ describe('the golden vectors, stored as rows', () => {
   beforeAll(() => {
     db = cloneMigrated();
     // The rows are written exactly as the vector gives them: no stamp, no write-time normalisation, no bidi CHECK (the right-to-left vector).
+    // POLY-216 (qa-fixture-changes.md): the vectors carry their own source_ref text, which the hash covers and which is no marker; the marker CHECK is dropped on this throwaway clone only.
     must(`ALTER TABLE public.journal_line DROP CONSTRAINT journal_line_memo_text_check;
+      ALTER TABLE public.journal_entry DROP CONSTRAINT IF EXISTS journal_entry_marked;
       ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_10_stamp;
       ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_10_open_entry, DISABLE TRIGGER journal_line_15_chain_guard;
       ALTER TABLE public.entity_journal_counter DISABLE TRIGGER USER;`, db);
@@ -69,7 +71,7 @@ describe('the golden vectors, stored as rows', () => {
 describe('the encoding does not read session settings (H17)', () => {
   let f: LedgerFx;
   beforeAll(async () => { f = await ledgerFixture(); });
-  afterAll(async () => { await f?.close(); });
+  afterAll(async () => { try { expectGuardsArmed(f.db); } finally { await f?.close(); } });
   const SETTINGS = ["SET LOCAL TimeZone = 'Pacific/Chatham'", "SET LOCAL DateStyle = 'SQL, DMY'", "SET LOCAL IntervalStyle = 'sql_standard'", "SET LOCAL bytea_output = 'escape'"];
 
   it('posting under a non-UTC zone and SQL, DMY stores the reference hash, and the verifier under the same settings says ok', async () => {
@@ -85,7 +87,7 @@ describe('the encoding does not read session settings (H17)', () => {
   });
 
   // H18, §3.2: normalised once, at write; the hash covers the stored bytes.
-  it('description, source_ref and memo are stored NFC, and the hash is over the stored text', async () => {
+  it('description and memo are stored NFC (source_ref is one of four constants since POLY-216), and the hash is over the stored text', async () => {
     const NFD = 'Cafe\u0301';
     const NFC = 'Caf\u00e9';
     expect(NFD.normalize('NFC')).toBe(NFC);
@@ -93,14 +95,14 @@ describe('the encoding does not read session settings (H17)', () => {
     const e = await scratchEntity(f, ID.owner);
     const a = seedAccounts(f.db, e, 'n');
     const id = await f.tenant(ID.owner, async (tx) => {
-      const x = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-03-04', $2, $2) RETURNING id`, [e, NFD]))[0].id as string;
+      const x = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-03-04', $2, 'manual') RETURNING id`, [e, NFD]))[0].id as string;
       await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, memo) VALUES ($1, $2, 1, $3, 'USD', 1, 1, $5), ($1, $2, 2, $4, 'USD', -1, -1, NULL)`, [x, e, a.cash, a.sales, NFD]);
       return x;
     });
     const stored = must(`SELECT encode(convert_to(j.description, 'UTF8'), 'hex'), encode(convert_to(j.source_ref, 'UTF8'), 'hex'), encode(convert_to(l.memo, 'UTF8'), 'hex')
       FROM public.journal_entry j JOIN public.journal_line l ON l.entry_id = j.id AND l.line_no = 1 WHERE j.id = '${id}'`, f.db).rows[0];
     const hex = Buffer.from(NFC, 'utf8').toString('hex');
-    expect(stored).toEqual([hex, hex, hex]);
+    expect(stored).toEqual([hex, Buffer.from('manual', 'utf8').toString('hex'), hex]);
     expect(chainOf(f.db, e)).toEqual(expectedChain(f.db, e, [id]));
   });
   it('the server encoding is UTF8', () => { expect(must('SHOW server_encoding', f.db).rows).toEqual([['UTF8']]); });
@@ -119,14 +121,15 @@ describe('the encoding does not read session settings (H17)', () => {
       const amounts = Array.from({ length: n - 1 }, () => (rnd(2_000_000) - 1_000_000) || 7);
       amounts.push(-amounts.reduce((x, y) => x + y, 0));
       const dec = (v: number) => `${v < 0 ? '-' : ''}${Math.floor(Math.abs(v) / 10_000)}.${String(Math.abs(v) % 10_000).padStart(4, '0')}`;
-      ids.push(await f.tenant(ID.owner, async (tx) => {
+      // POLY-216 (SC §4.1): random FX lines (rate set, base <> native) are outside L2 under every marker; the hand guards are off for each entry, re-armed in finally.
+      ids.push(await withLineGuardOff(f.db, () => f.tenant(ID.owner, async (tx) => {
         const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, $2, $3, $4) RETURNING id`,
-          [e, `20${10 + rnd(16)}-0${1 + rnd(9)}-1${rnd(10)}`, text(20), rnd(3) ? null : text(10)]))[0].id as string;
+          [e, `20${10 + rnd(16)}-0${1 + rnd(9)}-1${rnd(10)}`, text(20), 'manual']))[0].id as string;
         const rows = amounts.map((v, k) => ({ n: k + 1, base: dec(v), native: dec(v || 1), fx: rnd(3) ? null : `${1 + rnd(9)}.${rnd(1_000_000)}`, memo: rnd(2) ? null : text(15), account: k % 2 ? a.sales : a.cash }));
         await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate, memo)
           SELECT $1, $2, x.n, x.account, 'USD', x.native, x.base, x.fx, x.memo FROM json_to_recordset($3::json) AS x(n int, account uuid, native numeric, base numeric, fx numeric, memo text)`, [id, e, JSON.stringify(rows)]);
         return id;
-      }));
+      })));
     }
     expect(chainOf(f.db, e)).toEqual(expectedChain(f.db, e, ids));
     expect(headOf(f.db, e).headNumber).toBe(100);

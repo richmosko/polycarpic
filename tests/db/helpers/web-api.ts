@@ -21,6 +21,8 @@ const TABLE: Route[] = [
   route('/api/v1/entities/[id]/members', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/members/+server.ts')),
   route('/api/v1/entities/[id]/members/[userId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/members/[userId]/+server.ts')),
   route('/api/v1/entities/[id]/invitations', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/invitations/+server.ts')),
+  // POLY-216: the possible-duplicate read (ruling §5).
+  route('/api/v1/entities/[id]/custodial-accounts/[ca]/duplicates', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/custodial-accounts/[ca]/duplicates/+server.ts')),
   route('/api/v1/entities/[id]/custodial-accounts', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/custodial-accounts/+server.ts')),
   route('/api/v1/entities/[id]/connections', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/connections/+server.ts')),
   route('/api/v1/entities/[id]/connections/[cid]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/connections/[cid]/+server.ts')),

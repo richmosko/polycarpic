@@ -74,10 +74,11 @@ describe('L3: a balance-sheet account holds no balance; income and expense are e
     await setInactive(O, loan);
     expect(at(loan)).not.toBeNull();
   });
-  it('a line dated next year counts: refused', async () => {
+  it('a line dated in the future counts: refused', async () => {
     const e = await ent();
     const boat = hand(e, acct(f.db, e, 'assets').id, '1000-001');
-    await use(e, boat, '3.0000', '2099-06-01');
+    // POLY-216: a `manual` entry may be dated at most today+1 (UTC, D1), so "future" is tomorrow; the mutant (a balance that filters posting_date <= today) is caught the same
+    await use(e, boat, '3.0000', must(`SELECT ((now() AT TIME ZONE 'UTC')::date + 1)::text`, f.db).rows[0]![0]!);
     const x = await fail(setInactive(O, boat));
     expect([x.code, MSG('holds a balance').test(x.message)]).toEqual(['23514', true]);
   });
@@ -133,7 +134,7 @@ describe('the lock: a posting and an inactive change serialise on the entity\'s 
   /** A promise's state after `ms`, without waiting on it further. */
   const settledAfter = async (p: Promise<unknown>, ms: number): Promise<boolean> => { let s = false; p.then(() => { s = true; }, () => { s = true; }); await sleep(ms); return s; };
   const lines = async (tx: any, e: string, account: string) => {
-    const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'race') RETURNING id`, [e]))[0].id;
+    const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'race', 'manual') RETURNING id`, [e]))[0].id;
     await tx.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 7, 7), ($1, $2, 2, $4, 'USD', -7, -7)`, [entry, e, account, acct(f.db, e, 'suspense').id]);
   };
   it('posting first, inactive second: the change waits for the posting, then sees the balance and is refused 23514', async () => {

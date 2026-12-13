@@ -10,6 +10,7 @@
   import { journalId } from '../transactions/requests';
   import type { PostedBy } from '../transactions/types';
   import type { ManualLeg, ManualRow } from './types';
+  import { SOURCE_LABEL } from './copy';
 
   let {
     row,
@@ -39,7 +40,7 @@
 
 <Popover.Root bind:open>
   <Popover.Trigger class="je-link" aria-haspopup="dialog">{id}</Popover.Trigger>
-  <Popover.Content class="je-popover posted-pop je-pop-manual je-popover-layer" aria-label="Journal entry {id}" side="bottom" align="end" sideOffset={6} collisionPadding={12}>
+  <Popover.Content role="dialog" class="je-popover posted-pop je-pop-manual je-popover-layer" aria-label="Journal entry {id}" side="bottom" align="end" sideOffset={6} collisionPadding={12}>
     <div class="je-popover-head">
       <span class="je-id">{id}</span>
       <span class="je-popover-meta">{shortDate(row.postedDate)} · {who(row.postedBy)} · logged {dateTime(row.postedAt)}</span>
@@ -47,8 +48,12 @@
     </div>
     <div class="je-popover-body">
       <div class="correction-trail">
-        <div class="trail-label">Legs · {row.source === 'opening' ? 'Opening balance' : 'Manual journal entry'}</div>
+        <div class="trail-label">Legs · {SOURCE_LABEL[row.source]}</div>
         {@render legs(row.lines)}
+        {#if row.source === 'adjustment'}
+          <div class="trail-label">Reason</div>
+          <p class="lk-reason">{row.description}</p>
+        {/if}
         {#each [...row.trail].sort((x, y) => (x.role === 'original' ? 0 : 1) - (y.role === 'original' ? 0 : 1)) as t (t.journalNumber)}
           {#if t.role === 'original'}
             <div class="trail-label">Original entry {journalId(t.journalNumber)} ({shortDate(t.postingDate)}) — reversed</div>

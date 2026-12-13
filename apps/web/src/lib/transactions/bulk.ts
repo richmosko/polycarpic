@@ -1,6 +1,7 @@
 // Post N entries: the parts, where it stops, and the one summary (DESIGN § Posting many; ruling RR6).
 import { entries, inParts, notReady } from './list';
 import { journalId, type Answer, type RowResult } from './requests';
+import { BEFORE_OPENING_TEXT } from '@poly/posting/checks';
 import type { ReviewRow } from './types';
 
 export type Stop = 'rate' | 'role' | 'server';
@@ -57,6 +58,7 @@ const NAMED: Record<string, string> = {
   no_account: 'needs an account.',
   bank_line_mismatch: 'has a bank line that no longer matches the bank. Review it again.',
   unmapped_account: 'isn’t linked to the books yet.',
+  before_opening: BEFORE_OPENING_TEXT,
 };
 const UNNAMED = 'a check didn’t pass. Review it to see which.';
 
@@ -97,7 +99,9 @@ export function banner(run: Run, entity: string): Banner {
   const range = ids.length === 0 ? '' : ids.length === 1 ? `, ${ids[0]}` : `, ${ids[0]} to ${ids.at(-1)}`;
   const postedIds = new Set(posted.map((r) => r.rawTransactionId));
   const left = run.selected.filter((r) => !postedIds.has(r.rawTransactionId));
-  const base = { posted: posted.length, left: left.map((r) => r.rawTransactionId) };
+  // A row the books refuse (before_opening) cannot be selected again, so it is still here but does not stay selected.
+  const held = (r: ReviewRow) => byId.get(r.rawTransactionId)?.code === 'before_opening';
+  const base = { posted: posted.length, left: left.filter((r) => !held(r)).map((r) => r.rawTransactionId) };
 
   if (run.stopped) {
     const unsent = run.sent.filter((r) => !byId.has(r.rawTransactionId) || byId.get(r.rawTransactionId)!.status === 'not_attempted').length;
@@ -111,6 +115,8 @@ export function banner(run: Run, entity: string): Banner {
   }
   const lines = left.map((r) => `${r.payee}: ${reason(r, byId.get(r.rawTransactionId))}`);
   const lead = posted.length === 0 ? 'Nothing was posted.' : `Posted ${posted.length} of ${run.selected.length} selected${range}.`;
-  const rest = left.length === 0 ? '' : `${left.length} ${left.length === 1 ? 'is' : 'are'} still here and ${left.length === 1 ? 'stays' : 'stay'} selected:`;
+  const stays = left.filter((r) => !held(r)).length;
+  const here = `${left.length} ${left.length === 1 ? 'is' : 'are'} still here`;
+  const rest = left.length === 0 ? '' : stays === 0 ? `${here}:` : stays === left.length ? `${here} and ${left.length === 1 ? 'stays' : 'stay'} selected:` : `${here} and ${stays} ${stays === 1 ? 'stays' : 'stay'} selected:`;
   return { ...base, lead, rest, lines };
 }

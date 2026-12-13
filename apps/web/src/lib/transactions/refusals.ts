@@ -19,6 +19,8 @@ export type Refusal = {
   gateFix?: string;
   /** Shown in the remove-rule confirm block instead of the note at the top. */
   inRemove?: boolean;
+  /** A row's Post toast carries no Review action: the row cannot be reviewed into posting (before_opening). */
+  noAction?: boolean;
 };
 
 export type Context = {
@@ -35,6 +37,8 @@ export type Context = {
   payee?: string;
   /** After a 422 on G5: the reloaded row that now has no bank line to post to. */
   blockedRow?: ReviewRow | null;
+  /** The custodial account's name, for before_opening. */
+  account?: string;
 };
 
 const NO_ANSWER = 'The server didn’t answer, so nothing was saved. Try again.';
@@ -58,6 +62,9 @@ export function refusalOf(answer: Answer, c: Context): Refusal {
   if (status === 429) return live('Too many requests in the last minute. Wait a minute, then try again.');
   if (status === 409 && code === 'rule_exists') {
     return dead(`Another manager just made a rule for “${c.payee}”. Close and open the transaction again; the rule fills it in.`);
+  }
+  if (status === 409 && code === 'before_opening') {
+    return dead(`${c.account ?? 'This account'} has an opening balance dated on or after this transaction, which already counts it, so nothing was saved. To post it, use Correct entry on the opening balance with an earlier date.`, { noAction: true });
   }
   if (c.group && (status === 409 || status === 404)) {
     const which = c.changedPayee ? `${c.changedPayee} changed since you opened this group` : 'A transaction in this group changed since you opened it';

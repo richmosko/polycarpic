@@ -3,7 +3,7 @@
 // Each case names the mutant that must turn it red. Posting runs as poly_app through the real withSession, as manager M of E.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
-import { ID, addLine, fail, ledgerFixture, postEntry, seedAccounts, type LedgerFx } from './helpers/ledger';
+import { ID, addLine, expectGuardsArmed, fail, ledgerFixture, postEntry, seedAccounts, withLineGuardOff, type LedgerFx } from './helpers/ledger';
 
 let f: LedgerFx;
 let E: string;
@@ -19,7 +19,7 @@ beforeAll(async () => {
   f = await ledgerFixture();
   E = f.S.entity;
 });
-afterAll(async () => { await f?.close(); });
+afterAll(async () => { try { expectGuardsArmed(f.db); } finally { await f?.close(); } });
 
 describe('the tables (0033)', () => {
   const T = ['journal_entry', 'journal_line', 'ledger_account', 'entity_journal_counter'];
@@ -72,7 +72,8 @@ describe('balanced at commit (C-22, G1)', () => {
     expect(linesOf(id)).toBe(3);
   });
   it('a line whose base amount is zero is allowed, because an FX line can round to zero (B4)', async () => {
-    const id = await f.tenant(M, (tx) => postEntry(f, tx, E, [{ account: acc().cash, amount: '0.0000', native: '3.0000' }, { account: acc().sales, amount: '0.0000', native: '-3.0000' }]));
+    // L2 (hand-entry line guard) refuses a zero-base line under every marker: the guard is off for this one entry (SC §4.1), and the CHECK still binds ('manual').
+    const id = await withLineGuardOff(f.db, () => f.tenant(M, (tx) => postEntry(f, tx, E, [{ account: acc().cash, amount: '0.0000', native: '3.0000' }, { account: acc().sales, amount: '0.0000', native: '-3.0000' }])));
     expect(linesOf(id)).toBe(2);
   });
   it('two balanced entries in one transaction commit (a correction)', async () => {
@@ -111,7 +112,7 @@ describe('balanced at commit (C-22, G1)', () => {
   // Mutant: count(*) >= 2 omitted, so a single zero-base line sums to zero and commits.
   it('an entry with one line, even a zero-base one, is refused: "has fewer than two lines"', async () => {
     let id = '';
-    const r = await fail(f.tenant(M, async (tx) => { id = await postEntry(f, tx, E, [{ account: acc().cash, amount: '0.0000', native: '1.0000' }]); }));
+    const r = await fail(withLineGuardOff(f.db, () => f.tenant(M, async (tx) => { id = await postEntry(f, tx, E, [{ account: acc().cash, amount: '0.0000', native: '1.0000' }]); })));
     expect(r.code).toBe('23514');
     expect(r.message).toBe(`journal entry ${id} has fewer than two lines`);
   });
@@ -119,7 +120,7 @@ describe('balanced at commit (C-22, G1)', () => {
   it('a NaN base or native amount is refused by the column CHECK at the statement, not at commit', async () => {
     for (const col of ['base_amount', 'native_amount']) {
       const r = await fail(f.tenant(M, async (tx) => {
-        const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'nan') RETURNING id`, [E]))[0].id;
+        const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'nan', 'import') RETURNING id`, [E]))[0].id;
         await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount)
           VALUES ($1, $2, 1, $3, 'USD', ${col === 'native_amount' ? "'NaN'" : '1'}, ${col === 'base_amount' ? "'NaN'" : '1'})`, [id, E, acc().cash]);
       }));
@@ -129,7 +130,7 @@ describe('balanced at commit (C-22, G1)', () => {
   });
   it('Infinity is refused by the numeric(20,4) typmod: 22003', async () => {
     const r = await fail(f.tenant(M, async (tx) => {
-      const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'inf') RETURNING id`, [E]))[0].id;
+      const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'inf', 'import') RETURNING id`, [E]))[0].id;
       await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 'Infinity')`, [id, E, acc().cash]);
     }));
     expect(r.code).toBe('22003');
@@ -144,7 +145,7 @@ describe('balanced at commit (C-22, G1)', () => {
   it('SET CONSTRAINTS ALL IMMEDIATE after the first line refuses at that point (fails closed)', async () => {
     let id = '';
     const r = await fail(f.tenant(M, async (tx) => {
-      id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'imm') RETURNING id`, [E]))[0].id;
+      id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'imm', 'import') RETURNING id`, [E]))[0].id;
       await addLine(f, tx, E, id, { account: acc().cash, amount: '5.0000' }, 1);
       await f.q(tx, 'SET CONSTRAINTS ALL IMMEDIATE');
     }));
@@ -156,7 +157,7 @@ describe('balanced at commit (C-22, G1)', () => {
     const id = await f.tenant(M, async (tx) => {
       await f.q(tx, 'SET CONSTRAINTS ALL IMMEDIATE');
       // one statement: the entry and both lines, so the statement-end trigger sees them together
-      const e = (await f.q(tx, `WITH e AS (INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'imm2') RETURNING id)
+      const e = (await f.q(tx, `WITH e AS (INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'imm2', 'manual') RETURNING id)
         INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount)
         SELECT e.id, $1, v.n, v.a, 'USD', v.x, v.x FROM e, (VALUES (1, $2::uuid, 5), (2, $3::uuid, -5)) v(n, a, x) RETURNING entry_id`, [E, acc().cash, acc().sales]))[0].entry_id;
       return e;
