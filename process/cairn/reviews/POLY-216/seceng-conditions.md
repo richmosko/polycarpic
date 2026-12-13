@@ -181,3 +181,23 @@ The test's comment should say the branch is unreachable through the product (def
 - **What the plant is.** A superuser write to a column that no login role can update: `poly_app` holds `UPDATE (name)` and `(inactive_at)` on `ledger_account` only (`0034:20` less `0050:138`, and `0052:9`). It runs on this file's own `cloneMigrated()` database and models the contra account that POLY-215 will allow. That is a fixture, not a guard exemption. Keep it in one transaction. The comment says it is a superuser write that no login role can make.
 - **The `afterAll` pin** may keep `30_shape` in its list; it costs nothing. It must keep `45_lifecycle` (§11).
 - **No finding behind it.** `normal_side` has no update-time guard, and none is needed while no login role holds UPDATE on it. POLY-215 must add one when it grants that column.
+
+## 14. SC12's forward race (an opening commits first, then an import is refused) @ `a94bf28a`
+
+**Drop the two-connection forward race. Replace it with one test that pins why the race cannot happen.**
+
+**Why it cannot be built.** For the import to be refused, a raw row dated on or before the opening must exist when the opening commits.
+- If the row was committed before the opening's F1 read, F1 refuses the opening, because it counts rows of any status.
+- So the row would have to be written while the opening's transaction is open. But every `raw_transaction` insert bumps `app.entity_write_seq` for its entity, taking `FOR UPDATE` on that entity's row (`0044:53`, trigger `raw_transaction_95_write_seq_ins`). The opening's transaction holds that row lock from its first insert until it ends.
+- So the worker's insert waits for the opening to commit. Posting that row is then a later transaction that sees the committed opening, which is the sequential R8 case.
+
+The window qa names, between F1 and COMMIT, does not exist for a raw row. The same lock serializes it, as for the unlink in §8.
+
+**What replaces it (required).** One test in `import-opening.test.ts`:
+1. Connection A, a manager, inserts an `opening` entry and its lines on a locked account and stays open.
+2. Connection B, a superuser who sets the worker's job context or runs as `poly_worker` as the ingest does, sets `lock_timeout = '500ms'` and inserts a `raw_transaction` row for that entity, dated before A's opening. It gets **55P03** (`lock_not_available`).
+3. A commits. B retries and succeeds. Posting that row is then refused with the R8 text.
+
+Step 2 is the assertion the race rested on. If a later change moves `raw_transaction` off the entity write-sequence lock, step 2 goes red, and the forward race becomes real and needs its own test.
+
+With that test and the sequential R8 cases at `a94bf28a`, SC12 is met.
