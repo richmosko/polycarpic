@@ -1,8 +1,40 @@
-# POLY-220 security build review (seceng) — read in progress, no verdict yet
+# POLY-220 security build review (seceng)
 
 Read at origin `6bbf0782`. Migration 0055 is unchanged since `a8216975` (838 lines). Checked against the ruling @ `130e9662`, Addenda 1–6, and `seceng-conditions.md` SC1–SC16. The db side is green per `qa-run11-findings.md` @ `e77e7eb2`; I read the code and ran nothing. The verdict waits for `pnpm pre-pr` and the lead's final sha, which gets a delta read.
 
 **No finding needs a migration change.**
+
+## 0. Verdict
+
+**PASS at `cfda8a3b`**, subject to the lead's `pnpm pre-pr`. Any code that run forces comes back to me as a delta.
+
+What the delta read from `6bbf0782` checked:
+- **N2, built at `29c5364c`:** the session-kind check is in both definers, exactly as given (§1, N2).
+- **The migration's SQL is unchanged since then.** `git diff 29c5364c cfda8a3b -- packages/db/migrations` touches only `meta/0055_snapshot.json`.
+- **The definer-body plant** in `feed-identity.test.ts` meets all four of §3's changes:
+  - `finally` on each plant connection;
+  - the catalogue snapshot (body, `prosecdef`, owner, `proacl`) taken in `beforeAll` and compared after both plants;
+  - the behavioural recheck for both definers;
+  - no `.concurrent`, and it is logged in `qa-fixture-changes.md`.
+
+  qa-run13 saw it red on the stripped bodies and green after.
+- **`before_feed` carries `bound`** (`7183151f`). The value is TypeScript-computed and sits beside a `feedStart` the body already gave. `entry` says the date is the account's first live hand line. Any member already reads that line on the account, and reads the feed ranges on the card. **It tells the caller nothing it could not already read**, and the adjustment path always sends `feed`. **Met.**
+- **A viewer's `moves.by`** (`89297213`) is `{kind: 'manager'}`, with no actor id. **Met** (Addendum 6 correction).
+- **The refusal bodies.**
+  - `in_feed_range` is `{code, feedStart}`.
+  - Posting's `in_hand_range` maps by code, through `refusals.ts`.
+  - **Met.**
+- **The rest of the delta** is page, CSS, e2e, design and CI-list changes, with no new grant, route or log key. The CI list's `feed-opening-bound` is a DB area.
+
+**SECURITY doc** (v1.51.0, in this commit):
+- §4.2.1: the map row is rewritten for the definer; new rows for move, preview and held; the unlink row gains the automatic end.
+- C-96:
+  - new feed-range, no-double-day and import bullets, replacing the computed feed start;
+  - the manual-line, opening and adjustment rules;
+  - the definers and grants, the answers (`in_feed_range`, `bound`, `no_imports` gone), Lives at and Tested by.
+- R-47 is rewritten to the residual that remains (§6), and stays open until the Principal rules.
+  - **If the Principal closes it, the row is deleted, and nothing else in the doc names R-47.**
+  - If the Principal keeps it open, the row stands as written.
 
 ## 1. Migration 0055, line by line
 
