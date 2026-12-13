@@ -50,8 +50,6 @@ export type Context = {
   custodial?: string;
   /** in_feed_range: whether the account already had a feed when the form opened (its start moved) or not (it was linked meanwhile), and the custodial account's name. */
   hadFeed?: boolean;
-  /** The institution, for "the first day Bank Y's imports cover". */
-  institution?: string;
 };
 
 const who = (a: JournalAnswer) => (a.by?.kind === 'member' ? a.by.name : 'Another manager');
@@ -75,10 +73,7 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   }
   if (adjusting && status === 409 && code === 'before_feed' && a.feedStart) {
     const day = longDate(a.feedStart);
-    return live(`${c.custodial ?? c.account(1)}’s imports now start on ${day}, so an adjustment must be dated on or after that. Choose a later date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date on or after ${day}.` });
-  }
-  if (adjusting && status === 422 && code === 'no_imports') {
-    return dead(`${c.custodial ?? c.account(1)} has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.`);
+    return live(`${c.custodial ?? c.account(1)}’s feed start moved to ${day} after this form opened, so an adjustment must be dated on or after that. Choose a later date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date on or after ${day}.` });
   }
   if (status === 409 && code === 'in_feed_range' && a.feedStart) {
     const day = longDate(a.feedStart);
@@ -94,9 +89,9 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   }
   if (status === 409 && code === 'before_feed' && a.feedStart) {
     const day = longDate(a.feedStart);
-    return live(`An opening balance on ${c.custodial ?? c.account(0)} must be dated before ${day}, the first day ${c.institution ? `${c.institution}’s` : 'its'} imports cover, and nothing was saved. Choose an earlier date.`, {
+    return live(`An opening balance on ${c.custodial ?? c.account(0)} must be dated before ${day}, its feed start, and nothing was saved. Choose an earlier date.`, {
       feedStart: a.feedStart,
-      asOfHelp: `Choose a date before ${day}.`,
+      asOfHelp: `Choose a date before ${day}, its feed start.`,
     });
   }
   if (status === 409 && code === 'opening_exists') {

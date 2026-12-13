@@ -99,7 +99,7 @@
       ondone({ kind: original ? 'corrected' : 'posted', answer, summary: { text: account.name, amount: money(cents) } satisfies Summary });
       return;
     }
-    refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid, custodial: linked?.custodialName, institution: linked?.institution, feedStarts: linked?.feedStarts });
+    refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid, custodial: linked?.custodialName, feedStarts: linked?.feedStarts });
     if (refusal.feedStart) feedStart = refusal.feedStart;
     if (refusal.plain) plain = true;
     busy = false;
@@ -204,10 +204,10 @@
             <label for="ob-date">As of</label>
             <input class="input" id="ob-date" type="date" bind:value={date} max={cap} disabled={locked} aria-invalid={beforeFeed ? 'true' : undefined} aria-describedby={beforeFeed ? 'ob-date-err' : undefined} />
             {#if beforeFeed && feedStart}
-              <div class="cap-error" id="ob-date-err">{refusal?.asOfHelp ?? `Choose a date before ${longDate(feedStart)}, the first day ${linked?.institution ?? 'its'}’s imports cover.`}</div>
+              <div class="cap-error" id="ob-date-err">{refusal?.asOfHelp ?? `Choose a date before ${longDate(feedStart)}, its feed start.`}</div>
             {/if}
             {#if linked && feedStart && !plain}
-              <div class="row-meta">A day before {longDate(feedStart)}, the first day its imports cover, so the opening balance and the imports never count the same money.</div>
+              <div class="row-meta">A day before {longDate(feedStart)}, its feed start, so the opening balance and the imports never count the same money.</div>
             {:else if linked && !plain}
               <div class="row-meta">The day its balance starts in the books, from a statement if you have one. Entries by hand on it come after this date. If a feed is linked later, it starts after them.</div>
             {:else}

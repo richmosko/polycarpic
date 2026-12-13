@@ -291,7 +291,7 @@
             <label for="adj-date">Date{#if correcting && date !== start.date}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
             <input class="input" id="adj-date" type="date" bind:value={date} min={feedStart ?? undefined} max={today} disabled={locked} aria-invalid={dateBefore || refusal?.feedStart ? 'true' : undefined} aria-describedby={dateBefore || refusal?.feedStart ? 'adj-date-help adj-date-err' : 'adj-date-help'} onchange={() => void check()} />
             {#if dateBefore || refusal?.feedStart}<div class="cap-error" id="adj-date-err">{feedStart ? `Choose a date on or after ${longDate(feedStart)}.` : ''}</div>{/if}
-            <div class="row-meta" id="adj-date-help">The day the difference arose, if you know it; otherwise today.{#if feedStart}{' '}From {longDate(feedStart)}, the first day its imports cover: a difference before then belongs in the opening balance.{/if}</div>
+            <div class="row-meta" id="adj-date-help">The day the difference arose, if you know it; otherwise today.{#if feedStart}{' '}From {longDate(feedStart)}, its feed start: a difference before then belongs in the opening balance or in entries by hand.{/if}</div>
           </div>
 
           <div class="field">
