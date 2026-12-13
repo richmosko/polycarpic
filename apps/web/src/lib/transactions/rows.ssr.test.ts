@@ -134,7 +134,7 @@ describe('For review: dated before the opening balance', () => {
   const before = { journalNumber: '101', date: '2025-03-02' };
   const html = () => render(DraftRow, { props: { row: { ...split, beforeOpening: before }, canPost: true, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing, entryHref: () => '' } }).body;
   it('says why, with the opening balance named, and offers neither a selection nor Post  [red if: the row can be picked or posted]', () => {
-    expect(text(html())).toContain('Dated before this account’s opening balance, JE-000101 (Mar 2, 2025), which already counts it, so it can’t post. To post it, use Correct entry on the opening balance with an earlier date.');
+    expect(text(html())).toContain('Dated on or before this account’s opening balance, JE-000101 (Mar 2, 2025), which already counts it, so it can’t post. To post it, use Correct entry on the opening balance with an earlier date.');
     expect(html()).toMatch(/type="checkbox"[^>]*disabled/);
     expect(html()).not.toContain('draft-post');
     expect(html()).toMatch(/draft-open[^>]*aria-disabled="true"/);

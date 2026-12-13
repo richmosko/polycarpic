@@ -57,6 +57,7 @@ const NAMED: Record<string, string> = {
   no_account: 'needs an account.',
   bank_line_mismatch: 'has a bank line that no longer matches the bank. Review it again.',
   unmapped_account: 'isn’t linked to the books yet.',
+  before_opening: 'dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.',
 };
 const UNNAMED = 'a check didn’t pass. Review it to see which.';
 

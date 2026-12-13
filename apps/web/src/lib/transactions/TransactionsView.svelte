@@ -131,6 +131,7 @@
       ruleName: rows[0]!.rule ? ruleName(rows[0]!.rule) : undefined,
       blockedRow: rows.map((r) => now.get(r.rawTransactionId)).find((r) => r?.blocked) ?? null,
       payee: rows[0]!.payee,
+      account: rows[0]!.source.accountName,
     });
   }
 

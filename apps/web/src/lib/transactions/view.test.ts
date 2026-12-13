@@ -125,6 +125,27 @@ describe('the dialog', () => {
   });
 });
 
+const many1 = () => [row({ rawTransactionId: 'r0' })];
+describe('before_opening (POLY-216 R10)', () => {
+  const note = 'Primary Checking has an opening balance dated on or after this transaction, which already counts it, so nothing was saved. To post it, use Correct entry on the opening balance with an earlier date.';
+  const ctx = { entity: 'Family Trust', group: false, account: 'Primary Checking' };
+  it('Review and post, and a row’s Post: the 409 reads the drawn note, Close only, with the account named  [red if: the generic changed-since text]', () => {
+    for (const action of ['post', 'save'] as const) {
+      const r = refusalOf({ status: 409, code: 'before_opening' }, { ...ctx, action });
+      expect(r.lead).toBe(action === 'post' ? 'Not posted.' : 'Not saved.');
+      expect(r.text).toBe(note);
+      expect(r.closeOnly).toBe(true);
+    }
+  });
+  it('wins over the group 409 text  [red if: a group post reads "changed since you opened this group"]', () => {
+    expect(refusalOf({ status: 409, code: 'before_opening' }, { ...ctx, action: 'post', group: true }).text).toBe(note);
+  });
+  it('Post selected: the row comes back needing review and its banner line says why  [red if: the generic check text]', async () => {
+    const run = await postMany(many1(), async (part) => ({ status: 200, code: null, results: part.map((r) => ({ rawTransactionId: r.rawTransactionId, status: 'needs_review', gate: 'G3', code: 'before_opening' })) }));
+    expect(banner(run, 'Family Trust').lines).toEqual(['Office Supply Co.: dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.']);
+  });
+});
+
 describe('posting many', () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => row({ rawTransactionId: `r${i}` }));
   const ok = (part: ReviewRow[], from: number): Answer => ({ status: 200, code: null, results: part.map((r, i) => ({ rawTransactionId: r.rawTransactionId, status: 'posted', journalNumber: String(from + i) })) });

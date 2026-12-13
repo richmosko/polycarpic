@@ -120,7 +120,7 @@
   {#if before}
     <div class="je-dup-warning draft-mirror" role="status" id="before-{row.rawTransactionId}">
       <span class="icon"><Icon name="alert" class="" /></span>
-      <span>Dated before this account’s opening balance, <span class="mono">{journalId(before.journalNumber)}</span> ({longDate(before.date)}), which already counts it, so it can’t post. To post it, use Correct entry on the opening balance with an earlier date.</span>
+      <span>Dated on or before this account’s opening balance, <span class="mono">{journalId(before.journalNumber)}</span> ({longDate(before.date)}), which already counts it, so it can’t post. To post it, use Correct entry on the opening balance with an earlier date.</span>
     </div>
   {:else if match}
     <div class="je-dup-warning draft-mirror" role="status">
