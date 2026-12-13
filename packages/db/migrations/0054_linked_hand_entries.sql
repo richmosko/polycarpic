@@ -309,7 +309,9 @@ CREATE OR REPLACE FUNCTION app.check_manual_line() RETURNS trigger
              (a.custodial_account_id IS NULL AND a.parent_id IS NOT NULL AND a.inactive_at IS NULL AND ((a.class IN ('income', 'expense') AND a.system_key IS NULL AND a.tax_tag IS NOT NULL) OR (a.class IN ('asset', 'liability', 'equity') AND (a.system_key IS NULL OR a.system_key = 'suspense'))) AND (a.nature_class IS NULL OR a.nature_class NOT IN ('fixed_income', 'marketable')))
         INTO v_lock, v_recon, v_hand
         FROM public.ledger_account a WHERE a.entity_id = NEW.entity_id AND a.id = NEW.account_id;
-      IF NOT FOUND OR v_n >= 2 OR NOT (v_lock OR v_recon OR v_hand)
+      -- An account that is not this entity's is not read here: the composite foreign key refuses it (23503) when the line lands.
+      IF NOT FOUND THEN RETURN NEW; END IF;
+      IF v_n >= 2 OR NOT (v_lock OR v_recon OR v_hand)
          OR (v_nlocked > 0 AND v_lock)
          OR (v_n > 0 AND v_nlocked = 0 AND NOT v_lock) THEN
         RAISE EXCEPTION 'journal entry % is not a reconciliation adjustment', NEW.entry_id USING ERRCODE = '23514';
