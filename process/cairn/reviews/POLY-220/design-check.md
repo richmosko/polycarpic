@@ -79,6 +79,7 @@ Every finding of the check at 129c18ad is fixed in this build: F1 to F10, M1 to 
 - **P2, fixed.** Cancel and the primary button stay one group. A hint that does not fit beside them takes its own row above them (opening-date-error at 1280).
 - **P3, fixed.** je-fed-refused (Mar 1 against Feb 27) and opening-refused-entry (Feb 20) show the mark, the invalid border, the footer hint and an `aria-disabled` Post. opening-refused-feed shows its note only. Its feed start is already the form's cap, so no date the form lets through can be refused against it. The case that is real, a start moved earlier after the form opened, waits on the before_feed bound kind (architect).
 - **P4, fixed.** After an in_feed_range refusal, Post entry is `aria-disabled`, with the footer hint "Choose a date before Sep 11, 2026, or another account for line 1, to post." or "Choose a date before Feb 27, 2025 to post."
+- **Ruled, not a finding: the adjust-date-error footer reads "Choose decrease or increase to post." with the date in error.** Spec § Adjust balance, Footer: the first match wins, so direction comes before amount, reason and the date hints. The direction is unset in that shot.
 
 The card's gloss ("Its feed start (the bank feed's start date) is the first day its imports count from…") and the Move feed start help ("The first day {name}'s imports count from (the bank feed's start date)…") stay as they are. They define the term; the "{date}, its feed start" form is for a date bound.
 
