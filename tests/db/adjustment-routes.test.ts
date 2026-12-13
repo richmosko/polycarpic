@@ -7,7 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { count, custodialOf, handPost, providerAccountOf, raw, world, type World } from './helpers/posting';
 import { must } from './helpers/pg';
-import { logStream } from './helpers/web-log';
+import { clearLog, logLines, rawLog, webErrors, logStream } from './helpers/web-log';
+import { lockOnly } from './helpers/locked';
 import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
 import {
   CORRECTED_201, LONGEST_TEXT, POSTED_201, Rb, asUser, correctRoute, handAccounts, one, pair, postEntryRoute, posted, rowsOf, utcToday, type HandAccounts,
@@ -370,3 +371,91 @@ describe('the permission matrix names the new surface (SC11, D12: no step-up)', 
   });
 });
 
+
+// seceng build review §4.2 (SC11, the adjustment kind): the handler is shared with the other kinds, so these hold today; they are here so a change that
+// breaks the adjustment alone goes red. SC9's cap, the log's key set, and SC6's mid-request refusal.
+describe('SC11 for kind adjustment: the size cap, the log keys, a seat or role lost mid-request', () => {
+  const std = new Set(['event', 'level', 'time', 'ts', 'msg', 'service', 'name', 'pid', 'hostname', 'v']);
+  const keys = (l: Record<string, unknown>) => Object.keys(l).filter((k) => !std.has(k)).sort();
+  // Mutant: the cap lives in one kind's branch, so an adjustment body is read whole.
+  it('a 129 KiB adjustment body is 413 too_large and writes nothing', async () => {
+    const before = entries();
+    const a = await post(adj({ reason: 'p'.repeat(129 * 1024) }));
+    expect(refusal(a)).toEqual(refused(413, 'too_large'));
+    expect(entries()).toBe(before);
+  });
+  // Mutant: the log line carries the amount, the reason, or an account id.
+  it('a 201 logs journal.manual_posted with exactly entity_id, entry_kind "adjustment" and line_count 2; no amount, reason or account', async () => {
+    clearLog();
+    const a = await post(adj({ amount: '37.18', reason: 'secretive reason text' }));
+    expect(a.status, a.text).toBe(201);
+    const p = logLines().find((l) => l.event === 'journal.manual_posted')!;
+    expect(keys(p)).toEqual(['entity_id', 'entry_kind', 'line_count']);
+    expect(p).toMatchObject({ entity_id: w.e, entry_kind: 'adjustment', line_count: 2 });
+    const raw = rawLog();
+    for (const x of ['37.18', 'secretive', w.custodial, w.cash, r3200]) expect(raw, x).not.toContain(x);
+    expect(webErrors()).toEqual([]);
+  });
+  async function mid(u: World['manager'], mutate: () => void): Promise<{ error: unknown; ledger: any } | null> {
+    const ledger = (await import('../../packages/ledger/src/index.ts')) as any;
+    try {
+      await asUser(u, async (_q, tx) => {
+        const wrap = (base: any): any => new Proxy(base, {
+          get(t, k) {
+            if (k === 'execute') {
+              return async (...a: unknown[]) => {
+                if (JSON.stringify((a[0] as { queryChunks?: unknown }).queryChunks ?? '').includes('INSERT INTO public.journal_entry')) mutate();
+                return t.execute(...(a as [never]));
+              };
+            }
+            if (k === 'transaction') return (fn: (inner: unknown) => unknown, ...rest: unknown[]) => t.transaction((inner: unknown) => fn(wrap(inner)), ...rest);
+            const v = t[k];
+            return typeof v === 'function' ? v.bind(t) : v;
+          },
+        });
+        return ledger.postAdjustment(wrap(tx), w.e, { custodialAccountId: w.custodial, direction: 'increase', amount: '3.00', postingDate: '2026-01-15', reason: 'mid-request', offsetAccountId: null });
+      });
+    } catch (e) {
+      return { error: e, ledger };
+    }
+    return null;
+  }
+  const seat = (role = 'manager') => {
+    const u = signedIn(db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', '${role}')`, db);
+    return u;
+  };
+  it('the seat locked mid-request: postAdjustment answers LedgerRefused (the route\'s 404), nothing is written', async () => {
+    const u = seat();
+    const before = entries();
+    const r = await mid(u, () => lockOnly(db, u.id));
+    expect(r, 'the writer must refuse').not.toBeNull();
+    expect(r!.error).toBeInstanceOf(r!.ledger.LedgerRefused);
+    expect(entries()).toBe(before);
+  });
+  it('the role lowered to viewer mid-request: postAdjustment answers LedgerForbidden (the route\'s 403), nothing is written', async () => {
+    const u = seat();
+    const before = entries();
+    const r = await mid(u, () => { must(`UPDATE public.membership SET role = 'viewer' WHERE entity_id = '${w.e}' AND user_id = '${u.id}'`, db); });
+    expect(r, 'the writer must refuse').not.toBeNull();
+    expect(r!.error).toBeInstanceOf(r!.ledger.LedgerForbidden);
+    expect(entries()).toBe(before);
+  });
+  it('control: with no change in between, the same wrapped adjustment posts', async () => {
+    expect(await mid(seat(), () => {})).toBeNull();
+  });
+});
+
+// seceng build review §4.1(a) (SC10): the duplicates read puts nothing it was asked about into the log.
+describe('SC10: the duplicates read logs nothing of the query', () => {
+  it('a 200 leaves neither the amount nor the date in any log line', async () => {
+    const d = await linked(w, 'sc10');
+    feedRowOn(w, d.providerAccount, '2026-04-17', '1234.56');
+    clearLog();
+    const a = await api('GET', `/api/v1/entities/${w.e}/custodial-accounts/${d.custodial}/duplicates?date=2026-04-17&direction=increase&amount=1234.56`, { handle: w.manager.handle });
+    expect(a.status, a.text).toBe(200);
+    const raw = rawLog();
+    for (const x of ['1234.56', '2026-04-17', 'direction=increase']) expect(raw, x).not.toContain(x);
+    expect(webErrors()).toEqual([]);
+  });
+});

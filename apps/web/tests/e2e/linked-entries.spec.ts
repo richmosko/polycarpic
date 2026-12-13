@@ -221,6 +221,28 @@ test.describe('the possible duplicate (#adjust-dup): a warning, never a control 
   });
 });
 
+// seceng build review §4.1(b) (SC10): the check runs once per commit of Date, direction or amount (blur or change), never per keystroke.
+test.describe('SC10: the duplicates check is not asked per keystroke', () => {
+  test.use(state('owner'));
+  // Mutant: the check is wired to input events, so each character sends a request.
+  test('typing 1500.00 character by character sends no duplicates request; leaving the field sends exactly one [red if: a request per keystroke, or none at the commit]', async ({ page }) => {
+    let sent = 0;
+    page.on('request', (r) => { if (r.method() === 'GET' && /\/custodial-accounts\/[^/]+\/duplicates\?/.test(r.url())) sent += 1; });
+    await openCards(page);
+    await openAdjust(page);
+    await dialog(page).getByRole('radio', { name: /^Increase the balance/ }).check({ force: true });
+    await page.waitForTimeout(600);
+    const base = sent;
+    await dialog(page).getByRole('textbox', { name: 'Amount' }).pressSequentially('1500.00', { delay: 80 });
+    await page.waitForTimeout(600);
+    expect(sent - base, 'no request while the amount is being typed').toBe(0);
+    await dialog(page).getByRole('textbox', { name: 'Amount' }).press('Tab');
+    await expect.poll(() => sent - base, { message: 'one request at the commit' }).toBe(1);
+    await page.waitForTimeout(600);
+    expect(sent - base, 'and only one').toBe(1);
+  });
+});
+
 test.describe('Set opening balance on a linked account (#opening)', () => {
   test.use(state('owner'));
   // F1 on the page: the date must be before the first imported day (Feb 20, 2026), and the page says the day.
