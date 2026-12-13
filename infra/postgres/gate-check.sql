@@ -348,12 +348,29 @@ WITH logins AS (
   SELECT 'FAIL purge: app.sign_in_record holds ' || 'rows older than 401 days' FROM cnt WHERE k = 'sign_in_record' AND n > 0
   UNION ALL
   SELECT 'FAIL purge: app.mail_outbox holds ' || 'sent rows older than 31 days' FROM cnt WHERE k = 'mail_sent_old' AND n > 0
-  -- 27. (POLY-220) the feed range guard is an invoker function and ENABLE ALWAYS (tgenabled A, not O): missing or in any other mode is a FAIL
+  -- 27. (POLY-220) the feed triggers are ENABLE ALWAYS (tgenabled A, not O): missing or in any other mode is a FAIL
   UNION ALL
-  SELECT 'FAIL trigger custodial_feed_range_10_guard on public.custodial_feed_range: ' ||
+  SELECT 'FAIL trigger ' || v.name || ' on ' || v.tbl || ': ' ||
          CASE WHEN g.oid IS NULL THEN 'missing' ELSE 'tgenabled = ' || g.tgenabled::text || ', not A' END
-  FROM (SELECT 1) one LEFT JOIN pg_trigger g ON g.tgrelid = to_regclass('public.custodial_feed_range') AND g.tgname = 'custodial_feed_range_10_guard' AND NOT g.tgisinternal
+  FROM (VALUES ('public.custodial_feed_range', 'custodial_feed_range_10_guard'), ('public.custodial_feed_range', 'custodial_feed_range_50_audit'),
+               ('public.provider_connection', 'provider_connection_46_feed_end'), ('public.journal_entry', 'journal_entry_48_import_feed'),
+               ('public.draft', 'draft_48_import_feed')) v(tbl, name)
+  LEFT JOIN pg_trigger g ON g.tgrelid = to_regclass(v.tbl) AND g.tgname = v.name AND NOT g.tgisinternal
   WHERE g.oid IS NULL OR g.tgenabled <> 'A'
+  -- 28. (POLY-220) the guard is a SECURITY INVOKER function owned by poly_owner
+  UNION ALL
+  SELECT 'FAIL function app.guard_feed_range(): ' || CASE WHEN p.prosecdef THEN 'is SECURITY DEFINER' ELSE 'owner is ' || pg_get_userbyid(p.proowner) || ', not poly_owner' END
+  FROM pg_proc p WHERE p.oid = to_regprocedure('app.guard_feed_range()') AND (p.prosecdef OR pg_get_userbyid(p.proowner) <> 'poly_owner')
+  UNION ALL
+  SELECT 'FAIL function app.guard_feed_range(): missing' WHERE to_regprocedure('app.guard_feed_range()') IS NULL
+  -- 29. (POLY-220) public.custodial_feed_range: poly_app holds SELECT and nothing else; no other login role holds any privilege on it
+  UNION ALL
+  SELECT 'FAIL public.custodial_feed_range: ' || r || ' holds ' || p
+  FROM logins CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'REFERENCES', 'DELETE', 'TRUNCATE', 'TRIGGER']) p
+  WHERE to_regclass('public.custodial_feed_range') IS NOT NULL
+    AND CASE WHEN p IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') THEN has_any_column_privilege(r, to_regclass('public.custodial_feed_range'), p)
+             ELSE has_table_privilege(r, to_regclass('public.custodial_feed_range'), p) END
+    AND NOT (r = 'poly_app' AND p = 'SELECT') AND r <> 'poly_backup'
   -- 26. (POLY-220 seceng 7.3) no custodial account has two open feed ranges or two that overlap
   UNION ALL
   SELECT 'FAIL feeds: ' || n || ' custodial accounts have overlapping or two open feed ranges' FROM cnt WHERE k = 'feed_overlap' AND n > 0
