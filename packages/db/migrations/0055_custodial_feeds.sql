@@ -49,8 +49,8 @@ CREATE POLICY custodial_feed_range_select ON public.custodial_feed_range FOR SEL
   USING (entity_id = any (((SELECT app.visible_entities()))::uuid[]));--> statement-breakpoint
 CREATE POLICY custodial_feed_range_journal_select ON public.custodial_feed_range FOR SELECT TO poly_journal USING (true);--> statement-breakpoint
 CREATE POLICY custodial_feed_range_journal_insert ON public.custodial_feed_range FOR INSERT TO poly_journal WITH CHECK (true);--> statement-breakpoint
-CREATE POLICY custodial_feed_range_purge_select ON public.custodial_feed_range FOR SELECT TO poly_purge USING (true);--> statement-breakpoint
-CREATE POLICY custodial_feed_range_purge_delete ON public.custodial_feed_range FOR DELETE TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY custodial_feed_purge_select ON public.custodial_feed_range FOR SELECT TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY custodial_feed_purge_delete ON public.custodial_feed_range FOR DELETE TO poly_purge USING (true);--> statement-breakpoint
 
 -- (2) 3.2 The view of current versions: those no later version supersedes.
 CREATE VIEW public.custodial_feed_current WITH (security_invoker = true) AS
