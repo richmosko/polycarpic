@@ -53,6 +53,9 @@ test('the export list is exactly the ruled one', () => {
       'postManualEntry',
       'postOpeningBalance',
       'correctManualEntry',
+      // POLY-216 ruling §4: the adjustment writer and the possible-duplicate read
+      'postAdjustment',
+      'duplicateCandidates',
       'entryAccounts',
       'manualEntries',
       'manualEntryCount',

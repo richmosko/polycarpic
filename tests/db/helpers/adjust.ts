@@ -13,7 +13,7 @@
 //   database       migration 0054: journal_entry_marked CHECK (SC1), the poly_app revokes (SC3), 3200 seed, F1, A1, L5.
 // Fixtures: a linked account is world()'s checking custodial (w.custodial) and its locked cash account (w.cash); `feedFrom` makes the feed
 // (raw rows on w.providerAccount). Every hand-written raw row here is seeded as the superuser (the worker's job; poly_app no longer may).
-import { one, raw, rowsOf, type Raw, type World } from './posting';
+import { custodialOf, one, providerAccountOf, raw, rowsOf, type Raw, type World } from './posting';
 import { must } from './sql';
 
 // ------------------------------------------------------------------ DTOs (ruling §4)
@@ -69,6 +69,13 @@ export function feedFrom(w: World, first: string, later?: string): Raw {
 export function reconAccount(db: string, entity: string): string | null {
   return rowsOf(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND system_key = 'reconciliation_adjustments'`)[0]?.[0] ?? null;
 }
+/** A fresh checking custodial account with its locked cash account, one provider account linked to it, and no raw rows (feedRowOn starts its feed). */
+export async function linked(w: World, tag: string): Promise<{ custodial: string; account: string; providerAccount: string }> {
+  const c = await custodialOf(w.db, w.e, w.owner.handle, 'checking', `Bank ${tag}`);
+  return { custodial: c.custodial, account: c.account!, providerAccount: providerAccountOf(w.db, w.e, w.connection, c.custodial, `pa-${tag}-${c.custodial.slice(0, 8)}`) };
+}
+/** One bank row on this provider account (superuser seed). */
+export const feedRowOn = (w: World, providerAccount: string, date: string, amount = '-5.00'): Raw => raw(w, { date, amount, providerAccount });
 /** Superuser: set a custodial's provider account's link (null: unlink). The SC2 unlink-then-relink fixture. */
 export function linkProviderAccount(db: string, providerAccount: string, custodial: string | null): void {
   must(`UPDATE public.provider_account SET custodial_account_id = ${custodial ? `'${custodial}'` : 'NULL'} WHERE id = '${providerAccount}'`, db);

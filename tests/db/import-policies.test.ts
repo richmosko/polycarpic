@@ -273,10 +273,10 @@ describe('web policies (poly_app through withSession)', () => {
     expect(await refusal(web(M, (tx) => wq(tx, `DELETE FROM public.raw_transaction WHERE id = $1`, [RAW1])))).toEqual(denied('raw_transaction'));
     expect(await refusal(web(M, (tx) => wq(tx, `UPDATE public.raw_transaction_payload SET payload = '{}'::jsonb WHERE raw_transaction_id = $1`, [RAW1])))).toEqual(denied('raw_transaction_payload'));
   });
-  it('import_batch: a manager inserts, a viewer is 42501 RLS, a viewer reads [red if: the insert is open to viewers]', async () => {
+  it('import_batch: poly_app inserts nothing (POLY-216 SC3: manager and viewer alike are 42501 permission denied), and a viewer still reads [red if: 0054 does not revoke the INSERT]', async () => {
     const ins = (tx: any) => wq(tx, `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to) VALUES ($1, $2, 'running', DATE '2026-04-01', DATE '2026-04-30')`, [E, C1]);
-    await expect(web(M, ins)).resolves.toBeDefined();
-    expect(await refusal(web(V, ins))).toEqual(rls('import_batch'));
+    expect(await refusal(web(M, ins)), 'manager').toEqual(denied('import_batch'));
+    expect(await refusal(web(V, ins)), 'viewer').toEqual(denied('import_batch'));
     expect((await web(V, (tx) => wq(tx, 'SELECT id FROM public.import_batch WHERE entity_id = $1', [E]))).length).toBeGreaterThan(0);
   });
   it('provider_account: a manager updates the mapping; a viewer\'s UPDATE changes 0 rows; neither can rename [red if: the policy admits viewers or the name is writable]', async () => {

@@ -15,6 +15,7 @@ const mk = (entityId: string, description = 'd'): EntryInput => ({
   entityId,
   postingDate: '2026-01-15',
   description,
+  sourceRef: 'import', // POLY-216 SC8: the marker is required
   lines: [
     { accountId: A, currency: 'USD', nativeAmount: '1.0000', baseAmount: '1.0000' },
     { accountId: B, currency: 'USD', nativeAmount: '-1.0000', baseAmount: '-1.0000' },

@@ -17,8 +17,9 @@ const post = (e: string, a: Accounts, description = 'qa') => f.tenant(O, (tx) =>
 
 /** A reversal of `original` and a replacement of it, both in the caller's transaction: two entries, numbered in insert order. */
 async function correction(tx: Tx, e: string, a: Accounts, original: string): Promise<[string, string]> {
+  // POLY-216: a reversal carries no marker, its replacement keeps the original's (S1)
   const entry = async (column: 'reverses_entry_id' | 'replaces_entry_id', lines: [string, string][]) => {
-    const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, ${column}) VALUES ($1, '2026-01-16', 'corr', $2) RETURNING id`, [e, original]))[0].id as string;
+    const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, ${column}, source_ref) VALUES ($1, '2026-01-16', 'corr', $2, $3) RETURNING id`, [e, original, column === 'replaces_entry_id' ? 'manual' : null]))[0].id as string;
     let n = 0;
     for (const [account, amount] of lines) {
       await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [id, e, ++n, account, amount]);

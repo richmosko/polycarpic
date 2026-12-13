@@ -69,9 +69,16 @@ describe('P1: journal_line_12_postable (every inserter)', () => {
     expect(x.code).toBe('23514');
     expect(x.message).toMatch(NO_POST);
   });
-  it.each(['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain'])('a manual entry on %s (the five admitted system accounts) commits', async (key) => {
+  it('a manual entry on suspense (the one system account a hand line may use) commits', async () => {
     const { e, cat } = await world();
-    await pair(e, acct(f.db, e, key).id, cat);
+    await pair(e, acct(f.db, e, 'suspense').id, cat);
+  });
+  // POLY-216 (R-46 closed): the other four were admitted for an unmarked entry, which the database no longer takes; a `manual` entry on them is refused (L3).
+  it.each(['cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain'])('a manual entry on %s is refused 23514 with the ruled text', async (key) => {
+    const { e, cat } = await world();
+    const x = await fail(pair(e, acct(f.db, e, key).id, cat));
+    expect(x.code).toBe('23514');
+    expect(x.message).toMatch(NO_POST);
   });
   it('a line on a category commits (the passing case beside every refusal)', async () => {
     const { e, cat, susp } = await world();

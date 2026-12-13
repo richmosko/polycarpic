@@ -62,7 +62,8 @@ const writeGroups = (entity: string, connection: string): [string, string, strin
   return [
   ['ledger', 'ledger_account', `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag) VALUES ($1, $2, 'qa', 'expense', 'debit', 'USD', $3, 'charitable')`, [entity, `${group.number}-${String(++lockSeq).padStart(3, '0')}`, group.id]],
   ['custodial', 'custodial_account', `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ($1, 'qa', 'Bank Q', 'checking')`, [entity]],
-  ['import', 'import_batch', `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to) VALUES ($1, $2, 'running', DATE '2026-02-01', DATE '2026-02-02')`, [entity, connection]],
+  // POLY-216 (SC3): poly_app no longer inserts import_batch (0054 revokes it), so the import group's web write is the map route's table: a provider_account.
+  ['import', 'provider_account', `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name) VALUES ($1, $2, 'qa-lock-' || substr(md5(random()::text), 1, 8), 'qa')`, [entity, connection]],
   ['posting', 'rule', `INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', 'qa lock', $2, $3)`, [entity, chartAccount(db, entity, 'suspense').id, bankRow(db, entity, connection).raw]],
   ];
 };

@@ -41,11 +41,12 @@ const KINDS: Kind[] = [
   K('a root (Assets)', key('assets'), false, false, false),
   K('a category group', key('deductible_expense'), false, false, false),
   K('legacy_expenses', (d, e) => plant(d, e, { number: '7990', parent: acct(d, e, 'living_expense').id, key: 'legacy_expenses', name: 'Uncategorized expenses' }), false, false, false),
-  // Admitted by the database line for a non-imported entry, refused for imports and by the product list (K2.2: the listed exceptions).
-  K('Opening Balance Equity', key('opening_balance_equity'), false, false, true),
-  K('Cash in Transit', key('cash_in_transit'), false, false, true),
-  K('realized short-term gains', key('st_gain'), false, false, true),
-  K('realized long-term gains', key('lt_gain'), false, false, true),
+  // POLY-216 (R-46 closed, ruling §2): these four were admitted by journal_line_12_postable for an UNMARKED entry. No unmarked entry exists any more
+  // (journal_entry_marked), and a `manual` one is refused by L3 with the same text; so a raw postEntry here is refused (fixture change, qa-fixture-changes.md).
+  K('Opening Balance Equity', key('opening_balance_equity'), false, false, false),
+  K('Cash in Transit', key('cash_in_transit'), false, false, false),
+  K('realized short-term gains', key('st_gain'), false, false, false),
+  K('realized long-term gains', key('lt_gain'), false, false, false),
 ];
 
 describe('the three places agree on every kind of account (K2.3)', () => {

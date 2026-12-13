@@ -157,7 +157,7 @@ export async function seedBooks(db: string, entity: string, owner: string): Prom
   const connection = val(db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake', 'aggregator', '${owner}') RETURNING id`);
   const { providerAccount, batch, raw } = bankRow(db, entity, connection);
   const entry = await commit(db, owner, async (q) => {
-    const id = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, DATE '2026-01-15', 'qa') RETURNING id`, [entity])).rows[0].id as string;
+    const id = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, DATE '2026-01-15', 'qa', 'manual') RETURNING id`, [entity])).rows[0].id as string;
     let n = 0;
     for (const [acct, amount] of [[cash, '10.00'], [income, '-10.00']] as const)
       await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [id, entity, ++n, acct, amount]);

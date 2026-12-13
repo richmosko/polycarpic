@@ -3,7 +3,7 @@
 // Each case names the mutant that must turn it red. Posting runs as poly_app through the real withSession, as manager M of E.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
-import { ID, addLine, fail, ledgerFixture, postEntry, seedAccounts, type LedgerFx } from './helpers/ledger';
+import { ID, addLine, expectGuardsArmed, fail, ledgerFixture, postEntry, seedAccounts, withLineGuardOff, type LedgerFx } from './helpers/ledger';
 
 let f: LedgerFx;
 let E: string;
@@ -19,7 +19,7 @@ beforeAll(async () => {
   f = await ledgerFixture();
   E = f.S.entity;
 });
-afterAll(async () => { await f?.close(); });
+afterAll(async () => { try { expectGuardsArmed(f.db); } finally { await f?.close(); } });
 
 describe('the tables (0033)', () => {
   const T = ['journal_entry', 'journal_line', 'ledger_account', 'entity_journal_counter'];
@@ -72,7 +72,8 @@ describe('balanced at commit (C-22, G1)', () => {
     expect(linesOf(id)).toBe(3);
   });
   it('a line whose base amount is zero is allowed, because an FX line can round to zero (B4)', async () => {
-    const id = await f.tenant(M, (tx) => postEntry(f, tx, E, [{ account: acc().cash, amount: '0.0000', native: '3.0000' }, { account: acc().sales, amount: '0.0000', native: '-3.0000' }]));
+    // L2 (hand-entry line guard) refuses a zero-base line under every marker: the guard is off for this one entry (SC §4.1), and the CHECK still binds ('manual').
+    const id = await withLineGuardOff(f.db, () => f.tenant(M, (tx) => postEntry(f, tx, E, [{ account: acc().cash, amount: '0.0000', native: '3.0000' }, { account: acc().sales, amount: '0.0000', native: '-3.0000' }])));
     expect(linesOf(id)).toBe(2);
   });
   it('two balanced entries in one transaction commit (a correction)', async () => {
@@ -111,7 +112,7 @@ describe('balanced at commit (C-22, G1)', () => {
   // Mutant: count(*) >= 2 omitted, so a single zero-base line sums to zero and commits.
   it('an entry with one line, even a zero-base one, is refused: "has fewer than two lines"', async () => {
     let id = '';
-    const r = await fail(f.tenant(M, async (tx) => { id = await postEntry(f, tx, E, [{ account: acc().cash, amount: '0.0000', native: '1.0000' }]); }));
+    const r = await fail(withLineGuardOff(f.db, () => f.tenant(M, async (tx) => { id = await postEntry(f, tx, E, [{ account: acc().cash, amount: '0.0000', native: '1.0000' }]); })));
     expect(r.code).toBe('23514');
     expect(r.message).toBe(`journal entry ${id} has fewer than two lines`);
   });

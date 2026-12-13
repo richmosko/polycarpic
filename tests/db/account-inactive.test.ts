@@ -74,10 +74,11 @@ describe('L3: a balance-sheet account holds no balance; income and expense are e
     await setInactive(O, loan);
     expect(at(loan)).not.toBeNull();
   });
-  it('a line dated next year counts: refused', async () => {
+  it('a line dated in the future counts: refused', async () => {
     const e = await ent();
     const boat = hand(e, acct(f.db, e, 'assets').id, '1000-001');
-    await use(e, boat, '3.0000', '2099-06-01');
+    // POLY-216: a `manual` entry may be dated at most today+1 (UTC, D1), so "future" is tomorrow; the mutant (a balance that filters posting_date <= today) is caught the same
+    await use(e, boat, '3.0000', must(`SELECT ((now() AT TIME ZONE 'UTC')::date + 1)::text`, f.db).rows[0]![0]!);
     const x = await fail(setInactive(O, boat));
     expect([x.code, MSG('holds a balance').test(x.message)]).toEqual(['23514', true]);
   });
