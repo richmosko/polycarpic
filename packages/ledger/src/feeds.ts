@@ -128,6 +128,7 @@ export async function mapProviderAccount(
 function checkReason(reason: unknown): string {
   if (typeof reason !== 'string') throw new LedgerInputError('bad_text', 'a reason is text');
   const n = reason.normalize('NFC');
+  if (n !== reason) throw new LedgerInputError('bad_text', 'a reason is in NFC form');
   const len = [...n].length;
   if (len < 1 || len > 500 || n.trim() === '' || TEXT_CONTROLS.test(n)) throw new LedgerInputError('bad_text', 'a reason is 1 to 500 characters with no control or bidirectional characters');
   return n;

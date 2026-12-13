@@ -331,7 +331,7 @@ const chartRow = z.strictObject({
   opening: z.strictObject({ entryId: z.uuid(), journalNumber: z.string() }).nullable(),
   canOpen: z.boolean(),
   canAdjust: z.boolean(),
-  feedStart: z.iso.date().nullable(),
+  feedRanges: z.array(z.strictObject({ start: z.iso.date(), end: z.iso.date().nullable() })),
 });
 export const chartTree = z.strictObject({
   accounts: z.array(chartRow),

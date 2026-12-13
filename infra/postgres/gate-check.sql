@@ -38,9 +38,7 @@ WITH logins AS (
          ('public."user"', 'user_21_email_fixed'), ('public.two_factor', 'two_factor_84_codes_replaced'),
          ('public.account', 'account_80_password_changed'),
          -- POLY-169 (seceng, the architect's F3): the bound on a session's life, and the reset code's no-truncate guard
-         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate'),
-         -- POLY-220: the feed range guard (invoker, so it is not in `definers`; its pin is this row, LEDGER_TRIGGERS and the prosrc pin)
-         ('public.custodial_feed_range', 'custodial_feed_range_10_guard')
+         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate')
 ), trig_fn(tbl, name, fn) AS (
   VALUES ('public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'),
          ('public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'),
@@ -350,6 +348,12 @@ WITH logins AS (
   SELECT 'FAIL purge: app.sign_in_record holds ' || 'rows older than 401 days' FROM cnt WHERE k = 'sign_in_record' AND n > 0
   UNION ALL
   SELECT 'FAIL purge: app.mail_outbox holds ' || 'sent rows older than 31 days' FROM cnt WHERE k = 'mail_sent_old' AND n > 0
+  -- 27. (POLY-220) the feed range guard is an invoker function and ENABLE ALWAYS (tgenabled A, not O): missing or in any other mode is a FAIL
+  UNION ALL
+  SELECT 'FAIL trigger custodial_feed_range_10_guard on public.custodial_feed_range: ' ||
+         CASE WHEN g.oid IS NULL THEN 'missing' ELSE 'tgenabled = ' || g.tgenabled::text || ', not A' END
+  FROM (SELECT 1) one LEFT JOIN pg_trigger g ON g.tgrelid = to_regclass('public.custodial_feed_range') AND g.tgname = 'custodial_feed_range_10_guard' AND NOT g.tgisinternal
+  WHERE g.oid IS NULL OR g.tgenabled <> 'A'
   -- 26. (POLY-220 seceng 7.3) no custodial account has two open feed ranges or two that overlap
   UNION ALL
   SELECT 'FAIL feeds: ' || n || ' custodial accounts have overlapping or two open feed ranges' FROM cnt WHERE k = 'feed_overlap' AND n > 0
