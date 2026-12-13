@@ -84,3 +84,7 @@ Recipients: backend-220, qa-220, frontend-220, seceng-220. Before merge the lead
 
 Addendum 3 @ 944e6ba2 (`reviews/POLY-220/addendum-3.md`): a refused opening's `before_feed` body carries the earlier of the range start and the first live hand line, so every date the page then offers is accepted. qa's expectation changes; the page drops the "imports cover" clause when that date is earlier than every range start. No new code or key. Recipients: backend-220, qa-220, frontend-220; ux-220 for the spec text.
 seceng's word on backend's two 0055 grants: the `bump_write_seq` grant and revoke around the triggers in 0050's form, and `poly_purge` SELECT and DELETE with two policies in 0036's form; both checked line by line in the build review.
+
+### @team-lead — 2026-12-13
+
+Addendum 4 @ 20a3c8d2 (`reviews/POLY-220/addendum-4.md`), seceng agreed and it replaces seceng's earlier table-wide form: `poly_purge` gets SELECT (entity_id) and DELETE on `custodial_feed_range`, so the purge role reads no move reason or actor id; seceng's condition: it also needs the DELETE policy, proved by the test that a purged entity's ranges are gone. The `bump_write_seq` grant and revoke around the triggers stands. Not asked for by the lead (backend put one question to two reviewers); from here an uncovered point goes to the lead first. Ruling sections are over the soft cap; the Principal is told.
