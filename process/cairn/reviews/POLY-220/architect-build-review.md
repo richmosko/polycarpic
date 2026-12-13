@@ -1,4 +1,4 @@
-# POLY-220 architect build review (read in progress; no verdict)
+# POLY-220 architect build review
 
 Read against the frozen ruling @ `130e9662` and Addenda 1–6, on origin @ `6bbf0782`. The verdict waits for pnpm pre-pr and the final sha the lead names.
 
@@ -82,3 +82,39 @@ The checks above were made by targeted search and line reads, not a full read of
 **Tests:** none read. Their coverage of the pins review is qa's to show at the build-green gate.
 
 Before the verdict I will read the bodies of `move_feed_start`, `end_connection_feeds`, `check_import_feed`, the full guard and the backfill on the final sha.
+
+## Delta read on `cfda8a3b`
+
+**Verdict: PASS on architecture.** The build at `cfda8a3b` meets the frozen ruling and Addenda 1–6 with their correction lines. Two ARCH lines are added with this read (the `before_feed` `bound`, N2's session check). Any code that pre-pr forces comes to me as a delta.
+
+**Counts, re-read at the tree:** ERROR_CODES 54; operations 41; definers.json 137; LEDGER_TRIGGERS 135; export 16.
+
+**0055 bodies, read in full:**
+
+| Function | Against | Found |
+|---|---|---|
+| `guard_feed_range` | F0, B4, Add. 1 | Append-only; purge only on a tombstone; writer `poly_journal`; lock with FOUND; the version rules with `moved_from`; overlap and one open range |
+| `map_provider_account` | B3, S1, E1, P1, Add. 5 §6, N2 | Session kind → role, seat, filters (one not_found) → lock with FOUND → no-op on both columns → step-up only when it opens or ends → E1 computed before the row changes → S1's floor, cap and hand-line rule → `tracked` follows the map |
+| `move_feed_start` | S2, B5, B6, Add. 2 row 3, N2 | Session kind → step-up → role → lock → open range → reason (NFC, 1–500, C0/DEL/C1 and the bidi set) → no-op → earlier: hand line, overlap → later: cap, import or adjustment in [S, S′) |
+| `end_connection_feeds` | E1, Add. 2 row 2 | Lock with FOUND. Only accounts this connection fed, left with no provider account on a linked connection. E1's end; the actor is the unlinking user |
+| `check_import_feed` | H4, B1 | Both triggers; import only; the earliest uncovered row named |
+| `audit_feed_range` | A1, Add. 1 | Reads NEW only; none for `backfilled`; payload of four keys |
+| Backfill and checks 1–6 | §3.7, Add. 2 §7 | Case (d) from the linked connection's creation date; (c) ended; check 3's case-(d) clause; check 6 |
+
+**Replaced functions:** `check_manual_line` and `check_manual_entry` were read at their feed clauses only (H1 at line insert and commit, H2's earliest start, H3 covered). The rest of their bodies was diffed against 0054 by seceng, not by me.
+
+**New since the first read:**
+- `handSpans` and `opening.date` (`695b96f6`) match Add. 6: manual entries only, distinct entries, zero-day gaps dropped, `latest` by date then number.
+- The viewer's `moves.by` (`89297213`) is `{kind: 'manager'}` when the caller is not a manager.
+- `bound` (`7183151f`): `entry` only when strictly earlier, `feed` for every adjustment. The page reads it (`0d7ba63d`).
+- The 0055 snapshot (`2c7c8912`): not read, as it is generated.
+
+**Observation, no change asked:** the backfill's "fed by" provider account (`:744–749`) orders by first row, then id, without preferring a linked connection. In case (d) with mapped accounts on several connections it can name one that is not linked. That is display only; coverage, the end and the checks do not read it.
+
+**Still not read:**
+- route bodies other than the map route;
+- web loads and components other than the bound read;
+- `packages/posting/src/*`;
+- `feeds.ts` beyond the preview;
+- the tests;
+- the snapshot JSON.
