@@ -79,3 +79,8 @@ Addendum 2 @ c442af80 (`reviews/POLY-220/addendum-2.md`, §1-§7), seceng agreed
 - backend's calls: five accepted (gate-check lists, unlink ends only that connection's accounts, a move to the current start is a no-op that still needs step-up, the held cursor, staged excludes held). One not accepted: `import_posted` names the earliest blocking line.
 - Backfill (amends ruling §3.7, five checks to six): a revoked or re-auth connection backfills open; `tracked = false` open; mid-unlink ended; mapped with no rows opens from the connection's `created_at`. Check 6: no open range without a provider account mapped on a linked connection. New grant: `poly_journal` reads `provider_connection.created_at`.
 Recipients: backend-220, qa-220, frontend-220, seceng-220. Before merge the lead asks the Principal for a staging read: the count per state (a)-(d), and (d) accounts with a live hand line (expected 0).
+
+### @team-lead — 2026-12-13
+
+Addendum 3 @ 944e6ba2 (`reviews/POLY-220/addendum-3.md`): a refused opening's `before_feed` body carries the earlier of the range start and the first live hand line, so every date the page then offers is accepted. qa's expectation changes; the page drops the "imports cover" clause when that date is earlier than every range start. No new code or key. Recipients: backend-220, qa-220, frontend-220; ux-220 for the spec text.
+seceng's word on backend's two 0055 grants: the `bump_write_seq` grant and revoke around the triggers in 0050's form, and `poly_purge` SELECT and DELETE with two policies in 0036's form; both checked line by line in the build review.
