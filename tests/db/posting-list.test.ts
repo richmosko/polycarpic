@@ -15,7 +15,7 @@ let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(() => disconnect());
 
-const ROW_KEYS = ['adjustmentMatch', 'amount', 'bank', 'bankCategory', 'beforeOpening', 'blocked', 'currency', 'draftVersion', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
+const ROW_KEYS = ['adjustmentMatch', 'amount', 'bank', 'bankCategory', 'beforeOpening', 'blocked', 'currency', 'draftVersion', 'held', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
 const POSTED_KEYS = ['amount', 'currency', 'description', 'journalNumber', 'kind', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source'];
 const PAGE_KEYS = ['accounts', 'canPost', 'counts', 'entryAccounts', 'forReview', 'lastImportAt', 'posted']; // entryAccounts: ruling §2.3
 

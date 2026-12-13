@@ -183,7 +183,8 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
         const key = `${method} ${route.replace('/api/v1/entities/[id]', '')}`;
         const body = bodies()[key];
         if (method !== 'GET' && method !== 'DELETE') expect(body, `give ${key} a body: a new route needs one`).toBeDefined();
-        const query = key === 'DELETE /rules/[ruleId]' ? '?version=1' : '';
+        // POLY-220: [ca] now fills, so the two GETs that take a query need a valid one for the answer under test to be the lock's
+        const query = key === 'DELETE /rules/[ruleId]' ? '?version=1' : key === 'GET /custodial-accounts/[ca]/feed-start' ? '?date=2026-01-10' : key === 'GET /custodial-accounts/[ca]/duplicates' ? '?date=2026-01-10&direction=increase&amount=1.00' : '';
         const one = async (id: string) => masked(method === 'GET' ? await get(locked, fill(route, id) + query) : await send(locked, method, fill(route, id) + query, typeof body === 'function' ? (body as (i: string) => unknown)(id) : body), id);
         const a = await one(entity);
         const b = await one(never);

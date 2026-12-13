@@ -283,8 +283,10 @@ describe('web policies (poly_app through withSession)', () => {
   });
   it('provider_account: a manager updates the mapping; a viewer\'s UPDATE changes 0 rows; neither can rename [red if: the policy admits viewers or the name is writable]', async () => {
     const ca = one(`SELECT id FROM public.custodial_account WHERE entity_id = '${E}' LIMIT 1`);
-    const asM = await web(M, (tx) => f.rawQuery(tx, `UPDATE public.provider_account SET tracked = false, custodial_account_id = $1 WHERE id = $2`, [ca, PA2]));
+    const asM = await web(M, (tx) => f.rawQuery(tx, `UPDATE public.provider_account SET tracked = false WHERE id = $1`, [PA2]));
     expect(asM.rowCount).toBe(1);
+    // POLY-220 §3.5: the mapping column is app.map_provider_account's alone; poly_app has no UPDATE on it
+    expect(await refusal(web(M, (tx) => wq(tx, `UPDATE public.provider_account SET custodial_account_id = $1 WHERE id = $2`, [ca, PA2])))).toEqual(denied('provider_account'));
     const asV = await web(V, (tx) => f.rawQuery(tx, `UPDATE public.provider_account SET tracked = true WHERE id = $1`, [PA2]));
     expect(asV.rowCount).toBe(0);
     expect(await refusal(web(M, (tx) => wq(tx, `UPDATE public.provider_account SET name = 'x' WHERE id = $1`, [PA2])))).toEqual(denied('provider_account'));

@@ -248,6 +248,7 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
     const planted = cloneMigrated();
     must('ALTER FUNCTION app.feed_start_at(uuid, uuid, date) SECURITY DEFINER', planted);
     expect(feedReader(planted)[0]![1], 'the plant is on').toBe('t');
+    expect(feedReader(planted), 'the pin sees the definer').not.toEqual(feedReader(f.db));
     must('GRANT EXECUTE ON FUNCTION app.feed_start_at(uuid, uuid, date) TO PUBLIC', planted);
     expect(feedReader(planted)[0]![5]).not.toBe('poly_app,poly_journal');
   });
@@ -268,10 +269,12 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
     for (const [fn, tables] of Object.entries(posting)) expect(r.filter((x) => x.startsWith(`${fn}>`)).map((x) => x.split('>')[1]!.replace(/^public\./, '')).sort(), fn).toEqual(tables);
     Object.assign(allowed, posting);
     // POLY-110 Addendum G3 (R4, D1, A3): bump_write_seq sits on the 14 exported tables (three triggers each) and nowhere else; create_write_seq on entity only
-    const exported = ['custodial_account', 'draft', 'draft_line', 'entity_journal_counter', 'import_batch', 'journal_chain', 'journal_entry', 'journal_line', 'ledger_account', 'provider_account', 'provider_category_map', 'provider_connection', 'raw_transaction', 'raw_transaction_payload', 'rule'];
+    const exported = ['custodial_account', 'custodial_feed_range', 'draft', 'draft_line', 'entity_journal_counter', 'import_batch', 'journal_chain', 'journal_entry', 'journal_line', 'ledger_account', 'provider_account', 'provider_category_map', 'provider_connection', 'raw_transaction', 'raw_transaction_payload', 'rule'];
     expect([...new Set(r.filter((x) => x.startsWith('bump_write_seq>')).map((x) => x.split('>')[1]!.replace(/^public\./, '')))].sort(), 'bump_write_seq').toEqual(exported);
-    expect(r.filter((x) => x.startsWith('bump_write_seq>')), 'three triggers per table').toHaveLength(45);
+    expect(r.filter((x) => x.startsWith('bump_write_seq>')), 'three triggers per table').toHaveLength(48); // 16 tables, three triggers each (POLY-220: custodial_feed_range)
     expect(r.filter((x) => x.startsWith('create_write_seq>')).map((x) => x.split('>')[1]!.replace(/^public\./, '')), 'create_write_seq').toEqual(['entity']);
+    // POLY-220 (ruling §3.9): the feed triggers, each on its own table
+    Object.assign(allowed, { guard_feed_range: ['custodial_feed_range'], audit_feed_range: ['custodial_feed_range'], end_connection_feeds: ['provider_connection'], check_import_feed: ['draft', 'journal_entry'] });
     Object.assign(allowed, { bump_write_seq: exported, create_write_seq: ['entity'] });
     expect(r.length).toBeGreaterThanOrEqual(5);
     for (const x of r) { const [fn, tbl] = x.split('>'); expect(allowed[fn!] ?? ['journal_line'], `${fn} on ${tbl}`).toContain(tbl); } // the open-entry function is unnamed in the rulings: it may sit on journal_line only

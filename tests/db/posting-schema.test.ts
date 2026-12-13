@@ -115,6 +115,7 @@ describe('who reaches the tables', () => {
       // POLY-65 (S5, S6): the seed reads the template tables, the tag list and entity_type (id, system_key)
       'chart_template:chart_template_select', 'chart_template_account:chart_template_account_select', 'chart_template_for_type:chart_template_for_type_select',
       'custodial_account:custodial_account_journal_select',
+      'custodial_feed_range:custodial_feed_range_journal_insert', 'custodial_feed_range:custodial_feed_range_journal_select', // POLY-220 §3.1: the definers write the ranges and the guard reads them
       'draft:draft_journal_select',
       'draft_line:draft_line_journal_delete', 'draft_line:draft_line_journal_select',
       'entity_journal_counter:counter_journal_insert', 'entity_journal_counter:counter_journal_select', 'entity_journal_counter:counter_journal_update',
@@ -124,7 +125,8 @@ describe('who reaches the tables', () => {
       'journal_chain:journal_chain_journal_insert', 'journal_chain:journal_chain_journal_select', // POLY-109: chain_entry writes the link
       'journal_entry:journal_entry_journal_select','journal_line:journal_line_journal_select',
       'ledger_account:ledger_account_journal_delete', 'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert', // POLY-210 §4: the remove definer's delete
-      'provider_account:provider_account_journal_select',
+      'provider_account:provider_account_journal_select', 'provider_account:provider_account_journal_update', // POLY-220 §3.5: app.map_provider_account is the one writer of the mapping
+      'provider_connection:provider_connection_journal_select', // POLY-220 B2
       'raw_transaction:raw_transaction_journal_flip', 'raw_transaction:raw_transaction_journal_select',
       'tax_tag:tax_tag_select',
       'tx_identity:tx_identity_own', // 0011, altered by 0014: already there
@@ -146,6 +148,7 @@ describe('who reaches the tables', () => {
       'app.tx_identity SELECT',
       'public.chart_template SELECT', 'public.chart_template_account SELECT', 'public.chart_template_for_type SELECT', // POLY-65 S5
       'public.custodial_account SELECT(account_type,entity_id,id)',
+      'public.custodial_feed_current SELECT', 'public.custodial_feed_range INSERT', 'public.custodial_feed_range SELECT', // POLY-220 §3.1, §3.2
       'public.draft SELECT(entity_id,entry_id,id,raw_transaction_id)',
       'public.draft_line DELETE',
       'public.draft_line SELECT(draft_id,entity_id,id)',
@@ -160,7 +163,8 @@ describe('who reaches the tables', () => {
       'public.ledger_account DELETE', // POLY-210 §4 (remove_ledger_account)
       'public.ledger_account INSERT(class,currency,entity_id,id,name,nature_class,normal_side,number,parent_id,system_key,tax_tag)',
       'public.ledger_account SELECT(class,currency,custodial_account_id,entity_id,id,inactive_at,nature_class,parent_id,system_key,tax_tag)', // POLY-65 P4/S6
-      'public.provider_account SELECT(custodial_account_id,entity_id,id)',
+      'public.provider_account SELECT(connection_id,custodial_account_id,entity_id,id,tracked)', 'public.provider_account UPDATE(custodial_account_id,tracked)', // POLY-220 §3.5
+      'public.provider_connection SELECT(created_at,entity_id,id,state)', // POLY-220 B2
       'public.raw_transaction SELECT(amount,currency,entity_id,id,posted_date,provider_account_id,status)',
       'public.raw_transaction UPDATE(status)',
       'public.tax_tag SELECT', // POLY-65 S5

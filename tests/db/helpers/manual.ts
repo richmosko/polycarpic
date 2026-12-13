@@ -189,7 +189,8 @@ export async function handAccounts(w: World): Promise<HandAccounts> {
   const card = await custodialOf(w.db, w.e, w.owner.handle, 'credit_card', `QA Card ${Math.random().toString(36).slice(2, 6)}`);
   const g = (k: string) => acct(w.db, w.e, k).id;
   // POLY-220 (qa-fixture-changes.md): both locked accounts sit inside an open range from 2000-01-01, so any date the tests use is a covered day (the refusal text is COVERED, not M1). The range is planted: the world's provider accounts are not mapped through the route.
-  plantRange(w.db, w, { custodial: w.custodial, kind: 'started', start: '2000-01-01' });
+  // a world already mapped through the definer (mappedWorld) has its range; planting a second would overlap
+  if (one(w.db, `SELECT count(*) FROM public.custodial_feed_range WHERE custodial_account_id = '${w.custodial}'`) === '0') plantRange(w.db, w, { custodial: w.custodial, kind: 'started', start: '2000-01-01' });
   plantRange(w.db, w, { custodial: card.custodial, kind: 'started', start: '2000-01-01' });
   const out = {
     ok: [w.income, w.expenses] as [string, string], asset, liability, equity, suspense: g('suspense'),

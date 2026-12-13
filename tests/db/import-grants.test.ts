@@ -165,11 +165,11 @@ describe('functions: who may execute what', () => {
     for (const s of [sig.visible, sig.owner, sig.has_role]) expect(fnPriv('poly_app', s), `poly_app ${s}`).toBe(true);
   });
   // RC13 addition: the FULL grantee list of step_up_fresh, so an extra grant to poly_app cannot hide behind a lone has_function_privilege check.
-  it('app.step_up_fresh(): owned by poly_govern, executable by exactly {poly_auth, poly_authz} besides the owner (RC13) [red if: poly_authz lacks it, or poly_app regained it]', () => {
+  it('app.step_up_fresh(): owned by poly_govern, executable by exactly {poly_auth, poly_authz, poly_journal} besides the owner (RC13; POLY-220 §3.5 adds poly_journal for the feed definers) [red if: poly_authz lacks it, or poly_app regained it]', () => {
     expect(q(`SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid = 'app.step_up_fresh()'::regprocedure`)).toEqual([['poly_govern']]);
     const r = q(`SELECT array_agg(pg_get_userbyid(a.grantee)::text ORDER BY 1) FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a
       WHERE p.oid = 'app.step_up_fresh()'::regprocedure AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner`);
-    expect(r[0]![0]).toBe('{poly_auth,poly_authz}');
+    expect(r[0]![0]).toBe('{poly_auth,poly_authz,poly_journal}');
   });
   it('the new definers are SECURITY DEFINER with an empty search_path, owned by poly_authz (job_schedule, mint_job_grant, enter_job) [red if: an invoker function, or a path that resolves names]', () => {
     const r = q(`SELECT proname, pg_get_userbyid(proowner), prosecdef, (proconfig = ARRAY['search_path=""']) FROM pg_proc WHERE pronamespace = 'app'::regnamespace
