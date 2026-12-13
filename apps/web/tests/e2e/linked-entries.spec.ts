@@ -156,6 +156,33 @@ test.describe('Adjust balance (#adjust, #adjust-filled, #adjust-invalid, #adjust
   });
 });
 
+// F2 (ruling R9, DESIGN § Entries on linked accounts, #adjust-date-error, #ca-menu-no-imports): no adjustment before the feed.
+test.describe('F2: an adjustment starts at the feed', () => {
+  test.use(state('owner'));
+  // Mutant: the Date field has no floor, or the floor is the wrong day (the feed starts Feb 20, 2026 on Primary Checking).
+  test('a date before the feed start reads "Choose a date on or after Feb 20, 2026." and posts nothing [red if: the date is accepted, or the text differs]', async ({ page }) => {
+    await openCards(page);
+    await openAdjust(page);
+    const before = await adjustments();
+    await fillAdjust(page, { dir: 'Decrease', amount: '5.00', date: '2026-02-19', reason: 'Too early' });
+    await expect(dialog(page).getByText('Choose a date on or after Feb 20, 2026.')).toBeVisible();
+    await expect(dialog(page).getByText(/From Feb 20, 2026, the first day its imports cover: a difference before then belongs in the opening balance\./)).toBeVisible();
+    await button(page, 'Post adjustment').click({ force: true });
+    expect(await adjustments()).toBe(before);
+    await fillAdjust(page, { date: '2026-02-20' });
+    await expect(dialog(page).getByText('Choose a date on or after Feb 20, 2026.')).toHaveCount(0);
+  });
+  // Mutant: Adjust balance offered on an account with no import (Spare Checking has none).
+  test('on an account with no import both items are listed disabled, each with its reason [red if: either is enabled or the reason is missing]', async ({ page }) => {
+    await openCards(page);
+    await openMenu(page, 'Spare Checking');
+    await expect(page.getByRole('menuitem', { name: 'Adjust balance' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('menuitem', { name: 'Set opening balance' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText('Available after its first import: an adjustment plugs a difference with what the feed brings in.')).toBeVisible();
+    await expect(page.getByText('Available after its first import, so its date can sit before the feed.')).toBeVisible();
+  });
+});
+
 test.describe('the possible duplicate (#adjust-dup): a warning, never a control (R10, SC10)', () => {
   test.use(state('owner'));
   test('a +1,500.00 row dated the same day, For review: "Looks like Mar 10 · Stripe Payout +$1,500.00 on Primary Checking, For review." with Post anyway and no Match [red if: no warning, or a Match control is drawn]', async ({ page }) => {
