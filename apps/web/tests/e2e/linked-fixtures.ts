@@ -1,6 +1,6 @@
 // POLY-216: the books linked-entries.spec.ts drives (DESIGN styled-screens/linked-entries.html @ 908fafce). `Linked Trust` is the review owner's, the review
 // viewer a viewer of it. It holds Primary Checking ··1234 at Bank Y with a feed (a provider account linked to it, imported rows from 2026-02-20 and one For
-// review row, Stripe Payout +1,500.00 on 2026-03-10: the possible duplicate), a Brokerage ··4821 at Custodian X with no feed, and a second checking with no feed.
+// review row, Stripe Payout +1,500.00 on 2026-03-10: the possible duplicate), a Brokerage ··4821 at Custodian X with a feed from the same day, and a Spare Checking with no feed (Adjust balance is disabled there).
 // The connection, batch and raw rows are superuser statements (what the import job writes); the accounts come from @poly/ledger in the owner's session.
 // Nothing is posted here: every journal row in the spec is made through the page. No journal SQL.
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
@@ -27,6 +27,10 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
   const raw = (payee: string, amount: string, date: string, n: number) =>
     one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
       VALUES ('${entity}', '${connection}', '${batch}', '${account}', '${date}', ${amount}, 'USD', '${payee}', sha256(convert_to('${entity}|${payee}|${amount}|${date}|${n}', 'UTF8'))) RETURNING id`);
+  // F2: the brokerage needs a feed start for Adjust balance to be offered (Spare Checking stays without one, for the disabled-menu case)
+  const brokerAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-broker-${entity}', 'Brokerage', '${brokerage}') RETURNING id`);
+  one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
+    VALUES ('${entity}', '${connection}', '${batch}', '${brokerAccount}', '${feedStart}', -3.00, 'USD', 'Broker fee', sha256(convert_to('${entity}|broker|1', 'UTF8'))) RETURNING id`);
   raw('Comcast', '-42.00', feedStart, 1);
   raw('Stripe Payout', '1500.00', dupDate, 2);
   return { entity, db, checking, brokerage, bare, feedStart, dupDate };
