@@ -10,6 +10,7 @@ const info = (over: Partial<LinkedInfoIn> = {}): LinkedInfoIn => ({
   ranges: [{ id: 'r1', start: '2025-03-03', end: null, provider: null }],
   latestHand: null,
   handCount: 0,
+  handSpans: [{ start: null, end: '2025-03-03', count: 0, latest: null }],
   firstPostedImport: null,
   held: { count: 3 },
   moves: [{ from: '2025-03-10', to: '2025-03-03', by: { kind: 'member', name: 'Mara' }, at: '2026-02-01T10:00:00Z', reason: 'Bank history' }, { from: '2025-03-20', to: '2025-03-10', by: { kind: 'former' }, at: '2026-01-01T10:00:00Z', reason: 'Earlier' }],
@@ -18,7 +19,7 @@ const info = (over: Partial<LinkedInfoIn> = {}): LinkedInfoIn => ({
   staged: { count: 1, first: { date: '2026-09-13', payee: 'Comcast', amount: '-42.00' } },
   ...over,
 });
-const locked: EntryAccount = { id: 'a1', number: '1100-001', name: 'Bank Y checking', path: 'Assets › Cash › Bank Y checking', class: 'asset', normalSide: 'debit', takes: 'custodial', feedRanges: [] };
+const locked: EntryAccount = { id: 'a1', number: '1100-001', name: 'Bank Y checking', path: 'Assets › Cash › Bank Y checking', class: 'asset', normalSide: 'debit', takes: 'custodial', lockedAccount: true, feedRanges: [] };
 
 describe('linkedCards', () => {
   it('offers Adjust balance to a manager whose locked account is known', () => {

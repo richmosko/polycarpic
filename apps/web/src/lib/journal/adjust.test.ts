@@ -16,6 +16,8 @@ const t = (kind: 'asset' | 'card'): LinkedTarget => ({
     ? { id: 'a1', number: '1100-001', name: 'Bank Y checking', path: 'Assets › Cash › Bank Y checking', class: 'asset', normalSide: 'debit' }
     : { id: 'a2', number: '2100-001', name: 'Travel Card', path: 'Liabilities › Travel Card', class: 'liability', normalSide: 'credit' },
   feedStart: '2025-03-03',
+  adjustFrom: '2025-03-03',
+  adjustTo: null,
   staged: null,
 });
 const today = '2026-09-14';
