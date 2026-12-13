@@ -105,3 +105,7 @@ Principal's decision, 2026-12-12: POLY-216 ships with F2 as picked. Hand entries
 ### @team-lead — 2026-12-13
 
 PR opened: https://github.com/richmosko/polycarpic/pull/223. Awaiting Validate. Open with the Principal: the relink date-floor risk (security-build-review.md §6) and closing R-46 (§5); SECURITY's edit follows those answers.
+
+### @team-lead — 2026-12-13
+
+Principal's decision, 2026-12-13: the relink risk (`security-build-review.md` §6) is accepted until POLY-220. A manager can lower an adjustment's date floor by linking a provider account with older rows; reach is that manager's own entity, every step audited and attributed. The Principal's reason: it exists only because the design is not complete; POLY-220 stores the feed start and closes it. seceng records it in SECURITY as a risk in the Principal's name, POLY-220 as the closer.
