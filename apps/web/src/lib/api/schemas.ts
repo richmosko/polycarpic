@@ -388,15 +388,34 @@ export const JOURNAL_BODY_MAX_BYTES = 131072;
 const handLine = z.strictObject({ accountId: z.uuid(), side: z.enum(['debit', 'credit']), amount: z.string().max(40), memo: z.string().max(4000).nullable() });
 const handDate = z.string().max(10);
 const handText = z.string().max(4000);
+const adjustDirection = z.enum(['increase', 'decrease']);
 const handLines = z.array(handLine).min(2).max(MANUAL_MAX_LINES);
 export const journalPostBody = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('entry'), postingDate: handDate, description: handText, lines: handLines }),
   z.strictObject({ kind: z.literal('opening'), accountId: z.uuid(), postingDate: handDate, amount: z.string().max(40) }),
+  z.strictObject({ kind: z.literal('adjustment'), custodialAccountId: z.uuid(), direction: adjustDirection, amount: z.string().max(40), postingDate: handDate, reason: handText, offsetAccountId: z.uuid().nullable() }),
 ]);
 export const journalCorrectBody = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('entry'), postingDate: handDate, description: handText, lines: handLines }),
   z.strictObject({ kind: z.literal('opening'), postingDate: handDate, amount: z.string().max(40) }),
+  z.strictObject({ kind: z.literal('adjustment'), direction: adjustDirection, amount: z.string().max(40), postingDate: handDate, reason: handText, offsetAccountId: z.uuid().nullable() }),
 ]);
+/** `GET …/custodial-accounts/{ca}/duplicates` (POLY-216 R10): the query is read as text and checked by the ledger; the params are two uuids. */
+export const duplicatesParams = z.strictObject({ id: z.uuid(), ca: z.uuid() });
+export const duplicatesQuery = z.strictObject({ date: handDate, direction: adjustDirection, amount: z.string().max(40) });
+export const duplicatesAnswer = z.strictObject({
+  candidates: z.array(
+    z.strictObject({
+      rawTransactionId: z.uuid(),
+      date: z.iso.date(),
+      payee: z.string(),
+      amount: z.string(),
+      status: z.enum(['review', 'posted']),
+      entryId: z.uuid().nullable(),
+      journalNumber: journalNumber.nullable(),
+    }),
+  ),
+});
 export const journalCorrectParams = z.strictObject({ id: z.uuid(), entryId: z.uuid() });
 const handPosted = z.strictObject({ entryId: z.uuid(), journalNumber });
 export const journalPosted = handPosted;

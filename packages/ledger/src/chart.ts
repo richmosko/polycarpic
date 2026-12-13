@@ -18,7 +18,7 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
 const FOUR = /^[1-7][0-9]{3}$/;
 /** Accounts the system posts to by key: nothing is added under them (R5). */
-const CLOSED_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain'];
+const CLOSED_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments'];
 
 /** NFC-normalized and trimmed, 1 to 120 characters, no control or bidirectional character. */
 export function cleanAccountName(name: unknown): string {
@@ -324,6 +324,15 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
     for (const r of refs.rows) used.add(r.id);
   }
   const openings = manager ? await liveOpenings(tx, entityId) : new Map<string, { entryId: string; journalNumber: string }>();
+  // POLY-216: the feed start of each custodial account, for the locked rows of a manager's screen.
+  const feeds = new Map<string, string>();
+  if (manager) {
+    const fr = await tx.execute<{ custodial: string; feed: string }>(sql`
+      SELECT p.custodial_account_id AS custodial, min(r.posted_date)::text AS feed
+        FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+       WHERE r.entity_id = ${entityId}::uuid AND p.custodial_account_id IS NOT NULL GROUP BY p.custodial_account_id`);
+    for (const r of fr.rows) feeds.set(r.custodial, r.feed);
+  }
   const hasChild = new Set<string>();
   const hasActiveChild = new Set<string>();
   for (const r of rows.rows) {
@@ -339,7 +348,9 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
     const category = r.class === 'income' || r.class === 'expense';
     // POLY-211: the hand predicate is the postable one less the securities accounts (a nature class of fixed income or marketable).
     const canEnter = manager && postable.has(r.id) && r.nature_class !== 'fixed_income' && r.nature_class !== 'marketable';
-    const opening = canEnter ? (openings.get(r.id) ?? null) : null;
+    const locked = r.c_id !== null && ((r.c_type === 'credit_card' && r.class === 'liability') || (r.c_type !== null && ['checking', 'savings', 'brokerage'].includes(r.c_type) && r.nature_class === 'cash'));
+    const feedStart = locked && manager ? (feeds.get(r.c_id!) ?? null) : null;
+    const opening = canEnter || (locked && manager) ? (openings.get(r.id) ?? null) : null;
     return {
       id: r.id, number: r.number, name: r.name, parentId: r.parent_id, depth: r.depth, class: r.class,
       group: r.group_key as ChartRow['group'], taxTag: r.tax_tag, natureClass: r.nature_class,
@@ -354,7 +365,9 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       normalSide: r.normal_side,
       canEnter,
       opening,
-      canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,
+      canOpen: (canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null) || (locked && manager && !r.inactive && feedStart !== null && opening === null),
+      canAdjust: locked && manager && !r.inactive,
+      feedStart,
     };
   });
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];

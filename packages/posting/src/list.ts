@@ -118,6 +118,26 @@ export async function savedLines(tx: Tx, entityId: string, draftIds: readonly st
   return out;
 }
 
+/** R10, from the review side: per raw row, the nearest live adjustment on its custodial account with the same signed amount within a day. Read as the caller. */
+async function adjustmentMatches(tx: Tx, entityId: string, rawIds: readonly string[]): Promise<Map<string, NonNullable<ReviewRow['adjustmentMatch']>>> {
+  const out = new Map<string, NonNullable<ReviewRow['adjustmentMatch']>>();
+  if (rawIds.length === 0) return out;
+  const res = await tx.execute<{ raw: string; id: string; journal_number: string; date: string; amount: string }>(sql`
+    SELECT DISTINCT ON (r.id) r.id AS raw, e.id, e.journal_number::text, e.posting_date::text AS date, round(l.native_amount, 2)::text AS amount
+      FROM public.raw_transaction r
+      JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+      JOIN public.ledger_account a ON a.entity_id = r.entity_id AND a.custodial_account_id = p.custodial_account_id
+      JOIN public.journal_line l ON l.entity_id = r.entity_id AND l.account_id = a.id
+      JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+     WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})
+       AND e.source_ref = 'adjustment' AND e.reverses_entry_id IS NULL AND l.native_amount = r.amount
+       AND abs(e.posting_date - r.posted_date) <= 1
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry x WHERE x.entity_id = e.entity_id AND x.reverses_entry_id = e.id)
+     ORDER BY r.id, abs(e.posting_date - r.posted_date), e.journal_number DESC`);
+  for (const m of res.rows) out.set(m.raw, { entryId: m.id, journalNumber: m.journal_number, date: m.date, amount: m.amount });
+  return out;
+}
+
 async function forReviewRows(tx: Tx, entityId: string, postable: readonly PostableAccount[]): Promise<ReviewRow[]> {
   const raws = (await tx.execute<RawRead>(rawRead(sql`r.entity_id = ${entityId}::uuid AND r.status = 'unposted'`, FOR_REVIEW_ORDER, FOR_REVIEW_LIMIT))).rows;
   if (raws.length === 0) return [];
@@ -129,6 +149,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
   const byId = new Map(postable.map((a) => [a.id, a]));
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const saved = await savedLines(tx, entityId, raws.flatMap((r) => r.draft_id ?? []));
+  const matches = await adjustmentMatches(tx, entityId, raws.map((r) => r.id));
   const wanted = [...legs.values(), ...rules.map((r) => r.accountId), ...maps.map((m) => m.accountId), ...[...saved.values()].flat().map((l) => l.accountId)];
   const paths = await accountPaths(tx, entityId, [...new Set(wanted.filter((id): id is string => id !== null))]);
   const withPath = (l: ManagerLine): LineDTO => ({ ...l, path: l.accountId === null ? null : (paths.get(l.accountId) ?? null), number: l.accountId === null ? null : (byId.get(l.accountId)?.number ?? null), taxTag: l.accountId === null ? null : (byId.get(l.accountId)?.taxTag ?? null) });
@@ -191,6 +212,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
       bankCategory,
       ready,
       bank: { description: payee, reference: r.provider_txn_id === null ? null : cleanBankText(r.provider_txn_id, REFERENCE_MAX) || null, importedAt: r.imported_at },
+      adjustmentMatch: matches.get(r.id) ?? null,
     };
   });
 }
@@ -251,6 +273,8 @@ async function manualRows(tx: Tx, entityId: string, manager: boolean, focus: str
     postedDate: e.postingDate,
     description: e.description,
     source: e.source,
+    custodial: e.custodial,
+    signedAmount: e.signedAmount,
     amount: e.amount,
     currency: e.currency,
     postedAt: e.postedAt,

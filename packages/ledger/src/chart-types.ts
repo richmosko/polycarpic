@@ -44,8 +44,12 @@ export interface ChartRow {
   canEnter: boolean;
   /** POLY-211: the live opening entry with a line on this account, or null. */
   opening: { entryId: string; journalNumber: string } | null;
-  /** POLY-211: `canEnter`, an asset or liability account, and no live opening balance yet. */
+  /** POLY-211: `canEnter`, an asset or liability account, and no live opening balance yet. POLY-216: also a locked account with a feed start and no opening. */
   canOpen: boolean;
+  /** POLY-216: a manager, and this is the active locked account of a custodial account (Adjust balance may name it). */
+  canAdjust: boolean;
+  /** POLY-216: the first day of the feed of this locked account's custodial account (the earliest raw row, any status), or null. */
+  feedStart: string | null;
 }
 
 // ---- hand entries (POLY-211 ruling §2, §4): the shapes the entry dialogs and the two routes share --------------------------------------------
@@ -74,6 +78,8 @@ export interface EntryAccount {
   class: AccountClass;
   normalSide: EntrySide;
   takes: EntryTakes;
+  /** The system key the picker words its texts by (`#picker-*`), or null. */
+  systemKey: string | null;
 }
 /** The two routes' bodies. Set opening balance names its account; its correction does not (the account is the original's). */
 export type PostBody =

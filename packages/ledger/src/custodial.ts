@@ -382,3 +382,82 @@ export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType
     },
   };
 }
+
+/** POLY-216 ruling §4: what the Custodial Accounts card needs to offer Adjust balance and Set opening balance on a linked account. */
+export interface LinkedInfo {
+  custodialId: string;
+  /** A manager, and the custodial account has an active locked account. */
+  canAdjust: boolean;
+  lockedAccountId: string | null;
+  /** The live opening balance on the locked account. */
+  opening: { entryId: string; journalNumber: string } | null;
+  /** The earliest raw row of the account's provider accounts, any status. */
+  feedStart: string | null;
+  /** Live adjustments dated this calendar year (UTC): how many, their net signed amount on the locked account, and the latest. */
+  adjustments: { count: number; net: Decimal; last: { date: string; reason: string } | null };
+  /** Raw rows still For review (unposted): how many and the earliest. */
+  staged: { count: number; first: { date: string; payee: string; amount: Decimal } | null };
+}
+
+export async function linkedInfo(tx: Tx, entityId: string, manager: boolean): Promise<LinkedInfo[]> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+  const base = await tx.execute<{ custodial: string; locked: string | null; inactive: boolean | null; feed: string | null }>(sql`
+    SELECT c.id AS custodial, a.id AS locked, a.inactive_at IS NOT NULL AS inactive,
+           (SELECT min(r.posted_date)::text FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+             WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.id) AS feed
+      FROM public.custodial_account c
+      LEFT JOIN public.ledger_account a ON a.entity_id = c.entity_id AND a.custodial_account_id = c.id
+           AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))
+     WHERE c.entity_id = ${entityId}::uuid AND c.account_type <> 'tax_authority'
+     ORDER BY c.created_at, c.id`);
+  const openings = await tx.execute<{ account_id: string; id: string; journal_number: string }>(sql`
+    SELECT l.account_id, e.id, e.journal_number::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id
+     WHERE e.entity_id = ${entityId}::uuid AND e.source_ref = 'opening' AND e.reverses_entry_id IS NULL
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)`);
+  const adj = await tx.execute<{ custodial: string; n: string; net: string }>(sql`
+    SELECT a.custodial_account_id AS custodial, count(*)::text AS n, coalesce(sum(l.native_amount), 0)::numeric(24,4)::text AS net
+      FROM public.journal_entry e
+      JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id AND a.custodial_account_id IS NOT NULL
+     WHERE e.entity_id = ${entityId}::uuid AND e.source_ref = 'adjustment' AND e.reverses_entry_id IS NULL
+       AND e.posting_date >= date_trunc('year', (statement_timestamp() AT TIME ZONE 'UTC'))::date
+       AND e.posting_date < (date_trunc('year', (statement_timestamp() AT TIME ZONE 'UTC')) + interval '1 year')::date
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)
+     GROUP BY a.custodial_account_id`);
+  const lastAdj = await tx.execute<{ custodial: string; date: string; reason: string }>(sql`
+    SELECT DISTINCT ON (a.custodial_account_id) a.custodial_account_id AS custodial, e.posting_date::text AS date, e.description AS reason
+      FROM public.journal_entry e
+      JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id AND a.custodial_account_id IS NOT NULL
+     WHERE e.entity_id = ${entityId}::uuid AND e.source_ref = 'adjustment' AND e.reverses_entry_id IS NULL
+       AND e.posting_date >= date_trunc('year', (statement_timestamp() AT TIME ZONE 'UTC'))::date
+       AND e.posting_date < (date_trunc('year', (statement_timestamp() AT TIME ZONE 'UTC')) + interval '1 year')::date
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)
+     ORDER BY a.custodial_account_id, e.posting_date DESC, e.journal_number DESC`);
+  const staged = await tx.execute<{ custodial: string; n: string; date: string | null; payee: string | null; amount: string | null }>(sql`
+    SELECT p.custodial_account_id AS custodial, count(*)::text AS n,
+           (array_agg(r.posted_date::text ORDER BY r.posted_date, r.id))[1] AS date,
+           (array_agg(r.payee ORDER BY r.posted_date, r.id))[1] AS payee,
+           (array_agg(round(r.amount, 2)::text ORDER BY r.posted_date, r.id))[1] AS amount
+      FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+     WHERE r.entity_id = ${entityId}::uuid AND r.status = 'unposted' AND p.custodial_account_id IS NOT NULL
+     GROUP BY p.custodial_account_id`);
+  const open = new Map(openings.rows.map((r) => [r.account_id, { entryId: r.id, journalNumber: r.journal_number }]));
+  const adjBy = new Map(adj.rows.map((r) => [r.custodial, r]));
+  const lastBy = new Map(lastAdj.rows.map((r) => [r.custodial, r]));
+  const stagedBy = new Map(staged.rows.map((r) => [r.custodial, r]));
+  return base.rows.map((b) => {
+    const a = adjBy.get(b.custodial);
+    const l = lastBy.get(b.custodial);
+    const s = stagedBy.get(b.custodial);
+    return {
+      custodialId: b.custodial,
+      canAdjust: manager && b.locked !== null && b.inactive === false,
+      lockedAccountId: b.locked,
+      opening: b.locked === null ? null : (open.get(b.locked) ?? null),
+      feedStart: b.feed,
+      adjustments: { count: a ? Number(a.n) : 0, net: a?.net ?? ZERO, last: l ? { date: l.date, reason: l.reason } : null },
+      staged: { count: s ? Number(s.n) : 0, first: s && s.date !== null ? { date: s.date, payee: s.payee ?? '', amount: s.amount ?? '0.00' } : null },
+    };
+  });
+}

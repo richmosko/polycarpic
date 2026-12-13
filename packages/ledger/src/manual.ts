@@ -7,7 +7,7 @@ import { sql, type Tx } from '@poly/db';
 import { LedgerForbidden, LedgerInputError, LedgerRefused } from './errors.ts';
 import { refused } from './internal.ts';
 import { checkDate, insertEntry, insertLines, TEXT_CONTROLS, UUID, writeReversal, type LineInput } from './entry-sql.ts';
-import type { AdjustmentInput } from './chart-types.ts';
+import type { AdjustmentFields, AdjustmentInput } from './chart-types.ts';
 import { MANUAL_AMOUNT, MANUAL_MAX_LINES, MANUAL_TEXT_MAX, type CorrectBody, type ManualCorrected, type ManualLine, type ManualPosted } from './chart-types.ts';
 
 export { MANUAL_MAX_LINES };
@@ -43,6 +43,16 @@ function cents(amount: unknown): bigint {
   const v = BigInt(int + frac.padEnd(2, '0'));
   if (v <= 0n) throw new LedgerInputError('bad_amount', 'an amount is dollars and cents above zero');
   return v;
+}
+
+function checkAdjustment(b: AdjustmentFields): void {
+  if (b.direction !== 'increase' && b.direction !== 'decrease') throw new LedgerInputError('bad_amount', 'an adjustment increases or decreases the balance');
+  cents(b.amount);
+  checkDate(b.postingDate);
+  checkField(b.reason, true);
+  if (b.offsetAccountId !== null && (typeof b.offsetAccountId !== 'string' || !UUID.test(b.offsetAccountId))) {
+    throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: 2 });
+  }
 }
 
 function checkEntryBody(b: ManualEntryInput): void {
@@ -200,6 +210,55 @@ async function writeOpening(tx: Tx, entityId: string, b: OpeningInput, link: Lin
   return { entryId: entry.id, journalNumber: entry.journalNumber };
 }
 
+/** The locked account of a custodial account of this entity, read under the counter lock: exactly one, or none (`not_adjustable`). */
+async function lockedOf(tx: Tx, entityId: string, custodialId: string): Promise<AccountFacts & { inactive: boolean }> {
+  if (!UUID.test(custodialId)) throw new LedgerInputError('not_adjustable', 'the account has no locked account');
+  const res = await tx.execute<{ id: string }>(sql`
+    SELECT a.id FROM public.ledger_account a JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+     WHERE a.entity_id = ${entityId}::uuid AND a.custodial_account_id = ${custodialId}::uuid
+       AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
+  if (res.rows.length !== 1) throw new LedgerInputError('not_adjustable', 'the account has no locked account');
+  const f = (await accountFacts(tx, entityId, [res.rows[0]!.id])).get(res.rows[0]!.id.toLowerCase());
+  if (!f) throw new LedgerInputError('not_adjustable', 'the account has no locked account');
+  return f;
+}
+
+/** The entity's Reconciliation adjustments account, found by its system key and never by its number (ruling §10.1). */
+async function reconAccount(tx: Tx, entityId: string): Promise<{ id: string; currency: string }> {
+  const res = await tx.execute<{ id: string; currency: string }>(sql`
+    SELECT a.id, a.currency FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.system_key = 'reconciliation_adjustments'`);
+  const row = res.rows[0];
+  if (!row) throw new Error('the entity has no Reconciliation adjustments account');
+  return row;
+}
+
+/**
+ * A reconciliation adjustment (ruling R3, R4): line 1 on the locked account, line 2 on Reconciliation adjustments or, when `offsetAccountId` names one,
+ * an account on the hand predicate. `increase` puts line 1 on the account's stored normal side, `decrease` on the other; line 2 takes the other sign.
+ */
+async function writeAdjustment(tx: Tx, entityId: string, b: AdjustmentInput, link: Link): Promise<ManualPosted> {
+  const entry = await insertEntry(tx, { entityId, postingDate: b.postingDate, description: b.reason, sourceRef: 'adjustment' }, link);
+  const locked = await lockedOf(tx, entityId, b.custodialAccountId);
+  if (locked.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: 1 });
+  let offset: { id: string; currency: string };
+  if (b.offsetAccountId === null) offset = await reconAccount(tx, entityId);
+  else {
+    const f = (await accountFacts(tx, entityId, [b.offsetAccountId])).get(b.offsetAccountId.toLowerCase());
+    if (f?.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: 2 });
+    if (!f || !f.ok) throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: 2 });
+    offset = f;
+  }
+  const onNormal = b.direction === 'increase';
+  const lockedDebit = onNormal === (locked.normalSide === 'debit');
+  const pos = b.amount;
+  const neg = `-${b.amount}`;
+  await insertLines(tx, entityId, entry.id, [
+    { accountId: locked.id, currency: locked.currency, nativeAmount: lockedDebit ? pos : neg, baseAmount: lockedDebit ? pos : neg },
+    { accountId: offset.id, currency: offset.currency, nativeAmount: lockedDebit ? neg : pos, baseAmount: lockedDebit ? neg : pos },
+  ]);
+  return { entryId: entry.id, journalNumber: entry.journalNumber };
+}
+
 // ---- the public writers -----------------------------------------------------------------------------------------------------------------
 
 /** New journal entry: a balanced entry of 2 to 50 lines on accounts that take postings by hand. */
@@ -255,7 +314,8 @@ export async function correctManualEntry(tx: Tx, entityId: string, entryId: stri
   else if (body.kind === 'opening') {
     checkDate(body.postingDate);
     cents(body.amount);
-  } else throw new LedgerInputError('not_correctable', 'a correction is an entry or an opening balance');
+  } else if (body.kind === 'adjustment') checkAdjustment(body);
+  else throw new LedgerInputError('not_correctable', 'a correction is an entry, an opening balance or an adjustment');
   await checkCaller(tx, entityId, body.postingDate);
   if (typeof entryId !== 'string' || !UUID.test(entryId)) throw new LedgerRefused();
   const found = await tx.execute<{ posting_date: string; journal_number: string; source_ref: string | null; reverses_entry_id: string | null; reversed: boolean }>(sql`
@@ -264,7 +324,7 @@ export async function correctManualEntry(tx: Tx, entityId: string, entryId: stri
       FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = ${entryId}::uuid`);
   const original = found.rows[0];
   if (!original) throw new LedgerRefused();
-  const marker = body.kind === 'entry' ? 'manual' : 'opening';
+  const marker = body.kind === 'entry' ? 'manual' : body.kind === 'opening' ? 'opening' : 'adjustment';
   if (original.reverses_entry_id !== null || original.source_ref !== marker) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
   if (original.reversed) throw new LedgerInputError('already_corrected', 'this entry has already been corrected');
 
@@ -279,6 +339,14 @@ export async function correctManualEntry(tx: Tx, entityId: string, entryId: stri
     let replacement: ManualPosted;
     if (body.kind === 'entry') {
       replacement = await writeHandEntry(sp, entityId, body, { replaces: entryId });
+    } else if (body.kind === 'adjustment') {
+      // The custodial account is the original's: the locked line is the one on a custodial-linked account.
+      const cust = await sp.execute<{ custodial_account_id: string }>(sql`
+        SELECT a.custodial_account_id FROM public.journal_line l JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+         WHERE l.entry_id = ${entryId}::uuid AND a.custodial_account_id IS NOT NULL LIMIT 1`);
+      const custodialAccountId = cust.rows[0]?.custodial_account_id;
+      if (!custodialAccountId) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
+      replacement = await writeAdjustment(sp, entityId, { ...body, custodialAccountId }, { replaces: entryId });
     } else {
       const acct = await sp.execute<{ account_id: string }>(sql`
         SELECT l.account_id FROM public.journal_line l JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
@@ -291,7 +359,13 @@ export async function correctManualEntry(tx: Tx, entityId: string, entryId: stri
   });
 }
 
-// ---- POLY-216 seam (qa, test seam commit): the signature the tests and the builders share. backend-lead replaces the body (ruling §4). ------
-export async function postAdjustment(_tx: Tx, _entityId: string, _input: AdjustmentInput): Promise<ManualPosted> {
-  throw new Error('POLY-216: postAdjustment is not built');
+/**
+ * Adjust balance (POLY-216 ruling §4): a two-line `adjustment` entry on a custodial account's locked account. The reason is the entry's description:
+ * 1 to 500 code points, refused and never cut. Step order as POLY-211 §2.1: shape, role, date, the entry row (counter lock), the accounts, the lines.
+ */
+export async function postAdjustment(tx: Tx, entityId: string, b: AdjustmentInput): Promise<ManualPosted> {
+  checkAdjustment(b);
+  if (typeof b.custodialAccountId !== 'string' || !UUID.test(b.custodialAccountId)) throw new LedgerInputError('not_adjustable', 'the account has no locked account');
+  await checkCaller(tx, entityId, b.postingDate);
+  return atSavepoint(tx, entityId, (sp) => writeAdjustment(sp, entityId, b, {}));
 }

@@ -107,6 +107,8 @@ export interface ReviewRow {
   /** The proposed lines pass every check. A display hint: the server checks again at post. */
   ready: boolean;
   bank: { description: string; reference: string | null; importedAt: string };
+  /** POLY-216 R10: a live adjustment on this row's custodial account with the same signed amount, dated within a day of the row (computed on read). Advice only. */
+  adjustmentMatch: { entryId: string; journalNumber: string; date: string; amount: string } | null;
 }
 
 export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
@@ -140,7 +142,10 @@ export interface ManualRow {
   journalNumber: string;
   postedDate: string;
   description: string;
-  source: 'entry' | 'opening';
+  source: 'entry' | 'opening' | 'adjustment';
+  /** An adjustment only: the custodial account it adjusts and its line on the locked account, signed (debit positive); null otherwise. */
+  custodial: { id: string; name: string } | null;
+  signedAmount: string | null;
   amount: string;
   currency: string;
   /** ISO 8601. */
@@ -161,6 +166,7 @@ export interface EntryAccountDTO {
   class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
   normalSide: 'debit' | 'credit';
   takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
+  systemKey: string | null;
 }
 
 export interface PostedRow {
