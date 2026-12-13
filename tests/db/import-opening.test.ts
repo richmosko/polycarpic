@@ -82,12 +82,12 @@ describe('an import dated on or before a live opening is refused at commit (R8, 
     expect(m.entry).toBeTruthy();
     expect(a.opening).toBeTruthy();
   });
-  // An import on a row of an UNLINKED provider account has no custodial to hold an opening against: it posts.
-  it('a row on a provider account linked to no custodial is not checked', async () => {
+  // A row of a provider account linked to no custodial is refused by the older guard (not R8): the new trigger neither replaces nor shadows it.
+  it('a row on a provider account linked to no custodial keeps the older refusal, not the R8 text', async () => {
     const a = await opened('unlinked');
     const loose = providerAccountOf(db, w.e, w.connection, null, `pa-loose-${a.custodial.slice(0, 8)}`);
     const r = feedRowOn(w, loose, '2026-02-05', '-5.00');
-    expect(await importRow({ account: w.expenses }, r)).toBeNull();
+    expect(await importRow(a, r)).toEqual({ code: '23514', message: `raw transaction ${r.id} has no custodial account` });
   });
 });
 
@@ -124,7 +124,7 @@ describe('the opening holds the entity lock: a raw row cannot slip in under it (
     release();
     expect(await A, 'the opening commits').toBeNull();
     const row = must1(INSERT);
-    const r = { id: row, amount: '-5.00' } as unknown as ReturnType<typeof feedRowOn>;
+    const r = { id: row, amount: '-5.00', date: '2026-02-05', payee: 'Late row' };
     expect(await importRow(a, r)).toEqual({ code: '23514', message: TEXT(row) });
   }, 60_000);
 });
