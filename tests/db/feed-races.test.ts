@@ -18,8 +18,8 @@ afterAll(() => disconnect());
 
 const LOCK = '55P03';
 /** A poly_app transaction as `user` on a session whose step-up is fresh (the definers ask for it). */
-const asFresh = async (user: string): Promise<Conn> => open(db, { role: 'poly_app', user, session: sessionWithHandle(db, user, { fresh: true }).id });
-const asPlain = async (user: string): Promise<Conn> => open(db, { role: 'poly_app', user });
+const asFresh = async (user: string, o: Parameters<typeof open>[2] = {}): Promise<Conn> => open(db, { role: 'poly_app', user, session: sessionWithHandle(db, user, { fresh: true }).id }, o);
+const asPlain = async (user: string, o: Parameters<typeof open>[2] = {}): Promise<Conn> => open(db, { role: 'poly_app', user }, o);
 const caught = async (p: Promise<unknown>): Promise<{ code: string; message: string } | null> => p.then(() => null, (x: any) => ({ code: String(x?.code), message: String(x?.message) }));
 
 /** An uncommitted hand entry on `account` dated `date`: the transaction is returned open, holding the entity's write sequence. */
@@ -115,7 +115,7 @@ describe('the guard locks for itself (seceng condition 1)', () => {
     await m.q(MAP, [w.e, f.pa, f.custodial, '2026-06-01']); // holds the write sequence
     const s = await open(db, { role: 'super' });
     await s.q(`SET LOCAL lock_timeout = '500ms'`);
-    const insert = (c: Conn) => c.q(`SET LOCAL ROLE poly_journal; INSERT INTO public.custodial_feed_range (entity_id, custodial_account_id, feed_id, kind, starts_on, actor_user_id) VALUES ($1, $2, gen_random_uuid(), 'started', DATE '2026-06-05', $3)`, [w.e, f.custodial, w.owner.id]);
+    const insert = async (c: Conn) => { await c.q('SET LOCAL ROLE poly_journal'); return c.q(`INSERT INTO public.custodial_feed_range (entity_id, custodial_account_id, feed_id, kind, starts_on, actor_user_id) VALUES ($1, $2, gen_random_uuid(), 'started', DATE '2026-06-05', $3)`, [w.e, f.custodial, w.owner.id]); };
     const first = await caught(insert(s));
     expect(first?.code, first?.message).toBe(LOCK);
     await s.end();
@@ -132,11 +132,9 @@ describe('the guard locks for itself (seceng condition 1)', () => {
 describe('REPEATABLE READ pair: a refusal or 40001, never two commits', () => {
   it('a map and a hand entry on the same day, both repeatable read: at most one commits', async () => {
     const f = await unfed(w);
-    const hand = await asPlain(w.manager.id);
-    await hand.q('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+    const hand = await asPlain(w.manager.id, { isolation: 'REPEATABLE READ' });
     await hand.q(`SET LOCAL lock_timeout = '500ms'`);
-    const m = await asFresh(w.owner.id);
-    await m.q('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+    const m = await asFresh(w.owner.id, { isolation: 'REPEATABLE READ' });
     await m.q(`SET LOCAL lock_timeout = '500ms'`);
     const a = await caught(holdHand2(hand, f, '2026-07-01'));
     const b = await caught(m.q(MAP, [w.e, f.pa, f.custodial, '2026-07-01']));

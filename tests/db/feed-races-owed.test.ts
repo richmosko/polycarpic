@@ -46,7 +46,7 @@ describe('an import post against a move later, both orders', () => {
     const first = await caught(b.q(MOVE, [w.e, f.custodial, '2026-08-15', 'race']));
     expect(first?.code, first?.message).toBe(LOCK);
     await b.end();
-    expect(await post.commit(), 'the import commits').toBeNull();
+    { const x = await post.commit(); expect(x === null ? null : JSON.stringify(x), 'the import commits').toBeNull(); }
     await post.end();
     const c = await asFresh(w.owner.id);
     const retry = await caught(c.q(MOVE, [w.e, f.custodial, '2026-08-15', 'race']));
@@ -64,7 +64,7 @@ describe('an import post against a move later, both orders', () => {
     await m.end();
     const refused = await outcome;
     expect(refused, 'the post is refused once the move has uncovered its day').not.toBeNull();
-    expect([refused?.code, refused?.message]).toEqual(T220.IMPORT_HELD(r.id));
+    expect(JSON.stringify([refused?.code, refused?.message])).toEqual(JSON.stringify(T220.IMPORT_HELD(r.id)));
     expect(one(db, `SELECT count(*) FROM public.draft WHERE raw_transaction_id = '${r.id}' AND entry_id IS NOT NULL`), 'no entry was posted').toBe('0');
     expect(one(db, `SELECT starts_on::text FROM public.custodial_feed_current WHERE custodial_account_id = '${f.custodial}'`)).toBe('2026-09-15');
   });
