@@ -165,3 +165,23 @@ One date per custodial account, **`S`, the feed start**, and one rule for every 
   - Before the seed fix, those UPDATEs would fail too. That is the same root cause, not a second writer.
 
 **Owner:** qa-216 edits `ledger-seed.ts`. The backup job runs in CI only.
+
+## 8. The route answer for R10's refusal (an import dated on or before the opening)
+
+**Gap:** `check_import_opening` raises 23514 `raw transaction % is dated on or before its account's opening balance` at commit. No refusal map holds that text, so both post routes answer 500. The page now disables Review on a `beforeOpening` row (8bfe209d), so the answer is only a backstop: an opening posted after the page loaded, or a direct call.
+
+**Ruled: the smallest answer that is not a 500 goes through the existing gate path. No new route and no new body field.**
+- **Ledger** (`packages/ledger/src/errors.ts`, the journal `BY_MESSAGE` map): one row, `['23514', whole("raw transaction % is dated on or before its account's opening balance"), 'G3', 'before_opening']`. `JournalRefusal['code']` gains `'before_opening'`. G3 is the dates gate (`dates_differ`).
+- **Posting** (`refusals.ts` `refusalOf`): a journal refusal with code `before_opening` becomes `RefusalCode 'before_opening'`, with gate G3 and check `before_opening`. `CHECK_CODES` (`checks.ts`) gains `'before_opening'`.
+- **Single post** (`POST …/drafts/post`): **409 `{code: 'before_opening'}`**. `answerRefusal`'s `STATUS` gains `before_opening: 409`. The body is the code alone: the page already holds the row's `beforeOpening` (`journalNumber`, `date`), and on a 409 it re-reads the list, which refreshes that field. Carrying the opening's number and date would need a second read after the rollback, for the race case only. `posting.gate_failed` logs `gate: 'G3'` as it does for every gate.
+- **Bulk** (`POST …/drafts/post-selected`): the refused row's result is `{rawTransactionId, status: 'needs_review', gate: 'G3', code: 'before_opening'}`. The other rows post or answer as before, and the batch does not stop. This is the existing `refusal.gate` branch of `postSelected`; no new status. The HTTP answer stays 200 `{results}`.
+- **Counts:** `ERROR_CODES` 48 → **49** (`before_opening`). Registry operations unchanged (38 by `method:` count). `openapi.json` is regenerated: the 409 description of `drafts/post`, and the `CHECK_CODES` enum on the bulk row result.
+- **Page (ux-216 writes the text):** the single post's 409 `before_opening`, and the bulk row's `needs_review` with `code: 'before_opening'`. Both show the `#for-review-before-opening` explanation (way out: Correct entry on the opening with an earlier date) after the list re-reads.
+- **Tests (qa), 4 cases:**
+  1. Single post of a row dated **equal to** the opening → 409 `before_opening`; no entry, draft or raw status written.
+  2. Bulk of three rows with the middle one refused → `[posted, needs_review G3 before_opening, posted]`.
+  3. `refusalOf` maps the exact text and SQLSTATE, and a different 23514 text stays null (a 500).
+  4. The openapi contract test passes after regeneration.
+
+  Each of the first three is shown red against the tree without the map row (a 500 / `failed`).
+- **Security:** no new disclosure. The code says only that the row is dated on or before an opening, which the same manager already reads as `beforeOpening`.

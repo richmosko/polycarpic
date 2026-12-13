@@ -19,7 +19,7 @@ A **reconciliation adjustment** is a hand entry with a third marker, `source_ref
 | R7 Feed start | For a locked account: `min(raw_transaction.posted_date)` over the provider accounts whose `custodial_account_id` is the locked account's custodial, **any status**. No such row means no feed start. A stored start date picked at linking replaces this computed one in POLY-220. |
 | R8 Opening on a linked account | POLY-211's opening rules hold (two lines, one on 3100, one live opening per account, the sign by `normal_side`), and the non-3100 line may be on a locked account. **F1:** the opening is refused when there is no feed start (`no_imports`; the page does not offer it), when it is dated on or after feed start, or when it is dated on or after the earliest `posting_date` of a live line already on the account (a line of an entry that is not a reversal, has no reversal and is not an `opening`). The last clause holds whatever the provider links say, so unlinking and relinking move nothing. |
 | R9 Adjustment date | **F2:** an adjustment is refused when its locked account has no feed start (`no_imports`), or when it is dated before feed start (`before_feed`). No opening clause is needed: F1 makes every live opening earlier than feed start. An unlink leaves no raw row (refused), and a relink to a later feed raises the floor. |
-| R10 Later import before the opening | Refused at posting: an `import` entry consuming a raw row dated **on or before** the posting date of a live opening on that row's custodial's locked account. The row stays For review (`#for-review-before-opening`). The way out is Correct entry on the opening with an earlier date. |
+| R10 Later import before the opening | Refused at posting: an `import` entry consuming a raw row dated **on or before** the posting date of a live opening on that row's custodial's locked account. The row stays For review (`#for-review-before-opening`). The way out is Correct entry on the opening with an earlier date. At the routes it is the G3 refusal `before_opening`: single post 409 `{code: 'before_opening'}`; Post selected reports that row `needs_review` with `gate: 'G3', code: 'before_opening'` and goes on with the rest (§5, `architect-points.md` §8). |
 | R11 Pre-feed history | One opening balance, then imports. Itemised history from before the feed comes by file import (POLY-77), not by hand. A custodial account with no feed takes no hand entry in this loop; POLY-220 owns that. |
 | R12 Duplicate warning | Advisory, never a control. Rule: same custodial account, same amount and direction, `posted_date` within **one day either side** of the adjustment's date (a constant; no setting exists), raw rows For review (unposted) or Posted. It is read under RLS as the caller (manager), never through a definer, and discloses only rows the caller already reads on Posted. The page calls it at most once per field commit (a blur or a change of date, direction or amount) or Post press, never per keystroke. It drives the dialog warning (`#adjust-dup*`, with **Match to that transaction instead**, client-only) and the For review mirror line. No badge or Dismiss is stored. |
 | R13 Not in this loop | Resolve transfer and **Match to that entry** (an import linked to an existing adjustment) go to POLY-71. The mirror line's action is **Open that entry** (popover → Correct entry). Cash in Transit takes no line from any marked or unmarked entry. |
@@ -104,7 +104,7 @@ Order: grants and the CHECK as `poly_owner`; function replacements and the new d
   - `duplicateCandidates(tx, entityId, custodialAccountId, {date, direction, amount}) → {rawTransactionId, date, payee, amount, status: 'review' | 'posted', entryId | null, journalNumber | null}[]`: nearest date first, For review first on a tie, at most 3. `amount` is `raw_transaction.amount` as text with the bank's sign, for both statuses (`"-9.00"`); the page adds + or −.
 - **`@poly/posting` (`list.ts`):** `ManualRow.source` gains `'adjustment'` with `custodial` and `signedAmount`. The For review row gains `adjustmentMatch: {entryId, journalNumber, date, amount} | null` (R12, computed on read) and `beforeOpening: {journalNumber, date} | null` (R10).
 
-## 5. Routes (registry 38 → 39; `ERROR_CODES` 45 → 48; no new `LimitedAction`)
+## 5. Routes (one new GET; `ERROR_CODES` 45 → 49; no new `LimitedAction`)
 
 | Route | Change |
 |---|---|
@@ -118,6 +118,7 @@ Order, body cap (128 KiB), rate limit `entry`, the 42501 re-read on the SQLSTATE
 |---|---|---|
 | 422 `not_adjustable` | `{code}` | the unexpected-error text (the page offers Adjust balance only on a locked account) |
 | 422 `no_imports` | `{code}` | the unexpected-error text (the page offers neither action before the first import) |
+| 409 `before_opening` (`POST …/drafts/post`) | `{code}` | the `#for-review-before-opening` explanation, after the list re-reads (R10's backstop; `architect-points.md` §8) |
 | 409 `before_feed` | `{code, feedStart}` | the design's `before_feed` row: for Set opening balance as drawn; for Adjust balance, ux's text naming `feedStart` as the earliest date |
 | others | as POLY-211 | POLY-211 §4 and its Addendum 1, with "the adjustment" in the no-answer sentence |
 
@@ -203,6 +204,7 @@ Each is shown red against 0054 without F2.
 - dates equal: refused;
 - the day after: posts;
 - two connections held open, both orders: the opening commits, then the import is refused at commit; the import commits, then the opening is refused by F1's line clause.
+- at the routes (`architect-points.md` §8): single post of a row dated equal to the opening → 409 `before_opening`, nothing written; Post selected with the middle of three rows refused → `[posted, needs_review G3 before_opening, posted]`; `refusalOf` maps only the exact text.
 
 **Direction (R4):**
 - a checking `decrease` credits the cash account;
