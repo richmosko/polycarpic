@@ -55,3 +55,10 @@ Principal's decision, 2026-12-13 (P4, P5): any manager or owner may move a feed 
 ### @team-lead — 2026-12-13
 
 Principal's decision, 2026-12-13 (P2): step-up on every action that sets or changes a feed's dates, enforced in the database: the map that opens or joins a feed range, a move of a feed start, and ending a feed. Unlinking a connection keeps its step-up. An unmap that moves no dates needs none.
+
+### @team-lead — 2026-12-13
+
+Principal's decision, 2026-12-13 (P3): a feed ends automatically when a manager stops it (the unmap of its last mapped provider account, or the unlink of that account's connection). The end is the day after the latest bank row received, of any status; hand entries are taken from that day. No manager-picked end, no End feed action, no Move feed end in this loop. The action that ends a feed carries step-up (P2).
+Lead pick (P1): the feed start is picked at every map to a custodial account with no open range, not only the first ever (the other form cannot serve criterion 4).
+For the ruling, architect with seceng's word: whether a provider-side revoke (the worker's path, no manager acting) ends a feed. The lead's lean: it does not; only a manager's unmap or unlink does, and the worker writes no range.
+Still the Principal's: P6, closing R-47, at the build review.
