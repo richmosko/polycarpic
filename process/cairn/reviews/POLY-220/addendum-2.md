@@ -72,4 +72,8 @@ Seceng's SC10 (`{outcome, entity_id}` only; no date and no cursor) is held by th
 
 No count changes.
 
-**Seceng's word on the S rows (1, 2, 3, 6):** asked at this push; recorded here when given.
+**Seceng's word on the S rows:** rows 1, 3 and 6 are agreed, and row 2 is agreed with one condition. Rows 4 and 5 are not security calls.
+
+- **Row 2's condition: a sixth backfill postcondition** (it amends ruling §3.7). Count 6 must be 0: open ranges with no provider account mapped on a `linked` connection. Such a range could never be ended by an unmap. The backfill already ends those ranges, so this count pins that it does. qa plants one, and the migration refuses with check 6.
+- **Row 3's test:** a no-op move with a stale stamp still answers 42501 `step_up_required`.
+- **Row 6's test:** the `staged + held` test as written above.
