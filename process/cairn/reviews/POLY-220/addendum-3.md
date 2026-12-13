@@ -16,3 +16,16 @@ Against the frozen ruling @ `130e9662` (H2, §4) and Addendums 1 and 2. Raised b
 - With no hand line, the body carries the range start.
 
 Expecting 03-20 is wrong.
+
+**Correction: the body names its bound.** A `before_feed` body (409) carries `bound: 'feed' | 'entry'` beside `feedStart`:
+- `'entry'` when `feedStart` is the account's first live non-opening line, which is earlier than every current start;
+- `'feed'` otherwise, including a tie and every adjustment's `before_feed`.
+
+`checkFeed` (`packages/ledger/src/manual.ts:153`) already computes the earlier of the two, in TypeScript. So `LedgerInputError` carries `bound`, and `journal.ts:36` passes it, along with the 409 body's schema. 0055 does not change.
+
+The page reads `bound` and drops the test against the loaded `feedStarts`. That test names an entry when a start moved earlier after the form opened (`refusals.ts:89`).
+
+**Changes:**
+- backend-220: `manual.ts`, `errors.ts`, `journal.ts`, the schema;
+- frontend-220: `refusals.ts`;
+- qa-220: three tests: an opening refused by a hand line gives `bound: 'entry'`; refused by the start gives `'feed'`; and after a start moved earlier than the form loaded, `'feed'`.
