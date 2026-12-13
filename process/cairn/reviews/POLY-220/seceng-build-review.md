@@ -80,6 +80,27 @@ Read at origin `6bbf0782`. Migration 0055 is unchanged since `a8216975` (838 lin
 - **None of these can run outside tests.** No guard-off statement appears under `packages/*/src`, `apps/*/src`, `infra/` or `scripts/`. Every one is under `tests/` or `apps/web/tests/e2e/`, and none is in a built artefact.
   - The e2e seeds in `apps/web/tests/e2e/*-fixtures.ts` are unchanged in form. POLY-216 §9's condition (guard-off seeds before the first `spawn` in `serve.ts`) is re-checked at the delta read.
 
+- **`tests/db/feed-identity.test.ts` @ `df72f59f`, N2's fault test (replacing a definer's body): accepted, with four changes.**
+
+  The form:
+  - it runs as superuser on a per-file `cloneMigrated()`;
+  - `withoutTheCheck` re-creates `map_provider_account` and `move_feed_start` from `pg_get_functiondef`, with the session term replaced by `false`, inside `open()`'s `BEGIN`;
+  - it never calls `commit()`, and `end()` issues `ROLLBACK`;
+  - `CREATE OR REPLACE` keeps the owner and ACL, and the DDL rolls back with the transaction;
+  - it raises if the term is not found, so the plant cannot silently do nothing.
+
+  Required:
+  1. **Every plant connection ends in `finally`.** A failed `expect` between `withoutTheCheck` and `end()` must still roll back. Otherwise an open transaction holds the replaced definers' locks for the rest of the file.
+  2. **The restore assert reads the catalogue.** After both plant connections end, a fresh superuser read checks, for each of the two definers:
+     - `pg_get_functiondef` contains `v_kind IS DISTINCT FROM 'session'`;
+     - `prosecdef` is true;
+     - the owner is `poly_journal`;
+     - `proacl` is equal to a snapshot taken in `beforeAll`.
+
+     The existing behavioural check (the move under a job identity → `no user in context`) stays, and gains the same check for the map.
+  3. **No `.concurrent` in the file.** Its clone is used by no other file, as now.
+  4. **Logged in `qa-fixture-changes.md`** as a definer-body plant, naming both definers and this ruling.
+
 ## 4. Gate and drill (SC16)
 
 - **`gate-check.sql`:**
