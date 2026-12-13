@@ -34,3 +34,7 @@ Re-scoped to Option C at the 2026-11-08 decomposition (ARCH §3.6, OQ-22). Marke
 ### @team-lead — 2026-12-12
 
 From the Principal, 2026-12-12, for product-manager to scope: (1) wash sales are in no document; (2) a general manual lot adjustment (lot or sale, amount, adjustment code, note) that writes `lot_adjustment` and the ledger entry together, as the door for rules the system does not compute: wash sales across accounts, bond premium or discount amortisation, return of capital; (3) taking the broker's 1099-B figures is preferred over recomputing; (4) automatic detection is later and a suggestion the user confirms.
+
+### @team-lead — 2026-12-12
+
+From POLY-216 (Principal's question, 2026-12-12; architect-points.md §4 @ 170e8e9f). Proposed acceptance criterion, not ruled: a posted dividend can be re-split into dividend and return of capital by correcting the imported entry, and the return-of-capital part writes the lot adjustment. Depends on the "Correct imported entries" issue filed today.
