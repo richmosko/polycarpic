@@ -451,9 +451,7 @@
     {
       "id": "adjust-duplicates-read",
       "action": "Check an adjustment for possible duplicates",
-      "tables": [
-        "public.raw_transaction"
-      ],
+      "tables": [],
       "cells": {
         "viewer": "deny",
         "manager": "allow",
