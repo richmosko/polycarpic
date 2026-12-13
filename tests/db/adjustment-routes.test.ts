@@ -354,5 +354,15 @@ describe('the permission matrix names the new surface (SC11, D12: no step-up)', 
     expect(`${post.action} ${post.note ?? ''}`).toMatch(/adjust/i);
     expect(rows.find((r) => r.id === 'upload-csv-ofx')!.cells.manager).toBe('deny');
   });
+  // D12 (decided, POLY-216.md @ 452be78c): no step-up on the adjustment or its correction. Mutant: the row's note or the routes ask for one.
+  it('D12: the hand-entry row names no step-up, and an adjustment and its correction post from a plain session (never 403 step_up_required)', async () => {
+    const post = matrix().rows.find((r) => r.id === 'post-split-group-correct')!;
+    expect(`${post.action} ${post.note ?? ''}`).not.toMatch(/step-up/i);
+    expect(post.cells).toEqual({ viewer: 'deny', manager: 'allow', owner: 'allow' });
+    const a = await postEntryRoute(w, w.manager, adj());
+    expect([a.status, a.body?.code], a.text).toEqual([201, undefined]);
+    const c = await correctRoute(w, w.manager, a.body.entryId, { kind: 'adjustment', direction: 'increase', amount: '31.00', postingDate: '2026-01-16', reason: 'No step-up asked', offsetAccountId: null });
+    expect([c.status, c.body?.code], c.text).toEqual([201, undefined]);
+  });
 });
 
