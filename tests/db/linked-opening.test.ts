@@ -3,7 +3,8 @@
 // database (raw SQL) admits nothing either. F1, clause 1: the opening's date is strictly before the feed start (the earliest posted_date of
 // ANY raw row, any status, of the custodial account's provider accounts). F1, clause 2 (SC2): also strictly before the earliest live
 // non-opening line already on the account, so unlinking and relinking a provider account moves nothing.
-// Held (a Principal's pick): the opening with NO raw row at all (D7) and an import dated on or before a live opening (A2).
+// D7 (Principal, POLY-216.md @ a906abd7): no opening before the first import (route 422 no_imports; database F1's no-raw-row branch). D8: no itemised pre-feed history by hand.
+// The import dated on or before a live opening (A2) is in import-opening.test.ts.
 // Each refusal asserts the code and the exact text; each has a positive case that the guard admits. Edges: equal (refused), the day before (commits).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
@@ -74,6 +75,47 @@ describe('F1 clause 1: strictly before the feed start (ruling §10.5)', () => {
     expect((await postEntryRoute(w, w.viewer, body)).status).toBe(403);
     expect((await postEntryRoute(w, w.outsider, body)).status).toBe(404);
     expect(rowsOf(db, `SELECT 1 FROM public.journal_line WHERE account_id = '${a.account}'`)).toEqual([]);
+  });
+});
+
+describe('D7: a linked account with no imported transaction takes no opening balance', () => {
+  // Mutants: F1's no-raw-row branch missing (an empty feed reads as "no feed start" and admits any date); no_imports mapped to before_feed.
+  it('route: 422 no_imports with nothing written, whatever the date', async () => {
+    const a = await linked(w, 'noimp');
+    for (const d of ['2020-01-01', '2026-01-09', '2099-01-01']) {
+      const r = await open(a.account, d);
+      expect({ status: r.status, body: r.body }, d).toEqual(R216.noImports);
+    }
+    expect(rowsOf(db, `SELECT 1 FROM public.journal_line WHERE account_id = '${a.account}'`)).toEqual([]);
+  });
+  it('database: the same opening as raw SQL is refused 23514 with the F1 text at commit', async () => {
+    const a = await linked(w, 'noimp-db');
+    const x = await refusedAt(w.manager, async (q) => {
+      const id = await rawEntry(q, w, 'opening', { date: '2020-01-01' });
+      await rawLine(q, w, id, 1, a.account, '100.0000');
+      await rawLine(q, w, id, 2, obe, '-100.0000');
+    });
+    expect(x).toEqual({ stage: 'commit', code: '23514', message: T216.F1(a.account) });
+  });
+  it('the first imported row lifts it: the same account takes an opening the day before that row', async () => {
+    const a = await linked(w, 'noimp-lift');
+    expect((await open(a.account, '2026-01-09')).body.code).toBe('no_imports');
+    feedRowOn(w, a.providerAccount, '2026-01-10');
+    expect((await open(a.account, '2026-01-09')).status).toBe(201);
+  });
+});
+
+describe('D8: one opening balance and no itemised pre-feed history by hand', () => {
+  // A hand entry dated before the feed on a linked account's locked account is refused by M1/L3 ("takes no postings"): the feed's history comes by file upload (POLY-77).
+  it('a manual entry on the locked account dated before the feed start is refused with the M1 text', async () => {
+    const a = await linked(w, 'hist');
+    feedRowOn(w, a.providerAccount, '2026-01-10');
+    const x = await refusedAt(w.manager, async (q) => {
+      const id = await rawEntry(q, w, 'manual', { date: '2025-12-01' });
+      await rawLine(q, w, id, 1, a.account, '40.0000');
+      await rawLine(q, w, id, 2, w.expenses, '-40.0000');
+    });
+    expect([x.code, x.message]).toEqual(['23514', `journal line posts to account ${a.account}, which takes no postings`]);
   });
 });
 
