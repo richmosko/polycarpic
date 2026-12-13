@@ -201,9 +201,9 @@ No new reach, so nothing to carry to the Principal.
 
 ---
 
-# Binding conditions against `ruling.md` @ `2f1e12ca`
+# Binding conditions against `ruling.md` @ `130e9662`
 
-Read against the ruling @ `2f1e12ca`, the design @ `56721099`, and the tree at `2f1e12ca`. The only change from `5fbc94cb` is E1's added sentence (an unmap is admitted in any connection state, and a provider account on an `unlinking` or `unlinked` connection keeps no range open). It matches PC7, and SC6 tests it. Ids are `SC1…`; the ruling's own ids (F0–V1, S1/S2, E1/E2, P1, A1, §n) are kept. PC1–PC12, T1–T17 and §7–§8 above are folded in here, and this section is what binds. **Six changes to the ruling text: B1 is a blocker, B2–B5 are required, B6 is a correctness fix. The rest bind the build.**
+Read against the ruling @ `130e9662`, the design @ `56721099`, and the tree at `130e9662`. From `5fbc94cb` the ruling changed by E1's added sentence (an unmap is admitted in any connection state, and a provider account on an `unlinking` or `unlinked` connection keeps no range open). It matches PC7, and SC6 tests it. Ids are `SC1…`; the ruling's own ids (F0–V1, S1/S2, E1/E2, P1, A1, §n) are kept. PC1–PC12, T1–T17 and §7–§8 above are folded in here, and this section is what binds. **At `130e9662` B1–B6 are folded into the ruling and checked against its text (§9a); the ruling gates the build. These conditions bind it.**
 
 ## 9. Ruling changes required (sent to architect-220 as one list)
 
@@ -256,13 +256,29 @@ H4 never runs again, and a row dated on a hand-kept day posts (T-114 names exact
 
 **B5: the move's reason is checked in the definer, not only in TS.** `app.move_feed_start` is called by `poly_app`, and with raw SQL the TS check is skipped. Reasons are shown to every member, viewers included (the card's `moves`).
 
-*Required:* the definer refuses a reason that is not 1–500 code points in NFC form, or that contains a control or bidirectional character (POLY-216 R5's set, as `regexp` classes), with 22023 → 400 `bad_text`.
+*Required:* the definer refuses a reason that is not 1–500 code points in NFC form, or that contains a control or bidirectional character (POLY-216 R5's set, as `regexp` classes), with 22023 → 400 `invalid` (POLY-211's mapping of `bad_text`, `journal.ts:17`; accepted at `130e9662`).
 
-*Test (SC9):* a direct call with U+202E in the reason → 22023; the same at the route → 400 `bad_text`.
+*Test (SC9):* direct calls with U+0007, U+0085 (a C1 control), U+202E, U+2066, and a non-NFC string (`e` followed by U+0301) → 22023 `feed move reason is not valid`; 0 and 501 code points → 22023; the same at the route → 400 `invalid`. Red on the fault: `[[:cntrl:]]` read under a ctype that leaves C1 out, which U+0085 catches. If it does, the definer names the ranges `\x00-\x1F\x7F-\x9F` itself.
 
 **B6 (correctness, not security, raised since it is in S2's text): the move-later refusal is too wide.** As written ("a live `import` or `adjustment` line dated before S′"), it also counts the lines of earlier, ended ranges. Any account that was fed before could then never move a later start. It should read "dated **on or after the current start** and before S′".
 
 *Test:* an account with an ended range holding imports and an open range starting at S; move later to S+3 with nothing in `[S, S+3)` → commits.
+
+## 9a. B1–B6 against the ruling @ `130e9662` (diff from `2f1e12ca`, read whole)
+
+**Pass. The ruling gates the build.**
+
+| B | Where in the ruling | Met |
+|---|---|---|
+| B1 | §3.5 `check_import_feed`: `draft_48_import_feed AFTER UPDATE OF entry_id`, deferred, ENABLE ALWAYS; `LEDGER_TRIGGERS` 135 | yes |
+| B2 | §3.5 new grants: `provider_connection_journal_select … USING (true)`; pgTAP `02` lists it | yes |
+| B3 | §2: role, seat and target filtered by `p_entity`, then the lock, then the conditional step-up; the move puts step-up first | yes |
+| B4 | §3.4 INSERT: the four version rules, text `custodial account % feed version is not valid`, plus the FOUND assert | yes |
+| B5 | §3.5 move: `IS NFC NORMALIZED`, 1–500, `[[:cntrl:]]` plus the bidi list, 22023 → 400 `invalid` | yes, with SC9's C1 test |
+| B6 | S2: "on or after the current start and before S′" | yes |
+
+- **400 `invalid` instead of `bad_text`: accepted.** `bad_text` is a `LedgerInputError` code that POLY-211's route already maps to 400 `invalid` (`journal.ts:17`). A distinct code would only tell a caller which of their own fields was wrong. SC9's test asserts 400 `invalid`.
+- **Also met in the diff:** `end_connection_feeds` locks first and asserts FOUND, with the reason (the AFTER row trigger runs before the statement's bump). E is computed before the leaving provider account changes (SC6).
 
 ## 10. Binding conditions
 
