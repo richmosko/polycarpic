@@ -38,3 +38,5 @@ Named by team-lead. It answers design-check items 2 and 3 (`design-check.md` @ `
 - an ended account (a trailing span with `end` null).
 
 Also check that an adjustment inside a span is not counted, that a reversed manual line is not counted, and that `opening.date` equals the entry's date.
+
+**Correction to ruling §4's exports.** `@poly/ledger` exports a fifth new name, `heldInfo` (`review-reads.ts`). `@poly/posting`'s `list.ts` and `write.ts` read it for For review's `held` field and the `in_hand_range` refusal. It sits beside `adjustmentMatches` and `openingsBefore`, which posting already reads, so whether a row is held stays a ledger rule. `layers.json` allows posting → ledger.
