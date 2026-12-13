@@ -173,3 +173,11 @@ The test's comment should say the branch is unreachable through the product (def
 
 **SC5 reads:** 3200 cannot be made inactive (L1, `0052:371`), cannot take a child (R5's key list, §3.4), and cannot be re-parented: no login role holds `UPDATE (parent_id)` (`0050:138`), and the 0054 lock holds system accounts and roots against owner paths.
 - **Addendum 2 as aligned (`ruling.md` @ `5dfde0d9`) matches this re-ruling:** it is defence in depth, it cites `0050:138`, the `poly_app` case asserts 42501 at the grant, and the trigger cases run as superuser. The same commit's `duplicateCandidates` amount note (`raw_transaction.amount` with the bank's sign) discloses nothing new, because a manager already reads that row. Pass.
+
+## 13. `adjustment-shape.test.ts:36–43` @ `3f3c61ae`: the contra plant (ruling §10.2)
+
+**Accepted, with one change: drop the DISABLE/ENABLE of `ledger_account_30_shape`.**
+- **The disable does nothing.** `ledger_account_30_shape` is `BEFORE INSERT` only (`0050:284`), and the side check at `0052:81` runs only at insert. A superuser `UPDATE … SET normal_side = 'credit'` passes with the trigger armed. Switching a guard off and on for no effect makes the file claim an exemption it does not use. The comment's "0052 forces normal_side from class on every insert, so the plant switches off …" also reads as if the update needed it.
+- **What the plant is.** A superuser write to a column that no login role can update: `poly_app` holds `UPDATE (name)` and `(inactive_at)` on `ledger_account` only (`0034:20` less `0050:138`, and `0052:9`). It runs on this file's own `cloneMigrated()` database and models the contra account that POLY-215 will allow. That is a fixture, not a guard exemption. Keep it in one transaction. The comment says it is a superuser write that no login role can make.
+- **The `afterAll` pin** may keep `30_shape` in its list; it costs nothing. It must keep `45_lifecycle` (§11).
+- **No finding behind it.** `normal_side` has no update-time guard, and none is needed while no login role holds UPDATE on it. POLY-215 must add one when it grants that column.
