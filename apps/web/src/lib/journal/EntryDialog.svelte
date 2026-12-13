@@ -272,17 +272,19 @@
                   <span class="footer-balance" class:is-balanced={balance.tone === 'balanced'} class:is-off={balance.tone === 'off'}>
                     {#if balance.tone !== 'quiet'}<span class="icon icon-sm"><Icon name={balance.tone === 'balanced' ? 'circle-check' : 'circle-x'} class="" /></span>{/if}{balance.text}
                   </span>
-                  <span class="footer-hint" class:footer-long={hint.length > 34} id="je-hint">{hint}</span>
+                  <span class="footer-hint" id="je-hint">{hint}</span>
                 </span>
-                <button class="btn btn-ghost" type="button" disabled={busy} onclick={cancel}>Cancel</button>
-                <button
-                  class="btn btn-default"
-                  class:is-pending={busy}
-                  type="button"
-                  aria-disabled={canPost ? undefined : 'true'}
-                  aria-describedby={hint ? 'je-hint' : undefined}
-                  onclick={post}>{busy ? 'Posting…' : correcting ? 'Post correction' : 'Post entry'}</button
-                >
+                <span class="footer-actions">
+                  <button class="btn btn-ghost" type="button" disabled={busy} onclick={cancel}>Cancel</button>
+                  <button
+                    class="btn btn-default"
+                    class:is-pending={busy}
+                    type="button"
+                    aria-disabled={canPost ? undefined : 'true'}
+                    aria-describedby={hint ? 'je-hint' : undefined}
+                    onclick={post}>{busy ? 'Posting…' : correcting ? 'Post correction' : 'Post entry'}</button
+                  >
+                </span>
               {/if}
             </div>
           {/if}
