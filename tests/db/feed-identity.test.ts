@@ -22,7 +22,7 @@ const caught = async (p: Promise<unknown>): Promise<{ code: string; message: str
 /** A transaction as the owner under a job's identity kind (not a session), then poly_app: what a worker's context looks like to a definer. */
 async function asJob(kind: string): Promise<Conn> {
   const c = await open(db, { role: 'super' });
-  await c.q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, $2)`, [w.owner.id, kind]);
+  await c.q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind, job_entity_id) VALUES (pg_current_xact_id(), $1, NULL, $2, CASE WHEN $2 ~ '^system:' THEN $3::uuid END)`, [w.owner.id, kind, w.e]); // a job's identity is scoped to one entity
   await c.q('SET LOCAL ROLE poly_app');
   return c;
 }
@@ -38,7 +38,7 @@ async function withoutTheCheck(c: Conn): Promise<void> {
 const definerState = () => rowsOf(db, `SELECT p.proname, (pg_get_functiondef(p.oid) LIKE '%v_kind IS DISTINCT FROM ''session''%')::text, p.prosecdef::text, pg_get_userbyid(p.proowner), coalesce(p.proacl::text, '')
     FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('map_provider_account', 'move_feed_start') ORDER BY p.proname`);
 let before: string[][];
-const KINDS = ['system:qa_probe', 'web', 'signup'];
+const KINDS = ['system:qa_probe', 'signup', 'auth'];
 
 describe('a definer refuses an identity that is not a session', () => {
   for (const kind of KINDS) {
@@ -78,7 +78,7 @@ describe('a definer refuses an identity that is not a session', () => {
     const plant = async (): Promise<Conn> => {
       const c = await open(db, { role: 'super' });
       try {
-        await c.q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'system:qa_probe')`, [w.owner.id]);
+        await c.q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind, job_entity_id) VALUES (pg_current_xact_id(), $1, NULL, 'system:qa_probe', $2)`, [w.owner.id, w.e]);
         await withoutTheCheck(c);
         await c.q('SET LOCAL ROLE poly_app');
         return c;
