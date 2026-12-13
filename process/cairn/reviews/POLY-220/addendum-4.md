@@ -9,6 +9,8 @@ Against the frozen ruling @ `130e9662` (§3.1, §3.8). Raised by backend-220. Re
    - `custodial_feed_purge_delete ON public.custodial_feed_range FOR DELETE TO poly_purge USING (true)`.
 
    **Why both (seceng's condition).** Under FORCE RLS, a DELETE with no DELETE policy matches zero rows and raises nothing. So the purge would leave the ranges behind silently. If the purge code reads any other column, it is refused (42501); the fix is to name that column here by addendum, never to widen the grant.
-   - **Tests (qa):** pgTAP 02/11 list `poly_purge` on `custodial_feed_range` as `SELECT (entity_id)` and `DELETE`, compared whole, and pgTAP 02 lists both policies. As `poly_purge`, `SELECT reason FROM custodial_feed_range` gives 42501. The purge test deletes a purged entity's ranges, and a live entity's ranges survive. This is the red case for a missing DELETE policy: it fails by counting the purged entity's ranges after the purge, which must be 0, not by waiting for an error. Seceng agrees to this addendum.
+   - **Tests (qa):** pgTAP 02/11 list `poly_purge` on `custodial_feed_range` as `SELECT (entity_id)` and `DELETE`, compared whole, and pgTAP 02 lists both policies. As `poly_purge`, `SELECT reason FROM custodial_feed_range` gives 42501. The purge test deletes a purged entity's ranges, and a live entity's ranges survive. This is the red case for a missing DELETE policy: it fails by counting the purged entity's ranges after the purge, which must be 0, not by waiting for an error. The purge deletes an entity's ranges before its `custodial_account` rows, because of the foreign key. The test purges an entity that has both, and the purge finishes with no 23503.
+
+   **Seceng's word:** this column form is the binding one, and the table-wide form seceng gave backend is withdrawn.
 
 No count changes.
