@@ -181,6 +181,7 @@ What the delta read from `6bbf0782` checked:
     - Viewer, manager and owner are allowed, with a select probe on each, so every member reads the card data.
     - Its note matches 0055: `poly_app` SELECT only, the purge's grants, and the three `poly_journal` writers.
   - *Required:* the `map-provider-account` and `move-feed-start` notes list the definers' checks but leave out the first one. Both must begin with "a session identity, else 42501 `no user in context`" (N2).
+  - **Fixed at `2f7b0843`: met.** Both notes name the session-kind check first. `matrix.test.ts` adds `read-feed-ranges` to the exact list of active rows, which comes to twenty-two.
 
 ## 4. Gate and drill (SC16)
 
