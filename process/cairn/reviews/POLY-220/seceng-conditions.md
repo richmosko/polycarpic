@@ -367,6 +367,7 @@ The routes answer 403 `step_up_required`. **Red on the fault:** a route-only che
 - a superuser UPDATE of a version → 42501 (guard);
 - the payload's keys compared whole;
 - B5's bidi case.
+- Addendum 1 (`addendum-1.md` @ `b5800c84`), checked: `poly_govern` gets no new read. `moved_from` is held by the CHECK and by the guard under its lock. The audit's `prosrc` names `custodial_feed_range` nowhere. Its four tests join this condition.
 
 **SC10. Routes and §4.2.1 (PC12).** Every drawn action against the matrix:
 
