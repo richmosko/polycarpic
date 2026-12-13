@@ -22,6 +22,8 @@ test('the export list is exactly the ruled one', () => {
       'createOtherAsset',
       'custodialSummary',
       'formatJournalId',
+      // POLY-216: the linked-account facts the cards read (feed start, feed presence)
+      'linkedInfo',
       // POLY-109 ruling §6
       'head',
       'name',
