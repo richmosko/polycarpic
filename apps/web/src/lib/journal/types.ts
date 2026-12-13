@@ -5,7 +5,10 @@ export type EntryClass = 'asset' | 'liability' | 'equity' | 'income' | 'expense'
 export type EntryTakes = 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
 
 /** One account of the chart with the class its line sentence needs, and why it takes no hand entry when it does not. */
-export type EntryAccount = { id: string; number: string; name: string; path: string; class: EntryClass; normalSide: Side; takes: EntryTakes };
+export type EntryAccount = { id: string; number: string; name: string; path: string; class: EntryClass; normalSide: Side; takes: EntryTakes; systemKey?: string | null };
+
+/** The one account Adjust balance leads its Other side list with (ruling R2). */
+export const ADJUSTMENTS_KEY = 'reconciliation_adjustments';
 
 /** A leg of a hand entry, with the account's stored normal side and whether the account is inactive now (ruling Addendum 2). */
 export type ManualLeg = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: Side; inactive: boolean };
@@ -18,7 +21,10 @@ export type ManualRow = {
   journalNumber: string;
   postedDate: string;
   description: string;
-  source: 'entry' | 'opening';
+  source: 'entry' | 'opening' | 'adjustment';
+  /** An adjustment only: the custodial account it adjusts, and its linked line signed like a bank row. */
+  custodial?: { id: string; name: string } | null;
+  signedAmount?: string;
   amount: string;
   currency: string;
   postedAt: string;
@@ -30,3 +36,31 @@ export type ManualRow = {
 
 /** The live opening balance an account carries, from the chart read. */
 export type OpeningRef = { entryId: string; journalNumber: string } | null;
+
+/** What Adjust balance and Set opening balance need to know of one linked account, from the Custodial Accounts card or the chart row (ruling §4). */
+export type LinkedTarget = {
+  /** The custodial account: the id the duplicates route takes. */
+  custodialId: string;
+  custodialName: string;
+  institution: string;
+  /** The last four digits of the number, or null. */
+  last4: string | null;
+  accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card';
+  /** The locked ledger account the entry's line 1 sits on. */
+  account: { id: string; number: string; name: string; path: string; class: 'asset' | 'liability'; normalSide: Side };
+  /** The day of its first imported row, or null before the first import. */
+  feedStart: string | null;
+  /** Raw rows with no posted draft: how many, and the first. */
+  staged: { count: number; first: { date: string; payee: string; amount: string } | null } | null;
+};
+
+/** One imported row that looks like the adjustment about to post (ruling §4, R10). */
+export type DuplicateCandidate = {
+  rawTransactionId: string;
+  date: string;
+  payee: string;
+  amount: string;
+  status: 'review' | 'posted';
+  entryId: string | null;
+  journalNumber: string | null;
+};

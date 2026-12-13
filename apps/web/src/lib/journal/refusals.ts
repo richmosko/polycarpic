@@ -1,9 +1,10 @@
 // A refused hand-entry request in the drawn words (ruling §4's table and Addendum 1 SC7; DESIGN § Journal entries by hand, Server refusals).
 import { clockTime } from '../transactions/format';
 import { journalId } from '../transactions/requests';
+import { longDate } from '../transactions/format';
 import type { JournalAnswer } from './requests';
 
-export type Mode = 'entry' | 'correct' | 'opening' | 'opening-correct';
+export type Mode = 'entry' | 'correct' | 'opening' | 'opening-correct' | 'adjust' | 'adjust-correct';
 
 export type JournalRefusal = {
   /** "Not posted." or, with no answer, "No answer." */
@@ -16,6 +17,9 @@ export type JournalRefusal = {
   /** The line whose account control is marked invalid, and the words under it. */
   line?: number;
   lineHelp?: string;
+  /** before_feed: the As of field is marked invalid, with these words under it, and the cap moves to this day. */
+  feedStart?: string;
+  asOfHelp?: string;
   /** The server did not answer, so the list behind the dialog is read again (SC7). */
   unknown?: boolean;
 };
@@ -27,6 +31,8 @@ const NO_ANSWER: Record<Mode, string> = {
   correct: 'The server didn’t answer, so we can’t tell whether the correction was posted. Check Posted before you try again.',
   opening: 'The server didn’t answer, so we can’t tell whether the opening balance was posted. Check Posted before you try again.',
   'opening-correct': 'The server didn’t answer, so we can’t tell whether the correction was posted. Check Posted before you try again.',
+  adjust: 'The server didn’t answer, so we can’t tell whether the adjustment was posted. Check Posted before you try again.',
+  'adjust-correct': 'The server didn’t answer, so we can’t tell whether the correction was posted. Check Posted before you try again.',
 };
 
 export type Context = {
@@ -36,12 +42,15 @@ export type Context = {
   account: (line: number) => string;
   /** The entry being corrected, "JE-000232". */
   journalId?: string;
+  /** The custodial account's name, for before_feed. */
+  custodial?: string;
 };
 
 const who = (a: JournalAnswer) => (a.by?.kind === 'member' ? a.by.name : 'Another manager');
 
 export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   const opening = c.mode === 'opening' || c.mode === 'opening-correct';
+  const adjusting = c.mode === 'adjust' || c.mode === 'adjust-correct';
   const live = (text: string, more: Partial<JournalRefusal> = {}): JournalRefusal => ({ lead: 'Not posted.', text, closeOnly: false, reloads: false, ...more });
   const dead = (text: string, more: Partial<JournalRefusal> = {}): JournalRefusal => ({ lead: 'Not posted.', text, closeOnly: true, reloads: false, ...more });
   const { status, code } = a;
@@ -56,6 +65,13 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
     if (!a.at) return dead(`${id} was corrected after this form opened, so it can’t be corrected again and nothing was saved. Close to see the latest entry.`, { reloads: true });
     return dead(`${who(a)} corrected ${id} at ${clockTime(a.at)}, so it can’t be corrected again and nothing was saved. Close to see the latest entry.`, { reloads: true });
   }
+  if (status === 409 && code === 'before_feed' && a.feedStart) {
+    const day = longDate(a.feedStart);
+    return live(`${c.custodial ?? c.account(0)} now has imports from ${day}, so its opening balance must be dated before that. Choose an earlier date.`, {
+      feedStart: a.feedStart,
+      asOfHelp: `Choose a date before ${day}.`,
+    });
+  }
   if (status === 409 && code === 'opening_exists') {
     const id = a.journalNumber ? journalId(a.journalNumber) : 'another entry';
     return dead(`${c.account(0)} got an opening balance from another manager after this opened, ${id}, so nothing was saved. To change it, use Correct entry on that entry.`);
@@ -65,13 +81,14 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
     const named = c.account(line);
     const inactive = code === 'inactive_account';
     const lead = inactive ? `${named} was made inactive after this form opened, so nothing was saved.` : `${named} can’t take entries by hand, so nothing was saved.`;
-    if (opening) return dead(lead);
-    return live(`${lead} Choose another account for line ${line}.`, {
+    const adjust = c.mode === 'adjust' || c.mode === 'adjust-correct';
+    if (opening || (adjust && line === 1)) return dead(lead);
+    return live(`${lead} Choose another account for ${adjust ? 'the other side' : `line ${line}`}.`, {
       line,
       lineHelp: inactive ? 'Inactive: it takes no new entries. Choose another account.' : 'Can’t take entries by hand. Choose another account.',
     });
   }
   if (status === 422 && code === 'future_date') return live('The date is after today. Choose today or an earlier date.');
-  if ((status === 400 && code === 'invalid') || (status === 422 && code === 'unbalanced')) return live(opening ? UNEXPECTED : INVALID);
+  if ((status === 400 && code === 'invalid') || (status === 422 && code === 'unbalanced')) return live(opening || adjusting ? UNEXPECTED : INVALID);
   return live(UNEXPECTED);
 }

@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
+import { refusalOf } from './refusals';
+import type { LinkedTarget } from './types';
+
+const t = (kind: 'asset' | 'card'): LinkedTarget => ({
+  custodialId: 'ca1',
+  custodialName: kind === 'asset' ? 'Primary Checking' : 'Travel Card',
+  institution: 'Bank Y',
+  last4: '1234',
+  accountType: kind === 'asset' ? 'checking' : 'credit_card',
+  account: kind === 'asset'
+    ? { id: 'a1', number: '1100-001', name: 'Bank Y checking', path: 'Assets › Cash › Bank Y checking', class: 'asset', normalSide: 'debit' }
+    : { id: 'a2', number: '2100-001', name: 'Travel Card', path: 'Liabilities › Travel Card', class: 'liability', normalSide: 'credit' },
+  feedStart: '2025-03-03',
+  staged: null,
+});
+const today = '2026-09-14';
+
+describe('adjustSides (R4)', () => {
+  it('signs by the stored normal side, not by class', () => {
+    expect(adjustSides('debit', 'decrease')).toEqual({ linked: 'credit', other: 'debit' });
+    expect(adjustSides('debit', 'increase')).toEqual({ linked: 'debit', other: 'credit' });
+    // A card: "Decrease what you owe" debits the liability.
+    expect(adjustSides('credit', 'decrease')).toEqual({ linked: 'debit', other: 'credit' });
+    expect(adjustSides('credit', 'increase')).toEqual({ linked: 'credit', other: 'debit' });
+  });
+});
+
+describe('directionCards', () => {
+  it('speaks of what is owed on a card', () => {
+    expect(directionCards(t('card')).map((c) => c.title)).toEqual(['Decrease what you owe', 'Increase what you owe']);
+    expect(directionCards(t('asset')).map((c) => c.title)).toEqual(['Decrease the balance', 'Increase the balance']);
+  });
+});
+
+describe('adjustReadiness: first match wins, as DESIGN lists them', () => {
+  const ok = { direction: 'decrease' as const, amount: '37.18', date: today, reason: 'Interest the feed rounded down.' };
+  it('names the first thing missing', () => {
+    expect(adjustReadiness({ ...ok, direction: null, amount: '', reason: '' }, today).hint).toBe('Choose decrease or increase to post.');
+    expect(adjustReadiness({ ...ok, amount: '0' , reason: '' }, today).hint).toBe('Fix the amount to post.');
+    expect(adjustReadiness({ ...ok, amount: '', reason: '' }, today).hint).toBe('Enter an amount to post.');
+    expect(adjustReadiness({ ...ok, reason: '  ' }, today).hint).toBe('Enter a reason to post.');
+    expect(adjustReadiness({ ...ok, date: '2026-09-15' }, today).hint).toBe('Choose today or an earlier date to post.');
+    expect(adjustReadiness({ ...ok, date: '' }, today).hint).toBe('Choose a date to post.');
+  });
+  it('posts when everything is there', () => expect(adjustReadiness(ok, today)).toEqual({ ready: true, hint: '' }));
+  it('refuses, never cuts, a reason over 500 characters or with a hidden character', () => {
+    expect(reasonProblem('x'.repeat(501))).toBe('Use 500 characters or fewer.');
+    expect(reasonProblem('x'.repeat(500))).toBeNull();
+    expect(reasonProblem('a‮b')).toBe('Remove the hidden formatting characters.');
+    expect(reasonProblem('')).toBe('Enter a reason.');
+  });
+});
+
+describe('the line sentence and the signed amounts', () => {
+  it('reads what the linked line does', () => {
+    expect(adjustEffect(t('asset'), 'decrease', 3718n)).toBe('What you own in Bank Y checking goes down by $37.18.');
+    expect(adjustEffect(t('asset'), 'increase', 150000n)).toBe('What you own in Bank Y checking goes up by $1,500.00.');
+    expect(adjustEffect(t('card'), 'decrease', 1000n)).toBe('What you owe on Travel Card goes down by $10.00.');
+    expect(adjustEffect(t('asset'), null, 100n)).toBeNull();
+    expect(adjustEffect(t('asset'), 'decrease', null)).toBeNull();
+  });
+  it('signs the toast like a bank row: a debit is plus, a credit minus', () => {
+    expect(adjustToastAmount(t('asset'), 'decrease', 3718n)).toBe('−$37.18');
+    expect(adjustToastAmount(t('asset'), 'increase', 3718n)).toBe('+$37.18');
+    expect(adjustToastAmount(t('card'), 'decrease', 3718n)).toBe('+$37.18');
+  });
+  it('shows a candidate with its own sign, or the adjustment’s', () => {
+    const c = { rawTransactionId: 'r', date: '2026-09-12', payee: 'Stripe Payout', amount: '1500.00', status: 'review' as const, entryId: null, journalNumber: null };
+    expect(candidateAmount(c, t('asset'), 'increase')).toBe('+$1,500.00');
+    expect(candidateAmount({ ...c, amount: '-1500.00' }, t('asset'), 'increase')).toBe('−$1,500.00');
+  });
+});
+
+describe('before_feed (ruling §5)', () => {
+  it('moves the cap and names the day', () => {
+    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { entity: 'Mosko household', mode: 'opening', account: () => '1100-001 Bank Y checking', custodial: 'Primary Checking' });
+    expect(r.lead).toBe('Not posted.');
+    expect(r.text).toBe('Primary Checking now has imports from Feb 20, 2025, so its opening balance must be dated before that. Choose an earlier date.');
+    expect(r.feedStart).toBe('2025-02-20');
+    expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
+    expect(r.closeOnly).toBe(false);
+  });
+  it('answers the unexpected-error text for not_adjustable and no_imports, and names "the adjustment" when nothing answers', () => {
+    for (const code of ['not_adjustable', 'no_imports']) {
+      expect(refusalOf({ status: 422, code }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toMatch(/^Something went wrong on our side/);
+    }
+    expect(refusalOf({ status: 0, code: null }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toContain('whether the adjustment was posted');
+  });
+  it('an offset the server refuses leaves the dialog open on the other side; the linked account closes it', () => {
+    const ctx = { entity: 'E', mode: 'adjust' as const, account: (n: number) => (n === 2 ? '6100 Fees' : '1100-001 Bank Y checking') };
+    const two = refusalOf({ status: 422, code: 'not_postable', line: 2 }, ctx);
+    expect(two.closeOnly).toBe(false);
+    expect(two.line).toBe(2);
+    expect(refusalOf({ status: 422, code: 'inactive_account', line: 1 }, ctx).closeOnly).toBe(true);
+  });
+});

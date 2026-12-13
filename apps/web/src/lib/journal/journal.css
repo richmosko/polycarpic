@@ -128,3 +128,26 @@
 
 .txn .je-opening .je-modal-footer { align-items: center; position: sticky; bottom: -28px; margin-bottom: -28px; padding: 12px 0 28px; background: var(--card); border-top: 1px solid var(--border); }
 .txn .cap-error { font-size: 12px; margin-top: 4px; color: color-mix(in srgb, var(--destructive) 80%, var(--foreground)); }
+
+/* Entries on linked accounts (DESIGN § Entries on linked accounts, screen.css "Entries on linked accounts"): Adjust balance's option cards, the sticky footer with its warning. */
+.txn .treatment { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.txn .treatment-option { display: flex; gap: 10px; align-items: flex-start; padding: 12px; margin-bottom: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: 13px; font-weight: 400; line-height: 1.5; cursor: pointer; }
+.txn .treatment-option.is-selected { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
+.txn .treatment-option input { margin-top: 3px; accent-color: var(--primary); }
+.txn .treatment-text { display: flex; flex-direction: column; gap: 4px; }
+.txn .treatment-text > span { color: var(--muted-foreground); }
+.txn .je-linked .je-modal-footer { flex-wrap: wrap; align-items: center; position: sticky; bottom: -28px; z-index: 2; margin: 20px -28px -28px; padding: 12px 28px 16px; background: var(--card); border-top: 1px solid var(--border); }
+.txn .je-linked .je-modal-footer .footer-hint { flex: 1 1 0; min-width: 0; }
+.txn .je-linked .je-modal-footer .lk-foot-warn { flex: 1 1 100%; margin: 0 0 4px; }
+.txn .je-linked textarea.input { min-height: 64px; resize: vertical; line-height: 1.5; }
+.txn .je-linked .je-dup-warning { margin: 0 0 16px; }
+.txn .je-linked .lk-term { font-style: italic; }
+.txn .je-dup-warning .je-link { margin-left: 4px; text-decoration: underline; }
+.txn .lk-reason { margin: 2px 0 8px; font-size: 13px; line-height: 1.5; }
+.txn .lk-sub { margin-top: 2px; font-size: 12px; color: var(--muted-foreground); }
+@media (max-width: 760px) {
+  .txn .je-linked .treatment { grid-template-columns: 1fr; }
+  .txn .je-linked .je-modal-footer { bottom: -20px; margin: 16px -20px -20px; padding: 12px 20px 16px; flex-wrap: wrap; }
+  .txn .je-linked .je-modal-footer .btn { flex: 1 1 auto; }
+  .txn .je-linked .je-modal-footer .footer-hint { flex: 1 1 100%; }
+}
