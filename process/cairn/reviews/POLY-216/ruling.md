@@ -175,3 +175,15 @@ Order, body cap, rate limit `entry`, 42501 re-read, log: as POLY-211. Log `entry
 - `tests/db/chart-seed.test.ts` (17 → 18); every test listing the closed keys (`chart.ts:21` `CLOSED_KEYS` and the eight test files that spell the list: `chart-routes`, `account-guard-app`, `chart-postable`, `posting-gates-db`, `posting-save`, `account-tree`, `account-routes`).
 - **The CHECK:** 41 test files write unmarked entries (inventory §a.2). `tests/db/helpers/ledger.ts` `seedAccounts` gives accounts no parent and no tax tag, so a `'manual'` marker there fails L3: the helper moves its two accounts under `1100` and a tagged income category, and posts `'manual'`. Tests that need a line no marker admits (FX or zero-base lines: `ledger-tables.test.ts:75, 114, 139`; `ledger-posting.test.ts:34`'s `'src-1'`) take POLY-211 §7's containment (superuser, explicit BEGIN, the hand triggers disabled inside it, ROLLBACK in `finally`, serial group, an `afterAll` `tgenabled` pin), or change marker. The e2e fixtures `custodial-fixtures.ts:49` and `export-fixtures.ts:33` post an opening onto 3100 with no marker: they become `postOpeningBalance` calls (their accounts are locked accounts with no raw rows, so the fixture first inserts one raw row as superuser, dated after the opening).
 - **Sizing (unmeasured):** the CHECK's fixture work is qa's largest item; I expect it to equal the rest of qa's work. The lead may want qa's own count before the build.
+
+## Addendum 1: seceng's conditions (`seceng-conditions.md` @ `562774ee`)
+
+Where this addendum differs from §0–§11, it governs. SC3–SC13 and seceng's §4 exemptions are accepted as written and bind the build.
+
+**SC1 (accepted; §2's expression was wrong).** `source_ref IN (…)` is NULL on a NULL marker, and a CHECK passes on NULL, so §2 admitted exactly the unmarked entry it was for. The constraint is, exactly:
+`ALTER TABLE public.journal_entry ADD CONSTRAINT journal_entry_marked CHECK (CASE WHEN reverses_entry_id IS NULL THEN source_ref IS NOT NULL AND source_ref IN ('import', 'manual', 'opening', 'adjustment') ELSE source_ref IS NULL END) NOT VALID;`
+It is never NULL: each branch is a non-NULL boolean (`IS NOT NULL AND IN (…)` is FALSE on NULL, never NULL, because `IS NOT NULL` is FALSE first). §10.4 gains SC1's cases; the first assertion is a non-reversal with `source_ref` NULL, refused, shown red against §2's text.
+
+**SC2 (accepted).** F1 gains a second clause. An opening on a locked account is refused (23514, F1's text) also when its `posting_date` is **on or after** the earliest `posting_date` of a live line already on that account: a line of an entry that is not a reversal, has no reversal, and is not itself an `opening`. This holds whatever the provider links say now, so unlinking and relinking moves nothing. It covers the reverse race of SC12: an import that commits first leaves a line that refuses the later opening. The read is the entity's own lines under `poly_journal`'s `USING (true)` policy, already granted. §10.5 gains SC2's test (import dated D, unlink, opening D+1 refused, D−1 commits).
+
+No other number, code or text changes.
