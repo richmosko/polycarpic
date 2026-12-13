@@ -188,3 +188,20 @@ describe('G1: the caution over staged drafts', () => {
     expect(stagedCaution(3, 'X', first).body).toContain('and 2 more');
   });
 });
+
+// Design check P4 (spec line @ 7b711ade): the footer hint while an in_feed_range refusal stands. The component disables Post on `refusal.hint` until an edit clears the refusal.
+describe('in_feed_range footer hint (P4)', () => {
+  const ctx = { entity: 'E', mode: 'entry' as const, account: () => '1100-001 Bank Y checking' };
+  it('the account was already on a feed whose start moved: "Choose a date before {date} to post."', () => {
+    const r = refusalOf({ status: 409, code: 'in_feed_range', feedStart: '2025-02-27', line: 1 }, { ...ctx, hadFeed: true });
+    expect(r.hint).toBe('Choose a date before Feb 27, 2025 to post.');
+  });
+  it('the account was linked meanwhile: "Choose a date before {date}, or another account for line N, to post."', () => {
+    const r = refusalOf({ status: 409, code: 'in_feed_range', feedStart: '2026-09-11', line: 2 }, { ...ctx, hadFeed: false });
+    expect(r.hint).toBe('Choose a date before Sep 11, 2026, or another account for line 2, to post.');
+  });
+  it('no other refusal carries a hint, so Post is not held by one', () => {
+    expect(refusalOf({ status: 422, code: 'not_postable', line: 2 }, ctx).hint).toBeUndefined();
+    expect(refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { ...ctx, mode: 'opening' as const, feedStarts: ['2025-02-20'] }).hint).toBeUndefined();
+  });
+});
