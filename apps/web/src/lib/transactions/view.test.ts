@@ -142,6 +142,8 @@ describe('before_opening (POLY-216 R10)', () => {
   });
   it('Post selected: the row comes back needing review and its banner line says why  [red if: the generic check text]', async () => {
     const run = await postMany(many1(), async (part) => ({ status: 200, code: null, results: part.map((r) => ({ rawTransactionId: r.rawTransactionId, status: 'needs_review', gate: 'G3', code: 'before_opening' })) }));
+    expect(banner(run, 'Family Trust').rest).toBe('1 is still here:');
+    expect(banner(run, 'Family Trust').left).toEqual([]);
     expect(banner(run, 'Family Trust').lines).toEqual(['Office Supply Co.: dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.']);
   });
 });
