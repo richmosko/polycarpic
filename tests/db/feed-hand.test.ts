@@ -104,7 +104,7 @@ describe('H1 manual (L3 at the line, M1 at commit): covered days are refused, th
     const post = (acct: string) => api('POST', `/api/v1/entities/${w.e}/journal-entries`, { handle: mgr().handle, body: { kind: 'entry', postingDate: '2026-03-12', description: 'x', lines: pair(acct, w.income) } });
     expect(show(await post(securities![0]!)).status).toBe(422);
     const dead = await ranged('none');
-    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${dead.account}'; COMMIT;`, db); // the product refuses it (system or custodial account); the state is planted
+    must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${dead.account}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle; COMMIT;`, db); // the product refuses it (system or custodial account); the state is planted
     expect(show(await post(dead.account))).toEqual({ status: 422, body: { code: 'inactive_account', line: 1 } });
   });
 });

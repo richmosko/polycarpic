@@ -11,7 +11,7 @@ import { seedGrant } from './helpers/job';
 import { asUser, line, one, pair, posted, refusedAt, rowsOf, utcToday } from './helpers/manual';
 import {
   AUDIT_KEYS, connectionIn, currentOf, feedAudits, joinProvider, mapRoute, mapped, mappedTo, paOn, plantRange, R220, rangeHash, spansOf, T220, trackedOf,
-  unfed, fedFrom, unmapped, versionsOf, writeSeq, type Fed,
+  unfed, fedFrom, nextManager, unmapped, versionsOf, writeSeq, type Fed,
 } from './helpers/feeds';
 
 let db: string;

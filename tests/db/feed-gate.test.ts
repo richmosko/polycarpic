@@ -46,27 +46,30 @@ afterEach(() => {
 });
 
 const GUARD_OFF = 'ALTER TABLE public.custodial_feed_range DISABLE TRIGGER custodial_feed_range_10_guard';
+const GUARD_ON = 'ALTER TABLE public.custodial_feed_range ENABLE ALWAYS TRIGGER custodial_feed_range_10_guard';
+// the gate requires the guard ENABLE ALWAYS: a plant that switches it off for its insert switches it back on before the gate reads
+const plantRows = (sql: string) => `${GUARD_OFF}; ${sql}; ${GUARD_ON}`;
 const ins = (c: string, start: string, end: string | null) => `INSERT INTO public.custodial_feed_range (entity_id, custodial_account_id, feed_id, kind, starts_on, ends_on, actor_user_id)
   SELECT '${w.e}', '${c}', gen_random_uuid(), 'started', DATE '${start}', ${end ? `DATE '${end}'` : 'NULL'}, '${w.owner.id}'`;
 
 describe('the gate on a clean clone with ranges', () => {
   it('prints exactly `gate: pass` with an ended range and an open range on separate accounts, and with an ended-then-open history on one', () => {
     expect(gateWith(db, 'SELECT 1').split('\n').filter(Boolean)).toEqual(expect.arrayContaining(['applied', 'gate: pass']));
-    const out = gateWith(db, `${GUARD_OFF}; ${ins(ended, '2026-02-01', null)}`); // starts on the end day: legal, the old range is [01-01, 02-01)
+    const out = gateWith(db, plantRows(`${ins(ended, '2026-02-01', null)}`)); // starts on the end day: legal, the old range is [01-01, 02-01)
     expect(out).toContain('gate: pass');
   });
 });
 
 describe('SC16: an overlap or a second open range planted with the guard off makes the gate FAIL, inside the rolled-back transaction', () => {
   it('overlap: a range that starts inside the ended one', () => {
-    const out = gateWith(db, `${GUARD_OFF}; ${ins(ended, '2026-01-15', '2026-03-01')}`);
+    const out = gateWith(db, plantRows(`${ins(ended, '2026-01-15', '2026-03-01')}`));
     expect(out).toContain('applied');
     expect(out).toContain('FAIL');
     expect(out).toMatch(/overlap|open range/i);
     expect(out).not.toContain('gate: pass');
   });
   it('two open ranges on one account', () => {
-    const out = gateWith(db, `${GUARD_OFF}; ${ins(open, '2026-06-01', null)}`);
+    const out = gateWith(db, plantRows(`${ins(open, '2026-06-01', null)}`));
     expect(out).toContain('applied');
     expect(out).toContain('FAIL');
     expect(out).toMatch(/overlap|open range/i);
