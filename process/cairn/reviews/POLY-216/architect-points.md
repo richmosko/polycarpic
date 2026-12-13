@@ -42,3 +42,25 @@ Method: `grep -rnE "INSERT INTO (public\.)?(provider_connection|provider_account
 **Counts.** Grants revoked: 4 (three tables plus the `0050` column). Product callers that lose a grant: **0**. Fixture sites that insert those rows as `poly_app`: **2** (`per-entity-lock.test.ts:65`, and the matrix row's two probes, whose cells become manager `deny`). Every other fixture site (about 60 across 14 files) inserts as the superuser or under `asJob` and is unaffected. Pins that change: 2 pgTAP files. `import-policies.test.ts` tests the worker's policies under `asJob`; it gains the 42501 case for each revoked insert as `poly_app` (a manager session).
 
 **Finding for the lead (scope, the Principal's at POLY-77): file import brings this capability back by design.** The matrix row `upload-csv-ofx` ("Upload CSV / OFX", manager allow) is the reason the grant exists, and POLY-77 (GA: CSV/OFX file import end to end) will build it. A file a manager uploads is a bank row the manager wrote: whether it is inserted as `poly_app` or by the worker, nothing can tell a doctored file from a real one. So revoking now closes the SQL path until POLY-77, and R-46 closes for this loop. At POLY-77 the honest control is provenance, not prevention: the batch records its source (feed or file) and who uploaded it, and an entry built from a file's rows says so on Posted. I recommend writing that onto POLY-77 now as an acceptance criterion.
+
+## 4. The lead's two asks after the Principal's picks (POLY-216.md @ `4cc2daa7`)
+
+**Ask 1: no addendum.** The ruling is already written on both outcomes: R11 splits resolve transfer to POLY-71 and builds none of its states (§6), and §8 O2 recommends against Match to that entry, with `#review-match` not built. A note on the issue saying the picks match R11 and O2 is enough. The one addendum left stays unused.
+
+**Ask 2: re-splitting a posted import (a dividend that is partly return of capital).**
+
+*Today there is no path, and none is safe to improvise.*
+- `correctManualEntry` refuses any original not marked `manual`/`opening` (`not_correctable`, `manual.ts:241`).
+- `correctEntry` (`index.ts:87`) has no route. Called directly, its reversal would commit, but any replacement fails: a replacement marked `import` needs linked drafts (`check_import_entry`, "linked to no draft", `0052:186`), and the drafts cannot move to it. A posted draft is frozen (`refuse_posted_draft`, `0040:125`, "a posted draft is frozen"), and its raw row never returns to unposted.
+- A hand reclassification (`manual`: debit the dividend category, credit another category) works today for a split between two **categories**. Return of capital is not a category, though: it lowers the security's basis, so its line is on a securities account. That account takes no hand line (G7), and POLY-67 already rules that return of capital and amortisation are `lot_adjustment` rows.
+
+*Smallest correct path: Correct entry on an imported entry.* The cash line stays tied to its bank row, only the manager's lines change, and the return-of-capital part waits for lots.
+1. The reversal: as today (mirror lines, no marker, dated as the original).
+2. The replacement: marked `import`, dated as the original (G3), with the **same drafts re-pointed** to it in the same transaction. This is a narrow exception to D14: `draft.entry_id` may change only from an entry to that entry's own replacement, by `poly_journal`, in the transaction that writes the reversal.
+3. `check_import_entry` re-runs on the replacement unchanged: the locked lines must equal the same raw rows (G5), and the other lines are on P1.
+4. The raw row stays posted and the drafts keep their history. S1 extends to `import`: the replacement keeps the original's marker.
+5. Return of capital: once POLY-67 exists, the replacement's ROC line is the lot adjustment's ledger side (G7). Until then, Correct entry on an import can re-split only between categories.
+
+*Size (unmeasured):* one migration (the D14 exception and S1 widened to `import`, both seceng-reviewed replacements), one `kind: 'import'` body on the existing correct route, and the review dialog reused in correction mode. That is a Full loop, smaller than this one.
+
+*Owner:* **a new issue, "Correct entry on imported entries"**, in POLY-M2, since a mis-categorised import is an everyday fix. POLY-67 then gains a criterion: a return-of-capital split of a posted dividend is a Correct entry on the import that writes the lot adjustment. Neither POLY-206 nor POLY-211 owns it (POLY-211 ruled imported corrections out of its loop).
