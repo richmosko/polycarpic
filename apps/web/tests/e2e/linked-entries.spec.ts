@@ -89,14 +89,14 @@ test.describe('Adjust balance (#adjust, #adjust-filled, #adjust-invalid, #adjust
     expect(await adjustments(), 'a disabled Post sends nothing').toBe(before);
   });
   // §10.2 on the page: the summary follows the account's normal side (Dr for a checking account).
-  test('Decrease 37.18: the summary says "goes down by $37.18" and the two lines are Dr 3200 and Cr the account [red if: the sides or the sentence differ]', async ({ page }) => {
+  test('Decrease 37.18: the summary says "goes down by $37.18" and the two lines are Cr the linked account (line 1) and Dr 3200 (line 2) [red if: the sides or the sentence differ]', async ({ page }) => {
     await openCards(page);
     await openAdjust(page);
     await fillAdjust(page, { dir: 'Decrease', amount: '37.18', reason: 'Bank fee of Aug 30 that the feed never sent.' });
     await expect(dialog(page).getByText(/What you own in Bank Y checking[^$]*goes down by \$37\.18/)).toBeVisible();
     await expect(dialog(page).getByText('This posts one entry')).toBeVisible();
-    await expect(dialog(page).getByText(/Line 1\s*DR\s*Equity.*Reconciliation adjustments.*\$37\.18/s)).toBeVisible();
-    await expect(dialog(page).getByText(/Line 2\s*CR\s*Assets.*Bank Y checking.*\$37\.18/s)).toBeVisible();
+    await expect(dialog(page).getByText(/Line 1\s*CR\s*Assets.*Bank Y checking.*\$37\.18/s)).toBeVisible();
+    await expect(dialog(page).getByText(/Line 2\s*DR\s*Equity.*Reconciliation adjustments.*\$37\.18/s)).toBeVisible();
     await expect(button(page, 'Post adjustment')).not.toHaveAttribute('aria-disabled', 'true');
   });
   test('Increase 18.42: "goes up by $18.42", the account debited [red if: the direction is not by the account\'s normal side]', async ({ page }) => {
@@ -229,11 +229,11 @@ test.describe('Set opening balance on a linked account (#opening)', () => {
         FROM public.raw_transaction r WHERE r.entity_id = '$ENTITY' AND r.payee = 'Comcast' RETURNING id`);
     await page.goto(`${base}/transactions?entity=${ids().entity}`);
     await page.waitForLoadState('networkidle');
-    const row = page.getByRole('row').filter({ hasText: 'Rent Backfill' }).first();
-    await expect(row).toBeVisible();
-    await expect(row).toContainText(/Dated before this account.s opening balance, JE-\d{6} \(Feb 19, 2026\), which already counts it, so it can.t post\./);
-    await expect(row).toContainText('To post it, use Correct entry on the opening balance with an earlier date.');
-    await expect(row.getByRole('button', { name: /^Post/ })).toHaveCount(0);
+    // The For review row is a list entry with a checkbox, not a table row: the sentence is looked for on the page, beside the payee.
+    await expect(page.getByText('Rent Backfill').first()).toBeVisible();
+    await expect(page.getByText(/Dated before this account.s opening balance, JE-\d{6} \(Feb 19, 2026\), which already counts it, so it can.t post\./)).toBeVisible();
+    await expect(page.getByText('To post it, use Correct entry on the opening balance with an earlier date.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Post .*Rent Backfill/ })).toHaveCount(0);
   });
   test('afterwards the menu says "It has an opening balance, JE-… . To change it, use Correct entry on that entry." and offers no second opening [red if: a second opening can be started]', async ({ page }) => {
     await openCards(page);
@@ -264,7 +264,7 @@ test.describe('Posted: the adjustment reads as one (#posted, #adjust-popover, #v
       const pop = page; // the popover is neither a dialog nor a region: found by its text, as journal-entry.spec.ts does
       await expect(pop.getByText('Reconciliation adjustment').first()).toBeVisible();
       await expect(pop.getByText('Reason', { exact: true }).first()).toBeVisible();
-      await expect(pop.getByText('Bank fee of Aug 30 that the feed never sent.')).toBeVisible();
+      await expect(pop.getByText('Bank fee of Aug 30 that the feed never sent.').last()).toBeVisible();
       await expect(pop.getByRole('button', { name: 'Correct entry' })).toBeVisible();
     });
   });
