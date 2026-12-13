@@ -65,6 +65,12 @@ export function endNote(name: string, start: string, lastRow: string | null | un
   return { lead: `Ends ${name}’s feed.`, rest: ` It takes entries by hand from ${longDate(dayAfter(lastRow))}, the day after the latest transaction it received (${longDate(lastRow)}). ${longDate(start)} to ${longDate(lastRow)} stay with the feed.` };
 }
 
+/** The toast after an accepted unlink (DESIGN #unlinked): each ended feed's card and the day it takes entries by hand from. */
+export function unlinkToast(provider: string, ended: { name: string; start: string; lastRow: string | null | undefined }[]): string {
+  const days = ended.flatMap((e) => (e.lastRow === undefined ? [] : [`${e.name} takes entries by hand from ${longDate(e.lastRow === null ? e.start : dayAfter(e.lastRow))}.`]));
+  return [`Unlinking ${provider}.`, ...days].join(' ');
+}
+
 /** The unlink confirmation's per-account consequence, replacing "Future imports stop" (DESIGN § Ending a feed). */
 export function unlinkEndNote(name: string, start: string, lastRow: string | null | undefined): { lead: string; rest: string } {
   const tail = ' A feed linked later starts after its latest entry by hand.';

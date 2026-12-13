@@ -14,6 +14,7 @@
   import type { Connection, ConnectionsView } from '../../../lib/connections/types';
   import UnlinkDialog from '../../../lib/connections/UnlinkDialog.svelte';
   import Icon from '../../../lib/shell/Icon.svelte';
+  import '../../../lib/transactions/transactions.css';
   import { btnPrimary, result, resultBody, resultTitle, tone, wide } from '../../../lib/export/styles';
 
   let { data } = $props();
@@ -73,7 +74,9 @@
     if (unlinking(view)) reread.arm();
   });
   onDestroy(() => reread.stop());
-  async function requested() {
+  let unlinkingNote = $state('');
+  async function requested(note: string) {
+    unlinkingNote = note;
     slow = false;
     await refresh();
     reread.arm();
@@ -155,6 +158,17 @@
         </div>
       </details>
     {/if}
+  {/if}
+
+  {#if unlinkingNote}
+    <div class="txn">
+      <div class="toast" role="status">
+        <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
+        <span>{unlinkingNote}</span>
+        <a class="toast-action" href="/custodial-accounts?entity={data.entity.id}">See its card</a>
+        <button type="button" aria-label="Dismiss" class="hover:bg-accent rounded-md p-1" onclick={() => (unlinkingNote = '')}><Icon name="x" class="size-4" /></button>
+      </div>
+    </div>
   {/if}
 
   {#if dialog?.kind === 'connect' && canNew}

@@ -6,7 +6,7 @@
   import Icon from '../shell/Icon.svelte';
   import { needsStepUp, unlinkConnection } from './api';
   import { metaLine, unlinkConsequences, unlinkError, unlinkStepUpAction } from './copy';
-  import { unlinkEndNote } from './feed-start';
+  import { unlinkEndNote, unlinkToast } from './feed-start';
   import Frame from './Frame.svelte';
   import type { Connection, Target } from './types';
 
@@ -30,7 +30,7 @@
     targets?: Target[];
     returnFocus: () => HTMLElement | null;
     /** The request was accepted (202): the list is read again and the re-read is armed. */
-    onrequested: () => void;
+    onrequested: (toast: string) => void;
     /** The server said the connection is gone or no longer yours to unlink: the list is read again, nothing is re-armed. */
     onstale: () => void;
     onclose: () => void;
@@ -61,7 +61,10 @@
     const r = await unlinkConnection(entity, fixed.id);
     busy = false;
     if (r.status === 202) {
-      onrequested();
+      onrequested(unlinkToast(fixed.providerName, fixed.accounts.flatMap((a) => {
+        const t = a.tracked && a.custodialAccountId ? targets.find((x) => x.id === a.custodialAccountId) : undefined;
+        return t?.feed?.openStart ? [{ name: t.name, start: t.feed.openStart, lastRow: a.lastRow }] : [];
+      })));
       onclose();
     } else if (needsStepUp(r) && !checked) {
       step = secondStep && !secondStep.on ? 'setup' : 'check';
