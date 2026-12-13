@@ -3,6 +3,7 @@
 import { signed, cents } from '../transactions/money';
 import { shortDate } from '../transactions/format';
 import type { EntryAccount, LinkedTarget } from '../journal/types';
+import type { FeedFacts } from './feed';
 
 /** The ledger's per-custodial read, as the page load serialises it. */
 export type LinkedInfoIn = {
@@ -10,7 +11,7 @@ export type LinkedInfoIn = {
   canAdjust: boolean;
   lockedAccountId: string | null;
   opening: { entryId: string; journalNumber: string } | null;
-  feedStart: string | null;
+  feed: FeedFacts;
   adjustments: { count: number; net: string; last: { date: string; reason: string } | null };
   staged: { count: number; first: { date: string; payee: string; amount: string } | null };
 };
@@ -18,14 +19,14 @@ export type LinkedInfoIn = {
 export type LinkedCard = {
   canAdjust: boolean;
   opening: { entryId: string; journalNumber: string } | null;
-  feedStart: string | null;
+  feed: FeedFacts;
   adjustments: LinkedInfoIn['adjustments'];
   staged: LinkedInfoIn['staged'] | null;
   /** The locked ledger account the entry's line 1 sits on; null when the account has none or the viewer reads no accounts. */
   account: LinkedTarget['account'] | null;
 };
 
-/** Per custodial id: the card's linked read. A viewer's copy never carries staged rows or a feed start, and offers nothing. */
+/** Per custodial id: the card's linked read. A viewer's copy never carries staged rows and offers nothing; it reads the ranges, the moves and the held count (POLY-220 PC8). */
 export function linkedCards(infos: readonly LinkedInfoIn[], accounts: readonly EntryAccount[], manager: boolean): Record<string, LinkedCard> {
   const byId = new Map(accounts.map((a) => [a.id, a]));
   return Object.fromEntries(
@@ -35,7 +36,7 @@ export function linkedCards(infos: readonly LinkedInfoIn[], accounts: readonly E
       const card: LinkedCard = {
         canAdjust: manager && i.canAdjust && account !== null,
         opening: i.opening,
-        feedStart: manager ? i.feedStart : null,
+        feed: manager ? i.feed : { ...i.feed, canMove: false },
         adjustments: i.adjustments,
         staged: manager ? i.staged : null,
         account,
