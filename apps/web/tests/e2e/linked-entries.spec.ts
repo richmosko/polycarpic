@@ -2,7 +2,7 @@
 // The drawn texts and accessible names are the contract; apostrophes are matched with `.` so a straight or a typographic one both pass. DESIGN draws no test
 // ids for these states, so everything is found by role and text. The books are linked-fixtures.ts's (Linked Trust: the review owner's, the review viewer a viewer).
 // Cases run in file order. Held, not here: A2 (an import dated before an opening: #for-review-before-opening), D12 (no step-up) and D7/D8 refusals of an
-// opening with no imports. Not built, so asserted absent: Match to that transaction / entry (the Principal's pick on O2), Resolve transfer (POLY-71).
+// opening with no imports. Not built, so asserted absent: "Match to that entry" (O2, #review-match; the Principal's pick) and Resolve transfer (POLY-71). Built and asserted: the duplicate warning's "Match to that transaction instead".
 import { expect, type Page } from '@playwright/test';
 import { base, seed, test } from './support.ts';
 import type { SeededLinked } from './linked-fixtures.ts';
@@ -166,8 +166,21 @@ test.describe('the possible duplicate (#adjust-dup): a warning, never a control 
     await expect(dialog(page).getByText(/Looks like Mar 10 · Stripe Payout \+\$1,500\.00 on Primary Checking, For review\./)).toBeVisible();
     await expect(dialog(page).getByText('An entry by hand and the import would count the same money twice.')).toBeVisible();
     await expect(button(page, 'Post anyway')).toBeVisible();
-    // the Principal's pick on O2: "Match to that transaction instead" is not built in this loop
-    await expect(page.getByText(/Match to that (transaction|entry)/)).toHaveCount(0);
+    // built: the warning offers to match the staged row instead; O2's "Match to that entry" is not built
+    await expect(button(page, 'Match to that transaction instead')).toBeVisible();
+    await expect(page.getByText('Match to that entry')).toHaveCount(0);
+  });
+  // DESIGN: Match to that transaction instead discards the adjustment and opens that row's review dialog. Mutant: it posts, or leaves the adjust dialog open.
+  test('"Match to that transaction instead" posts nothing, closes Adjust balance and opens the Stripe Payout row for review [red if: it posts, or the dialog stays]', async ({ page }) => {
+    await openCards(page);
+    await openAdjust(page);
+    const before = await adjustments();
+    await fillAdjust(page, { dir: 'Increase', amount: '1500.00', date: ids().dupDate, reason: 'Stripe payout, not in the feed yet.' });
+    await button(page, 'Post adjustment').click();
+    await button(page, 'Match to that transaction instead').click();
+    await expect(dialog(page).getByText('Adjust balance', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Stripe Payout').first()).toBeVisible();
+    expect(await adjustments(), 'matching posts no adjustment').toBe(before);
   });
   test('Post anyway posts it, and a different amount shows no warning [red if: the warning blocks the post, or fires on another amount]', async ({ page }) => {
     await openCards(page);
