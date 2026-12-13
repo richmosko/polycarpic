@@ -201,3 +201,4 @@ The window qa names, between F1 and COMMIT, does not exist for a raw row. The sa
 Step 2 is the assertion the race rested on. If a later change moves `raw_transaction` off the entity write-sequence lock, step 2 goes red, and the forward race becomes real and needs its own test.
 
 With that test and the sequential R8 cases at `a94bf28a`, SC12 is met.
+- **B as superuser (`import-opening.test.ts` @ `16a2e237`) is accepted.** The lock is taken by `app.bump_write_seq()`, a `SECURITY DEFINER` trigger (`0044:47–48`) on `raw_transaction_95_write_seq_ins`, ENABLE ALWAYS (`0044:106`). It fires the same for every inserting role, replica mode included, so a worker connection would prove nothing more. The pin stands as long as B's insert really reaches the table: if a later change refuses a superuser insert before the trigger, B gets a different error code, and the test fails rather than passing.
