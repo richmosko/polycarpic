@@ -62,3 +62,24 @@ For each action — post an adjustment, set an opening balance on a linked accou
 ## P9. Carried from POLY-211
 
 The ruling keeps or restates, for every new route: role before entry; one 404 body; the 42501 re-read on the SQLSTATE; savepoint and no number used on a refusal (SC12); strict body, no marker field; 128 KiB cap; rate limit `entry` shared; log keys only `entity_id`, `entry_kind`, `line_count`; synchronous button disable and the no-answer text; reads under RLS, no definer; a viewer sees no actor id. Any new definer: owner, `search_path ''`, EXECUTE revoked, the exact column grants listed.
+
+## P6.2 finding: `poly_app` can write the whole import chain (read at `2d4ad852`)
+
+**Yes, `poly_app` can insert bank rows, with every business column; it cannot alter them.**
+- `raw_transaction`: `GRANT INSERT (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)` to `poly_app` (`0038_import_rules.sql:77–78`), plus `(provider_category)` (`0050_chart_rules.sql:140`). The policy is `WITH CHECK (app.has_role(entity_id, 'manager'))` (`0038:81`), with no job or connection binding; the worker's twin binds `job_entity_id()` and `job_connection_id()` (`0038:120–121`). No UPDATE or DELETE grant; `raw_transaction_90_frozen` refuses both (`0038:342–344`).
+- The parents are insertable too, each as a manager: `provider_connection` (`0038:54`), `import_batch` (`0038:70`), `provider_account` (`0038:61`), and `provider_account.custodial_account_id` is updatable (`0038:62`), so the forged rows can be pointed at any linked account of the entity.
+- `draft` insert and `draft.entry_id` update (`0040:12–13`) complete the chain.
+- No product path uses the `raw_transaction` grant: the only inserter is `packages/import/src/ingest.ts`, run by the worker under a job grant; no file in `apps/web/src`, `packages/posting/src` or `packages/ledger/src` inserts into it (grep at `2d4ad852`). The grant is wider than any use.
+- `raw_transaction` carries no actor column (`packages/db/src/schema/import.ts:93`); the forged entry's `actor_id` is still stamped (C-23), the forged bank row's author is not.
+
+**What follows for A5 and R-46.** The architect's A5 `CHECK` closes the unmarked path. It does not close SQL as `poly_app`: a manager session can mint a bank row of any amount and date on a linked account, draft it, and post an `import` entry whose lines pass `check_import_entry` because it is checked against a bank row the same session wrote. The offset is limited to import-postable accounts (no 3100, Cash in Transit or realized gains, as the architect states), so the remaining reach is: **a linked account's ledger balance moved by any amount against a tagged category, Suspense or an other asset, under the `import` marker, looking like a feed transaction.** That is R-46's first harm, under a label that hides it better than "no marker" did.
+
+**What the ruling must answer (adds to P6.2/P6.3):**
+1. Narrow the grant: revoke `poly_app`'s `INSERT` on `raw_transaction` (and on `raw_transaction_payload`, `import_batch`, `provider_connection`/`provider_account` if no route needs them), keeping only what a route uses, listed with its route. The test: as `poly_app` with a manager session, `INSERT INTO public.raw_transaction …` → 42501. This is my recommended form; it costs whatever fixtures insert bank rows as `poly_app`.
+2. Or bind the policy as the worker's is (`connection_id` of a live connection, a batch of a job), and say why that holds against a session that can also insert the connection and the batch (it does not, at `0038:54, 70`).
+3. Either way, say whether R-46 then closes. With (1) and A5 both built, I expect to recommend closing it; with A5 alone, R-46 narrows and stays open with the `import` path named.
+
+**On architect-points @ `d176eb7b`:**
+- **A2 (P2.1):** refusing an import dated on or before the opening answers P2.1. The deferred check on `import` entries must read the opening under `poly_journal` (`USING (true)`), not under RLS, and the test plants a raw row dated on the opening's date (the boundary), not only before it.
+- **A4 (P1.4):** the reason in `description` is chained and exported, which is what P1.4 asked. The reason is then required (1–500 NFC code points, C-96's text rules), and the composed payee cell is never stored.
+- **A5 (P6.5, P6.6):** a `CHECK … NOT VALID` answers P6.5 and P6.6 better than a trigger: it fires in replica mode, cannot be disabled by `DISABLE TRIGGER`, and a dump restores. Conditions: the check names `'adjustment'` only if that marker has its own per-line and commit rules (P1.2–P1.3) in the same migration; the catalog pin asserts `convalidated = false` and the exact expression; a restore test loads a dump holding an unmarked row. It does not answer P6.2; the grant above does.
