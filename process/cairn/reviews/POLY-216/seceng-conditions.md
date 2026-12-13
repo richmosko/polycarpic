@@ -223,3 +223,9 @@ F2 closes a real gap: itemised pre-feed history through the adjustment door, whi
 **Product note, not security (for the architect):** an adjustment that later falls before feed start, after an unlink, is not re-checked. It stays valid, but correcting it is refused until the account is linked again, because the replacement must pass F2. The custodial account that never had a feed, and so cannot have its balance set by hand at all, is POLY-220's to solve.
 
 **On the re-issued ruling:** I pass it if it carries F2 as in `architect-points.md` §5 with conditions 1–4 above and changes nothing else. I review it at its sha when the architect sends it.
+- **F2 as built (`2553574f`), against conditions 1–4: met.** Read from the diff; no database run yet (backend's run is pending).
+  1. **One read.** The database's F2 feed-start SELECT (0054 l.440–442) is the same text as F1's (l.466–468). In the ledger, `feedStartOf()` is shared by `checkFeed` (the opening) and `writeAdjustment`. It reads any status. The `prosrc` pin must carry both copies (qa).
+  2. **Correction is bound.** The correction (`manual.ts:359`) and the new adjustment (`:380`) both go through `writeAdjustment`. The database check binds any `adjustment`-marked replacement.
+  3. **Fail closed.** `v_feed IS NULL` refuses. A NULL `v_cust` (no locked line) gives a NULL `v_feed`, so it refuses as well, never passes. The ledger answers `no_imports` on a NULL feed.
+  4. **Diff scope.** The diff adds 10 lines in the adjustment branch only, after A1's count, before its `RETURN NULL`. It reuses `v_cust` and `v_feed` there, and that branch returns before F1's use of them, so the two do not interfere.
+  - **Nit, not blocking:** the internal messages in `manual.ts` read backwards ("an adjustment is dated on or after the feed starts", and the opening's "dated before the feed starts"). They are not shown to users (the code and `feedStart` are). Fix them when next touching the file.
