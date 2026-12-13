@@ -44,7 +44,7 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
   it('has the exact keys, number order (C collation), no root, and the five classes', async () => {
     const rows = await read();
     expect(rows.length).toBeGreaterThan(10);
-    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['class', 'id', 'name', 'normalSide', 'number', 'path', 'takes']);
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes']); // POLY-216: systemKey
     expect(rows.map((r) => r.number)).toEqual([...rows.map((r) => r.number)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
     expect(rows.find((r) => r.id === h.root), 'a root').toBeUndefined();
     expect(new Set(rows.map((r) => r.class))).toEqual(new Set(['asset', 'liability', 'equity', 'income', 'expense']));
@@ -189,7 +189,7 @@ describe('the Posted list merges hand entries (§2.3)', () => {
     const rows = manualOf(r);
     expect(rows).toHaveLength(1);
     const m = rows[0]!;
-    expect(Object.keys(m).sort()).toEqual(['amount', 'corrected', 'currency', 'description', 'entryId', 'journalNumber', 'kind', 'lines', 'postedAt', 'postedBy', 'postedDate', 'source', 'trail']);
+    expect(Object.keys(m).sort()).toEqual(['amount', 'corrected', 'currency', 'custodial', 'description', 'entryId', 'journalNumber', 'kind', 'lines', 'postedAt', 'postedBy', 'postedDate', 'signedAmount', 'source', 'trail']); // POLY-216: custodial and signedAmount (ruling §4)
     expect(m).toMatchObject({ kind: 'manual', entryId: fix.body.replacement.entryId, description: 'fixed', source: 'entry', amount: '21.00', currency: 'USD', corrected: true, postedBy: { kind: 'member', name: x.manager.name } });
     expect(m.trail.map((t) => t.role)).toEqual(['reversal', 'original']);
     expect(m.lines.map((l) => [l.side, l.amount])).toEqual([['debit', '21.00'], ['credit', '21.00']]);

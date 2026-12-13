@@ -247,6 +247,7 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
       chain_entry: ['journal_entry'], // POLY-109 §4.1
       ledger_account_lifecycle: ['ledger_account'], // POLY-210 §4 (L1-L4)
       check_manual_entry: ['journal_entry'], check_manual_line: ['journal_line'], // POLY-211 0053 (ruling §3, Addendum 1)
+      check_import_opening: ['journal_entry'], // POLY-216 0054 (R8): the deferred constraint trigger journal_entry_47_import_opening
     };
     // POLY-191 addendum 6 and D60, seceng D2: these four sit on exactly these tables.
     const posting: Record<string, string[]> = { check_import_entry: ['draft', 'journal_entry', 'raw_transaction'], draft_link_own_entry: ['draft'], drop_posted_lines: ['draft'], flip_raw_posted: ['draft'] };

@@ -131,8 +131,8 @@ describe('0049 + 0050 over planted rows', () => {
   it('account counts: Business gains exactly the three new roots; Person gains them plus the person template (base only otherwise)', () => {
     const tmpl = n(w.db, `SELECT count(*) FROM public.chart_template_account a JOIN public.chart_template t ON t.key = a.template_key WHERE t.key = 'person'`);
     expect(tmpl).toBeGreaterThan(0);
-    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${B}'`)).toBe(15 + 3);
-    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${P}'`)).toBe(15 + 2 /* the two custodial sub-accounts */ + 3 + tmpl);
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${B}'`)).toBe(15 + 1 /* 3200, POLY-216 */ + 3);
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${P}'`)).toBe(15 + 1 /* 3200, POLY-216 */ + 2 /* the two custodial sub-accounts */ + 3 + tmpl);
   });
   // Mutant: the tombstone is renumbered or seeded.
   it('the tombstone gains nothing (no live-entity template)', () => {

@@ -18,6 +18,7 @@ export const CHART: ReadonlyArray<[string, string, string, string, string | null
   ['2100', 'Credit cards', 'liability', 'credit', '2000', null, null],
   ['3000', 'Equity', 'equity', 'credit', null, null, null],
   ['3100', 'Opening Balance Equity', 'equity', 'credit', '3000', null, null],
+  ['3200', 'Reconciliation adjustments', 'equity', 'credit', '3000', null, null], // POLY-216 0054 D1: seeded for every entity
   ['4000', 'Income', 'income', 'credit', null, null, null],
   ['4100', 'Realized gains, short-term', 'income', 'credit', '4000', null, 'st_gain'],
   ['4200', 'Realized gains, long-term', 'income', 'credit', '4000', null, 'lt_gain'],

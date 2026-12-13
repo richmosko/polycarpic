@@ -15,18 +15,18 @@ afterAll(async () => { await f?.close(); });
 
 describe('the seeded chart', () => {
   // Mutants: a wrong parent, number, name, class, side, nature class or tax tag; a missing row (a count alone would pass).
-  it('a created entity holds all 17 base rows, row for row, and nothing else', async () => {
+  it('a created entity holds all 18 base rows, row for row, and nothing else', async () => {
     const e = await scratchEntity(f, ID.owner);
     expect(chartOf(f.db, e)).toEqual(chartWant());
-    expect(total(e)).toBe(17);
-    expect(CHART.length).toBe(17);
+    expect(total(e)).toBe(18);
+    expect(CHART.length).toBe(18);
   });
   // Mutant: the seed writes into the caller's current entity or a fixed one (S7.12).
   it('every row carries the new entity id, and no other entity gained a row', async () => {
     const before = n(`SELECT count(*) FROM public.ledger_account WHERE entity_id <> '${f.S.entity}'`);
     const other = n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${f.S.entity}'`);
     const e = await scratchEntity(f, ID.owner);
-    expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id <> '${f.S.entity}'`)).toBe(before + 17);
+    expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id <> '${f.S.entity}'`)).toBe(before + 18);
     expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${f.S.entity}'`)).toBe(other);
     expect(n(`SELECT count(*) FROM public.ledger_account a WHERE a.entity_id = '${e}' AND a.parent_id IS NOT NULL AND NOT EXISTS
       (SELECT 1 FROM public.ledger_account p WHERE p.id = a.parent_id AND p.entity_id = a.entity_id)`)).toBe(0);
@@ -57,7 +57,7 @@ describe('the seeded chart', () => {
     const r = runAs(f.db, null, `INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-replica-seed', 'business_pass_through', '${ID.owner}');`, { replica: true });
     expect(r.ok, r.err).toBe(true);
     const e = must(`SELECT id FROM public.entity WHERE name = 'qa-replica-seed'`, f.db).rows[0]![0]!;
-    expect(total(e)).toBe(17);
+    expect(total(e)).toBe(18);
     expect(n(`SELECT count(*) FROM public.entity_journal_counter WHERE entity_id = '${e}'`)).toBe(1);
   });
 });
