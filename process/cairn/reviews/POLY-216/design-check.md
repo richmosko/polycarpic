@@ -87,3 +87,16 @@ Fresh build of ce6a6c04, seeded; desktop 1280 and phone 390. Before_opening refu
 | States passed before | re-read; no change |
 
 **Verdict:** not yet a match; one deviation left, D14.
+
+## D14 at e631f798
+
+Fresh build of e631f798 (no app change since 30cfa733), seeded; a row's Post refused by intercept on `drafts/post`, light and dark, desktop 1280 and phone 390.
+
+| Toast | Result |
+|---|---|
+| `before_opening` | match: destructive tier (light #b80909 on #fce6e6; dark #fc4f4f on #251415), `circle-alert`, `role="alert"`, no action; sentence as specified |
+| `changed` | match: same destructive tier in both themes, **Review** action still there |
+
+The `changed` sentence ("This transaction was changed since you opened it, so your changes weren't kept. Close and open it again to see the latest.") is already on main and outside this loop. Its wording for a row's Post, which has no dialog to close, is not the spec's "changed since you loaded the page … Review it again"; a follow-up, not a POLY-216 deviation.
+
+**Verdict:** match. No deviation left.
