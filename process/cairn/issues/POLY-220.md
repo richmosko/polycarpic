@@ -1,7 +1,7 @@
 ---
 id: POLY-220
 title: Custodial accounts without a feed
-status: todo
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: [ledger, import]
 priority: P1
 pr: null
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 A custodial account (bank, brokerage, card) is locked for the dates a feed covers, not for being custodial. Today a custodial account takes no manual journal entry at all (the hand predicate since migration 0053), so one created by hand and never linked, or one whose feed has gone, cannot be kept by hand. That contradicts POLY-210's principle that importing and custodial accounts are a convenience, never a requirement. Raised by the Principal, 2026-12-12; runs as the next loop after POLY-216, ahead of POLY-219. Sizing sketch, not a ruling: `process/cairn/reviews/POLY-216/architect-points.md` §6 @ 610631b8.
@@ -24,7 +24,14 @@ A custodial account (bank, brokerage, card) is locked for the dates a feed cover
 - [ ] The feed start is stored, and unlinking or relinking does not move it or reopen the dates a feed covered.
 - [ ] After a feed ends with no replacement, the account takes hand entries again from the feed's end date forward; a feed linked later starts after the latest hand entry.
 - [ ] POLY-216's rules (opening before the feed, adjustments inside it, imports dated on or before an opening refused) read the stored dates; no hand entry and bank transaction can cover the same date range on one account.
+- [ ] On a linked account a manager can enter hand entries dated before the feed start, and can move the feed start deliberately; a bank transaction dated inside the hand-kept range is refused at posting (the Principal, 2026-12-13).
 - [ ] The ruling says whether a wrongly picked feed start can be corrected, by whom, and with what audit record.
 - [ ] Add account's "held at a bank?" question leads to a usable account either way.
 - [ ] The link and unlink screens are designed first (ux-designer), with phone-width and refusal states.
 - [ ] seceng reviews the guard changes and the link route (a step-up path).
+
+## Comments
+
+### @team-lead — 2026-12-13
+
+Feature started. Branch: `feature/poly-220-custodial-no-feed`. Tier: Full (architect, seceng), to confirm with the Principal. The Principal added the criterion on hand entries before the feed start and a deliberate move of the feed start (2026-12-13); it closes SECURITY R-47.

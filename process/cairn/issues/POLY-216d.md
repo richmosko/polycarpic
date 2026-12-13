@@ -1,7 +1,7 @@
 ---
 id: POLY-216d
 title: Build: migration, ledger and routes
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-216
 blocked_by: []
@@ -10,11 +10,16 @@ paths: [process/cairn/reviews/POLY-216/**, process/cairn/issues/POLY-216.md, pnp
 stage: execute
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "12.0437"
+actual.tokens: 63157845
+actual.gate_cycles: 14
+actual.wall_clock: 587
+ratio: "0.60"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 Migration 0054 (the marked-entry CHECK, the four revokes, the 3200 seed, the replaced functions), the ledger's adjustment and linked opening, the routes and the duplicates read, per ruling.md §7 and Addendum 1.
