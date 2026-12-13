@@ -70,3 +70,12 @@ The ruling is frozen at `130e9662` (`reviews/POLY-220/ruling.md`, its second rev
 ### @team-lead — 2026-12-13
 
 Addendum 1 @ b5800c84 (`reviews/POLY-220/addendum-1.md`), seceng agreed: no new grant for the audit function. `custodial_feed_range` gains `moved_from`, required exactly on a `moved` row and checked by the guard against the replaced start; `audit_feed_range` reads the new row only. backend's proposed SELECT grant for `poly_govern` is not taken. Recipients: backend-220, qa-220, seceng-220.
+
+### @team-lead — 2026-12-13
+
+Addendum 2 @ c442af80 (`reviews/POLY-220/addendum-2.md`, §1-§7), seceng agreed:
+- The map route calls `@poly/ledger` directly; no boundary exemption. `mapAccount` leaves `@poly/import`.
+- The openapi generator is fixed so an optional query param is optional; `log.schema.json` does not change.
+- backend's calls: five accepted (gate-check lists, unlink ends only that connection's accounts, a move to the current start is a no-op that still needs step-up, the held cursor, staged excludes held). One not accepted: `import_posted` names the earliest blocking line.
+- Backfill (amends ruling §3.7, five checks to six): a revoked or re-auth connection backfills open; `tracked = false` open; mid-unlink ended; mapped with no rows opens from the connection's `created_at`. Check 6: no open range without a provider account mapped on a linked connection. New grant: `poly_journal` reads `provider_connection.created_at`.
+Recipients: backend-220, qa-220, frontend-220, seceng-220. Before merge the lead asks the Principal for a staging read: the count per state (a)-(d), and (d) accounts with a live hand line (expected 0).
