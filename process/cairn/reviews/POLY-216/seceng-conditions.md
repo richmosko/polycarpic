@@ -229,3 +229,18 @@ F2 closes a real gap: itemised pre-feed history through the adjustment door, whi
   3. **Fail closed.** `v_feed IS NULL` refuses. A NULL `v_cust` (no locked line) gives a NULL `v_feed`, so it refuses as well, never passes. The ledger answers `no_imports` on a NULL feed.
   4. **Diff scope.** The diff adds 10 lines in the adjustment branch only, after A1's count, before its `RETURN NULL`. It reuses `v_cust` and `v_feed` there, and that branch returns before F1's use of them, so the two do not interfere.
   - **Nit, not blocking:** the internal messages in `manual.ts` read backwards ("an adjustment is dated on or after the feed starts", and the opening's "dated before the feed starts"). They are not shown to users (the code and `feedStart` are). Fix them when next touching the file.
+
+## 16. The re-issued ruling (`ruling.md` @ `41051d82`)
+
+**Pass.** Each of these is checked in the text:
+- the never-NULL CHECK, exactly SC1's (l.32);
+- the revokes and policy drops, with R-46 closing (l.38);
+- F1 with SC2's clause (R8, l.20);
+- F2 with §15's conditions 1–4 (R9, l.64, correction at l.97, unlinked refused at l.197);
+- the parent lock, as defence in depth citing `0050:138` (l.72–74);
+- `check_import_opening` as a definer with no EXECUTE (l.67);
+- the duplicates GET under RLS, one 404, its query string in no log, and the per-field-commit cadence (l.24, l.113);
+- no step-up (R15);
+- five replaced functions with their diff rule (l.77).
+
+**The header names my §4, §9, §12 and §15. The rulings in §7, §10, §11, §13 and §14 bind as well.** They govern the test exemptions (`withLineGuardOff`, the golden-vector drop, the two `adjustment-shape` plants) and the SC12 lock pin. They live in this file, and the build review checks them from here.
