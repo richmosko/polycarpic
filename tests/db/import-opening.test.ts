@@ -8,9 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
 import { handPost, providerAccountOf, world, type World } from './helpers/posting';
-import { asUser, bodyOf, correctRoute, one, postEntryRoute, rowsOf } from './helpers/manual';
+import { acct } from './helpers/chart';
+import { openSuper } from './helpers/ledger';
+import { asUser, bodyOf, correctRoute, one, postEntryRoute, rawEntry, rawLine, rowsOf } from './helpers/manual';
 import { feedRowOn, linked } from './helpers/adjust';
 
+const must1 = (sql: string): string => one(db, sql);
 let db: string;
 let w: World;
 beforeAll(async () => {
@@ -86,6 +89,44 @@ describe('an import dated on or before a live opening is refused at commit (R8, 
     const r = feedRowOn(w, loose, '2026-02-05', '-5.00');
     expect(await importRow({ account: w.expenses }, r)).toBeNull();
   });
+});
+
+// seceng-conditions.md §14: there is no forward race to hold. A raw_transaction insert takes the entity's write-seq row lock (0044:53), which an open opening holds
+// from its first insert, so a row dated before an opening cannot appear while the opening is open. Pinned as: the insert waits and times out (55P03), succeeds
+// after the opening commits, and posting that row then gets the R8 text. B is a superuser connection here, not poly_worker: the lock is taken by the definer
+// trigger bump_write_seq whoever inserts, so the role changes nothing about it (disclosed to seceng-216).
+describe('the opening holds the entity lock: a raw row cannot slip in under it (SC12 / §14)', () => {
+  it('B\'s insert of a row dated before the opening times out 55P03 while A is open; after A commits it lands, and posting it is refused with the R8 text', async () => {
+    const a = await linked(w, 'lock');
+    const seed = feedRowOn(w, a.providerAccount, '2026-03-01');
+    const obe = acct(db, w.e, 'opening_balance_equity').id;
+    const INSERT = `INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
+      SELECT entity_id, connection_id, batch_id, provider_account_id, '2026-02-05', -5.00, 'USD', 'Late row', sha256(convert_to('late-${a.custodial}', 'UTF8')) FROM public.raw_transaction WHERE id = '${seed.id}' RETURNING id`;
+    let ready!: () => void;
+    const aReady = new Promise<void>((res) => { ready = res; });
+    let release!: () => void;
+    const gate = new Promise<void>((res) => { release = res; });
+    const A = asUser(w.owner, async (q) => {
+      const e = await rawEntry(q, w, 'opening', { date: '2026-02-10' });
+      await rawLine(q, w, e, 1, a.account, '100.0000');
+      await rawLine(q, w, e, 2, obe, '-100.0000');
+      ready();
+      await gate;
+    }).then(() => null, (e: any) => ({ code: e?.code, message: e?.message }));
+    await Promise.race([aReady, A.then((x) => { throw new Error(`A ended before holding the lock: ${JSON.stringify(x)}`); })]);
+    const c = await openSuper(db, null, null);
+    let err: any = null;
+    try {
+      await c.q(`SET LOCAL lock_timeout = '500ms'`);
+      await c.q(INSERT);
+    } catch (e: any) { err = e; } finally { await c.end(); }
+    expect([err?.code, err?.message]).toEqual(['55P03', 'canceling statement due to lock timeout']);
+    release();
+    expect(await A, 'the opening commits').toBeNull();
+    const row = must1(INSERT);
+    const r = { id: row, amount: '-5.00' } as unknown as ReturnType<typeof feedRowOn>;
+    expect(await importRow(a, r)).toEqual({ code: '23514', message: TEXT(row) });
+  }, 60_000);
 });
 
 describe('the new definer as the catalog holds it (SC12 pin)', () => {
