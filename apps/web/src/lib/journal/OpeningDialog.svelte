@@ -34,7 +34,7 @@
     /** Set for Correct opening balance: the live opening entry. */
     original?: ManualRow | null;
     /** Set on a linked account (POLY-216): its custodial account, and the day its imports start, which the opening balance must precede. */
-    linked?: { custodialName: string; institution: string; last4: string | null; accountType: string; feedStart: string | null; feedStarts?: string[] } | null;
+    linked?: { custodialName: string; institution: string; last4: string | null; accountType: string; feedStart: string | null } | null;
     onclose: () => void;
     ondone: (r: { kind: 'posted' | 'corrected'; answer: JournalAnswer; summary: Summary } | { kind: 'unknown' } | { kind: 'reload' }) => void;
     returnFocus?: () => HTMLElement | null;
@@ -99,7 +99,7 @@
       ondone({ kind: original ? 'corrected' : 'posted', answer, summary: { text: account.name, amount: money(cents) } satisfies Summary });
       return;
     }
-    refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid, custodial: linked?.custodialName, feedStarts: linked?.feedStarts });
+    refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid, custodial: linked?.custodialName });
     if (refusal.feedStart) feedStart = refusal.feedStart;
     if (refusal.plain) plain = true;
     busy = false;

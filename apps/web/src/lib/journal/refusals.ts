@@ -40,8 +40,6 @@ const NO_ANSWER: Record<Mode, string> = {
 };
 
 export type Context = {
-  /** The start of each of the account's feed ranges: a before_feed bound that is none of them is an entry by hand, not the feed (POLY-220 addendum 3). */
-  feedStarts?: string[];
   entity: string;
   mode: Mode;
   /** "1100-004 Cash in the safe" for a line number, or the opening balance's account when the line is 0. */
@@ -86,7 +84,7 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
     const hint = c.hadFeed ? `Choose a date before ${day} to post.` : `Choose a date before ${day}, or another account for line ${a.line ?? 1}, to post.`;
     return live(msg, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.`, hint });
   }
-  if (status === 409 && code === 'before_feed' && a.feedStart && c.feedStarts && !c.feedStarts.includes(a.feedStart)) {
+  if (status === 409 && code === 'before_feed' && a.feedStart && a.bound === 'entry') {
     const day = longDate(a.feedStart);
     return live(`${c.custodial ?? c.account(0)} has an entry dated ${day}, so its opening balance must be dated before that, and nothing was saved. Choose an earlier date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.`, plain: true });
   }

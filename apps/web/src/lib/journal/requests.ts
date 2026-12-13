@@ -19,6 +19,8 @@ export type JournalAnswer = {
   line?: number;
   /** before_feed: the day the account's imports start. */
   feedStart?: string;
+  /** before_feed: whether the bound is the start of a feed or an entry by hand. */
+  bound?: 'feed' | 'entry';
   journalNumber?: string;
   by?: PostedBy;
   at?: string;
@@ -48,6 +50,7 @@ async function send(path: string, body: unknown, fetcher: typeof fetch): Promise
       code: text(data.code) ?? null,
       line: typeof data.line === 'number' ? data.line : undefined,
       feedStart: text(data.feedStart),
+      bound: data.bound === 'feed' || data.bound === 'entry' ? data.bound : undefined,
       journalNumber: text(data.journalNumber),
       by: by(data.by),
       at: text(data.at),
