@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
 import { world, type World } from './helpers/posting';
-import { asUser, correctRoute, postEntryRoute, rawEntry, rawLine, refusedAt, rowsOf } from './helpers/manual';
+import { asUser, bodyOf, correctRoute, postEntryRoute, rawEntry, rawLine, refusedAt, rowsOf } from './helpers/manual';
 import { R216, feedRowOn, linkProviderAccount, linked, reconAccount } from './helpers/adjust';
 
 let db: string;
@@ -81,6 +81,39 @@ describe('F2 in the database (raw SQL as poly_app): dated before the feed is ref
     feedRowOn(w, a.providerAccount, '2026-02-10');
     const x = await rawAdjustment(a.account, '2026-01-01');
     expect(x).toMatchObject({ code: '23514' });
+  });
+});
+
+describe('seceng §15 conditions 1 to 3', () => {
+  // 2: the replacement is bound too, from raw SQL: an in-window adjustment replaced by one dated before the feed start.
+  it('raw SQL: a replacement adjustment (replaces_entry_id) dated before the feed start is refused 23514 with the F2 text', async () => {
+    const a = await linked(w, 'f2-repl');
+    feedRowOn(w, a.providerAccount, '2026-02-10');
+    const orig = await postEntryRoute(w, w.manager, body(a, '2026-02-10'));
+    expect(orig.status, orig.text).toBe(201);
+    let entry = '';
+    const x = await asUser(w.manager, async (q) => {
+      entry = await rawEntry(q, w, 'adjustment', { date: '2026-02-09', replaces: orig.body.entryId });
+      await rawLine(q, w, entry, 1, a.account, '25.0000');
+      await rawLine(q, w, entry, 2, r3200, '-25.0000');
+    }).then(() => null, (e: any) => ({ code: (e?.code ? e : e?.cause ?? e).code, message: (e?.code ? e : e?.cause ?? e).message }));
+    expect(x).toEqual({ code: '23514', message: F2(entry) });
+  });
+  // 3: fail closed. The only provider account unlinked: no raw row is found, so F2 refuses; a NULL minimum is never "no bound".
+  it('raw SQL: the only provider account unlinked, an adjustment is refused with the F2 text', async () => {
+    const a = await linked(w, 'f2-unlinked');
+    feedRowOn(w, a.providerAccount, '2026-02-10');
+    linkProviderAccount(db, a.providerAccount, null);
+    const x = await rawAdjustment(a.account, '2026-03-01');
+    expect(x).toMatchObject({ code: '23514' });
+    expect(x!.message).toBe(F2(x!.entry!));
+  });
+  // 1: one feed-start read for F1 and F2: the guard's source names the any-status minimum for both branches (the text is pinned, the behaviour above).
+  it('the guard source carries the F2 text and reads the feed start in both the opening and the adjustment branch', () => {
+    const src = bodyOf(db, 'app.check_manual_entry()');
+    expect(src).toContain("is dated before its account's feed");
+    expect(src).toContain('is not before its feed');
+    expect((src.match(/min\(\s*\w*\.?posted_date\s*\)/gi) ?? []).length + (src.match(/feed_start|feedStart|app\.\w*feed\w*\(/gi) ?? []).length, 'both branches read the feed start').toBeGreaterThanOrEqual(2);
   });
 });
 
