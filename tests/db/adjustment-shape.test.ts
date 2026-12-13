@@ -9,7 +9,7 @@ import { connect, disconnect } from './helpers/web-api';
 import { must, psql } from './helpers/pg';
 import { openSuper } from './helpers/ledger';
 import { world, type World } from './helpers/posting';
-import { T, asUser, handAccounts, rawEntry, rawLine, refusedAt, type HandAccounts, type Q } from './helpers/manual';
+import { T, asUser, handAccounts, rawEntry, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
 import { T216, linked, reconAccount } from './helpers/adjust';
 
 let db: string;
@@ -29,11 +29,16 @@ beforeAll(async () => {
   second = await linked(w, 'second');
   const gone = await linked(w, 'gone');
   inactiveLocked = gone.account;
-  // a custodial's locked account cannot be made inactive through the product (0052 ledger_account_45_lifecycle); the plant disables that one trigger on this throwaway
-  // clone and enables it ALWAYS again in the same statement list; the line guards under test are never touched
-  must(`ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${gone.account}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle;`, db);
+  // seceng §11: a custodial's locked account cannot be made inactive through the product (0052 ledger_account_45_lifecycle), so this branch of the line guard can't be
+  // reached any other way. The plant disables that one trigger on this throwaway clone, inside one transaction, and enables it ALWAYS again before the commit; the
+  // afterAll below pins tgenabled = 'A'. The line guards under test are never touched.
+  must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${gone.account}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle; COMMIT;`, db);
 }, 120_000);
-afterAll(() => disconnect());
+afterAll(async () => {
+  const t = rowsOf(db, `SELECT tgenabled FROM pg_trigger WHERE tgname = 'ledger_account_45_lifecycle' AND NOT tgisinternal`);
+  await disconnect();
+  expect(t, 'the lifecycle trigger is armed ALWAYS again').toEqual([['A']]);
+});
 
 const D = '10.0000';
 const NEG = '-10.0000';

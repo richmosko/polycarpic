@@ -117,14 +117,15 @@ describe('who may adjust, and the one 404 (R14)', () => {
   });
   it('a non-member, an unknown entity and a malformed entity id answer one identical 404 {code:"not_found"}; correct does the same', async () => {
     const orig = await post(adj());
+    const { custodialAccountId: _c, ...fields } = adj(); // the correct body is strict: the original's account is the account (ruling §5)
     const unknown = '00000000-0000-4000-8000-00000000dead';
     const answers = [
       await postEntryRoute(w, w.outsider, adj()),
       await api('POST', `/api/v1/entities/${unknown}/journal-entries`, { handle: w.owner.handle, body: adj() }),
       await api('POST', `/api/v1/entities/not-a-uuid/journal-entries`, { handle: w.owner.handle, body: adj() }),
-      await correctRoute(w, w.outsider, orig.body.entryId, adj()),
-      await correctRoute(w, w.manager, unknown, adj()),
-      await correctRoute(w, w.manager, 'not-a-uuid', adj()),
+      await correctRoute(w, w.outsider, orig.body.entryId, fields),
+      await correctRoute(w, w.manager, unknown, fields),
+      await correctRoute(w, w.manager, 'not-a-uuid', fields),
     ];
     for (const a of answers) expect(refusal(a)).toEqual(refused(404, 'not_found'));
     expect(new Set(answers.map((a) => a.text)).size, 'byte-identical bodies').toBe(1);
