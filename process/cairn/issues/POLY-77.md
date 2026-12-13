@@ -102,3 +102,7 @@ Proposed acceptance criterion (the architect's recommendation; the Principal has
 
 From POLY-216 (Principal's question, 2026-12-12). Proposed acceptance criterion, not ruled: a transaction present both in an uploaded file and in the feed for the same account is detected and shown as a likely duplicate before posting; neither row is dropped silently.
 For the architect at this issue's ruling: the feed start date above is picked by the manager at linking, while POLY-216 (ruling A3) computes it as the earliest imported transaction date. One rule has to hold for both.
+
+### @team-lead — 2026-12-12
+
+From POLY-216 (A2, Principal 2026-12-12): a bank row dated on or before a linked account's opening balance is refused at posting and stays For review until the opening is moved earlier. The dismiss action noted above must cover such rows, for a manager who does not have the earlier balance.
