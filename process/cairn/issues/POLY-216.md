@@ -82,3 +82,8 @@ Still open with the Principal: A2, D12, D7/D8.
 Principal's pick, 2026-12-12: A2, an import dated on or before a linked account's opening balance is refused at posting (ruling R8, as written). The way out is Correct entry on the opening with an earlier date.
 The system-account re-parent question put to the Principal earlier today is withdrawn: no login role can change an account's parent (0050:138; seceng-conditions.md §12 @ 17dd0e3a).
 Still open with the Principal: D12, D7/D8.
+
+### @team-lead — 2026-12-12
+
+Principal's pick, 2026-12-12: D12, no step-up on a balance adjustment or its correction (as ruled, R14).
+Still open with the Principal: D7/D8.
