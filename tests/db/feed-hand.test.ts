@@ -98,10 +98,10 @@ describe('H1 manual (L3 at the line, M1 at commit): covered days are refused, th
     const b = await api('POST', `/api/v1/entities/${w.e}/custodial-accounts`, { handle: w.owner.handle, body: { name: 'Brokerage 220', institution: 'Brk', accountType: 'brokerage' } });
     expect(b.status, b.text).toBe(201);
     const subs = rowsOf(db, `SELECT id, nature_class FROM public.ledger_account WHERE custodial_account_id = '${b.body.id}' ORDER BY number`);
-    expect(subs.length).toBeGreaterThan(1);
-    const securities = subs.find((s) => s[1] !== '')!;
+    const securities = subs.find((s) => s[1] !== '');
+    expect(securities, 'the brokerage has a securities sub-account (nature_class set)').toBeDefined();
     const post = (acct: string) => api('POST', `/api/v1/entities/${w.e}/journal-entries`, { handle: mgr().handle, body: { kind: 'entry', postingDate: '2026-03-12', description: 'x', lines: pair(acct, w.income) } });
-    expect(show(await post(securities[0]!)).status).toBe(422);
+    expect(show(await post(securities![0]!)).status).toBe(422);
     const dead = await ranged('none');
     must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${dead.account}'`, db);
     expect(show(await post(dead.account))).toEqual({ status: 422, body: { code: 'inactive_account', line: 1 } });

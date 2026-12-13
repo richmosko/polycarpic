@@ -17,6 +17,7 @@
 import { expect } from 'vitest';
 import { api, signedIn, type Answer } from './web-api';
 import { must } from './sql';
+import { seedGrant } from './job';
 import { custodialOf, one, providerAccountOf, rowsOf, type User, type World } from './posting';
 
 // ------------------------------------------------------------------ DTOs (ruling §4)
@@ -232,6 +233,7 @@ export function joinProvider(w: World, f: Fed, tag: string): string {
 /** A provider account on a NEW connection of the given state (the state is set after the insert, as the product's own unlink does). */
 export function connectionIn(w: World, state: 'linked' | 'unlinking' | 'unlinked'): string {
   const c = one(w.db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${w.e}', 'fake', 'aggregator', '${w.owner.id}') RETURNING id`);
+  seedGrant(w.db, w.e, c); // app.unlink_connection revokes the grant's jobs; without a grant row it raises 'job grant missing'
   if (state !== 'linked') must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${c}'`, w.db);
   if (state === 'unlinked') must(`UPDATE public.provider_connection SET state = 'unlinked', unlinked_at = now() WHERE id = '${c}'`, w.db);
   return c;

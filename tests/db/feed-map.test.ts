@@ -7,6 +7,7 @@ import { api, connect, disconnect, signedIn } from './helpers/web-api';
 import { raw, world, type User, type World } from './helpers/posting';
 import { must } from './helpers/sql';
 import { sessionWithHandle } from './helpers/handle';
+import { seedGrant } from './helpers/job';
 import { asUser, line, one, pair, posted, refusedAt, rowsOf, utcToday } from './helpers/manual';
 import {
   AUDIT_KEYS, connectionIn, currentOf, feedAudits, joinProvider, mapRoute, mapped, mappedTo, paOn, plantRange, R220, rangeHash, spansOf, T220, trackedOf,
@@ -213,10 +214,9 @@ describe('step-up lives in the definer (P2, SC8, T16): a 301 s old stamp, called
 
 describe('E1/E2: the automatic end (P3)', () => {
   const ended = (c: string) => versionsOf(db, c).filter((r) => r.kind === 'ended');
-  it('the unmap of the last provider account writes ended with E = 1 + the latest raw row of ANY status (D+4 for a row at D+3 in status new); one audit with from null and to = E', async () => {
+  it('the unmap of the last provider account writes ended with E = 1 + the latest raw row of ANY status (E = the day after the latest row, here D+4 for the row at D+3, whatever its status); one audit with from null and to = E', async () => {
     const f = await fedFrom(w, '2026-02-01');
-    raw(w, { providerAccount: f.pa, date: '2026-02-04' });
-    must(`UPDATE public.raw_transaction SET status = 'new' WHERE provider_account_id = '${f.pa}'`, db).valueOf();
+    raw(w, { providerAccount: f.pa, date: '2026-02-04' }); // status unposted (the column's only pre-posting status; there is no 'new')
     raw(w, { providerAccount: f.pa, date: '2026-02-03' });
     await unmapped(w, mgr(), f.pa);
     expect(spansOf(db, f.custodial)).toEqual([['2026-02-01', '2026-02-05']]);
@@ -281,6 +281,7 @@ describe('E1/E2: the automatic end (P3)', () => {
     const x = await world(db);
     const f = await fedFrom(x, '2026-02-01');
     raw(x, { providerAccount: f.pa, date: '2026-02-12' });
+    seedGrant(db, x.e, x.connection); // unlink_connection needs the connection's job grant row
     const del = await api('DELETE', `/api/v1/entities/${x.e}/connections/${x.connection}`, { handle: x.owner.handle });
     expect(del.status, del.text).toBe(202);
     const e = versionsOf(db, f.custodial).filter((r) => r.kind === 'ended');
@@ -305,6 +306,7 @@ describe('E1/E2: the automatic end (P3)', () => {
     const x = await world(db);
     const f = await fedFrom(x, '2026-02-01');
     const pa2 = joinProvider(x, f, 'u2');
+    seedGrant(db, x.e, x.connection); // unlink_connection needs the connection's job grant row
     const del = await api('DELETE', `/api/v1/entities/${x.e}/connections/${x.connection}`, { handle: x.owner.handle });
     expect(del.status).toBe(202);
     must(`UPDATE public.provider_connection SET state = 'unlinked', unlinked_at = now() WHERE id = '${x.connection}'`, db);
@@ -321,8 +323,7 @@ describe('who and what a map writes (SC10, SC11)', () => {
     const d = await direct(w.owner, 'UPDATE public.provider_account SET custodial_account_id = $1 WHERE id = $2', [f.custodial, f.pa]);
     expect(d.code).toBe('42501');
     expect(mappedTo(db, f.pa)).toBeNull();
-    const t = await direct(w.owner, 'UPDATE public.provider_account SET tracked = tracked WHERE id = $1', [f.pa]);
-    expect(t.code, 'tracked is still granted: this call must NOT be refused at the grant').not.toBe('42501');
+    await asUser(w.owner, async (q) => { await q('UPDATE public.provider_account SET tracked = tracked WHERE id = $1', [f.pa]); }); // admitted: tracked stays granted (a refusal would throw here)
   });
   it('the definer is the only writer: only map_provider_account updates public.provider_account (prosrc scan of poly_journal functions)', async () => {
     const rows = rowsOf(db, `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner WHERE r.rolname = 'poly_journal' AND n.nspname = 'app' AND p.prosrc ~* 'update\\s+public\\.provider_account'`);
