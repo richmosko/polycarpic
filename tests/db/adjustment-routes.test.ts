@@ -456,6 +456,8 @@ describe('SC10: the duplicates read logs nothing of the query', () => {
     expect(a.status, a.text).toBe(200);
     const raw = rawLog();
     for (const x of ['1234.56', '2026-04-17', 'direction=increase']) expect(raw, x).not.toContain(x);
+    // The logger's allowlist drops a key it does not declare and counts it in `dropped`: an attempt to log the query shows there even though the value never prints.
+    expect(logLines().filter((l) => 'dropped' in l), 'no line of this request dropped a field').toEqual([]);
     expect(webErrors()).toEqual([]);
   });
 });
