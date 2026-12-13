@@ -68,3 +68,22 @@ Newly reached states:
 | V13 (new, minor) | at 390px the `info` icon of the 3200 note touches its text ("ⓘ3200") | adjust-card-p |
 
 Verdict: not yet a match. V6, V8 and V12 remain (V12 is a rule, V6 and V8 layout); V13 is minor. Everything else, including every state the first check could not reach, matches at desktop and 390px.
+
+## Final pass at ce6a6c04
+
+Fresh build of ce6a6c04, seeded; desktop 1280 and phone 390. Before_opening refusals reached by intercept on `drafts/post` (409 `before_opening`) and `drafts/post-selected` (`needs_review`, `before_opening`).
+
+| Item | Result |
+|---|---|
+| V6 radio beside the card title | fixed |
+| V8 dup footer primary button | fixed: own full-width row at 390, no wrap |
+| V12 before-opening row | fixed: Review `aria-disabled`, described by the caution; checkbox disabled; "Dated on or before…" caution matches, for a same-day and an earlier import |
+| V13 info icon and "3200" at 390 | fixed |
+| Review and post, 409 | match: "Not posted." note, fields locked, Close only |
+| A row's Post, 409 | **deviation D14**: the sentence matches, but the toast carries a "Review" action and the neutral tier; the spec says destructive tier, no action |
+| Post selected line | match: "{payee}: dated on or before the account's opening balance, so it can't post. Its line in the list says how to fix it." |
+| Count clauses | match: "1 is still here:", "3 are still here and 2 stay selected:", "2 are still here and 1 stays selected:" |
+| Refused row at 390 | accepted without `.lk-wrap`: the amount and the disabled Review stay in view and the caution takes a full row |
+| States passed before | re-read; no change |
+
+**Verdict:** not yet a match; one deviation left, D14.
