@@ -64,3 +64,10 @@ Principal's picks, 2026-12-12:
 - Resolve transfer leaves this loop and goes to POLY-71 (transfer matching). The lead brings a proposal for moving POLY-71 earlier; the milestone move goes through architect and product-manager.
 - Ruling O2, "Match to that entry" for an import that arrives after a hand adjustment: not built here, queued on POLY-71. This loop builds only "Match to that transaction instead" (the import is already present) and the advisory duplicate check.
 Still open with the Principal: the adjustment form (two-line dialog or free lines), D1, A2, D12, D7/D8.
+
+### @team-lead — 2026-12-12
+
+Principal's picks, 2026-12-12:
+- Adjustment form: the two-line dialog (the architect's revised A). One line on the linked account; the other defaults to Reconciliation adjustments or is any account that takes hand entries (D2 settled).
+- Correcting a posted imported entry is POLY-219, to run as the next loop after this one. Not in this loop.
+Still open with the Principal: D1, A2, D12, D7/D8.

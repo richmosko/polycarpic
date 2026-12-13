@@ -26,3 +26,9 @@ A manager corrects an entry that was posted from an imported bank transaction: c
 - [ ] The corrected entry shows that it was corrected, by whom and when, and links to the original.
 - [ ] The correction screen is designed first (ux-designer), with phone-width and refusal states.
 - [ ] seceng reviews the two guard changes this needs (a draft re-pointed to its replacement; the marker rule widened to imported entries).
+
+## Comments
+
+### @team-lead — 2026-12-12
+
+Principal, 2026-12-12: this runs as the next loop after POLY-216.
