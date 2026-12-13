@@ -159,19 +159,35 @@ export async function moveFeedStart(tx: Tx, entityId: string, custodialId: strin
  * What a move to `date` would change, counted over the account's raw rows that are not posted: `offered` are rows now held that the new start covers,
  * `stopped` are rows now covered that it would uncover. A move changes only the open range's start, so the two are never both above zero.
  */
-export async function feedPreview(tx: Tx, entityId: string, custodialId: string, date: string): Promise<{ offered: number; stopped: number }> {
+export async function feedPreview(tx: Tx, entityId: string, custodialId: string, date: string): Promise<{ offered: PreviewSide; stopped: PreviewSide }> {
   if (!UUID.test(entityId) || !UUID.test(custodialId)) throw new LedgerRefused();
   checkDate(date);
   await requireStanding(tx, entityId, custodialId, true);
-  const res = await tx.execute<{ offered: string; stopped: string }>(sql`
+  const res = await tx.execute<{ oc: string; of: string | null; ot: string | null; sc: string; sf: string | null; st: string | null }>(sql`
     WITH o AS (SELECT c.starts_on FROM public.custodial_feed_current c WHERE c.entity_id = ${entityId}::uuid AND c.custodial_account_id = ${custodialId}::uuid AND c.ends_on IS NULL),
     r AS (SELECT rt.posted_date FROM public.raw_transaction rt JOIN public.provider_account p ON p.entity_id = rt.entity_id AND p.id = rt.provider_account_id
            WHERE p.entity_id = ${entityId}::uuid AND p.custodial_account_id = ${custodialId}::uuid AND rt.status = 'unposted')
     SELECT (SELECT count(*) FROM r, o WHERE r.posted_date >= ${date}::date AND r.posted_date < o.starts_on
-              AND app.feed_start_at(${entityId}::uuid, ${custodialId}::uuid, r.posted_date) IS NULL)::text AS offered,
-           (SELECT count(*) FROM r, o WHERE r.posted_date >= o.starts_on AND r.posted_date < ${date}::date)::text AS stopped`);
+              AND app.feed_start_at(${entityId}::uuid, ${custodialId}::uuid, r.posted_date) IS NULL)::text AS oc,
+           (SELECT min(r.posted_date) FROM r, o WHERE r.posted_date >= ${date}::date AND r.posted_date < o.starts_on
+              AND app.feed_start_at(${entityId}::uuid, ${custodialId}::uuid, r.posted_date) IS NULL)::text AS "of",
+           (SELECT max(r.posted_date) FROM r, o WHERE r.posted_date >= ${date}::date AND r.posted_date < o.starts_on
+              AND app.feed_start_at(${entityId}::uuid, ${custodialId}::uuid, r.posted_date) IS NULL)::text AS ot,
+           (SELECT count(*) FROM r, o WHERE r.posted_date >= o.starts_on AND r.posted_date < ${date}::date)::text AS sc,
+           (SELECT min(r.posted_date) FROM r, o WHERE r.posted_date >= o.starts_on AND r.posted_date < ${date}::date)::text AS sf,
+           (SELECT max(r.posted_date) FROM r, o WHERE r.posted_date >= o.starts_on AND r.posted_date < ${date}::date)::text AS st`);
   const row = res.rows[0]!;
-  return { offered: Number(row.offered), stopped: Number(row.stopped) };
+  return {
+    offered: { count: Number(row.oc), from: row.of, to: row.ot },
+    stopped: { count: Number(row.sc), from: row.sf, to: row.st },
+  };
+}
+
+/** One side of the preview: how many rows, and the least and greatest posted date (both null exactly when the count is 0). */
+export interface PreviewSide {
+  count: number;
+  from: string | null;
+  to: string | null;
 }
 
 export interface HeldRow {

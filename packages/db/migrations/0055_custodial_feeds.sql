@@ -178,6 +178,7 @@ CREATE FUNCTION app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial u
     v_old uuid;
     v_conn uuid;
     v_state text;
+    v_tracked boolean;
     v_open public.custodial_feed_current%ROWTYPE;
     v_oldopen public.custodial_feed_current%ROWTYPE;
     v_opens boolean := false;
@@ -196,12 +197,18 @@ CREATE FUNCTION app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial u
     IF NOT FOUND THEN
       RAISE EXCEPTION 'entity % has no write sequence', p_entity USING ERRCODE = 'XX000';
     END IF;
-    SELECT p.custodial_account_id, p.connection_id INTO v_old, v_conn
+    SELECT p.custodial_account_id, p.connection_id, p.tracked INTO v_old, v_conn, v_tracked
       FROM public.provider_account p WHERE p.entity_id = p_entity AND p.id = p_pa FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
     END IF;
-    IF p_custodial IS NOT DISTINCT FROM v_old THEN RETURN; END IF;
+    IF p_custodial IS NOT DISTINCT FROM v_old THEN
+      -- Addendum 5 (6): the no-op compares both columns. The same custodial account with a different `tracked` writes `tracked` alone: no range, no step-up.
+      IF v_tracked IS DISTINCT FROM (p_custodial IS NOT NULL) THEN
+        UPDATE public.provider_account SET tracked = (p_custodial IS NOT NULL) WHERE entity_id = p_entity AND id = p_pa;
+      END IF;
+      RETURN;
+    END IF;
     SELECT k.state INTO v_state FROM public.provider_connection k WHERE k.entity_id = p_entity AND k.id = v_conn;
 
     -- 4: does the call open or end a range?

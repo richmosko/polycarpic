@@ -447,7 +447,8 @@ export const feedStartParams = z.strictObject({ id: z.uuid(), ca: z.uuid() });
 export const feedStartBody = z.strictObject({ date: z.iso.date(), reason: z.string().max(4000) });
 export const feedStartAnswer = z.strictObject({ feedStart: z.iso.date() });
 export const feedPreviewQuery = z.strictObject({ date: z.iso.date() });
-export const feedPreviewAnswer = z.strictObject({ offered: z.int().min(0), stopped: z.int().min(0) });
+const previewSide = z.strictObject({ count: z.int().min(0), from: z.iso.date().nullable(), to: z.iso.date().nullable() });
+export const feedPreviewAnswer = z.strictObject({ offered: previewSide, stopped: previewSide });
 /** The cursor is `<date>_<rawTransactionId>` of the last row of the previous page. */
 export const heldQuery = z.strictObject({ before: z.string().max(60).optional() });
 export const heldAnswer = z.strictObject({
