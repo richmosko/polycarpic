@@ -27,7 +27,7 @@
     </h3>
     <div class="flex items-center gap-2">
       {#if kept}<span class="border-border text-muted-foreground inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs" title={FEED_COPY.keptTip}><Icon name="pen-line" class="size-3" />{FEED_COPY.keptBadge}</span>{/if}
-      {#if linked?.canAdjust && onadjust && onopening && onentry && onmove}<CardMenu id={account.id} name={account.name} {linked} {onadjust} {onopening} {onentry} {onmove} />{/if}
+      {#if linked?.account && onadjust && onopening && onentry && onmove}<CardMenu id={account.id} name={account.name} {linked} {onadjust} {onopening} {onentry} {onmove} />{/if}
       {#if feed}
         <button type="button" class="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md max-md:size-11" aria-expanded={expanded} aria-controls="details-{account.id}" aria-label="Details of {account.name}" onclick={() => (expanded = !expanded)}>
           <Icon name="chevronDown" class="size-4 {expanded ? 'rotate-180' : ''}" />
