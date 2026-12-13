@@ -83,10 +83,9 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   if (status === 409 && code === 'in_feed_range' && a.feedStart) {
     const day = longDate(a.feedStart);
     const acct = c.account(a.line ?? 1);
-    const name = c.custodial ?? acct;
     const msg = c.hadFeed
-      ? `${name}’s feed start moved to ${day} after this form opened, so an entry by hand on ${acct} must be dated before that, and nothing was saved. Choose an earlier date.`
-      : `${name} was linked to a feed starting ${day} after this form opened, so an entry by hand on ${acct} must be dated before that, and nothing was saved. Choose an earlier date, or another account.`;
+      ? `${acct}’s feed start moved to ${day} after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date.`
+      : `${acct} was linked to a feed starting ${day} after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date, or another account.`;
     return live(msg, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.` });
   }
   if (status === 409 && code === 'before_feed' && a.feedStart && c.feedStarts && !c.feedStarts.includes(a.feedStart)) {

@@ -375,7 +375,7 @@
         {:else}
           {#if result}
             <div class="bulk-result" role="status">
-              <span class="icon bulk-result-icon"><Icon name="alert" class="" /></span>
+              <span class="icon bulk-result-icon" style={result.posted > 0 && result.lines.length === 0 && result.rest === '' ? 'color: var(--positive)' : undefined}><Icon name={result.posted > 0 && result.lines.length === 0 && result.rest === '' ? 'circle-check' : 'alert'} class="" /></span>
               <div>
                 <strong>{result.lead}</strong>
                 {result.rest}

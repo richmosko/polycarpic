@@ -91,7 +91,7 @@
           <input
             id="feed-{a.id}"
             type="date"
-            class="{field} max-w-[220px] max-[760px]:max-w-none"
+            class="{field} aria-invalid:border-destructive max-w-[220px] max-[760px]:max-w-none"
             bind:value={feedStarts[a.id]}
             min={feedStartMin(floor(a, t)!) ?? undefined}
             max={today}

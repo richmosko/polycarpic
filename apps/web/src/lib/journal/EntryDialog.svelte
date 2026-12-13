@@ -207,7 +207,7 @@
           <div class="cl-fields">
             <div class="field">
               <label for="je-date">Date</label>
-              <input class="input" id="je-date" type="date" bind:value={date} max={cap} disabled={locked} aria-invalid={inFeed && inFeed.line === 1 && startAccount ? 'true' : undefined} />
+              <input class="input" id="je-date" type="date" bind:value={date} max={cap} disabled={locked} aria-invalid={(inFeed && inFeed.line === 1 && startAccount) || refusal?.feedStart ? 'true' : undefined} />
               {#if date === ''}
                 <div class="row-meta">Choose a date.</div>
               {:else if date > today}
