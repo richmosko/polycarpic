@@ -139,6 +139,15 @@ What the delta read from `6bbf0782` checked:
   3. **No `.concurrent` in the file.** Its clone is used by no other file, as now.
   4. **Logged in `qa-fixture-changes.md`** as a definer-body plant, naming both definers and this ruling.
 
+- **`ledger-numbering.test.ts:237` may exempt `feed_start_at` from the SECURITY DEFINER rule: accepted.** It is INVOKER by ruling §3.3, so that `poly_app`'s reads stay under RLS. It is exempt alongside `posting_date_allowed`, by exact name, and no other name is exempt. In exchange, the test asserts for `app.feed_start_at`:
+  - exactly one overload, `(uuid, uuid, date)`;
+  - `prosecdef` false, `prolang` sql and `provolatile` `s`;
+  - an empty `search_path`, as the loop already checks;
+  - a `proacl` whose EXECUTE holders are exactly `poly_journal` (the owner) and `poly_app`, so not PUBLIC;
+  - a body that reads `public.custodial_feed_current` and contains no INSERT, UPDATE or DELETE.
+
+  The test is shown red with `prosecdef` set true.
+
 ## 4. Gate and drill (SC16)
 
 - **`gate-check.sql`:**
