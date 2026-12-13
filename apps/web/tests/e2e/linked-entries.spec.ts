@@ -237,6 +237,23 @@ test.describe('G1: several staged drafts on the account', () => {
   });
 });
 
+// ruling §8 and V12 (frontend 8bfe209d): a For review row dated on or before its account's opening cannot post; its Review button is disabled and the row says why.
+// The text is DESIGN's #for-review-before-opening (ux-216 is aligning the built wording to it). Mutant: Review opens the post dialog for such a row.
+test.describe('V12: a For review row dated on or before the opening', () => {
+  test.use(state('owner'));
+  test('Rent on Savings: Review is disabled, the row names the opening, and a row after it stays reviewable [red if: Review is live, or the text is missing]', async ({ page }) => {
+    await page.goto(`${base}/transactions?entity=${ids().entity}`);
+    await page.waitForLoadState('networkidle');
+    const rent = page.locator('.draft-row', { hasText: 'Rent' });
+    await expect(rent).toHaveCount(1);
+    const review = rent.getByRole('button', { name: 'Review' });
+    await expect(review).toHaveAttribute('aria-disabled', 'true');
+    await expect(rent.getByText(/Dated on or before this account.s opening balance, JE-\d+ \(Feb 10, 2026\), which already counts it, so it can.t post\. To post it, use Correct entry on the opening balance with an earlier date\./)).toBeVisible();
+    const interest = page.locator('.draft-row', { hasText: 'Interest' });
+    await expect(interest.getByRole('button', { name: 'Review' })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
 test.describe('SC10: the duplicates check is not asked per keystroke', () => {
   test.use(state('owner'));
   // Mutant: the check is wired to input events, so each character sends a request.

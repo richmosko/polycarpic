@@ -32,5 +32,7 @@ describe('an import dated on or before an opening balance', () => {
     expect(refusalOf(A2(id, 'is dated oddly'))).toBeNull();
     expect(refusalOf(Object.assign(A2(id), { code: '23505' }))).toBeNull();
     expect(refusalOf(A2('not-a-uuid'))).toBeNull();
+    expect(refusalOf(Object.assign(new Error(`raw transaction ${id} is dated on or before its account's opening balance and more`), { code: '23514' }))).toBeNull();
+    expect(refusalOf(A2(id, "is dated after its account's opening balance"))).toBeNull();
   });
 });

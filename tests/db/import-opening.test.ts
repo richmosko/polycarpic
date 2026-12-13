@@ -7,7 +7,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
-import { handPost, providerAccountOf, world, type World } from './helpers/posting';
+import { debit, draftOf, entriesOf, handPost, post, postSelected, providerAccountOf, rowRef, save, statusOf, world, type World } from './helpers/posting';
+import { refusal, refused } from './helpers/web-api';
 import { acct } from './helpers/chart';
 import { openSuper } from './helpers/ledger';
 import { asUser, bodyOf, correctRoute, one, postEntryRoute, rawEntry, rawLine, rowsOf } from './helpers/manual';
@@ -162,5 +163,45 @@ describe('the For review row names the opening it sits behind (beforeOpening, #f
     const by = (id: string) => list.forReview.find((r) => r.rawTransactionId === id) as any;
     expect(by(early.id)?.beforeOpening).toEqual({ journalNumber: expect.any(String), date: '2026-02-10' });
     expect(by(late.id)?.beforeOpening).toBeNull();
+  });
+});
+
+// ruling.md R10, §5 and §8 @ 11a0ecc0 (architect-points.md §8): the answer when the import is refused at commit. Red before the map row: a 500 (single) and `failed` (bulk).
+describe('the post routes answer an import dated on or before the opening (§8; a backstop for an opening posted after the page loaded)', () => {
+  // Mutant: no map row, so the 23514 is an unknown error (500); or the row maps to another status than 409.
+  it('a single post of a row dated EQUAL to the opening is 409 {code: before_opening}, and no entry, draft or raw status is written', async () => {
+    const a = await opened('route-eq');
+    const r = feedRowOn(w, a.providerAccount, '2026-02-10', '-5.00');
+    const before = entriesOf(db, w.e);
+    const answer = await post(w, w.manager, { rows: [rowRef(r)], lines: [debit(w.expenses, '5.00')] });
+    expect(refusal(answer)).toEqual(refused(409, 'before_opening'));
+    expect(entriesOf(db, w.e), 'no entry').toBe(before);
+    expect(draftOf(db, r.id), 'no draft').toBeNull();
+    expect(statusOf(db, r.id), 'the row stays For review').toBe('unposted');
+  });
+  it('control: a row the day AFTER the opening posts through the same route (200)', async () => {
+    const a = await opened('route-after');
+    const r = feedRowOn(w, a.providerAccount, '2026-02-11', '-5.00');
+    const answer = await post(w, w.manager, { rows: [rowRef(r)], lines: [debit(w.expenses, '5.00')] });
+    expect(answer.status, answer.text).toBe(200);
+    expect(statusOf(db, r.id)).toBe('posted');
+  });
+  // Mutant: the batch stops at the refused row, or the whole batch is refused, or the row is `failed`.
+  it('post selected with three rows, the middle one refused: [posted, needs_review G3 before_opening, posted], answered 200', async () => {
+    const a = await opened('route-bulk');
+    const rows = [feedRowOn(w, a.providerAccount, '2026-02-11', '-5.00'), feedRowOn(w, a.providerAccount, '2026-02-10', '-6.00'), feedRowOn(w, a.providerAccount, '2026-02-12', '-7.00')];
+    const line = (amount: string) => ({ accountId: w.expenses, side: 'debit', amount, memo: null });
+    const sel: unknown[] = [];
+    for (const r of rows) {
+      const amount = r.amount.slice(1);
+      expect((await save(w, w.manager, r, { draftVersion: 0, lines: [line(amount) as never], memo: null })).status).toBe(200);
+      sel.push({ ...rowRef(r, draftOf(db, r.id)!.version), basis: { kind: 'saved', line: line(amount) } });
+    }
+    const answer = await postSelected(w, w.manager, sel);
+    expect(answer.status, answer.text).toBe(200);
+    const results = (answer.body as { results: Array<Record<string, unknown>> }).results;
+    expect(results.map((x) => x.status)).toEqual(['posted', 'needs_review', 'posted']);
+    expect(results[1]).toEqual({ rawTransactionId: rows[1]!.id, status: 'needs_review', gate: 'G3', code: 'before_opening' });
+    expect(rows.map((r) => statusOf(db, r.id))).toEqual(['posted', 'unposted', 'posted']);
   });
 });
