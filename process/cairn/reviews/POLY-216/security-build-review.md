@@ -128,3 +128,14 @@ What stays open is outside R-46: the worker's database credential and the owner'
 - **`d038fa70` is test-only:** a bidi character spelled as an escape in `adjust.test.ts`, with no change in meaning.
 
 **Verdict at `c4b46ae2`: pass. Nothing is due before merge.** R-46's closure (§5) and the relink risk (§6) are still the Principal's.
+
+## 8. After the review sha: `c4b46ae2..1effd086` (the Posted row's read contract)
+
+**The pass stands at `1effd086`.**
+- **Caller's session and RLS: yes.** The widened read in `manualEntries` (`manual-reads.ts`) runs on the caller's `tx`, with no definer. Its joins are `journal_line`, `ledger_account` and `custodial_account`, and its subquery reads `raw_transaction` and `provider_account`. Each of those tables' `poly_app` SELECT policy is `entity_id = any(app.visible_entities())` (`0036:13`, `0038:63, :79`), and the query also filters `entity_id` and the entry ids. The new `WHERE` keeps only the locked-account line, so the read is narrower than before: an entry's other custodial lines are no longer picked up.
+- **Nothing new for any role.**
+  - A viewer could already read every added field through RLS and on the Custodial Accounts card: the custodial account's `name`, `institution`, `number_mask`, `account_type`, and the feed start, which is the minimum `posted_date` of raw rows that viewers already read.
+  - The opening's `signedAmount` is that entry's own line, and Posted already shows its amount.
+  - No actor id is added, so SC10 of POLY-211 holds.
+- **Logs: nothing new.** No log call changed, and neither route is touched.
+- `packages/posting/src/checks.ts` changes the `ManualRow` type only.
