@@ -10,7 +10,7 @@
   import { maskOf } from '../custodial/display';
   import { fieldText, decimal, money, typedCents } from '../transactions/money';
   import { journalId } from '../transactions/requests';
-  import { dayBefore, dateOk, localToday, openingTail } from './model';
+  import { dayBefore, dateOk, localToday, openingSentence, splitAmount } from './model';
   import NormalBadge from './NormalBadge.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
   import { sendCorrection, sendEntry, type JournalAnswer, type Summary } from './requests';
@@ -157,7 +157,7 @@
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name}{#if linked} · {linked.custodialName}{mask ? ` ${mask}` : ''}, {linked.institution}{:else} · {asset ? 'Assets' : 'Liabilities'}{/if}{/if}
+            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name}{#if linked}{' · '}{linked.custodialName}{mask ? ` ${mask}` : ''}, {linked.institution}{:else} · {asset ? 'Assets' : 'Liabilities'}{/if}{/if}
           </Dialog.Description>
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
@@ -194,7 +194,7 @@
               <div class="row-meta" id="ob-amt-help">{linked ? (card ? 'What you owed on the card at the end of that day.' : `What ${linked.institution} showed at the end of that day.`) : asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
             {/if}
             <div class="ob-side" aria-live="polite">
-              Normal balance <NormalBadge side={account.normalSide} />{openingTail(account.class, account.name, cents === null ? null : shown)}
+              Normal balance <NormalBadge side={account.normalSide} />{#each [splitAmount(openingSentence(account.class, account.name, cents === null ? null : shown))] as p}{#if p}{' · '}{p[0]}<strong class="mono">{p[1]}</strong>{p[2]}{/if}{/each}
             </div>
           </div>
           <div class="field">

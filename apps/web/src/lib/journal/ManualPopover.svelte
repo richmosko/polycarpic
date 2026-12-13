@@ -40,7 +40,7 @@
 
 <Popover.Root bind:open>
   <Popover.Trigger class="je-link" aria-haspopup="dialog">{id}</Popover.Trigger>
-  <Popover.Content class="je-popover posted-pop je-pop-manual je-popover-layer" aria-label="Journal entry {id}" side="bottom" align="end" sideOffset={6} collisionPadding={12}>
+  <Popover.Content role="dialog" class="je-popover posted-pop je-pop-manual je-popover-layer" aria-label="Journal entry {id}" side="bottom" align="end" sideOffset={6} collisionPadding={12}>
     <div class="je-popover-head">
       <span class="je-id">{id}</span>
       <span class="je-popover-meta">{shortDate(row.postedDate)} · {who(row.postedBy)} · logged {dateTime(row.postedAt)}</span>

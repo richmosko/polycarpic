@@ -97,11 +97,11 @@ export function targetOfAdjustment(row: ManualRow): LinkedTarget | null {
   return {
     custodialId: row.custodial.id,
     custodialName: row.custodial.name,
-    institution: '',
-    last4: null,
-    accountType: leg.normalSide === 'credit' ? 'credit_card' : 'checking',
+    institution: row.custodial.institution ?? '',
+    last4: row.custodial.last4 ?? null,
+    accountType: row.custodial.accountType ?? (leg.normalSide === 'credit' ? 'credit_card' : 'checking'),
     account: { id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide },
-    feedStart: null,
+    feedStart: row.custodial.feedStart ?? null,
     staged: null,
   };
 }

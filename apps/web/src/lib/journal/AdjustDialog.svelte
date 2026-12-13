@@ -15,7 +15,7 @@
   import { maskOf } from '../custodial/display';
   import { adjustEffect, adjustmentFields, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
   import { ADJUST_PICKER_FOOT } from './copy';
-  import { dateOk, localToday, offered } from './model';
+  import { dateOk, localToday, offered, splitAmount } from './model';
   import NormalBadge from './NormalBadge.svelte';
   import NothingFor from './NothingFor.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
@@ -256,7 +256,7 @@
             {#if badAmount}<div class="cap-error" id="adj-amt-err">Enter an amount above $0.00, in dollars and cents.</div>{/if}
             <div class="row-meta" id="adj-amt-help">The difference to plug, in dollars and cents.</div>
             <div class="ob-side" aria-live="polite">
-              <span class="nb-lead">Normal balance <NormalBadge side={target.account.normalSide} /></span>{#if effectText} · {effectText}{/if}
+              <span class="nb-lead">Normal balance <NormalBadge side={target.account.normalSide} /></span>{#each [splitAmount(effectText)] as p}{#if p}{' · '}{p[0]}<strong class="mono">{p[1]}</strong>{p[2]}{:else if effectText}{' · '}{effectText}{/if}{/each}
             </div>
           </div>
 
@@ -268,6 +268,7 @@
               listLabel="Accounts"
               placeholder="Choose an account…"
               {items}
+              leadId={usual?.id ?? null}
               value={otherId === '' ? null : otherId}
               onchoose={(id) => ((otherId = id ?? ''), (refusedOther = null))}
               disabled={locked}
@@ -289,7 +290,7 @@
             <label for="adj-date">Date{#if correcting && date !== start.date}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
             <input class="input" id="adj-date" type="date" bind:value={date} min={feedStart ?? undefined} max={today} disabled={locked} aria-invalid={dateBefore || refusal?.feedStart ? 'true' : undefined} aria-describedby={dateBefore || refusal?.feedStart ? 'adj-date-help adj-date-err' : 'adj-date-help'} onchange={() => void check()} />
             {#if dateBefore || refusal?.feedStart}<div class="cap-error" id="adj-date-err">{feedStart ? `Choose a date on or after ${longDate(feedStart)}.` : ''}</div>{/if}
-            <div class="row-meta" id="adj-date-help">The day the difference arose, if you know it; otherwise today.{#if feedStart} From {longDate(feedStart)}, the first day its imports cover: a difference before then belongs in the opening balance.{/if}</div>
+            <div class="row-meta" id="adj-date-help">The day the difference arose, if you know it; otherwise today.{#if feedStart}{' '}From {longDate(feedStart)}, the first day its imports cover: a difference before then belongs in the opening balance.{/if}</div>
           </div>
 
           <div class="field">

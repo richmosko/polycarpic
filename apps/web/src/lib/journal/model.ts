@@ -145,5 +145,12 @@ export const OPENING_SIDES = { asset: { account: 'debit', equity: 'credit' }, li
 export const normalTail = (sentence: string | null): string => (sentence === null ? '' : ` · ${sentence}`);
 
 /** The opening dialog's tail after "Normal balance Dr": nothing until the amount is valid. */
-export const openingTail = (cls: 'asset' | 'liability', name: string, shown: string | null): string =>
-  normalTail(shown === null ? null : `${cls === 'asset' ? 'What you own in' : 'What you owe on'} ${name} starts at ${shown}.`);
+export const openingSentence = (cls: 'asset' | 'liability', name: string, shown: string | null): string | null =>
+  shown === null ? null : `${cls === 'asset' ? 'What you own in' : 'What you owe on'} ${name} starts at ${shown}.`;
+export const openingTail = (cls: 'asset' | 'liability', name: string, shown: string | null): string => normalTail(openingSentence(cls, name, shown));
+
+/** A line sentence split around its amount, so the amount can be drawn in bold mono: "What you own in X goes down by |$37.18|." Null when it holds no amount. */
+export function splitAmount(sentence: string | null): [string, string, string] | null {
+  const m = sentence === null ? null : /^(.*)(\$[\d,]+\.\d{2})(.*)$/s.exec(sentence);
+  return m ? [m[1]!, m[2]!, m[3]!] : null;
+}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { adjustmentFields, adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
+import { leadFirst } from '../accounts/view';
+import { splitAmount } from './model';
+import { targetOfAdjustment, adjustmentFields, adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
 import { refusalOf } from './refusals';
 import type { LinkedTarget } from './types';
 
@@ -121,4 +123,35 @@ describe('adjustmentFields (Correct entry)', () => {
     expect(adjustmentFields(row('37.18', [leg('card', 'debit'), leg('adj', 'credit')]), 'credit')?.direction).toBe('decrease');
   });
   it('answers null for a row that is not a linked adjustment', () => expect(adjustmentFields(row(null), 'debit')).toBeNull());
+});
+
+describe('design check', () => {
+  it('splitAmount cuts a line sentence around its amount', () => {
+    expect(splitAmount('What you own in X goes down by $1,037.18.')).toEqual(['What you own in X goes down by ', '$1,037.18', '.']);
+    expect(splitAmount(null)).toBeNull();
+    expect(splitAmount('no amount')).toBeNull();
+  });
+});
+
+describe('design check V2, V3', () => {
+  it('V3: the usual account leads the Other side list, whatever its number', () => {
+    const list = [{ id: 'sus', number: '1900' }, { id: 'rec', number: '3200' }, { id: 'fee', number: '6100' }];
+    expect(leadFirst(list, 'rec').map((a) => a.id)).toEqual(['rec', 'sus', 'fee']);
+    expect(leadFirst(list, null).map((a) => a.id)).toEqual(['sus', 'rec', 'fee']);
+    expect(leadFirst(list, 'gone').map((a) => a.id)).toEqual(['sus', 'rec', 'fee']);
+  });
+  it('V2: Correct adjustment carries the feed start of its account, so the date rule applies', () => {
+    const row = {
+      entryId: 'e', journalNumber: '1', postedDate: '2026-03-01', description: 'Why', source: 'adjustment', amount: '5.00', currency: 'USD', postedAt: '', postedBy: { kind: 'manager' }, corrected: false, trail: [],
+      custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking', feedStart: '2026-02-20' }, signedAmount: '-5.00',
+      lines: [
+        { accountId: 'a', side: 'credit', amount: '5.00', memo: null, path: 'Assets › Bank Y checking', number: '1100-001', normalSide: 'debit', inactive: false },
+        { accountId: 'b', side: 'debit', amount: '5.00', memo: null, path: 'Equity › Reconciliation adjustments', number: '3200', normalSide: 'credit', inactive: false },
+      ],
+    } as unknown as Parameters<typeof targetOfAdjustment>[0];
+    const t = targetOfAdjustment(row)!;
+    expect(t.feedStart).toBe('2026-02-20');
+    expect(t.institution).toBe('Bank Y');
+    expect(adjustReadiness({ direction: 'decrease', amount: '5.00', date: '2026-02-01', reason: 'Why' }, '2026-03-01', t.feedStart).hint).toBe('Fix the date to post.');
+  });
 });

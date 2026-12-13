@@ -23,7 +23,7 @@ export type ManualRow = {
   description: string;
   source: 'entry' | 'opening' | 'adjustment';
   /** An adjustment only: the custodial account it adjusts, and its linked line signed like a bank row. */
-  custodial: { id: string; name: string } | null;
+  custodial: { id: string; name: string; institution?: string; last4?: string | null; accountType?: LinkedTarget['accountType']; feedStart?: string | null } | null;
   signedAmount: string | null;
   amount: string;
   currency: string;

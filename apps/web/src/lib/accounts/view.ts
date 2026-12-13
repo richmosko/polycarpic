@@ -72,6 +72,12 @@ export function searchAccounts<T extends { number: string; name: string }>(items
   return [...items].filter(hit).sort(byNumber);
 }
 
+/** The matches with one account (by id) moved to the front, the rest in their order; unchanged when it is absent. */
+export function leadFirst<T extends { id: string }>(found: readonly T[], leadId: string | null): T[] {
+  const at = leadId === null ? -1 : found.findIndex((i) => i.id === leadId);
+  return at > 0 ? [found[at]!, ...found.slice(0, at), ...found.slice(at + 1)] : [...found];
+}
+
 /** The names of the accounts above one, joined by " › " ("Assets › Cash and cash equivalents"); empty for a root. */
 export function pathOf(list: CategoryList, a: CategoryAccount): string {
   const byId = new Map(list.accounts.map((x) => [x.id, x]));

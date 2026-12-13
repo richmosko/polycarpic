@@ -8,7 +8,7 @@
   import type { Snippet } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
-  import { searchAccounts } from './view';
+  import { leadFirst, searchAccounts } from './view';
 
   let {
     items,
@@ -28,8 +28,11 @@
     foot,
     badge,
     current = null,
+    leadId = null,
   }: {
     items: readonly PickerItem[];
+    /** An account listed first among the matches, ahead of the number order (Adjust balance: 3200 Reconciliation adjustments). */
+    leadId?: string | null;
     value: string | null;
     onchoose: (id: string | null) => void;
     label: string;
@@ -63,7 +66,7 @@
   let search = $state<HTMLInputElement | null>(null);
 
   const chosen = $derived(items.find((i) => i.id === value) ?? (current && current.id === value ? current : null));
-  const shown = $derived(searchAccounts(items, query));
+  const shown = $derived(leadFirst(searchAccounts(items, query), leadId));
   // The clear option, when there is one, is entry 0 of the keyboard order.
   const count = $derived(shown.length + (clearLabel ? 1 : 0));
 

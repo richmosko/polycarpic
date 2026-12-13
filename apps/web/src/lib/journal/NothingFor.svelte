@@ -13,7 +13,7 @@
 {:else if hit.takes === 'inactive'}
   Nothing to choose for “{query}”. <span class="font-mono">{hit.number}</span> {hit.name} is inactive, so it takes no new entries. Make it active on the <a class="underline" href="/general-ledger">Chart of accounts</a> to use it.
 {:else if hit.takes === 'custodial'}
-  Nothing to choose for “{query}”. {hit.name} takes its entries from its imports, on <a class="underline" href="/transactions">For review</a>. To plug a difference with the bank, use Adjust balance on its card in <a class="underline" href="/custodial-accounts">Custodial Accounts</a>.
+  Nothing to choose for “{query}”. <span class="font-mono">{hit.number}</span> {hit.name} takes its entries from its imports, on <a class="underline" href="/transactions">For review</a>. To plug a difference with the bank, use Adjust balance on its card in <a class="underline" href="/custodial-accounts">Custodial Accounts</a>.
 {:else if hit.takes === 'securities'}
   Nothing to choose for “{query}”. {hit.number} {hit.name} holds securities, whose entries come with their lots, so it takes no entries by hand.
 {:else if key === 'opening_balance_equity'}
