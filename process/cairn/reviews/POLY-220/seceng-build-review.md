@@ -26,8 +26,22 @@ Read at origin `6bbf0782`. Migration 0055 is unchanged since `a8216975` (838 lin
 | Close | 833–838 | — | The backfill's entity policy and grant are dropped. CREATE on `app` is revoked from `poly_journal` and `poly_govern`. |
 
 **Notes, none blocking:**
-- **N1.** `poly_journal` keeps `SELECT (created_at)` on `provider_connection` after the backfill (line 148). The ruling listed `(id, entity_id, state)`. It is a non-sensitive timestamp that `poly_app` already reads, and only `poly_journal` definers can use it. **Accepted.** pgTAP's whole-list compare must include it, so that a later widening shows.
-- **N2.** `map_provider_account` checks `v_user IS NOT NULL`, but not `tx_identity.kind = 'session'` as `unlink_connection` does. Only `poly_app` holds EXECUTE, and every `poly_app` transaction carries a session identity. A range-changing call also needs `step_up_fresh()`, which a non-session caller cannot pass. **Accepted.** Add the kind check if the definer is ever granted to another role.
+- **N1.** `poly_journal` keeps `SELECT (created_at)` on `provider_connection` after the backfill (line 148). Addendum 2 §7 (d) gives it that column, for case (d)'s start. It is a non-sensitive timestamp that `poly_app` already reads (`0038:53`). **Stands as a note.** pgTAP's whole-list compare includes it, so that any later widening shows.
+- **N2. Required at the lead's direction: the stronger form now.** `map_provider_account` and `move_feed_start` each refuse a transaction whose identity is not a session. This is `unlink_connection`'s form and position (`0046:205–208`), and it is each definer's first check, before step-up and before any read:
+  ```
+  v_kind text;  -- in DECLARE
+  SELECT t.kind INTO v_kind FROM app.tx_identity t WHERE t.xid = pg_catalog.pg_current_xact_id_if_assigned();
+  IF v_user IS NULL OR v_kind IS DISTINCT FROM 'session' THEN
+    RAISE EXCEPTION 'no user in context' USING ERRCODE = '42501';
+  END IF;
+  ```
+  - In `map_provider_account` it replaces the `v_user IS NULL` term of step 1. In `move_feed_start` it goes before `step_up_fresh()`, and `v_user IS NULL` leaves the role check.
+  - `poly_journal` already reads its own `tx_identity` row (`0011:16`, policy `tx_identity_own` at `0011:20`, widened at `0014:19`), so no grant changes.
+  - The route maps nothing for it. `refusal()` returns null, so the route answers a logged 500, as `unlink.ts` does. A `poly_app` request always carries a session, so the product cannot reach it.
+  - **`end_connection_feeds` needs no check of its own: its caller covers it.** It fires only on `linked → unlinking`. `poly_authz` alone holds `UPDATE (state)` (`0046:15`). `app.unlink_connection` makes that move, and it runs this check first. A writer that is not a session also gets a NULL `app.current_user_id()`, which the `ended` row's actor CHECK refuses.
+  - **Test (qa):** in a transaction, enter a non-session identity (for example the worker's job context, kind `system:import_poll`), then `SET LOCAL ROLE poly_app` and call each definer directly. Each must give 42501 `no user in context`.
+    - For the map, use a call that changes no range (a tracked-only write, or an unmap that ends nothing). It is red on the body without the check: the call commits.
+    - For the move, assert the exact message. Without the check it is `step_up_required`, which is red against `no user in context`.
 - **N3.** Lock order. `unlink_connection` locks the connection row and then the entity (now inside `end_connection_feeds`). That order already held before 0055, through the statement-level write-seq bump on `provider_connection`. A deadlock against a path that takes the opposite order aborts one side with 40P01. That fails closed, and nothing here is new.
 
 ## 2. `@poly/ledger` feeds module and the routes
