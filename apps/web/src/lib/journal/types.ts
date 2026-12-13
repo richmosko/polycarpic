@@ -5,7 +5,7 @@ export type EntryClass = 'asset' | 'liability' | 'equity' | 'income' | 'expense'
 export type EntryTakes = 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
 
 /** One account of the chart with the class its line sentence needs, and why it takes no hand entry when it does not. */
-export type EntryAccount = { id: string; number: string; name: string; path: string; class: EntryClass; normalSide: Side; takes: EntryTakes; systemKey?: string | null; /** POLY-220: the feed ranges of a locked account; empty for every other. */ feedRanges: { start: string; end: string | null }[] };
+export type EntryAccount = { id: string; number: string; name: string; path: string; class: EntryClass; normalSide: Side; takes: EntryTakes; systemKey?: string | null; /** POLY-220 addendum 5 §7: a locked custodial account (kept by hand where no feed covers). */ lockedAccount?: boolean; /** POLY-220: the feed ranges of a locked account; empty for every other. */ feedRanges: { start: string; end: string | null }[] };
 
 /** The one account Adjust balance leads its Other side list with (ruling R2). */
 export const ADJUSTMENTS_KEY = 'reconciliation_adjustments';

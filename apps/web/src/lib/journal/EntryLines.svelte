@@ -47,7 +47,7 @@
   /** A line's account that no longer takes entries: it stays on the line, marked, until another is chosen. */
   const gone = (l: EditLine) => (l.account !== '' && !listedIds.has(l.account) ? (byId.get(l.account) ?? null) : null);
   const goneHelp = (a: EntryAccount) => (a.takes === 'inactive' ? 'Inactive: it takes no new entries. Choose another account.' : 'Can’t take entries by hand. Choose another account.');
-  const items = $derived<PickerItem[]>(accounts.map((a) => ({ ...asItem(a), note: a.feedRanges.length > 0 ? daysNote(a.feedRanges) : undefined })));
+  const items = $derived<PickerItem[]>(accounts.map((a) => ({ ...asItem(a), note: a.lockedAccount ? daysNote(a.feedRanges) : undefined })));
 
   let box = $state<HTMLElement | null>(null);
   let editing = $state<number[]>([]);
