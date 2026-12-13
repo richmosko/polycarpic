@@ -99,7 +99,7 @@
       ondone({ kind: original ? 'corrected' : 'posted', answer, summary: { text: account.name, amount: money(cents) } satisfies Summary });
       return;
     }
-    refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid, custodial: linked?.custodialName, feedStarts: linked?.feedStarts });
+    refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid, custodial: linked?.custodialName, institution: linked?.institution, feedStarts: linked?.feedStarts });
     if (refusal.feedStart) feedStart = refusal.feedStart;
     if (refusal.plain) plain = true;
     busy = false;

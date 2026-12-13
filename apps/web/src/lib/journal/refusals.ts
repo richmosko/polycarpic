@@ -48,6 +48,8 @@ export type Context = {
   journalId?: string;
   /** The custodial account's name, for before_feed. */
   custodial?: string;
+  /** The institution, for "the first day Bank Y's imports cover". */
+  institution?: string;
 };
 
 const who = (a: JournalAnswer) => (a.by?.kind === 'member' ? a.by.name : 'Another manager');
@@ -78,11 +80,11 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   }
   if (status === 409 && code === 'before_feed' && a.feedStart && c.feedStarts && !c.feedStarts.includes(a.feedStart)) {
     const day = longDate(a.feedStart);
-    return live(`${c.custodial ?? c.account(0)} has an entry dated ${day}, so its opening balance must be dated before that. Choose an earlier date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day} to post.`, plain: true });
+    return live(`${c.custodial ?? c.account(0)} has an entry dated ${day}, so its opening balance must be dated before that, and nothing was saved. Choose an earlier date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.`, plain: true });
   }
   if (status === 409 && code === 'before_feed' && a.feedStart) {
     const day = longDate(a.feedStart);
-    return live(`${c.custodial ?? c.account(0)} now has imports from ${day}, so its opening balance must be dated before that. Choose an earlier date.`, {
+    return live(`An opening balance on ${c.custodial ?? c.account(0)} must be dated before ${day}, the first day ${c.institution ? `${c.institution}’s` : 'its'} imports cover, and nothing was saved. Choose an earlier date.`, {
       feedStart: a.feedStart,
       asOfHelp: `Choose a date before ${day}.`,
     });
