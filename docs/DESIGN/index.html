@@ -1090,7 +1090,9 @@ flowchart TD
   fed -- "card menu:\nMove feed start…" --> mv{After the latest entry by hand,\nno later than the first posted import,\nand a reason?}
   mv -- no --> mvfix([Refused in the dialog:\nwhy, and the days that work])
   mv -- yes --> moved([Moved: held transactions offered\nor no longer offered; the move\nkept on the card])
-  fed -- "Unlink, or Not tracked" --> ended[Feed ended: by hand again\nfrom the day after its end]
+  fed -- "Unlink, or Not tracked" --> endq{End set automatically?}
+  endq -- yes --> ended[Feed ended: by hand again\nfrom the day after its end]
+  endq -- "no: End feed…\nwith a last day and a reason" --> ended
   ended -- "linked again" --> pick
   fed -. "a bank transaction dated\nbefore the feed start" .-> held([Listed on For review with why,\nnever offered; the card counts it])
   </pre>
@@ -1101,7 +1103,8 @@ flowchart TD
     <li><strong>Every card says where its entries come from,</strong> in one line under its name and as a list in its details. Why: the date that decides which entries an account takes is otherwise invisible, and the refusals that follow from it would read as arbitrary.</li>
     <li><strong>A bank transaction on a day kept by hand is kept, never offered for posting,</strong> and listed on For review with a reason line and no Review; the card counts them. Why: a hidden row looks like a broken import, and the reason line says what to do instead.</li>
     <li><strong>Moving a feed start is its own dialog with a required reason,</strong> on the account's card, never a side effect of unlinking or relinking. It shows what the move changes before it runs and refuses a day that would put a posted bank transaction and an entry by hand on one day. Why: the move changes which bank transactions count, so it is deliberate and leaves a record.</li>
-    <li><strong>Unlinking says when the account goes back to entries by hand,</strong> per account, in the confirmation. Why: the end of a feed decides the first day the account takes entries by hand again.</li>
+    <li><strong>Unlinking says when the account goes back to entries by hand,</strong> per account, in the confirmation; if the manager sets the end, the account stays locked until End feed… sets it. Why: the end of a feed decides the first day the account takes entries by hand again, and no unlink moves a feed's days by itself.</li>
+    <li><strong>Bank transactions on days kept by hand stay visible on the card</strong> to every member, counted and listed read-only. Why: a move or an end must never hide a real bank transaction.</li>
     <li><strong>A viewer sees none of these controls;</strong> the cards' lines and lists read as for anyone else.</li>
   </ul>
 </section>
@@ -1176,9 +1179,9 @@ flowchart TD
   <p class="section-hint">Unresolved design decisions and assumptions that could be wrong. Batched to team-lead for relay to the Principal — not blocking.</p>
   <ul>
     <li><strong>Avatar cluster overflow:</strong> the "+N" fold for 4th+ members is specified but not yet shown live in either reference screen (both currently have ≤2 members) — worth a quick visual check once a real multi-member entity exists.</li>
-    <li><strong>OQ-F1, a feed's end date:</strong> the day after its last import, the unlink day, or a day the manager picks (§ Custodial accounts and their feeds; <code>#unlink-confirm</code>, <code>#unlink-confirm-today</code>, <code>#unlink-confirm-pick</code>). Detail: <code>process/cairn/reviews/POLY-220/open-points.md</code>.</li>
-    <li><strong>OQ-F2, who may move a feed start:</strong> managers and owners, or owners only; both directions or earlier only (<code>#menu-fed-owner-only</code>).</li>
-    <li><strong>OQ-F3, MFA for a feed start:</strong> whether Move feed start and a Change accounts save that sets a feed start ask for Confirm it's you (<code>#move-mfa</code>, <code>#change-mfa</code>).</li>
+    <li><strong>OQ-F1, a feed's end:</strong> automatic at the unmap or unlink, or picked by the manager with End feed… (§ Custodial accounts and their feeds; <code>#unlink-confirm</code>, <code>#card-open</code> to <code>#feed-ended</code>). Detail: <code>process/cairn/reviews/POLY-220/open-points.md</code>.</li>
+    <li><strong>OQ-F2, who may move a feed start:</strong> managers and owners, or owners only; both directions or earlier only; whether owners are told (<code>#menu-fed-owner-only</code>, <code>#move-owners-told</code>).</li>
+    <li><strong>OQ-F3, MFA:</strong> whether the map that sets a feed start, Move feed start and End feed ask for Confirm it's you (<code>#change-mfa</code>, <code>#move-mfa</code>, <code>#end-feed-mfa</code>).</li>
     <li>Native iOS/macOS token export format (kickoff §2.10) — not yet decided, non-blocking for web.</li>
   </ul>
 </section>

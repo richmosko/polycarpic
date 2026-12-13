@@ -3365,3 +3365,14 @@ ol.backup-codes { margin-top: 0; }
 @media (max-width: 760px) {
   .feed-start-choice > .feed-radio { flex: none; }
 }
+.feed-held-toggle { padding-left: 4px; }
+.feed-held-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.feed-held-list { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.feed-held-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--border); }
+.feed-held-row:last-child { border-bottom: none; }
+.feed-held-date { color: var(--muted-foreground); }
+.feed-held-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+@media (max-width: 760px) {
+  .feed-held-row { grid-template-columns: 1fr auto; }
+  .feed-held-date { grid-column: 1 / -1; }
+}
