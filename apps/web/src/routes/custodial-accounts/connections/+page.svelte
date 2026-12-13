@@ -175,8 +175,8 @@
       onclose={() => (dialog = null)}
     />
   {:else if dialog?.kind === 'change' && target(dialog.id) && view.canMap}
-    <ChangeDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} targets={data.targets} returnFocus={focusBack} onsaved={refresh} onclose={() => (dialog = null)} />
+    <ChangeDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} targets={data.targets} secondStep={data.secondStep} returnFocus={focusBack} onsaved={refresh} onclose={() => (dialog = null)} />
   {:else if dialog?.kind === 'unlink' && target(dialog.id)}
-    <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} secondStep={data.secondStep} returnFocus={focusBack} onrequested={requested} onstale={() => void refresh()} onclose={() => (dialog = null)} />
+    <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} secondStep={data.secondStep} targets={data.targets} returnFocus={focusBack} onrequested={requested} onstale={() => void refresh()} onclose={() => (dialog = null)} />
   {/if}
 {/if}

@@ -113,6 +113,8 @@ export function targetOfAdjustment(row: ManualRow): LinkedTarget | null {
     accountType: row.custodial.accountType,
     account: { id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide },
     feedStart: row.custodial.feedStart,
+    adjustFrom: row.custodial.feedStart,
+    adjustTo: null,
     staged: null,
   };
 }

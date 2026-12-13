@@ -6,8 +6,9 @@
   import Icon from '../shell/Icon.svelte';
   import { needsStepUp, unlinkConnection } from './api';
   import { metaLine, unlinkConsequences, unlinkError, unlinkStepUpAction } from './copy';
+  import { unlinkEndNote } from './feed-start';
   import Frame from './Frame.svelte';
-  import type { Connection } from './types';
+  import type { Connection, Target } from './types';
 
   type SecondStep = { on: boolean; hasPassword: boolean; hasApp: boolean; hasPasskey: boolean; resume: unknown };
   let {
@@ -15,6 +16,7 @@
     entity,
     entityName,
     secondStep,
+    targets = [],
     returnFocus,
     onrequested,
     onstale,
@@ -24,6 +26,8 @@
     entity: string;
     entityName: string;
     secondStep: SecondStep | null;
+    /** The custodial accounts, for the feeds this unlink ends. */
+    targets?: Target[];
     returnFocus: () => HTMLElement | null;
     /** The request was accepted (202): the list is read again and the re-read is armed. */
     onrequested: () => void;
@@ -41,6 +45,13 @@
   const tracked = fixed.accounts.filter((a) => a.tracked).length;
   const icons = ['unlink', 'list-checks', 'calendar-clock'] as const;
   const consequences = $derived(unlinkConsequences(tracked, fixed.linkHealth === 'key_unavailable', fixed.providerName));
+  // A tracked account whose open feed has no other provider account on a linked connection ends with this unlink: its own sentence replaces "Future imports stop".
+  const endings = $derived(
+    fixed.accounts.flatMap((a) => {
+      const t = a.tracked && a.custodialAccountId ? targets.find((x) => x.id === a.custodialAccountId) : undefined;
+      return t?.feed?.openStart ? [unlinkEndNote(t.name, t.feed.openStart, a.lastRow ?? null)] : [];
+    }),
+  );
   const lead = (i: number, lead: string) => (i === 0 ? lead.replace('the provider', fixed.providerName) : lead);
 
   async function send(checked: boolean) {
@@ -92,9 +103,15 @@
     <p class="text-muted-foreground mb-4 text-[13px]">{metaLine(fixed, new Date())} · {fixed.accounts.length} {fixed.accounts.length === 1 ? 'account' : 'accounts'}, {tracked} tracked</p>
     <ul class="m-0 flex list-none flex-col gap-3 p-0">
       {#each consequences as k, i (i)}
-        <li class="text-muted-foreground grid grid-cols-[20px_1fr] gap-2.5 text-sm">
+        {#if i < 2 || endings.length === 0}<li class="text-muted-foreground grid grid-cols-[20px_1fr] gap-2.5 text-sm">
           <Icon name={icons[i]!} class="text-foreground mt-0.5 size-5" />
           <span><strong class="text-foreground">{lead(i, k.lead)}</strong>{k.rest}</span>
+        </li>{/if}
+      {/each}
+      {#each endings as n (n.lead)}
+        <li class="text-muted-foreground grid grid-cols-[20px_1fr] gap-2.5 text-sm">
+          <Icon name="calendar-clock" class="text-foreground mt-0.5 size-5" />
+          <span><strong class="text-foreground">{n.lead}</strong>{n.rest}</span>
         </li>
       {/each}
     </ul>

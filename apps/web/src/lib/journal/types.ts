@@ -48,8 +48,11 @@ export type LinkedTarget = {
   accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card';
   /** The locked ledger account the entry's line 1 sits on. */
   account: { id: string; number: string; name: string; path: string; class: 'asset' | 'liability'; normalSide: Side };
-  /** The day of its first imported row, or null before the first import. */
+  /** The first day of its earliest feed: an opening balance is dated before it. Null with no feed. */
   feedStart: string | null;
+  /** The first and last day an adjustment may be dated on: the open feed's start (else the latest ended feed's) and, once ended, its last covered day. Null with no feed. */
+  adjustFrom: string | null;
+  adjustTo: string | null;
   /** Raw rows with no posted draft: how many, and the first. */
   staged: { count: number; first: { date: string; payee: string; amount: string } | null } | null;
 };

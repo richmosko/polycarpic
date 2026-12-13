@@ -11,12 +11,12 @@
   let { id, name, linked, onadjust, onopening, onentry, onmove }: { id: string; name: string; linked: LinkedCard; onadjust: () => void; onopening: () => void; onentry: () => void; onmove: () => void } = $props();
 
   const uid = $derived(`cm-${id}`);
-  const state = $derived(feedState(linked.feed));
+  const kind = $derived(feedState(linked.feed));
   const notes = $derived(menuNotes(linked.feed));
   const taken = $derived(linked.opening !== null);
   // No Adjust balance without a feed, past or present: there is no bank balance to reconcile against.
-  const noAdjust = $derived(state === 'new' || state === 'unfed');
-  const canMove = $derived(state === 'fed' && linked.feed.canMove);
+  const noAdjust = $derived(kind === 'new' || kind === 'unfed');
+  const canMove = $derived(kind === 'fed' && linked.feed.canMove);
   /** A dialog takes the focus; the menu must not take it back to its trigger as it closes. */
   let chose = false;
   const item = 'flex cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px] outline-none data-highlighted:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50';

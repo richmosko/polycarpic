@@ -8,7 +8,7 @@
   type HeldRow = { rawTransactionId: string; date: string; payee: string; amount: string };
   let { id, feed, entityId }: { id: string; feed: FeedFacts; entityId: string | null } = $props();
 
-  const state = $derived(feedState(feed));
+  const kind = $derived(feedState(feed));
   const list = $derived(spans(feed));
   const open = $derived(openRange(feed));
   const source = $derived(providerLabel((open ?? feed.ranges.at(-1))?.provider ?? null));
@@ -55,7 +55,7 @@
         {/each}
       </ol>
     {/if}
-    {#if state === 'new'}<p class="m-0 mt-2">{C.nothingPosted}</p>{:else if state === 'unfed'}<p class="m-0 mt-2">{C.noFeed}</p>{/if}
+    {#if kind === 'new'}<p class="m-0 mt-2">{C.nothingPosted}</p>{:else if kind === 'unfed'}<p class="m-0 mt-2">{C.noFeed}</p>{/if}
   </section>
 
   {#if feed.held.count > 0}

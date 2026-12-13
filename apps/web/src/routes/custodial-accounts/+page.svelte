@@ -1,6 +1,7 @@
 <script lang="ts">
   import SectionNav from '../../lib/connections/SectionNav.svelte';
   import AccountCard from '../../lib/custodial/AccountCard.svelte';
+  import { dayBefore, lastRange, openRange } from '../../lib/custodial/feed';
   import { countOf, figure, owedLine } from '../../lib/custodial/display';
   import Fig from '../../lib/custodial/Fig.svelte';
   import { CREATE_COPY } from '../../lib/custodial/create';
@@ -44,7 +45,9 @@
       last4: a.numberLast4,
       accountType: a.accountType as LinkedTarget['accountType'],
       account: l.account,
-      feedStart: l.feedStart,
+      feedStart: l.feed.ranges[0]?.start ?? null,
+      adjustFrom: (openRange(l.feed) ?? lastRange(l.feed))?.start ?? null,
+      adjustTo: lastRange(l.feed)?.end ? dayBefore(lastRange(l.feed)!.end!) : null,
       staged: l.staged,
     };
   };

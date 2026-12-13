@@ -3,9 +3,9 @@
 import { mapProviderAccount } from './api';
 
 /** Save: every account is sent, the choice or Not tracked. True when every request was accepted. */
-export async function saveChoices(entity: string, accountIds: string[], choice: Record<string, string>, fetcher?: typeof fetch): Promise<boolean> {
+export async function saveChoices(entity: string, accountIds: string[], choice: Record<string, string>, fetcher?: typeof fetch, feedStarts: Record<string, string> = {}): Promise<boolean> {
   let ok = true;
-  for (const id of accountIds) if ((await mapProviderAccount(entity, id, choice[id] || null, fetcher)).status !== 200) ok = false;
+  for (const id of accountIds) if ((await mapProviderAccount(entity, id, choice[id] || null, choice[id] ? feedStarts[id] || undefined : undefined, fetcher)).status !== 200) ok = false;
   return ok;
 }
 
