@@ -201,9 +201,9 @@ No new reach, so nothing to carry to the Principal.
 
 ---
 
-# Binding conditions against `ruling.md` @ `5fbc94cb`
+# Binding conditions against `ruling.md` @ `2f1e12ca`
 
-Read against the ruling @ `5fbc94cb`, the design @ `56721099`, and the tree at `5fbc94cb`. Ids are `SC1…`; the ruling's own ids (F0–V1, S1/S2, E1/E2, P1, A1, §n) are kept. PC1–PC12, T1–T17 and §7–§8 above are folded in here, and this section is what binds. **Six changes to the ruling text: B1 is a blocker, B2–B5 are required, B6 is a correctness fix. The rest bind the build.**
+Read against the ruling @ `2f1e12ca`, the design @ `56721099`, and the tree at `2f1e12ca`. The only change from `5fbc94cb` is E1's added sentence (an unmap is admitted in any connection state, and a provider account on an `unlinking` or `unlinked` connection keeps no range open). It matches PC7, and SC6 tests it. Ids are `SC1…`; the ruling's own ids (F0–V1, S1/S2, E1/E2, P1, A1, §n) are kept. PC1–PC12, T1–T17 and §7–§8 above are folded in here, and this section is what binds. **Six changes to the ruling text: B1 is a blocker, B2–B5 are required, B6 is a correctness fix. The rest bind the build.**
 
 ## 9. Ruling changes required (sent to architect-220 as one list)
 
@@ -321,6 +321,9 @@ Plus one pair under `REPEATABLE READ` → refused or 40001, never two commits.
 - **Plant:** the leaving provider account's own row as the latest → E counts it.
 - `finish_unlink` and a `link_health` change write nothing.
 - An empty range (E = start) is accepted and covers no day.
+- E1's any-state sentence:
+  - the unmap of a provider account whose connection is `unlinked` commits. With a fresh stamp it ends the range if it is the last one; with a stale stamp, refused only when it ends one;
+  - a range whose only other mapped provider account is on an `unlinking` connection ends at the unmap of its last `linked` one. **Plant:** two provider accounts, one connection set `unlinking` by `app.unlink_connection`, then unmap the other → `ended`.
 
 **SC7. S2, the move (with B5 and B6).** P4 lets any manager or owner move a start, on the open range only.
 
