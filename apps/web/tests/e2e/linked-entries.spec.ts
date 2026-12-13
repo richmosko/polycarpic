@@ -254,6 +254,53 @@ test.describe('V12: a For review row dated on or before the opening', () => {
   });
 });
 
+// ruling §8 and ux-216's texts (spec § Entries on linked accounts @ b0abdb40, count clause @ 3622c369). The server's answers are the db tests'; here the answers are
+// stubbed (a Playwright route), so no database is written mid-test: what is asserted is how the page reads a before_opening answer.
+test.describe('before_opening answers on the page (stubbed)', () => {
+  test.use(state('owner'));
+  test('Review and post answered 409 before_opening: the note names the account, Close is the only way out, and closing re-reads the list [red if: a generic error, or Post stays]', async ({ page }) => {
+    await page.route('**/api/v1/entities/*/drafts/post', (route) => route.fulfill({ status: 409, json: { code: 'before_opening' } }));
+    await page.goto(`${base}/transactions?entity=${ids().entity}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: /^Review Feb 20 · Comcast, −\$42\.00/ }).click();
+    const d = dialog(page);
+    await d.getByRole('combobox', { name: 'Account, line 2' }).click();
+    await page.getByRole('option').first().click();
+    await d.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect(d.getByText('Not posted.')).toBeVisible();
+    await expect(d.getByText(/Primary Checking has an opening balance dated on or after this transaction, which already counts it, so nothing was saved\. To post it, use Correct entry on the opening balance with an earlier date\./)).toBeVisible();
+    await expect(d.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
+    const reread = page.waitForRequest((r) => r.method() === 'GET' && r.url().includes('/transactions') && r.url().includes('__data.json'));
+    await d.getByRole('button', { name: 'Close' }).first().click();
+    await reread;
+  });
+  test('Post selected with one row answered before_opening and one needs an account: the banner names the payee and the count clause [red if: the clause counts the held row as staying selected]', async ({ page }) => {
+    await page.route('**/api/v1/entities/*/drafts/post-selected', async (route) => {
+      const sent = route.request().postDataJSON() as { rows: { rawTransactionId: string }[] };
+      const r = sent.rows;
+      await route.fulfill({
+        json: {
+          results: [
+            { rawTransactionId: r[0]!.rawTransactionId, status: 'posted', journalNumber: '501' },
+            { rawTransactionId: r[1]!.rawTransactionId, status: 'needs_review', gate: 'G3', code: 'before_opening' },
+            { rawTransactionId: r[2]!.rawTransactionId, status: 'needs_review', gate: 'G2', code: 'no_account' },
+            { rawTransactionId: r[3]!.rawTransactionId, status: 'posted', journalNumber: '502' },
+          ],
+        },
+      });
+    });
+    const bulk = seed<{ bulk: string }>('review.json').bulk;
+    await page.goto(`${base}/transactions?entity=${bulk}`);
+    await page.waitForLoadState('networkidle');
+    const boxes = page.getByRole('checkbox', { name: /^Select Jan 12 · Bulk Vendor/ });
+    for (const i of [0, 1, 2, 3]) await boxes.nth(i).check();
+    await button(page, 'Post 4 entries').click();
+    await expect(page.getByText('Posted 2 of 4 selected, JE-000501 to JE-000502.')).toBeVisible();
+    await expect(page.getByText('2 are still here and 1 stays selected:')).toBeVisible();
+    await expect(page.getByText(/Bulk Vendor: dated on or before the account.s opening balance, so it can.t post\. Its line in the list says how to fix it\./)).toBeVisible();
+  });
+});
+
 test.describe('SC10: the duplicates check is not asked per keystroke', () => {
   test.use(state('owner'));
   // Mutant: the check is wired to input events, so each character sends a request.
