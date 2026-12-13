@@ -406,8 +406,8 @@ export interface LinkedInfo {
   firstPostedImport: string | null;
   /** Raw rows no current range covers, for every member (V1). */
   held: { count: number };
-  /** Every move of a feed start, newest first. */
-  moves: { from: string; to: string; by: { kind: 'member'; name: string } | { kind: 'former' }; at: string; reason: string }[];
+  /** Every move of a feed start, newest first. A viewer sees `by` as `{kind: 'manager'}` with no name (Addendum 6 correction). */
+  moves: { from: string; to: string; by: { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' }; at: string; reason: string }[];
   /** A manager, and a range is open. */
   canMove: boolean;
   /** Live adjustments dated this calendar year (UTC): how many, their net signed amount on the locked account, and the latest. */
@@ -552,7 +552,7 @@ export async function linkedInfo(tx: Tx, entityId: string, manager: boolean): Pr
   const heldBy = new Map(held.rows.map((r) => [r.custodial, Number(r.n)]));
   const movesBy = new Map<string, LinkedInfo['moves']>();
   for (const r of moves.rows) {
-    movesBy.set(r.custodial, [...(movesBy.get(r.custodial) ?? []), { from: r.from, to: r.to, by: r.name === null ? { kind: 'former' as const } : { kind: 'member' as const, name: r.name }, at: r.at, reason: r.reason }]);
+    movesBy.set(r.custodial, [...(movesBy.get(r.custodial) ?? []), { from: r.from, to: r.to, by: !manager ? { kind: 'manager' as const } : r.name === null ? { kind: 'former' as const } : { kind: 'member' as const, name: r.name }, at: r.at, reason: r.reason }]);
   }
   return base.rows.map((b) => {
     const rs = rangesBy.get(b.custodial) ?? [];
