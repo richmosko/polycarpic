@@ -50,7 +50,11 @@ Each point gives its mechanism and a recommendation. **P** = the Principal's (th
     - (iii) the start taken from the first batch's earliest row. A later back-fill batch with older rows would then be held, which is the behaviour the choice was meant to avoid.
   - **The cheap sound form.** An account with nothing posted needs no floor, because no hand line can sit under any start. A start picked too late is corrected by Move feed start, earlier. The definer refuses the move only over a hand line, and there are none, so it always succeeds. Rows held before the old start then become postable.
   - **The page.** The date field alone. For an account with nothing posted, the field has no floor and is empty until chosen. Its help says a later move can bring it earlier.
-  - **Seceng.** seceng-220 is asked for its word. If it differs from this, I add it here before the ruling.
+  - **Seceng: agreed, with two conditions.**
+    1. Every writer of the ranges table is a `poly_journal` definer. pgTAP shows `poly_worker` holds no INSERT, UPDATE or DELETE on it. Test: an insert as `poly_worker` → 42501.
+    2. Rows dated before a start picked too late are listed under U1 (For review, with a reason line, no Review), so a wrong pick shows.
+
+    The start's cap (today UTC + 1) is U7's answer.
 - **U3: confirmed, with two precisions.**
   - (a) It counts only lines on the custodial account's **locked account**, from live entries (not a reversal, and not reversed). The floor is the later of that line's date and the end of the account's last range. That end matters on `#change-ended`.
   - (b) The definer enforces the same floor, so the page's text and the refusal agree.
