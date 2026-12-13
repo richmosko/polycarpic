@@ -3376,3 +3376,7 @@ ol.backup-codes { margin-top: 0; }
   .feed-held-row { grid-template-columns: 1fr auto; }
   .feed-held-date { grid-column: 1 / -1; }
 }
+.feed-moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.feed-moves li { display: grid; grid-template-columns: 220px 220px 1fr; gap: 4px 12px; color: var(--muted-foreground); }
+.feed-move-dates { color: var(--foreground); }
+@media (max-width: 760px) { .feed-moves li { grid-template-columns: 1fr; } }
