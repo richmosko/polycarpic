@@ -3314,3 +3314,7 @@ ol.backup-codes { margin-top: 0; }
   .je-linked .je-modal-footer .footer-hint { flex: 1 1 100%; }
 }
 .posted-payee .lk-why { display: block; font-weight: 400; }
+@media (max-width: 760px) {
+  .pending-summary.lk-wrap { flex-wrap: wrap; row-gap: 8px; }
+  .pending-summary.lk-wrap .pending-trail { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+}
