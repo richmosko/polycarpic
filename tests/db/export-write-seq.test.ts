@@ -132,7 +132,7 @@ describe('R4 each exported table: insert, update, delete bump once per statement
     const { postEntry } = await import('../../packages/ledger/src/index.ts');
     const { asUser, legs } = await import('./helpers/posting');
     const r = rawIn();
-    await asUser(w().owner, (_q, tx) => postEntry(tx, { sourceRef: 'manual', entityId: w().e, postingDate: '2026-02-02', description: 'bump posting',
+    await asUser(w().owner, (_q, tx) => postEntry(tx, { sourceRef: 'import', entityId: w().e, postingDate: '2026-02-02', description: 'bump posting',
       lines: legs(w(), r).map((l) => ({ accountId: l.account, currency: 'USD', nativeAmount: l.amount, baseAmount: l.amount })) }));
     // raw insert (2) + the posting's entry, lines, chain row and counter statements: more than the raw rows alone
     expect(seq(w().e) - a0).toBeGreaterThan(2n);

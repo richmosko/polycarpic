@@ -66,7 +66,7 @@ describe('S12 one snapshot: postings committing while an export runs appear in n
       let i = 0;
       while (!stop && i < 40) {
         const r = raws[i++]!;
-        await asUser(x.w.owner, (_q, tx) => postEntry(tx, { sourceRef: 'manual', entityId: x.w.e, postingDate: '2026-02-03', description: `race ${i}`,
+        await asUser(x.w.owner, (_q, tx) => postEntry(tx, { sourceRef: 'import', entityId: x.w.e, postingDate: '2026-02-03', description: `race ${i}`,
           lines: legs(x.w, r).map((l) => ({ accountId: l.account, currency: 'USD', nativeAmount: l.amount, baseAmount: l.amount })) }));
       }
       done = true;

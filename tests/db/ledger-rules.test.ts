@@ -15,7 +15,7 @@ const one = (sql: string) => must(sql, f.db).rows[0];
 const NO_ACTOR = 'journal entries need a signed-in user';
 const RLS = 'new row violates row-level security policy for table "journal_entry"';
 const counter = (e: string) => Number(one(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`)[0]);
-const entry = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${e}', '2026-02-01', 'r', 'manual') RETURNING id`;
+const entry = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${e}', '2026-02-01', 'r', 'import') RETURNING id`; // 'import': the hand guards fire before the foreign keys these cases pin
 
 beforeAll(async () => { f = await ledgerFixture(); });
 afterAll(async () => { await f?.close(); });
@@ -425,8 +425,8 @@ describe('F1: a line on a committed entry, one row per caller (the per-caller ta
 describe('replica mode: the entry triggers fire (ENABLE ALWAYS)', () => {
   let n = 0;
   const fresh = async () => { const e = await scratchEntity(f, O); return { e, a: seedAccounts(f.db, e, `rp${++n}`) }; };
-  const ENTRY = `INSERT INTO public.journal_entry (entity_id, posting_date, description, journal_number, actor_kind, actor_id, created_txid, reverses_entry_id)
-    VALUES ($1, '2026-02-01', 'replica', $2, 'user', $3, pg_current_xact_id(), $4) RETURNING id`;
+  const ENTRY = `INSERT INTO public.journal_entry (entity_id, posting_date, description, journal_number, actor_kind, actor_id, created_txid, reverses_entry_id, source_ref)
+    VALUES ($1, '2026-02-01', 'replica', $2, 'user', $3, pg_current_xact_id(), $4, CASE WHEN $4::uuid IS NULL THEN 'manual' END) RETURNING id`;
   const line = (c: { q: any }, id: string, e: string, acct: string, no: number, amt: string) =>
     c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [id, e, no, acct, amt]);
   /** A superuser connection in replica mode holding a forged marker for the entity's owner. */

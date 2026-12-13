@@ -27,10 +27,18 @@ beforeAll(async () => {
     if (def) await c.q(`ALTER TABLE public.journal_entry DROP CONSTRAINT ${T216.CHECK_NAME}`);
     unmarked = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, DATE '2026-01-15', 'older unmarked') RETURNING id`, [w.e]))[0].id;
     await c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 10, 10), ($1, $2, 2, $4, 'USD', -10, -10)`, [unmarked, w.e, w.expenses, w.income]);
-    if (def) await c.q(`ALTER TABLE public.journal_entry ADD CONSTRAINT ${T216.CHECK_NAME} ${def}`);
-    await c.commit();
+    await c.commit(); // the deferred triggers fire here; an ALTER TABLE in the same transaction would refuse with pending trigger events
   } finally {
     await c.end();
+  }
+  if (def) {
+    const d = await openSuper(db, w.manager.id);
+    try {
+      await d.q(`ALTER TABLE public.journal_entry ADD CONSTRAINT ${T216.CHECK_NAME} ${def}`);
+      await d.commit();
+    } finally {
+      await d.end();
+    }
   }
 }, 120_000);
 afterAll(() => disconnect());

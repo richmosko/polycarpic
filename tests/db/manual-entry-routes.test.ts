@@ -320,7 +320,7 @@ describe('not_correctable (the original is not a hand entry, is a reversal, or t
     let b: unknown = body();
     if (what.startsWith('imported')) {
       target = await asUser(w.manager, async (q) => {
-        const id = await rawEntry(q, w, null);
+        const id = await rawEntry(q, w, 'import'); // POLY-216: 'imported' is now the marker 'import' (an unmarked entry cannot exist)
         await rawLine(q, w, id, 1, w.expenses, '5.0000');
         await rawLine(q, w, id, 2, w.income, '-5.0000');
         return id;

@@ -30,7 +30,9 @@ describe('the golden vectors, stored as rows', () => {
   beforeAll(() => {
     db = cloneMigrated();
     // The rows are written exactly as the vector gives them: no stamp, no write-time normalisation, no bidi CHECK (the right-to-left vector).
+    // POLY-216 (qa-fixture-changes.md): the vectors carry their own source_ref text, which the hash covers and which is no marker; the marker CHECK is dropped on this throwaway clone only.
     must(`ALTER TABLE public.journal_line DROP CONSTRAINT journal_line_memo_text_check;
+      ALTER TABLE public.journal_entry DROP CONSTRAINT IF EXISTS journal_entry_marked;
       ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_10_stamp;
       ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_10_open_entry, DISABLE TRIGGER journal_line_15_chain_guard;
       ALTER TABLE public.entity_journal_counter DISABLE TRIGGER USER;`, db);

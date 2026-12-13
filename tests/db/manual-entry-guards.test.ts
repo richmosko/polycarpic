@@ -201,12 +201,13 @@ describe('S1 and R1 with both guards live', () => {
     const man = await committed('manual');
     const open = await opening(h.asset, '9.0000');
     const cases: [string, string, string][] = [['opening of manual', man, 'opening'], ['manual of opening', open, 'manual']];
+    const acc = fresh(); // outside the transaction: a synchronous superuser statement inside it would wait on its locks and hang the loop
     for (const [name, orig, marker] of cases) {
       let id = '';
       const f = await at(async (q) => {
         await reverse(q, orig);
         id = await rawEntry(q, w, marker, { replaces: orig });
-        if (marker === 'opening') { await rawLine(q, w, id, 1, fresh(), D); await rawLine(q, w, id, 2, h.obe, NEG); }
+        if (marker === 'opening') { await rawLine(q, w, id, 1, acc, D); await rawLine(q, w, id, 2, h.obe, NEG); }
         else { await rawLine(q, w, id, 1, w.expenses, D); await rawLine(q, w, id, 2, w.income, NEG); }
       });
       expect([name, f.code, f.message]).toEqual([name, '23514', T.S1(id)]);

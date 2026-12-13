@@ -55,7 +55,7 @@ describe('postEntry', () => {
   });
   it('an account of another entity is refused 23503 and rolls the whole posting back, the number included', async () => {
     const x = await ent(), y = await ent();
-    const r = await fail(post(O, x.e, L2(y.a, '1.0000')));
+    const r = await fail(post(O, x.e, L2(y.a, '1.0000'), { sourceRef: 'import' })); // POLY-216: the 'manual' line guard (23514) would answer before the foreign key
     expect(r.code).toBe('23503');
     expect(entryCount(x.e)).toBe(0);
     expect(last(x.e)).toBe(0);
@@ -145,7 +145,7 @@ describe('correctEntry (assertion 16)', () => {
   it('a replacement refused by the database (an account of another entity, 23503) leaves neither entry and the counter unchanged', async () => {
     const { e, original } = await setup();
     const other = await ent();
-    const r = await fail(f.tenant(O, (tx) => L.correctEntry(tx, original.id, replacement(other.a))));
+    const r = await fail(f.tenant(O, (tx) => L.correctEntry(tx, original.id, { ...replacement(other.a), sourceRef: 'import' }))); // 'import': the hand guard would answer 23514 before the foreign key
     expect(r.code).toBe('23503');
     expect(entryCount(e)).toBe(1);
     expect(last(e)).toBe(1);
