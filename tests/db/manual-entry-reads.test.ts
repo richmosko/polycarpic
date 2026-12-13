@@ -47,7 +47,7 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
     const rows = await read();
     expect(rows.length).toBeGreaterThan(10);
     // POLY-216: systemKey. POLY-220 (ruling §4): a locked, active account also carries feedRanges; no other row has the key.
-    for (const r of rows) expect(Object.keys(r).sort(), r.id).toEqual([...(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes'] as string[]), ...(lockedIds().has(r.id) && r.takes === 'yes' ? ['feedRanges'] : [])].sort());
+    for (const r of rows) expect(Object.keys(r).sort(), `${r.id} takes=${r.takes} locked=${lockedIds().has(r.id)}`).toEqual([...(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes'] as string[]), ...(lockedIds().has(r.id) && r.takes === 'yes' ? ['feedRanges'] : [])].sort());
     expect(rows.map((r) => r.number)).toEqual([...rows.map((r) => r.number)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
     expect(rows.find((r) => r.id === h.root), 'a root').toBeUndefined();
     expect(new Set(rows.map((r) => r.class))).toEqual(new Set(['asset', 'liability', 'equity', 'income', 'expense']));

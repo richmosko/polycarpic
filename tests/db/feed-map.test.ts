@@ -61,6 +61,24 @@ describe('S1: a map with no open range opens one (P1)', () => {
     expect(Object.keys(ev[0]!.payload).sort()).toEqual([...AUDIT_KEYS]);
     expect(ev[0]!.payload).toEqual({ custodial_account_id: f.custodial, range_id: cur[0]!.feedId, from: null, to: '2026-02-01' });
   });
+  it('Addendum 5 section 6: an unmap of an unmapped, tracked account sets tracked false with no range and no step-up; the same unmap again writes nothing (row version and audit count unchanged)', async () => {
+    const f = await unfed(w);
+    expect(trackedOf(db, f.pa), 'the fixture starts tracked').toBe(true);
+    const before = rangeHash(db, w.e);
+    const old = nextManager(w);
+    const first = await mapRoute(w, old.handle, f.pa, { custodialAccountId: null });
+    expect(first.status, first.text).toBe(200);
+    expect(trackedOf(db, f.pa)).toBe(false);
+    expect(mappedTo(db, f.pa)).toBeNull();
+    expect(rangeHash(db, w.e), 'no range written').toEqual(before);
+    const version = () => one(db, `SELECT xmin::text FROM public.provider_account WHERE id = '${f.pa}'`);
+    const audits = () => one(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
+    const v1 = version();
+    const a1 = audits();
+    const second = await mapRoute(w, nextManager(w).handle, f.pa, { custodialAccountId: null });
+    expect(second.status, second.text).toBe(200);
+    expect([version(), audits()], 'a repeated unmap changes nothing').toEqual([v1, a1]);
+  });
   it('feedStart is required when the map opens a range: 400 invalid (route) and 22023 "feed start is required" (definer); a feedStart on an unmap is refused too', async () => {
     const f = await unfed(w);
     const h = rangeHash(db, w.e);

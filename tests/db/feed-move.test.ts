@@ -194,36 +194,31 @@ describe('S2: who, which range, which reason', () => {
 });
 
 describe('the preview: exact rows, in the direction that offers or stops (A6)', () => {
-  const ids = (rows: { rawTransactionId: string }[]) => rows.map((r) => r.rawTransactionId).sort();
-  it('earlier: offered = the held rows the new start would cover, stopped = []; later: stopped = the unposted rows it would uncover, offered = []', async () => {
+  // Addendum 5 section 5: the body is {offered, stopped}, each {count, from, to}; both dates are null exactly when the count is 0. A test that reads rows is wrong.
+  const NONE = { count: 0, from: null, to: null };
+  it('earlier: offered counts the held rows the new start would cover, with their least and greatest date, stopped is empty; later: stopped likewise, offered is empty; the body is compared whole', async () => {
     const f = await fedFrom(w, '2026-05-10');
     const other = await fedFrom(w, '2026-05-10');
-    const inRange = raw(w, { providerAccount: f.pa, date: '2026-05-12' });
-    const held = raw(w, { providerAccount: f.pa, date: '2026-05-05' });
-    const heldFar = raw(w, { providerAccount: f.pa, date: '2026-04-01' });
+    raw(w, { providerAccount: f.pa, date: '2026-05-12' });
+    raw(w, { providerAccount: f.pa, date: '2026-05-05' });
+    raw(w, { providerAccount: f.pa, date: '2026-05-03' });
+    raw(w, { providerAccount: f.pa, date: '2026-04-01' }); // before the new start: not covered by it
     raw(w, { providerAccount: other.pa, date: '2026-05-05' }); // another custodial account
     const orphan = (await unfed(w)).pa;
     raw(w, { providerAccount: orphan, date: '2026-05-05' }); // an unmapped provider account
     const e = await previewRoute(w, mgr().handle, f.custodial, '2026-05-01');
     expect(e.status, e.text).toBe(200);
-    expect(Object.keys(e.body).sort()).toEqual(['offered', 'stopped']);
-    expect(ids(e.body.offered)).toEqual(ids([{ rawTransactionId: held.id }]));
-    expect(e.body.stopped).toEqual([]);
-    const l = await previewRoute(w, mgr().handle, f.custodial, '2026-05-11');
-    expect(l.status, l.text).toBe(200);
-    expect(l.body.offered).toEqual([]);
-    expect(Object.keys(l.body.stopped[0] ?? { rawTransactionId: 1, date: 1, payee: 1, amount: 1 }).sort()).toEqual(['amount', 'date', 'payee', 'rawTransactionId']);
-    expect(l.body.stopped).toEqual([]); // nothing unposted sits in [S, S2) here
-    const l2 = await previewRoute(w, mgr().handle, f.custodial, '2026-05-13');
-    expect(ids(l2.body.stopped)).toEqual(ids([{ rawTransactionId: inRange.id }]));
-    expect(l2.body.offered).toEqual([]);
-    expect(heldFar.id).toBeTruthy();
+    expect(e.body).toEqual({ offered: { count: 2, from: '2026-05-03', to: '2026-05-05' }, stopped: NONE });
+    const l0 = await previewRoute(w, mgr().handle, f.custodial, '2026-05-11');
+    expect(l0.body, 'a count 0 answer carries null dates').toEqual({ offered: NONE, stopped: NONE });
+    const l = await previewRoute(w, mgr().handle, f.custodial, '2026-05-13');
+    expect(l.body).toEqual({ offered: NONE, stopped: { count: 1, from: '2026-05-12', to: '2026-05-12' } });
   });
-  it('a posted row is excluded from both lists', async () => {
+  it('a posted row is not counted in either direction', async () => {
     const f = await fedFrom(w, '2026-05-10');
     await importOn(f, '2026-05-12');
     const l = await previewRoute(w, mgr().handle, f.custodial, '2026-05-20');
-    expect(l.body.stopped, 'the posted import is not stopped (S2 refuses that move instead)').toEqual([]);
+    expect(l.body, 'the posted import is not stopped (S2 refuses that move instead)').toEqual({ offered: NONE, stopped: NONE });
   });
   it('a viewer is 403, an outsider the one 404, a bad date is 400 invalid; the preview writes nothing', async () => {
     const f = await fedFrom(w, '2026-05-10');

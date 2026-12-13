@@ -40,8 +40,11 @@ type W = { db: string; e: string; owner: { id: string } };
 const world = async (db: string): Promise<W> => {
   const owner = randomUUID();
   const e = randomUUID();
+  // the entity's creator trigger reads the identity marker (app.tx_identity, keyed by the transaction), which is planted with triggers off
   must(`BEGIN; INSERT INTO public."user" (id, name, email) VALUES ('${owner}', 'Seed Owner', 'owner.${e.slice(0, 8)}@qa.test');
-    SELECT set_config('app.user_id', '${owner}', true);
+    SET LOCAL session_replication_role = replica;
+    INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${owner}', NULL, 'session');
+    SET LOCAL session_replication_role = origin;
     INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id)
       VALUES ('${e}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Backfill ${e.slice(0, 6)}', 'business_pass_through', '${owner}');
     COMMIT;`, db);
@@ -63,7 +66,8 @@ let n = 0;
 async function acct(w: W, connection: string, o: { rows?: string[]; tracked?: boolean } = {}) {
   const t = `bf${++n}`;
   const custodial = one(w.db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${w.e}', 'Bank ${t}', 'Bank Q', 'checking') RETURNING id`);
-  const account = one(w.db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND custodial_account_id = '${custodial}' AND nature_class = 'cash'`);
+  const account = one(w.db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id, nature_class)
+    SELECT entity_id, '${1500 + n}', 'Cash ${t}', 'asset', 'debit', 'USD', id, '${custodial}', 'cash' FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'cash' RETURNING id`);
   const pa = one(w.db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${w.e}', '${connection}', 'pa-${t}', 'Acct ${t}', '${custodial}') RETURNING id`);
   if (o.tracked === false) must(`UPDATE public.provider_account SET tracked = false WHERE id = '${pa}'`, w.db);
   for (const d of o.rows ?? []) rawAt(w, connection, pa, d);
