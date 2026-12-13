@@ -47,5 +47,15 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
     VALUES ('${entity}', '${connection}', '${batch}', '${savingsAccount}', '2026-02-10', -2100.00, 'USD', 'Rent', sha256(convert_to('${entity}|savings|2', 'UTF8'))) RETURNING id`);
   raw('Comcast', '-42.00', feedStart, 1);
   raw('Stripe Payout', '1500.00', dupDate, 2);
+  // POLY-220: a feed is a stored range, opened through the map, no longer the first raw row's date. The fixture plants each started version as poly_journal (the
+  // guard admits no other writer). Savings starts the day after its opening, so its 2026-02-10 bank row is HELD (before the feed), not counted twice.
+  const openFeed = (custodial: string, provider: string, start: string) =>
+    one(`SET LOCAL ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
+      (id, entity_id, custodial_account_id, feed_id, kind, starts_on, connection_id, provider_account_id, actor_user_id)
+      SELECT n.id, '${entity}', '${custodial}', n.id, 'started', DATE '${start}', '${connection}', '${provider}', '${u.owner}' FROM n RETURNING id`);
+  openFeed(checking, account, feedStart);
+  openFeed(brokerage, brokerAccount, feedStart);
+  openFeed(card, cardAccount, feedStart);
+  openFeed(savings, savingsAccount, '2026-02-11');
   return { entity, db, checking, brokerage, bare, card, savings, feedStart, dupDate };
 }

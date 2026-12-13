@@ -52,14 +52,14 @@ test.describe('the map step', () => {
     await expect(page.getByText(`${ACCOUNTS} of ${ACCOUNTS} tracked`)).toBeVisible();
     return { before, patches };
   }
-  test('Skip for now sends one PATCH per account, each body exactly {custodialAccountId:null, tracked:false}, and the new card tracks nothing  [red if: Skip sends nothing, a different body, or leaves accounts tracked and unmapped]', async ({ page }) => {
+  test('Skip for now sends one PATCH per account, each body exactly {custodialAccountId:null} (Addendum 5 section 6), and the new card tracks nothing  [red if: Skip sends nothing, a different body, or leaves accounts tracked and unmapped]', async ({ page }) => {
     const { before, patches } = await toMapStep(page);
     await page.getByRole('button', { name: 'Skip for now' }).click();
     await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);
     await expect.poll(() => patches.length).toBe(ACCOUNTS);
     for (const p of patches) {
       expect(p.url).toMatch(/\/provider-accounts\/[0-9a-f-]{36}$/);
-      expect(p.body).toEqual({ custodialAccountId: null, tracked: false });
+      expect(p.body).toEqual({ custodialAccountId: null });
     }
     expect(new Set(patches.map((p) => p.url)).size, 'one PATCH for each account').toBe(ACCOUNTS);
     await expect(page.getByText('Not tracked', { exact: true })).toHaveCount(before.untracked + ACCOUNTS);
