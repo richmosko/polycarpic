@@ -14,6 +14,7 @@ import { link, seed, type Row } from './chain-encoder';
 import { sessionWithHandle } from './handle';
 import { acct as acctByKey } from './chart';
 import { asUser, categoryOf, entry, handDraft, legs, raw, world, type Raw, type User, type World } from './posting';
+import { plantRange } from './feeds';
 import { must } from './sql';
 import { api, signedIn, type Answer } from './web-api';
 
@@ -107,6 +108,7 @@ const one = (db: string, sql: string): string => must(sql, db).rows[0]![0]!;
 async function fill(w: World, tag: string): Promise<void> {
   const r1: Raw = raw(w, { payee: `Payee ${tag} 1`, memo: `memo ${tag} 1`, payload: { source: 'qa', tag } });
   const r2: Raw = raw(w, { amount: '-20.00', payee: `Payee ${tag} 2`, memo: null });
+  plantRange(w.db, w, { custodial: w.custodial, kind: 'started', start: '2000-01-01' }); // POLY-220: the rows are posted below, so a feed covers them; this is also the row of the sixteenth table
   // two postings through @poly/ledger (bank transaction r1 and r2), drafts made by hand then linked
   await asUser(w.owner, async (qq, tx) => {
     for (const r of [r1, r2]) {

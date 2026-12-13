@@ -12,9 +12,13 @@ vi.mock('../../packages/config/src/log.ts', async (orig) => {
 
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
-import { asUser, cardWith, count, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, postSelected, providerAccountOf, raw, removeRule, rowRef, rowsOf, save, statusOf, world, type Line, type Raw, type User, type World } from './helpers/posting';
+import { asUser, cardWith, count, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, postSelected, providerAccountOf, raw, removeRule, rowRef, rowsOf, save, statusOf, world as baseWorld, type Line, type Raw, type User, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 import { plantCategory } from './helpers/chart';
+import { plantRange } from './helpers/feeds';
+// POLY-220: raw rows on a mapped provider account are held until a feed covers their dates; these tests post them, so the world's account gets an open range from 2000 (what 0055's backfill gave a linked account).
+const world = async (db: string): Promise<World> => { const w = await baseWorld(db); plantRange(db, w, { custodial: w.custodial, kind: 'backfilled', start: '2000-01-01', actor: null }); return w; };
+
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });

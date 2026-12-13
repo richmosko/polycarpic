@@ -261,7 +261,7 @@ describe('V1 / SC12 (T12): held rows stay visible to every member', () => {
     expect(p1.body.more).toBe(true);
     const dates = p1.body.rows.map((x: any) => x.date);
     expect([...dates].sort().reverse()).toEqual(dates);
-    const p2 = await heldRoute(w, w.viewer.handle, f.custodial, dates.at(-1));
+    const p2 = await heldRoute(w, w.viewer.handle, f.custodial, `${dates.at(-1)}_${p1.body.rows.at(-1).rawTransactionId}`);
     expect(p2.body.rows.length).toBeGreaterThan(0);
     expect(p2.body.rows.length).toBeLessThanOrEqual(2);
     expect(p2.body.more).toBe(false);

@@ -37,6 +37,8 @@ async function load(world: World, as: As, o: { entry?: string; posted?: string }
 const manualOf = (r: any): ManualRow[] => r.posted.filter((x: any) => x.kind === 'manual');
 
 describe('entryAccounts (§2.2): every non-root account with its class and why it takes no entries', () => {
+  // a locked account is one whose ledger_account carries a custodial_account_id and whose class is the account's cash (or card liability) side, read from the database
+  const lockedIds = (): Set<string> => new Set(rowsOf(db, `SELECT a.id FROM public.ledger_account a JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id WHERE a.entity_id = '${w.e}' AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`).map((r) => r[0]!));
   const read = async (): Promise<EntryAccount[]> => {
     const { entryAccounts } = (await import('../../packages/ledger/src/index.ts')) as any;
     return asUser(w.manager, (_q, tx) => entryAccounts(tx, w.e));
@@ -45,7 +47,7 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
     const rows = await read();
     expect(rows.length).toBeGreaterThan(10);
     // POLY-216: systemKey. POLY-220 (ruling §4): a locked, active account also carries feedRanges; no other row has the key.
-    for (const r of rows) expect(Object.keys(r).sort(), r.id).toEqual([...(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes'] as string[]), ...([h.custodialCash, h.cardLiability].includes(r.id) ? ['feedRanges'] : [])].sort());
+    for (const r of rows) expect(Object.keys(r).sort(), r.id).toEqual([...(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes'] as string[]), ...(lockedIds().has(r.id) && r.takes === 'yes' ? ['feedRanges'] : [])].sort());
     expect(rows.map((r) => r.number)).toEqual([...rows.map((r) => r.number)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
     expect(rows.find((r) => r.id === h.root), 'a root').toBeUndefined();
     expect(new Set(rows.map((r) => r.class))).toEqual(new Set(['asset', 'liability', 'equity', 'income', 'expense']));
@@ -70,7 +72,10 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
       (await postableAccounts(tx, w.e)).map((r: { id: string }) => r.id).sort(),
     ]);
     const securities = (await read()).filter((r) => r.takes === 'securities').map((r) => r.id);
-    expect(yes).toEqual(postable.filter((id: string) => !securities.includes(id)));
+    const await0 = yes;
+    // POLY-220 (ruling §4): a locked, active account is `yes` too, and postableAccounts leaves the locked accounts out
+    const locked = [...lockedIds()].filter((id) => (await0).includes(id));
+    expect(yes).toEqual([...new Set([...postable, ...locked])].filter((id: string) => !securities.includes(id)).sort());
   });
   it('postableAccounts widens its class to liability and equity', async () => {
     const { postableAccounts } = (await import('../../packages/ledger/src/index.ts')) as any;

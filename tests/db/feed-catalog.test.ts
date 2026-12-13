@@ -33,7 +33,7 @@ describe('definers.json (137) against the catalog', () => {
     expect(one(db, `SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid = '${FEED_FN}'::regprocedure`)).toBe('poly_journal');
     expect(one(db, `SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid = '${FEED_GUARD}'::regprocedure`)).toBe('poly_owner');
     expect(loadAllow().some((a) => /guard_feed_range|feed_start_at/.test(a.function))).toBe(false);
-    expect(one(db, `SELECT proconfig::text FROM pg_proc WHERE oid = '${FEED_FN}'::regprocedure`)).toContain('search_path=""');
+    expect(one(db, `SELECT (proconfig @> ARRAY['search_path=""'])::text FROM pg_proc WHERE oid = '${FEED_FN}'::regprocedure`)).toBe('true');
   });
   it('EXECUTE: poly_app holds feed_start_at, map and move; poly_worker, poly_govern and PUBLIC hold none of the five definers', () => {
     for (const f of [FEED_FN, FEED_DEFINERS[0], FEED_DEFINERS[1]]) expect(one(db, `SELECT has_function_privilege('poly_app', '${f}', 'EXECUTE')::text`), f).toBe('true');
@@ -100,8 +100,8 @@ describe('the triggers (§3.9): nine new names, each ENABLE ALWAYS; the deferred
     expect(Number(audit[0]) & (4 | 8 | 16)).toBe(4);
     const unlink = tg('provider_connection_46_feed_end')[1]!;
     expect(unlink).toContain('UPDATE OF state');
-    expect(unlink).toMatch(/OLD\.state = 'linked'/);
-    expect(unlink).toMatch(/NEW\.state = 'unlinking'/);
+    expect(unlink.toLowerCase()).toMatch(/old\.state = 'linked'/);
+    expect(unlink.toLowerCase()).toMatch(/new\.state = 'unlinking'/);
   });
   it('the three write-sequence triggers run app.bump_write_seq at statement level', () => {
     const r = rowsOf(db, `SELECT tgname, tgtype::int, tgfoid::regproc::text FROM pg_trigger WHERE tgrelid = '${FEED_TABLE}'::regclass AND tgname ~ '_95_write_seq_' ORDER BY 1`);

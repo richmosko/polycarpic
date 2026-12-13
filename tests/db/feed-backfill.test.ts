@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { REAL_MIGRATIONS, freshDb, journalOf, migrateCli, setJournal } from './helpers/api';
 import { must } from './helpers/pg';
-import { custodialOf, one, providerAccountOf, raw, rowsOf, world } from './helpers/posting';
+import { randomUUID } from 'node:crypto';
+import { one, rowsOf } from './helpers/posting';
 import { spansOf } from './helpers/feeds';
 
 const MESSAGE = (n: number) => `POLY-220: backfill check ${n} failed`;
@@ -34,7 +35,21 @@ function at0054(mutate?: (sql: string) => string) {
   return { db, run: () => { setJournal(dir, full); return migrateCli(db, dir); } };
 }
 
-type W = Awaited<ReturnType<typeof world>>;
+// The world is planted in SQL: the web code at this commit already expects 0055's objects, so no route runs against a database at 0054.
+type W = { db: string; e: string; owner: { id: string } };
+const world = async (db: string): Promise<W> => {
+  const owner = randomUUID();
+  const e = randomUUID();
+  must(`INSERT INTO public."user" (id, name, email) VALUES ('${owner}', 'Seed Owner', 'owner.${e.slice(0, 8)}@qa.test');
+    INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id)
+      VALUES ('${e}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Backfill ${e.slice(0, 6)}', 'business_pass_through', '${owner}');`, db);
+  return { db, e, owner: { id: owner } };
+};
+const rawAt = (w: W, connection: string, pa: string, date: string): void => {
+  const batch = one(w.db, `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${w.e}', '${connection}', 'done', DATE '2026-01-01', DATE '2026-12-31', now()) RETURNING id`);
+  must(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash)
+    VALUES ('${w.e}', '${connection}', '${batch}', '${pa}', DATE '${date}', -5.0000, 'USD', 'Cafe', '', sha256(convert_to('${randomUUID()}', 'UTF8')))`, w.db);
+};
 const seedConn = (w: W, state: 'linked' | 'unlinking' | 'unlinked', health = 'ok', createdAt = '2026-01-10T12:00:00Z') => {
   const c = one(w.db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id, link_health, created_at)
     VALUES ('${w.e}', 'fake', 'aggregator', '${w.owner.id}', '${health}', '${createdAt}') RETURNING id`);
@@ -43,15 +58,28 @@ const seedConn = (w: W, state: 'linked' | 'unlinking' | 'unlinked', health = 'ok
   return c;
 };
 let n = 0;
-async function acct(w: W, connection: string, o: { rows?: string[]; tracked?: boolean; second?: boolean } = {}) {
+async function acct(w: W, connection: string, o: { rows?: string[]; tracked?: boolean } = {}) {
   const t = `bf${++n}`;
-  const c = await custodialOf(w.db, w.e, w.owner.handle, 'checking', `Bank ${t}`);
-  const pa = providerAccountOf(w.db, w.e, connection, c.custodial, `pa-${t}`);
+  const custodial = one(w.db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${w.e}', 'Bank ${t}', 'Bank Q', 'checking') RETURNING id`);
+  const account = one(w.db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND custodial_account_id = '${custodial}' AND nature_class = 'cash'`);
+  const pa = one(w.db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${w.e}', '${connection}', 'pa-${t}', 'Acct ${t}', '${custodial}') RETURNING id`);
   if (o.tracked === false) must(`UPDATE public.provider_account SET tracked = false WHERE id = '${pa}'`, w.db);
-  for (const d of o.rows ?? []) raw(w, { date: d, providerAccount: pa });
-  return { ...c, pa };
+  for (const d of o.rows ?? []) rawAt(w, connection, pa, d);
+  return { custodial, account, pa, connection };
 }
-const feedRows = (db: string, c: string) => rowsOf(db, `SELECT kind, starts_on::text, ends_on::text FROM public.custodial_feed_current WHERE custodial_account_id = '${c}' ORDER BY starts_on`);
+/** A live hand line on `account` (one line; the ledger's own triggers are off in this transaction, as ledger-chain-text plants entries). */
+let hand = 9000;
+const plantHand = (w: W, account: string, source: 'manual' | 'opening', date: string): void => {
+  const id = randomUUID();
+  const no = ++hand;
+  must(`BEGIN; SET LOCAL session_replication_role = replica;
+    UPDATE public.entity_journal_counter SET last_number = ${no} WHERE entity_id = '${w.e}';
+    INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, source_ref, created_txid)
+      VALUES ('${id}', '${w.e}', ${no}, DATE '${date}', 'planted ${source}', 'user', '${w.owner.id}', '${source}', pg_current_xact_id());
+    INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ('${id}', '${w.e}', 1, '${account}', 'USD', 10, 10);
+    COMMIT;`, w.db);
+};
+const feedRows =(db: string, c: string) => rowsOf(db, `SELECT kind, starts_on::text, ends_on::text FROM public.custodial_feed_current WHERE custodial_account_id = '${c}' ORDER BY starts_on`);
 
 describe('the backfill over the seeded world (ruling 3.7)', () => {
   let m: ReturnType<typeof at0054>;
@@ -66,9 +94,9 @@ describe('the backfill over the seeded world (ruling 3.7)', () => {
     s.fedLinked = await acct(w, linked, { rows: ['2026-02-03', '2026-02-20'] });
     s.fedUnlinked = await acct(w, gone, { rows: ['2026-02-05', '2026-03-09'] });
     s.joined = await acct(w, linked, { rows: ['2026-04-02'] });
-    const second = providerAccountOf(m.db, w.e, linked, s.joined!.custodial, 'pa-second');
-    raw(w, { date: '2026-03-15', providerAccount: second });
-    s.unfed = { custodial: (await custodialOf(m.db, w.e, w.owner.handle, 'savings', 'Plain')).custodial, pa: '' };
+    const second = one(m.db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${w.e}', '${linked}', 'pa-second', 'Second', '${s.joined!.custodial}') RETURNING id`);
+    rawAt(w, linked, second, '2026-03-15');
+    s.unfed = { custodial: one(m.db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${w.e}', 'Plain', 'Bank Q', 'savings') RETURNING id`), pa: '' };
     r = m.run();
   });
   it('the migration finishes', () => { expect(r.code, r.err + r.out).toBe(0); });
@@ -93,7 +121,7 @@ describe('the backfill over the seeded world (ruling 3.7)', () => {
 describe('legitimate states backfill and the migration finishes (Addendum 2 section 7)', () => {
   let m: ReturnType<typeof at0054>;
   let w: W;
-  const s: Record<string, { custodial: string; account: string | null; pa: string }> = {};
+  const s: Record<string, { custodial: string; account: string; pa: string; connection: string }> = {};
   let r: ReturnType<typeof migrateCli>;
   beforeAll(async () => {
     m = at0054();
@@ -116,9 +144,9 @@ describe('legitimate states backfill and the migration finishes (Addendum 2 sect
     expect(feedRows(m.db, s.d!.custodial)).toEqual([['backfilled', '2026-05-07', null]]);
   });
   it('(d) a raw row dated before its start, inserted after the migration, is held', () => {
-    const row = raw(w, { date: '2026-05-01', providerAccount: s.d!.pa });
-    expect(one(m.db, `SELECT app.feed_start_at('${w.e}', '${s.d!.custodial}', DATE '2026-05-01') IS NULL`)).toBe('t');
-    expect(one(m.db, `SELECT status FROM public.raw_transaction WHERE id = '${row.id}'`), 'held, not posted').toBe('unposted');
+    rawAt(w, s.d!.connection, s.d!.pa, '2026-05-01');
+    expect(one(m.db, `SELECT (app.feed_start_at('${w.e}', '${s.d!.custodial}', DATE '2026-05-01') IS NULL)::text`), 'no range covers it: held').toBe('true');
+    expect(one(m.db, `SELECT status FROM public.raw_transaction WHERE provider_account_id = '${s.d!.pa}' AND posted_date = DATE '2026-05-01'`), 'and not posted').toBe('unposted');
   });
 });
 
@@ -127,10 +155,7 @@ describe('check 3 extended: case (d) plus a live opening refuses (Addendum 2 sec
     const m = at0054();
     const w = await world(m.db);
     const d = await acct(w, seedConn(w, 'linked'), {});
-    const e = one(m.db, `INSERT INTO public.journal_entry (entity_id, journal_number, posting_date, description, actor_kind, actor_id, source_ref, created_txid)
-      VALUES ('${w.e}', 9001, DATE '2026-01-05', 'planted opening', 'user', '${w.owner.id}', 'opening', pg_current_xact_id()) RETURNING id`);
-    must(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES
-      ('${e}', '${w.e}', 1, '${d.account}', 'USD', 10, 10)`, m.db);
+    plantHand(w, d.account, 'opening', '2026-01-05');
     const r = m.run();
     expect(r.code).not.toBe(0);
     expect(r.err + r.out).toContain(MESSAGE(3));
@@ -159,10 +184,7 @@ describe('each postcondition fires on a plant (mutant copies of 0055)', () => {
     const m = at0054();
     const w = await world(m.db);
     const a = await acct(w, seedConn(w, 'linked'), { rows: ['2026-02-05'] });
-    const e = one(m.db, `INSERT INTO public.journal_entry (entity_id, journal_number, posting_date, description, actor_kind, actor_id, source_ref, created_txid)
-      VALUES ('${w.e}', 9002, DATE '2026-02-10', 'planted hand line', 'user', '${w.owner.id}', 'manual', pg_current_xact_id()) RETURNING id`);
-    must(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES
-      ('${e}', '${w.e}', 1, '${a.account}', 'USD', 10, 10)`, m.db);
+    plantHand(w, a.account, 'manual', '2026-02-10');
     const r = m.run();
     expect(r.code).not.toBe(0);
     expect(r.err + r.out).toContain(MESSAGE(3));

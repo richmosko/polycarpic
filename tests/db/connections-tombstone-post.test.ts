@@ -3,8 +3,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
-import { count, entriesOf, one, post, raw, rowRef, statusOf, world, debit } from './helpers/posting';
+import { count, entriesOf, one, post, raw, rowRef, statusOf, world as baseWorld, debit, type World } from './helpers/posting';
 import { api, connect, disconnect } from './helpers/web-api';
+import { plantRange } from './helpers/feeds';
+// POLY-220: raw rows on a mapped provider account are held until a feed covers their dates; these tests post them, so the world's account gets an open range from 2000 (what 0055's backfill gave a linked account).
+const world = async (db: string): Promise<World> => { const w = await baseWorld(db); plantRange(db, w, { custodial: w.custodial, kind: 'backfilled', start: '2000-01-01', actor: null }); return w; };
+
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
