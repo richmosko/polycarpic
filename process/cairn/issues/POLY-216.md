@@ -47,3 +47,8 @@ Lead picks on design-open-points.md @ 43317f4a (each once; the architect may obj
 - D14 as drawn: coined label with the industry term in the subtitle.
 NOT decided, going to the Principal one at a time: D1 (expense 7980 or equity), D2 (own dialog or free lines), D7 and D8 (opening balance before a first import; pre-feed history), D11 (what Resolve transfer does, after the architect's sizing), D12 (step-up).
 D6 (which date "feed start" is) is the architect's to rule against seceng P2.1.
+
+### @team-lead — 2026-12-12
+
+Lead pick on architect-points.md @ d176eb7b, A1: the D3 pre-fill of the difference is dropped this loop (no provider balance is stored; storing one is an import change). The manager types the amount. This revises my D3 pick at aea1947b; the two entry points stand. Follow-up for the stored provider balance to be filed at close.
+NOT decided, the Principal's: D1, D2 (now with the architect's variant: fixed two lines, offset 3200 or any hand-entry account), D7, D8, D11, D12, A2.
