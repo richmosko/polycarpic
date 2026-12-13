@@ -199,7 +199,12 @@ describe('H2 opening: before the earliest start and the earliest live non-openin
     const h = await ranged('none');
     expect(committed(await rawManual(h, '2026-03-05'))).toBe(true);
     plantRange(db, w, { custodial: h.custodial, kind: 'started', start: '2026-03-20' });
-    expect(show(await open(h.account, '2026-03-05'))).toEqual(R216.beforeFeed('2026-03-20'));
+    // Addendum 3: feedStart is the EARLIER of the range start and the earliest live non-opening line: 03-05, not 03-20 (the page offers dates before it)
+    expect(show(await open(h.account, '2026-03-05'))).toEqual(R216.beforeFeed('2026-03-05'));
+    expect((await open(h.account, '2026-03-04')).status, 'the day before the hand line commits').toBe(201);
+    const k = await ranged('none');
+    plantRange(db, w, { custodial: k.custodial, kind: 'started', start: '2026-03-20' });
+    expect(show(await open(k.account, '2026-03-20')), 'with no hand line the body carries the range start').toEqual(R216.beforeFeed('2026-03-20'));
   });
 });
 

@@ -159,11 +159,26 @@ describe('who may touch the table (T10, SC2, SC11)', () => {
     expect(refused(db, `SET LOCAL ROLE poly_worker; SELECT 1 FROM public.custodial_feed_range`).code).toBe('42501');
     expect(spansOf(db, c)).toEqual([['2026-08-01', null]]);
   });
-  it('poly_purge may DELETE only on a purged entity: on a live entity the guard refuses 42501 append-only', async () => {
+  it('poly_purge (Addendum 4): SELECT (entity_id) and DELETE only; a column other than entity_id is 42501; on a LIVE entity the guard refuses DELETE 42501 append-only', async () => {
     const c = await fresh();
     plantRange(db, w, { custodial: c, start: '2026-08-01' });
-    expectRefusal(refused(db, `SET LOCAL ROLE poly_purge; DELETE FROM public.custodial_feed_range WHERE custodial_account_id = '${c}'`), T220.GUARD_UPDATE);
+    expect(refused(db, `SET LOCAL ROLE poly_purge; SELECT reason FROM public.custodial_feed_range`).code).toBe('42501');
+    expect(refused(db, `SET LOCAL ROLE poly_purge; SELECT starts_on FROM public.custodial_feed_range`).code).toBe('42501');
+    expectRefusal(refused(db, `SET LOCAL ROLE poly_purge; DELETE FROM public.custodial_feed_range WHERE entity_id = '${w.e}'`), T220.GUARD_UPDATE);
     expect(spansOf(db, c)).toEqual([['2026-08-01', null]]);
+  });
+  it('the purge (Addendum 4): a purged entity\'s ranges are DELETED (counted, not waited on: a missing DELETE policy matches zero rows and raises nothing); a live entity\'s survive', async () => {
+    const x = await world(db);
+    const cx = (await custodialOf(db, x.e, x.owner.handle, 'checking', 'Purged')).custodial;
+    const first = plantRange(db, x, { custodial: cx, kind: 'started', start: '2026-02-01' });
+    plantRange(db, x, { custodial: cx, kind: 'ended', start: '2026-02-01', end: '2026-02-09', supersedes: first, feedId: first });
+    const live = await fresh();
+    plantRange(db, w, { custodial: live, start: '2026-02-01' });
+    expect(one(db, `SELECT count(*) FROM public.custodial_feed_range WHERE entity_id = '${x.e}'`)).toBe('2');
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL, self_user_id = NULL WHERE id = '${x.e}'; COMMIT;`, db);
+    must(`SET LOCAL ROLE poly_purge; DELETE FROM public.custodial_feed_range WHERE entity_id IN (SELECT id FROM public.entity WHERE purged_at IS NOT NULL)`, db);
+    expect(one(db, `SELECT count(*) FROM public.custodial_feed_range WHERE entity_id = '${x.e}'`), 'the purged entity\'s ranges are gone').toBe('0');
+    expect(spansOf(db, live), 'the live entity\'s survive').toEqual([['2026-02-01', null]]);
   });
   it('a direct UPDATE of provider_account.custodial_account_id as poly_app is 42501 (the revoke, SC11)', async () => {
     const c = await fresh();

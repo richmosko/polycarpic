@@ -45,10 +45,10 @@ describe('definers.json (137) against the catalog', () => {
 });
 
 describe('the table and the view (§3.1, §3.2)', () => {
-  it('RLS enabled and FORCED; one policy for poly_app (SELECT, by visible entities); poly_journal reads and inserts; poly_purge deletes; NO policy names poly_govern or poly_worker (Addendum 2)', () => {
+  it('RLS enabled and FORCED; one policy for poly_app (SELECT, by visible entities); poly_journal reads and inserts; poly_purge reads (custodial_feed_purge_select) and deletes (custodial_feed_purge_delete); NO policy names poly_govern or poly_worker (Addendum 2)', () => {
     expect(rowsOf(db, `SELECT relrowsecurity::text, relforcerowsecurity::text FROM pg_class WHERE oid = '${FEED_TABLE}'::regclass`)).toEqual([['true', 'true']]);
     const pol = rowsOf(db, `SELECT polcmd, array_to_string(ARRAY(SELECT rolname FROM pg_roles WHERE oid = ANY (polroles) ORDER BY 1), ',') FROM pg_policy WHERE polrelid = '${FEED_TABLE}'::regclass ORDER BY 2, 1`);
-    expect(pol.map((r) => r.join(':')).sort()).toEqual(['a:poly_journal', 'd:poly_purge', 'r:poly_app', 'r:poly_journal']);
+    expect(pol.map((r) => r.join(':')).sort()).toEqual(['a:poly_journal', 'd:poly_purge', 'r:poly_app', 'r:poly_journal', 'r:poly_purge']); // Addendum 4: custodial_feed_purge_select and _delete
     expect(pol.flat().join()).not.toMatch(/poly_govern|poly_worker/);
     expect(one(db, `SELECT pg_get_expr(polqual, polrelid) FROM pg_policy WHERE polrelid = '${FEED_TABLE}'::regclass AND polcmd = 'r' AND 'poly_app'::regrole = ANY (polroles)`)).toContain('visible_entities');
   });
@@ -56,7 +56,12 @@ describe('the table and the view (§3.1, §3.2)', () => {
     const has = (role: string, priv: string) => one(db, `SELECT has_table_privilege('${role}', '${FEED_TABLE}', '${priv}')::text`) === 'true';
     expect(['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'].map((p) => has('poly_app', p))).toEqual([true, false, false, false, false]);
     expect(['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'].map((p) => has('poly_journal', p))).toEqual([true, true, false, false, false]);
+    // Addendum 4: poly_purge holds DELETE and SELECT (entity_id) only, sign_in_record's form
     expect(has('poly_purge', 'DELETE')).toBe(true);
+    expect(has('poly_purge', 'SELECT'), 'no table-wide SELECT for the purge role').toBe(false);
+    expect(one(db, `SELECT has_column_privilege('poly_purge', '${FEED_TABLE}', 'entity_id', 'SELECT')::text`)).toBe('true');
+    for (const col of ['reason', 'actor_user_id', 'starts_on', 'moved_from']) expect(one(db, `SELECT has_column_privilege('poly_purge', '${FEED_TABLE}', '${col}', 'SELECT')::text`), col).toBe('false');
+    expect(rowsOf(db, `SELECT polname FROM pg_policy WHERE polrelid = '${FEED_TABLE}'::regclass AND 'poly_purge'::regrole = ANY (polroles) ORDER BY 1`)).toEqual([['custodial_feed_purge_delete'], ['custodial_feed_purge_select']]);
     for (const r of ['poly_worker', 'poly_govern']) {
       for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) expect(has(r, p), `${r} ${p}`).toBe(false);
       expect(one(db, `SELECT count(*) FROM information_schema.column_privileges WHERE table_name = 'custodial_feed_range' AND grantee = '${r}'`), `${r} column grants`).toBe('0');
