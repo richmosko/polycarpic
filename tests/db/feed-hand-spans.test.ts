@@ -115,8 +115,8 @@ describe('moves.by on the card read', () => {
     const v = await read(f, false);
     expect(v.moves).toHaveLength(1);
     expect(v.moves[0]!.by).toEqual({ kind: 'manager' });
-    const text = JSON.stringify(v.moves);
-    for (const x of [mover.id, mover.name]) expect(text, `a viewer's moves must not carry ${x}`).not.toContain(x);
+    const text = JSON.stringify(v); // the whole card read, not only the moves (Addendum 6 correction @ 24dc9e84)
+    for (const x of [mover.id, mover.name]) expect(text, `a viewer's card read must not carry ${x}`).not.toContain(x);
     expect({ from: v.moves[0]!.from, to: v.moves[0]!.to, reason: v.moves[0]!.reason }).toEqual({ from: '2026-03-10', to: '2026-03-01', reason: 'Statement starts earlier' });
   });
 });
