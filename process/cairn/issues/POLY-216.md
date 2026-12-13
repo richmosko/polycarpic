@@ -34,3 +34,16 @@ Use cases, the Principal's:
 ### @team-lead — 2026-12-12
 
 Feature started. Branch: `feature/poly-216-hand-entries-linked-accounts`. The Principal's word, 2026-12-12: "POLY-216 next" (ahead of POLY-206).
+
+### @team-lead — 2026-12-12
+
+Lead picks on design-open-points.md @ 43317f4a (each once; the architect may object with a reason before ruling):
+- D3 as drawn (Custodial Accounts card and the GL chart row; a break pre-fills the difference).
+- D4 as drawn: reason required on adjustment and on resolve transfer, 1-500 characters (matches seceng P1.4; where it is stored is the architect's).
+- D5 as drawn: cash sub-account only; holdings wait for lots (POLY-67).
+- D9 as drawn: Correct entry, reason required again.
+- D10 as drawn, with N for "stuck" left to the architect.
+- D13 as drawn; advisory, never a control (seceng P5.1).
+- D14 as drawn: coined label with the industry term in the subtitle.
+NOT decided, going to the Principal one at a time: D1 (expense 7980 or equity), D2 (own dialog or free lines), D7 and D8 (opening balance before a first import; pre-feed history), D11 (what Resolve transfer does, after the architect's sizing), D12 (step-up).
+D6 (which date "feed start" is) is the architect's to rule against seceng P2.1.
