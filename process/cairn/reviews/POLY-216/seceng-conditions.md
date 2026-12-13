@@ -135,3 +135,15 @@ Conditions (the build review checks each):
   2. Then, as `poly_app`, write its reversal and a `manual` replacement → 23514 `T.S1(id)` at commit. The same for an `adjustment` replacement.
   3. Assert `pg_get_constraintdef` and `convalidated = false` after the plant, in the same test.
 - **New hand-marker pairs: add them.** S1 has no case with `'adjustment'` anywhere in `tests/db`. Add `adjustment` replacement of `manual` and `manual` replacement of `adjustment` (each 23514 `T.S1`), plus `adjustment` replacement of `adjustment` on the same custodial account, which commits (R15).
+
+## 10. The golden-vector clone drops `journal_entry_marked` (`tests/db/ledger-chain-text.test.ts:35` @ `58eff733`)
+
+**Accepted, option (a). Do not regenerate the vectors.**
+- **Why the vectors must stay.** They are the chain's encoding spec (`packages/ledger/chain/ENCODING.md`, shared with `packages/ledger/src/chain-vectors.test.ts`). Their free-text `source_ref` values prove that field 11 hashes any text exactly. That still matters after 0054: restored ledgers keep their older unmarked and free-text rows (the CHECK is NOT VALID), and DR12 must verify them. Regenerating with only the four markers would lose that coverage and change a spec fixture to get a test past a guard.
+- **Why it is contained.** The describe already writes rows as a restore would. It is in replica mode with the stamp, open-entry and chain-guard triggers off, and the memo CHECK is dropped. It runs on its own `cloneMigrated()` database that no other describe or file uses, and it asserts chain hashes only, never a guard.
+- **Conditions.**
+  1. The drop stays in that `beforeAll`, on that clone only.
+  2. No test in that describe asserts a refusal.
+  3. The CHECK's own coverage stays in `journal-entry-marked.test.ts`, where it is never dropped.
+
+**Noted:** the adjustment S1 cells of §9 are red until the 3200 seed lands (build part 2). That is expected and not a fault.
