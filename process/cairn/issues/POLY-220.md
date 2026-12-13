@@ -35,3 +35,15 @@ A custodial account (bank, brokerage, card) is locked for the dates a feed cover
 ### @team-lead — 2026-12-13
 
 Feature started. Branch: `feature/poly-220-custodial-no-feed`. Tier: Full (architect, seceng), to confirm with the Principal. The Principal added the criterion on hand entries before the feed start and a deliberate move of the feed start (2026-12-13); it closes SECURITY R-47.
+
+### @team-lead — 2026-12-13
+
+Lead picks on `reviews/POLY-220/open-points.md` @ a42af87b (each picked once):
+- A1 adjustments in an ended range: allowed.
+- A2 adjustments on a never-fed account: not offered (opening balance, manual entries and Correct entry set its balance).
+- A3 adjustment offset on another unfed custodial account: no.
+- D1 map through a definer; `poly_app`'s `UPDATE (custodial_account_id)` revoked. seceng confirms in its conditions.
+- D2 a range table with no overlap. Extension or trigger: seceng and the architect settle it in the ruling; a new extension also needs devops's word on the image and the restore drill.
+- D3 backfill as recommended, with a refusing postcondition, qa's test over planted rows, and the lead's staging read before merge.
+- U1 rows outside every covered range are listed on For review with a reason line and no Review (matches seceng PC8).
+NOT decided, with the Principal one at a time: P1 (when the start is picked), P2 (step-up), P3 (how a feed ends; architect and seceng recommend differently), P4 and P5 (who moves a start, its record, whether owners are told), P6 (closing R-47). Size is now about POLY-216's (0.9-1.2x); the lead carries the revised estimate and the two-column scope cut to the Principal.
