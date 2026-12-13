@@ -86,6 +86,9 @@ const plantHand = (w: W, account: string, source: 'manual' | 'opening' | 'adjust
     ${draft}
     ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_10_stamp; ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_10_open_entry;
     COMMIT;`, w.db);
+  // a plant that switches a trigger off proves it is on again (ENABLE ALWAYS = 'A')
+  const off = rowsOf(w.db, `SELECT tgname FROM pg_trigger WHERE tgname IN ('journal_entry_10_stamp', 'journal_line_10_open_entry') AND tgenabled <> 'A'`);
+  if (off.length) throw new Error(`the plant left a trigger not enabled: ${JSON.stringify(off)}`);
 };
 const feedRows =(db: string, c: string) => rowsOf(db, `SELECT kind, starts_on::text, ends_on::text FROM public.custodial_feed_current WHERE custodial_account_id = '${c}' ORDER BY starts_on`).map((r) => r.map((v) => (v === '' ? null : v))); // psql prints NULL as ''
 
