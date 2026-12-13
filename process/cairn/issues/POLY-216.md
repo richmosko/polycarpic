@@ -21,13 +21,13 @@ Use cases, the Principal's:
 3. Years of history before the aggregator's window, on accounts that keep importing going forward.
 
 ## Acceptance criteria
-- [ ] A manager posts a hand adjustment on a linked account against a named reconciliation-adjustments account; the entry carries its own marker and reads as an adjustment on Posted.
-- [ ] A linked account takes one opening balance dated before its feed starts.
-- [ ] The possible-duplicate warning returns for hand entries on linked accounts (design removed from DESIGN at 48e28fb1; restore from that commit's parent).
-- [ ] Cash in Transit takes no free hand lines; a "resolve transfer" action clears a stuck or mispaired transfer and records why (the Principal, 2026-12-12).
-- [ ] Opening Balance Equity and the realized-gain accounts stay closed to hand lines.
-- [ ] The database refuses an unmarked, non-reversal entry (ruling Q1 of POLY-211, accepted for that loop only), with every existing writer shown to carry a marker.
-- [ ] The screens are designed by ux-designer before the build.
+- [x] A manager posts a hand adjustment on a linked account against a named reconciliation-adjustments account; the entry carries its own marker and reads as an adjustment on Posted. — tests/db/adjustment-routes.test.ts: "a manager adjusts a checking account up: 201 {entryId, journalNumber}, marker adjustment…"; apps/web/tests/e2e/linked-entries.spec.ts: "the row is "Balance adjustment · Primary Checking", "Reconciliation adjustment"…"
+- [x] A linked account takes one opening balance dated before its feed starts. — tests/db/linked-opening.test.ts: "the day before the first row commits, as a marked opening…" and "a date EQUAL to the feed start is refused 409 before_feed…"; apps/web/tests/e2e/linked-entries.spec.ts: "the day before the first imported day posts…"
+- [x] The possible-duplicate warning returns for hand entries on linked accounts (design removed from DESIGN at 48e28fb1; restore from that commit's parent). — tests/db/adjustment-routes.test.ts: the describe "GET …/custodial-accounts/{ca}/duplicates (R10, §10.9)"; apps/web/tests/e2e/linked-entries.spec.ts: ""Match to that transaction instead" posts nothing, closes Adjust balance and opens the Stripe Payout row for review"
+- [ ] Cash in Transit takes no free hand lines; a "resolve transfer" action clears a stuck or mispaired transfer and records why (the Principal, 2026-12-12). — deferred to POLY-71 (the Principal's pick, comment 4cc2daa7): the "resolve transfer" half is absent, so the box stays open. The first half is proved: tests/db/closed-accounts-markers.test.ts "closed account #%i, as the second line and as the first"
+- [x] Opening Balance Equity and the realized-gain accounts stay closed to hand lines. — tests/db/closed-accounts-markers.test.ts: "manual: no hand line on any of the four (L3)…", "opening: 3100 takes the opening line, the other three take nothing (L4)", "adjustment … against any of the four is refused at the line (L5)"
+- [x] The database refuses an unmarked, non-reversal entry (ruling Q1 of POLY-211, accepted for that loop only), with every existing writer shown to carry a marker. — tests/db/journal-entry-marked.test.ts: "a non-reversal entry with source_ref NULL is refused"; every writer: tests/layers/journal-sql.test.ts ("poly/journal-sql-in-ledger"), tests/db/manual-entry-guards.test.ts "Q1 limit closed (POLY-216)…"
+- [x] The screens are designed by ux-designer before the build. — docs/DESIGN/styled-screens/linked-entries.html (ux-216; design checks under process/cairn/reviews/POLY-216/); the built screens are held to it by apps/web/tests/e2e/linked-entries.spec.ts (every cell cites the drawn text)
 
 ## Comments
 
