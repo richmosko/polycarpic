@@ -305,7 +305,7 @@ describe('GET …/custodial-accounts/{ca}/duplicates (R10, §10.9)', () => {
     const r = raw(w, { date: '2026-03-03', amount: '-9.00', providerAccount: d.providerAccount });
     const made = await handPost(w, w.manager, [r], [{ account: d.account, amount: '-9.00' }, { account: w.expenses, amount: '9.00' }]);
     const a = await dup(d.custodial, { date: '2026-03-03', direction: 'decrease', amount: '9.00' });
-    expect(found(a)).toEqual([{ rawTransactionId: r.id, date: '2026-03-03', payee: expect.any(String), amount: '9.00', status: 'posted', entryId: made.entry, journalNumber: expect.any(String) }]);
+    expect(found(a)).toEqual([{ rawTransactionId: r.id, date: '2026-03-03', payee: expect.any(String), amount: '-9.00', status: 'posted', entryId: made.entry, journalNumber: expect.any(String) }]);
   });
   // Mutants: unordered; no limit; a tie broken the wrong way.
   it('at most 3, nearest date first, For review before posted on a tie', async () => {
