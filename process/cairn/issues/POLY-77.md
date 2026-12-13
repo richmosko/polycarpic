@@ -106,7 +106,3 @@ For the architect at this issue's ruling: the feed start date above is picked by
 ### @team-lead — 2026-12-12
 
 From POLY-216 (A2, Principal 2026-12-12): a bank row dated on or before a linked account's opening balance is refused at posting and stays For review until the opening is moved earlier. The dismiss action noted above must cover such rows, for a manager who does not have the earlier balance.
-
-### @team-lead — 2026-12-12
-
-From POLY-216 (D7, Principal 2026-12-12): a linked account with no imported transaction cannot take an opening balance, so a dormant account stays at zero in the books until its first row arrives. For scoping here, not ruled: a way to set an opening balance on a linked account that has had no transactions.
