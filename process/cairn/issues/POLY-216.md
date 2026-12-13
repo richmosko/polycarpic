@@ -92,3 +92,8 @@ Still open with the Principal: D7/D8.
 
 Principal's pick, 2026-12-12: D7 and D8 as drawn. On a linked account the opening balance is not offered until the first import (`no_imports`); one opening balance, then imports; itemised history from before the feed comes by file upload (POLY-77), not by hand entries.
 No point is open with the Principal. Every `[P:…]` row of the ruling stands as written.
+
+### @team-lead — 2026-12-12
+
+Principal's pick, 2026-12-12: rule F2 (architect-points.md §5 @ b3aca92e). An adjustment on a linked account is refused when the account has no imported transaction or when it is dated before the feed start; the ruling is re-issued whole to carry it.
+Open with the Principal: whether a custodial account that has never had a feed takes any hand entry (it takes none as built).
