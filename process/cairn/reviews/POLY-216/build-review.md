@@ -79,3 +79,16 @@
 - The journal SQL now sits in the ledger package, as U5 and `journal-sql.test.ts` require.
 
 The other changes are tests only: one `‮` escape in `adjust.test.ts`, and a new SC10 e2e test (one duplicates request per field commit, none per keystroke), which §8 of the ruling asks for. **The verdict stands at `c4b46ae2`.**
+
+## 6. The read-contract change (`c4b46ae2..1effd086`, packages and apps)
+
+**D6, accepted deviation.**
+- **Ruling §4:** `ManualRow.custodial` is `{id, name} | null` with `signedAmount`, for an adjustment only.
+- **As built:** `custodial` is `{id, name, institution, last4, accountType, feedStart} | null`, and both `custodial` and `signedAmount` are filled for an `opening` on a locked account as well.
+- **Why it is accepted:** the design's Posted popovers (`#opening-on-posted`, `#opening-popover`, `#adjust-popover`) name the custodial account by institution and last 4, and ux's V4 check reads that from these fields. The change widens a read and nothing else: no migration, route or openapi change, and no write path.
+- **Checked:**
+  - The join now keeps only the locked account (the `check_import_entry` definition), so an opening's 3100 line never matches and one row per entry is guaranteed.
+  - `feedStart` is the same min over raw rows, any status, read as the caller under RLS. A viewer therefore gets only a date drawn from raw rows they already read on Posted.
+  - That same date is withheld from viewers on the card (`linked.ts:38`). This is not a new disclosure, but **seceng-216 should confirm it in one line**, since the card's rule is manager-only.
+
+**The verdict stands at `1effd086`**, subject to that confirmation. ARCH states the built shape.
