@@ -80,7 +80,6 @@ const plantHand = (w: W, account: string, source: 'manual' | 'opening' | 'adjust
   const draft = o.raw ? `INSERT INTO public.draft (entity_id, raw_transaction_id, entry_id, actor_kind, actor_id, bumped_xact, bumped_at) VALUES ('${w.e}', '${o.raw}', '${id}', 'user', '${w.owner.id}', pg_current_xact_id(), now());` : '';
   const no = ++hand;
   must(`BEGIN; SET LOCAL session_replication_role = replica;
-    UPDATE public.entity_journal_counter SET last_number = ${no} WHERE entity_id = '${w.e}';
     INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, source_ref, created_txid)
       VALUES ('${id}', '${w.e}', ${no}, DATE '${date}', 'planted ${source}', 'user', '${w.owner.id}', '${source}', pg_current_xact_id());
     INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ('${id}', '${w.e}', 1, '${account}', 'USD', 10, 10);
