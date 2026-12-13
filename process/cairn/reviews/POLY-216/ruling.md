@@ -186,4 +186,25 @@ It is never NULL: each branch is a non-NULL boolean (`IS NOT NULL AND IN (…)` 
 
 **SC2 (accepted).** F1 gains a second clause. An opening on a locked account is refused (23514, F1's text) also when its `posting_date` is **on or after** the earliest `posting_date` of a live line already on that account: a line of an entry that is not a reversal, has no reversal, and is not itself an `opening`. This holds whatever the provider links say now, so unlinking and relinking moves nothing. It covers the reverse race of SC12: an import that commits first leaves a line that refuses the later opening. The read is the entity's own lines under `poly_journal`'s `USING (true)` policy, already granted. §10.5 gains SC2's test (import dated D, unlink, opening D+1 refused, D−1 commits).
 
-No other number, code or text changes.
+**The other SCs.** Only SC10 changes a rule: the page calls `GET …/duplicates` at most once per field commit (blur or change of date, direction or amount) or Post press, never per keystroke. That binds frontend. SC3–SC9 and SC11–SC13 restate this ruling's rules as tests. No other number, code or text changes.
+
+**What each adds (cases counted from `seceng-conditions.md` @ `562774ee`; files are new unless named).**
+
+| SC | Tests (cases) | Fixtures / files touched |
+|---|---|---|
+| SC1 | 6 cases × 2 roles (`poly_app` manager; superuser in replica mode) = 12, plus 1 `pg_get_constraintdef`/`convalidated` pin | — |
+| SC2 | 2 (D+1 refused, D−1 commits) | one unlink via `provider_account` UPDATE |
+| SC3 | 4 × 42501, 1 ingest still inserts, 1 pgTAP list rewritten | `11_poly_app_grants.sql`, `02_rls_catalog.sql`; `per-entity-lock.test.ts:65`; matrix row `upload-csv-ofx` |
+| SC4 | 8 L5 + 3 A1 + 1 inactive = 12 | — |
+| SC5 | 4 markers × 5 closed accounts = 20, plus 3 (3200 inactive, re-parent, child) = 23 | — |
+| SC6 | 1 `prosrc` pin over 5 functions; POLY-211's guard tests run unchanged | — |
+| SC7 | 2 (restore with an unmarked row; insert refused after `--disable-triggers` restore) | `tests/infra/backup` |
+| SC8 | 1 type test | `EntryInput` callers: 31 files (inventory §a.2) |
+| SC9 | 1 viewer page-data test, with §10.10's 4 | — |
+| SC10 | 1 log capture, 1 "typing sends nothing", with §10.9's 4 | — |
+| SC11 | POLY-211's route cases run for 2 more kinds (adjustment, opening on a locked account) | the route test file, parametrised |
+| SC12 | 2 races (both orders) + 1 catalog pin | — |
+| SC13 | 2 (FORCE back on; a new entity holds 3200) | — |
+| §2 CHECK | — | **41 files** writing unmarked entries (inventory §a.2), `tests/db/helpers/ledger.ts` `seedAccounts`, 2 e2e fixtures |
+
+Total new cases ≈ 70 plus SC11's parametrised set (unmeasured until qa writes it).
