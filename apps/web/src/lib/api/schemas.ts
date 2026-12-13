@@ -87,7 +87,7 @@ export const entityParams = z.strictObject({ id: z.uuid() });
 // Import (POLY-64 ruling §6). The link body names a source and nothing else: no user, entity, grant, hash or sealed field (K21).
 export const linkBody = z.strictObject({ provider: z.enum(LINKABLE_PROVIDERS.map((p) => p.id) as [LinkableProviderId, ...LinkableProviderId[]]) });
 /** POLY-220 §5: a map that opens a feed range names its start; `tracked` is no longer a field (the database sets it from the map). */
-export const mapBody = z.strictObject({ custodialAccountId: z.uuid().nullable(), feedStart: z.iso.date().optional() });
+export const mapBody = z.strictObject({ custodialAccountId: z.uuid().nullable(), feedStart: z.iso.date().optional() }).refine((b) => b.custodialAccountId !== null || b.feedStart === undefined, { message: 'an unmap names no feed start' });
 export const providerAccountParams = z.strictObject({ id: z.uuid(), pa: z.uuid() });
 export const providerAccount = z.strictObject({
   id: z.uuid(),

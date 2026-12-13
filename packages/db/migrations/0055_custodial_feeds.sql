@@ -44,7 +44,7 @@ ALTER TABLE public.custodial_feed_range FORCE ROW LEVEL SECURITY;--> statement-b
 REVOKE ALL ON public.custodial_feed_range FROM PUBLIC;--> statement-breakpoint
 GRANT SELECT ON public.custodial_feed_range TO poly_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON public.custodial_feed_range TO poly_journal;--> statement-breakpoint
-GRANT DELETE ON public.custodial_feed_range TO poly_purge;--> statement-breakpoint
+GRANT SELECT, DELETE ON public.custodial_feed_range TO poly_purge;--> statement-breakpoint
 CREATE POLICY custodial_feed_range_select ON public.custodial_feed_range FOR SELECT TO poly_app
   USING (entity_id = any (((SELECT app.visible_entities()))::uuid[]));--> statement-breakpoint
 CREATE POLICY custodial_feed_range_journal_select ON public.custodial_feed_range FOR SELECT TO poly_journal USING (true);--> statement-breakpoint
@@ -89,11 +89,7 @@ CREATE FUNCTION app.guard_feed_range() RETURNS trigger
     IF (NEW.supersedes_id IS NULL) IS DISTINCT FROM (NEW.kind IN ('backfilled', 'started')) THEN
       RAISE EXCEPTION 'custodial account % feed version is not valid', NEW.custodial_account_id USING ERRCODE = '23514';
     END IF;
-    IF NEW.supersedes_id IS NULL THEN
-      IF NEW.feed_id IS DISTINCT FROM NEW.id THEN
-        RAISE EXCEPTION 'custodial account % feed version is not valid', NEW.custodial_account_id USING ERRCODE = '23514';
-      END IF;
-    ELSE
+    IF NEW.supersedes_id IS NOT NULL THEN
       SELECT * INTO v_sup FROM public.custodial_feed_range s WHERE s.entity_id = NEW.entity_id AND s.id = NEW.supersedes_id;
       IF NOT FOUND
          OR v_sup.ends_on IS NOT NULL
@@ -130,12 +126,18 @@ CREATE TRIGGER custodial_feed_range_10_guard BEFORE INSERT OR UPDATE OR DELETE O
 ALTER TABLE public.custodial_feed_range ENABLE ALWAYS TRIGGER custodial_feed_range_10_guard;--> statement-breakpoint
 CREATE TRIGGER custodial_feed_range_91_no_truncate BEFORE TRUNCATE ON public.custodial_feed_range FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
 ALTER TABLE public.custodial_feed_range ENABLE ALWAYS TRIGGER custodial_feed_range_91_no_truncate;--> statement-breakpoint
+SET ROLE poly_journal;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.bump_write_seq() TO poly_owner;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
 CREATE TRIGGER custodial_feed_range_95_write_seq_ins AFTER INSERT ON public.custodial_feed_range REFERENCING NEW TABLE AS n FOR EACH STATEMENT EXECUTE FUNCTION app.bump_write_seq();--> statement-breakpoint
 CREATE TRIGGER custodial_feed_range_95_write_seq_upd AFTER UPDATE ON public.custodial_feed_range REFERENCING OLD TABLE AS o NEW TABLE AS n FOR EACH STATEMENT EXECUTE FUNCTION app.bump_write_seq();--> statement-breakpoint
 CREATE TRIGGER custodial_feed_range_95_write_seq_del AFTER DELETE ON public.custodial_feed_range REFERENCING OLD TABLE AS o FOR EACH STATEMENT EXECUTE FUNCTION app.bump_write_seq();--> statement-breakpoint
 ALTER TABLE public.custodial_feed_range ENABLE ALWAYS TRIGGER custodial_feed_range_95_write_seq_ins;--> statement-breakpoint
 ALTER TABLE public.custodial_feed_range ENABLE ALWAYS TRIGGER custodial_feed_range_95_write_seq_upd;--> statement-breakpoint
 ALTER TABLE public.custodial_feed_range ENABLE ALWAYS TRIGGER custodial_feed_range_95_write_seq_del;--> statement-breakpoint
+SET ROLE poly_journal;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.bump_write_seq() FROM poly_owner;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
 
 -- (4) New grants and the policies they need (3.5), and the revoke from poly_app (D1): the map is poly_journal's alone now.
 SET ROLE poly_govern;--> statement-breakpoint
