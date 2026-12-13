@@ -64,6 +64,28 @@ ALTER TABLE public.entity FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.ledger_account FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.chart_template_account FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 
+-- (3b) The parent lock (ruling Addendum 2, seceng §12), 0050's body with one more refusal after the two it has: a system account and a root keep their
+-- parent. Invoker, owned by poly_owner; trigger ledger_account_40_parent_lock (0036) is unchanged.
+CREATE OR REPLACE FUNCTION app.refuse_custodial_reparent() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+  AS $fn$
+  BEGIN
+    IF NEW.parent_id IS DISTINCT FROM OLD.parent_id THEN
+      IF OLD.nature_class IS NOT NULL OR OLD.custodial_account_id IS NOT NULL THEN
+        RAISE EXCEPTION 'ledger account % is a custodian sub-account; its parent cannot change', OLD.id USING ERRCODE = '23514';
+      END IF;
+      IF OLD.tax_tag IS NOT NULL THEN
+        RAISE EXCEPTION 'ledger account % carries a tax tag; its parent cannot change', OLD.id USING ERRCODE = '23514';
+      END IF;
+      IF OLD.system_key IS NOT NULL OR OLD.parent_id IS NULL THEN
+        RAISE EXCEPTION 'ledger account % is a system account; its parent cannot change', OLD.id USING ERRCODE = '23514';
+      END IF;
+    END IF;
+    RETURN NEW;
+  END
+  $fn$;--> statement-breakpoint
+
 -- (4) app.ledger_account_shape(), 0052's body: R5's key list gains 'reconciliation_adjustments'. Nothing else changes. SECURITY INVOKER, owned by
 -- poly_owner, so it is replaced before the role switch below.
 CREATE OR REPLACE FUNCTION app.ledger_account_shape() RETURNS trigger
