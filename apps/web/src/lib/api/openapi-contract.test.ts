@@ -37,6 +37,7 @@ const WANT = [
   'GET /api/v1/entities/{id}/chart',
   'GET /api/v1/entities/{id}/connections',
   'GET /api/v1/entities/{id}/custodial-accounts',
+  'GET /api/v1/entities/{id}/custodial-accounts/{ca}/duplicates', // POLY-216 §5
   'GET /api/v1/entities/{id}/invitations',
   'GET /api/v1/entities/{id}/members',
   'GET /api/v1/entities/{id}/provider-categories',
