@@ -65,7 +65,7 @@ Every finding of the check at 129c18ad is fixed in this build: F1 to F10, M1 to 
 
 ## Verdict
 
-**Passes**, with N1 to fix and W to take in. N2 and N3 may follow.
+**Passes except N1, open.** The final line waits on frontend-220 naming which row posted at 390 and why, and on a correct 390 shot. A state drawn as a refusal that shows a successful post may be a fault in what the page lets through. W is to take in; N2 and N3 may follow.
 
 - **N1. fr-refused-review at 390 shows no dialog.** The shot shows the list with a "Posted as JE-000018" toast. At 1280 the Review and post dialog shows its refusal note and Close. Re-shoot at 390, or fix it if the page does this.
 - **W. The in_feed_range refusals name the ledger account once.** They use number and name, as the picker shows it, then "it". The custodial name is not needed. "**Not posted.** 1100-001 Bank Y checking's feed start moved to Feb 27, 2025 after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date." The linked-meanwhile refusal reads the same way, ending "Choose an earlier date, or another account." (spec § Custodial feeds, entries by hand, @ this commit).
