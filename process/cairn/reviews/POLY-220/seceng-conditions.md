@@ -153,3 +153,13 @@ SC1, SC3, SC7–SC10 and SC13 are not reopened, provided that `poly_app` gains n
 ## 6. Guard exemptions
 
 None proposed yet. POLY-216's accepted forms (§4.1 and §7 of its conditions) carry over unchanged. E2E and db fixtures that used a superuser raw row to *create* a feed start must now open a range through the definer. That is a fixture, not an exemption. Any new guard-off use comes to me for a ruling before it is committed.
+
+## 7. D2: no overlap held by a trigger, not `btree_gist` (architect-220's question)
+
+**Accepted: an ENABLE ALWAYS guard trigger is enough. `btree_gist` is not needed.** T2's "as superuser" means a superuser writing with the triggers armed, replica mode included. It does not mean surviving `DISABLE TRIGGER`. The owner and superusers are outside this threat model, as with POLY-216's parent lock (its §12). Three conditions, each to be carried in the ruling:
+
+1. **The guard locks for itself.** The guard trigger takes `FOR UPDATE` on `app.entity_write_seq` for the entity before it reads. It must not count on the definer having taken the lock, so that a write made outside the definer is put in order too. *Test:* a superuser inserts an overlapping range while a definer call holds the lock → 55P03 under `lock_timeout`; after that call commits, the same insert → refused.
+2. **It is pinned.** `tgenabled = 'A'`. The trigger is listed in `LEDGER_TRIGGERS`, `gate-check.sql` and `definers.json`.
+3. **Overlaps are caught after the fact.** `gate-check.sql`, and the restore drill's checks, run a query for overlapping ranges per custodial account and expect zero. That catches a disabled trigger or a `--disable-triggers` restore after the fact, which is the gap a constraint would have closed.
+
+**D1** (revoke `poly_app`'s `UPDATE (custodial_account_id)`; the map goes through a definer): agreed. pgTAP `11_poly_app_grants` lists `poly_app`'s `UPDATE` columns on `provider_account` as exactly `(tracked)`. *Test:* a manager's direct `UPDATE … SET custodial_account_id` → 42501.
