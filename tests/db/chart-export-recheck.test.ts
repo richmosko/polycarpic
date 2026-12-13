@@ -37,7 +37,7 @@ beforeAll(async () => {
   await c.commit();
   await c.end();
   const t = await openSuper(db, owner.id);
-  const entry = (await t.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'qa before') RETURNING id`, [E]))[0].id as string;
+  const entry = (await t.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'qa before', 'manual') RETURNING id`, [E]))[0].id as string;
   const cash = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${E}' AND number = '11'`);
   const income = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${E}' AND number = '4'`);
   await t.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 100, 100), ($1, $2, 2, $4, 'USD', -100, -100)`, [entry, E, cash, income]);

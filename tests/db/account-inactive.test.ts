@@ -134,7 +134,7 @@ describe('the lock: a posting and an inactive change serialise on the entity\'s 
   /** A promise's state after `ms`, without waiting on it further. */
   const settledAfter = async (p: Promise<unknown>, ms: number): Promise<boolean> => { let s = false; p.then(() => { s = true; }, () => { s = true; }); await sleep(ms); return s; };
   const lines = async (tx: any, e: string, account: string) => {
-    const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'race') RETURNING id`, [e]))[0].id;
+    const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'race', 'manual') RETURNING id`, [e]))[0].id;
     await tx.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 7, 7), ($1, $2, 2, $4, 'USD', -7, -7)`, [entry, e, account, acct(f.db, e, 'suspense').id]);
   };
   it('posting first, inactive second: the change waits for the posting, then sees the balance and is refused 23514', async () => {

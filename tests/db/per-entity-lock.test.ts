@@ -138,7 +138,7 @@ describe('T3: the journal stamp trigger refuses a locked manager on its own (R2)
     const s = await sharedEntity(own);
     lockOnly(own, s.locked.manager.id);
     must('ALTER POLICY journal_entry_insert ON public.journal_entry WITH CHECK (true)', own);
-    const sql = `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, DATE '2026-01-15', 'qa')`;
+    const sql = `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, DATE '2026-01-15', 'qa', 'manual')`;
     await expectRefusal(tryAs(own, s.locked.manager.id, sql, [s.entity]), RLS('journal_entry'));
     await writesOne(s.twin.manager.id, sql, [s.entity], { db: own });
   });

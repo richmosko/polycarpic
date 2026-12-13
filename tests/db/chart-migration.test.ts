@@ -65,7 +65,7 @@ BEGIN; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_c
     // replica mode: the journal's marker, chain and balance triggers are skipped, so the planted entry is a bare old-style row (the lines are what the migration must leave alone)
     const entry = must(`BEGIN;
       INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, 'session');
-      WITH en AS (INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ('${e}', '2026-01-15', '${desc}') RETURNING id),
+      WITH en AS (INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${e}', '2026-01-15', '${desc}', 'manual') RETURNING id),
       l1 AS (INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) SELECT id, '${e}', 1, '${legs[0]![0]}', 'USD', ${legs[0]![1]}, ${legs[0]![1]} FROM en),
       l2 AS (INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) SELECT id, '${e}', 2, '${legs[1]![0]}', 'USD', ${legs[1]![1]}, ${legs[1]![1]} FROM en)
       SELECT id FROM en; COMMIT;`, db).rows[0]![0]!;

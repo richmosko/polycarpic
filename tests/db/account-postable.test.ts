@@ -113,7 +113,7 @@ describe('the postable rule on the database line: the five exempt system keys an
     const cat = inactive(f.db, plant(f.db, e, { number: '6050', parent: acct(f.db, e, 'deductible_expense').id, tag: 'charitable' }));
     const tx = await openSuper(f.db, ID.owner);
     try {
-      const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'x') RETURNING id`, [e]))[0].id;
+      const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'x', 'manual') RETURNING id`, [e]))[0].id;
       let msg = '';
       try { await tx.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [entry, e, cat]); } catch (x: any) { msg = `${x.code}:${x.message}`; }
       expect(msg).toMatch(/^23514:journal line posts to account .+, which takes no postings$/);
@@ -141,7 +141,7 @@ describe('the reversal exemption covers the inactive and untagged cases; a repla
       const { e, cat, susp, original } = await stage(how);
       const x = await fail(f.tenant(ID.owner, (tx) => postEntry(f, tx, e, [{ account: cat, amount: '1.0000' }, { account: susp, amount: '-1.0000' }])));
       expect([x.code, NO_POST.test(x.message)]).toEqual(['23514', true]);
-      const y = await fail(f.tenant(ID.owner, (tx) => L.correctEntry(tx, original, { postingDate: '2026-01-15', description: 'again', lines: [
+      const y = await fail(f.tenant(ID.owner, (tx) => L.correctEntry(tx, original, { sourceRef: 'manual', postingDate: '2026-01-15', description: 'again', lines: [
         { accountId: cat, currency: 'USD', nativeAmount: '1.0000', baseAmount: '1.0000' }, { accountId: susp, currency: 'USD', nativeAmount: '-1.0000', baseAmount: '-1.0000' }] })));
       expect([y.code, NO_POST.test(y.message)]).toEqual(['23514', true]);
     });

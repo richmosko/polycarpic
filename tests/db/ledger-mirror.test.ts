@@ -122,7 +122,7 @@ describe('posting_date_allowed (X3, assertion 17)', () => {
     const c = await openSuper(f.db, O);
     try {
       await c.q(FN());
-      const x = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-01', 'd')`, [e]));
+      const x = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-01', 'd', 'manual')`, [e]));
       expect(x).toMatchObject({ code: '23514', message: 'posting date not allowed' });
     } finally { await c.end(); }
     // the stub died with the rollback: the same posting passes again
@@ -134,7 +134,7 @@ describe('posting_date_allowed (X3, assertion 17)', () => {
     const c = await openSuper(f.db, O);
     try {
       await c.q(FN());
-      await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-01', 'd')`, [e]));
+      await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-01', 'd', 'manual')`, [e]));
     } finally { await c.end(); }
     expect(must(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`, f.db).rows[0][0]).toBe('0');
   });

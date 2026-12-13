@@ -28,8 +28,8 @@ INSERT INTO public.import_batch (id, entity_id, connection_id, status, range_fro
 INSERT INTO public.ledger_account (id, entity_id, number, name, class, normal_side, currency) VALUES ('${ACC}', '${E}', '1-900', 'Planted', 'asset', 'debit', 'USD');`;
 const rawRow = (n: number) => `INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
   VALUES ('${E}', '${C}', '${B}', '${PA}', '2026-01-05', -1, 'USD', 'old ${n}', sha256(convert_to('mig-${n}', 'UTF8')));`;
-const entryRow = (description: string) => `INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, created_txid)
-  VALUES ('${J}', '${E}', 1, '2026-01-05', ${description}, 'user', '${U}', pg_current_xact_id());`;
+const entryRow = (description: string) => `INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, created_txid, source_ref)
+  VALUES ('${J}', '${E}', 1, '2026-01-05', ${description}, 'user', '${U}', pg_current_xact_id(), 'manual');`;
 const lineRow = (memo: string, n = 1, amount = '0.01') => `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, memo)
   VALUES ('${J}', '${E}', ${n}, '${ACC}', 'USD', ${amount}, ${amount}, ${memo});`;
 const lines = (memo: string) => lineRow(memo) + lineRow('NULL', 2, '-0.01');

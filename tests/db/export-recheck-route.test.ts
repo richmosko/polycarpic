@@ -46,7 +46,7 @@ describe('S21 / criterion 2: the answers', () => {
   it('criterion 2: after later postings the old export still re-checks as unchanged through its own head', async () => {
     const h = await headerOf();
     const r = raw(x.w, { payee: 'later' });
-    await asUser(x.w.owner, (_q, tx) => postEntry(tx, { entityId: x.w.e, postingDate: '2026-02-05', description: 'later',
+    await asUser(x.w.owner, (_q, tx) => postEntry(tx, { sourceRef: 'manual', entityId: x.w.e, postingDate: '2026-02-05', description: 'later',
       lines: legs(x.w, r).map((l) => ({ accountId: l.account, currency: 'USD', nativeAmount: l.amount, baseAmount: l.amount })) }));
     expect(chainOf(db, x.w.e).length).toBeGreaterThan(Number(h.head!.journal_number));
     expect(answer(await postRecheck(x.w.e, O(), h)).result).toBe('unchanged');

@@ -76,10 +76,10 @@ async function reverse(q: Q, orig: string, marker: string | null = null): Promis
   return rev;
 }
 /** Run `fn` on a raw superuser connection with `_13` and/or `_45` dropped in this transaction; always rolls back; resolves to what `fn` threw. */
-async function alone(drop: ('_13' | '_45' | '_12')[], fn: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<void>): Promise<Fail | null> {
+async function alone(drop: ('_13' | '_45' | '_12' | '_marked')[], fn: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<void>): Promise<Fail | null> {
   const c = await openSuper(db, w.manager.id);
   try {
-    for (const d of drop) await c.q(d === '_13' ? 'DROP TRIGGER journal_line_13_manual ON public.journal_line' : d === '_12' ? 'DROP TRIGGER journal_line_12_postable ON public.journal_line' : 'DROP TRIGGER journal_entry_45_manual ON public.journal_entry');
+    for (const d of drop) await c.q(d === '_marked' ? 'ALTER TABLE public.journal_entry DROP CONSTRAINT journal_entry_marked' : d === '_13' ? 'DROP TRIGGER journal_line_13_manual ON public.journal_line' : d === '_12' ? 'DROP TRIGGER journal_line_12_postable ON public.journal_line' : 'DROP TRIGGER journal_entry_45_manual ON public.journal_entry');
     await c.q('SET LOCAL ROLE poly_app'); // seceng §7 rule 1: the call under test is poly_app's, in the same transaction as the DISABLE and the planted rows
     await fn(c.q);
     return null;
@@ -162,7 +162,7 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
       ['three lines', [[h.asset, '60.0000'], [h.liability, '40.0000'], [h.obe, '-100.0000']]],
       ['neither on 3100', [[h.asset, '100.0000'], [h.liability, '-100.0000']]],
       ['3100 and income', [[h.obe, '100.0000'], [w.income, '-100.0000']]],
-      ['3100 and custodial', [[h.obe, '100.0000'], [h.custodialCash, '-100.0000']]],
+      // POLY-216 (ruling §3.6/§3.7): 3100 with a custodial account is now a legal opening shape (O1 admits the locked account); its refusals are F1 (linked-opening.test.ts).
     ];
     for (const [name, lines] of shapes) {
       const { f, id } = await commitRefusal(async (q) => {
@@ -177,7 +177,8 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
   it('L0 (entry-level backstop): a reversal marked manual, with its mirror lines, refuses at commit with the L0 text (B4)', async () => {
     const orig = await committed();
     let rev = '';
-    const f = await alone(['_13'], async (q) => {
+    // POLY-216: journal_entry_marked refuses a marked reversal at the insert, so the backstop under test is reached with the constraint dropped in this rolled-back transaction (seceng §4.1)
+    const f = await alone(['_13', '_marked'], async (q) => {
       rev = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref, reverses_entry_id) VALUES ($1, '2026-01-15', 'qa', 'manual', $2) RETURNING id`, [w.e, orig]))[0].id;
       await superLine(q, rev, 1, w.expenses, NEG);
       await superLine(q, rev, 2, w.income, D);
@@ -272,9 +273,9 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
 });
 
 describe('journal_line_13_manual alone (the entry check dropped): each refusal comes at the line INSERT', () => {
-  const lineRefusal = async (build: (q: any) => Promise<void>) => {
+  const lineRefusal = async (build: (q: any) => Promise<void>, drop: ('_45' | '_marked')[] = ['_45']) => {
     let n = 0;
-    const f = await alone(['_45'], async (q) => { await build(q); n++; });
+    const f = await alone(drop, async (q) => { await build(q); n++; });
     expect(n, 'the guard must have refused at an insert').toBe(0);
     return f;
   };
@@ -302,7 +303,7 @@ describe('journal_line_13_manual alone (the entry check dropped): each refusal c
       await superLine(q, id, 3, h.asset, '1.0000');
     });
     expect([third?.code, third?.message]).toEqual(['23514', T.O1(id)]);
-    for (const [name, a, b] of [['income line', w.income, h.obe], ['custodial line', h.custodialCash, h.obe], ['3100 twice', h.obe, h.obe], ['two non-3100', h.asset, h.liability]] as const) {
+    for (const [name, a, b] of [['income line', w.income, h.obe], ['3100 twice', h.obe, h.obe], ['two non-3100', h.asset, h.liability]] as const) {
       const f = await lineRefusal(async (q) => {
         id = await superEntry(q, 'opening');
         await superLine(q, id, 1, a, '100.0000');
@@ -318,7 +319,7 @@ describe('journal_line_13_manual alone (the entry check dropped): each refusal c
       const f = await lineRefusal(async (q) => {
         rev = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref, reverses_entry_id) VALUES ($1, '2026-01-15', 'qa', $2, $3) RETURNING id`, [w.e, marker, orig]))[0].id;
         await superLine(q, rev, 1, w.expenses, NEG);
-      });
+      }, ['_45', '_marked']); // journal_entry_marked refuses the marked reversal first; dropped in this rolled-back transaction
       expect([marker, f?.code, f?.message]).toEqual([marker, '23514', T.L0(rev)]);
     }
   });

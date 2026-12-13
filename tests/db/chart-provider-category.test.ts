@@ -57,9 +57,9 @@ describe('raw_transaction.provider_category (§1, S14)', () => {
     expect([...removed].filter((x) => !refused.has(x)), 'removed by the cleaner but accepted by the database').toEqual([]);
   }, 30_000);
   // S14/§1: the grant is INSERT-only for the two writers and SELECT for the app (a viewer reads it like payee).
-  it('poly_app and poly_worker may INSERT the column; neither may UPDATE it; poly_journal has no INSERT; poly_app can SELECT it', () => {
+  it('only poly_worker may INSERT the column (poly_app lost it in 0054, POLY-216 SC3); neither may UPDATE it; poly_journal has no INSERT; poly_app can SELECT it', () => {
     const p = (role: string, priv: string) => must(`SELECT has_column_privilege('${role}', 'public.raw_transaction', 'provider_category', '${priv}')`, f.db).rows[0]![0];
-    expect([p('poly_app', 'INSERT'), p('poly_worker', 'INSERT'), p('poly_app', 'UPDATE'), p('poly_worker', 'UPDATE'), p('poly_journal', 'INSERT'), p('poly_app', 'SELECT')]).toEqual(['t', 't', 'f', 'f', 'f', 't']);
+    expect([p('poly_app', 'INSERT'), p('poly_worker', 'INSERT'), p('poly_app', 'UPDATE'), p('poly_worker', 'UPDATE'), p('poly_journal', 'INSERT'), p('poly_app', 'SELECT')]).toEqual(['f', 't', 'f', 'f', 'f', 't']);
   });
   it('the old import_batch.needs_category column is gone (§1)', () => {
     expect(n(`SELECT count(*) FROM information_schema.columns WHERE table_name = 'import_batch' AND column_name = 'needs_category'`)).toBe(0);

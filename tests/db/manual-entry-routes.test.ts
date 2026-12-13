@@ -227,8 +227,9 @@ describe('Set opening balance (kind opening)', () => {
     expect(rl.status, rl.text).toBe(201);
     expect(rowsOf(db, `SELECT line_no, account_id, native_amount::text FROM public.journal_line WHERE entry_id = '${rl.body.entryId}' ORDER BY line_no`)).toEqual([['1', obe, '9000.0000'], ['2', l, '-9000.0000']]);
   });
-  it.each(['income', 'custodial', 'obe', 'root', 'lots', 'equity'] as const)('an opening on %s account is 422 not_postable', async (k) => {
-    const id = { income: w.income, custodial: w.cash, obe: h.obe, root: h.root, lots: h.lots, equity: h.equity }[k];
+  // POLY-216 (ruling §3.7, R7): a locked custodial account (w.cash) is now a legal opening target; its answers (no_imports, before_feed) are in linked-opening.test.ts.
+  it.each(['income', 'obe', 'root', 'lots', 'equity'] as const)('an opening on %s account is 422 not_postable', async (k) => {
+    const id = { income: w.income, obe: h.obe, root: h.root, lots: h.lots, equity: h.equity }[k];
     const a = await post(opening(id));
     expect(a.status).toBe(422);
     expect(a.body.code).toBe('not_postable');

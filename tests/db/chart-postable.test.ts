@@ -96,7 +96,7 @@ describe('P1: journal_line_12_postable (every inserter)', () => {
     const { e } = await world();
     const tx = await openSuper(f.db, O);
     try {
-      const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'x') RETURNING id`, [e]))[0].id;
+      const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'x', 'manual') RETURNING id`, [e]))[0].id;
       let msg = '';
       try { await tx.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [entry, e, acct(f.db, e, 'income').id]); } catch (x: any) { msg = `${x.code}:${x.message}`; }
       expect(msg).toMatch(/^23514:journal line posts to account .+, which takes no postings$/);
@@ -133,7 +133,7 @@ describe('S24: the reversal exemption is narrow', () => {
   // Mutant: a replacing entry exempt as well.
   it('a replacing entry with a line on that account is refused 23514', async () => {
     const { e, cat, susp, original } = await legacy();
-    const x = await fail(f.tenant(O, (tx) => L.correctEntry(tx, original, { postingDate: '2026-01-15', description: 'again', lines: [
+    const x = await fail(f.tenant(O, (tx) => L.correctEntry(tx, original, { sourceRef: 'manual', postingDate: '2026-01-15', description: 'again', lines: [
       { accountId: cat, currency: 'USD', nativeAmount: '1.0000', baseAmount: '1.0000' }, { accountId: susp, currency: 'USD', nativeAmount: '-1.0000', baseAmount: '-1.0000' }] })));
     expect(x.code).toBe('23514');
     expect(x.message).toMatch(NO_POST);

@@ -120,12 +120,10 @@ describe('unmarked fixtures beside a product opening (F5)', () => {
     const x = await world(db);
     const hx = await handAccounts(x);
     const obe = hx.obe;
-    await asUser(x.manager, async (q) => {
-      const { rawEntry, rawLine } = await import('./helpers/manual');
-      const id = await rawEntry(q, x, null);
-      await rawLine(q, x, id, 1, hx.asset, '40.0000');
-      await rawLine(q, x, id, 2, obe, '-40.0000');
-    });
+    // POLY-216: an unmarked entry can no longer be written (journal_entry_marked); the fixture asserts the refusal, then the rest holds with nothing posted.
+    const { rawEntry, refusedAt } = await import('./helpers/manual');
+    const refused = await refusedAt(x.manager, async (q) => { await rawEntry(q, x, null); });
+    expect([refused.stage, refused.code]).toEqual(['insert', '23514']);
     const { chartTree, manualEntryCount, manualEntries } = (await import('../../packages/ledger/src/index.ts')) as any;
     const t = await asUser(x.manager, (_q, tx) => chartTree(tx, x.e));
     const row = t.accounts.find((n: any) => n.id === hx.asset);

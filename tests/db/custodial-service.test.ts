@@ -3,7 +3,7 @@
 // Each case names the wrong build it must catch. Red today: custodial.ts does not exist (the import fails), so every case fails.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
-import { ID, ledgerFixture, scratchEntity, type LedgerFx } from './helpers/ledger';
+import { ID, expectGuardsArmed, ledgerFixture, scratchEntity, withLineGuardOff, type LedgerFx } from './helpers/ledger';
 import { BASE_NUMBERS, acct, plantCategory } from './helpers/chart';
 /** Seeded numbers come from the ruling's map (BASE_NUMBERS), never re-pinned as literals in the cases. */
 const NB = (key: string): string => BASE_NUMBERS[key]![0];
@@ -29,7 +29,7 @@ beforeAll(async () => {
   f = await ledgerFixture();
   L = await import('../../packages/ledger/src/index.ts');
 });
-afterAll(async () => { await f?.close(); });
+afterAll(async () => { try { expectGuardsArmed(f.db); } finally { await f?.close(); } });
 
 describe('createCustodialAccount: the exact sub-accounts per type (O6, item 5)', () => {
   // Mutant: "at least" checks; a brokerage that also makes marketable accounts up front; tax_authority with accounts.
@@ -262,9 +262,11 @@ describe('custodialSummary and natureTotals (items 6, 9, 10, 11)', () => {
   let e: string;
   let bro: string, chk: string, card: string, tax: string;
   let broCash: string, broMkt: string, chkCash: string, cardAcc: string, house: string;
-  const post = (date: string, lines: [string, string][]) => f.tenant(O, (tx) => L.postEntry(tx, {
-    entityId: e, postingDate: date, description: 'qa', lines: lines.map(([accountId, amt]) => ({ accountId, currency: 'USD', nativeAmount: amt, baseAmount: amt })),
-  }));
+  // POLY-216 (SC §4.1 exemption): the balances under test sit on custodial and securities accounts, which no hand marker admits (L3), so the entry is written
+  // marked `manual` with the hand line guards off (per-file database, re-armed in finally, pinned in afterAll).
+  const post = (date: string, lines: [string, string][]) => withLineGuardOff(f.db, () => f.tenant(O, (tx) => L.postEntry(tx, {
+    sourceRef: 'manual', entityId: e, postingDate: date, description: 'qa', lines: lines.map(([accountId, amt]) => ({ accountId, currency: 'USD', nativeAmount: amt, baseAmount: amt })),
+  })));
   const sum = (asOf: string) => f.tenant(V, (tx) => L.custodialSummary(tx, e, asOf));
   beforeAll(async () => {
     e = await ent();
@@ -317,8 +319,8 @@ describe('custodialSummary and natureTotals (items 6, 9, 10, 11)', () => {
     const b = (await mk(O, e2, { accountType: 'brokerage', institution: 'Z' })).id;
     await f.tenant(O, (tx) => L.subAccountFor(tx, b, 'marketable'));
     const c = one(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${b}' AND nature_class = 'cash'`);
-    await f.tenant(O, (tx) => L.postEntry(tx, { entityId: e2, postingDate: '2026-01-01', description: 'q', lines: [
-      { accountId: c, currency: 'USD', nativeAmount: '5.0000', baseAmount: '5.0000' }, { accountId: seeded(e2, '31'), currency: 'USD', nativeAmount: '-5.0000', baseAmount: '-5.0000' }] }));
+    await withLineGuardOff(f.db, () => f.tenant(O, (tx) => L.postEntry(tx, { sourceRef: 'manual', entityId: e2, postingDate: '2026-01-01', description: 'q', lines: [
+      { accountId: c, currency: 'USD', nativeAmount: '5.0000', baseAmount: '5.0000' }, { accountId: seeded(e2, '31'), currency: 'USD', nativeAmount: '-5.0000', baseAmount: '-5.0000' }] })));
     const s = await f.tenant(O, (tx) => L.custodialSummary(tx, e2, '2026-06-30'));
     expect(s[0]).toMatchObject({ book: '5.0000', cash: '5.0000', market: '5.0000', unrealized: '0.0000' });
   });

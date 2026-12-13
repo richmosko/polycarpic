@@ -31,7 +31,7 @@ describe('setAccountInactive against a posting, no deadlock (C1), both orders', 
     }
     throw new Error('the change never blocked: the cycle was not built');
   };
-  const entry = async (tx: any, e: string) => (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'c1') RETURNING id`, [e]))[0].id as string;
+  const entry = async (tx: any, e: string) => (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'c1', 'manual') RETURNING id`, [e]))[0].id as string;
   const line = (tx: any, e: string, id: string, account: string, n: number, amount: number) =>
     tx.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [id, e, n, account, amount]);
   const change = (e: string, account: string, inactive = true) => f.tenant(O, (tx) => L.setAccountInactive(tx, e, account, inactive));

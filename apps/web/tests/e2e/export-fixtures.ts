@@ -1,6 +1,7 @@
 // POLY-110 (export.spec.ts and the screenshot walk): its own owner, manager and viewer, enrolled and signed in by serve.ts, and two entities nobody else lists:
 // Harbor Co (Business, shared with a second owner, a manager and a viewer, with three posted entries so the ledger fingerprint exists) and Harbor Empty (Trust,
 // nothing posted or imported). Entries go through @poly/ledger in the owner's session, as the app writes them; no journal SQL is written here (the U5 lint rule).
+import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from '../../../../tests/db/helpers/hand-guards';
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 export type ExportUsers = Record<'owner' | 'coowner' | 'manager' | 'viewer', string>;
 const PEOPLE: [key: keyof ExportUsers, name: string][] = [['owner', 'Xena Owner'], ['coowner', 'Xan Coowner'], ['manager', 'Xavi Manager'], ['viewer', 'Xia Viewer']];
@@ -28,17 +29,24 @@ export async function seedExport(o: { db: string; must: Must; asUserSql: (uid: s
   const checking = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: co, name: 'Harbor Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: '4242' })).id);
   const cash = must(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${checking}' AND nature_class = 'cash'`, db).rows[0]![0]!;
   const obe = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${co}' AND system_key = 'opening_balance_equity'`, db).rows[0]![0]!;
-  for (const [date, amount] of [['2026-01-15', '2500.00'], ['2026-02-15', '310.40'], ['2026-03-15', '75.25']] as const)
-    await tenant(u.owner, (tx) =>
-      L.postEntry(tx, {
-        entityId: co,
-        postingDate: date,
-        description: 'export fixture entry',
-        lines: [
-          { accountId: cash, currency: 'USD', nativeAmount: amount, baseAmount: amount },
-          { accountId: obe, currency: 'USD', nativeAmount: `-${amount}`, baseAmount: `-${amount}` },
-        ],
-      }),
-    );
+  // POLY-216: three entries on one locked account, which a hand opening admits once; the hand-entry guards are off while this one-shot seed runs, then armed again.
+  must(HAND_GUARDS_OFF, db);
+  try {
+    for (const [date, amount] of [['2026-01-15', '2500.00'], ['2026-02-15', '310.40'], ['2026-03-15', '75.25']] as const)
+      await tenant(u.owner, (tx) =>
+        L.postEntry(tx, {
+          sourceRef: 'opening', // POLY-216 SC1/SC8: every entry carries a marker
+          entityId: co,
+          postingDate: date,
+          description: 'export fixture entry',
+          lines: [
+            { accountId: cash, currency: 'USD', nativeAmount: amount, baseAmount: amount },
+            { accountId: obe, currency: 'USD', nativeAmount: `-${amount}`, baseAmount: `-${amount}` },
+          ],
+        }),
+      );
+  } finally {
+    must(HAND_GUARDS_ON, db);
+  }
   return { co, empty };
 }

@@ -5,6 +5,7 @@
 import { expect, vi } from 'vitest';
 import { REAL_MIGRATIONS, dbEnv, freshDb, migrateCli } from './api';
 import { must, psql, server } from './pg';
+import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from './hand-guards';
 import { pgmod } from './second-step';
 import { ID, seedTenancy, type Seed } from './tenancy';
 import { tenantBy } from './handle';
@@ -143,13 +144,11 @@ export function tombstone(db: string, entity: string): void {
  * a per-file cloned database, tests of a file run one at a time, and the calling file pins `tgenabled = 'A'` in its afterAll (`expectGuardsArmed`).
  */
 export async function withLineGuardOff<T>(db: string, fn: () => Promise<T>): Promise<T> {
-  must(`ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_13_manual`, db);
-  must(`ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_45_manual`, db); // its C1 (currency) is the same rule at commit
+  must(HAND_GUARDS_OFF, db); // _13 (lines, L0-L4) and _45 (the entry at commit; its C1 currency rule is the same rule)
   try {
     return await fn();
   } finally {
-    must(`ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_13_manual`, db);
-    must(`ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_45_manual`, db);
+    must(HAND_GUARDS_ON, db);
   }
 }
 export function expectGuardsArmed(db: string): void {

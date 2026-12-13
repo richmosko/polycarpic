@@ -187,7 +187,7 @@ describe('app.chain_entry(): order, one link, and nothing left by a refused post
   /** Superuser transaction with O's marker: one balanced entry, not yet committed. */
   const openEntry = async (e: string, a: Accounts) => {
     const c = await openSuper(f.db, O);
-    const id = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-03-01', 'n') RETURNING id`, [e]))[0].id as string;
+    const id = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-03-01', 'n', 'manual') RETURNING id`, [e]))[0].id as string;
     await c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 2, 2), ($1, $2, 2, $4, 'USD', -2, -2)`, [id, e, a.cash, a.sales]);
     return { c, id };
   };
@@ -306,7 +306,7 @@ describe('the late-line guard: no line joins a chained entry', () => {
     const { e, a } = await fresh();
     let id = '';
     const r = await fail(f.tenant(O, async (tx) => {
-      id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'late') RETURNING id`, [e]))[0].id as string;
+      id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'late', 'manual') RETURNING id`, [e]))[0].id as string;
       await f.q(tx, 'SET CONSTRAINTS public.journal_entry_50_chain IMMEDIATE');
       await addLine(f, tx, e, id, { account: a.cash, amount: '1.0000' }, 1);
     }));

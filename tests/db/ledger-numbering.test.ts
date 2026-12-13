@@ -7,7 +7,7 @@ import { ID, expectRefused, fail, failOf, ledgerFixture, openSuper, postEntry, r
 
 let f: LedgerFx;
 const O = ID.owner;
-const ENTRY = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ('${e}', '2026-03-01', 'n') RETURNING id, journal_number`;
+const ENTRY = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${e}', '2026-03-01', 'n', 'manual') RETURNING id, journal_number`;
 const numberOf = (id: string) => Number(must(`SELECT journal_number FROM public.journal_entry WHERE id = '${id}'`, f.db).rows[0][0]);
 const last = (e: string) => Number(must(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`, f.db).rows[0][0]);
 const numbers = (e: string) => must(`SELECT journal_number FROM public.journal_entry WHERE entity_id = '${e}' ORDER BY 1`, f.db).rows.map((r) => Number(r[0]));
@@ -70,7 +70,7 @@ describe('gapless numbering per entity', () => {
     const { e } = await fresh();
     const c = await openSuper(f.db, O);
     try {
-      const r = await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, journal_number) VALUES ($1, '2026-03-01', 'n', 999) RETURNING journal_number`, [e]);
+      const r = await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, journal_number, source_ref) VALUES ($1, '2026-03-01', 'n', 999, 'manual') RETURNING journal_number`, [e]);
       expect(Number(r[0].journal_number)).toBe(1);
     } finally { await c.end(); }
   });
@@ -207,7 +207,7 @@ describe('the counter and its creation (R3, R11)', () => {
       ALTER TABLE public.entity_journal_counter ENABLE TRIGGER USER;
       FOREACH t IN ARRAY a LOOP EXECUTE format('ALTER TABLE public.entity_journal_counter ENABLE ALWAYS TRIGGER %I', t); END LOOP;
     END $$`, f.db);
-    const r = await fail(f.tenant(O, (tx) => f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-03-01', 'n')`, [e])));
+    const r = await fail(f.tenant(O, (tx) => f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-03-01', 'n', 'manual')`, [e])));
     expect(r.code).toBe('P0002');
     expect(r.message).toBe(`no journal counter for entity ${e}`);
     expect(must(`SELECT count(*) FROM public.entity_journal_counter WHERE entity_id = '${e}'`, f.db).rows[0][0]).toBe('0');

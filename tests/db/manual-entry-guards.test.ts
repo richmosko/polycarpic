@@ -195,17 +195,18 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
 });
 
 describe('S1 and R1 with both guards live', () => {
-  it('S1 as a one-way rule is not enough (F6): unmarked replacement of manual, manual replacement of unmarked, manual replacement of opening (both guards live)', async () => {
+  // POLY-216: an unmarked original or replacement can no longer exist (journal_entry_marked, journal-entry-marked.test.ts), so F6's two unmarked cases are gone; the one-way
+  // fault is still shown by both directions between the two hand markers: manual replaced by opening, and opening replaced by manual.
+  it('S1 as a one-way rule is not enough (F6): opening replacement of manual, manual replacement of opening (both guards live)', async () => {
     const man = await committed('manual');
-    const plain = await committed(null);
     const open = await opening(h.asset, '9.0000');
-    const cases: [string, string, string | null][] = [['unmarked of manual', man, null], ['manual of unmarked', plain, 'manual'], ['manual of opening', open, 'manual']];
+    const cases: [string, string, string][] = [['opening of manual', man, 'opening'], ['manual of opening', open, 'manual']];
     for (const [name, orig, marker] of cases) {
       let id = '';
       const f = await at(async (q) => {
         await reverse(q, orig);
         id = await rawEntry(q, w, marker, { replaces: orig });
-        if (marker === 'manual' && orig === open) { await rawLine(q, w, id, 1, w.expenses, D); await rawLine(q, w, id, 2, w.income, NEG); }
+        if (marker === 'opening') { await rawLine(q, w, id, 1, fresh(), D); await rawLine(q, w, id, 2, h.obe, NEG); }
         else { await rawLine(q, w, id, 1, w.expenses, D); await rawLine(q, w, id, 2, w.income, NEG); }
       });
       expect([name, f.code, f.message]).toEqual([name, '23514', T.S1(id)]);
@@ -239,12 +240,13 @@ describe('SC4.10, Q1 pin, SC5, catalog', () => {
     const f = await refuse((q) => q(`UPDATE public.journal_entry SET source_ref = NULL WHERE id = $1`, [id]));
     expect([f.code, f.message]).toEqual(['42501', 'permission denied for table journal_entry']);
   });
-  it('Q1 limit: an UNMARKED entry on a custodial account against 3100 still commits (only the old line trigger governs it)', async () => {
-    await as(async (q) => {
+  it('Q1 limit closed (POLY-216): an UNMARKED entry on a custodial account against 3100 is refused 23514 by journal_entry_marked, at the insert', async () => {
+    const f = await at(async (q) => {
       const id = await rawEntry(q, w, null);
       await rawLine(q, w, id, 1, h.custodialCash, D);
       await rawLine(q, w, id, 2, h.obe, NEG);
     });
+    expect(f).toEqual({ stage: 'insert', code: '23514', message: 'new row for relation "journal_entry" violates check constraint "journal_entry_marked"' });
   });
   it('SC5: poly_journal holds exactly the ruled ledger_account column set (currency from 0053); poly_app gains none', () => {
     const cols = rowsOf(db, `SELECT column_name FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND privilege_type = 'SELECT' ORDER BY 1`).map((r) => r[0]);

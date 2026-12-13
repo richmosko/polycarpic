@@ -118,7 +118,7 @@ describe('a populated ledger is chained by the migration', () => {
     const c = await openSuper(m.db, U);
     let next = '';
     try {
-      next = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-03-01', 'after') RETURNING id`, [L1]))[0].id as string;
+      next = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-03-01', 'after', 'manual') RETURNING id`, [L1]))[0].id as string;
       await c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1), ($1, $2, 2, $4, 'USD', -1, -1)`, [next, L1, accounts[0]!.id, accounts[1]!.id]);
       await c.commit();
     } finally { await c.end(); }

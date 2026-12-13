@@ -86,10 +86,10 @@ describe('poly_app on the import tables (K15, RC2)', () => {
     expect(cols('poly_app', 'public.provider_account', 'UPDATE')).toEqual(['custodial_account_id', 'tracked']);
     expect(cols('poly_app', 'public.provider_account', 'INSERT').length, 'INSERT exists for the link transaction').toBeGreaterThan(0);
   });
-  it('import_batch, raw_transaction and raw_transaction_payload: SELECT and INSERT, never UPDATE [red if: the web can edit a stored row]', () => {
+  it('import_batch, raw_transaction and raw_transaction_payload: SELECT only, never INSERT or UPDATE (POLY-216 SC3: only the worker writes bank rows) [red if: the web can edit a stored row]', () => {
     for (const t of ['import_batch', 'raw_transaction', 'raw_transaction_payload']) {
       expect(cols('poly_app', `public.${t}`, 'SELECT'), `${t} SELECT`).toEqual(ALL(`public.${t}`));
-      expect(cols('poly_app', `public.${t}`, 'INSERT').length, `${t} INSERT`).toBeGreaterThan(0);
+      expect(cols('poly_app', `public.${t}`, 'INSERT'), `${t} INSERT`).toEqual([]);
       expect(cols('poly_app', `public.${t}`, 'UPDATE'), `${t} UPDATE`).toEqual([]);
     }
   });

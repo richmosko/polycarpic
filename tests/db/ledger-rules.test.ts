@@ -15,7 +15,7 @@ const one = (sql: string) => must(sql, f.db).rows[0];
 const NO_ACTOR = 'journal entries need a signed-in user';
 const RLS = 'new row violates row-level security policy for table "journal_entry"';
 const counter = (e: string) => Number(one(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`)[0]);
-const entry = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ('${e}', '2026-02-01', 'r') RETURNING id`;
+const entry = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${e}', '2026-02-01', 'r', 'manual') RETURNING id`;
 
 beforeAll(async () => { f = await ledgerFixture(); });
 afterAll(async () => { await f?.close(); });
@@ -31,7 +31,7 @@ describe('forced actor (C-23, A-5)', () => {
     acc();
     const c = await openSuper(f.db, M);
     try {
-      const id = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, actor_kind, actor_id) VALUES ($1, '2026-02-01', 'r', 'system', $2) RETURNING id`, [f.S.entity, V]))[0].id;
+      const id = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, actor_kind, actor_id, source_ref) VALUES ($1, '2026-02-01', 'r', 'system', $2, 'manual') RETURNING id`, [f.S.entity, V]))[0].id;
       const r = await c.q('SELECT actor_kind, actor_id FROM public.journal_entry WHERE id = $1', [id]);
       expect(r[0]).toEqual({ actor_kind: 'user', actor_id: M });
     } finally { await c.end(); }
@@ -233,7 +233,7 @@ describe('the composite same-entity keys (G2): one test per key, each with a pos
     for (const col of ['reverses_entry_id', 'replaces_entry_id']) {
       const c = await openSuper(f.db, X);
       try {
-        const r = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, ${col}) VALUES ($1, '2026-02-01', 'x', $2)`, [f.S.otherEntity, original]));
+        const r = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, ${col}, source_ref) VALUES ($1, '2026-02-01', 'x', $2, ${col === 'replaces_entry_id' ? "'manual'" : 'NULL'})`, [f.S.otherEntity, original]));
         expect(r?.code, col).toBe('23503');
         expect(r?.constraint, col).toMatch(new RegExp(col.replace('_entry_id', '')));
       } finally { await c.end(); }
@@ -254,7 +254,7 @@ describe('the composite same-entity keys (G2): one test per key, each with a pos
     for (const col of ['reverses_entry_id', 'replaces_entry_id']) {
       const c = await openSuper(f.db, X);
       try {
-        const r = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, ${col}) VALUES ($1, '2026-02-01', 'x', $2)`, [f.S.otherEntity, reversal]));
+        const r = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, ${col}, source_ref) VALUES ($1, '2026-02-01', 'x', $2, ${col === 'replaces_entry_id' ? "'manual'" : 'NULL'})`, [f.S.otherEntity, reversal]));
         expect(r?.code, col).toBe('23503');
         expect(r?.constraint, col).toMatch(new RegExp(col.replace('_entry_id', '')));
       } finally { await c.end(); }
@@ -307,7 +307,7 @@ describe('a line joins an entry only in the entry\'s own transaction (security-c
     acc();
     const c = await openSuper(f.db, M);
     try {
-      const r = await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, created_txid) VALUES ($1, '2026-02-01', 'r', '1'::xid8) RETURNING created_txid::text = pg_current_xact_id()::text AS same`, [f.S.entity]);
+      const r = await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, created_txid, source_ref) VALUES ($1, '2026-02-01', 'r', '1'::xid8, 'manual') RETURNING created_txid::text = pg_current_xact_id()::text AS same`, [f.S.entity]);
       expect(r[0].same).toBe(true);
     } finally { await c.end(); }
   });

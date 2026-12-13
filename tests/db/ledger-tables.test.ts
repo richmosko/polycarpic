@@ -120,7 +120,7 @@ describe('balanced at commit (C-22, G1)', () => {
   it('a NaN base or native amount is refused by the column CHECK at the statement, not at commit', async () => {
     for (const col of ['base_amount', 'native_amount']) {
       const r = await fail(f.tenant(M, async (tx) => {
-        const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'nan') RETURNING id`, [E]))[0].id;
+        const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'nan', 'manual') RETURNING id`, [E]))[0].id;
         await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount)
           VALUES ($1, $2, 1, $3, 'USD', ${col === 'native_amount' ? "'NaN'" : '1'}, ${col === 'base_amount' ? "'NaN'" : '1'})`, [id, E, acc().cash]);
       }));
@@ -130,7 +130,7 @@ describe('balanced at commit (C-22, G1)', () => {
   });
   it('Infinity is refused by the numeric(20,4) typmod: 22003', async () => {
     const r = await fail(f.tenant(M, async (tx) => {
-      const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'inf') RETURNING id`, [E]))[0].id;
+      const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'inf', 'manual') RETURNING id`, [E]))[0].id;
       await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 'Infinity')`, [id, E, acc().cash]);
     }));
     expect(r.code).toBe('22003');
@@ -145,7 +145,7 @@ describe('balanced at commit (C-22, G1)', () => {
   it('SET CONSTRAINTS ALL IMMEDIATE after the first line refuses at that point (fails closed)', async () => {
     let id = '';
     const r = await fail(f.tenant(M, async (tx) => {
-      id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'imm') RETURNING id`, [E]))[0].id;
+      id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'imm', 'manual') RETURNING id`, [E]))[0].id;
       await addLine(f, tx, E, id, { account: acc().cash, amount: '5.0000' }, 1);
       await f.q(tx, 'SET CONSTRAINTS ALL IMMEDIATE');
     }));
@@ -157,7 +157,7 @@ describe('balanced at commit (C-22, G1)', () => {
     const id = await f.tenant(M, async (tx) => {
       await f.q(tx, 'SET CONSTRAINTS ALL IMMEDIATE');
       // one statement: the entry and both lines, so the statement-end trigger sees them together
-      const e = (await f.q(tx, `WITH e AS (INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', 'imm2') RETURNING id)
+      const e = (await f.q(tx, `WITH e AS (INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'imm2', 'manual') RETURNING id)
         INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount)
         SELECT e.id, $1, v.n, v.a, 'USD', v.x, v.x FROM e, (VALUES (1, $2::uuid, 5), (2, $3::uuid, -5)) v(n, a, x) RETURNING entry_id`, [E, acc().cash, acc().sales]))[0].entry_id;
       return e;
