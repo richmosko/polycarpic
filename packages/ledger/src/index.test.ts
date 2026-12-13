@@ -24,6 +24,9 @@ test('the export list is exactly the ruled one', () => {
       'formatJournalId',
       // POLY-216: the linked-account facts the cards read (feed start, feed presence)
       'linkedInfo',
+      // POLY-216: the two review-side reads moved out of @poly/posting (journal SQL stays in the ledger, POLY-108 U5)
+      'adjustmentMatches',
+      'openingsBefore',
       // POLY-109 ruling §6
       'head',
       'name',
