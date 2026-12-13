@@ -18,13 +18,9 @@ const asFresh = async (user: string): Promise<Conn> => open(db, { role: 'poly_ap
 const withTimeout = async (c: Conn) => { await c.q(`SET LOCAL lock_timeout = '500ms'`); };
 const caught = async (p: Promise<unknown>): Promise<{ code: string; message: string } | null> => p.then(() => null, (x: any) => ({ code: String(x?.code), message: String(x?.message) }));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Poll until a backend of this database waits on a lock. */
-async function waitBlocked(): Promise<void> {
-  for (let i = 0; i < 100; i++) {
-    if (one(db, `SELECT count(*) FROM pg_stat_activity WHERE datname = '${db}' AND wait_event_type = 'Lock'`) !== '0') return;
-    await sleep(50);
-  }
-  throw new Error('nobody is waiting on a lock');
+/** The post is still waiting (not settled) after the pause, so it is queued behind the lock the move holds. */
+async function stillWaiting(outcome: Promise<unknown>): Promise<boolean> {
+  return (await Promise.race([outcome.then(() => 'settled', () => 'settled'), sleep(600).then(() => 'waiting')])) === 'waiting';
 }
 const MOVE = 'SELECT app.move_feed_start($1, $2, $3::date, $4)';
 
@@ -60,7 +56,7 @@ describe('an import post against a move later, both orders', () => {
     await m.q(MOVE, [w.e, f.custodial, '2026-09-15', 'race']); // the row on 09-10 is unposted: the move may uncover it
     const posting = handPost(w, w.manager, [r], [{ account: f.account, amount: '-7.00' }, { account: w.expenses, amount: '7.00' }], { sourceRef: 'import' });
     const outcome = posting.then(() => null as null | { code: string; message: string }, (x: any) => ({ code: String(x?.code ?? x?.cause?.code), message: String(x?.message ?? x?.cause?.message) }));
-    await waitBlocked();
+    expect(await stillWaiting(outcome), 'the post waits behind the move\'s lock').toBe(true);
     expect(await m.commit(), 'the move commits').toBeNull();
     await m.end();
     const refused = await outcome;

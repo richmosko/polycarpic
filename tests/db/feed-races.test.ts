@@ -130,17 +130,9 @@ describe('the guard locks for itself (seceng condition 1)', () => {
 });
 
 describe('REPEATABLE READ pair: a refusal or 40001, never two commits', () => {
-  /** What every backend of this database is doing: printed when the pair does not finish, so a hang names its waiter. */
-  async function dump(): Promise<string> {
-    const s = await open(db, { role: 'super' });
-    const act = (await s.q(`SELECT pid, state, wait_event_type, wait_event, left(query, 90) AS query FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid() ORDER BY pid`, [db])).rows;
-    const locks = (await s.q(`SELECT l.pid, l.locktype, l.mode, l.granted, c.relname FROM pg_locks l LEFT JOIN pg_class c ON c.oid = l.relation WHERE l.pid IN (SELECT pid FROM pg_stat_activity WHERE datname = $1) AND l.pid <> pg_backend_pid() AND (NOT l.granted OR l.locktype = 'relation' AND c.relname = 'entity_write_seq')`, [db])).rows;
-    await s.end();
-    return `activity ${JSON.stringify(act)}\nlocks ${JSON.stringify(locks)}`;
-  }
   const bounded = async <T>(label: string, p: Promise<T>): Promise<T> => {
     let t: NodeJS.Timeout | undefined;
-    const timeout = new Promise<never>((_, rej) => { t = setTimeout(async () => rej(new Error(`${label} did not finish in 8 s\n${await dump()}`)), 8000); });
+    const timeout = new Promise<never>((_, rej) => { t = setTimeout(async () => rej(new Error(`${label} did not finish in 8 s`)), 8000); });
     try { return await Promise.race([p, timeout]); } finally { clearTimeout(t); }
   };
   it('a map and a hand entry on the same day, both repeatable read: at most one commits', async () => {
