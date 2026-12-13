@@ -143,6 +143,8 @@
 .txn .je-linked .je-dup-warning { margin: 0 0 16px; }
 .txn .je-linked .lk-term { font-style: italic; }
 .txn .je-dup-warning .je-link { margin-left: 4px; text-decoration: underline; }
+.txn .draft-row .draft-mirror { grid-column: 1 / -1; margin: 0; }
+.txn .posted-payee .lk-why { display: block; font-weight: 400; }
 .txn .lk-reason { margin: 2px 0 8px; font-size: 13px; line-height: 1.5; }
 .txn .lk-sub { margin-top: 2px; font-size: 12px; color: var(--muted-foreground); }
 @media (max-width: 760px) {

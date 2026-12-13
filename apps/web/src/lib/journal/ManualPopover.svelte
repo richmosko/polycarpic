@@ -10,6 +10,7 @@
   import { journalId } from '../transactions/requests';
   import type { PostedBy } from '../transactions/types';
   import type { ManualLeg, ManualRow } from './types';
+  import { SOURCE_LABEL } from './copy';
 
   let {
     row,
@@ -47,8 +48,12 @@
     </div>
     <div class="je-popover-body">
       <div class="correction-trail">
-        <div class="trail-label">Legs · {row.source === 'opening' ? 'Opening balance' : 'Manual journal entry'}</div>
+        <div class="trail-label">Legs · {SOURCE_LABEL[row.source]}</div>
         {@render legs(row.lines)}
+        {#if row.source === 'adjustment'}
+          <div class="trail-label">Reason</div>
+          <p class="lk-reason">{row.description}</p>
+        {/if}
         {#each [...row.trail].sort((x, y) => (x.role === 'original' ? 0 : 1) - (y.role === 'original' ? 0 : 1)) as t (t.journalNumber)}
           {#if t.role === 'original'}
             <div class="trail-label">Original entry {journalId(t.journalNumber)} ({shortDate(t.postingDate)}) — reversed</div>

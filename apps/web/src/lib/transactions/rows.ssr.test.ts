@@ -42,7 +42,7 @@ const split: ReviewRow = {
 };
 const nothing = () => {};
 const rowText = (row: ReviewRow, canPost: boolean) =>
-  text(render(DraftRow, { props: { row, canPost, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing } }).body);
+  text(render(DraftRow, { props: { row, canPost, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing, entryHref: (id: string) => `/transactions?entry=${id}` } }).body);
 const splitText = (canPost: boolean) => rowText(split, canPost);
 
 describe('For review: a saved split', () => {
@@ -110,5 +110,33 @@ describe('the list while loading, and when all is posted', () => {
     expect(out).toContain('Every imported transaction has been posted. New ones arrive here after the next sync.');
     expect(out).toContain('View posted transactions');
     expect(out).not.toContain('No imported transactions yet');
+  });
+});
+
+// POLY-216e: the For review mirror line and a reconciliation adjustment on Posted (DESIGN § Entries on linked accounts, #for-review-mirror, #posted).
+describe('For review: the mirror of an adjustment', () => {
+  const match = { entryId: 'e246', journalNumber: '246', date: '2026-09-11', amount: '1500.00' };
+  it('names the adjustment, its date and amount, and links to it  [red if: the line is drawn with no match, or without the link]', () => {
+    const html = render(DraftRow, { props: { row: { ...split, adjustmentMatch: match }, canPost: true, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing, entryHref: (id: string) => `/transactions?entry=${id}` } }).body;
+    expect(text(html)).toContain('Looks like adjustment JE-000246 · Sep 11 · +$1,500.00');
+    expect(html).toContain('href="/transactions?entry=e246"');
+    expect(rowText(split, true)).not.toContain('Looks like adjustment');
+  });
+  it('is shown to a viewer too: it states a fact and asks for nothing  [red if: it depends on canPost]', () => {
+    expect(rowText({ ...split, adjustmentMatch: match }, false)).toContain('Looks like adjustment JE-000246');
+  });
+});
+
+describe('Posted: a reconciliation adjustment', () => {
+  const leg = (side: 'debit' | 'credit', path: string) => ({ accountId: path, side, amount: '37.18', memo: null, path, number: '1', normalSide: side, inactive: false });
+  const adjustment = {
+    kind: 'manual' as const, entryId: 'e245', journalNumber: '245', postedDate: '2026-09-14', description: 'Bank fee of Aug 30 that the feed never sent.', source: 'adjustment' as const, amount: '37.18', currency: 'USD',
+    postedAt: '2026-09-14T21:20:00.000Z', postedBy: { kind: 'manager' as const }, lines: [leg('credit', 'Assets › Cash and cash equivalents › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,
+    custodial: { id: 'ca', name: 'Primary Checking' }, signedAmount: '-37.18',
+  };
+  it('reads as one bank-shaped row: composed name, source line, reason, other side, signed amount  [red if: it reads "2 lines" or an unsigned amount]', () => {
+    const out = text(render(PostedList, { props: { rows: [adjustment], total: 1 } }).body);
+    for (const part of ['Balance adjustment · Primary Checking', 'Reconciliation adjustment', 'Bank fee of Aug 30 that the feed never sent.', 'Equity', 'Reconciliation adjustments', '−$37.18', 'JE-000245']) expect(out, part).toContain(part);
+    expect(out).not.toContain('2 lines');
   });
 });

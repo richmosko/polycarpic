@@ -6,6 +6,7 @@
   import { cannotPost, notReady, openLabel, opposite, postLabel, rowName, rowNote, ruleTag } from './list';
   import { tagName } from '../accounts/copy';
   import { cents, signed } from './money';
+  import { journalId } from './requests';
   import type { ReviewRow, Side } from './types';
 
   let {
@@ -17,6 +18,7 @@
     onopen,
     onpost,
     onuserule,
+    entryHref,
   }: {
     row: ReviewRow;
     canPost: boolean;
@@ -26,6 +28,8 @@
     onopen: () => void;
     onpost: () => void;
     onuserule: () => void;
+    /** Where a posted hand entry opens, for the adjustment this row looks like. */
+    entryHref: (entryId: string) => string;
   } = $props();
 
   const amount = $derived(cents(row.amount));
@@ -49,6 +53,9 @@
   );
   const note = $derived(rowNote(row, canPost));
   const blocked = $derived(cannotPost(row, entity));
+  /** R10 from the review side: a live adjustment on this account of the same signed amount within a day. Advice only; Post stays available. */
+  const match = $derived(row.adjustmentMatch);
+  const matchHref = $derived(match ? entryHref(match.entryId) : '');
 </script>
 
 <div class="draft-row" class:is-selected={selected} data-row={row.rawTransactionId}>
@@ -97,4 +104,10 @@
       <button class="btn btn-default btn-sm draft-post" type="button" aria-label={postLabel(row)} onclick={onpost}>Post</button>
     {/if}
   </span>
+  {#if match}
+    <div class="je-dup-warning draft-mirror" role="status">
+      <span class="icon"><Icon name="alert" class="" /></span>
+      <span>Looks like adjustment <a class="je-link" href={matchHref}>{journalId(match.journalNumber)}</a> · {shortDate(match.date)} · {signed(cents(match.amount))}</span>
+    </div>
+  {/if}
 </div>

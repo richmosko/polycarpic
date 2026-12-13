@@ -475,6 +475,7 @@
                   onopen={() => openDialog([row])}
                   onpost={() => postRow(row)}
                   onuserule={() => useRulesAccount(row)}
+                  entryHref={(id) => `/transactions?${new URLSearchParams({ entity: entityId, entry: id })}`}
                 />
               {/each}
             </div>
