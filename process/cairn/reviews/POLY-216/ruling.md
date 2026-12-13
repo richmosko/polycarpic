@@ -25,7 +25,7 @@ A **reconciliation adjustment** is a hand entry with a third marker, `source_ref
 | R13 Not in this loop | Resolve transfer and **Match to that entry** (an import linked to an existing adjustment) go to POLY-71. The mirror line's action is **Open that entry** (popover → Correct entry). Cash in Transit takes no line from any marked or unmarked entry. |
 | R14 OBE and gains | 3100 takes only an `opening` line; 4100/4200 take nothing by hand. With the CHECK (§2) no unmarked entry reaches either. Realized-gain adjustments, return of capital and bond premium or discount amortisation are lot adjustments (POLY-67). The bond sits on a securities account (G7), and amortisation changes the lot's adjusted basis, which ARCH §3.2 holds equal to that account. Correcting a posted import is POLY-219. |
 | R15 Who | Manager or owner; viewer 403; any other caller one identical 404 (C-96). No step-up on an adjustment, an opening or their correction. |
-| R16 Correct entry | On an adjustment: reversal + replacement, both or neither. The replacement keeps `'adjustment'`, the same custodial account and F2, with a new reason. |
+| R16 Correct entry | On an adjustment: reversal + replacement, both or neither. The replacement keeps `'adjustment'`, the same custodial account and F2, with a new reason. A posted adjustment is never re-checked, so one left without a feed by an unlink stays valid, but its correction is refused until the account is linked again (POLY-220 owns accounts with no feed). |
 
 ## 2. The database refusal of unmarked entries, and the import path
 
@@ -61,7 +61,7 @@ Order: grants and the CHECK as `poly_owner`; function replacements and the new d
    - O1: the non-3100 line may also be on a locked account.
    - **F1 (`opening` on a locked account)**, `ledger account % opening balance is not before its feed`: no feed start, or `posting_date >=` feed start, or `posting_date >=` the earliest live non-opening line on the account (R8).
    - **A1 (`adjustment`)**, `journal entry % is not a reconciliation adjustment`: not exactly two lines with one on a locked account and one on `reconciliation_adjustments` or the hand predicate, with opposite signs.
-   - **F2 (`adjustment`, after A1)**, `journal entry % is dated before its account's feed`: line A's custodial has no feed start, or `posting_date <` feed start (R9). F1 and F2 read feed start with one SQL (a shared expression or helper); a NULL minimum is a refusal, never "no bound".
+   - **F2 (`adjustment`, after A1)**, `journal entry % is dated before its account's feed`: line A's custodial has no feed start, or `posting_date <` feed start (R9). F1 and F2 read feed start with one SQL (a shared expression or helper), pinned in the `prosrc` pin; a NULL minimum is a refusal, never "no bound".
    - M1 and O2 are unchanged.
    - It reads `raw_transaction (provider_account_id, posted_date)`, `provider_account (custodial_account_id)` and `custodial_account (id, entity_id, account_type)`, all already granted to `poly_journal` (`0040:38, 42`). **No new grant.** Reads go through `poly_journal`'s `USING (true)` policies, never RLS.
 8. **`app.check_import_opening()`** (new definer, owner `poly_journal`, `SET search_path = ''`, no EXECUTE for any login role) on `CREATE CONSTRAINT TRIGGER journal_entry_47_import_opening AFTER INSERT ON public.journal_entry DEFERRABLE INITIALLY DEFERRED FOR EACH ROW`, ENABLE ALWAYS.
