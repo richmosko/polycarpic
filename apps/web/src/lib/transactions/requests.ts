@@ -3,7 +3,7 @@ import { cents, decimal } from './money';
 import { opposite } from './list';
 import type { ManagerLine, ReviewRow, Submit } from './types';
 
-export type Answer = { status: number; code: string | null; gate?: string; journalNumber?: string; results?: RowResult[] };
+export type Answer = { status: number; code: string | null; gate?: string; journalNumber?: string; results?: RowResult[]; feedStart?: string; feedEnd?: string };
 
 /** One row's outcome from post-selected (seceng D40). */
 export type RowResult = { rawTransactionId: string; status: string; journalNumber?: string; gate?: string; code?: string; postedBy?: unknown };
@@ -19,6 +19,8 @@ async function send(method: 'PUT' | 'POST' | 'DELETE', path: string, body: unkno
       code: text(data.code) ?? null,
       gate: text(data.gate),
       journalNumber: text(data.journalNumber),
+      feedStart: text(data.feedStart),
+      feedEnd: text(data.feedEnd),
       results: Array.isArray(data.results) ? (data.results as RowResult[]) : undefined,
     };
   } catch {

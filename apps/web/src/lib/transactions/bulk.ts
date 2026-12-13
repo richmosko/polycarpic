@@ -73,6 +73,7 @@ function reason(row: ReviewRow, result: RowResult | undefined): string {
     case 'failed':
       return 'not posted: something went wrong on our side. Post it again.';
     case 'needs_review':
+      if (result.code === 'in_hand_range') return `dated before ${row.source.accountName}’s feed start, which moved after this page loaded, so it can’t post. Those days are kept by hand; its line in the list says so.`;
       return NAMED[result.code ?? ''] ?? UNNAMED;
   }
   switch (notReady(row)) {
@@ -100,7 +101,7 @@ export function banner(run: Run, entity: string): Banner {
   const postedIds = new Set(posted.map((r) => r.rawTransactionId));
   const left = run.selected.filter((r) => !postedIds.has(r.rawTransactionId));
   // A row the books refuse (before_opening) cannot be selected again, so it is still here but does not stay selected.
-  const held = (r: ReviewRow) => byId.get(r.rawTransactionId)?.code === 'before_opening';
+  const held = (r: ReviewRow) => ['before_opening', 'in_hand_range'].includes(byId.get(r.rawTransactionId)?.code ?? '');
   const base = { posted: posted.length, left: left.filter((r) => !held(r)).map((r) => r.rawTransactionId) };
 
   if (run.stopped) {

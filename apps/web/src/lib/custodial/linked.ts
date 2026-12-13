@@ -3,7 +3,9 @@
 import { signed, cents } from '../transactions/money';
 import { shortDate } from '../transactions/format';
 import type { EntryAccount, LinkedTarget } from '../journal/types';
-import type { FeedFacts } from './feed';
+import type { FeedFacts, FeedRange } from './feed';
+
+export type FeedRangeIn = Omit<FeedRange, 'provider'> & { provider: (Omit<NonNullable<FeedRange['provider']>, 'institution'> & { institution: string | null }) | null };
 
 /** The ledger's per-custodial read, as the page load serialises it. */
 export type LinkedInfoIn = {
@@ -11,7 +13,13 @@ export type LinkedInfoIn = {
   canAdjust: boolean;
   lockedAccountId: string | null;
   opening: { entryId: string; journalNumber: string } | null;
-  feed: FeedFacts;
+  ranges: FeedRangeIn[];
+  latestHand: FeedFacts['latestHand'];
+  handCount: number;
+  firstPostedImport: string | null;
+  held: { count: number };
+  moves: { from: string; to: string; by: { kind: 'member'; name: string } | { kind: 'former' }; at: string; reason: string }[];
+  canMove: boolean;
   adjustments: { count: number; net: string; last: { date: string; reason: string } | null };
   staged: { count: number; first: { date: string; payee: string; amount: string } | null };
 };
@@ -26,6 +34,19 @@ export type LinkedCard = {
   account: LinkedTarget['account'] | null;
 };
 
+/** The ledger's flat read as the card's feed facts. A former member's move reads "a former member"; a viewer cannot move. */
+function feedOf(i: LinkedInfoIn, manager: boolean): FeedFacts {
+  return {
+    ranges: i.ranges,
+    latestHand: i.latestHand,
+    handCount: i.handCount,
+    firstPostedImport: i.firstPostedImport,
+    held: i.held,
+    moves: i.moves.map((m) => ({ from: m.from, to: m.to, by: m.by.kind === 'member' ? m.by.name : 'a former member', at: m.at, reason: m.reason })),
+    canMove: manager && i.canMove,
+  };
+}
+
 /** Per custodial id: the card's linked read. A viewer's copy never carries staged rows and offers nothing; it reads the ranges, the moves and the held count (POLY-220 PC8). */
 export function linkedCards(infos: readonly LinkedInfoIn[], accounts: readonly EntryAccount[], manager: boolean): Record<string, LinkedCard> {
   const byId = new Map(accounts.map((a) => [a.id, a]));
@@ -36,7 +57,7 @@ export function linkedCards(infos: readonly LinkedInfoIn[], accounts: readonly E
       const card: LinkedCard = {
         canAdjust: manager && i.canAdjust && account !== null,
         opening: i.opening,
-        feed: manager ? i.feed : { ...i.feed, canMove: false },
+        feed: feedOf(i, manager),
         adjustments: i.adjustments,
         staged: manager ? i.staged : null,
         account,

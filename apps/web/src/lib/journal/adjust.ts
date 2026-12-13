@@ -112,8 +112,9 @@ export function targetOfAdjustment(row: ManualRow): LinkedTarget | null {
     last4: row.custodial.last4,
     accountType: row.custodial.accountType,
     account: { id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide },
-    feedStart: row.custodial.feedStart,
-    adjustFrom: row.custodial.feedStart,
+    // The row carries no feed dates: the date field is open, and the server's before_feed answer moves the floor.
+    feedStart: null,
+    adjustFrom: null,
     adjustTo: null,
     staged: null,
   };

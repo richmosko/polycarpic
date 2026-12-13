@@ -57,7 +57,7 @@
   const ready = $derived(selection.filter((r) => notReady(r) === null));
   const unready = $derived(selection.filter((r) => notReady(r) !== null));
   const problem = $derived(selection.length > 1 ? groupProblem(selection) : null);
-  const selectable = $derived(waiting.filter((r) => r.beforeOpening === null));
+  const selectable = $derived(waiting.filter((r) => r.beforeOpening === null && r.held === null));
   const allPicked = $derived(selectable.length > 0 && selection.length === selectable.length);
   const toggle = (id: string) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
 
@@ -558,7 +558,7 @@
     {entity}
     account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide, inactive: leg.inactive }}
     original={hand.row}
-    linked={hand.row.custodial ? { custodialName: hand.row.custodial.name, institution: hand.row.custodial.institution, last4: hand.row.custodial.last4, accountType: hand.row.custodial.accountType, feedStart: hand.row.custodial.feedStart } : null}
+    linked={hand.row.custodial ? { custodialName: hand.row.custodial.name, institution: hand.row.custodial.institution, last4: hand.row.custodial.last4, accountType: hand.row.custodial.accountType, feedStart: null } : null}
     onclose={() => (hand = null)}
     ondone={handDone}
     returnFocus={() => handOpener}
