@@ -447,6 +447,7 @@ describe('SC11 for kind adjustment: the size cap, the log keys, a seat or role l
 });
 
 // seceng build review §4.1(a) (SC10): the duplicates read puts nothing it was asked about into the log.
+const STD_KEYS = new Set(['event', 'level', 'time', 'ts', 'msg', 'service', 'name', 'pid', 'hostname', 'v']);
 describe('SC10: the duplicates read logs nothing of the query', () => {
   it('a 200 leaves neither the amount nor the date in any log line', async () => {
     const d = await linked(w, 'sc10');
@@ -458,6 +459,9 @@ describe('SC10: the duplicates read logs nothing of the query', () => {
     for (const x of ['1234.56', '2026-04-17', 'direction=increase']) expect(raw, x).not.toContain(x);
     // The logger's allowlist drops a key it does not declare and counts it in `dropped`: an attempt to log the query shows there even though the value never prints.
     expect(logLines().filter((l) => 'dropped' in l), 'no line of this request dropped a field').toEqual([]);
+    // seceng build review §9: the exact key set. A value smuggled under a declared key (count, ms, ...) passes the allowlist, so every line of a 200 read may carry
+    // the standard keys and nothing else.
+    expect(logLines().flatMap((l) => Object.keys(l).filter((k) => !STD_KEYS.has(k))), 'no key beyond the standard ones on any line of the read').toEqual([]);
     expect(webErrors()).toEqual([]);
   });
 });
