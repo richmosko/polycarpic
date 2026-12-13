@@ -214,6 +214,8 @@
                 <div class="row-meta">Choose today or an earlier date.</div>
               {:else if inFeed && startAccount && inFeed.line === 1}
                 <div class="cap-error">{dateError(inFeed.name, inFeed.span)}</div>
+              {:else if refusal?.feedStart && refusal.asOfHelp}
+                <div class="cap-error">{refusal.asOfHelp}</div>
               {:else}
                 <div class="row-meta">{#if cap < today && startRanges.length > 0}{dateHelp(startName, startRanges.find((r) => r.end === null)!.start)}{:else}The day it happened. Entries list by this date.{/if}</div>
               {/if}
