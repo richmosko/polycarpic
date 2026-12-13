@@ -57,16 +57,18 @@ export const FEED_FIELD = {
   mapHelp: 'A tracked account’s transactions import into the custodial account you choose, from its feed start (the bank feed’s start date) on. Before that day its entries are kept by hand.',
 } as const;
 
-/** The caution note when Not tracked ends the account's feed: it takes entries by hand from the day after the latest transaction received. */
-export function endNote(name: string, start: string, lastRow: string | null): { lead: string; rest: string } {
-  if (!lastRow) return { lead: `Ends ${name}’s feed.`, rest: ` It received nothing, so it takes entries by hand from ${longDate(start)}, its feed start.` };
+/** The caution note when Not tracked ends the account's feed: it takes entries by hand from the day after the latest transaction received. `lastRow` undefined: the day is not known to the page. */
+export function endNote(name: string, start: string, lastRow: string | null | undefined): { lead: string; rest: string } {
+  if (lastRow === undefined) return { lead: `Ends ${name}’s feed.`, rest: ' It takes entries by hand from the day after the latest transaction it received. The days before stay with the feed.' };
+  if (lastRow === null) return { lead: `Ends ${name}’s feed.`, rest: ` It received nothing, so it takes entries by hand from ${longDate(start)}, its feed start.` };
   return { lead: `Ends ${name}’s feed.`, rest: ` It takes entries by hand from ${longDate(dayAfter(lastRow))}, the day after the latest transaction it received (${longDate(lastRow)}). ${longDate(start)} to ${longDate(lastRow)} stay with the feed.` };
 }
 
 /** The unlink confirmation's per-account consequence, replacing "Future imports stop" (DESIGN § Ending a feed). */
-export function unlinkEndNote(name: string, start: string, lastRow: string | null): { lead: string; rest: string } {
+export function unlinkEndNote(name: string, start: string, lastRow: string | null | undefined): { lead: string; rest: string } {
   const tail = ' A feed linked later starts after its latest entry by hand.';
-  if (!lastRow) return { lead: `${name} goes back to entries by hand from ${longDate(start)},`, rest: ` its feed start: it received nothing.${tail}` };
+  if (lastRow === undefined) return { lead: `${name} goes back to entries by hand`, rest: ` the day after the latest transaction it received. Its feed covered the days from ${longDate(start)}; those days stay with the feed and take no entry by hand.${tail}` };
+  if (lastRow === null) return { lead: `${name} goes back to entries by hand from ${longDate(start)},`, rest: ` its feed start: it received nothing.${tail}` };
   return {
     lead: `${name} goes back to entries by hand from ${longDate(dayAfter(lastRow))},`,
     rest: ` the day after the latest transaction it received (${longDate(lastRow)}). Its feed covered ${longDate(start)} to ${longDate(lastRow)}; those days stay with the feed and take no entry by hand.${tail}`,

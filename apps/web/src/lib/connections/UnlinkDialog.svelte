@@ -49,7 +49,7 @@
   const endings = $derived(
     fixed.accounts.flatMap((a) => {
       const t = a.tracked && a.custodialAccountId ? targets.find((x) => x.id === a.custodialAccountId) : undefined;
-      return t?.feed?.openStart ? [unlinkEndNote(t.name, t.feed.openStart, a.lastRow ?? null)] : [];
+      return t?.feed?.openStart ? [unlinkEndNote(t.name, t.feed.openStart, a.lastRow)] : [];
     }),
   );
   const lead = (i: number, lead: string) => (i === 0 ? lead.replace('the provider', fixed.providerName) : lead);

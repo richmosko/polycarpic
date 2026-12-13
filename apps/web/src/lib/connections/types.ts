@@ -38,7 +38,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function account(v: unknown): MappedAccount | null {
   const o = obj(v);
   if (!o || !str(o.id) || !UUID.test(o.id) || !str(o.name) || !strOrNull(o.numberMask) || !bool(o.tracked) || !strOrNull(o.custodialAccountId)) return null;
-  return { id: o.id, name: o.name, numberMask: o.numberMask, tracked: o.tracked, custodialAccountId: o.custodialAccountId, lastRow: str(o.lastRow) ? o.lastRow : null };
+  return { id: o.id, name: o.name, numberMask: o.numberMask, tracked: o.tracked, custodialAccountId: o.custodialAccountId, ...(str(o.lastRow) || o.lastRow === null ? { lastRow: o.lastRow } : {}) };
 }
 /** The link answer's accounts: every drawn key type-checked, or null when any account is not the shape (the dialog then shows its error). */
 export function parseAccounts(data: unknown): MappedAccount[] | null {

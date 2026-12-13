@@ -105,7 +105,7 @@
       {:else if fed}
         <div class="text-muted-foreground col-span-full text-xs">{FEED_FIELD.open(fed, target(choice[a.id]!)?.name ?? 'the account')}</div>
       {:else if e}
-        {@const n = endNote(e.name, e.start, a.lastRow ?? null)}
+        {@const n = endNote(e.name, e.start, a.lastRow)}
         <div class="border-border col-span-full rounded-md border px-3 py-2 text-[13px]"><strong>{n.lead}</strong>{n.rest}</div>
       {/if}
     </div>

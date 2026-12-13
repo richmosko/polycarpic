@@ -8,6 +8,7 @@
   import { editLine, emptyLine, fingerprint, type EditLine } from '../transactions/edit';
   import { money } from '../transactions/money';
   import { shortDate } from '../transactions/format';
+  import { coveredSpan, dateError, dateHelp, entryCap, feedHint } from './feed-days';
   import { journalId } from '../transactions/requests';
   import EntryLines from './EntryLines.svelte';
   import { balanceText, linesOf, localToday, offered, readiness, sentLines, textProblem, TEXT_PROBLEM } from './model';
@@ -62,13 +63,31 @@
 
   const listed = $derived(offered(accounts).filter((a) => !stale.has(a.id)));
   const unlisted = $derived([...accounts.filter((a) => a.takes !== 'yes'), ...offered(accounts).filter((a) => stale.has(a.id)).map((a) => ({ ...a, takes: stale.get(a.id)! }))]);
+  /** POLY-220 H1: the first line whose account has a feed covering the date; the entry cannot post until the date or the account changes. */
+  const inFeed = $derived.by(() => {
+    for (let i = 0; i < lines.length; i++) {
+      const a = accounts.find((x) => x.id === lines[i]!.account);
+      const span = a && date !== '' ? coveredSpan(a.feedRanges, date) : null;
+      if (a && span) return { line: i + 1, name: `${a.number} ${a.name}`, span };
+    }
+    return null;
+  });
+  const startRanges = $derived(accounts.find((a) => a.id === startAccount)?.feedRanges ?? []);
+  const cap = $derived.by(() => {
+    const c = entryCap(startRanges);
+    return c && c < today ? c : today;
+  });
+  const startName = $derived.by(() => {
+    const a = accounts.find((x) => x.id === startAccount);
+    return a ? `${a.name}` : '';
+  });
   const check = $derived(readiness({ date, description, lines }, today, new Set(listed.map((a) => a.id))));
   const moved = $derived(fingerprint(`${date}|${description}`, lines) !== baseline);
   const entered = $derived(moved || (!correcting && lines.some((l) => l.account !== '' || l.debit !== '' || l.credit !== '' || l.memo !== '')));
   const closeOnly = $derived(refusal?.closeOnly === true);
   const locked = $derived(busy || closeOnly);
-  const canPost = $derived(check.ready && !locked && (!correcting || moved));
-  const hint = $derived(!check.ready ? check.hint : correcting && !moved ? 'Change a line, the date or the description to post a correction.' : '');
+  const canPost = $derived(check.ready && !inFeed && !locked && (!correcting || moved));
+  const hint = $derived(!check.ready ? check.hint : inFeed ? feedHint(inFeed.span, startAccount && inFeed.line === 1 ? null : inFeed.line) : correcting && !moved ? 'Change a line, the date or the description to post a correction.' : '');
   const balance = $derived(balanceText(check));
   const descriptionProblem = $derived(textProblem(description, false));
 
@@ -90,7 +109,7 @@
       ondone({ kind: original ? 'corrected' : 'posted', answer, summary: { text: description, amount: money(check.debit) } satisfies Summary });
       return;
     }
-    const r = refusalOf(answer, { entity, mode: original ? 'correct' : 'entry', account: label, journalId: jid });
+    const r = refusalOf(answer, { entity, mode: original ? 'correct' : 'entry', account: label, journalId: jid, hadFeed: (accounts.find((x) => x.id === lines[(answer.line ?? 1) - 1]?.account)?.feedRanges.length ?? 0) > 0 });
     if (r.line) {
       const id = lines[r.line - 1]?.account;
       if (id) stale = new Map(stale).set(id, answer.code === 'inactive_account' ? 'inactive' : 'kept');
@@ -183,13 +202,15 @@
           <div class="cl-fields">
             <div class="field">
               <label for="je-date">Date</label>
-              <input class="input" id="je-date" type="date" bind:value={date} max={today} disabled={locked} />
+              <input class="input" id="je-date" type="date" bind:value={date} max={cap} disabled={locked} aria-invalid={inFeed && inFeed.line === 1 && startAccount ? 'true' : undefined} />
               {#if date === ''}
                 <div class="row-meta">Choose a date.</div>
               {:else if date > today}
                 <div class="row-meta">Choose today or an earlier date.</div>
+              {:else if inFeed && startAccount && inFeed.line === 1}
+                <div class="cap-error">{dateError(inFeed.name, inFeed.span)}</div>
               {:else}
-                <div class="row-meta">The day it happened. Entries list by this date.</div>
+                <div class="row-meta">{#if cap < today && startRanges.length > 0}{dateHelp(startName, startRanges.find((r) => r.end === null)!.start)}{:else}The day it happened. Entries list by this date.{/if}</div>
               {/if}
             </div>
             <div class="field">
@@ -211,6 +232,7 @@
             accounts={listed}
             {unlisted}
             {locked}
+            inFeed={inFeed && !(startAccount && inFeed.line === 1) ? inFeed : null}
             refused={refusal?.line ? { line: refusal.line, help: refusal.lineHelp ?? '' } : null}
             changedFrom={original ? jid : undefined}
             original={original_lines}

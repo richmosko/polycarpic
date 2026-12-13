@@ -208,6 +208,8 @@
             {/if}
             {#if linked && feedStart && !plain}
               <div class="row-meta">A day before {longDate(feedStart)}, the first day its imports cover, so the opening balance and the imports never count the same money.</div>
+            {:else if linked && !plain}
+              <div class="row-meta">The day its balance starts in the books, from a statement if you have one. Entries by hand on it come after this date. If a feed is linked later, it starts after them.</div>
             {:else}
               <div class="row-meta">The day its balance starts in the books. Entries on it should come after this date.</div>
             {/if}

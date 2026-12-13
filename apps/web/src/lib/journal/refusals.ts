@@ -48,6 +48,8 @@ export type Context = {
   journalId?: string;
   /** The custodial account's name, for before_feed. */
   custodial?: string;
+  /** in_feed_range: whether the account already had a feed when the form opened (its start moved) or not (it was linked meanwhile), and the custodial account's name. */
+  hadFeed?: boolean;
   /** The institution, for "the first day Bank Y's imports cover". */
   institution?: string;
 };
@@ -77,6 +79,15 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   }
   if (adjusting && status === 422 && code === 'no_imports') {
     return dead(`${c.custodial ?? c.account(1)} has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.`);
+  }
+  if (status === 409 && code === 'in_feed_range' && a.feedStart) {
+    const day = longDate(a.feedStart);
+    const acct = c.account(a.line ?? 1);
+    const name = c.custodial ?? acct;
+    const msg = c.hadFeed
+      ? `${name}’s feed start moved to ${day} after this form opened, so an entry by hand on ${acct} must be dated before that, and nothing was saved. Choose an earlier date.`
+      : `${name} was linked to a feed starting ${day} after this form opened, so an entry by hand on ${acct} must be dated before that, and nothing was saved. Choose an earlier date, or another account.`;
+    return live(msg, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.` });
   }
   if (status === 409 && code === 'before_feed' && a.feedStart && c.feedStarts && !c.feedStarts.includes(a.feedStart)) {
     const day = longDate(a.feedStart);

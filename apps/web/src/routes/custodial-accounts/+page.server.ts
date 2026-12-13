@@ -1,3 +1,4 @@
+import { mySecondStep } from '@poly/auth/web';
 import { withSession } from '@poly/db';
 import { custodialSummary, entryAccounts, linkedInfo, rollUp } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
@@ -15,7 +16,7 @@ export const load: PageServerLoad = async ({ locals, parent, cookies }) => {
   const groupBy = parseGroupBy(cookies.get(GROUP_COOKIE));
   const entry = current ? switcher?.find((e) => e.id === current) : undefined;
   const base = { entityId: current ?? null, entity: entry && current ? { id: current, name: entry.name } : null, groupBy, pricesAvailable: false as const };
-  if (!current) return { ...base, canManage: false, linked: {} as Record<string, LinkedCard>, entryAccounts: [] as EntryAccount[], ...EMPTY_VIEW };
+  if (!current) return { ...base, canManage: false, secondStep: null, linked: {} as Record<string, LinkedCard>, entryAccounts: [] as EntryAccount[], ...EMPTY_VIEW };
   const role = entry?.role;
   const canManage = role === 'owner' || role === 'manager';
   const asOf = new Date().toISOString().slice(0, 10);
@@ -25,5 +26,11 @@ export const load: PageServerLoad = async ({ locals, parent, cookies }) => {
     infos: await linkedInfo(tx, current, canManage),
     accounts: canManage ? await entryAccounts(tx, current) : [],
   }));
-  return { ...base, canManage, linked: linkedCards(infos, accounts, canManage), entryAccounts: accounts, ...viewOf(rollUp(items)) };
+  // Move feed start asks for Confirm it's you when the server says so: the second-step state is read for a manager only.
+  let secondStep: { on: boolean; resume: unknown; hasPassword: boolean; hasApp: boolean; hasPasskey: boolean } | null = null;
+  if (canManage) {
+    const s = (await mySecondStep(locals.handle)).secondStep;
+    secondStep = { on: s.secondStepAt !== null, resume: s.step, hasPassword: s.hasPassword, hasApp: s.totpAddedAt !== null, hasPasskey: s.passkeys.length > 0 };
+  }
+  return { ...base, secondStep, canManage, linked: linkedCards(infos, accounts, canManage), entryAccounts: accounts, ...viewOf(rollUp(items)) };
 };
