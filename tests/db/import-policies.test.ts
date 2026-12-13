@@ -10,7 +10,8 @@ import { asWorker, enter, marked, seedGrant } from './helpers/job';
 import { ID, importFixture, must, psql, scratchEntity, seedAccount, seedBatch, seedConnection, seedRaw, type ImportFx } from './helpers/import';
 import { sessionWithHandle } from './helpers/handle';
 import { expectRefused } from './helpers/ledger';
-import { handPost, type World } from './helpers/posting';
+import { handPost, type User, type World } from './helpers/posting';
+import { mapped } from './helpers/feeds';
 import { connect } from './helpers/web-api';
 import { codeOf, fails, msgOf } from './helpers/second-step';
 import { enrolAgain } from './helpers/locked';
@@ -69,7 +70,8 @@ async function postedRow(): Promise<string> {
   const cash = one(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id)
     VALUES ('${E}', '1100-901', 'freeze cash', 'asset', 'debit', 'USD', '${chart('cash')}', 'cash', '${custodial}') RETURNING id`);
   const account = seedAccount(db, E, C2, 'freeze-1');
-  must(`UPDATE public.provider_account SET custodial_account_id = '${custodial}' WHERE id = '${account}'`, db);
+  // POLY-220: the mapping goes through the product route (app.map_provider_account), which opens the range the posting needs
+  await mapped({ db, e: E } as World, { id: M, handle: sessionWithHandle(db, M, { fresh: true }).handle, name: 'manager' } as User, account, custodial, '2000-01-01');
   const id = seedRaw(db, E, C2, B2, account, 0x7b)!;
   const [date, amount] = must(`SELECT posted_date::text, amount::text FROM public.raw_transaction WHERE id = '${id}'`, db).rows[0] as [string, string];
   const manager = { id: M, handle: sessionWithHandle(db, M).handle, name: 'manager' };

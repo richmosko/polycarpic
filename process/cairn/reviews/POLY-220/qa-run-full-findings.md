@@ -15,13 +15,13 @@ Failing value: `in_hand_range` 409 (expected 200); `not_adjustable` 422 (expecte
 | posting-gates-db | 14 | `fedWorld` |
 | posting-list | 9 | `fedWorld` |
 | posting-bank-basis | 3 | `fedWorld` |
-| adjustment-routes | 3 | none yet (needs a range: it adjusts a fed account) |
-| import-policies | 2 | none yet |
+| adjustment-routes | 3 | maps through the definer: `mappedWorld` (helpers/feeds.ts clears the base world's direct mapping, then `app.map_provider_account` from 2000-01-01); value: `not_adjustable` 422 vs 201 |
+| import-policies | 2 | maps through the definer: `postedRow` calls the feeds helper `mapped` (start 2000-01-01) instead of an UPDATE; value: trigger "dated on a day its account keeps by hand" |
 | account-suggest, account-routes | 2 each | `fedWorld` |
 | posting-slice, posting-save, posting-tables-db, account-remove | 1 each | `fedWorld` |
 | import-poll | 1 | maps through `app.map_provider_account` (2000-01-01) |
 
-`fedWorld` (helpers/feeds.ts) plants a backfilled range from 2000-01-01, as 0055's backfill gave every account with bank rows. Per architect, the definer path is preferred where a test is about imports on a mapped account: I keep `fedWorld` only where the range is a precondition and the mapping is incidental. Say if you want any of those moved to the definer; `adjustment-routes` and `import-policies` stay red until I choose with that rule.
+`fedWorld` (helpers/feeds.ts) plants a backfilled range from 2000-01-01, as 0055's backfill gave every account with bank rows. Per architect, the definer path is preferred where a test is about imports on a mapped account: I keep `fedWorld` only where the range is a precondition and the mapping is incidental. The two that map through the definer are named above; the rest plant a range because the range is the precondition, not the mapping. All unrun since the edits.
 
 ## Class B: pins that gain the new objects
 
@@ -50,4 +50,4 @@ Not yet read (log lines for these were not opened): ledger-numbering's second re
 
 ## feed_start_at exemption (seceng-build-review §3 @ 6c146554)
 
-`ledger-numbering.test.ts`: exempt by exact name next to `posting_date_allowed`, plus one test asserting: one overload; prosecdef false; language sql; STABLE; empty search_path; EXECUTE held by exactly poly_app and poly_journal; body reads `custodial_feed_current` and has no insert/update/delete. Shown red on a clone with `ALTER FUNCTION … SECURITY DEFINER` (the plant is asserted on) and with PUBLIC granted EXECUTE.
+`ledger-numbering.test.ts`: exempt by exact name next to `posting_date_allowed`, plus one test asserting: one overload; prosecdef false; language sql; STABLE; empty search_path; EXECUTE held by exactly poly_app and poly_journal; body reads `custodial_feed_current` and has no insert/update/delete. **The red is owed, not shown**: the plant (`ALTER FUNCTION … SECURITY DEFINER` on a clone, asserted on) has not been run. The next db slot runs ledger-numbering once with the plant and once without, and both count lines go here.

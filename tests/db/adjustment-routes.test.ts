@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { count, custodialOf, handPost, providerAccountOf, raw, world, type World } from './helpers/posting';
+import { count, custodialOf, handPost, providerAccountOf, raw, type World } from './helpers/posting';
+import { mappedWorld as world } from './helpers/feeds';
 import { must } from './helpers/pg';
 import { clearLog, logLines, rawLog, webErrors, logStream } from './helpers/web-log';
 import { lockOnly } from './helpers/locked';

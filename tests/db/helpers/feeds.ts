@@ -248,3 +248,11 @@ export async function fedWorld(db: string): Promise<World> {
   plantRange(db, w, { custodial: w.custodial, kind: 'backfilled', start: '2000-01-01', actor: null });
   return w;
 }
+
+/** A world whose checking account is mapped through the product route (app.map_provider_account, start 2000-01-01), not by a planted range: the tests about imports or adjustments on a mapped account. The base world inserts the mapping directly, so it is cleared first. */
+export async function mappedWorld(db: string): Promise<World> {
+  const w = await world(db);
+  must(`UPDATE public.provider_account SET custodial_account_id = NULL WHERE id = '${w.providerAccount}'`, db);
+  await mapped(w, w.owner, w.providerAccount, w.custodial, '2000-01-01');
+  return w;
+}
