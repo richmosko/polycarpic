@@ -1,7 +1,7 @@
 ---
 id: POLY-216
 title: Hand entries on linked accounts
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -113,3 +113,7 @@ Principal's decision, 2026-12-13: the relink risk (`security-build-review.md` §
 ### @team-lead — 2026-12-13
 
 Principal's decision, 2026-12-13: R-46 is closed. Both paths it names are shut at the database by migration 0054 (`journal_entry_marked`; `poly_app` INSERT revoked on `import_batch`, `raw_transaction`, `raw_transaction_payload`), per `security-build-review.md` §5. seceng records the closure in SECURITY.
+
+### @team-lead — 2026-12-13
+
+Validate passed (qa-216 PASS at 33011e26; CI run 49153440622, 16 of 16 jobs green); the Principal authorised the merge 2026-12-13. Merging via PR #223. Closing.

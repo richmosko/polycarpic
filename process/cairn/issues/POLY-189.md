@@ -10,7 +10,7 @@ labels: [ledger, db, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
@@ -95,3 +95,7 @@ From POLY-210 (seceng's build review, 2026-12-10): migration 0052 replaced `app.
 ### @team-lead — 2026-12-12
 
 From POLY-211 (2026-12-12): ruling Q5, a request key so a retried post never posts twice, with a Void action, is filed here (lead's recommendation; the Principal has not ruled). The Q1 database form moved to the "Hand entries on linked accounts" issue.
+
+### @team-lead — 2026-12-13
+
+From POLY-216: (1) the provider-reported balance is not stored, so Adjust balance cannot show the difference it is closing; storing it is a follow-up. (2) At phone width the Posted row truncates the account name "Reconciliation adjustments". (3) Open with the Principal: whether correcting an adjustment should make the manager retype the reason.

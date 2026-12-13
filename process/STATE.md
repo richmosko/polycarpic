@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Hand entries on linked accounts
-- **Issue:** POLY-216 (cairn)
-- **Milestone:** POLY-M2
-- **Branch:** `feature/poly-216-hand-entries-linked-accounts`
-- **Started:** 2026-12-12
-- **Goal:** a manager adjusts a linked account by hand, sets its opening balance before the feed starts and resolves a stuck transfer, and the database refuses an entry with no marker.
-- **Status:** In Review — PR [#223](https://github.com/richmosko/polycarpic/pull/223)
+_None. POLY-216 (Hand entries on linked accounts) merged 2026-12-13 via PR [#223](https://github.com/richmosko/polycarpic/pull/223) — ARCH 1.57.0, SECURITY 1.50.0 (R-46 closed, R-47 accepted until POLY-220), DESIGN 0.47.0, migration 0054; follow-ups on POLY-220, POLY-71, POLY-218 and POLY-189._
+
+- **Next:** POLY-220 (Custodial accounts without a feed), then POLY-219, each on the Principal's word.
 
 - **Before it:** POLY-211 (Manual journal entry) merged 2026-12-12 via PR [#222](https://github.com/richmosko/polycarpic/pull/222) — ARCH 1.56.0, SECURITY 1.49.1 (R-46), DESIGN 0.46.0, migration 0053; read back on staging 2026-12-12 (98322569, 54 migrations); follow-ups on POLY-217, POLY-218, POLY-215, POLY-189, POLY-206, POLY-67 and POLY-77.
 
