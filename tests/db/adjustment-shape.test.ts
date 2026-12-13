@@ -29,7 +29,9 @@ beforeAll(async () => {
   second = await linked(w, 'second');
   const gone = await linked(w, 'gone');
   inactiveLocked = gone.account;
-  must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${gone.account}'`, db);
+  // a custodial's locked account cannot be made inactive through the product (0052 ledger_account_45_lifecycle); the plant disables that one trigger on this throwaway
+  // clone and enables it ALWAYS again in the same statement list; the line guards under test are never touched
+  must(`ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${gone.account}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle;`, db);
 }, 120_000);
 afterAll(() => disconnect());
 
