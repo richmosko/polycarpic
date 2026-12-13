@@ -109,6 +109,8 @@ export interface ReviewRow {
   bank: { description: string; reference: string | null; importedAt: string };
   /** POLY-216 R10: a live adjustment on this row's custodial account with the same signed amount, dated within a day of the row (computed on read). Advice only. */
   adjustmentMatch: { entryId: string; journalNumber: string; date: string; amount: string } | null;
+  /** POLY-216 R8 (A2): the live opening balance on this row's account that is dated on or after the row, so posting it is refused. Computed on read. */
+  beforeOpening: { journalNumber: string; date: string } | null;
 }
 
 export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };

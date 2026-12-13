@@ -120,7 +120,9 @@ WITH logins AS (
          -- POLY-210: the lifecycle trigger and the one remove path
          ('app.ledger_account_lifecycle()', 'poly_journal'),
          -- POLY-211: the hand-entry line guard and the entry check
-         ('app.check_manual_line()', 'poly_journal'), ('app.check_manual_entry()', 'poly_journal')
+         ('app.check_manual_line()', 'poly_journal'), ('app.check_manual_entry()', 'poly_journal'),
+         -- POLY-216: no import on or before a live opening balance
+         ('app.check_import_opening()', 'poly_journal')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'), ('app.remove_ledger_account(uuid,uuid)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),

@@ -138,6 +138,25 @@ async function adjustmentMatches(tx: Tx, entityId: string, rawIds: readonly stri
   return out;
 }
 
+/** R8, from the review side: per raw row, the live opening balance on its custodial account's locked account dated on or after the row (the import would be refused). */
+async function openingsBefore(tx: Tx, entityId: string, rawIds: readonly string[]): Promise<Map<string, { journalNumber: string; date: string }>> {
+  const out = new Map<string, { journalNumber: string; date: string }>();
+  if (rawIds.length === 0) return out;
+  const res = await tx.execute<{ raw: string; journal_number: string; date: string }>(sql`
+    SELECT DISTINCT ON (r.id) r.id AS raw, o.journal_number::text, o.posting_date::text AS date
+      FROM public.raw_transaction r
+      JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+      JOIN public.ledger_account a ON a.entity_id = r.entity_id AND a.custodial_account_id = p.custodial_account_id
+      JOIN public.journal_line l ON l.entity_id = r.entity_id AND l.account_id = a.id
+      JOIN public.journal_entry o ON o.entity_id = l.entity_id AND o.id = l.entry_id
+     WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})
+       AND o.source_ref = 'opening' AND o.reverses_entry_id IS NULL AND r.posted_date <= o.posting_date
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry x WHERE x.entity_id = o.entity_id AND x.reverses_entry_id = o.id)
+     ORDER BY r.id, o.posting_date DESC, o.journal_number DESC`);
+  for (const m of res.rows) out.set(m.raw, { journalNumber: m.journal_number, date: m.date });
+  return out;
+}
+
 async function forReviewRows(tx: Tx, entityId: string, postable: readonly PostableAccount[]): Promise<ReviewRow[]> {
   const raws = (await tx.execute<RawRead>(rawRead(sql`r.entity_id = ${entityId}::uuid AND r.status = 'unposted'`, FOR_REVIEW_ORDER, FOR_REVIEW_LIMIT))).rows;
   if (raws.length === 0) return [];
@@ -150,6 +169,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const saved = await savedLines(tx, entityId, raws.flatMap((r) => r.draft_id ?? []));
   const matches = await adjustmentMatches(tx, entityId, raws.map((r) => r.id));
+  const openings = await openingsBefore(tx, entityId, raws.map((r) => r.id));
   const wanted = [...legs.values(), ...rules.map((r) => r.accountId), ...maps.map((m) => m.accountId), ...[...saved.values()].flat().map((l) => l.accountId)];
   const paths = await accountPaths(tx, entityId, [...new Set(wanted.filter((id): id is string => id !== null))]);
   const withPath = (l: ManagerLine): LineDTO => ({ ...l, path: l.accountId === null ? null : (paths.get(l.accountId) ?? null), number: l.accountId === null ? null : (byId.get(l.accountId)?.number ?? null), taxTag: l.accountId === null ? null : (byId.get(l.accountId)?.taxTag ?? null) });
@@ -213,6 +233,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
       ready,
       bank: { description: payee, reference: r.provider_txn_id === null ? null : cleanBankText(r.provider_txn_id, REFERENCE_MAX) || null, importedAt: r.imported_at },
       adjustmentMatch: matches.get(r.id) ?? null,
+      beforeOpening: openings.get(r.id) ?? null,
     };
   });
 }

@@ -6,8 +6,8 @@
 --
 -- Decided (POLY-216.md @ f81293c2): D1 = equity 3200, D2 = the adjustment's other line is 3200 or any account on the hand predicate. Built here:
 -- the 3200 seed, the two key-list edits, L5 and A1, and 'adjustment' in every hand marker set.
+-- A2 (decided, b426c70e): app.check_import_opening() and its trigger journal_entry_47_import_opening, item (8).
 -- HELD, marked `[HELD:...]` below at the place it slots in:
---   A2  app.check_import_opening() and its trigger journal_entry_47_import_opening
 --   D7  one OR term in F1 (`v_feed IS NULL`): written as the ruling recommends; deleting it is the whole of the alternative
 -- Ends on poly_owner, with CREATE on app revoked.
 
@@ -477,7 +477,46 @@ CREATE OR REPLACE FUNCTION app.check_manual_entry() RETURNS trigger
   $fn$;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
 
--- [HELD:A2] (8) app.check_import_opening() and journal_entry_47_import_opening go here (owner poly_journal, ENABLE ALWAYS, no EXECUTE for a login role).
+-- (8) A2 (ruling R8, §3.8): an `import` entry may not consume a raw row dated on or before the posting date of a live opening balance on that row's
+-- custodial account's locked account. Deferred to commit, after the entry's drafts are linked. The entry insert holds the entity's counter lock to commit,
+-- so this serialises with an opening that is being written. Reads under poly_journal's USING (true) policies (grants already held); no new grant.
+SET ROLE poly_journal;--> statement-breakpoint
+CREATE FUNCTION app.check_import_opening() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = ''
+  AS $fn$
+  DECLARE
+    v_raw uuid;
+  BEGIN
+    IF NEW.source_ref IS DISTINCT FROM 'import' THEN RETURN NULL; END IF;
+    SELECT r.id INTO v_raw
+      FROM public.draft d
+      JOIN public.raw_transaction r ON r.entity_id = d.entity_id AND r.id = d.raw_transaction_id
+      JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+      JOIN public.custodial_account c ON c.entity_id = p.entity_id AND c.id = p.custodial_account_id
+      JOIN public.ledger_account a ON a.entity_id = c.entity_id AND a.custodial_account_id = c.id
+           AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))
+      JOIN public.journal_line l ON l.entity_id = a.entity_id AND l.account_id = a.id
+      JOIN public.journal_entry o ON o.entity_id = l.entity_id AND o.id = l.entry_id AND o.source_ref = 'opening' AND o.reverses_entry_id IS NULL
+     WHERE d.entity_id = NEW.entity_id AND d.entry_id = NEW.id AND r.posted_date <= o.posting_date
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry x WHERE x.entity_id = o.entity_id AND x.reverses_entry_id = o.id)
+     ORDER BY r.posted_date, r.id
+     LIMIT 1;
+    IF FOUND THEN
+      RAISE EXCEPTION $m$raw transaction % is dated on or before its account's opening balance$m$, v_raw USING ERRCODE = '23514';
+    END IF;
+    RETURN NULL;
+  END
+  $fn$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.check_import_opening() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.check_import_opening() TO poly_owner;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER journal_entry_47_import_opening AFTER INSERT ON public.journal_entry
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_import_opening();--> statement-breakpoint
+ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_47_import_opening;--> statement-breakpoint
+SET ROLE poly_journal;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.check_import_opening() FROM poly_owner;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
 
 -- CREATE OR REPLACE keeps each function's ACL (EXECUTE for no login role), so no GRANT or REVOKE repeats here.
 REVOKE CREATE ON SCHEMA app FROM poly_journal;
