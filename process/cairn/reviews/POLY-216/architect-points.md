@@ -82,3 +82,53 @@ Method: `grep -rnE "INSERT INTO (public\.)?(provider_connection|provider_account
 **A consequence the Principal should hear with it:** a custodial account that has never had a feed (created by hand, POLY-192) then takes no adjustment and, by D7, no opening, and no `manual` line either (the hand predicate excludes custodial accounts). Its balance cannot be set by hand at all. That is already true of the opening today; F2 extends it to adjustments. If the Principal wants such accounts usable, the rule becomes "feed start, or no lower bound when the custodial has never had a provider account". That is a one-line difference, but it needs a ruling on what "never linked" means.
 
 **Cost with the addenda used.** This changes a rule, so under the ruling budget it reopens the ruling once, re-issued whole. That means one consolidated ruling folding Addenda 1–2, this F2 and the text fixes; the rest is unchanged, a doc task of mine. The build cost is small because 0054 is unmerged and is edited in place: about 8 lines in one function (seceng reviews the diff against its 0054 body), about 5 lines in `manual.ts`, one date cap and two texts in DESIGN, and 5 test cases.
+
+## 6. Hand entries on custodial accounts with no feed (a sizing sketch, not a ruling)
+
+### 6.1 What locks a custodial account today, and since when
+
+| Path | Lock | Since |
+|---|---|---|
+| `manual` (New journal entry) | the hand predicate requires `custodial_account_id IS NULL`: `journal_line_13_manual` L3 and `check_manual_entry` M1; `entryAccounts` `takes = 'custodial'` | 0053 (POLY-211 A2) |
+| Imports, manager lines | P1 skips custodial lines (`0050:510`, restated `0052`), and the custodial rule allows only the locked account of a custodial the rows touch ("anything else is a transfer that skips matching", `0052` `check_import_entry`) | 0040 (POLY-191 ruling §3), 0050, 0052 |
+| `opening` | O1/L4 admit a locked account only with a feed: F1 and D7 refuse an account with no raw row | 0054 |
+| `adjustment` | locked accounts only; F2 (picked) refuses an account with no raw row | 0054 |
+| Every line | `journal_line_12_postable` does **not** lock custodial accounts (`0052:303–307`) | — |
+| Securities sub-accounts | excluded from every hand path (G7, lots) | 0053 |
+
+So a custodial account is locked **for being custodial**, by the hand predicate (0053) and the import custodial rule (0040). A hand-added custodial account (Add account → "held at a bank?" Yes) with no feed takes no `manual` line. After 0054 with F2 it also takes no opening and no adjustment. Nothing can set its balance.
+
+### 6.2 The smallest sound rule: locked by its feed, not by being custodial
+
+One date per custodial account, **`S`, the feed start**, and one rule for every hand path:
+
+- **`S` is stored, not computed:** a new column `custodial_account.feed_start date NULL`. It is set **once**, at the account's first link to a provider account, to the date the manager picks there (the Principal's POLY-210 Q6). It is never changed or cleared afterwards, by unlink or relink alike; a `poly_journal`-owned guard refuses any change once set. `NULL` means "never fed".
+- **Why stored:** POLY-216's computed `S` (`min(raw_transaction.posted_date)`, A3) moves earlier whenever a backfill brings older rows, so hand lines already posted on or after the new `S` become double counts that nothing can refuse after the fact. A stored `S` cannot move.
+- **The rule, for a locked account of a custodial with feed start `S`:**
+  - `manual` line, `opening`, `adjustment` with `S` NULL: allowed, with the hand rules of 0053/0054. `opening` keeps one live per account and F1's "before any live non-opening line" clause.
+  - `S` set: `manual` and `opening` only dated **before** `S`; `adjustment` only **on or after** `S` (F2 with the stored date).
+  - Imports: a raw row dated before `S` is never posted (Q6: "kept but never offered"), held in the database as R8 is now.
+- **Unlink and relink:** `S` survives both. An account once fed stays "fed from `S`" forever, so unlinking cannot reopen hand lines over imported dates, and relinking to another provider cannot move `S`.
+- **Imports' custodial rule (transfer skips matching) is unchanged:** an import's manager line still cannot name another custodial account. Transfers between a fed and an unfed account wait for POLY-71.
+- **Where it lands:** the hand predicate (three copies held equal: `postableAccounts` is unchanged, `entryAccounts` and L3/M1 gain "or a locked account whose custodial has `S` NULL or `S` > the entry's date"), F1/F2/R8 read `S` instead of computing it, and the link route takes `feedStart`.
+
+### 6.3 What must hold when an unfed account is later linked
+
+1. **`S` is picked at the link and must be after every live hand line on the account**: later than the latest `posting_date` of a live `manual`, `opening` or `adjustment` line on its locked account. The link route refuses otherwise. The database holds it in a guard on `provider_account`'s `custodial_account_id` UPDATE, under the entity's counter lock, so a hand post and a link serialise.
+2. Raw rows the feed delivers dated before `S` are kept, never posted (Q6). The posting gate and the import check refuse them, and For review marks them.
+3. The link writes `S` and the existing audit row (`provider_account_50_audit`) in one transaction.
+4. **Until Q6 is built, the sound interim is the opposite:** linking a custodial account whose locked account holds any live hand line is **refused**. "Remove nothing; it can't be linked until start dates exist." Without that, the first link computes `S` from the feed's rows and silently double-counts the hand history.
+
+### 6.4 Size and risk
+
+| | Folded into POLY-216 | Its own loop (next) |
+|---|---|---|
+| Schema | `feed_start` column + set-once guard + link guard (two triggers, one definer), F1/F2/R8 rewritten to read `S`, L3/M1 widened: a further rewrite of 0054 (unmerged) | one migration of its own on top of merged 0054 |
+| Routes and pages | the map route takes `feedStart` (POLY-194/205's link screens, step-up path); the picker lists unfed custodial accounts; the link dialog gains a start date and a refusal | same |
+| Tests | the hand-predicate parity test (three copies), POLY-211's guard tests re-run, the link race, set-once, unlink/relink, and about 20 new cases | same |
+| Security | reopens SC4, SC5 and SC12 and touches the link route (a step-up path, POLY-205) | a fresh condition set, scoped |
+| Ruling | a re-issue, with F2's wording replaced by the `S` rule | POLY-216 re-issues with F2 as picked; the new loop supersedes F2's computed `S` with the stored one |
+| Estimate (unmeasured) | +50–70 % of POLY-216's cost, on a build already past green-in-part, with the most security-sensitive route in the app added late | a Standard-to-Full loop, smaller than POLY-216 |
+| Risk | high: mid-build rewrite of reviewed guard functions plus a step-up route; the interim of 6.3.4 is needed anyway if Q6's picker slips | low: 0054's rules stand and are only re-pointed from a computed `S` to a stored one |
+
+**Recommendation:** its own loop, right after POLY-216, carrying POLY-210 Q6 (the start date at linking) with it, since the two are one rule. POLY-216 ships F2 as picked. Never-linked custodial accounts stay unable to take hand entries until then, as they have been since 0053. If the Principal wants them usable before that loop, the smallest safe step inside POLY-216 is: the hand predicate admits a locked account whose custodial has no provider account and no raw row, together with 6.3.4's link refusal. That is about +30 % of POLY-216, and it reopens the same reviewed functions.
