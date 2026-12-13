@@ -157,36 +157,18 @@ Conditions (the build review checks each):
 
 The test's comment should say the branch is unreachable through the product (defence in depth), so that a later reader does not take it for a product path.
 
-## 12. Re-parenting system accounts (SC5's "cannot be re-parented")
+## 12. Re-parenting system accounts (SC5's "cannot be re-parented"), re-ruled
 
-**SC5 was wrong on this cell, and I correct it here.** No rule stops a manager re-parenting a system account. The facts at the tree:
-- `poly_app` holds `UPDATE (name, parent_id)` on `ledger_account` (`0034:20`), and the policy checks only `has_role(…, 'manager')` (`0034:27–28`).
-- The only parent lock is `app.refuse_custodial_reparent()` (`0050:154–169`, trigger `ledger_account_40_parent_lock`). It refuses a change for custodial and nature sub-accounts and for tagged accounts.
-- The shape guard `ledger_account_30_shape` runs on INSERT only (`0050:284`), so class-follows-parent, R3 and R5 are never re-checked on a move.
-- No route moves an account (moving is POLY-212, backlog), and the parent change writes no audit row: `ledger_account_50_audit_account_upd` fires on `name, inactive_at` only (`0052:553`).
+**My first §12 was wrong.** It read `poly_app`'s grant at `0034:20` and missed the later revoke. The facts, checked at `fbb2ffeb`:
+- `0050_chart_rules.sql:138` revokes it: `REVOKE UPDATE (parent_id) ON public.ledger_account FROM poly_app` (S8: "no login role moves an account to another parent").
+- No later migration grants it back. The only UPDATE grants `poly_app` holds on `ledger_account` are `(name)` (`0034:20`, less `parent_id`) and `(inactive_at)` (`0052:9`).
+- No definer role holds UPDATE on `ledger_account` at all: `poly_journal` has SELECT, INSERT and DELETE only.
+- qa's manager attempt gets 42501 at the grant, before any trigger runs.
 
-**Who can reach it:** a manager writing SQL as `poly_app` with a live session, the same tier R-46 named. No screen or request reaches it.
+**So SC5's cell held all along, through the grant.** No manager, by SQL or by any route, can re-parent any account: not a system account, not a root, not a hand-added one. Only the database owner or a superuser can, which is outside this threat model (host and migration access). The gains I listed (hiding through a cycle, mislabelling, no audit row) cannot be reached by any login role. **Nothing is left for the Principal to accept. The deferral question I raised is withdrawn.**
 
-**What they gain.** The journal does not change: lines, amounts, the chain and every posting guard stay as they are, because guards read `system_key`, not the tree. What changes is how the books *read*:
-1. **Hiding.** Every chart and balance read walks the tree down from its roots (`reads.ts:43–47`, `chart.ts:294`, `manual-reads.ts:26`). Two moves can hide accounts:
-   - A root moved under one of its descendants makes a cycle. For example, the `equity` root 3000 moved under 3200. Every account in the cycle, with its balance, then drops out of the chart and every tree-walked total.
-   - A system account moved under another root is counted in that root's subtree. For example, 3200 or 3100 moved under assets. A plug or an opening then shows under the wrong heading.
-2. **Mislabelling.** The account's `class` column stays as it was while its place in the tree says something else, because the class check runs only at insert.
-3. **Unattributed.** Nothing records who moved it, or when.
+**The lock in 0054 (Addendum 2, built at `d8c8dcde`) stays, as defence in depth. It is no longer a required control.** It costs three lines. It holds the seeded tree's shape if a future migration or a definer gets a parent-changing path: POLY-212 will add one for hand-added accounts, and this lock then keeps system accounts and roots fixed whatever that path allows. Because it is ENABLE ALWAYS, it also catches an owner-run migration that moves one by mistake. SC6's diff against `0050` still applies to it in the build review. Its tests stay: the superuser replica-mode case and the no-op case exercise the trigger itself. The `poly_app` cases now assert 42501 at the grant, not the trigger text.
 
-For 3200 in particular, a manager could post adjustments to it and then move it out of sight under another root. That undoes R5's "visible on the balance sheet" (P1.5), which is the reason 3200 is equity at all.
+**The test that matters for SC5** is the grant: pgTAP `11_poly_app_grants.sql` lists `poly_app`'s UPDATE columns on `ledger_account` exactly (`name`, `inactive_at`), so that a re-grant of `parent_id` fails it.
 
-**Not new, but this loop widens it.** 3100, Cash in Transit, Suspense, the gain accounts and the roots are exposed the same way today. 0054 adds 3200, the account whose whole job is to make a plug visible.
-
-**My ruling: lock system accounts and roots in this loop. The rest goes to POLY-212.**
-- **In 0054 (required for my pass).** `CREATE OR REPLACE app.refuse_custodial_reparent()`, from `0050`'s body, adds one refusal: when `parent_id` changes and `OLD.system_key IS NOT NULL OR OLD.parent_id IS NULL`, refuse with 23514 `ledger account % is a system account; its parent cannot change`. That is three lines and no new grant. It matches POLY-212's own criterion ("custodial and system accounts cannot be moved"), and nothing in the product moves one. SC6 applies: the build review diffs it against `0050`'s body.
-  - **Tests, red before:** as `poly_app` with a manager session, move 3200, 3100 and the `equity` root, and attempt the 3000-under-3200 cycle. Each is refused with that text, and each is shown committing before the change.
-- **Left to POLY-212 (the Principal's to accept, not ours).** An untagged, hand-added account that is not a custodial or system account can still be moved by SQL as `poly_app`:
-  - under another root, which mislabels it;
-  - under one of its own descendants, which makes a cycle and hides it and its subtree from the chart and its totals;
-  - with no audit row.
-
-  **The mechanism, the reach and the stronger option** are as above: one manager's SQL, no route, no change to the journal, a wrong or incomplete chart until someone notices. The stronger option is to build POLY-212's move rule now: same class, no cycle, audited. That is about one more function and its tests, and it belongs with the move feature. I recommend deferring it to POLY-212, and the lead puts that to the Principal.
-
-**SC5 now reads:** 3200 cannot be made inactive (L1, `0052:371`), cannot take a child (R5's key list, §3.4), and cannot be re-parented (this section's lock). The same holds for every system account and root.
-- **Addendum 2 (`ruling.md` @ `5ef3bccb`) meets §12.** The lock is rebuilt from `0050`'s body, which is the latest: no later migration replaces `refuse_custodial_reparent`, as a grep at `5ef3bccb` shows. Its two earlier refusals stay first, and the text is mine. The six cases cover the cycle I named, because moving root 3000 is refused whatever the target. They also cover replica mode and the unchanged-parent no-op. SC6's diff list gains `0050`. Pass.
+**SC5 reads:** 3200 cannot be made inactive (L1, `0052:371`), cannot take a child (R5's key list, §3.4), and cannot be re-parented: no login role holds `UPDATE (parent_id)` (`0050:138`), and the 0054 lock holds system accounts and roots against owner paths.
