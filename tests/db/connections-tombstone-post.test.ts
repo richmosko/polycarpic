@@ -15,7 +15,8 @@ beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(() => disconnect());
 
 function tombstone(connection: string): void {
-  must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${connection}'`, db);
+  // the unlink trigger ends the connection's feeds in the user's name (an ended version has an actor), as the route's session would
+  must(`BEGIN; SELECT set_config('app.user_id', (SELECT linked_by_user_id::text FROM public.provider_connection WHERE id = '${connection}'), true); UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${connection}'; COMMIT;`, db);
   must(`UPDATE public.provider_connection SET state = 'unlinked', unlinked_at = now() WHERE id = '${connection}'`, db);
   must(`DELETE FROM app.job_grant WHERE connection_id = '${connection}'`, db);
 }

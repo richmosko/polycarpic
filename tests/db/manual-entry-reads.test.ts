@@ -38,7 +38,7 @@ const manualOf = (r: any): ManualRow[] => r.posted.filter((x: any) => x.kind ===
 
 describe('entryAccounts (§2.2): every non-root account with its class and why it takes no entries', () => {
   // a locked account is one whose ledger_account carries a custodial_account_id and whose class is the account's cash (or card liability) side, read from the database
-  const lockedIds = (): Set<string> => new Set(rowsOf(db, `SELECT a.id FROM public.ledger_account a JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id WHERE a.entity_id = '${w.e}' AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`).map((r) => r[0]!));
+  const lockedIds = (): Set<string> => new Set(rowsOf(db, `SELECT a.id FROM public.ledger_account a JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id WHERE a.entity_id = '${w.e}'`).map((r) => r[0]!));
   const read = async (): Promise<EntryAccount[]> => {
     const { entryAccounts } = (await import('../../packages/ledger/src/index.ts')) as any;
     return asUser(w.manager, (_q, tx) => entryAccounts(tx, w.e));

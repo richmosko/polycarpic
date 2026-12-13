@@ -7,7 +7,7 @@ import { cloneMigrated } from './helpers/api';
 import { must as sql } from './helpers/sql';
 import { psql, server, sh } from './helpers/pg';
 import { exportWorld, EXPORT_TABLES, writeSeq, type ExportWorld } from './helpers/export';
-import { asUser, raw } from './helpers/posting';
+import { asUser, custodialOf, raw } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
 import { plantRange } from './helpers/feeds';
 
@@ -154,8 +154,8 @@ describe('R4 each exported table: insert, update, delete bump once per statement
       ('${w().e}', '${w().connection}', 'running', DATE '2027-02-01', DATE '2027-02-28'),
       ('${w().e}', '${w().connection}', 'running', DATE '2027-03-01', DATE '2027-03-31')`, 1n);
   });
-  it('public.custodial_feed_range (POLY-220): a started, a moved and an ended version each raise the sequence, statement-level (an insert as poly_journal)', () => {
-    const c = x.w.custodial;
+  it('public.custodial_feed_range (POLY-220): a started, a moved and an ended version each raise the sequence, statement-level (an insert as poly_journal)', async () => {
+    const c = (await custodialOf(db, x.w.e, x.w.owner.handle, 'savings', 'Seq')).custodial; // a fresh account: the world's own account already holds an open range
     const at = () => seq(x.w.e);
     const a0 = at();
     const first = plantRange(db, x.w, { custodial: c, kind: 'started', start: '2031-01-10' });

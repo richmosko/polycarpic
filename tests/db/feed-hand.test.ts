@@ -97,9 +97,10 @@ describe('H1 manual (L3 at the line, M1 at commit): covered days are refused, th
   it('a securities sub-account of a brokerage, and an inactive locked account, stay closed on an unfed account (G7 and inactive)', async () => {
     const b = await api('POST', `/api/v1/entities/${w.e}/custodial-accounts`, { handle: w.owner.handle, body: { name: 'Brokerage 220', institution: 'Brk', accountType: 'brokerage' } });
     expect(b.status, b.text).toBe(201);
-    const subs = rowsOf(db, `SELECT id, nature_class FROM public.ledger_account WHERE custodial_account_id = '${b.body.id}' ORDER BY number`);
-    const securities = subs.find((s) => s[1] && s[1] !== 'cash');
-    expect(securities, 'the brokerage has a securities sub-account (nature_class set)').toBeDefined();
+    // the product makes only the cash sub-account of a brokerage; a securities sub-account (nature_class marketable) is reachable only by a plant
+    const sec = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id, nature_class)
+      SELECT entity_id, '1355', 'Brokerage lots 220', 'asset', 'debit', 'USD', id, '${b.body.id}', 'marketable' FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'marketable' RETURNING id`);
+    const securities = [sec];
     const post = (acct: string) => api('POST', `/api/v1/entities/${w.e}/journal-entries`, { handle: mgr().handle, body: { kind: 'entry', postingDate: '2026-03-12', description: 'x', lines: pair(acct, w.income) } });
     expect(show(await post(securities![0]!)).status).toBe(422);
     const dead = await ranged('none');

@@ -40,9 +40,11 @@ type W = { db: string; e: string; owner: { id: string } };
 const world = async (db: string): Promise<W> => {
   const owner = randomUUID();
   const e = randomUUID();
-  must(`INSERT INTO public."user" (id, name, email) VALUES ('${owner}', 'Seed Owner', 'owner.${e.slice(0, 8)}@qa.test');
+  must(`BEGIN; INSERT INTO public."user" (id, name, email) VALUES ('${owner}', 'Seed Owner', 'owner.${e.slice(0, 8)}@qa.test');
+    SELECT set_config('app.user_id', '${owner}', true);
     INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id)
-      VALUES ('${e}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Backfill ${e.slice(0, 6)}', 'business_pass_through', '${owner}');`, db);
+      VALUES ('${e}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Backfill ${e.slice(0, 6)}', 'business_pass_through', '${owner}');
+    COMMIT;`, db);
   return { db, e, owner: { id: owner } };
 };
 const rawAt = (w: W, connection: string, pa: string, date: string): void => {
@@ -69,14 +71,16 @@ async function acct(w: W, connection: string, o: { rows?: string[]; tracked?: bo
 }
 /** A live hand line on `account` (one line; the ledger's own triggers are off in this transaction, as ledger-chain-text plants entries). */
 let hand = 9000;
-const plantHand = (w: W, account: string, source: 'manual' | 'opening', date: string): void => {
+const plantHand = (w: W, account: string, source: 'manual' | 'opening' | 'adjustment' | 'import', date: string, o: { raw?: string } = {}): void => {
   const id = randomUUID();
+  const draft = o.raw ? `INSERT INTO public.draft (entity_id, raw_transaction_id, entry_id, actor_kind, actor_id, bumped_xact, bumped_at) VALUES ('${w.e}', '${o.raw}', '${id}', 'user', '${w.owner.id}', pg_current_xact_id(), now());` : '';
   const no = ++hand;
   must(`BEGIN; SET LOCAL session_replication_role = replica;
     UPDATE public.entity_journal_counter SET last_number = ${no} WHERE entity_id = '${w.e}';
     INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, source_ref, created_txid)
       VALUES ('${id}', '${w.e}', ${no}, DATE '${date}', 'planted ${source}', 'user', '${w.owner.id}', '${source}', pg_current_xact_id());
     INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ('${id}', '${w.e}', 1, '${account}', 'USD', 10, 10);
+    ${draft}
     COMMIT;`, w.db);
 };
 const feedRows =(db: string, c: string) => rowsOf(db, `SELECT kind, starts_on::text, ends_on::text FROM public.custodial_feed_current WHERE custodial_account_id = '${c}' ORDER BY starts_on`);
@@ -188,6 +192,44 @@ describe('each postcondition fires on a plant (mutant copies of 0055)', () => {
     const r = m.run();
     expect(r.code).not.toBe(0);
     expect(r.err + r.out).toContain(MESSAGE(3));
+  });
+  const NO_BACKFILL = (sql: string) => sql.replace('WHERE coalesce(least(x.raw_min, x.imp_min, x.adj_min), x.conn_min) IS NOT NULL', 'WHERE false');
+  it('check 1: a live adjustment line on a locked account no range covers', async () => {
+    const m = at0054(NO_BACKFILL);
+    const w = await world(m.db);
+    const a = await acct(w, seedConn(w, 'linked'), {});
+    plantHand(w, a.account, 'adjustment', '2026-02-10');
+    const r = m.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err + r.out).toContain(MESSAGE(1));
+  });
+  it('check 2: a live import entry consuming a raw row whose date no range covers', async () => {
+    const m = at0054(NO_BACKFILL);
+    const w = await world(m.db);
+    const connection = seedConn(w, 'linked');
+    const a = await acct(w, connection, { rows: ['2026-02-10'] });
+    const rawId = one(m.db, `SELECT id FROM public.raw_transaction WHERE provider_account_id = '${a.pa}'`);
+    plantHand(w, a.account, 'import', '2026-02-10', { raw: rawId });
+    const r = m.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err + r.out).toContain(MESSAGE(2));
+  });
+  it('check 4: two current open ranges on one account (the guard switched off for the duplicate insert)', async () => {
+    const m = at0054((sql) => sql.replace('DO $mig$\nDECLARE', `SET ROLE poly_owner;--> statement-breakpoint
+ALTER TABLE public.custodial_feed_range DISABLE TRIGGER custodial_feed_range_10_guard;--> statement-breakpoint
+SET ROLE poly_journal;--> statement-breakpoint
+INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, kind, starts_on, ends_on, connection_id, provider_account_id)
+  SELECT g.id, f.entity_id, f.custodial_account_id, g.id, 'backfilled', f.starts_on + 1, NULL, f.connection_id, f.provider_account_id
+    FROM public.custodial_feed_range f, LATERAL (SELECT gen_random_uuid() AS id) g;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
+ALTER TABLE public.custodial_feed_range ENABLE ALWAYS TRIGGER custodial_feed_range_10_guard;--> statement-breakpoint
+SET ROLE poly_journal;--> statement-breakpoint
+DO $mig$\nDECLARE`));
+    const w = await world(m.db);
+    await acct(w, seedConn(w, 'linked'), { rows: ['2026-02-05'] });
+    const r = m.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err + r.out).toContain(MESSAGE(4));
   });
   it('a clean world passes every check (the positive control for the four above)', async () => {
     const m = at0054();
