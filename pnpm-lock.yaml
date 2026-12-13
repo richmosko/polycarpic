@@ -445,9 +445,6 @@ importers:
       '@poly/db':
         specifier: workspace:*
         version: link:../db
-      '@poly/ledger':
-        specifier: workspace:*
-        version: link:../ledger
       '@poly/secrets':
         specifier: workspace:*
         version: link:../secrets

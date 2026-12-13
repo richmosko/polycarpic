@@ -87,6 +87,15 @@ async function refusal(tx: Tx, entityId: string, custodialId: string | null, e: 
   return null;
 }
 
+/** The provider account as the map answers it. */
+export interface MappedProviderAccount {
+  id: string;
+  name: string;
+  numberMask: string | null;
+  tracked: boolean;
+  custodialAccountId: string | null;
+}
+
 /**
  * Map a provider account to a custodial account, or unmap it (`custodialAccountId` null). A map that opens a range needs `feedStart`; the definer takes the
  * step-up, the role and the dates. Runs in a savepoint, so a refusal that names a date can be answered by a read on the caller's transaction.
@@ -96,7 +105,7 @@ export async function mapProviderAccount(
   entityId: string,
   providerAccountId: string,
   change: { custodialAccountId: string | null; feedStart?: string | null },
-): Promise<void> {
+): Promise<MappedProviderAccount> {
   if (!UUID.test(entityId) || !UUID.test(providerAccountId) || (change.custodialAccountId !== null && !UUID.test(change.custodialAccountId))) throw new LedgerRefused();
   const start = change.feedStart === undefined || change.feedStart === null ? null : checkDate(change.feedStart);
   try {
@@ -108,6 +117,11 @@ export async function mapProviderAccount(
     if (r) throw r;
     throw e;
   }
+  const rows = await tx.execute<{ id: string; name: string; number_mask: string | null; tracked: boolean; custodial_account_id: string | null }>(sql`
+    SELECT id, name, number_mask, tracked, custodial_account_id FROM public.provider_account WHERE id = ${providerAccountId}::uuid AND entity_id = ${entityId}::uuid`);
+  const r = rows.rows[0];
+  if (!r) throw new LedgerRefused();
+  return { id: r.id, name: r.name, numberMask: r.number_mask, tracked: r.tracked, custodialAccountId: r.custodial_account_id };
 }
 
 /** The reason of a move: 1 to 500 code points of its NFC form, no control or bidirectional character (POLY-216 R5's rule). Refused, never cut. */

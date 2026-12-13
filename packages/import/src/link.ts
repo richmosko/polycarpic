@@ -3,7 +3,6 @@
 // user is the marker's, taken by the database (DEFAULT app.current_user_id()), so no parameter here can name one.
 import { createHash, randomBytes } from 'node:crypto';
 import { sql, type Tx } from '@poly/db';
-import { LedgerInputError, LedgerRefused, mapProviderAccount } from '@poly/ledger';
 import { BindingInvalid, PublicKeyInvalid, seal, type Recipient } from '@poly/secrets';
 import { discoveredAccounts, type LinkableProviderId } from './adapters.ts';
 import { keyState, type KeyState } from './credential-key.ts';
@@ -19,13 +18,6 @@ export interface MappedAccount {
 export interface LinkResult {
   connection: { id: string; provider: string; sourceType: string; linkHealth: string };
   accounts: MappedAccount[];
-}
-
-export class ProviderAccountNotFound extends Error {
-  constructor() {
-    super('provider account not found');
-    this.name = 'ProviderAccountNotFound';
-  }
 }
 
 /** The step-up is stale: the route answers 403 step_up_required. Thrown before any write. */
@@ -52,14 +44,6 @@ export class LinkRefused extends Error {
   constructor() {
     super('link refused');
     this.name = 'LinkRefused';
-  }
-}
-
-/** The custodial account named by a mapping is another entity's or does not exist (23503 on provider_account_custodial_fk). */
-export class MappingTargetNotFound extends Error {
-  constructor() {
-    super('mapping target not found');
-    this.name = 'MappingTargetNotFound';
   }
 }
 
@@ -136,29 +120,4 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
     grant.fill(0);
   }
   return { connection: { id: connectionId, provider: conn.provider as string, sourceType: conn.source_type as string, linkHealth: conn.link_health as string }, accounts };
-}
-
-/**
- * Map a provider account to a custodial account (or unmap with null). POLY-220: the one writer is app.map_provider_account (through @poly/ledger), which takes the
- * role, the step-up when the call opens or ends a feed range, and the dates; a map that opens a range names its `feedStart`. A refusal of standing, an unknown
- * account and another entity's custodial account are one `ProviderAccountNotFound`; a stale step-up is `StepUpRequired`; every other refusal is a LedgerInputError.
- */
-export async function mapAccount(tx: Tx, providerAccountId: string, change: { custodialAccountId: string | null; feedStart?: string | null }, entityId?: string): Promise<MappedAccount> {
-  let entity = entityId;
-  if (entity === undefined) {
-    const own = (await tx.execute(sql`SELECT entity_id FROM public.provider_account WHERE id = ${providerAccountId}::uuid`)).rows as Row[];
-    if (own.length === 0) throw new ProviderAccountNotFound();
-    entity = own[0]!.entity_id as string;
-  }
-  try {
-    await mapProviderAccount(tx, entity, providerAccountId, change);
-  } catch (e) {
-    if (e instanceof LedgerRefused) throw new ProviderAccountNotFound();
-    if (e instanceof LedgerInputError && e.code === 'step_up_required') throw new StepUpRequired();
-    throw e;
-  }
-  const rows = (await tx.execute(sql`SELECT id, name, number_mask, tracked, custodial_account_id FROM public.provider_account
-    WHERE id = ${providerAccountId}::uuid AND entity_id = ${entity}::uuid`)).rows as Row[];
-  if (rows.length === 0) throw new ProviderAccountNotFound();
-  return toAccount(rows[0]!);
 }

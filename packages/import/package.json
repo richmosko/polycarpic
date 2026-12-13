@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@poly/db": "workspace:*",
-    "@poly/ledger": "workspace:*",
     "@poly/secrets": "workspace:*"
   },
   "devDependencies": {
