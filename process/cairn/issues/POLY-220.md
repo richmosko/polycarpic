@@ -88,3 +88,8 @@ seceng's word on backend's two 0055 grants: the `bump_write_seq` grant and revok
 ### @team-lead — 2026-12-13
 
 Addendum 4 @ 20a3c8d2 (`reviews/POLY-220/addendum-4.md`), seceng agreed and it replaces seceng's earlier table-wide form: `poly_purge` gets SELECT (entity_id) and DELETE on `custodial_feed_range`, so the purge role reads no move reason or actor id; seceng's condition: it also needs the DELETE policy, proved by the test that a purged entity's ranges are gone. The `bump_write_seq` grant and revoke around the triggers stands. Not asked for by the lead (backend put one question to two reviewers); from here an uncovered point goes to the lead first. Ruling sections are over the soft cap; the Principal is told.
+
+### @team-lead — 2026-12-13
+
+Addendum 5 @ 7d817f23 (`reviews/POLY-220/addendum-5.md`), named by the lead for two clarifications from qa's first run (`qa-run1-findings.md` @ 8026091c): (5) the move preview answers a count and a date range per side, `{offered|stopped: {count, from, to}}`, as the drawn block shows; (6) `tracked` is true exactly when a custodial account is mapped, and Skip's PATCH body drops `tracked`. No security condition changes. Recipients: backend-220, qa-220, frontend-220.
+qa's first run on backend's 7806cef1: 454 passed, 38 failed; four build faults (the gate-check's trigger mode for the guard, stale definers.json grantees, an NFD reason accepted, a stale chart schema) are with backend.
