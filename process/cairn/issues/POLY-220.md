@@ -51,3 +51,7 @@ NOT decided, with the Principal one at a time: P1 (when the start is picked), P2
 ### @team-lead — 2026-12-13
 
 Principal's decision, 2026-12-13 (P4, P5): any manager or owner may move a feed start, in either direction, within the ruling's refusals. The record: an insert-only range history (who, when, old and new dates, a required reason of 1-500 characters) and an `audit_event` in the same transaction; each move is listed in the card's details. Owners are not notified by mail in this loop (no mail path exists; POLY-193 owns notices). The `#menu-fed-owner-only` and `#move-owners-told` states are not built.
+
+### @team-lead — 2026-12-13
+
+Principal's decision, 2026-12-13 (P2): step-up on every action that sets or changes a feed's dates, enforced in the database: the map that opens or joins a feed range, a move of a feed start, and ending a feed. Unlinking a connection keeps its step-up. An unmap that moves no dates needs none.
