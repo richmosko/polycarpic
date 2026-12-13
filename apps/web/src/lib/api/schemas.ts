@@ -95,6 +95,7 @@ export const providerAccount = z.strictObject({
   numberMask: z.string().regex(/^[0-9A-Z]{4}$/).nullable(),
   tracked: z.boolean(),
   custodialAccountId: z.uuid().nullable(),
+  lastRow: z.iso.date().nullable().optional(),
 });
 export const linkedConnection = z.strictObject({
   connection: z.strictObject({ id: z.uuid(), provider: z.string(), sourceType: z.string(), linkHealth: z.string() }),

@@ -80,6 +80,8 @@ export interface EntryAccount {
   takes: EntryTakes;
   /** POLY-220: the current feed ranges of a locked, active account (`takes` is `yes`); the dialog marks the days they cover. Empty otherwise. */
   feedRanges: { start: string; end: string | null }[];
+  /** POLY-220 Addendum 5 §7: true exactly for an active locked account (`takes` yes with `feedRanges`), so the picker can say "By hand, no feed". */
+  lockedAccount: boolean;
   /** The system key the picker words its texts by (`#picker-*`), or null. */
   systemKey: string | null;
 }

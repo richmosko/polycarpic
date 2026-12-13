@@ -147,7 +147,7 @@ GRANT EXECUTE ON FUNCTION app.seat_locked(uuid, uuid) TO poly_journal;--> statem
 SET ROLE poly_owner;--> statement-breakpoint
 GRANT SELECT (id, entity_id, state, created_at) ON public.provider_connection TO poly_journal;--> statement-breakpoint
 CREATE POLICY provider_connection_journal_select ON public.provider_connection FOR SELECT TO poly_journal USING (true);--> statement-breakpoint
-GRANT SELECT (connection_id) ON public.provider_account TO poly_journal;--> statement-breakpoint
+GRANT SELECT (connection_id, tracked) ON public.provider_account TO poly_journal;--> statement-breakpoint
 GRANT UPDATE (custodial_account_id, tracked) ON public.provider_account TO poly_journal;--> statement-breakpoint
 CREATE POLICY provider_account_journal_update ON public.provider_account FOR UPDATE TO poly_journal USING (true) WITH CHECK (true);--> statement-breakpoint
 REVOKE UPDATE (custodial_account_id) ON public.provider_account FROM poly_app;--> statement-breakpoint

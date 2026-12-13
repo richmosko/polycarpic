@@ -13,6 +13,8 @@ export interface MappedAccount {
   numberMask: string | null;
   tracked: boolean;
   custodialAccountId: string | null;
+  /** POLY-220 (ruling §4): the posted date of the account's latest raw row of any status, null when it has none. Set by the connections read only. */
+  lastRow?: string | null;
 }
 
 export interface LinkResult {
