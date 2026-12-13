@@ -138,11 +138,10 @@ describe('who may adjust, and the one 404 (R14)', () => {
 
 describe('not_adjustable and the offset (R3, §5)', () => {
   // Mutants: the unexpected-error text instead of the code; a crypto custodial (no locked account) answering 201 or 404.
-  it('a custodial account with no locked account (crypto) is 422 not_adjustable and nothing is written', async () => {
-    const crypto = await custodialOf(db, w.e, w.owner.handle, 'crypto', 'Coins');
-    expect(crypto.account, 'a crypto custodial has no locked account').toBeNull();
+  it.each([['crypto_wallet', 'has a wallet account that is not locked'], ['tax_authority', 'has no ledger account at all']] as const)('a %s custodial %s: 422 not_adjustable and nothing is written', async (type) => {
+    const c = await custodialOf(db, w.e, w.owner.handle, type, `Odd ${type}`);
     const before = entries();
-    const a = await post(adj({ custodialAccountId: crypto.custodial }));
+    const a = await post(adj({ custodialAccountId: c.custodial }));
     expect({ status: a.status, body: a.body }).toEqual(R216.notAdjustable);
     expect(entries()).toBe(before);
   });
