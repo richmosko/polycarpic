@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-13
 ---
 
 When a provider link breaks (principal_invalid, token_expired, stale) or an import batch fails, the entity's people are told, and an audit event is written; it never fails silently. The avatar popover opens the notification list, with an unread badge on the avatar (ARCH §2.4). Email follows the user's notification preferences. This is the second half of SECURITY C-60 (POLY-64 carries the 0-rows half). Whether viewers see link-health notices is settled at this issue's ruling with seceng; the lead's default is owners and managers only. Split from POLY-64 on 2026-12-06.
@@ -24,3 +24,9 @@ When a provider link breaks (principal_invalid, token_expired, stale) or an impo
 - [ ] A notification is visible only to its recipient within the entity.
 - [ ] Email is sent only when the user's preference allows it.
 - [ ] The popover and badge are designed first (ux-designer).
+
+## Comments
+
+### @team-lead — 2026-12-13
+
+From POLY-220: a notice to every owner when a manager moves a custodial account's feed start, or ends a feed, was drawn (`#move-owners-told`) and left out of POLY-220 for want of a mail path. Consider it with this issue's notices.

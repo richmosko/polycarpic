@@ -47,3 +47,7 @@ Lead picks on `reviews/POLY-220/open-points.md` @ a42af87b (each picked once):
 - D3 backfill as recommended, with a refusing postcondition, qa's test over planted rows, and the lead's staging read before merge.
 - U1 rows outside every covered range are listed on For review with a reason line and no Review (matches seceng PC8).
 NOT decided, with the Principal one at a time: P1 (when the start is picked), P2 (step-up), P3 (how a feed ends; architect and seceng recommend differently), P4 and P5 (who moves a start, its record, whether owners are told), P6 (closing R-47). Size is now about POLY-216's (0.9-1.2x); the lead carries the revised estimate and the two-column scope cut to the Principal.
+
+### @team-lead — 2026-12-13
+
+Principal's decision, 2026-12-13 (P4, P5): any manager or owner may move a feed start, in either direction, within the ruling's refusals. The record: an insert-only range history (who, when, old and new dates, a required reason of 1-500 characters) and an `audit_event` in the same transaction; each move is listed in the card's details. Owners are not notified by mail in this loop (no mail path exists; POLY-193 owns notices). The `#menu-fed-owner-only` and `#move-owners-told` states are not built.
