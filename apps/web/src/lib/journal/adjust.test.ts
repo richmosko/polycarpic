@@ -66,10 +66,10 @@ describe('the line sentence and the signed amounts', () => {
     expect(adjustToastAmount(t('asset'), 'increase', 3718n)).toBe('+$37.18');
     expect(adjustToastAmount(t('card'), 'decrease', 3718n)).toBe('+$37.18');
   });
-  it('shows a candidate with its own sign, or the adjustment’s', () => {
+  it('shows a candidate signed as the route sends it', () => {
     const c = { rawTransactionId: 'r', date: '2026-09-12', payee: 'Stripe Payout', amount: '1500.00', status: 'review' as const, entryId: null, journalNumber: null };
-    expect(candidateAmount(c, t('asset'), 'increase')).toBe('+$1,500.00');
-    expect(candidateAmount({ ...c, amount: '-1500.00' }, t('asset'), 'increase')).toBe('−$1,500.00');
+    expect(candidateAmount(c)).toBe('+$1,500.00');
+    expect(candidateAmount({ ...c, amount: '-1500.00' })).toBe('−$1,500.00');
   });
 });
 

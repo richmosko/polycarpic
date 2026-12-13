@@ -35,7 +35,7 @@ describe('Posted: the account column', () => {
 });
 
 const split: ReviewRow = {
-  rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source,
+  rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source, adjustmentMatch: null,
   lockedAccount: { accountId: 'cash', path: 'Assets › Cash and cash equivalents › Bank Y checking' }, memo: null, draftVersion: 2, rule: null,
   proposal: { kind: 'saved', draftVersion: 2, lines: [expenses('80.00'), expenses('4.20')] }, ready: false, blocked: null, bankCategory: null,
   bank: { description: 'OFFICE SUPPLY CO', reference: null, importedAt: '2026-09-12T09:41:00.000Z' },

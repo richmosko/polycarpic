@@ -30,6 +30,12 @@ export function localToday(now: Date = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+/** The calendar day before a date, "2025-03-02" for "2025-03-03". */
+export function dayBefore(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! - 1)).toISOString().slice(0, 10);
+}
+
 /** A calendar date no later than today. */
 export function dateOk(date: string, today: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);

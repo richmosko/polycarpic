@@ -36,7 +36,7 @@
     /** Every account the entity's picker reads: those that take a hand entry, and the others with the reason, so 3200 can lead the list. */
     accounts: EntryAccount[];
     onclose: () => void;
-    ondone: (r: { kind: 'posted'; answer: JournalAnswer; summary: Summary; adjustment: true } | { kind: 'unknown' } | { kind: 'reload' }) => void;
+    ondone: (r: { kind: 'posted' | 'corrected'; answer: JournalAnswer; summary: Summary } | { kind: 'unknown' } | { kind: 'reload' }) => void;
     returnFocus?: () => HTMLElement | null;
   } = $props();
 
@@ -122,7 +122,7 @@
     });
     if (answer.status === 401) return location.assign('/sign-in');
     if (answer.status === 201) {
-      ondone({ kind: 'posted', adjustment: true, answer, summary: { text: target.custodialName, amount: adjustToastAmount(target, direction, cents) } satisfies Summary });
+      ondone({ kind: 'posted', answer, summary: { text: target.custodialName, amount: adjustToastAmount(target, direction, cents) } satisfies Summary });
       return;
     }
     const r = refusalOf(answer, { entity, mode: 'adjust', account: (n) => (n === 2 ? `${other?.number ?? ''} ${other?.name ?? 'That account'}` : accountLine), custodial: target.custodialName });
@@ -316,7 +316,7 @@
                 <div class="je-dup-warning lk-foot-warn" role="status">
                   <span class="icon"><Icon name="alert" class="" /></span>
                   <span
-                    >Looks like <strong>{shortDate(candidate.date)} · {candidate.payee} {candidateAmount(candidate, target, direction)}</strong> on {target.custodialName}, {candidateWhere}. An entry by hand and the import would count
+                    >Looks like <strong>{shortDate(candidate.date)} · {candidate.payee} {candidateAmount(candidate)}</strong> on {target.custodialName}, {candidateWhere}. An entry by hand and the import would count
                     the same money twice.</span
                   >
                 </div>

@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export type Note =
     | { kind: 'posted'; jid: string; text: string; amount: string; entryId: string }
+    | { kind: 'adjustment'; jid: string; text: string; amount: string; entryId: string }
     | { kind: 'opening'; jid: string; text: string; amount: string; entryId: string }
     | { kind: 'corrected'; original: string; reversal: string; replacement: string; entryId: string };
 </script>
@@ -20,6 +21,8 @@
   <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
   {#if note.kind === 'posted'}
     <span>Posted as <span class="mono">{note.jid}</span> · {note.text}{' '}<span class="toast-amount">{note.amount}</span></span>
+  {:else if note.kind === 'adjustment'}
+    <span>Adjustment posted as <span class="mono">{note.jid}</span> · {note.text}{' '}<span class="toast-amount">{note.amount}</span></span>
   {:else if note.kind === 'opening'}
     <span>Opening balance posted as <span class="mono">{note.jid}</span> · {note.text}{' '}<span class="toast-amount">{note.amount}</span></span>
   {:else}

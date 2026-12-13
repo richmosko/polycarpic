@@ -21,6 +21,8 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   normalSide: 'debit',
   canEnter: false,
   canOpen: false,
+  canAdjust: false,
+  feedStart: null,
   opening: null,
   ...o,
 });
@@ -99,6 +101,8 @@ describe('listOf', () => {
     normalSide: 'debit',
     canEnter: false,
     canOpen: false,
+    canAdjust: false,
+    feedStart: null,
     opening: null,
     ...o,
   });

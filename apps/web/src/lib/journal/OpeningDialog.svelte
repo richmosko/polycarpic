@@ -6,10 +6,11 @@
   import { tick, untrack } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import AcctPath from '../transactions/AcctPath.svelte';
-  import { shortDate } from '../transactions/format';
+  import { longDate, shortDate } from '../transactions/format';
+  import { maskOf } from '../custodial/display';
   import { fieldText, decimal, money, typedCents } from '../transactions/money';
   import { journalId } from '../transactions/requests';
-  import { dateOk, localToday, openingTail } from './model';
+  import { dayBefore, dateOk, localToday, openingTail } from './model';
   import NormalBadge from './NormalBadge.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
   import { sendCorrection, sendEntry, type JournalAnswer, type Summary } from './requests';
@@ -21,6 +22,7 @@
     entity,
     account,
     original = null,
+    linked = null,
     onclose,
     ondone,
     returnFocus,
@@ -31,6 +33,8 @@
     account: { id: string; number: string; name: string; path: string; class: Extract<EntryClass, 'asset' | 'liability'>; normalSide: Side; inactive: boolean };
     /** Set for Correct opening balance: the live opening entry. */
     original?: ManualRow | null;
+    /** Set on a linked account (POLY-216): its custodial account, and the day its imports start, which the opening balance must precede. */
+    linked?: { custodialName: string; institution: string; last4: string | null; accountType: string; feedStart: string | null } | null;
     onclose: () => void;
     ondone: (r: { kind: 'posted' | 'corrected'; answer: JournalAnswer; summary: Summary } | { kind: 'unknown' } | { kind: 'reload' }) => void;
     returnFocus?: () => HTMLElement | null;
@@ -38,10 +42,15 @@
 
   const correcting = $derived(original !== null);
   const today = localToday();
+  // The day the account's imports start, which a refusal (before_feed) may move earlier.
+  let feedStart = $state<string | null>(untrack(() => linked?.feedStart ?? null));
+  const cap = $derived(feedStart ? dayBefore(feedStart) : today);
+  const card = $derived(linked?.accountType === 'credit_card');
+  const mask = $derived(maskOf(linked?.last4 ?? null));
   const jid = $derived(original ? journalId(original.journalNumber) : '');
   const asset = $derived(account.class === 'asset');
 
-  const start = untrack(() => ({ amount: original ? fieldText(original.amount) : '', date: original ? original.postedDate : today }));
+  const start = untrack(() => ({ amount: original ? fieldText(original.amount) : '', date: original ? original.postedDate : linked?.feedStart ? dayBefore(linked.feedStart) : today }));
   let amount = $state(start.amount);
   let date = $state(start.date);
   let busy = $state(false);
@@ -56,9 +65,10 @@
   const moved = $derived(amount !== start.amount || date !== start.date);
   const closeOnly = $derived(refusal?.closeOnly === true);
   const locked = $derived(busy || closeOnly);
-  const valid = $derived(cents !== null && dateOk(date, today));
+  const valid = $derived(cents !== null && dateOk(date, today) && date <= cap);
+  const beforeFeed = $derived(feedStart !== null && dateOk(date, today) && date > cap);
   const canPost = $derived(valid && !locked && (!correcting || moved));
-  const hint = $derived(!valid ? 'Enter the balance to post.' : correcting && !moved ? 'Change the balance or the date to post a correction.' : '');
+  const hint = $derived(beforeFeed && feedStart ? `Choose a date before ${longDate(feedStart)} to post.` : !valid ? 'Enter the balance to post.' : correcting && !moved ? 'Change the balance or the date to post a correction.' : '');
   const shown = $derived(cents === null ? '—' : money(cents));
   const accountLine = $derived(`${account.number} ${account.name}`);
   // An asset is debited and Opening Balance Equity credited; a liability the other way round.
@@ -87,7 +97,8 @@
       ondone({ kind: original ? 'corrected' : 'posted', answer, summary: { text: account.name, amount: money(cents) } satisfies Summary });
       return;
     }
-    refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid });
+    refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid, custodial: linked?.custodialName });
+    if (refusal.feedStart) feedStart = refusal.feedStart;
     busy = false;
     working = false;
     if (refusal.unknown) ondone({ kind: 'unknown' });
@@ -146,7 +157,7 @@
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'}{/if}
+            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name}{#if linked} · {linked.custodialName}{mask ? ` ${mask}` : ''}, {linked.institution}{:else} · {asset ? 'Assets' : 'Liabilities'}{/if}{/if}
           </Dialog.Description>
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
@@ -180,7 +191,7 @@
             {#if badAmount}
               <div class="row-meta" id="ob-amt-err">Enter an amount above $0.00, in dollars and cents.</div>
             {:else}
-              <div class="row-meta" id="ob-amt-help">{asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
+              <div class="row-meta" id="ob-amt-help">{linked ? (card ? 'What you owed on the card at the end of that day.' : `What ${linked.institution} showed at the end of that day.`) : asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
             {/if}
             <div class="ob-side" aria-live="polite">
               Normal balance <NormalBadge side={account.normalSide} />{openingTail(account.class, account.name, cents === null ? null : shown)}
@@ -188,8 +199,15 @@
           </div>
           <div class="field">
             <label for="ob-date">As of</label>
-            <input class="input" id="ob-date" type="date" bind:value={date} max={today} disabled={locked} />
-            <div class="row-meta">The day its balance starts in the books. Entries on it should come after this date.</div>
+            <input class="input" id="ob-date" type="date" bind:value={date} max={cap} disabled={locked} aria-invalid={beforeFeed ? 'true' : undefined} aria-describedby={beforeFeed ? 'ob-date-err' : undefined} />
+            {#if beforeFeed && feedStart}
+              <div class="cap-error" id="ob-date-err">{refusal?.asOfHelp ?? `Choose a date before ${longDate(feedStart)}, the first day ${linked?.institution ?? 'its'}’s imports cover.`}</div>
+            {/if}
+            {#if linked && feedStart}
+              <div class="row-meta">A day before {longDate(feedStart)}, the first day its imports cover, so the opening balance and the imports never count the same money.</div>
+            {:else}
+              <div class="row-meta">The day its balance starts in the books. Entries on it should come after this date.</div>
+            {/if}
           </div>
           <span class="eyebrow cl-eyebrow">{correcting ? 'The corrected opening balance' : 'This posts one entry'}</span>
           <div class="cl-grid">

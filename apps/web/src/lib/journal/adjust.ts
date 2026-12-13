@@ -68,8 +68,5 @@ export const adjustSigned = (t: Pick<LinkedTarget, 'account'>, direction: Direct
 /** The toast's amount, "−$37.18". */
 export const adjustToastAmount = (t: Pick<LinkedTarget, 'account'>, direction: Direction, cents: bigint): string => signed(adjustSigned(t, direction, cents));
 
-/** A candidate's amount as a bank row shows it, "+$1,500.00": its own sign when the route sends one, else the adjustment's. */
-export const candidateAmount = (c: DuplicateCandidate, t: Pick<LinkedTarget, 'account'>, direction: Direction): string => {
-  const n = cents(c.amount);
-  return signed(/^[+-]/.test(c.amount) ? n : adjustSigned(t, direction, n));
-};
+/** A candidate's amount as a bank row shows it, "+$1,500.00": the route sends it signed as the linked line is (debit plus, credit minus). */
+export const candidateAmount = (c: DuplicateCandidate): string => signed(cents(c.amount));

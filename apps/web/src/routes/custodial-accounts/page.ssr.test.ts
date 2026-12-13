@@ -29,6 +29,7 @@ const html = (groupBy: 'institution' | 'type') =>
         groupBy,
         pricesAvailable: false,
         totals,
+        linked: {}, entryAccounts: [],
         byInstitution: [group('bank y', 'Bank Y'), group('custodian x', 'Custodian X')],
         byType: [group('checking', 'Checking'), group('credit_card', 'Credit cards')],
       },
@@ -56,7 +57,7 @@ describe('the Custodial Accounts groups, server-rendered', () => {
 // The totals card (design-review.md "One rule for the totals"; DESIGN § Custodial Accounts "No prices"): the prices line shows only when the
 // market total is null, whatever pricesAvailable says; the owed line ends "net book value" only then. pricesAvailable is false throughout.
 const text = (t: Record<string, unknown>, count = 1) =>
-  (render(Page as never, { props: { data: { entityId: 'e', canManage: true, groupBy: 'institution', pricesAvailable: false, totals: { count, ...t }, byInstitution: [], byType: [] } } as never }).body)
+  (render(Page as never, { props: { data: { entityId: 'e', linked: {}, entryAccounts: [], canManage: true, groupBy: 'institution', pricesAvailable: false, totals: { count, ...t }, byInstitution: [], byType: [] } } as never }).body)
     .replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ ([,.])/g, '$1');
 const PRICES = 'Prices are not available yet';
 describe('the totals card over no asset account and over cash-only accounts', () => {

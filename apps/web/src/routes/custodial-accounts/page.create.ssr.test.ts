@@ -15,6 +15,7 @@ const html = (canManage: boolean, empty: boolean) =>
     props: {
       data: {
         entityId: 'e', entity: { id: 'e', name: 'Trust E' }, canManage, groupBy: 'institution', pricesAvailable: false, totals: { ...totals, count: empty ? 0 : 1 },
+        linked: {}, entryAccounts: [],
         byInstitution: empty ? [] : [grp('bank y', 'Bank Y')], byType: empty ? [] : [grp('checking', 'Checking')],
       },
     } as never,

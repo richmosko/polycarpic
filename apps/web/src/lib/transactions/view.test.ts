@@ -13,6 +13,7 @@ const rule = { ruleId: 'r1', ruleVersion: 1, accountId: 'exp', path: 'Expenses',
 const ref = { ...rule, pattern: 'office supply co.', displayName: 'Office Supply Co.' };
 const row = (over: Partial<ReviewRow> = {}): ReviewRow => ({
   rawTransactionId: 'a',
+  adjustmentMatch: null,
   postedDate: '2026-09-12',
   payee: 'Office Supply Co.',
   amount: '-84.20',
