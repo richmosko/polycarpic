@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, expectRefused, ledgerFixture, runAs, type LedgerFx } from './helpers/ledger';
-import { BASE_NUMBERS, acct, entityOfType, subtree } from './helpers/chart';
+import { BASE_COUNT, BASE_NUMBERS, acct, entityOfType, subtree } from './helpers/chart';
 
 let f: LedgerFx;
 beforeAll(async () => { f = await ledgerFixture(); });
@@ -72,9 +72,9 @@ describe('chart_template data (§1, §5)', () => {
 
 describe('the seed per entity type (§10.2)', () => {
   // Mutant: a template applied to the wrong type; a base row missing for any type.
-  it.each([['person', true], ['household', true], ['trust', false], ['business', false], ['holding', false]] as const)('%s: base 17 %s the person template', async (type, withTemplate) => {
+  it.each([['person', true], ['household', true], ['trust', false], ['business', false], ['holding', false]] as const)('%s: base %s the person template', async (type, withTemplate) => {
     const e = await entityOfType(f, ID.owner, type);
-    expect(count(e)).toBe(17 + (withTemplate ? FILE.length : 0));
+    expect(count(e)).toBe(BASE_COUNT + (withTemplate ? FILE.length : 0));
     expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND system_key IS NOT NULL`)).toBe(Object.keys(BASE_NUMBERS).length);
     if (withTemplate) {
       const got = must(`SELECT a.number, a.name, p.number, a.tax_tag FROM public.ledger_account a JOIN public.ledger_account p ON p.id = a.parent_id
@@ -95,20 +95,20 @@ describe('the seed per entity type (§10.2)', () => {
       await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE name = $1), $2, 'business_pass_through')`, [name, name]);
       return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
     });
-    expect(count(e)).toBe(17);
+    expect(count(e)).toBe(BASE_COUNT);
     expect(acct(f.db, e, 'living_expense').number).toBe('7000');
   });
   // Mutant: the trigger path and the sign-up Person path diverge (the Person made by poly_auth's definer gets no template).
   it('the sign-up Person path (poly_auth provision_person) seeds the same chart', async () => {
     const person = must(`SELECT id FROM public.entity WHERE self_user_id IS NOT NULL LIMIT 1`, f.db).rows[0]![0]!;
-    expect(count(person)).toBe(17 + FILE.length);
+    expect(count(person)).toBe(BASE_COUNT + FILE.length);
   });
   // Mutant: apply under session_replication_role = replica skipped (the trigger is ENABLE ALWAYS): a half-made entity.
   it('an entity inserted under session_replication_role = replica is still seeded, template included', () => {
     const r = runAs(f.db, null, `INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'person'), 'qa-replica-person', 'individual', '${ID.owner}');`, { replica: true });
     expect(r.ok, r.err).toBe(true);
     const e = must(`SELECT id FROM public.entity WHERE name = 'qa-replica-person'`, f.db).rows[0]![0]!;
-    expect(count(e)).toBe(17 + FILE.length);
+    expect(count(e)).toBe(BASE_COUNT + FILE.length);
   });
 });
 

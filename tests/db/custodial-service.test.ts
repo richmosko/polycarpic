@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, expectGuardsArmed, ledgerFixture, scratchEntity, withLineGuardOff, type LedgerFx } from './helpers/ledger';
-import { BASE_NUMBERS, acct, plantCategory } from './helpers/chart';
+import { BASE_COUNT, BASE_NUMBERS, acct, plantCategory } from './helpers/chart';
 /** Seeded numbers come from the ruling's map (BASE_NUMBERS), never re-pinned as literals in the cases. */
 const NB = (key: string): string => BASE_NUMBERS[key]![0];
 
@@ -44,7 +44,7 @@ describe('createCustodialAccount: the exact sub-accounts per type (O6, item 5)',
     const e = await ent();
     const { id } = await mk(O, e, { accountType: type });
     expect(subs(id)).toEqual(want);
-    expect(acctCount(e)).toBe(17 + want.length);
+    expect(acctCount(e)).toBe(BASE_COUNT + want.length);
     expect(one(`SELECT account_type FROM public.custodial_account WHERE id = '${id}'`)).toBe(type);
   });
   it('returns { id } of the custodial row and stores the mask upper-cased, currency USD', async () => {
@@ -161,7 +161,7 @@ describe('createCustodialAccount refusals', () => {
     expect(err).toBeInstanceOf(L.LedgerInputError);
     expect(err.code).toBe('bad_custodial');
     expect(custCount(e)).toBe(0);
-    expect(acctCount(e)).toBe(17);
+    expect(acctCount(e)).toBe(BASE_COUNT);
   });
   it('the bounds are inclusive: 80-character name and institution, a 4-character mask (positive)', async () => {
     const e = await ent();
@@ -173,7 +173,7 @@ describe('createCustodialAccount refusals', () => {
     const e = await ent();
     await f.tenant(O, async (tx) => { await L.createCustodialAccount(tx, { entityId: e, name: 'n', institution: 'Bank Y', accountType: 'checking' }); throw new Error('boom'); }).catch(() => {});
     expect(custCount(e)).toBe(0);
-    expect(acctCount(e)).toBe(17);
+    expect(acctCount(e)).toBe(BASE_COUNT);
   });
 });
 
