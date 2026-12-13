@@ -198,3 +198,231 @@ None proposed yet. POLY-216's accepted forms (§4.1 and §7 of its conditions) c
 No new reach, so nothing to carry to the Principal.
 
 **A provider-side revoke does not end a feed** (agreeing with the lead). The worker writes no range, and the range stays open, which fails closed: the account takes no hand entry from its start until a manager unlinks or unmaps it, with step-up (PC5, PC7).
+
+---
+
+# Binding conditions against `ruling.md` @ `5fbc94cb`
+
+Read against the ruling @ `5fbc94cb`, the design @ `56721099`, and the tree at `5fbc94cb`. Ids are `SC1…`; the ruling's own ids (F0–V1, S1/S2, E1/E2, P1, A1, §n) are kept. PC1–PC12, T1–T17 and §7–§8 above are folded in here, and this section is what binds. **Six changes to the ruling text: B1 is a blocker, B2–B5 are required, B6 is a correctness fix. The rest bind the build.**
+
+## 9. Ruling changes required (sent to architect-220 as one list)
+
+**B1 (blocker): H4 can be fired early.** `journal_entry_48_import_feed` fires only on the `journal_entry` insert. A manager with raw SQL as `poly_app` can do the following:
+1. insert an `import` entry;
+2. run `SET CONSTRAINTS journal_entry_48_import_feed IMMEDIATE`. H4 runs now, over zero drafts, and passes;
+3. then `UPDATE draft SET entry_id` for a held row (`poly_app` holds `UPDATE (memo, entry_id)` on `draft`, `0040:13`).
+
+H4 never runs again, and a row dated on a hand-kept day posts (T-114 names exactly this path). `check_import_entry` closes the same gap by also firing on `draft_40_import AFTER UPDATE OF entry_id` (`0040:397`).
+
+*Required:* H4 also fires as `draft_48_import_feed AFTER UPDATE OF entry_id ON public.draft DEFERRABLE INITIALLY DEFERRED FOR EACH ROW`, ENABLE ALWAYS. It is added to `LEDGER_TRIGGERS` (134 → 135).
+
+*Test (SC3):* as `poly_app` with a manager session: the entry, then `SET CONSTRAINTS journal_entry_48_import_feed IMMEDIATE`, then link a draft whose raw row is dated before the start → 23514 with H4's text. Without the draft trigger it is red: the transaction commits.
+
+**B2: `provider_connection` is FORCE RLS (`0037:125`) and has no `poly_journal` policy.** The new column grant alone makes every read as `poly_journal` return zero rows, with no error. E1 would then find no linked connection on any unmap and end the range every time. S1 would refuse every map as `link_unavailable`.
+
+*Required:* `CREATE POLICY provider_connection_journal_select ON public.provider_connection FOR SELECT TO poly_journal USING (true)`, listed in pgTAP `02`.
+
+*Test:* E1's "the unmap of one of two mapped provider accounts writes nothing" (ruling §8). It is red without the policy.
+
+**B3: the order in the map definer.** §2 puts step-up before the role check. For an unmap it reads "whether this ends a range" under the entity lock before the role check. Run as `poly_journal` with `USING (true)`, that read does two things:
+- it lets a non-member, or a member of another entity, holding a stale stamp, learn from 403 versus 404 whether a given provider account is the last one feeding its account;
+- it lets them take another entity's write-sequence lock.
+
+*Required order for `app.map_provider_account`:*
+1. a session user;
+2. the role and an unlocked seat on `p_entity`, the provider account in `p_entity`, and `p_custodial` (when not NULL) in `p_entity`, each failing with the one `not_found`;
+3. the entity lock;
+4. decide whether step-up is needed (it opens or ends a range), then check `step_up_fresh`;
+5. the dates.
+
+`app.move_feed_start` keeps step-up first: its step-up is unconditional, so it reveals nothing.
+
+*Test (SC10):* as `poly_app`, with a stale stamp, a session in entity A, calling the definer directly with entity B's provider account that would end a range → P0001 `not_found`, not 42501. As B's manager with a stale stamp → 42501 `step_up_required`.
+
+**B4: the guard holds what a version may supersede.** The FK and `UNIQUE (supersedes_id)` do not tie a version to its own account or feed. A definer bug could supersede another custodial account's range, which removes it from `custodial_feed_current`, or end a range while moving its start.
+
+*Required in `app.guard_feed_range()` on INSERT:*
+- `supersedes_id` NULL exactly when `kind IN ('backfilled', 'started')`;
+- otherwise, the superseded row is current, open (`ends_on IS NULL`), and has the same `entity_id`, `custodial_account_id` and `feed_id`;
+- `moved` keeps `ends_on` NULL;
+- `ended` keeps `starts_on` equal to the superseded row's.
+
+*Test (SC2):* as `poly_journal` in a rolled-back transaction, five plants, each → 42501 or 23514 with the guard's text:
+- a `moved` row superseding another account's range;
+- an `ended` row with a changed start;
+- a `started` row with a `supersedes_id`;
+- a version superseding an ended row;
+- a version superseding a row of another `feed_id`.
+
+**B5: the move's reason is checked in the definer, not only in TS.** `app.move_feed_start` is called by `poly_app`, and with raw SQL the TS check is skipped. Reasons are shown to every member, viewers included (the card's `moves`).
+
+*Required:* the definer refuses a reason that is not 1–500 code points in NFC form, or that contains a control or bidirectional character (POLY-216 R5's set, as `regexp` classes), with 22023 → 400 `bad_text`.
+
+*Test (SC9):* a direct call with U+202E in the reason → 22023; the same at the route → 400 `bad_text`.
+
+**B6 (correctness, not security, raised since it is in S2's text): the move-later refusal is too wide.** As written ("a live `import` or `adjustment` line dated before S′"), it also counts the lines of earlier, ended ranges. Any account that was fed before could then never move a later start. It should read "dated **on or after the current start** and before S′".
+
+*Test:* an account with an ended range holding imports and an open range starting at S; move later to S+3 with nothing in `[S, S+3)` → commits.
+
+## 10. Binding conditions
+
+**SC1. Ranges, F0 and F1.** A table of version rows, `custodial_feed_current`, and `app.feed_start_at` as the one reader. Its text is pinned in `prosrc` and called by L3, M1 and `accountFacts` (PC2, PC11).
+
+*Tests:*
+- T1: gap then refeed, then a `manual` line dated inside the old range → 23514. **Plant:** feed `[D1, E1)` ended, a hand line at E1, a new range from D2.
+- T3: ruling §8's 32 boundary cells, plus the unfed row.
+- T15: parity. **Plant:** the `prosrc` of `check_manual_line`, `check_manual_entry` and the TS source each name `feed_start_at`; drop it from one and the pin goes red.
+
+**SC2. The guard (§3.4 with B4).** An INVOKER guard is accepted (the architect's point 1). `current_user` must name the writer, and a definer guard would name its owner. It is pinned by:
+- `prosecdef = false` and `tgenabled = 'A'`;
+- `LEDGER_TRIGGERS` and `gate-check.sql`'s `trig`;
+- its body in the `prosrc` pin.
+
+It is not in `definers.json`, which is right. §7.1 holds: the guard locks first. After the lock it **asserts `FOUND`** and raises `entity % has no write sequence` (XX000) otherwise, because a lock that matches zero rows gives no order at all.
+
+*Tests:*
+- T2: superuser and replica-mode inserts of an overlapping range → 42501 (not `poly_journal`). A `poly_journal` insert of an overlap, and of a second open range → 23514.
+- T10: `poly_app` and `poly_worker` INSERT, UPDATE and DELETE → 42501 at the grant.
+- §7.1's lock test: superuser `SET ROLE poly_journal`, insert while a definer call holds the lock → 55P03.
+- B4's five plants.
+- **Plant for FOUND:** delete the entity's `entity_write_seq` row in a rolled-back superuser transaction, then call the move → XX000.
+
+**SC3. H4 (with B1).** Both triggers are deferred, definers with no EXECUTE, and ENABLE ALWAYS.
+
+*Tests:*
+- T4: a held row posted by the route → 409 `in_hand_range`; by raw SQL → 23514 with H4's text at commit.
+- B1's early-fire test.
+- A row covered at posting, after a move later that would uncover it, is refused by S2 (`import_posted`) and is never re-checked.
+
+**SC4. S1, the map that opens a range.** As the ruling's §1, and §3.5 with B3's order. The definer filters the provider account and the custodial account by `p_entity` itself, never through RLS.
+
+*Tests:*
+- T5 and ruling §8's S1 list.
+- A foreign provider account or custodial account called directly → the one `not_found`.
+- **Plant:** a hand line dated D, then a map with start D → 409 `hand_entry_after {date, journalNumber}`.
+
+**SC5. Locks and races (PC4).** The guard, `map_provider_account`, `move_feed_start` and `end_connection_feeds` each take `FOR UPDATE` on `app.entity_write_seq` as their first read, and assert `FOUND`.
+
+*Tests (T6):* two connections, both orders, each with `lock_timeout = '500ms'`:
+- a hand entry against a map;
+- a hand entry against a move earlier;
+- an import post against a move later;
+- an ingest inserting a raw row against an ending unmap. After both commit, E counts the row, or the row is held.
+
+Plus one pair under `REPEATABLE READ` → refused or 40001, never two commits.
+
+**SC6. E1 and E2 (PC5, PC7).**
+- E is computed **before** the leaving provider account's `custodial_account_id` changes.
+- `end_connection_feeds` fires only on `linked → unlinking`.
+
+*Tests:*
+- T7: each item in E2 leaves `custodial_feed_range` unchanged: the row count, and a hash of the rows.
+- T11: E = D+4 (a raw row of status `new`), D+6 (an adjustment), D+8 (a posted import from a provider account unmapped earlier).
+- **Plant:** the leaving provider account's own row as the latest → E counts it.
+- `finish_unlink` and a `link_health` change write nothing.
+- An empty range (E = start) is accepted and covers no day.
+
+**SC7. S2, the move (with B5 and B6).** P4 lets any manager or owner move a start, on the open range only.
+
+*Tests:*
+- T9: earlier over a hand line → `hand_entry_after`; into the previous range → `feed_overlap`; later over an import or adjustment in `[S, S′)` → `import_posted`; later than today UTC + 1 → `future_date`; on an ended range → `not_found`.
+- B6's case.
+- Each commit writes one `moved` version and one `audit_event`, with no reason in the payload.
+
+**SC8. Step-up, the Principal's P2 (P1 in the ruling).** Enforced by `app.step_up_fresh()` inside the definers. `poly_journal` gains EXECUTE on `step_up_fresh` and `seat_locked` (the architect's point 2, accepted: both read only the caller's own session and seat).
+
+*Tests (T16):* with a stamp 301 s old, called directly as `poly_app`:
+- a map that opens a range → 42501;
+- an unmap or remap that ends one → 42501;
+- a move → 42501;
+- a map or unmap that changes no range → commits.
+
+The routes answer 403 `step_up_required`. **Red on the fault:** a route-only check.
+
+**SC9. The record (A1).**
+- Versions are insert-only; UPDATE is refused by the guard.
+- The `audit_event` payload is exactly `{custodial_account_id, range_id, from, to}`.
+- The reason rule is checked in the definer (B5).
+
+*Tests:*
+- a superuser UPDATE of a version → 42501 (guard);
+- the payload's keys compared whole;
+- B5's bidi case.
+
+**SC10. Routes and §4.2.1 (PC12).** Every drawn action against the matrix:
+
+| Action (states) | Route | viewer | manager / owner | non-member, unknown, foreign, locked seat | step-up |
+|---|---|---|---|---|---|
+| Map that opens a range (`#link-map*`, `#change-mfa`) | PATCH `…/provider-accounts/{pa}` | 404 (as today) | 200 | one 404 | yes, in the database |
+| Unmap or remap that ends a range (`#change-untrack*`) | same | 404 | 200 | one 404 | yes |
+| Unmap or remap that ends nothing | same | 404 | 200 | one 404 | none |
+| Unlink (`#unlink-confirm`, `#unlinked`) | existing | as today | own links / any | as today | yes (existing) |
+| Move (`#move*`) | POST `…/feed-start` | 403 | 200 | one 404 | yes |
+| Preview (`#move-earlier`, `#move-later`) | GET `…/feed-start?date=` | 403 | 200 | one 404 | none |
+| Held rows (`#card-held`, `#fr-held`) | GET `…/held` | 200 | 200 | one 404 | — |
+| Hand entry, opening on a locked account (`#je-*`, `#opening-unfed`) | POST `…/journal-entries` | 403 | 201 / 409 `in_feed_range` | one 404 | none |
+| Add account (`#add-held-yes`) | existing | as today | as today | as today | none |
+
+Error bodies: `{code}` plus only `date`, `journalNumber` or `feedStart`/`feedEnd`, all dates or numbers the manager already reads on the card or Posted. The preview's `date` and held's `before` appear in no log line. Log events carry `{outcome, entity_id}` only.
+
+*Tests:*
+- the matrix test, a probe per row;
+- B3's oracle test;
+- log capture on a preview 200, asserting the date is absent (POLY-216 SC10's form, which asserts no `dropped` key).
+
+**SC11. Grants (the architect's point 2).**
+- `poly_app` loses `UPDATE (custodial_account_id)` and keeps `UPDATE (tracked)` alone.
+- `poly_journal` gains `UPDATE (custodial_account_id, tracked)` on `provider_account` with a `USING (true)` policy. This is accepted, on two conditions:
+  - only `app.map_provider_account` writes it. A `prosrc` scan of every `poly_journal`-owned function finds `UPDATE public.provider_account` in that one function alone;
+  - `provider_account_50_audit` still fires, with the session user as actor.
+- B2's policy on `provider_connection`.
+
+*Tests:*
+- pgTAP `11` lists `poly_app` exactly: `(tracked)` on `provider_account`, SELECT only on `custodial_feed_range`;
+- pgTAP `02` lists the new policies;
+- a manager's direct `UPDATE … SET custodial_account_id` → 42501.
+
+**SC12. Held rows stay visible (V1, PC8).**
+
+*Test (T12):* after an end at E, a raw row dated E is in the card's `held.count` and in `GET …/held` for a viewer. Red on the fault: it is in no list.
+
+**SC13. Backfill (§3.7, PC9).** It runs as `poly_journal`, with the role named. The postcondition raises on any of its five counts.
+
+*Test (T13):* qa plants each of the five on a clone, and the migration refuses each one. The seeded world in §8. The lead's staging read before merge.
+
+**SC14. Write sequence and export (PC10).**
+
+*Test (T14):* a move and an end each raise `entity_write_seq`. `export-lists` 16. The purge fixture holds a range row, and the purge deletes it (the guard admits `poly_purge` only on a purged entity: a `poly_purge` DELETE on a live entity → 42501).
+
+**SC15. Replaced functions (POLY-216 SC6).** `check_manual_line` and `check_manual_entry` are diffed in the build review against their 0054 bodies. Only these may change:
+- L3/M1's locked-account branch, with `feed_start_at` and the new text;
+- F1's `v_feed` read;
+- F2's range read.
+
+Every POLY-211 and POLY-216 text stays in the `prosrc` pin.
+
+*Test (T17):* POLY-211's and POLY-216's guard tests run unchanged and green, apart from the re-pins ruling §8 lists, each of which I see in the build review.
+
+**SC16. Gate and drill (§7.3).** `gate-check.sql` and `restore-lib.sh` run the overlap and two-open query, expecting zero.
+
+*Test:* `drill-trigger-list` 134 (135 with B1), plus a gate-check run on a clone where a superuser has planted an overlap with the guard disabled → FAIL.
+
+## 11. POLY-216 conditions, as reopened
+
+As §4 above, now pointed at the ruling:
+- SC2/F1 → H2;
+- §15 F2 → H3, with `no_imports` gone (U6) and `not_adjustable` for no range;
+- SC4/SC5 → SC1's cells;
+- SC6 → SC15;
+- SC11 → SC10;
+- SC12/§14 → SC5.
+
+SC1, SC3, SC7–SC10 and SC13 of POLY-216 stand. pgTAP `11` must still list `poly_app` with no INSERT on `raw_transaction`, `import_batch` or `raw_transaction_payload`.
+
+## 12. Guard exemptions
+
+None ruled yet. POLY-216 §4.1 and §7 carry over. Fixtures open ranges through `app.map_provider_account` (ruling §8). Planting an overlap for SC16 means disabling `custodial_feed_range_10_guard` in a superuser transaction on a per-file clone that ends in `ROLLBACK`. The gate-check run happens inside that transaction. That is §4.1's form, accepted here. Any other guard-off use comes to me before it is committed.
+
+## 13. R-47
+
+Closes at the build review if SC1, SC3, SC4 and SC7 are green and the T8 case (an older provider account mapped in leaves the start unchanged) passes. The closure is P6, the Principal's.
