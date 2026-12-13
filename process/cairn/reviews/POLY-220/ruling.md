@@ -4,7 +4,7 @@
 - the design @ `56721099` (`docs/DESIGN/styled-screens/custodial-feeds.html`, 50 states);
 - the Principal's picks P1–P5 and the lead's A1–A3, D1–D3 and U1, on POLY-220.md @ `3f6b58c0`;
 - U2–U7 as answered in `open-points.md` @ `4c56c998`;
-- seceng's conditions PC1–PC12, §7 and §8 @ `ac530df2` (`seceng-conditions.md`).
+- seceng's conditions PC1–PC12, §7 and §8 @ `ac530df2`, and its ruling changes B1–B6 (§9 @ `fe861d6d`) (`seceng-conditions.md`).
 
 Seceng writes its binding SC set against this file's sha. POLY-216's ruling (`reviews/POLY-216/ruling.md`) and POLY-211's stand wherever this file is silent. Error codes and database texts here are exact, and tests take them from here.
 
@@ -35,7 +35,7 @@ R-47 closes when this is built (P6, the Principal's, at the build review).
 | H3 `adjustment` | POLY-216 R1–R6 and R12 hold. The date must be **covered** (A1: an ended range counts). With no current range the refusal is `not_adjustable` (A2). With a range, a date outside it is `before_feed`. Offset: 3200 or the non-custodial hand predicate (A3). |
 | H4 Import | An `import` entry is refused at commit when any raw row it consumes is dated on a day **not covered** for the custodial account its provider account is mapped to now. R10 (`check_import_opening`) is unchanged. |
 | S1 Start at the map | P1: every map of a provider account to a custodial account **with no open range** opens a range. It needs a start: `start <= today UTC + 1` (D1's bound) and `start >=` the end of C's latest current range. It must also be **later than** every live `manual` or `opening` line on C's locked account. A map into an account with an open range is refused (`feed_open`, U7). So a map never joins a range at runtime; joins exist only from the backfill (§3.7). The provider account's connection must be `linked`. |
-| S2 Move | Any manager or owner (P4), either direction, on the **open** range only (an ended range's start is not movable; its days are corrected by reversing what sits in them). A move needs a reason: 1 to 500 code points of its NFC form, no control or bidirectional character (POLY-216 R5's rule). **Earlier** to S′: refused when a live `manual` or `opening` line is dated on or after S′ (`hand_entry_after`), or S′ is before the end of the previous current range (`feed_overlap`). **Later** to S′: refused when a live `import` or `adjustment` line is dated before S′ (`import_posted`), or S′ > today UTC + 1 (`future_date`). A move never changes an end. |
+| S2 Move | Any manager or owner (P4), either direction, on the **open** range only (an ended range's start is not movable; its days are corrected by reversing what sits in them). A move needs a reason: 1 to 500 code points of its NFC form, no control or bidirectional character (POLY-216 R5's rule). **Earlier** to S′: refused when a live `manual` or `opening` line is dated on or after S′ (`hand_entry_after`), or S′ is before the end of the previous current range (`feed_overlap`). **Later** to S′: refused when a live `import` or `adjustment` line on the locked account is dated **on or after the current start and before S′** (`import_posted`; seceng B6), or S′ > today UTC + 1 (`future_date`). A move never changes an end. |
 | E1 Automatic end | P3: when a manager's action leaves C with an open range and **no provider account mapped to C on a `linked` connection**, the range ends in that transaction. Such an action is an unmap of the last such provider account, a remap of it away, or `app.unlink_connection` on its connection. `ends_on` = 1 + the greatest of three, read under the entity lock (PC7): every raw row, any status, of the provider accounts mapped to C; every live `import` line on C's locked account; every live `adjustment` line on it. It is never below `starts_on`. An unmap is admitted whatever the connection's state, so a feed whose connection has gone quiet can always be ended. A provider account mapped on an `unlinking` or `unlinked` connection does not keep a range open. |
 | E2 What never moves a range | Revocation by the provider, the worker's `unlinking → unlinked`, the `connection_revoke` job, an ingest, a `tracked` change, deleting an unposted raw row, or an unmap or unlink that leaves another mapped provider account on a linked connection (PC5). The worker writes no range. |
 | P1 Step-up (the Principal's P2) | Enforced in the database (`app.step_up_fresh()`, the text `step_up_required`, 42501) on: a map that opens a range, an unmap or remap that ends one (E1), and a move. Unlinking keeps its own. A map or unmap that changes no range needs none. |
@@ -55,12 +55,16 @@ R-47 closes when this is built (P6, the Principal's, at the build review).
 | Preview a move | `GET …/custodial-accounts/{ca}/feed-start?date=` | 403 | ✓ | ✓ | none |
 | Read ranges, moves, held rows | card read; `GET …/custodial-accounts/{ca}/held` | ✓ | ✓ | ✓ | none |
 
-A non-member, an unknown or malformed entity or id, a foreign custodial or provider account, and a locked seat all get one identical 404 (C-96). In the definers, the order is:
+A non-member, an unknown or malformed entity or id, a foreign custodial or provider account, and a locked seat all get one identical 404 (C-96).
+
+**The order in `app.map_provider_account`** (seceng B3):
 1. a session user;
-2. step-up, where §1 P1 requires it and before any target is read. For an unmap, the definer first reads only whether the unmap ends a range, under the lock;
-3. the role and an unlocked seat;
-4. the entity lock;
+2. the role and an unlocked seat on `p_entity`; the provider account in `p_entity`; `p_custodial`, when not NULL, in `p_entity`. Each fails with the one `not_found`, and each is filtered by `p_entity` in the definer, never through RLS;
+3. the entity lock;
+4. whether the call opens or ends a range, then `step_up_fresh` when it does;
 5. the dates.
+
+**The order in `app.move_feed_start`:** step-up first (it is unconditional, so it reveals nothing), then the order above from step 1.
 
 ## 3. Migration 0055 (`0055_custodial_feeds.sql`, custom, one file)
 
@@ -109,7 +113,7 @@ Grants and policies:
 |---|---|
 | UPDATE | refused `feed ranges are append-only` (42501) |
 | DELETE | admitted only for `poly_purge` on a purged entity (`refuse_journal_row`'s test); otherwise the same refusal |
-| INSERT | refused `feed ranges are written by their definers` (42501) unless `current_user = 'poly_journal'`. Then, **first**, `SELECT 1 FROM app.entity_write_seq WHERE entity_id = NEW.entity_id FOR UPDATE` (seceng §7.1). Then refused `custodial account % feed ranges overlap` (23514) when NEW overlaps a current range of the same custodial account other than the one it supersedes, or when it would leave two open ranges. A superseded row must be current (else the same text) |
+| INSERT | Refused `feed ranges are written by their definers` (42501) unless `current_user = 'poly_journal'`. Then, **first**, `SELECT 1 FROM app.entity_write_seq WHERE entity_id = NEW.entity_id FOR UPDATE`, and when no row is found it raises `entity % has no write sequence` (XX000) (seceng §7.1, SC2). Then **the version rules** (seceng B4), each refused `custodial account % feed version is not valid` (23514): `supersedes_id` is NULL exactly when `kind IN ('backfilled', 'started')`; otherwise the superseded row is current and open (`ends_on IS NULL`) and has the same `entity_id`, `custodial_account_id` and `feed_id`; a `moved` version keeps `ends_on` NULL; an `ended` version keeps `starts_on` equal to the superseded row's. Then refused `custodial account % feed ranges overlap` (23514) when NEW overlaps a current range of the same account other than the one it supersedes, or would leave two open ranges |
 
 - **Grant:** `poly_journal` holds `UPDATE` on `app.entity_write_seq` today (the bump), and `FOR UPDATE` needs only that.
 
@@ -117,24 +121,25 @@ Grants and policies:
 
 | Function | Called by | Does |
 |---|---|---|
-| `app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial uuid, p_start date) RETURNS void` | `poly_app` (EXECUTE) | Follows §2's order. Locks `entity_write_seq`, then the provider account row `FOR UPDATE`. (a) Ends C₀'s open range by E1 when the provider account leaves custodial C₀ and was C₀'s last mapped provider account on a linked connection. Step-up is required for this. (b) When `p_custodial` is not NULL, applies S1. `p_start` NULL is refused `feed start is required` (22023). Inserts a `started` version, and step-up is required. (c) Sets `custodial_account_id = p_custodial`, `tracked = (p_custodial IS NOT NULL)`. `provider_account_50_audit` fires as today. A call that changes nothing is a no-op |
-| `app.move_feed_start(p_entity uuid, p_custodial uuid, p_start date, p_reason text) RETURNS date` | `poly_app` | Follows §2's order. Step-up comes first. S2. Inserts a `moved` version that supersedes the open one, keeping `feed_id`, `ends_on` NULL and the provider. Returns the new start. A custodial account with no open range is refused `not_found` (P0001; route 404) |
-| `app.end_connection_feeds() RETURNS trigger` | trigger `provider_connection_46_feed_end AFTER UPDATE OF state … FOR EACH ROW WHEN (OLD.state = 'linked' AND NEW.state = 'unlinking')`, ENABLE ALWAYS | Locks `entity_write_seq` first. For each custodial account with an open range and no provider account mapped on a `linked` connection now, writes an `ended` version by E1. `actor_user_id` is `app.current_user_id()`, the unlinking manager; `unlink_connection` already refused any other caller |
-| `app.check_import_feed() RETURNS trigger` | `journal_entry_48_import_feed AFTER INSERT ON journal_entry DEFERRABLE INITIALLY DEFERRED FOR EACH ROW`, ENABLE ALWAYS | Returns at once unless `source_ref = 'import'`. H4: refuses `raw transaction % is dated on a day its account keeps by hand` (23514), naming the earliest such row |
+| `app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial uuid, p_start date) RETURNS void` | `poly_app` (EXECUTE) | Follows §2's order (B3). Locks `entity_write_seq` and asserts `FOUND` (XX000 `entity % has no write sequence`), then the provider account row `FOR UPDATE`. (a) Ends C₀'s open range by E1 when the provider account leaves custodial C₀ and no other provider account mapped to C₀ is on a `linked` connection. E is computed **before** the leaving provider account's `custodial_account_id` changes, so its own rows count (SC6). Step-up is required for this. (b) When `p_custodial` is not NULL, applies S1. `p_start` NULL is refused `feed start is required` (22023). Inserts a `started` version, and step-up is required. (c) Sets `custodial_account_id = p_custodial`, `tracked = (p_custodial IS NOT NULL)`. `provider_account_50_audit` fires as today. A call that changes nothing is a no-op |
+| `app.move_feed_start(p_entity uuid, p_custodial uuid, p_start date, p_reason text) RETURNS date` | `poly_app` | Follows §2's order: step-up first. The reason is checked in the definer (seceng B5): refused `feed move reason is not valid` (22023) unless it is in NFC form (`p_reason IS NFC NORMALIZED`), 1 to 500 code points, and holds no character of `[[:cntrl:]]` or U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069. The route answers 400 `invalid`, POLY-211's mapping of `bad_text`. Then S2. Inserts a `moved` version that supersedes the open one, keeping `feed_id`, `ends_on` NULL and the provider. Returns the new start. A custodial account with no open range is refused `not_found` (P0001; route 404) |
+| `app.end_connection_feeds() RETURNS trigger` | trigger `provider_connection_46_feed_end AFTER UPDATE OF state … FOR EACH ROW WHEN (OLD.state = 'linked' AND NEW.state = 'unlinking')`, ENABLE ALWAYS | Locks `entity_write_seq` first and asserts `FOUND` (the AFTER row trigger runs before the statement's write-sequence bump, so it does not hold that lock yet). For each custodial account with an open range and no provider account mapped on a `linked` connection now, writes an `ended` version by E1. `actor_user_id` is `app.current_user_id()`, the unlinking manager; `unlink_connection` already refused any other caller |
+| `app.check_import_feed() RETURNS trigger` | `journal_entry_48_import_feed AFTER INSERT ON journal_entry DEFERRABLE INITIALLY DEFERRED FOR EACH ROW`, and **`draft_48_import_feed AFTER UPDATE OF entry_id ON public.draft DEFERRABLE INITIALLY DEFERRED FOR EACH ROW`** (seceng B1, the pair `check_import_entry` uses at `0040:397–400`), both ENABLE ALWAYS | The entry is `NEW.id` on `journal_entry` and `NEW.entry_id` on `draft` (NULL returns). Returns at once unless `source_ref = 'import'`. H4: refuses `raw transaction % is dated on a day its account keeps by hand` (23514), naming the earliest such row |
 | `app.audit_feed_range() RETURNS trigger`, owner **`poly_govern`** | `custodial_feed_range_50_audit AFTER INSERT FOR EACH ROW`, ENABLE ALWAYS | Inserts the `audit_event` of A1. `backfilled` writes none. The actor follows `audit_provider_account_mapped`'s pattern |
 
 **Refusal texts** (23514 unless named):
 - `custodial account % has an entry by hand dated on or after %` → `hand_entry_after`;
 - `custodial account % already has an open feed` → `feed_open`;
 - `custodial account % feed start reaches into an earlier feed` → `feed_overlap`;
-- `custodial account % has an import or adjustment dated before %` → `import_posted`;
+- `custodial account % has an import or adjustment dated before %` → `import_posted` (counted only on or after the current start, B6);
+- `feed move reason is not valid` (22023) → 400 `invalid`;
 - `feed start % is after today` → `future_date`;
 - `provider account % is not on a linked connection` → `link_unavailable`;
 - `step_up_required` (42501) → 403 `step_up_required`;
 - `not_found` (P0001) → 404.
 
 **New grants:**
-- to `poly_journal`: `EXECUTE` on `app.step_up_fresh()` and `app.seat_locked(uuid, uuid)`; `SELECT (id, entity_id, state)` on `provider_connection`; `SELECT (connection_id)` on `provider_account` (beside its `id, entity_id, custodial_account_id`); `UPDATE (custodial_account_id, tracked)` on `provider_account`, with a `poly_journal` UPDATE policy `USING (true)`;
+- to `poly_journal`: `EXECUTE` on `app.step_up_fresh()` and `app.seat_locked(uuid, uuid)`; `SELECT (id, entity_id, state)` on `provider_connection`, with `CREATE POLICY provider_connection_journal_select ON public.provider_connection FOR SELECT TO poly_journal USING (true)` (the table is FORCE RLS: without the policy every read returns zero rows; seceng B2); `SELECT (connection_id)` on `provider_account` (beside its `id, entity_id, custodial_account_id`); `UPDATE (custodial_account_id, tracked)` on `provider_account`, with a `poly_journal` UPDATE policy `USING (true)`;
 - to `poly_govern`: INSERT on `audit_event`, as it already holds.
 
 **Revoked:** `poly_app`'s `UPDATE (custodial_account_id)` on `provider_account` (`0038:62`). `poly_app` keeps `UPDATE (tracked)` alone (seceng §7, D1).
@@ -188,11 +193,11 @@ qa plants each failing case on a clone and shows the migration refusing it (D3, 
 | Item | Change |
 |---|---|
 | `definers.json` | 132 → **137**: `map_provider_account`, `move_feed_start`, `end_connection_feeds`, `check_import_feed` (`poly_journal`), `audit_feed_range` (`poly_govern`). The first two have EXECUTE `poly_app`; the rest have none |
-| `LEDGER_TRIGGERS` | 126 → **134**: `custodial_feed_range` `_10_guard`, `_50_audit`, `_91_no_truncate` (`app.refuse_truncate()`), `_95_write_seq_ins`, `_upd`, `_del`; `provider_connection:provider_connection_46_feed_end`; `journal_entry:journal_entry_48_import_feed` |
+| `LEDGER_TRIGGERS` | 126 → **135**: `custodial_feed_range` `_10_guard`, `_50_audit`, `_91_no_truncate` (`app.refuse_truncate()`), `_95_write_seq_ins`, `_upd`, `_del`; `provider_connection:provider_connection_46_feed_end`; `journal_entry:journal_entry_48_import_feed`; `draft:draft_48_import_feed` |
 | `gate-check.sql` | `forced` gains `public.custodial_feed_range`. `definers` gains the five. `def137` gains map and move (`poly_journal`, `poly_app`). `app_execute` gains both plus `app.feed_start_at(uuid,uuid,date)`. `trig` gains the guard. A new check returns FAIL on any current-range overlap or second open range per custodial account (seceng §7.3) |
 | `infra/backup/restore-lib.sh` | `LEDGER_TRIGGERS`, and the same overlap query in the drill's checks |
 | pgTAP `11_poly_app_grants.sql` | `poly_app` on `provider_account`: UPDATE `(tracked)` only; SELECT on `custodial_feed_range`, nothing else |
-| pgTAP `02_rls_catalog.sql` | the new table's policies |
+| pgTAP `02_rls_catalog.sql` | the new table's policies; `provider_connection_journal_select`; the `poly_journal` UPDATE policy on `provider_account` |
 | `prosrc` pin (`tests/db/helpers/manual.ts`) | the 2 replaced functions, plus `feed_start_at`, the guard and the five definers |
 | migration journal and snapshot | `0055` |
 
@@ -317,7 +322,7 @@ Every state has a source. **Edit for ux-220 before frontend builds:** `linked-en
 
 - `tests/layers/journal-sql.test.ts`: every new SQL read is in `packages/ledger/src`.
 - `tests/layers/poly-211-unmarked-writers.test.ts`: unchanged and green.
-- `definers.json` (137), `gate-check.sql`, `restore-lib.sh` + `tests/db/drill-trigger-list.test.ts` (134).
+- `definers.json` (137), `gate-check.sql`, `restore-lib.sh` + `tests/db/drill-trigger-list.test.ts` (135).
 - pgTAP `02`, `11`, `15` (if it lists ledger triggers).
 - `permission-matrix.json` and its test.
 - `apps/web/src/lib/api/registry.test.ts` (41, openapi), `ERROR_CODES` (54), `manual-contract.test.ts`, `packages/config/src/log.test.ts`.
