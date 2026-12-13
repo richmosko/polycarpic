@@ -77,3 +77,28 @@ No count changes.
 - **Row 2's condition: a sixth backfill postcondition** (it amends ruling §3.7). Count 6 must be 0: open ranges with no provider account mapped on a `linked` connection. Such a range could never be ended by an unmap. The backfill already ends those ranges, so this count pins that it does. qa plants one, and the migration refuses with check 6.
 - **Row 3's test:** a no-op move with a stale stamp still answers 42501 `step_up_required`.
 - **Row 6's test:** the `staged + held` test as written above.
+
+## 7. The backfill against legitimate states (amends ruling §3.7; seceng agreed)
+
+A migration that refuses fails the deploy. Each state an entity can legitimately hold today therefore backfills as follows, and check 6 passes on each. qa plants every shape in the seeded backfill world.
+
+| State at 0055 | Backfill outcome | Check 6 |
+|---|---|---|
+| (a) Mapped on a connection the provider revoked, or that needs re-auth (`state = 'linked'`, `link_health` not `ok`) | **open**, from the computed start. A revoke ends no feed (E2); the account takes no hand line from its start until a manager unmaps, which fails closed | passes |
+| (b) Mapped, `tracked = false` | **open**. `tracked` is not read; the account stays locked from its start until an unmap | passes |
+| (c) Mapped on a connection mid-unlink (`unlinking`) or `unlinked`, with no other provider account mapped on a linked connection | **ended**, by E1's formula | passes |
+| (d) Mapped on a `linked` connection, with no raw row, no live import and no live adjustment | **open**, `backfilled`, from the UTC date of that connection's `provider_connection.created_at`. **This replaces "S NULL: no range" for this case only.** It is sound because no hand line can exist on such an account before 0055: 0053 refused `manual`, and an opening and an adjustment each needed a raw row (F1, F2). History dated earlier that the bank sends later is held (V1), and a move earlier fixes it, since nothing blocks it | passes |
+
+With two mapped provider accounts in case (d), the earliest `created_at` gives the date.
+
+**The rest of the rules:**
+- **Grant:** `poly_journal`'s column grant on `provider_connection` becomes `SELECT (id, entity_id, state, created_at)`.
+- **Check 3, extended (seceng's condition 1).** It also counts live `manual` or `opening` lines on the locked account of a case-(d) account, whatever their date.
+- **Check 6** runs over these ranges as over every other.
+
+**Tests (qa):**
+1. Seed case (d) plus a live opening on its locked account → the migration refuses with `POLY-220: backfill check 3 failed`.
+2. The seeded world gains a case-(d) account: an open range from `created_at`'s date. A raw row inserted after the migration and dated before that start is held, in `held.count` and on For review.
+3. Cases (a), (b) and (c) are planted as above, each with the outcome in the table, and the migration finishes.
+
+**The Principal's staging read:** the lead asks for it before merge. It counts the entities in each of (a) to (d), and the case-(d) accounts with any live hand line, which is expected to be 0.
