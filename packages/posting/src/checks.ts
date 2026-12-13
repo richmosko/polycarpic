@@ -218,6 +218,8 @@ export interface ReviewList {
 const CONTROLS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 export const hasControls = (text: string): boolean => CONTROLS.test(text);
 
+/** The Post selected banner line for a row dated on or before its account's opening balance (POLY-216, design-system-spec Post selected). One source: the page imports it. */
+export const BEFORE_OPENING_TEXT = 'dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.';
 export const MEMO_PROBLEM_TEXT = 'A memo can be up to 500 characters with no hidden formatting characters.';
 
 /** The memo's error line, or null when the memo may be stored. */
@@ -417,7 +419,7 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
   },
   invalid_account: (_check, c) => `That account isn’t in ${c.entityName}’s books. Choose another account.`,
   dates_differ: () => 'These transactions are from more than one bank date. Group transactions from one date at a time.',
-  before_opening: () => "dated on or before the account's opening balance, so it can't post. Its line in the list says how to fix it.",
+  before_opening: () => BEFORE_OPENING_TEXT,
   already_posted: (_check, c) => (c.poster ? `${c.poster.name} posted it at ${c.poster.time} as ${c.poster.journalId}.` : 'Another manager posted it.'),
   bank_line_mismatch: () => "The bank line no longer matches the bank’s amount. Close and open the transaction again.",
   currency: (check) => `This transaction is in ${check.currency ?? ''}; only US dollars post for now.`,
