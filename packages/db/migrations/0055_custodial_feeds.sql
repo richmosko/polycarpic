@@ -175,6 +175,7 @@ CREATE FUNCTION app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial u
   AS $fn$
   DECLARE
     v_user uuid := app.current_user_id();
+    v_kind text;
     v_old uuid;
     v_conn uuid;
     v_state text;
@@ -186,8 +187,12 @@ CREATE FUNCTION app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial u
     v_end date;
     v_prev date;
   BEGIN
-    -- 1, 2: a session user, a manager on an unlocked seat, the provider account and the target in p_entity. One refusal for every miss.
-    IF v_user IS NULL OR NOT app.has_role(p_entity, 'manager') OR app.seat_locked(p_entity, v_user)
+    -- 1, 2: a session user (seceng N2: the caller is a session, unlink_connection's form), a manager on an unlocked seat, the provider account and the target in p_entity. One refusal for every miss.
+    SELECT t.kind INTO v_kind FROM app.tx_identity t WHERE t.xid = pg_catalog.pg_current_xact_id_if_assigned();
+    IF v_user IS NULL OR v_kind IS DISTINCT FROM 'session' THEN
+      RAISE EXCEPTION 'no user in context' USING ERRCODE = '42501';
+    END IF;
+    IF NOT app.has_role(p_entity, 'manager') OR app.seat_locked(p_entity, v_user)
        OR NOT EXISTS (SELECT 1 FROM public.provider_account p WHERE p.entity_id = p_entity AND p.id = p_pa)
        OR (p_custodial IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.custodial_account c WHERE c.entity_id = p_entity AND c.id = p_custodial)) THEN
       RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
@@ -288,13 +293,18 @@ CREATE FUNCTION app.move_feed_start(p_entity uuid, p_custodial uuid, p_start dat
   AS $fn$
   DECLARE
     v_user uuid := app.current_user_id();
+    v_kind text;
     v_open public.custodial_feed_current%ROWTYPE;
     v_prev date;
   BEGIN
+    SELECT t.kind INTO v_kind FROM app.tx_identity t WHERE t.xid = pg_catalog.pg_current_xact_id_if_assigned();
+    IF v_user IS NULL OR v_kind IS DISTINCT FROM 'session' THEN
+      RAISE EXCEPTION 'no user in context' USING ERRCODE = '42501';
+    END IF;
     IF NOT app.step_up_fresh() THEN
       RAISE EXCEPTION 'step_up_required' USING ERRCODE = '42501';
     END IF;
-    IF v_user IS NULL OR NOT app.has_role(p_entity, 'manager') OR app.seat_locked(p_entity, v_user)
+    IF NOT app.has_role(p_entity, 'manager') OR app.seat_locked(p_entity, v_user)
        OR NOT EXISTS (SELECT 1 FROM public.custodial_account c WHERE c.entity_id = p_entity AND c.id = p_custodial) THEN
       RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
     END IF;
