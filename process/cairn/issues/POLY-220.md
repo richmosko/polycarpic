@@ -97,3 +97,8 @@ qa's first run on backend's 7806cef1: 454 passed, 38 failed; four build faults (
 ### @team-lead — 2026-12-13
 
 Addendum 5 closed @ 9469d731 (`reviews/POLY-220/addendum-5.md`), each row named by the lead. Beyond rows 5 and 6: §6 corrected @ b7e5be45 (a tracked-only unmap writes no audit event; seceng confirmed the row fits SC6); §7 `EntryAccount.lockedAccount` feeds the picker's "By hand, no feed" note (a gap in the state walk); §8 `GRANT SELECT (connection_id, tracked) ON public.provider_account TO poly_journal`, ruled by seceng (form (a); the unconditional write refused); §9 a viewer's chart `feedRanges` is an empty array, never null. Backend's miss against ruling §4, sent to backend: `lastRow` and the per-custodial `openRange`, `latestHand`, `lastEnd` on the connections load.
+
+### @team-lead — 2026-12-13
+
+Addendum 6 @ f0df8232 (`reviews/POLY-220/addendum-6.md`), named by the lead for design-check items 2 and 3 (`design-check.md` @ 194bfaaa): `linkedInfo` gains `handSpans` (per By hand span: start, end, count, latest entry) and the opening gains its date; the opening is shown apart and not counted; adjustments and reversed lines are not counted. seceng: no condition touched, read as poly_app under RLS, no new definer or grant, no posted_by. It corrects state-walk line 9 and ruling §6's #cards row. The alternative, one total per account on the card, would have changed the approved screen.
+Design check, first pass: 4 to fix and 3 minor, plus the lead's three from the shots (phone card header, Reason box border, empty-state text; ux answered @ 8d15648c). Frontend fixed all but items 2 and 3 @ 6aa9db37 and 120b11bd. The full check at both widths, every state by name, is owed on the re-shots.
