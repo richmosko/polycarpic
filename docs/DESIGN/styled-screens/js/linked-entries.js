@@ -1,0 +1,29 @@
+// Entries on linked accounts: states by URL hash; no hash = #ca-break.
+// ?dark renders the page in the dark theme.
+(function () {
+  if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
+  var states = ["ca-break", "ca-menu", "ca-menu-opening-taken", "ca-menu-no-imports", "ca-menu-brokerage", "ca-viewer", "ca-empty", "chart-menu", "adjust-popover", "adjust-posted", "adjust", "adjust-filled", "adjust-offset", "adjust-invalid", "adjust-pending", "adjust-dup", "adjust-dup-posted", "adjust-posting", "adjust-refused-role", "adjust-refused-network", "adjust-refused-unavailable", "adjust-brokerage", "posted", "viewer-posted", "viewer-popover", "dup-on-posted", "dup-popover", "for-review-mirror", "for-review-before-opening", "review-match", "opening-on-posted", "opening-popover", "opening", "opening-date-error", "opening-card", "opening-posting", "opening-refused-feed", "opening-refused-exists", "opening-posted", "exceptions", "exceptions-viewer", "exceptions-empty", "resolve", "resolve-invalid", "resolve-filled", "resolve-pair", "resolve-no-pair", "resolve-confirm", "resolve-posting", "resolve-refused", "resolve-refused-network", "resolved", "resolved-popover", "paired", "paired-on-posted", "mispaired-popover", "unpair", "unpaired", "picker-obe", "picker-transit", "picker-gains", "picker-adjustments", "picker-linked"];
+  var set = function () {
+    var s = location.hash.slice(1);
+    if (states.indexOf(s) < 0) s = 'ca-break';
+    var page = 'Transactions', open = false;
+    document.querySelectorAll('[data-in]').forEach(function (e) {
+      e.hidden = e.dataset.in.split(' ').indexOf(s) < 0;
+      if (!e.hidden && e.dataset.page) page = e.dataset.page;
+      if (!e.hidden && e.querySelector('.modal-layer')) open = true;
+    });
+    // The sidebar and the breadcrumb follow the page behind the dialog.
+    document.querySelectorAll('.sidebar-nav .nav-item').forEach(function (a) {
+      var on = a.querySelector('.nav-label').textContent === page;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    document.querySelector('.breadcrumbs .crumb').textContent = page;
+    // A dialog open: everything behind it is inert, as in the built app.
+    document.getElementById('app-sidebar').inert = open;
+    document.querySelector('.topbar').inert = open;
+    document.querySelectorAll('.je-bg').forEach(function (e) { e.inert = open; });
+  };
+  addEventListener('DOMContentLoaded', set);
+  addEventListener('hashchange', set);
+})();
