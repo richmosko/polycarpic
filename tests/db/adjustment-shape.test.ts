@@ -36,11 +36,10 @@ beforeAll(async () => {
   // afterAll below pins tgenabled = 'A'. The line guards under test are never touched.
   must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${gone.account}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle; COMMIT;`, db);
   // POLY-211 Addendum 2 point 2 (architect-216, ruling §10.2): the sign follows the account's stored normal_side, which only an account whose side differs from its
-  // class can tell from a build that signs by class. 0052 forces normal_side from class on every insert, so the plant switches off ledger_account_30_shape (the
-  // insert-time shape guard, seceng §4 exemption 1; seceng rules this site) and writes the side. It runs on this throwaway clone, in one transaction, and the guard
-  // is enabled ALWAYS again before the commit; the afterAll pins tgenabled = 'A'. Not reachable through the product.
+  // class can tell from a build that signs by class. The plant is a superuser write no login role can make (poly_app has no UPDATE on normal_side); the shape guard
+  // fires on BEFORE INSERT only, so it stays armed (seceng §13). One transaction on this throwaway clone.
   contra = await linked(w, 'contra');
-  must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape; UPDATE public.ledger_account SET normal_side = 'credit' WHERE id = '${contra.account}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; COMMIT;`, db);
+  must(`BEGIN; UPDATE public.ledger_account SET normal_side = 'credit' WHERE id = '${contra.account}'; COMMIT;`, db);
 }, 120_000);
 afterAll(async () => {
   const t = rowsOf(db, `SELECT tgname, tgenabled FROM pg_trigger WHERE tgname IN ('ledger_account_45_lifecycle', 'ledger_account_30_shape') AND NOT tgisinternal ORDER BY tgname`);
