@@ -24,6 +24,10 @@ describe('an import dated on or before an opening balance', () => {
     expect(refusalOf(A2(id))).toMatchObject({ code: 'before_opening', gate: 'G3', check: 'before_opening' });
     expect(refusalOf(Object.assign(new Error('wrapped'), { cause: A2(id) }))).toMatchObject({ code: 'before_opening', gate: 'G3' });
   });
+  it("its check text is the design's banner line, word for word (design-system-spec Post selected) [red if: reworded]", async () => {
+    const { CHECK_TEXT } = await import('./checks.ts');
+    expect(CHECK_TEXT.before_opening({ gate: 'G3', code: 'before_opening' } as never, {} as never)).toBe("dated on or before the account's opening balance, so it can't post. Its line in the list says how to fix it.");
+  });
   it('another 23514 text, another SQLSTATE, or a non-uuid id maps to nothing [red if: the match is loose]', () => {
     expect(refusalOf(A2(id, 'is dated oddly'))).toBeNull();
     expect(refusalOf(Object.assign(A2(id), { code: '23505' }))).toBeNull();
