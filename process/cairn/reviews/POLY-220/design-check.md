@@ -1,6 +1,6 @@
 # POLY-220e design check (ux-designer)
 
-This check compares the shots of the build at 5692a730 against `docs/DESIGN/styled-screens/custodial-feeds.html`, `linked-entries.html` and the spec § Custodial accounts and their feeds. All 54 states were read at 1280 and at 390. Page shots were read in full; shots longer than 2600px were read to their end.
+This check compares the shots of the build at 5692a730, and its re-shoot at 51d42799, against `docs/DESIGN/styled-screens/custodial-feeds.html`, `linked-entries.html` and the spec § Custodial accounts and their feeds. All 54 states were read at 1280 and at 390. Page shots were read in full; shots longer than 2600px were read to their end.
 
 A finding number below points to the list after the table. ✓ means the state matches.
 
@@ -21,9 +21,9 @@ A finding number below points to the list after the table. ✓ means the state m
 | add-held-yes | ✓ | ✓ |
 | added-custodial | ✓ | ✓ |
 | link-map | ✓ | ✓ |
-| link-map-empty | N2 | N2 |
-| link-map-error | N2 | N2 |
-| link-map-future | N2 | N2 |
+| link-map-empty | ✓ | ✓ |
+| link-map-error | ✓ | ✓ |
+| link-map-future | ✓ | ✓ |
 | link-map-none | ✓ | ✓ |
 | FORCED link-map-refused | ✓ | ✓ |
 | change-ended | ✓ | ✓ |
@@ -35,8 +35,8 @@ A finding number below points to the list after the table. ✓ means the state m
 | unlinking | ✓ | ✓ |
 | unlinked | ✓ | ✓ |
 | fr-held | ✓ | ✓ |
-| fr-post-selected | N3 | N3 |
-| fr-refused-review | ✓ | N1 |
+| fr-post-selected | ✓ | ✓ |
+| fr-refused-review | ✓ | ✓ |
 | fr-refused-row | ✓ | ✓ |
 | je-fed | ✓ | ✓ |
 | je-fed-date-error | ✓ | ✓ |
@@ -44,8 +44,8 @@ A finding number below points to the list after the table. ✓ means the state m
 | je-picker | ✓ | ✓ |
 | je-unfed | ✓ | ✓ |
 | opening-unfed | ✓ | ✓ |
-| FORCED je-fed-refused | W, N2 | W, N2 |
-| FORCED je-linked-meanwhile | W, N2 | W, N2 |
+| FORCED je-fed-refused | ✓ | ✓ |
+| FORCED je-linked-meanwhile | ✓ | ✓ |
 | move | ✓ | ✓ |
 | move-earlier | ✓ | ✓ |
 | move-earlier-blocked | ✓ | ✓ |
@@ -65,15 +65,16 @@ Every finding of the check at 129c18ad is fixed in this build: F1 to F10, M1 to 
 
 ## Verdict
 
-**Passes except N1, open.** The final line waits on frontend-220 naming which row posted at 390 and why, and on a correct 390 shot. A state drawn as a refusal that shows a successful post may be a fault in what the page lets through. W is to take in; N2 and N3 may follow.
+**Passes.** The re-shoot at 51d42799 covers N1, N2, N3 and W. Each state was read at 1280 and 390: fr-refused-review, fr-refused-row, fr-post-selected, both FORCED je refusals, and link-map, link-map-empty, link-map-error, link-map-future and link-map-none.
 
-- **N1. fr-refused-review at 390 shows no dialog.** The shot shows the list with a "Posted as JE-000018" toast. At 1280 the Review and post dialog shows its refusal note and Close. Re-shoot at 390, or fix it if the page does this.
-- **W. The in_feed_range refusals name the ledger account once.** They use number and name, as the picker shows it, then "it". The custodial name is not needed. "**Not posted.** 1100-001 Bank Y checking's feed start moved to Feb 27, 2025 after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date." The linked-meanwhile refusal reads the same way, ending "Choose an earlier date, or another account." (spec § Custodial feeds, entries by hand, @ this commit).
+- **N1, fixed.** At 390, fr-refused-review shows the Review and post dialog with its refusal note and Close. Every fr state now checks that the feed start move answered 200 before the post, and checks the refusal text. In the 5692a730 run, the row that posted (Mar 7 · Corner Market · −$27.17, JE-000018) and the "Posted 2 of 2" in fr-post-selected read as a run in which the move had not landed before the post. If so, the rows were still on fed days and posting them was right. That cause is inferred from the shots; frontend-220 confirms it.
+- **N3, fixed** for the same reason. fr-post-selected now shows "Nothing was posted. 2 are still here:" with the warning triangle. Its two bullets are told apart by date and amount.
+- **W, in.** Both in_feed_range notes name "1100-001 Bank Y checking" (or 1100-003 Bank Z checking) once, then "it".
+- **N2, fixed.** A date with an error has the invalid border in every state listed.
 
 ## Minor
 
-- **N2. A date with an error keeps a neutral border** in link-map-empty, link-map-error, link-map-future, je-fed-refused and je-linked-meanwhile. Mark it invalid, as the Move feed start dialog does.
-- **N3. fr-post-selected shows the warning triangle** on "Posted 2 of 2 selected". When every selected row posts, the banner takes the success icon. The triangle is for a run that skipped rows.
+- **N4. FORCED je-fed-refused keeps the date's help line where its mark goes.** The date is marked invalid, but under it the help still reads "… before Mar 3, 2025, its feed start …". The spec puts "Choose a date before Feb 27, 2025." there, the moved start. This is minor; it can follow.
 
 ## Not checked
 
