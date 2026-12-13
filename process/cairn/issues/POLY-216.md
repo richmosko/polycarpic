@@ -1,16 +1,16 @@
 ---
 id: POLY-216
 title: Hand entries on linked accounts
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: []
 assignee: null
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/223
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 The Principal's ruling of 2026-12-12: the POLY-211 refusal of hand entries on linked bank, card and brokerage accounts is too strict. Runs next, ahead of POLY-206. Tier: Full (architect, seceng, ux-designer).
@@ -101,3 +101,7 @@ Open with the Principal: whether a custodial account that has never had a feed t
 ### @team-lead — 2026-12-12
 
 Principal's decision, 2026-12-12: POLY-216 ships with F2 as picked. Hand entries on custodial accounts with no feed, the feed start picked at linking, and hand entries after a feed ends are their own loop, filed today, to run straight after this one and ahead of POLY-219.
+
+### @team-lead — 2026-12-13
+
+PR opened: https://github.com/richmosko/polycarpic/pull/223. Awaiting Validate. Open with the Principal: the relink date-floor risk (security-build-review.md §6) and closing R-46 (§5); SECURITY's edit follows those answers.
