@@ -120,7 +120,7 @@ describe('the link route: a server-side refusal is a logged 500', () => {
 });
 
 describe('the map route: a server-side refusal is a logged 500', () => {
-  it("poly_app loses UPDATE (tracked): a manager gets 500, one web.error line, the row unchanged; a viewer and another entity's custodial account stay 404 with no web.error [red if: any 42501 is a 404, or the 500 logs nothing]", async () => {
+  it("POLY-220: poly_journal (the map definer's owner) loses UPDATE (custodial_account_id, tracked): a manager's map gets 500, one web.error line, the row unchanged; a viewer and another entity's custodial account stay 404 with no web.error [red if: any 42501 is a 404, or the 500 logs nothing]", async () => {
     const t = await world();
     const connection = seedConnection(db, t.e, t.manager.id);
     const pa = seedAccount(db, t.e, connection, 'fake-1', 'Fake Checking');
@@ -128,16 +128,17 @@ describe('the map route: a server-side refusal is a logged 500', () => {
     const patch = (handle: string, body: unknown) => w.api('PATCH', `/api/v1/entities/${t.e}/provider-accounts/${pa}`, { handle, body });
     const e2 = (await w.api('POST', '/api/v1/entities', { handle: t.owner.handle, body: { name: `Other ${t.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } })).body.id as string;
     const foreign = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${e2}', 'Foreign', 'Bank Y', 'checking') RETURNING id`);
+    const own = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${t.e}', 'Own', 'Bank Y', 'checking') RETURNING id`);
     const before = row();
-    expect(one(`SELECT has_column_privilege('poly_app', 'public.provider_account', 'tracked', 'UPDATE')`), 'before the fault the column privilege is held').toBe('t');
-    must(`REVOKE UPDATE (tracked) ON public.provider_account FROM poly_app`, db);
+    expect(one(`SELECT has_column_privilege('poly_journal', 'public.provider_account', 'tracked', 'UPDATE')`), 'before the fault the column privilege is held').toBe('t');
+    must(`REVOKE UPDATE (custodial_account_id, tracked) ON public.provider_account FROM poly_journal`, db);
     try {
-      expect(one(`SELECT has_column_privilege('poly_app', 'public.provider_account', 'tracked', 'UPDATE')`), 'the fault fired: the column privilege is really gone').toBe('f');
+      expect(one(`SELECT has_column_privilege('poly_journal', 'public.provider_account', 'tracked', 'UPDATE')`), 'the fault fired: the column privilege is really gone').toBe('f');
       clearLog();
-      const r = await patch(t.manager.handle, { custodialAccountId: null, tracked: false });
+      const r = await patch(t.manager.handle, { custodialAccountId: own, feedStart: '2026-01-05' });
       expect(r.status, r.text).toBe(500);
       expect(r.body).toEqual({ message: 'Internal Error' });
-      expect(row(), 'custodial_account_id and tracked are unchanged').toBe(before);
+      expect(row(), 'custodial_account_id and tracked are unchanged, and no range was written').toBe(before);
       const errs = webErrors();
       expect(errs, 'exactly one web.error line').toHaveLength(1);
       expect(Object.keys(errs[0]!).sort()).toEqual(EXPECTED_KEYS);
@@ -145,14 +146,14 @@ describe('the map route: a server-side refusal is a logged 500', () => {
       expectLifted(errs[0]!);
       expect(errs[0]).toMatchObject({ outcome: 'error', status: 500, route: '/api/v1/entities/[id]/provider-accounts/[pa]' });
     } finally {
-      must(`GRANT UPDATE (tracked) ON public.provider_account TO poly_app`, db);
+      must(`GRANT UPDATE (custodial_account_id, tracked) ON public.provider_account TO poly_journal`, db);
     }
-    expect(one(`SELECT has_column_privilege('poly_app', 'public.provider_account', 'tracked', 'UPDATE')`), 're-granted').toBe('t');
+    expect(one(`SELECT has_column_privilege('poly_journal', 'public.provider_account', 'tracked', 'UPDATE')`), 're-granted').toBe('t');
     // The twins run with the grant held: a viewer's column privilege is checked before RLS, so under the fault a viewer would also get the 500 (a server fault, correctly).
     clearLog();
-    expect(refusal(await patch(t.viewer.handle, { custodialAccountId: null, tracked: false })), 'viewer').toEqual(NF);
-    expect(refusal(await patch(t.manager.handle, { custodialAccountId: foreign })), "another entity's custodial account").toEqual(NF);
+    expect(refusal(await patch(t.viewer.handle, { custodialAccountId: null })), 'viewer').toEqual(NF);
+    expect(refusal(await patch(t.manager.handle, { custodialAccountId: foreign, feedStart: '2026-01-05' })), "another entity's custodial account").toEqual(NF);
     expect(webErrors(), 'caller-side refusals log no web.error (the capture is proven by the 500 line above)').toEqual([]);
-    expect((await patch(t.manager.handle, { custodialAccountId: null, tracked: false })).status, 'positive: with the grant back the map succeeds').toBe(200);
+    expect((await patch(t.manager.handle, { custodialAccountId: own, feedStart: '2026-01-05' })).status, 'positive: with the grant back the map succeeds').toBe(200);
   });
 });

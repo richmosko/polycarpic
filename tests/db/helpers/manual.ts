@@ -24,6 +24,7 @@ import { server } from './pg';
 import { api, type Answer } from './web-api';
 import { acct } from './chart';
 import { must } from './sql';
+import { plantRange } from './feeds';
 import { asUser, custodialOf, one, rowsOf, type Q, type User, type World } from './posting';
 
 // ------------------------------------------------------------------ DTOs (ruling §2.2, §2.3)
@@ -82,6 +83,8 @@ export const T = {
   D1: (e: string) => `journal entry ${e} is dated after today`,
   C1: (e: string) => `journal entry ${e} has a line outside its account's currency`,
   M1: (account: string) => `journal line posts to account ${account}, which takes no postings`,
+  /** POLY-220 (ruling §3.6): the locked account on a covered day. */
+  COVERED: (account: string) => `journal line posts to account ${account} on a day its feed covers`,
   O1: (e: string) => `journal entry ${e} is not an opening balance`,
   O2: (account: string) => `ledger account ${account} already has an opening balance`,
   L0: (e: string) => `journal entry ${e} is a reversal and carries a hand-entry marker`,
@@ -185,6 +188,9 @@ export async function handAccounts(w: World): Promise<HandAccounts> {
   // No untagged-category fixture: the shape guard refuses such a row (23514 needs a tax tag), and SC4.2 no longer lists it.
   const card = await custodialOf(w.db, w.e, w.owner.handle, 'credit_card', `QA Card ${Math.random().toString(36).slice(2, 6)}`);
   const g = (k: string) => acct(w.db, w.e, k).id;
+  // POLY-220 (qa-fixture-changes.md): both locked accounts sit inside an open range from 2000-01-01, so any date the tests use is a covered day (the refusal text is COVERED, not M1). The range is planted: the world's provider accounts are not mapped through the route.
+  plantRange(w.db, w, { custodial: w.custodial, kind: 'started', start: '2000-01-01' });
+  plantRange(w.db, w, { custodial: card.custodial, kind: 'started', start: '2000-01-01' });
   const out = {
     ok: [w.income, w.expenses] as [string, string], asset, liability, equity, suspense: g('suspense'),
     custodialCash: w.cash, cardLiability: card.account!, obe: g('opening_balance_equity'), cashInTransit: g('cash_in_transit'),
@@ -194,7 +200,7 @@ export async function handAccounts(w: World): Promise<HandAccounts> {
     ...out,
     expectTakes: {
       [w.income]: 'yes', [w.expenses]: 'yes', [asset]: 'yes', [liability]: 'yes', [equity]: 'yes', [out.suspense]: 'yes',
-      [out.custodialCash]: 'custodial', [out.cardLiability]: 'custodial', [inactive]: 'inactive', [lots]: 'securities', [fixedIncomeChild]: 'securities',
+      [out.custodialCash]: 'yes', [out.cardLiability]: 'yes', [inactive]: 'inactive', [lots]: 'securities', [fixedIncomeChild]: 'securities',
       [out.obe]: 'kept', [out.cashInTransit]: 'kept', [out.gains]: 'kept', [out.gainsLoss]: 'kept', [legacy7990]: 'kept', [out.natureParent]: 'kept',
     },
   };
@@ -229,6 +235,8 @@ export async function refusedAt(u: User, fn: (q: Q) => Promise<unknown>): Promis
   }
   throw new Error('expected a refusal, but the statement and commit succeeded');
 }
+/** The refusal text of a hand line on `a`: a locked account of the fixture says COVERED, every other off-predicate account M1. */
+export const offText = (h: { custodialCash: string; cardLiability: string }, a: string): string => (a === h.custodialCash || a === h.cardLiability ? T.COVERED(a) : T.M1(a));
 export const bodyOf = (db: string, fn: string): string => one(db, `SELECT prosrc FROM pg_proc WHERE oid = '${fn}'::regprocedure`);
 export const journalNumbers = (db: string, e: string): string[] =>
   rowsOf(db, `SELECT e.journal_number::text FROM public.journal_entry e WHERE e.entity_id = '${e}' ORDER BY e.journal_number`).map((r) => r[0]!);

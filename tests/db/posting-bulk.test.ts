@@ -391,7 +391,7 @@ describe('rate limits (D42, D45, D52; addendum 8 per-address table; RR2)', () =>
   });
   it('the actions that existed keep their limit: the 11th provider-account map is 429 (RR2)', async () => {
     const w = await world(db);
-    const call = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial } });
+    const call = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial, feedStart: '2026-01-05' } });
     await aligned();
     expect(await times(10, call)).toEqual([404]);
     expect(refusal(await call())).toEqual(refused(429, 'too_many'));
@@ -410,7 +410,7 @@ describe('rate limits (D42, D45, D52; addendum 8 per-address table; RR2)', () =>
     expect(refusal(await save(60))).toEqual(refused(429, 'too_many'));
     expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}' AND provider_category LIKE 'RATE_PAIR_%'`), 'the 61st wrote nothing').toBe(60);
     expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`)).toBe(audit);
-    const map = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial } });
+    const map = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial, feedStart: '2026-01-05' } });
     expect((await map()).status, 'the shared map bucket is untouched by 61 bank-category saves').toBe(404);
   });
   it('the category routes: 60 calls in a minute pass the limit, the 61st by the same account is 429 too_many', async () => {

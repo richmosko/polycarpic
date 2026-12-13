@@ -15,7 +15,7 @@
 // A range the product cannot reach (a corrupt or backfill-shaped one) is planted ONLY by plantRange: a superuser transaction that runs
 // SET LOCAL ROLE poly_journal, because the guard admits no other writer (SC2). Logged in qa-fixture-changes.md.
 import { expect } from 'vitest';
-import { api, type Answer } from './web-api';
+import { api, signedIn, type Answer } from './web-api';
 import { must } from './sql';
 import { custodialOf, one, providerAccountOf, rowsOf, type User, type World } from './posting';
 
@@ -210,8 +210,18 @@ export async function unfed(w: World, tag = `f${++seq}`): Promise<Fed> {
 /** An unfed account, then its feed opened at `start` through the product route as the world's manager (a fresh step-up). */
 export async function fedFrom(w: World, start: string, tag?: string): Promise<Fed> {
   const f = await unfed(w, tag);
-  await mapped(w, w.manager, f.pa, f.custodial, start);
+  await mapped(w, nextManager(w), f.pa, f.custodial, start);
   return f;
+}
+// The `map` route is limited to 10 a minute per account: a pool of managers per world spreads a file's calls (as manual-entry-routes.test.ts does for `entry`).
+const pools = new Map<string, { users: User[]; turn: number }>();
+export function nextManager(w: World): User {
+  let p = pools.get(w.e);
+  if (!p) {
+    p = { users: Array.from({ length: 12 }, () => { const u = signedIn(w.db); must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, w.db); return u; }), turn: 0 };
+    pools.set(w.e, p);
+  }
+  return p.users[p.turn++ % p.users.length]!;
 }
 /** A second provider account mapped (by superuser) to the same custodial: the only way to a two-provider account, since the map refuses to join an open range. */
 export function joinProvider(w: World, f: Fed, tag: string): string {

@@ -44,14 +44,16 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
   it('has the exact keys, number order (C collation), no root, and the five classes', async () => {
     const rows = await read();
     expect(rows.length).toBeGreaterThan(10);
-    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes']); // POLY-216: systemKey
+    // POLY-216: systemKey. POLY-220 (ruling §4): a locked, active account also carries feedRanges; no other row has the key.
+    for (const r of rows) expect(Object.keys(r).sort(), r.id).toEqual([...(['class', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes'] as string[]), ...([h.custodialCash, h.cardLiability].includes(r.id) ? ['feedRanges'] : [])].sort());
     expect(rows.map((r) => r.number)).toEqual([...rows.map((r) => r.number)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
     expect(rows.find((r) => r.id === h.root), 'a root').toBeUndefined();
     expect(new Set(rows.map((r) => r.class))).toEqual(new Set(['asset', 'liability', 'equity', 'income', 'expense']));
   });
-  it('takes, in the ruled order (custodial, inactive, securities, yes, kept): one row per account of the fixture (F4)', async () => {
+  it('takes, in the ruled order (custodial, inactive, securities, yes, kept): one row per account of the fixture (F4); a locked, active account is `yes` with feedRanges (POLY-220 §4)', async () => {
     const by = new Map((await read()).map((r) => [r.id, r]));
     for (const [id, takes] of Object.entries(h.expectTakes)) expect(by.get(id)?.takes, `${id} should be ${takes}`).toBe(takes);
+    for (const id of [h.custodialCash, h.cardLiability]) expect((by.get(id) as any)?.feedRanges, 'locked account carries its ranges').toEqual([{ start: '2000-01-01', end: null }]);
   });
   it('normalSide equals the stored column for every account (raw, as superuser), on entryAccounts and on chartTree rows (Addendum 2 test 1)', async () => {
     const raw = new Map(rowsOf(db, `SELECT id, normal_side FROM public.ledger_account WHERE entity_id = '${w.e}'`).map((r) => [r[0]!, r[1]!]));
@@ -98,7 +100,8 @@ describe('chartTree additions: canEnter, opening, canOpen (§2.2)', () => {
     const inc = (await tree(w.manager)).find((n) => n.id === w.income);
     expect([inc.canEnter, inc.canOpen], 'income takes entries but no opening balance').toEqual([true, false]);
     const cust = (await tree(w.manager)).find((n) => n.id === h.custodialCash);
-    expect([cust.canEnter, cust.canOpen]).toEqual([false, false]);
+    expect(cust.canEnter, 'POLY-220: a locked account takes hand entries (canEnter true under a manager); the covered days are the entry dialog\'s rule').toBe(true);
+    expect(cust.feedRanges, 'the ranges ride on the row').toEqual([{ start: '2000-01-01', end: null }]);
     const sec = (await tree(w.manager)).find((n) => n.id === h.lots);
     expect([sec.canEnter, sec.canOpen]).toEqual([false, false]);
   });

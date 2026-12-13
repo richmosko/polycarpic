@@ -259,7 +259,7 @@ describe('RC10c: the recipient key fails closed', () => {
     const { seedAccount, seedConnection } = await import('./helpers/import');
     const c = seedConnection(db, t.e, t.manager.id);
     const pa = seedAccount(db, t.e, c, 'fake-1', 'Fake');
-    const r = await w.api('PATCH', `/api/v1/entities/${t.e}/provider-accounts/${pa}`, { handle: t.manager.handle, body: { custodialAccountId: null, tracked: false } });
+    const r = await w.api('PATCH', `/api/v1/entities/${t.e}/provider-accounts/${pa}`, { handle: t.manager.handle, body: { custodialAccountId: null } });
     expect(r.status, r.text).toBe(200);
   });
 });

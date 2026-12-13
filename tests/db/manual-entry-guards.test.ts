@@ -128,7 +128,7 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
       await rawLine(q, w, id, 1, h.custodialCash, D);
       await rawLine(q, w, id, 2, h.obe, NEG);
     });
-    expect([f.code, f.message]).toEqual(['23514', T.M1(h.custodialCash)]);
+    expect([f.code, f.message]).toEqual(['23514', T.COVERED(h.custodialCash)]);
     expect(f.stage, 'where the refusal came from').toBe('insert');
     const g = await at(async (q) => {
       id = await rawEntry(q, w, 'manual');
@@ -160,7 +160,7 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
       await q('SET CONSTRAINTS ALL IMMEDIATE');
     };
     const bad = await at(async (q) => { await prime(q); await rawLine(q, w, id, 3, h.custodialCash, D); });
-    expect([bad.code, bad.message]).toEqual(['23514', T.M1(h.custodialCash)]);
+    expect([bad.code, bad.message]).toEqual(['23514', T.COVERED(h.custodialCash)]);
     expect(bad.stage).toBe('insert');
     const good = await at(async (q) => { await prime(q); await rawLine(q, w, id, 3, w.expenses, D); });
     expect([good.code, good.message], 'the chain guard is 42501, not 23514').toEqual(['42501', T.CHAINED(id)]);
