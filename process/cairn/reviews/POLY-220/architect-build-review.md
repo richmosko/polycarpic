@@ -63,3 +63,22 @@ None so far.
 6. **§2.2 / §2.4 (`#component-table`, `#screen-dtos`):** the map moves to `@poly/ledger` (`feeds.ts`), and `@poly/import`'s row loses it. The Custodial Accounts card DTO gains ranges, hand spans, held and moves.
 7. **§3.4 purge:** `custodial_feed_range` joins the purged tables.
 8. **§3.4c export:** 16 tables.
+
+## Not read
+
+The checks above were made by targeted search and line reads, not a full read of the diff.
+
+**0055 bodies:**
+- read in part: the guard (`app.guard_feed_range`), at its purge branch `:74–75` and version rules `:89–117`; `map_provider_account` `:196–215`;
+- not read: `move_feed_start`, `end_connection_feeds`, `check_import_feed` and `audit_feed_range` (only `:700`, `v_from := NEW.moved_from`). The three no-login definers are checked through the catalogue pins only: gate-check `definers`, `definers.json` and `LEDGER_TRIGGERS`. So is `feed_start_at`, and so are the replaced `check_manual_line` and `check_manual_entry`;
+- the backfill: only its check lines and case (d)'s date expression.
+
+**Code not opened:**
+- the routes' bodies, except the map route: feed-start, held, journal-entries, transactions;
+- web load functions and pages, all frontend components;
+- `packages/ledger/src/feeds.ts` beyond the preview function; `manual.ts`, `chart.ts` beyond the lines cited; `custodial.ts` beyond `:404–581`;
+- `packages/posting/src/*` (the held refusal and list); the import package's removal sites beyond a search for `mapAccount` and `@poly/ledger`.
+
+**Tests:** none read. Their coverage of the pins review is qa's to show at the build-green gate.
+
+Before the verdict I will read the bodies of `move_feed_start`, `end_connection_feeds`, `check_import_feed`, the full guard and the backfill on the final sha.
