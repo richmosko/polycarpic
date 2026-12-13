@@ -104,7 +104,7 @@
   </div>
   <div class="draft-amount {amount > 0n ? 'positive' : amount < 0n ? 'negative' : ''}">{signed(amount)}</div>
   <span class="draft-actions">
-    <button
+    {#if !held}<button
       class="btn btn-outline btn-sm draft-open"
       type="button"
       aria-haspopup="dialog"
@@ -114,7 +114,7 @@
       onclick={before || held ? undefined : onopen}
     >
       <span class="draft-open-text">{canPost ? 'Review' : 'View'}</span><span class="icon draft-open-chev"><Icon name="chevronRight" class="" /></span>
-    </button>
+    </button>{/if}
     {#if postable && notReady(row) === null}
       <button class="btn btn-default btn-sm draft-post" type="button" aria-label={postLabel(row)} onclick={onpost}>Post</button>
     {/if}
@@ -124,7 +124,7 @@
       <span class="icon"><Icon name="eye-off" class="" /></span>
       <span>
         {#if 'feedStart' in held}Dated before {row.source.accountName}’s feed start (the bank feed’s start date), {longDate(held.feedStart)}.{:else}Dated after {row.source.accountName}’s feed ended, {longDate(held.feedEnd)}.{/if}
-        Its entries for that day are kept by hand, so this isn’t offered for posting. <a class="je-link" href="/custodial-accounts">Where its entries come from</a>
+        Its entries for that day are kept by hand, so this isn’t offered for posting. <a class="je-link underline underline-offset-2" href="/custodial-accounts">Where its entries come from</a>
       </span>
     </div>
   {:else if before}

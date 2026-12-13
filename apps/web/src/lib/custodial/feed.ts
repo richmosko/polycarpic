@@ -1,6 +1,7 @@
 // What a custodial card says about where its entries come from (DESIGN § Custodial accounts and their feeds; POLY-220 ruling §4's card read).
 // A feed is a half-open range [start, end): `end` is the first day kept by hand again, null while the feed is open.
 import { longDate } from '../transactions/format';
+import { journalId } from '../transactions/requests';
 
 export type FeedProvider = { name: string; mask: string | null; institution: string | null; unlinkedAt: string | null };
 export type FeedRange = { id: string; start: string; end: string | null; provider: FeedProvider | null };
@@ -51,10 +52,10 @@ export function spans(f: FeedFacts): Span[] {
   const out: Span[] = [];
   const hand = (to: string | null, first: boolean): Span => {
     const upTo = to ? `to ${longDate(dayBefore(to))}` : 'since the feed ended';
-    const detail = first && f.latestHand ? ` · ${f.handCount} ${f.handCount === 1 ? 'entry' : 'entries'}, the latest ${f.latestHand.journalNumber} (${longDate(f.latestHand.date)})` : '';
+    const detail = first && f.latestHand ? ` · ${f.handCount} ${f.handCount === 1 ? 'entry' : 'entries'}, the latest ${journalId(f.latestHand.journalNumber)} (${longDate(f.latestHand.date)})` : '';
     return { kind: 'hand', text: `By hand ${upTo}${detail}` };
   };
-  if (f.ranges.length === 0) return f.handCount > 0 ? [{ kind: 'hand', text: `By hand · ${f.handCount} ${f.handCount === 1 ? 'entry' : 'entries'}${f.latestHand ? `, the latest ${f.latestHand.journalNumber} (${longDate(f.latestHand.date)})` : ''}` }] : [];
+  if (f.ranges.length === 0) return f.handCount > 0 ? [{ kind: 'hand', text: `By hand · ${f.handCount} ${f.handCount === 1 ? 'entry' : 'entries'}${f.latestHand ? `, the latest ${journalId(f.latestHand.journalNumber)} (${longDate(f.latestHand.date)})` : ''}` }] : [];
   f.ranges.forEach((r, i) => {
     if (i === 0) out.push(hand(r.start, true));
     const days = r.end ? `${longDate(r.start)} to ${longDate(dayBefore(r.end))}` : `from ${longDate(r.start)}`;

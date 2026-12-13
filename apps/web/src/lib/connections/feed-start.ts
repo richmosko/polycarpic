@@ -2,6 +2,7 @@
 // with no open feed opens a feed there, so it needs a start: after the account's latest entry by hand and the end of its last feed, no later than today.
 import { dayAfter } from '../custodial/feed';
 import { longDate } from '../transactions/format';
+import { journalId } from '../transactions/requests';
 
 /** What the page knows of a custodial account the select offers (the connections load, ruling §4). */
 export type FeedTarget = {
@@ -26,10 +27,10 @@ export function feedStartMin(t: FeedTarget): string | null {
 export function feedStartHelp(name: string, t: FeedTarget): string {
   const kept = 'Bank transactions dated before it are kept but not offered for posting.';
   if (t.lastFeed && t.lastEnd) {
-    const hand = t.latestHand ? `After ${longDate(t.latestHand.date)}, ${name}’s latest entry by hand (${t.latestHand.journalNumber}). ` : '';
+    const hand = t.latestHand ? `After ${longDate(t.latestHand.date)}, ${name}’s latest entry by hand (${t.latestHand.journalNumber ? journalId(t.latestHand.journalNumber) : ''}). ` : '';
     return `${hand}Its earlier feed covered ${longDate(t.lastFeed.start)} to ${longDate(t.lastFeed.end)}; those days stay with that feed. Bank transactions dated before the new start are kept but not offered for posting.`;
   }
-  if (t.latestHand) return `After ${longDate(t.latestHand.date)}, ${name}’s latest entry by hand (${t.latestHand.journalNumber}). ${kept}`;
+  if (t.latestHand) return `After ${longDate(t.latestHand.date)}, ${name}’s latest entry by hand (${t.latestHand.journalNumber ? journalId(t.latestHand.journalNumber) : ''}). ${kept}`;
   return `${name} has nothing posted, so any day up to today works. ${kept}`;
 }
 

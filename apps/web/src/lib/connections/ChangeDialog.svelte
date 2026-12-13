@@ -135,7 +135,7 @@
       </div>
     {/each}
     <MapRows provider={fixed.providerName} entity={entityName} accounts={fixed.accounts} {targets} bind:choice bind:feedStarts {refused} {today} {tried} disabled={busy} />
-    <p class="text-muted-foreground mt-3 text-[13px]">{FEED_FIELD.mapHelp} {MAP_HELP_LEAD}<strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
+    <p class="text-muted-foreground mt-3 text-[13px]">A tracked account’s transactions import into the custodial account you choose, from its <strong class="text-foreground font-semibold">feed start</strong> (the bank feed’s start date) on. Before that day its entries are kept by hand. <strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
     {#if stepUpLine}<p class="text-muted-foreground mt-2 text-[13px]">{stepUpLine}</p>{/if}
     {#if error}
       <div role="alert" class="border-border mt-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
