@@ -112,3 +112,19 @@ What stays open is outside R-46: the worker's database credential and the owner'
 **Stronger option.** Store the feed start once, at the first link, and never move it (`custodial_account.feed_start`, set once and guarded). That is POLY-220's design. Building it here is a new column, a guard and a change to F1 and F2.
 
 **Recommendation.** Accept it until POLY-220, which is filed next after this loop. The lead puts it to the Principal; if accepted, the lead writes the R- entry with the Principal's reason. If refused, the stored feed start is built before merge.
+
+## 7. After the review sha: `bfc72734..c4b46ae2`
+
+**The pass stands at `c4b46ae2`, and §4.1 and §4.2 are now met.**
+- **The two moved reads are unchanged.** `adjustmentMatches` and `openingsBefore` were moved from `packages/posting/src/list.ts` to `packages/ledger/src/review-reads.ts`. Their SQL is byte-identical: the same joins, the same `entity_id` filter, the same live-entry and reversal conditions, the same ordering. Only the return type is now named. They still run on the caller's `tx` under RLS, with no definer.
+- **The wider export opens nothing new.** `@poly/ledger` now exports two read functions. Each reads journal rows of one entity under the caller's session, so `apps/web` can see nothing through them that RLS does not already show the caller. The banned writers (`postEntry`, `postEntries`, `correctEntry`, `reverseEntry`) are untouched, so `poly-211-unmarked-writers.test.ts` holds. `index.test.ts` pins the export list with both names.
+- **§4.1 met.**
+  - (a) `adjustment-routes.test.ts`: a 200 from `GET …/duplicates` leaves no amount, date or direction in the raw log.
+  - (b) `linked-entries.spec.ts`: typing `1500.00` sends no request, and the Tab commit sends exactly one.
+- **§4.2 met** (`adjustment-routes.test.ts`):
+  - a 129 KiB adjustment body gets 413 and writes nothing;
+  - the 201 log line keys are exactly `entity_id`, `entry_kind = 'adjustment'`, `line_count = 2`, and the amount, reason and account ids are absent from the raw log;
+  - a seat locked mid-request gets `LedgerRefused` (404), and a role lowered to viewer mid-request gets `LedgerForbidden` (403), with nothing written in either case. The wrapper covers `transaction` as well as `execute`, and a control case shows the same call posting.
+- **`d038fa70` is test-only:** a bidi character spelled as an escape in `adjust.test.ts`, with no change in meaning.
+
+**Verdict at `c4b46ae2`: pass. Nothing is due before merge.** R-46's closure (§5) and the relink risk (§6) are still the Principal's.
