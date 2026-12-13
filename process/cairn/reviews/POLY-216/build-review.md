@@ -92,3 +92,16 @@ The other changes are tests only: one U+202E escape in `adjust.test.ts`, and a n
   - That same date is withheld from viewers on the card (`linked.ts:38`). This is not a new disclosure, but **seceng-216 should confirm it in one line**, since the card's rule is manager-only.
 
 **The verdict stands at `1effd086`**, subject to that confirmation. ARCH states the built shape.
+
+## 7. R10's route answer (`1effd086..277829b1`, against `architect-points.md` §8)
+
+**It matches §8, with no deviation.**
+- **The map:** `errors.ts` gains one `BY_MESSAGE` row: the exact R10 text, 23514, mapped to G3 `before_opening`. `refusalOf` turns it into `RefusalCode 'before_opening'`, keeping the gate and the check.
+- **Single post:** `STATUS.before_opening = 409`, and `answerRefusal` sends a gate only for `gate_failed`, so the body is `{code}`.
+- **Post selected:** unchanged. Its existing gate branch reports the row `needs_review`, gate G3, code `before_opening`.
+- **Counts:** `CHECK_CODES` and `ERROR_CODES` (49) each gain `before_opening`, and openapi is regenerated.
+- **Text:** the new `CHECK_TEXT` sentence is ux-216's to match, against its texts at `70555203`.
+
+The rest of the diff is page work (ux's texts, the disabled Review) with its tests.
+
+**Owed by qa:** §8 cases 1 and 2. The single post refused with 409 and nothing written, and the bulk middle row reported `needs_review` while the others post, are not in `tests/` at `277829b1`; only `refusalOf`'s unit test is. **My verdict stands at `277829b1`** once those two land green. ARCH 1.57.0 (§3.2a G3) already states this answer.
