@@ -74,7 +74,7 @@ The seven findings of the first check are fixed in this build: Journal IDs on th
 7. **The FORCED moved toast differs by width.** At 1280 it reads only "Primary Checking's feed start is now Feb 27, 2025." At 390 it has the full text: "… 4 transactions are waiting in For review." with **Open For review**. Both widths need the full toast.
 8. **added-custodial shows the form with a validation error** ("Choose the account type."), not the result. The state is after Add account succeeds: the dialog closed, with the new card or its toast.
 9. **unlinked shows no toast.** After the unlink job, the toast reads "Unlinking Bank Y via Plaid. Primary Checking takes entries by hand from Sep 14, 2026." with **See its card**, worded with the seed's names.
-10. **The viewer sees "a former member" as the mover.** In Feed start moves, the owner's page names Fiona Feeds, but the viewer's page names "a former member" though Fiona is still a member. Every member sees the mover's name. If a viewer cannot read member names under RLS, that goes to the architect; the page must not call a current member "former".
+10. **The viewer sees "a former member" as the mover.** On a viewer's card every mover reads "a manager", never the name (architect, Addendum 6 @ 24dc9e84; spec § Feed start moves). "a former member" appears only on a manager's or owner's card, for a mover who has left.
 
 ## Minor
 
