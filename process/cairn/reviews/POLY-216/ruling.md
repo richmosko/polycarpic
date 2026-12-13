@@ -208,3 +208,12 @@ It is never NULL: each branch is a non-NULL boolean (`IS NOT NULL AND IN (…)` 
 | §2 CHECK | — | **41 files** writing unmarked entries (inventory §a.2), `tests/db/helpers/ledger.ts` `seedAccounts`, 2 e2e fixtures |
 
 Total new cases ≈ 70 plus SC11's parametrised set (unmeasured until qa writes it).
+
+## Addendum 2: the parent lock for system accounts and roots (`seceng-conditions.md` §12 @ `0b3ad0df`)
+
+Accepted. 0054 gains item 3.10.
+- **What:** `CREATE OR REPLACE app.refuse_custodial_reparent()` from 0050's body (`0050:154–168`). It keeps the custodian check and the tax-tag check, in that order, then adds a third: when `parent_id` changes and `OLD.system_key IS NOT NULL OR OLD.parent_id IS NULL`, raise 23514 `ledger account % is a system account; its parent cannot change`. It stays invoker and ENABLE ALWAYS (`ledger_account_40_parent_lock`, 0036); its trigger is unchanged.
+- **Why:** this lock is what keeps a seeded tree a tree. Today a manager may move any root or system account (`poly_app` UPDATE `(parent_id)`, `0034:20`). That includes a root under its own descendant (3000 under 3200), which leaves the recursive `up` walks of `journal_line_postable` and `chartTree` with no root, and the move writes no audit row (`_50_audit_account_upd` fires on `name, inactive_at` only).
+- **Not changed:** hand-added accounts stay movable, as POLY-212's.
+- **Tests (qa):** 6 cases, each with the exact text. As `poly_app` manager: move 3200, 3100 and the root 3000 (refused); move a hand-added equity account (passes). As superuser in replica mode: move 3200 (refused). Under that move: `SET parent_id = parent_id` on 3200 (passes, since `parent_id` is unchanged). The `prosrc` pin covers the new text. Fixtures: none move a system or root account (`chart-shape.test.ts:155–181` and `custodial-ledger.test.ts:70–114` move categories and custodian sub-accounts).
+- **Counts:** replaced functions in 0054 go from 4 to 5. SC6's diff list gains 0050 for this one. Nothing else changes.
