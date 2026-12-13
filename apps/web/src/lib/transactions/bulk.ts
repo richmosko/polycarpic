@@ -1,6 +1,7 @@
 // Post N entries: the parts, where it stops, and the one summary (DESIGN § Posting many; ruling RR6).
 import { entries, inParts, notReady } from './list';
 import { journalId, type Answer, type RowResult } from './requests';
+import { BEFORE_OPENING_TEXT } from '@poly/posting/checks';
 import type { ReviewRow } from './types';
 
 export type Stop = 'rate' | 'role' | 'server';
@@ -57,7 +58,7 @@ const NAMED: Record<string, string> = {
   no_account: 'needs an account.',
   bank_line_mismatch: 'has a bank line that no longer matches the bank. Review it again.',
   unmapped_account: 'isn’t linked to the books yet.',
-  before_opening: 'dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.',
+  before_opening: BEFORE_OPENING_TEXT,
 };
 const UNNAMED = 'a check didn’t pass. Review it to see which.';
 
