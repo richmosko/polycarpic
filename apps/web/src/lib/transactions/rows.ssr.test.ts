@@ -137,6 +137,8 @@ describe('For review: dated before the opening balance', () => {
     expect(text(html())).toContain('Dated before this account’s opening balance, JE-000101 (Mar 2, 2025), which already counts it, so it can’t post. To post it, use Correct entry on the opening balance with an earlier date.');
     expect(html()).toMatch(/type="checkbox"[^>]*disabled/);
     expect(html()).not.toContain('draft-post');
+    expect(html()).toMatch(/draft-open[^>]*aria-disabled="true"/);
+    expect(html()).toContain('aria-describedby="before-a"');
   });
 });
 

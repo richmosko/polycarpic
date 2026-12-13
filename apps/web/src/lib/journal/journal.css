@@ -132,6 +132,11 @@
 /* Entries on linked accounts (DESIGN § Entries on linked accounts, screen.css "Entries on linked accounts"): Adjust balance's option cards, the sticky footer with its warning. */
 .txn .treatment { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .txn .treatment-option { display: flex; gap: 10px; align-items: flex-start; padding: 12px; margin-bottom: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: 13px; font-weight: 400; line-height: 1.5; cursor: pointer; }
+.txn .field .treatment-option { display: flex; margin-bottom: 0; font-weight: 400; }
+.txn .modal-layer .je-modal.conn-dialog.je-linked { max-width: 560px; }
+.txn .ob-gloss { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 12px; color: var(--muted-foreground); }
+.txn .ob-gloss .icon { flex: none; margin-top: 1px; }
+.txn .ob-gloss strong { color: var(--foreground); font-weight: 600; }
 .txn .treatment-option.is-selected { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
 .txn .treatment-option input { flex: none; width: auto; margin-top: 3px; accent-color: var(--primary); }
 .txn .treatment-text { display: flex; flex-direction: column; gap: 4px; }
