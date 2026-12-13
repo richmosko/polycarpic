@@ -54,7 +54,7 @@ describe('adjustReadiness: first match wins, as DESIGN lists them', () => {
   it('refuses, never cuts, a reason over 500 characters or with a hidden character', () => {
     expect(reasonProblem('x'.repeat(501))).toBe('Use 500 characters or fewer.');
     expect(reasonProblem('x'.repeat(500))).toBeNull();
-    expect(reasonProblem('a‮b')).toBe('Remove the hidden formatting characters.');
+    expect(reasonProblem('a\u202eb')).toBe('Remove the hidden formatting characters.');
     expect(reasonProblem('')).toBe('Enter a reason.');
   });
 });
