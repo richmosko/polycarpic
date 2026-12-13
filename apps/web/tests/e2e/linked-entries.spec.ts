@@ -30,10 +30,10 @@ async function rows(sql: string): Promise<string[][]> {
 }
 const adjustments = () => rows(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '$ENTITY' AND source_ref = 'adjustment'`).then((r) => Number(r[0]![0]));
 /** The card's actions menu for the checking account, whose ledger account is the first under 1100. */
-async function openMenu(page: Page, account = '1100-001'): Promise<void> {
+async function openMenu(page: Page, account = 'Primary Checking'): Promise<void> {
   await page.getByRole('button', { name: new RegExp(`^Actions for ${account}`) }).click();
 }
-async function openAdjust(page: Page, account = '1100-001'): Promise<void> {
+async function openAdjust(page: Page, account = 'Primary Checking'): Promise<void> {
   await openMenu(page, account);
   await page.getByRole('menuitem', { name: 'Adjust balance' }).click();
   await expect(dialog(page).getByText('Adjust balance', { exact: true })).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('the actions menu of a linked account', () => {
     test('sees the card and no actions menu [red if: Adjust balance or Set opening balance is reachable]', async ({ page }) => {
       await openCards(page);
       await expect(page.getByText('Primary Checking').first()).toBeVisible();
-      await expect(page.getByRole('button', { name: /^Actions for 1100-001/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Actions for Primary Checking/ })).toHaveCount(0);
       await expect(page.getByRole('menuitem', { name: /Adjust balance|Set opening balance/ })).toHaveCount(0);
     });
   });
@@ -136,9 +136,10 @@ test.describe('Adjust balance (#adjust, #adjust-filled, #adjust-invalid, #adjust
     await expect(toast).toContainText(/Primary Checking\s*[−-]\$37\.18/);
     await expect(toast.getByRole('link', { name: 'View' }).or(toast.getByRole('button', { name: 'View' }))).toBeVisible();
     expect(await adjustments()).toBe(before + 1);
-    const lines = await rows(`SELECT e.description, l.line_no, a.number, l.native_amount::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
-      WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'adjustment' AND e.description = 'Bank fee of Aug 30 that the feed never sent.' ORDER BY l.line_no`);
-    expect(lines).toEqual([['Bank fee of Aug 30 that the feed never sent.', '1', '1100-001', '-37.1800'], ['Bank fee of Aug 30 that the feed never sent.', '2', '3200', '37.1800']]);
+    const lines = await rows(`SELECT e.description, CASE WHEN a.custodial_account_id IS NOT NULL THEN 'locked' ELSE a.number END AS acct, l.native_amount::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+      WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'adjustment' AND e.description = 'Bank fee of Aug 30 that the feed never sent.' ORDER BY acct`);
+    // Dr 3200, Cr the linked account (a checking account is debit-normal, so a decrease credits it)
+    expect(lines).toEqual([['Bank fee of Aug 30 that the feed never sent.', '3200', '37.1800'], ['Bank fee of Aug 30 that the feed never sent.', 'locked', '-37.1800']]);
   });
   // D2 on the page: any account that takes entries by hand is a valid other side.
   test('the Other side picker offers hand accounts and 3200, and not Opening Balance Equity, Cash in Transit or the realized-gain accounts [red if: a closed account is listed]', async ({ page }) => {
@@ -151,7 +152,7 @@ test.describe('Adjust balance (#adjust, #adjust-filled, #adjust-invalid, #adjust
   });
   test('the brokerage adjusts its cash only, and says so [red if: the sentence is missing or the dialog offers holdings]', async ({ page }) => {
     await openCards(page);
-    await openAdjust(page, '1100-002'); // the brokerage's cash account: the second custodial account of the entity
+    await openAdjust(page, 'Brokerage');
     await expect(dialog(page).getByText(new RegExp(apos('This changes the brokerage’s cash only. Its holdings come with their lots, which import from Custodian X.')))).toBeVisible();
   });
 });
@@ -221,9 +222,9 @@ test.describe('Set opening balance on a linked account (#opening)', () => {
     await expect(dialog(page).getByText(/What you own in Bank Y checking starts at \$12,480\.00/)).toBeVisible();
     await button(page, /^Post/).click();
     await expect(page.getByRole('status').filter({ hasText: /Opening balance posted as JE-\d{6}/ }).first()).toContainText(/Bank Y checking \$12,480\.00/);
-    const lines = await rows(`SELECT a.number, l.native_amount::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
-      WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'opening' ORDER BY l.line_no`);
-    expect(lines).toEqual([['1100-001', '12480.0000'], ['3100', '-12480.0000']]);
+    const lines = await rows(`SELECT CASE WHEN a.custodial_account_id IS NOT NULL THEN 'locked' ELSE a.number END AS acct, l.native_amount::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+      WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'opening' ORDER BY acct`);
+    expect(lines).toEqual([['3100', '-12480.0000'], ['locked', '12480.0000']]);
   });
   test('afterwards the menu says "It has an opening balance, JE-… . To change it, use Correct entry on that entry." and offers no second opening [red if: a second opening can be started]', async ({ page }) => {
     await openCards(page);
