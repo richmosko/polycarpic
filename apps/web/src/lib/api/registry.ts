@@ -153,8 +153,8 @@ export const ROUTES: readonly ApiRoute[] = [
     responses: {
       201: ok('Posted', journalPosted),
       ...journalRefusals,
-      409: { description: 'opening_exists, with the live opening balance\'s journalNumber', schema: journalError },
-      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), or future_date', schema: journalError },
+      409: { description: 'opening_exists, with the live opening balance\'s journalNumber, or before_feed, with the feedStart date', schema: journalError },
+      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date, no_imports or not_adjustable', schema: journalError },
     },
   },
   {
@@ -165,8 +165,8 @@ export const ROUTES: readonly ApiRoute[] = [
     responses: {
       201: ok('Corrected', journalCorrected),
       ...journalRefusals,
-      409: { description: 'already_corrected (with who corrected it and when, when visible) or opening_exists', schema: journalError },
-      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date or not_correctable', schema: journalError },
+      409: { description: 'already_corrected (with who corrected it and when, when visible), opening_exists or before_feed (with the feedStart date)', schema: journalError },
+      422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date, not_correctable, not_adjustable or no_imports', schema: journalError },
     },
   },
   {

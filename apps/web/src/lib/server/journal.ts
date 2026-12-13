@@ -31,6 +31,11 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
     case 'inactive_account':
     case 'not_postable':
       return reply(422, { code: e.code, line: e.line });
+    case 'not_adjustable':
+    case 'no_imports':
+      return refuse(422, e.code);
+    case 'before_feed':
+      return reply(409, { code: 'before_feed', feedStart: e.feedStart });
     case 'opening_exists':
       return reply(409, { code: 'opening_exists', journalNumber: e.journalNumber });
     case 'already_corrected': {

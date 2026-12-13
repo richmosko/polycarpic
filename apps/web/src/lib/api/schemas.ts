@@ -225,6 +225,9 @@ export const ERROR_CODES = [
   'already_corrected',
   'opening_exists',
   'not_correctable',
+  'not_adjustable',
+  'no_imports',
+  'before_feed',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -405,4 +408,6 @@ export const journalError = z.strictObject({
   journalNumber: journalNumber.optional(),
   by: z.union([z.strictObject({ kind: z.literal('member'), name: z.string() }), z.strictObject({ kind: z.literal('former') }), z.strictObject({ kind: z.literal('manager') })]).optional(),
   at: z.string().optional(),
+  /** `before_feed` only: the first day of the account's feed, a date the manager already reads on the card (POLY-216 SC11). */
+  feedStart: z.iso.date().optional(),
 });

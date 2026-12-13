@@ -140,7 +140,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -206,7 +209,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -452,7 +458,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -518,7 +527,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -584,7 +596,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -650,7 +665,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -716,7 +734,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -861,7 +882,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -927,7 +951,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -993,7 +1020,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1059,7 +1089,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1125,7 +1158,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1191,7 +1227,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1257,7 +1296,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1323,7 +1365,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1426,7 +1471,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1492,7 +1540,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1558,7 +1609,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1624,7 +1678,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1690,7 +1747,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1756,7 +1816,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1822,7 +1885,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -1888,7 +1954,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2043,7 +2112,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2109,7 +2181,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2175,7 +2250,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2241,7 +2319,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2307,7 +2388,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2373,7 +2457,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2439,7 +2526,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2505,7 +2595,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2886,7 +2979,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -2952,7 +3048,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3018,7 +3117,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3350,7 +3452,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3416,7 +3521,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3482,7 +3590,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3686,7 +3797,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3752,7 +3866,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3818,7 +3935,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3884,7 +4004,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -3950,7 +4073,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4016,7 +4142,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4082,7 +4211,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4208,7 +4340,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4274,7 +4409,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4340,7 +4478,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4406,7 +4547,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4593,7 +4737,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4659,7 +4806,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4725,7 +4875,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4879,7 +5032,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -4945,7 +5101,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5011,7 +5170,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5077,7 +5239,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5143,7 +5308,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5485,7 +5653,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5551,7 +5722,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5617,7 +5791,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5683,7 +5860,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5749,7 +5929,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5815,7 +5998,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -5881,7 +6067,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     },
@@ -5958,7 +6147,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6333,7 +6525,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6399,7 +6594,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6465,7 +6663,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6531,7 +6732,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6597,7 +6801,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6663,7 +6870,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6867,7 +7077,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6933,7 +7146,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -6999,7 +7215,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7065,7 +7284,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7131,7 +7353,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7197,7 +7422,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7263,7 +7491,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7329,7 +7560,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7422,7 +7656,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7488,7 +7725,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7554,7 +7794,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7620,7 +7863,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7686,7 +7932,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -7752,7 +8001,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8026,7 +8278,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8092,7 +8347,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8158,7 +8416,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8224,7 +8485,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8290,7 +8554,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8356,7 +8623,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8422,7 +8692,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8592,7 +8865,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8658,7 +8934,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8724,7 +9003,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8861,7 +9143,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8927,7 +9212,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -8993,7 +9281,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9059,7 +9350,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9125,7 +9419,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9191,7 +9488,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9257,7 +9557,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9481,7 +9784,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9547,7 +9853,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9613,7 +9922,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9679,7 +9991,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9795,8 +10110,16 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
                     },
                     "journalNumber": {
@@ -9816,7 +10139,7 @@
                 }
               }
             },
-            "description": "opening_exists, with the live opening balance's journalNumber"
+            "description": "opening_exists, with the live opening balance's journalNumber, or before_feed, with the feedStart date"
           },
           "413": {
             "content": {
@@ -9870,7 +10193,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -9936,7 +10262,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10052,8 +10381,16 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
                     },
                     "journalNumber": {
@@ -10073,7 +10410,7 @@
                 }
               }
             },
-            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), or future_date"
+            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), future_date, no_imports or not_adjustable"
           },
           "429": {
             "content": {
@@ -10127,7 +10464,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10384,7 +10724,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10450,7 +10793,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10516,7 +10862,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10582,7 +10931,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10698,8 +11050,16 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
                     },
                     "journalNumber": {
@@ -10719,7 +11079,7 @@
                 }
               }
             },
-            "description": "already_corrected (with who corrected it and when, when visible) or opening_exists"
+            "description": "already_corrected (with who corrected it and when, when visible), opening_exists or before_feed (with the feedStart date)"
           },
           "413": {
             "content": {
@@ -10773,7 +11133,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10839,7 +11202,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -10955,8 +11321,16 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
                     },
                     "journalNumber": {
@@ -10976,7 +11350,7 @@
                 }
               }
             },
-            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), future_date or not_correctable"
+            "description": "unbalanced, inactive_account or not_postable (with the 1-based line), future_date, not_correctable, not_adjustable or no_imports"
           },
           "429": {
             "content": {
@@ -11030,7 +11404,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11165,7 +11542,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11231,7 +11611,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11297,7 +11680,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11428,7 +11814,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11494,7 +11883,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11560,7 +11952,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11626,7 +12021,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11692,7 +12090,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11871,7 +12272,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -11937,7 +12341,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12003,7 +12410,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12069,7 +12479,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12135,7 +12548,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12201,7 +12617,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12341,7 +12760,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12407,7 +12829,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12473,7 +12898,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12539,7 +12967,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12605,7 +13036,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12671,7 +13105,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12737,7 +13174,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12922,7 +13362,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -12988,7 +13431,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13054,7 +13500,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13120,7 +13569,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13186,7 +13638,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13252,7 +13707,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13456,7 +13914,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13522,7 +13983,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13588,7 +14052,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13756,7 +14223,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13822,7 +14292,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13888,7 +14361,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -13954,7 +14430,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14020,7 +14499,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14086,7 +14568,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14152,7 +14637,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14218,7 +14706,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14321,7 +14812,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14387,7 +14881,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14453,7 +14950,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14519,7 +15019,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14585,7 +15088,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14651,7 +15157,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14717,7 +15226,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14856,7 +15368,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14922,7 +15437,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -14988,7 +15506,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15054,7 +15575,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15205,7 +15729,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15271,7 +15798,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15378,7 +15908,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15444,7 +15977,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15510,7 +16046,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15576,7 +16115,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15727,7 +16269,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15793,7 +16338,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15932,7 +16480,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -15998,7 +16549,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16064,7 +16618,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16130,7 +16687,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16196,7 +16756,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16262,7 +16825,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16395,7 +16961,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16461,7 +17030,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16527,7 +17099,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16593,7 +17168,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16659,7 +17237,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16725,7 +17306,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16830,7 +17414,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16896,7 +17483,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -16962,7 +17552,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -17028,7 +17621,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -17094,7 +17690,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
@@ -17160,7 +17759,10 @@
                         "future_date",
                         "already_corrected",
                         "opening_exists",
-                        "not_correctable"
+                        "not_correctable",
+                        "not_adjustable",
+                        "no_imports",
+                        "before_feed"
                       ],
                       "type": "string"
                     }
