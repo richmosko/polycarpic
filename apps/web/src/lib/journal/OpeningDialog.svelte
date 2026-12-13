@@ -151,7 +151,7 @@
       {onkeydown}
     >
       <div class="modal-layer">
-        <div class="je-modal conn-dialog je-opening">
+        <div class="je-modal conn-dialog je-opening" class:je-linked={linked !== null}>
           <div class="je-modal-head">
             <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct opening balance' : 'Set opening balance'}</Dialog.Title>
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>

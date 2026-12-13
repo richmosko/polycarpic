@@ -3,6 +3,7 @@
   // The advisory duplicate check runs once per field commit or Post press, never per keystroke (SC10).
   import '../transactions/transactions.css';
   import './journal.css';
+  import { goto } from '$app/navigation';
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
@@ -133,6 +134,9 @@
     working = false;
     if (r.unknown) ondone({ kind: 'unknown' });
   }
+
+  /** Match to that transaction instead, Open that entry: the adjustment is discarded and Transactions opens the row's review dialog or the entry's popover. */
+  const go = (q: Record<string, string>) => void goto(`/transactions?${new URLSearchParams({ entity: entityId, ...q })}`);
 
   function leave() {
     if (busy) return;
@@ -336,9 +340,9 @@
               {#if candidate && !correcting}
                 <button class="btn btn-outline" type="button" class:is-pending={busy} disabled={busy} onclick={() => post(true)}>{busy ? 'Posting…' : 'Post anyway'}</button>
                 {#if candidate.status === 'review'}
-                  <a class="btn btn-default" href={`/transactions?${new URLSearchParams({ entity: entityId, review: candidate.rawTransactionId })}`}>Match to that transaction instead</a>
+                  <button class="btn btn-default" type="button" onclick={() => go({ review: candidate.rawTransactionId })}>Match to that transaction instead</button>
                 {:else if candidate.entryId}
-                  <a class="btn btn-default" href={`/transactions?${new URLSearchParams({ entity: entityId, entry: candidate.entryId })}`}>Open that entry</a>
+                  <button class="btn btn-default" type="button" onclick={() => go({ entry: candidate.entryId! })}>Open that entry</button>
                 {/if}
               {:else}
                 <button
