@@ -33,3 +33,38 @@ Outside this loop: the Custodial Accounts intro reads "a connection's account im
 ## Not checked
 
 The seed cannot reach them without SQL or a fault: adjust-refused-feed, adjust-refused-role, -network and -unavailable, adjust-posting, opening-posting, opening-refused-feed and -exists (server races and outages); adjust-dup-posted (no posted import on the seed); adjust-card (no card account); for-review-before-opening (no import before the opening). The e2e suite at bfc72734 (399/399) asserts their texts.
+
+## Recheck at 682a7ef0
+
+Fresh build of 682a7ef0, seeded by serve.ts (Travel Card ··7777 added). Desktop and 390px; dark for adjust-filled, adjust-popover and opening-on-posted. Unreached states reached by a temp script (not committed): request intercepts on POST `journal-entries`, one For review post, and two superuser INSERTs of raw import rows. Screenshots and texts: `/Users/mosko/Projects/polycarpic/.claude/worktrees/ux-216/temp/poly-216-check/recheck/<state>-<d|p|dd>.png`, `texts.json`.
+
+| Item | Result | Evidence |
+|---|---|---|
+| V1 date-help spacing | fixed | adjust-filled-d |
+| V2 Correct adjustment date rule | fixed: help sentence, `min` 2026-02-20, error "Choose a date on or after Feb 20, 2026." and "Fix the date to post." | adjust-correct-d, adjust-correct-date-error-d |
+| V3 3200 first in Other side | fixed | adjust-offset-picker-d |
+| V4 opening row on Posted | fixed: "Opening balance · Primary Checking" source, Equity › Opening Balance Equity, +$12,480.00 | opening-on-posted-d, -p, -dd |
+| V5 picker-linked number | fixed | picker-linked-d |
+| V6 radio beside the title | **not fixed**: the radio still sits on its own line above the title, in Adjust balance, Correct adjustment and the card variant | adjust-filled-d, adjust-correct-d, adjust-card-d |
+| V7 "Dr ·" spacing, amount bold mono | fixed | adjust-filled-d |
+| V8 footer on one row | **not fixed**: Match to that transaction instead still wraps to its own row at desktop | adjust-dup-d |
+| V9 gap under the note | fixed | adjust-correct-d |
+| V10 popover role | fixed: `role="dialog"`, "Journal entry JE-…" | adjust-popover-d |
+| V11 subtitle spacing | fixed | opening-d |
+| G1, two and three drafts | match: "…Comcast −$42.00 and 1 more…", "…and 2 more…", "Open them in For review" | adjust-pending-two-d, adjust-pending-three-d |
+
+Newly reached states:
+
+| State | Result | Evidence |
+|---|---|---|
+| adjust-card | match: "Decrease what you owe" and its text, "Normal balance Cr · What you owe on … goes down by $12.00.", line 1 DR the card | adjust-card-d, -p |
+| adjust-posting, opening-posting | match: "Posting…", fields disabled | adjust-posting-d, opening-posting-d |
+| adjust-refused-role, -unavailable, -network | match, texts exact | adjust-refused-role-d, -unavailable-d, -network-d |
+| adjust-refused-feed | match: text exact, Date invalid with "Choose a date on or after Mar 15, 2026.", help and `min` moved | adjust-refused-feed-d, -p |
+| no_imports (adjustment) | match, Close only | adjust-refused-noimports-d |
+| opening-refused-feed, opening-refused-exists | match, texts exact (on Travel Card) | opening-refused-feed-d, opening-refused-exists-d |
+| adjust-dup-posted | match: "…Posted as JE-000004…", Post anyway and Open that entry | adjust-dup-posted-d, -p |
+| for-review-before-opening | **deviation V12**: the caution text is exact and the checkbox is disabled, but the row's Review still opens the post dialog, and Post answers the generic "Not posted. Something went wrong on our side…" (spec: the row cannot be selected or posted) | for-review-before-opening-d, for-review-before-opening-post-d |
+| V13 (new, minor) | at 390px the `info` icon of the 3200 note touches its text ("ⓘ3200") | adjust-card-p |
+
+Verdict: not yet a match. V6, V8 and V12 remain (V12 is a rule, V6 and V8 layout); V13 is minor. Everything else, including every state the first check could not reach, matches at desktop and 390px.
