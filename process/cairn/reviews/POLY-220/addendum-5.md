@@ -48,3 +48,18 @@ The help line under the picker ("A bank, brokerage or card account is listed for
 - `entryAccounts`' answer schema and the web contract test name the key.
 
 This is a read only; no security condition changes.
+
+## 8. `poly_journal` reads `tracked` (seceng's binding form)
+
+§6's no-op compares `tracked`, so the definer must read it. 0055's grant becomes `GRANT SELECT (connection_id, tracked) ON public.provider_account TO poly_journal`, under the existing select policy (`0040:43`). It is a one-bit flag the definer already UPDATEs. An unconditional write is not taken, because it would bump `write_seq` on a no-op.
+
+**Test (qa):** pgTAP lists `poly_journal`'s `provider_account` column privileges whole: SELECT `(connection_id, tracked)` and UPDATE `(custodial_account_id, tracked)`.
+
+## 9. The chart read's `feedRanges` for a viewer: an empty array, never null
+
+On the chart, `feedRanges` feeds only a manager's actions: the entry and adjust bounds (`CategoriesView.svelte:100–106`). A viewer sees the ranges and held rows on the card read (`linkedInfo.ranges`, `held`), which answers every member, as drawn. So the chart's `feedRanges` stays a manager's read, as POLY-216's `feedStart` was.
+
+For a viewer it is `[]` on every row, as is every non-locked row's for a manager. The key is always present and always an array, never `null`, which is the type frontend reads.
+
+- **qa changes:** `chart-routes`' viewer case asserts `feedRanges` deep-equals `[]` on every row, in place of `(r.feedRanges ?? null) === null`. Its `hint` destructure keeps `feedRanges` out of the manager comparison.
+- **Unchanged:** frontend and backend (`chart.ts:329`, `:353`).
