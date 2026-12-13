@@ -82,9 +82,24 @@ Design `docs/DESIGN/styled-screens/custodial-feeds.html` @ `aeb66106`, 51 states
 | `#add-held-yes` | copy only (`HELD_COPY.yesBody` changes) |
 | `#added-custodial` | the existing custodial create; the Set opening balance link → `#opening-unfed` |
 
+## Added at `9877cf3c` (61 states: 11 added, `#unlink-confirm-today` removed)
+
+| State | Route / data |
+|---|---|
+| `#card-held` | the held rows, read-only, newest first, 5 then 25 more: a paged read (new, every member, under RLS as the caller), `GET …/custodial-accounts/{ca}/held?cursor=` or a card-read slice plus a page route |
+| `#card-open` | card read: an open range whose provider account is unmapped (`provider` null; PC5) |
+| `#menu-open` | card read `canEnd` (new; only on an open range with no linked feeding connection, seceng's C) |
+| `#change-untrack-pick` | PATCH `{custodialAccountId: null}` leaves the range open (P3 (b)/(c)) |
+| `#end-feed`, `#end-feed-posted-floor` | card read: `lastRow` (any status) and `lastPosted` per range (new); the field is the **last day covered**, stored as the end + 1 (half-open, PC1) |
+| `#end-feed-blocked` | client, from that floor |
+| `#end-feed-refused` | `POST …/custodial-accounts/{ca}/feed-end {lastDay, reason}` → `app.end_feed` (new) 409 `row_after {date}` (new code; a row arrived meanwhile). `ERROR_CODES` → 55 if P3 picks (b) or (c) |
+| `#end-feed-mfa` | only if P2 picks it; 403 `step_up_required` |
+| `#feed-ended` | end route 200 |
+| `#move-owners-told` | only if P5 picks (C). The notice is mail: a new `packages/mail` template and a send from the move (and end) path after commit. The outbox path, retry and what the mail may carry (no amounts; dates and reason?) are seceng's to condition. **This source does not exist yet.** |
+
 ## States with no route or data source
 
-None, once the new fields and routes above exist. Each "only if chosen" state has its source once P2 or P3 picks it.
+None in the tree, once the new fields and routes above exist. `#move-owners-told` alone needs a source of a new kind, a mail path; it is drawn only if P5 picks it.
 
 ## Gaps (not states)
 
