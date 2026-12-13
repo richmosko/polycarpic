@@ -43,8 +43,13 @@
   const today = localToday();
   const jid = $derived(original ? journalId(original.journalNumber) : '');
 
+  /** A new entry from a fed card opens on the last day the account takes by hand, not on today, which its feed covers. */
+  const firstDay = (): string => {
+    const c = startAccount ? entryCap(accounts.find((a) => a.id === startAccount)?.feedRanges ?? []) : null;
+    return c && c < today ? c : today;
+  };
   const start = untrack(() => ({
-    date: original ? original.postedDate : today,
+    date: original ? original.postedDate : firstDay(),
     description: original ? original.description : '',
     lines: original ? linesOf(original.lines) : [editLine(startAccount ?? '', '', 'debit', ''), emptyLine()],
   }));
@@ -87,7 +92,7 @@
   const closeOnly = $derived(refusal?.closeOnly === true);
   const locked = $derived(busy || closeOnly);
   const canPost = $derived(check.ready && !inFeed && !locked && (!correcting || moved));
-  const hint = $derived(!check.ready ? check.hint : inFeed ? feedHint(inFeed.span, startAccount && inFeed.line === 1 ? null : inFeed.line) : correcting && !moved ? 'Change a line, the date or the description to post a correction.' : '');
+  const hint = $derived(inFeed && date <= today ? feedHint(inFeed.span, startAccount && inFeed.line === 1 ? null : inFeed.line) : !check.ready ? check.hint : correcting && !moved ? 'Change a line, the date or the description to post a correction.' : '');
   const balance = $derived(balanceText(check));
   const descriptionProblem = $derived(textProblem(description, false));
 

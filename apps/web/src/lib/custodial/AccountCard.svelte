@@ -22,8 +22,8 @@
   <div class="flex items-center justify-between gap-3">
     <h3 class="flex min-w-0 items-baseline gap-2 text-base font-semibold">
       <span class="min-w-0 truncate">{account.name}</span>
-      {#if mask}<span class="text-muted-foreground font-mono text-[13px] font-normal" title="Account number ending {account.numberLast4}">{mask}</span>{/if}
-      <span class="text-muted-foreground text-[13px] font-normal">{account.institution}</span>
+      {#if mask}<span class="text-muted-foreground font-mono text-[13px] font-normal max-md:hidden" title="Account number ending {account.numberLast4}">{mask}</span>{/if}
+      <span class="text-muted-foreground text-[13px] font-normal max-md:hidden">{account.institution}</span>
     </h3>
     <div class="flex shrink-0 items-center gap-2">
       {#if kept}<span class="border-border max-md:hidden text-muted-foreground inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs" title={FEED_COPY.keptTip}><Icon name="pen-line" class="size-3" />{FEED_COPY.keptBadge}</span>{/if}
@@ -35,7 +35,8 @@
       {/if}
     </div>
   </div>
-  {#if feed}<p class="text-muted-foreground m-0 mt-1 text-xs" data-testid="feed-source">{sourceLine(feed)}</p>{/if}
+  {#if feed}<p class="text-muted-foreground m-0 mt-1 text-xs max-md:hidden" data-testid="feed-source">{sourceLine(feed)}</p>{/if}
+  <p class="text-muted-foreground m-0 mt-1 hidden text-xs max-md:block"><span class="font-mono">{mask}</span> {account.institution}{feed ? ` · ${sourceLine(feed)}` : ''}</p>
   {#if kept}<span class="border-border text-muted-foreground mt-2 hidden w-fit items-center gap-1 rounded-full border px-2 py-0.5 text-xs max-md:inline-flex" title={FEED_COPY.keptTip}><Icon name="pen-line" class="size-3" />{FEED_COPY.keptBadge}</span>{/if}
   <div class="mt-3.5 grid grid-cols-2 gap-4 min-[1101px]:grid-cols-4">
     <Fig label="Market value · EOD" fig={figure(account.market, 'No price yet')} />

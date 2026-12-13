@@ -1,5 +1,7 @@
 // Post N entries: the parts, where it stops, and the one summary (DESIGN § Posting many; ruling RR6).
 import { entries, inParts, notReady } from './list';
+import { shortDate } from './format';
+import { cents, signed } from './money';
 import { journalId, type Answer, type RowResult } from './requests';
 import { BEFORE_OPENING_TEXT } from '@poly/posting/checks';
 import type { ReviewRow } from './types';
@@ -114,7 +116,7 @@ export function banner(run: Run, entity: string): Banner {
     const lead = posted.length === 0 ? 'Nothing was posted.' : `Posted ${posted.length} of ${entries(run.sent.length)}${range}. Posting stopped:`;
     return { ...base, lead, rest: `${why[0]} ${why[1]}`, lines: [] };
   }
-  const lines = left.map((r) => `${r.payee}: ${reason(r, byId.get(r.rawTransactionId))}`);
+  const lines = left.map((r) => `${shortDate(r.postedDate)} · ${r.payee} · ${signed(cents(r.amount))}: ${reason(r, byId.get(r.rawTransactionId))}`);
   const lead = posted.length === 0 ? 'Nothing was posted.' : `Posted ${posted.length} of ${run.selected.length} selected${range}.`;
   const stays = left.filter((r) => !held(r)).length;
   const here = `${left.length} ${left.length === 1 ? 'is' : 'are'} still here`;

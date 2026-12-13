@@ -1,5 +1,6 @@
 // Move feed start (DESIGN § Custodial accounts and their feeds, Move feed start; POLY-220 ruling §5 and addendum 2 §6): the rules the dialog checks live, its words, and its requests.
 import { longDate } from '../transactions/format';
+import { journalId } from '../transactions/requests';
 import { dayAfter, type FeedFacts } from './feed';
 
 export type Range = { min: string | null; max: string };
@@ -18,7 +19,7 @@ export function moveProblem(name: string, f: FeedFacts, date: string, today: str
   const r = moveRange(f, today);
   if (r.min && date < r.min) {
     const h = f.latestHand!;
-    return { kind: 'early', text: `Choose a date after ${longDate(h.date)}: ${name} has entries by hand up to then, the latest ${h.journalNumber}. To start the feed earlier, correct or remove those entries first.` };
+    return { kind: 'early', text: `Choose a date after ${longDate(h.date)}: ${name} has entries by hand up to then, the latest ${journalId(h.journalNumber)}. To start the feed earlier, correct or remove those entries first.` };
   }
   if (f.firstPostedImport && date > f.firstPostedImport) {
     return { kind: 'late', text: `Choose ${longDate(f.firstPostedImport)} or earlier: ${name} has posted imports from ${longDate(f.firstPostedImport)}. A day kept by hand can’t hold a posted bank transaction.` };

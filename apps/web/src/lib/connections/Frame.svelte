@@ -49,7 +49,7 @@
         </button>
       </div>
       <div class="mt-2 min-h-0 flex-1 overflow-y-auto text-sm">{@render children()}</div>
-      <div class="mt-5 flex flex-wrap items-center justify-end gap-2">{@render footer()}</div>
+      <div class="mt-5 flex flex-wrap items-center justify-end gap-2 max-md:[&>span]:w-full">{@render footer()}</div>
     </Dialog.Content>
   </Dialog.Portal>
 </Dialog.Root>
