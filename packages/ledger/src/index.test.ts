@@ -67,6 +67,11 @@ test('the export list is exactly the ruled one', () => {
       'correctionOf',
       'LedgerForbidden',
       'MANUAL_MAX_LINES',
+      // POLY-220 ruling §4 (feeds module): the map and move writers, the preview and the held rows
+      'mapProviderAccount',
+      'moveFeedStart',
+      'feedPreview',
+      'heldRows',
     ].sort(),
   );
 });

@@ -130,16 +130,28 @@ describe('the guard locks for itself (seceng condition 1)', () => {
 });
 
 describe('REPEATABLE READ pair: a refusal or 40001, never two commits', () => {
+  /** What every backend of this database is doing: printed when the pair does not finish, so a hang names its waiter. */
+  async function dump(): Promise<string> {
+    const s = await open(db, { role: 'super' });
+    const act = (await s.q(`SELECT pid, state, wait_event_type, wait_event, left(query, 90) AS query FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid() ORDER BY pid`, [db])).rows;
+    const locks = (await s.q(`SELECT l.pid, l.locktype, l.mode, l.granted, c.relname FROM pg_locks l LEFT JOIN pg_class c ON c.oid = l.relation WHERE l.pid IN (SELECT pid FROM pg_stat_activity WHERE datname = $1) AND l.pid <> pg_backend_pid() AND (NOT l.granted OR l.locktype = 'relation' AND c.relname = 'entity_write_seq')`, [db])).rows;
+    await s.end();
+    return `activity ${JSON.stringify(act)}\nlocks ${JSON.stringify(locks)}`;
+  }
+  const bounded = async <T>(label: string, p: Promise<T>): Promise<T> => {
+    let t: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, rej) => { t = setTimeout(async () => rej(new Error(`${label} did not finish in 8 s\n${await dump()}`)), 8000); });
+    try { return await Promise.race([p, timeout]); } finally { clearTimeout(t); }
+  };
   it('a map and a hand entry on the same day, both repeatable read: at most one commits', async () => {
     const f = await unfed(w);
     const hand = await asPlain(w.manager.id, { isolation: 'REPEATABLE READ' });
-    await hand.q(`SET LOCAL lock_timeout = '500ms'`);
     const m = await asFresh(w.owner.id, { isolation: 'REPEATABLE READ' });
-    await m.q(`SET LOCAL lock_timeout = '500ms'`);
-    const a = await caught(holdHand2(hand, f, '2026-07-01'));
-    const b = await caught(m.q(MAP, [w.e, f.pa, f.custodial, '2026-07-01']));
-    const ca = a === null ? await hand.commit() : a;
-    const cb = b === null ? await m.commit() : b;
+    for (const c of [hand, m]) { await c.q(`SET LOCAL lock_timeout = '500ms'`); await c.q(`SET LOCAL statement_timeout = '5s'`); }
+    const a = await bounded('the hand entry', caught(holdHand2(hand, f, '2026-07-01')));
+    const b = await bounded('the map', caught(m.q(MAP, [w.e, f.pa, f.custodial, '2026-07-01'])));
+    const ca = a === null ? await bounded('the hand commit', hand.commit()) : a;
+    const cb = b === null ? await bounded('the map commit', m.commit()) : b;
     await hand.end();
     await m.end();
     const commits = [ca === null, cb === null].filter(Boolean).length;
@@ -148,5 +160,5 @@ describe('REPEATABLE READ pair: a refusal or 40001, never two commits', () => {
     const ranges = Number(one(db, `SELECT count(*) FROM public.custodial_feed_range WHERE custodial_account_id = '${f.custodial}'`));
     const lines = Number(one(db, `SELECT count(*) FROM public.journal_line WHERE account_id = '${f.account}'`));
     expect(ranges + (lines > 0 ? 1 : 0), 'the database holds a feed or a hand line on that day, not both').toBeLessThanOrEqual(1);
-  });
+  }, 30_000);
 });
