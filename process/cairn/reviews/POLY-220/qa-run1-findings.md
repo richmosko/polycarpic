@@ -14,3 +14,6 @@ Mine, fixed in the next commit (not yet re-run): the backfill world is now plant
 | 6 | An unmap of an already-unmapped provider account is a no-op (ruling line 124), so `tracked` stays true; import-persona-link "Skip for now" expects tracked false for all four. Which holds? | architect-220 | import-persona-link T3 |
 
 Gaps still open in my set: backfill checks 1, 2, 4 have no plant; races; log capture; web unit and e2e re-pins (wait on frontend DTOs).
+
+## Query-flag test shown red (lead request)
+Plant (worktree only, not committed): apps/web/scripts/openapi.ts:29 `required: !(schema).isOptional()` back to the constant `required: true`, openapi.json regenerated. Result: `openapi-contract.test.ts:123` fails (held `before` expected required false, got true). Restored; src/lib/api 27/27 green.
