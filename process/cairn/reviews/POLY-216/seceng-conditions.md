@@ -112,3 +112,26 @@ Conditions (the build review checks each):
 **SC12 is met as the test stands.** SC12 asked that the import committing first leave the racing opening refused "by F1 or SC2's rule". The race shows that through clause 1 (the import's raw row sets feed start). Clause 2 is isolated in the sequential cases in `linked-opening.test.ts:105–`, which keep a second provider account linked with a later row, so only clause 2 can refuse: D at the database with the F1 text at commit, and D+1 at the route with 409 `before_feed`.
 
 **No concurrent clause-2 case is needed.** The hang is the reason. A `provider_account` UPDATE takes the entity's write-sequence lock, which the opening's transaction holds from its first insert until it ends (POLY-110). An unlink therefore cannot land inside a running opening; it lands before the opening's first insert or after it ends. Before is the sequential case. After it, the opening has already been checked. An unlink committed before the race starts is the sequential case again, so it adds nothing.
+
+## 9. Guard-off uses and the POLY-211 pins at `b8e7a15e`
+
+| Use | Why no marker fits | Ruling |
+|---|---|---|
+| `tests/db/custodial-service.test.ts:267, :322` (`withLineGuardOff`) | balances on securities sub-accounts, which no marker admits (L3; lots are POLY-67) | **accepted** under §7. Per-file `ledgerFixture`, `expectGuardsArmed` in `afterAll` (`:32`), each case on its own scratch entity. |
+| `tests/db/ledger-chain-text.test.ts:123` | random FX lines, outside L2 under every marker | **accepted** under §7 (`ledgerFixture`, `:71–72`). |
+| `tests/db/posting-gates-db.test.ts:170` | proves the older draft-side guard (`links drafts but is not marked imported`) still answers behind the hand guards, for `manual` and `adjustment` | **accepted** under §7. Each call is refused, so nothing commits. Per-file `cloneMigrated` (`:15`), pinned in `afterAll` (`:16`). |
+| `apps/web/tests/e2e/custodial-fixtures.ts:63` (`HAND_GUARDS_OFF`) | securities and alternative sub-accounts | **accepted**, one condition below |
+| `apps/web/tests/e2e/export-fixtures.ts:33` (`HAND_GUARDS_OFF`) | three `opening` entries on one locked account | **accepted**, one condition below |
+
+**The e2e seeds.** Both run in `serve.ts` on its own `cloneMigrated()` database (`:38`), at `:227–272`. That is before the sign-in service and `vite preview` are spawned (`:285–`), so no server or worker exists while the guards are off. Each re-arms them in `finally`. **Condition:** the guard-off seeds stay before the first `spawn` in `serve.ts`. A seed that runs once a server is up must use a marker the guards admit, or it is refused.
+
+**The worker path is not stricter here.** No `import` entry can place a balance on a securities or alternative sub-account: `check_import_entry`'s locked leg is the cash sub-account or the card's liability. For the export seed it would change only the shape of the test data, and the guards are off for no longer and on no shared database. Not required.
+
+**`tests/db/manual-entry-guards.test.ts`:**
+- **Q1 → refused, accepted.** The pin now asserts R-46's closure at the insert with the constraint's own text.
+- **F6 "unmarked replacement of manual": dropping it is accepted.** A non-reversal with no marker is refused by `journal_entry_marked` before S1 is reached, and `journal-entry-marked.test.ts` pins that.
+- **F6 "manual replacement of unmarked": dropping it leaves a rule unguarded. Restore it.** Unmarked originals still exist on any ledger restored from before 0054: the CHECK is NOT VALID, and ruling §2 says such rows "cannot be replaced" because S1 forbids a hand marker on a non-hand original. Without this case, a build whose S1 compared markers only when the *original* is a hand marker would pass. Required form:
+  1. Plant the legacy original the way a restore does. In this file's own database, as superuser, drop `journal_entry_marked`, insert the unmarked entry and its lines, and add the constraint back exactly, `NOT VALID`.
+  2. Then, as `poly_app`, write its reversal and a `manual` replacement → 23514 `T.S1(id)` at commit. The same for an `adjustment` replacement.
+  3. Assert `pg_get_constraintdef` and `convalidated = false` after the plant, in the same test.
+- **New hand-marker pairs: add them.** S1 has no case with `'adjustment'` anywhere in `tests/db`. Add `adjustment` replacement of `manual` and `manual` replacement of `adjustment` (each 23514 `T.S1`), plus `adjustment` replacement of `adjustment` on the same custodial account, which commits (R15).
