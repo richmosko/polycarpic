@@ -87,9 +87,9 @@ describe('before_feed (ruling §5)', () => {
   it('opening, the bound is a feed start: the imports clause, the cap moves, the day is named', () => {
     const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, ctx);
     expect(r.lead).toBe('Not posted.');
-    expect(r.text).toBe('An opening balance on Primary Checking must be dated before Feb 20, 2025, the first day Bank Y’s imports cover, and nothing was saved. Choose an earlier date.');
+    expect(r.text).toBe('An opening balance on Primary Checking must be dated before Feb 20, 2025, its feed start, and nothing was saved. Choose an earlier date.');
     expect(r.feedStart).toBe('2025-02-20');
-    expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
+    expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025, its feed start.');
     expect(r.closeOnly).toBe(false);
   });
   it('opening, the bound is an entry by hand (no feed starts there): no imports clause', () => {
@@ -101,7 +101,7 @@ describe('before_feed (ruling §5)', () => {
   });
   it('an adjustment before the feed: live, the day named, the cap moves', () => {
     const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { entity: 'E', mode: 'adjust', account: () => '', custodial: 'Primary Checking' });
-    expect(r.text).toBe('Primary Checking’s imports now start on Feb 20, 2025, so an adjustment must be dated on or after that. Choose a later date.');
+    expect(r.text).toBe('Primary Checking’s feed start moved to Feb 20, 2025 after this form opened, so an adjustment must be dated on or after that. Choose a later date.');
     expect(r.feedStart).toBe('2025-02-20');
     expect(r.closeOnly).toBe(false);
   });
