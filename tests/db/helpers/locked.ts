@@ -156,6 +156,9 @@ export async function seedBooks(db: string, entity: string, owner: string): Prom
   const custodial = val(db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${entity}', 'qa checking', 'Bank Q', 'checking') RETURNING id`);
   const connection = val(db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake', 'aggregator', '${owner}') RETURNING id`);
   const { providerAccount, batch, raw } = bankRow(db, entity, connection);
+  // POLY-220: custodial_feed_range has a visible_entities policy, so the table needs a row to read (as provider_category_map below); a backfilled range from 2000 as 0055's backfill wrote
+  must(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, kind, starts_on, actor_user_id)
+    SELECT n.id, '${entity}', '${custodial}', n.id, 'backfilled', DATE '2000-01-01', NULL FROM n; RESET ROLE;`, db);
   const entry = await commit(db, owner, async (q) => {
     const id = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, DATE '2026-01-15', 'qa', 'manual') RETURNING id`, [entity])).rows[0].id as string;
     let n = 0;

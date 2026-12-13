@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
-import { count, handPost, legs, one, raw, rowsOf, world, type User, type World } from './helpers/posting';
+import { count, handPost, legs, one, raw, rowsOf, type User, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
 import { must } from './helpers/pg';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 

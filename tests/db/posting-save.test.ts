@@ -4,7 +4,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
-import { asUser, count, credit, debit, draftLines, draftOf, entriesOf, handPost, legs, one, providerAccountOf, raw, rowsOf, save, world, type Line, type Raw, type World } from './helpers/posting';
+import { asUser, count, credit, debit, draftLines, draftOf, entriesOf, handPost, legs, one, providerAccountOf, raw, rowsOf, save, type Line, type Raw, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
 let db: string;

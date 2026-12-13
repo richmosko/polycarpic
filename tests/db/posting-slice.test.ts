@@ -3,7 +3,8 @@
 // Expected values: architect-ruling.md §4, §5 and addenda 5 and 7; seceng-conditions.md D1, D4, D10, D16, D60 and tests 53 and 57.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { count, credit, debit, draftLines, draftOf, entriesOf, entry, one, post, raw, rowRef, save, statusOf, world, type Raw, type World } from './helpers/posting';
+import { count, credit, debit, draftLines, draftOf, entriesOf, entry, one, post, raw, rowRef, save, statusOf, type Raw, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
 import { connect, disconnect } from './helpers/web-api';
 
 let db: string;

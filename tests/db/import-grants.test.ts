@@ -81,9 +81,9 @@ describe('poly_app on the import tables (K15, RC2)', () => {
     // positive controls: the grants above are real columns of the table
     for (const c of ['linked_by_user_id', 'link_health', 'state', 'unlinked_at', 'created_xid']) expect(all).toContain(c);
   });
-  it('provider_account: SELECT; UPDATE of custodial_account_id and tracked only [red if: the name or the connection is updatable]', () => {
+  it('provider_account: SELECT; UPDATE of tracked only: custodial_account_id moved to app.map_provider_account (POLY-220 §3.5) [red if: the name, the connection or the mapping is updatable]', () => {
     expect(cols('poly_app', 'public.provider_account', 'SELECT')).toEqual(ALL('public.provider_account'));
-    expect(cols('poly_app', 'public.provider_account', 'UPDATE')).toEqual(['custodial_account_id', 'tracked']);
+    expect(cols('poly_app', 'public.provider_account', 'UPDATE')).toEqual(['tracked']);
     expect(cols('poly_app', 'public.provider_account', 'INSERT').length, 'INSERT exists for the link transaction').toBeGreaterThan(0);
   });
   it('import_batch, raw_transaction and raw_transaction_payload: SELECT only, never INSERT or UPDATE (POLY-216 SC3: only the worker writes bank rows) [red if: the web can edit a stored row]', () => {

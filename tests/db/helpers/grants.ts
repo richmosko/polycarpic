@@ -116,6 +116,8 @@ export const EXPORT_GRANTS = [
   'poly_govern table app.entity_write_seq [SELECT]', 'poly_govern table app.export_begun [DELETE INSERT SELECT]',
   'poly_worker routine app.export_mail_actor(uuid) [EXECUTE]',
 ];
+/** POLY-220 (ruling §3.5): the feed audit trigger function is poly_govern's, executed by the trigger owner path. */
+export const FEED_GRANTS = ['poly_govern routine app.audit_feed_range() [EXECUTE]'];
 export const LOCK_GRANTS = ['poly_govern routine app.reset_pending(uuid) [EXECUTE]', 'poly_govern routine app.seat_locked(uuid,uuid) [EXECUTE]'];
 
 export const RESET_CODE_GRANTS = [

@@ -17,7 +17,8 @@ import { waitingInDatabase } from './helpers/founder';
 import { openSuper } from './helpers/ledger';
 import { must } from './helpers/sql';
 import { acct } from './helpers/chart';
-import { count, credit, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, providerAccountOf, raw, rowRef, rowsOf, save, statusOf, world, type Raw, type World } from './helpers/posting';
+import { count, credit, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, providerAccountOf, raw, rowRef, rowsOf, save, statusOf, type Raw, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
 let db: string;

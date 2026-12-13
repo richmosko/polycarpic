@@ -851,7 +851,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
     const unlink = 'app.unlink_connection(uuid,uuid)';
     // POLY-210 §4: one more, the manager's remove of an unused account (the definer checks the role itself; no exact-call guard)
     const removeAccount = 'app.remove_ledger_account(uuid,uuid)';
-    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockReads, ...exportThree, unlink, removeAccount].filter((f) => !twelve.includes(f)).sort());
+    // POLY-220 (ruling §3.5): the feed reader and the two manager definers (the definers check the role and step-up themselves; no exact-call guard).
+    const feeds = ['app.feed_start_at(uuid,uuid,date)', 'app.map_provider_account(uuid,uuid,uuid,date)', 'app.move_feed_start(uuid,uuid,date,text)'];
+    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockReads, ...exportThree, unlink, removeAccount, ...feeds].filter((f) => !twelve.includes(f)).sort());
     expect(must(`SELECT has_function_privilege('poly_auth', 'app.reset_second_step(text)', 'EXECUTE')`, db).rows[0]![0]).toBe('f');
     // R1.5 (d88aa7ae): the group a function is in is part of the pin. The three (and reset_second_step) carry the exact-call check, which
     // reads current_query(); the seven helpers do not, so a function that moves between groups fails here.

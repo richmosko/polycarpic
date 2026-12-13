@@ -18,7 +18,7 @@ import { expect } from 'vitest';
 import { api, signedIn, type Answer } from './web-api';
 import { must } from './sql';
 import { seedGrant } from './job';
-import { custodialOf, one, providerAccountOf, rowsOf, type User, type World } from './posting';
+import { custodialOf, one, providerAccountOf, rowsOf, world, type User, type World } from './posting';
 
 // ------------------------------------------------------------------ DTOs (ruling §4)
 export type FeedProvider = { name: string; mask: string | null; institution: string | null; unlinkedAt: string | null };
@@ -241,3 +241,10 @@ export function connectionIn(w: World, state: 'linked' | 'unlinking' | 'unlinked
 export const paOn = (w: World, connection: string, custodial: string | null, tag: string): string => providerAccountOf(w.db, w.e, connection, custodial, `pa-${tag}-${Math.random().toString(36).slice(2, 6)}`);
 export const trackedOf = (db: string, pa: string): boolean => one(db, `SELECT tracked FROM public.provider_account WHERE id = '${pa}'`) === 't';
 export const mappedTo = (db: string, pa: string): string | null => one(db, `SELECT COALESCE(custodial_account_id::text, '') FROM public.provider_account WHERE id = '${pa}'`) || null;
+
+/** A world whose checking account is fed from 2000-01-01 (a backfilled range, as 0055 gave every account with bank rows): the tests that post imports to it need a covered day. Hand-entry tests keep the plain `world`. */
+export async function fedWorld(db: string): Promise<World> {
+  const w = await world(db);
+  plantRange(db, w, { custodial: w.custodial, kind: 'backfilled', start: '2000-01-01', actor: null });
+  return w;
+}

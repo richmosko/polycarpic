@@ -10,7 +10,8 @@ import { ID, fail, ledgerFixture, openSuper, postEntry, type LedgerFx } from './
 import { acct, entityOfType } from './helpers/chart';
 import { plant, plantBypass } from './helpers/account';
 import { connect, disconnect } from './helpers/web-api';
-import { credit, debit, handPost, legs, post, raw, rowRef, world as apiWorld, type World } from './helpers/posting';
+import { credit, debit, handPost, legs, post, raw, rowRef, type World } from './helpers/posting';
+import { fedWorld as apiWorld } from './helpers/feeds';
 
 let f: LedgerFx;
 let L: any;

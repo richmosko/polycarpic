@@ -234,7 +234,7 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
     const r = fns();
     const names = r.map((x) => x[0]);
     for (const n of ['create_journal_counter', 'journal_entry_stamp', 'check_entry_balanced', 'check_reversal_mirror']) expect(names, n).toContain(n);
-    for (const x of r) { if (x[0] !== 'posting_date_allowed') expect(x[2], `${x[0]} secdef`).toBe('t'); // posting_date_allowed is an invoker SQL function (X3, P6)
+    for (const x of r) { if (!['posting_date_allowed', 'feed_start_at'].includes(x[0] as string)) expect(x[2], `${x[0]} secdef`).toBe('t'); // posting_date_allowed (X3, P6) and feed_start_at (POLY-220 ruling §3.2) are invoker SQL functions
        expect(x[3], `${x[0]} search_path`).toBe('true'); expect(x[4], `${x[0]} public execute`).toBe('f'); }
   });
   // Mutant: a definer re-attached to another table to borrow its grants.

@@ -196,7 +196,7 @@ describe('criterion 1: raw rows resolve to their custodial account through the m
     const [pa1, pa2, pa3] = accounts.map((r) => r[0]!);
     const handle = sessionWithHandle(db, M, { fresh: true }).handle;
     await dbm.withSession(handle, async (tx: any) => {
-      for (const [pa, c] of [[pa1, c1], [pa2, c2]] as const) await tx.execute(dbm.sql`UPDATE public.provider_account SET custodial_account_id = ${c}::uuid WHERE id = ${pa}::uuid`);
+      for (const [pa, c] of [[pa1, c1], [pa2, c2]] as const) await tx.execute(dbm.sql`SELECT app.map_provider_account(${f.S.entity}::uuid, ${pa}::uuid, ${c}::uuid, DATE '2000-01-01')`); // POLY-220: the definer is the one writer; the range covers the polled days
     });
     const ran = await poll(a.t, a.grant);
     expect(ran.inserted, 'the poll wrote rows').toBeGreaterThan(0);

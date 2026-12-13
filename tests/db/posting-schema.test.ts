@@ -55,7 +55,7 @@ describe('triggers (ENABLE ALWAYS: they hold under session_replication_role = re
   const triggers = (t: string) => rows(`SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.${t}'::regclass AND NOT tgisinternal ORDER BY tgname COLLATE "C"`);
   const on = (...names: string[]) => names.map((n) => [n, 'A']);
   it('draft, draft_line and rule carry exactly the pinned triggers', () => {
-    expect(triggers('draft')).toEqual(on('draft_10_stamp', 'draft_20_own_entry', 'draft_40_import', 'draft_60_flip', 'draft_70_drop_lines', 'draft_90_frozen', 'draft_91_no_truncate', 'draft_95_write_seq_del', 'draft_95_write_seq_ins', 'draft_95_write_seq_upd')); // POLY-110 G3: + the three write-sequence triggers (on each of the three tables)
+    expect(triggers('draft')).toEqual(on('draft_10_stamp', 'draft_20_own_entry', 'draft_40_import', 'draft_48_import_feed', 'draft_60_flip', 'draft_70_drop_lines', 'draft_90_frozen', 'draft_91_no_truncate', 'draft_95_write_seq_del', 'draft_95_write_seq_ins', 'draft_95_write_seq_upd')); // POLY-110 G3: + the three write-sequence triggers (on each of the three tables)
     expect(triggers('draft_line')).toEqual(on('draft_line_50_bump_delete', 'draft_line_50_bump_insert', 'draft_line_50_bump_update', 'draft_line_90_frozen', 'draft_line_91_no_truncate', 'draft_line_95_write_seq_del', 'draft_line_95_write_seq_ins', 'draft_line_95_write_seq_upd'));
     expect(triggers('rule')).toEqual(on('rule_10_stamp', 'rule_20_version', 'rule_50_audit', 'rule_91_no_truncate', 'rule_95_write_seq_del', 'rule_95_write_seq_ins', 'rule_95_write_seq_upd'));
   });
