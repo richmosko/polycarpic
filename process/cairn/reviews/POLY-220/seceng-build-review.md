@@ -174,6 +174,14 @@ What the delta read from `6bbf0782` checked:
     - a body that reads only `custodial_feed_current` and does not write;
     - the test seen red with `prosecdef` set true.
 
+- **`permission-matrix.json` at `10093f98`: met, with one text fix.**
+  - The three `db: false` rows drop their table lists, as the validator requires.
+  - `read-feed-ranges` is new.
+    - It covers the table and the `security_invoker` view.
+    - Viewer, manager and owner are allowed, with a select probe on each, so every member reads the card data.
+    - Its note matches 0055: `poly_app` SELECT only, the purge's grants, and the three `poly_journal` writers.
+  - *Required:* the `map-provider-account` and `move-feed-start` notes list the definers' checks but leave out the first one. Both must begin with "a session identity, else 42501 `no user in context`" (N2).
+
 ## 4. Gate and drill (SC16)
 
 - **`gate-check.sql`:**
