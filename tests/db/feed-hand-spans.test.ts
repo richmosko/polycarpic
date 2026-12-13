@@ -27,7 +27,7 @@ const ended = (f: Fed, start: string, end: string) => {
   const a = started(f, start);
   plantRange(db, w, { custodial: f.custodial, kind: 'ended', start, end, supersedes: a, feedId: a });
 };
-const adjust = (f: Fed, date: string) => api('POST', `/api/v1/entities/${w.e}/journal-entries`, { handle: w.manager.handle, body: { kind: 'adjustment', custodialAccountId: f.custodial, direction: 'increase', amount: '2.00', postingDate: date, reason: 'qa adjustment' } });
+const adjust = (f: Fed, date: string) => api('POST', `/api/v1/entities/${w.e}/journal-entries`, { handle: w.manager.handle, body: { kind: 'adjustment', custodialAccountId: f.custodial, direction: 'increase', amount: '2.00', postingDate: date, reason: 'qa adjustment', offsetAccountId: null } });
 
 describe('handSpans, whole, four shapes (Addendum 6)', () => {
   it('an unfed account: one null..null span holding every live manual entry, the latest by date', async () => {

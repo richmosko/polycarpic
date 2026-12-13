@@ -32,6 +32,7 @@ describe('an import post against a move later, both orders', () => {
   const feedWithRow = async (start: string, rowDate: string) => {
     const f = await unfed(w);
     plantRange(db, w, { custodial: f.custodial, kind: 'started', start });
+    one(db, `UPDATE public.provider_account SET custodial_account_id = '${f.custodial}', tracked = true WHERE id = '${f.pa}' RETURNING 'ok'`); // an import consumes a raw row of a mapped provider account
     const r = raw(w, { providerAccount: f.pa, date: rowDate, amount: '-7.00' });
     return { f, r };
   };

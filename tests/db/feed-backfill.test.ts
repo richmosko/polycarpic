@@ -79,12 +79,12 @@ const plantHand = (w: W, account: string, source: 'manual' | 'opening' | 'adjust
   const id = randomUUID();
   const draft = o.raw ? `INSERT INTO public.draft (entity_id, raw_transaction_id, entry_id, actor_kind, actor_id, bumped_xact, bumped_at) VALUES ('${w.e}', '${o.raw}', '${id}', 'user', '${w.owner.id}', pg_current_xact_id(), now());` : '';
   const no = ++hand;
-  must(`BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${w.owner.id}', NULL, 'session'); ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_10_stamp;
+  must(`BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${w.owner.id}', NULL, 'session'); ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_10_stamp; ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_10_open_entry;
     INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, source_ref, created_txid)
       VALUES ('${id}', '${w.e}', ${no}, DATE '${date}', 'planted ${source}', 'user', '${w.owner.id}', '${source}', pg_current_xact_id());
     INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ('${id}', '${w.e}', 1, '${account}', 'USD', 10, 10);
     ${draft}
-    ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_10_stamp;
+    ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_10_stamp; ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_10_open_entry;
     COMMIT;`, w.db);
 };
 const feedRows =(db: string, c: string) => rowsOf(db, `SELECT kind, starts_on::text, ends_on::text FROM public.custodial_feed_current WHERE custodial_account_id = '${c}' ORDER BY starts_on`).map((r) => r.map((v) => (v === '' ? null : v))); // psql prints NULL as ''
