@@ -159,3 +159,23 @@ What stays open is outside R-46: the worker's database credential and the owner'
   - **Optional pin that would close it.** Assert the exact key set of each log line of the duplicates request, in the same form §4.2 uses for `journal.manual_posted`. Any new key would then go red, declared or not. It is qa's to take or leave.
 
 **The pass stands.**
+
+## 10. The `before_opening` answer at `277829b1` (`1effd086..277829b1`)
+
+**The pass stands at `277829b1`.**
+- **The match is on the exact text and nothing looser.**
+  - The new `BY_MESSAGE` row (`packages/ledger/src/errors.ts`) requires both SQLSTATE `23514` and `whole(...)`.
+  - `whole` anchors `^…$` and lets `%` stand for a 36-character UUID only.
+  - The text is byte-equal to 0054's `RAISE` (`0054:517`, `$m$raw transaction % is dated on or before its account's opening balance$m$`).
+  - `refusals.test.ts` shows three cases mapping to nothing: other text, another SQLSTATE, and an id that is not a UUID.
+- **No other refusal changes its answer.**
+  - `refusalOf` adds one branch, keyed on `journal.code === 'before_opening'`. Every other journal code takes the same path as before (`already_posted`, `invalid_account`, or else `gate_failed`).
+  - The new row sits among the 23514 rows. No earlier row's text matches A2's, so the order changes nothing.
+- **The 409 carries only the code.**
+  - `answerRefusal` (`apps/web/src/lib/api/posting.ts:24`) sends `{code}` for every code except `gate_failed`. There is no gate, raw id, opening number, date or database text.
+  - The page shows the static `CHECK_TEXT.before_opening` sentence, which names no figure.
+- **The log gains nothing new.**
+  - A single post logs the existing `posting.gate_failed`, with `{entity_id, gate: 'G3', draft_count}`. Every key is declared, and `gate` is an enum.
+  - The bulk route is unchanged. It reports the row as `needs_review`, with `gate: 'G3'` and `code: 'before_opening'` (`packages/posting/src/selected.ts:71`, through `refusal.gate`), and logs its existing counts.
+- **The rest of the range is UI and generated files.** The picker's lead-first order, dialog copy, styles and `openapi.json` adds no rendered-HTML sink, no new fetch and no storage.
+- **Still to come.** qa-216's four route cases (ruling §8) are being written against this sha. The mapping is pinned at unit level today, and those cases will pin the route answer.
