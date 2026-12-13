@@ -346,7 +346,7 @@
                   >
                 </div>
               {/if}
-              <span class="footer-hint" id="adj-hint">{candidate && !correcting ? '' : hint}</span>
+              <span class="footer-hint" class:footer-long={hint.length > 34} id="adj-hint">{candidate && !correcting ? '' : hint}</span>
               <button class="btn btn-ghost" type="button" disabled={busy} onclick={leave}>Cancel</button>
               {#if candidate && !correcting}
                 <button class="btn btn-outline" type="button" class:is-pending={busy} disabled={busy} onclick={() => post(true)}>{busy ? 'Posting…' : 'Post anyway'}</button>

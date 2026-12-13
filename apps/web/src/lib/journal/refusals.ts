@@ -20,6 +20,8 @@ export type JournalRefusal = {
   /** before_feed: the As of field is marked invalid, with these words under it, and the cap moves to this day. */
   feedStart?: string;
   asOfHelp?: string;
+  /** in_feed_range: the footer hint while the refusal stands; Post stays disabled until the date or the account changes. */
+  hint?: string;
   /** The bound is an entry by hand, not the start of a feed: no words about imports. */
   plain?: boolean;
   /** The server did not answer, so the list behind the dialog is read again (SC7). */
@@ -81,7 +83,8 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
     const msg = c.hadFeed
       ? `${acct}’s feed start moved to ${day} after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date.`
       : `${acct} was linked to a feed starting ${day} after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date, or another account.`;
-    return live(msg, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.` });
+    const hint = c.hadFeed ? `Choose a date before ${day} to post.` : `Choose a date before ${day}, or another account for line ${a.line ?? 1}, to post.`;
+    return live(msg, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.`, hint });
   }
   if (status === 409 && code === 'before_feed' && a.feedStart && c.feedStarts && !c.feedStarts.includes(a.feedStart)) {
     const day = longDate(a.feedStart);

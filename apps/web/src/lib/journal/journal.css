@@ -126,7 +126,7 @@
 .txn .ob-side { margin-top: 4px; font-size: 13px; }
 .txn .ml-gloss-body p.ml-gloss-nb { color: inherit; }
 
-.txn .je-opening .je-modal-footer { align-items: center; position: sticky; bottom: -28px; margin-bottom: -28px; padding: 12px 0 28px; background: var(--card); border-top: 1px solid var(--border); }
+.txn .je-opening .je-modal-footer { flex-wrap: wrap; align-items: center; position: sticky; bottom: -28px; margin-bottom: -28px; padding: 12px 0 28px; background: var(--card); border-top: 1px solid var(--border); }
 .txn .cap-error { font-size: 12px; margin-top: 4px; color: color-mix(in srgb, var(--destructive) 80%, var(--foreground)); }
 
 /* Entries on linked accounts (DESIGN § Entries on linked accounts, screen.css "Entries on linked accounts"): Adjust balance's option cards, the sticky footer with its warning. */
@@ -160,3 +160,6 @@
   .txn .je-linked .je-modal-footer .btn { flex: 1 1 auto; }
   .txn .je-linked .je-modal-footer .footer-hint { flex: 1 1 100%; }
 }
+
+/* A hint too long to sit beside both buttons takes its own row above them (spec § Phone, kept at every width). */
+.txn .je-modal-footer .footer-long { flex: 1 1 100%; margin: 0 0 4px; }

@@ -234,7 +234,7 @@
             {#if closeOnly}
               <button bind:this={closeButton} class="btn btn-default" type="button" onclick={leave}>Close</button>
             {:else}
-              <span class="footer-status"><span class="footer-hint" id="ob-hint">{hint}</span></span>
+              <span class="footer-status" class:footer-long={hint.length > 34}><span class="footer-hint" id="ob-hint">{hint}</span></span>
               <button class="btn btn-ghost" type="button" disabled={busy} onclick={leave}>Cancel</button>
               <button
                 class="btn btn-default"

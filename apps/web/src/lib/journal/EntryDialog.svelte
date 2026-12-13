@@ -91,8 +91,8 @@
   const entered = $derived(moved || (!correcting && lines.some((l) => l.account !== '' || l.debit !== '' || l.credit !== '' || l.memo !== '')));
   const closeOnly = $derived(refusal?.closeOnly === true);
   const locked = $derived(busy || closeOnly);
-  const canPost = $derived(check.ready && !inFeed && !locked && (!correcting || moved));
-  const hint = $derived(inFeed && date <= today ? feedHint(inFeed.span, startAccount && inFeed.line === 1 ? null : inFeed.line) : !check.ready ? check.hint : correcting && !moved ? 'Change a line, the date or the description to post a correction.' : '');
+  const canPost = $derived(check.ready && !inFeed && !refusal?.hint && !locked && (!correcting || moved));
+  const hint = $derived(refusal?.hint ? refusal.hint : inFeed && date <= today ? feedHint(inFeed.span, startAccount && inFeed.line === 1 ? null : inFeed.line) : !check.ready ? check.hint : correcting && !moved ? 'Change a line, the date or the description to post a correction.' : '');
   const balance = $derived(balanceText(check));
   const descriptionProblem = $derived(textProblem(description, false));
 
@@ -272,7 +272,7 @@
                   <span class="footer-balance" class:is-balanced={balance.tone === 'balanced'} class:is-off={balance.tone === 'off'}>
                     {#if balance.tone !== 'quiet'}<span class="icon icon-sm"><Icon name={balance.tone === 'balanced' ? 'circle-check' : 'circle-x'} class="" /></span>{/if}{balance.text}
                   </span>
-                  <span class="footer-hint" id="je-hint">{hint}</span>
+                  <span class="footer-hint" class:footer-long={hint.length > 34} id="je-hint">{hint}</span>
                 </span>
                 <button class="btn btn-ghost" type="button" disabled={busy} onclick={cancel}>Cancel</button>
                 <button
