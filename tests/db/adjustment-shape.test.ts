@@ -8,7 +8,7 @@ import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
 import { must, psql } from './helpers/pg';
 import { openSuper } from './helpers/ledger';
-import { raw, world, type World } from './helpers/posting';
+import { providerAccountOf, raw, world, type World } from './helpers/posting';
 import { T, asUser, handAccounts, rawEntry, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
 import { T216, feedRowOn, linked, reconAccount } from './helpers/adjust';
 import { postAdjustment } from '../../packages/ledger/src/index.ts';
@@ -30,6 +30,9 @@ beforeAll(async () => {
   h = await handAccounts(w);
   r3200 = reconAccount(db, w.e) ?? '';
   raw(w, { date: '2020-01-01' });
+  // the card (made by handAccounts) gets a provider account and an early row too
+  const cardCustodial = rowsOf(db, `SELECT custodial_account_id FROM public.ledger_account WHERE id = '${h.cardLiability}'`)[0]![0]!;
+  feedRowOn(w, providerAccountOf(db, w.e, w.connection, cardCustodial, `card-shape-${cardCustodial.slice(0, 8)}`), '2020-01-01');
   second = await linked(w, 'second');
   feedRowOn(w, second.providerAccount, '2020-01-01');
   const gone = await linked(w, 'gone');

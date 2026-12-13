@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { count, custodialOf, handPost, raw, world, type World } from './helpers/posting';
+import { count, custodialOf, handPost, providerAccountOf, raw, world, type World } from './helpers/posting';
 import { must } from './helpers/pg';
 import { logStream } from './helpers/web-log';
 import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
@@ -73,6 +73,7 @@ describe('POST …/journal-entries kind adjustment: the thin slice (R1, R3 to R5
   it('a card (credit normal): decrease debits the liability account, increase credits it', async () => {
     const card = await custodialOf(db, w.e, w.owner.handle, 'credit_card', 'Card Adj');
     expect(card.account, 'the card has one liability account').not.toBeNull();
+    raw(w, { date: '2020-01-01', providerAccount: providerAccountOf(db, w.e, w.connection, card.custodial, `card-adj-${card.custodial.slice(0, 8)}`) }); // F2: a feed start before the entries
     const down = await post(adj({ custodialAccountId: card.custodial, direction: 'decrease', amount: '40.00' }));
     expect(down.status, down.text).toBe(201);
     expect(linesOf(down.body.entryId)).toEqual([['1', card.account, '40.0000', '40.0000'], ['2', r3200, '-40.0000', '-40.0000']]);
@@ -90,6 +91,7 @@ describe('POST …/journal-entries kind adjustment: the thin slice (R1, R3 to R5
   // §10.1: 3200 is found by system_key, not by number. Mutant: a writer that looks the account up by number '3200'.
   it('the 3200 account is resolved by system_key: renumbered, it still takes the offset', async () => {
     const w3 = await world(db);
+    raw(w3, { date: '2020-01-01' }); // F2
     const acct = reconAccount(db, w3.e)!;
     must(`UPDATE public.ledger_account SET number = '3299' WHERE id = '${acct}'`, db);
     const a = await postEntryRoute(w3, w3.manager, adj({ custodialAccountId: w3.custodial }));
