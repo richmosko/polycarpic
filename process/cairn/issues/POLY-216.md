@@ -71,3 +71,8 @@ Principal's picks, 2026-12-12:
 - Adjustment form: the two-line dialog (the architect's revised A). One line on the linked account; the other defaults to Reconciliation adjustments or is any account that takes hand entries (D2 settled).
 - Correcting a posted imported entry is POLY-219, to run as the next loop after this one. Not in this loop.
 Still open with the Principal: D1, A2, D12, D7/D8.
+
+### @team-lead — 2026-12-12
+
+Principal's pick, 2026-12-12: D1, Reconciliation adjustments is an equity account, 3200 (the architect's recommendation, as the ruling is written).
+Still open with the Principal: A2, D12, D7/D8.
