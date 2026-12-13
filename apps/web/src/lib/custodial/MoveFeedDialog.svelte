@@ -135,13 +135,13 @@
       </div>
       <div>
         <label for="mv-date" class="text-[13px] font-medium">New feed start</label>
-        <input id="mv-date" type="date" class="input mt-1 w-full" bind:value={date} min={range.min ?? undefined} max={range.max} disabled={busy || note?.closeOnly} aria-invalid={problem.text ? 'true' : undefined} aria-describedby="mv-date-help{problem.text ? ' mv-date-err' : ''}" onchange={() => void commit()} />
+        <input id="mv-date" type="date" class="border-input bg-card focus-visible:ring-ring mt-1 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none" bind:value={date} min={range.min ?? undefined} max={range.max} disabled={busy || note?.closeOnly} aria-invalid={problem.text ? 'true' : undefined} aria-describedby="mv-date-help{problem.text ? ' mv-date-err' : ''}" onchange={() => void commit()} />
         {#if problem.text}<div class="text-destructive mt-1 text-[13px]" id="mv-date-err">{problem.text}</div>{/if}
         <div class="text-muted-foreground mt-1 text-xs" id="mv-date-help">{C.newHelp(facts)}</div>
       </div>
       <div>
         <label for="mv-reason" class="text-[13px] font-medium">Reason</label>
-        <textarea id="mv-reason" rows="2" class="input mt-1 w-full" bind:value={reason} disabled={busy || note?.closeOnly} aria-invalid={reasonShown ? 'true' : undefined} aria-describedby="mv-reason-help{reasonShown ? ' mv-reason-err' : ''}"></textarea>
+        <textarea id="mv-reason" rows="2" class="border-input bg-card focus-visible:ring-ring mt-1 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none" bind:value={reason} disabled={busy || note?.closeOnly} aria-invalid={reasonShown ? 'true' : undefined} aria-describedby="mv-reason-help{reasonShown ? ' mv-reason-err' : ''}"></textarea>
         {#if reasonShown}<div class="text-destructive mt-1 text-[13px]" id="mv-reason-err">{reasonShown}</div>{/if}
         <div class="text-muted-foreground mt-1 text-xs" id="mv-reason-help">{C.reasonHelp}</div>
       </div>
