@@ -32,3 +32,7 @@ A manager corrects an entry that was posted from an imported bank transaction: c
 ### @team-lead — 2026-12-12
 
 Principal, 2026-12-12: this runs as the next loop after POLY-216.
+
+### @team-lead — 2026-12-12
+
+Principal, 2026-12-12: POLY-220 (custodial accounts without a feed) runs first; this issue follows it.

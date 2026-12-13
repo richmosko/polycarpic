@@ -1,0 +1,30 @@
+---
+id: POLY-220
+title: Custodial accounts without a feed
+status: todo
+milestone: POLY-M2
+parent: null
+blocked_by: []
+assignee: null
+labels: [ledger, import]
+priority: P1
+pr: null
+created: 2026-12-12
+updated: 2026-12-12
+---
+
+A custodial account (bank, brokerage, card) is locked for the dates a feed covers, not for being custodial. Today a custodial account takes no manual journal entry at all (the hand predicate since migration 0053), so one created by hand and never linked, or one whose feed has gone, cannot be kept by hand. That contradicts POLY-210's principle that importing and custodial accounts are a convenience, never a requirement. Raised by the Principal, 2026-12-12; runs as the next loop after POLY-216, ahead of POLY-219. Sizing sketch, not a ruling: `process/cairn/reviews/POLY-216/architect-points.md` §6 @ 610631b8.
+
+"Feed start" below is the first date the feed's transactions count from, picked when the feed is linked. It is not the opening balance, which is dated before it.
+
+## Acceptance criteria
+
+- [ ] A custodial account with no feed takes manual journal entries, an opening balance and adjustments like any hand-kept account.
+- [ ] When a feed is linked to a custodial account, the manager picks the feed start; it must fall after the latest hand entry on the account. Bank transactions dated before it are kept but never offered for posting (POLY-210 Q6).
+- [ ] The feed start is stored, and unlinking or relinking does not move it or reopen the dates a feed covered.
+- [ ] After a feed ends with no replacement, the account takes hand entries again from the feed's end date forward; a feed linked later starts after the latest hand entry.
+- [ ] POLY-216's rules (opening before the feed, adjustments inside it, imports dated on or before an opening refused) read the stored dates; no hand entry and bank transaction can cover the same date range on one account.
+- [ ] The ruling says whether a wrongly picked feed start can be corrected, by whom, and with what audit record.
+- [ ] Add account's "held at a bank?" question leads to a usable account either way.
+- [ ] The link and unlink screens are designed first (ux-designer), with phone-width and refusal states.
+- [ ] seceng reviews the guard changes and the link route (a step-up path).

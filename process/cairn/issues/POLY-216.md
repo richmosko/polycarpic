@@ -97,3 +97,7 @@ No point is open with the Principal. Every `[P:…]` row of the ruling stands as
 
 Principal's pick, 2026-12-12: rule F2 (architect-points.md §5 @ b3aca92e). An adjustment on a linked account is refused when the account has no imported transaction or when it is dated before the feed start; the ruling is re-issued whole to carry it.
 Open with the Principal: whether a custodial account that has never had a feed takes any hand entry (it takes none as built).
+
+### @team-lead — 2026-12-12
+
+Principal's decision, 2026-12-12: POLY-216 ships with F2 as picked. Hand entries on custodial accounts with no feed, the feed start picked at linking, and hand entries after a feed ends are their own loop, filed today, to run straight after this one and ahead of POLY-219.
