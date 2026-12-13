@@ -42,7 +42,7 @@ export class LedgerRefused extends Error {
 
 export interface JournalRefusal {
   gate: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6';
-  code: 'unbalanced' | 'invalid_account' | 'dates_differ' | 'already_posted' | 'unmapped_account' | 'card_account_missing' | 'bank_line_mismatch' | 'not_manager';
+  code: 'unbalanced' | 'invalid_account' | 'dates_differ' | 'already_posted' | 'unmapped_account' | 'card_account_missing' | 'bank_line_mismatch' | 'not_manager' | 'before_opening';
 }
 
 const whole = (text: string): RegExp => new RegExp(`^${text.replaceAll('%', '[0-9a-f-]{36}')}$`);
@@ -53,6 +53,8 @@ const BY_MESSAGE: [sqlstate: string, message: RegExp, gate: JournalRefusal['gate
   ['23514', whole('journal entry % has fewer than two lines'), 'G1', 'unbalanced'],
   ['23514', whole('journal entry % is not balanced'), 'G1', 'unbalanced'],
   ['23514', whole('journal entry % date differs from its raw transactions'), 'G3', 'dates_differ'],
+  // POLY-216 R10 (A2, architect-points §8): an import dated on or before a live opening balance on its account; the dates gate, its own code.
+  ['23514', whole("raw transaction % is dated on or before its account's opening balance"), 'G3', 'before_opening'],
   ['23514', whole('journal entry % is linked to no draft'), 'G4', 'already_posted'],
   ['23514', whole('journal entry % links drafts but is not marked imported'), 'G4', 'already_posted'],
   ['23514', whole('raw transaction % is posted without an entry'), 'G4', 'already_posted'],

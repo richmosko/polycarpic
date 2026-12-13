@@ -14,6 +14,7 @@ export type RefusalCode =
   | 'needs_review'
   | 'gate_failed'
   | 'invalid_account'
+  | 'before_opening'
   | 'rule_not_possible'
   | 'rule_exists'
   | 'rule_limit_reached';
@@ -63,7 +64,7 @@ export function refusalOf(error: unknown): PostingRefused | null {
   if (error instanceof PostingRefused) return error;
   const journal = journalRefusalGate(error);
   if (journal) {
-    const code: RefusalCode = journal.code === 'already_posted' ? 'already_posted' : journal.code === 'invalid_account' ? 'invalid_account' : 'gate_failed';
+    const code: RefusalCode = journal.code === 'already_posted' ? 'already_posted' : journal.code === 'invalid_account' ? 'invalid_account' : journal.code === 'before_opening' ? 'before_opening' : 'gate_failed';
     return new PostingRefused(code, journal.gate, journal.code);
   }
   for (let e = error as PgError | undefined, i = 0; e && typeof e === 'object' && i < 5; e = e.cause as PgError | undefined, i++) {

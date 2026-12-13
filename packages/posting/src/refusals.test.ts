@@ -15,3 +15,18 @@ describe('a row-security refusal on a draft line', () => {
     for (const table of ['rule', 'draft_line_x']) expect(refusalOf(rls(table)), table).toBeNull();
   });
 });
+
+// POLY-216 R10 (A2, architect-points §8): an import dated on or before the opening is the dates gate with its own code, never a 500.
+const A2 = (id: string, text = "is dated on or before its account's opening balance") => Object.assign(new Error(`raw transaction ${id} ${text}`), { code: '23514' });
+describe('an import dated on or before an opening balance', () => {
+  const id = '0d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+  it('is before_opening at G3, also through a wrapped cause [red if: no map row]', () => {
+    expect(refusalOf(A2(id))).toMatchObject({ code: 'before_opening', gate: 'G3', check: 'before_opening' });
+    expect(refusalOf(Object.assign(new Error('wrapped'), { cause: A2(id) }))).toMatchObject({ code: 'before_opening', gate: 'G3' });
+  });
+  it('another 23514 text, another SQLSTATE, or a non-uuid id maps to nothing [red if: the match is loose]', () => {
+    expect(refusalOf(A2(id, 'is dated oddly'))).toBeNull();
+    expect(refusalOf(Object.assign(A2(id), { code: '23505' }))).toBeNull();
+    expect(refusalOf(A2('not-a-uuid'))).toBeNull();
+  });
+});

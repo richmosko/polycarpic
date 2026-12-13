@@ -14,6 +14,7 @@ const STATUS = {
   needs_review: 409,
   rule_exists: 409,
   gate_failed: 422,
+  before_opening: 409,
   invalid_account: 422,
   rule_not_possible: 422,
   rule_limit_reached: 422,

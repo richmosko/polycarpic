@@ -202,6 +202,7 @@ export const ERROR_CODES = [
   'changed',
   'needs_review',
   'gate_failed',
+  'before_opening',
   'invalid_account',
   'bad_account',
   'rule_not_possible',
