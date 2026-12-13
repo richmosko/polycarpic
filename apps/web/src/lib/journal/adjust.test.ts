@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
+import { adjustmentFields, adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
 import { refusalOf } from './refusals';
 import type { LinkedTarget } from './types';
 
@@ -95,4 +95,17 @@ describe('before_feed (ruling §5)', () => {
     expect(two.line).toBe(2);
     expect(refusalOf({ status: 422, code: 'inactive_account', line: 1 }, ctx).closeOnly).toBe(true);
   });
+});
+
+describe('adjustmentFields (Correct entry)', () => {
+  const leg = (accountId: string, side: 'debit' | 'credit') => ({ accountId, side, amount: '37.18', memo: null, path: accountId, number: '1', normalSide: side, inactive: false });
+  const row = (signedAmount: string | null, lines = [leg('bank', 'credit'), leg('adj', 'debit')]) =>
+    ({ signedAmount, lines }) as unknown as import('./types').ManualRow;
+  it('reads direction from the linked leg against the stored normal side', () => {
+    expect(adjustmentFields(row('-37.18'), 'debit')).toEqual({ direction: 'decrease', offsetAccountId: 'adj', linkedAccountId: 'bank' });
+    expect(adjustmentFields(row('37.18', [leg('bank', 'debit'), leg('adj', 'credit')]), 'debit')?.direction).toBe('increase');
+    // A card: a debit of the liability is "Decrease what you owe".
+    expect(adjustmentFields(row('37.18', [leg('card', 'debit'), leg('adj', 'credit')]), 'credit')?.direction).toBe('decrease');
+  });
+  it('answers null for a row that is not a linked adjustment', () => expect(adjustmentFields(row(null), 'debit')).toBeNull());
 });

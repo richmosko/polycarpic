@@ -105,7 +105,7 @@
     {#if t.count === 0}
       <p class="text-muted-foreground py-2 text-[13px]">
         No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash.
-        {data.canManage ? 'Add the first with New account.' : 'An owner or manager of this entity adds them.'}
+        {data.canManage ? 'Add the first with New account. Adjust balance and Set opening balance appear on each card once it exists.' : 'An owner or manager of this entity adds them.'}
       </p>
     {:else}
       <div class="mt-3.5 grid grid-cols-2 gap-4 min-[1101px]:grid-cols-4">

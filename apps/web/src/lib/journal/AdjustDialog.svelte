@@ -10,22 +10,23 @@
   import AcctPath from '../transactions/AcctPath.svelte';
   import { shortDate } from '../transactions/format';
   import { journalId } from '../transactions/requests';
-  import { cents as centsOf, decimal, money, signed, typedCents } from '../transactions/money';
+  import { fieldText, cents as centsOf, decimal, money, signed, typedCents } from '../transactions/money';
   import { maskOf } from '../custodial/display';
-  import { adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
+  import { adjustEffect, adjustmentFields, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
   import { ADJUST_PICKER_FOOT } from './copy';
   import { dateOk, localToday, offered } from './model';
   import NormalBadge from './NormalBadge.svelte';
   import NothingFor from './NothingFor.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
-  import { sendDuplicates, sendEntry, type Direction, type JournalAnswer, type Summary } from './requests';
-  import { ADJUSTMENTS_KEY, type DuplicateCandidate, type EntryAccount, type LinkedTarget } from './types';
+  import { sendCorrection, sendDuplicates, sendEntry, type Direction, type JournalAnswer, type Summary } from './requests';
+  import { ADJUSTMENTS_KEY, type DuplicateCandidate, type EntryAccount, type LinkedTarget, type ManualRow } from './types';
 
   let {
     entityId,
     entity,
     target,
     accounts,
+    original = null,
     onclose,
     ondone,
     returnFocus,
@@ -35,12 +36,17 @@
     target: LinkedTarget;
     /** Every account the entity's picker reads: those that take a hand entry, and the others with the reason, so 3200 can lead the list. */
     accounts: EntryAccount[];
+    /** Set for Correct entry: the live adjustment being corrected. The linked account stays; everything else may change. */
+    original?: ManualRow | null;
     onclose: () => void;
     ondone: (r: { kind: 'posted' | 'corrected'; answer: JournalAnswer; summary: Summary } | { kind: 'unknown' } | { kind: 'reload' }) => void;
     returnFocus?: () => HTMLElement | null;
   } = $props();
 
   const today = localToday();
+  const correcting = $derived(original !== null);
+  const jid = $derived(original ? journalId(original.journalNumber) : '');
+  const from = untrack(() => (original ? adjustmentFields(original, target.account.normalSide) : null));
   const card = $derived(target.accountType === 'credit_card');
   const brokerage = $derived(target.accountType === 'brokerage');
   const cards = $derived(directionCards(target));
@@ -51,11 +57,12 @@
   const unlisted = $derived(accounts.filter((a) => !listed.some((l) => l.id === a.id)));
   const items = $derived<PickerItem[]>(listed.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined })));
 
-  let direction = $state<Direction | null>(null);
-  let amount = $state('');
-  let date = $state(today);
-  let reason = $state('');
-  let otherId = $state<string>(untrack(() => usual?.id ?? ''));
+  const start = untrack(() => ({ direction: from?.direction ?? null, amount: original ? fieldText(original.amount) : '', date: original ? original.postedDate : today, reason: original ? original.description : '', otherId: from?.offsetAccountId ?? usual?.id ?? '' }));
+  let direction = $state<Direction | null>(start.direction);
+  let amount = $state(start.amount);
+  let date = $state(start.date);
+  let reason = $state(start.reason);
+  let otherId = $state<string>(start.otherId);
   let busy = $state(false);
   let refusal = $state<JournalRefusal | null>(null);
   /** A refused Other side: the picker stops offering it. */
@@ -77,8 +84,9 @@
   const effectText = $derived(adjustEffect(target, direction, cents));
   const shown = $derived(cents === null ? '—' : money(cents));
   const otherOk = $derived(other !== null && other.id !== refusedOther);
-  const canPost = $derived(ready.ready && otherOk && !locked);
-  const hint = $derived(!ready.ready ? ready.hint : !otherOk ? 'Choose an account for the other side to post.' : '');
+  const moved = $derived(direction !== start.direction || amount !== start.amount || date !== start.date || reason !== start.reason || otherId !== start.otherId);
+  const canPost = $derived(ready.ready && otherOk && !locked && (!correcting || moved));
+  const hint = $derived(!ready.ready ? ready.hint : !otherOk ? 'Choose an account for the other side to post.' : correcting && !moved ? 'Change the amount, the date, the reason or the other side to post a correction.' : '');
   const accountLine = $derived(`${target.account.number} ${target.account.name}`);
   const sideTag = (s: 'linked' | 'other') => (sides === null ? { side: '—', title: 'Choose a direction first' } : sides[s] === 'debit' ? { side: 'DR', title: 'Debit' } : { side: 'CR', title: 'Credit' });
 
@@ -106,26 +114,19 @@
     working = true;
     busy = true;
     refusal = null;
-    if (!confirmed && dup?.key !== key && (await check())) {
+    if (!correcting && !confirmed && dup?.key !== key && (await check())) {
       busy = false;
       working = false;
       return;
     }
-    const answer = await sendEntry(entityId, {
-      kind: 'adjustment',
-      custodialAccountId: target.custodialId,
-      direction,
-      amount: decimal(cents),
-      postingDate: date,
-      reason,
-      offsetAccountId: usualChosen ? null : otherId,
-    });
+    const fields = { kind: 'adjustment' as const, direction, amount: decimal(cents), postingDate: date, reason, offsetAccountId: usualChosen ? null : otherId };
+    const answer = original ? await sendCorrection(entityId, original.entryId, fields) : await sendEntry(entityId, { ...fields, custodialAccountId: target.custodialId });
     if (answer.status === 401) return location.assign('/sign-in');
     if (answer.status === 201) {
-      ondone({ kind: 'posted', answer, summary: { text: target.custodialName, amount: adjustToastAmount(target, direction, cents) } satisfies Summary });
+      ondone({ kind: correcting ? 'corrected' : 'posted', answer, summary: { text: target.custodialName, amount: adjustToastAmount(target, direction, cents) } satisfies Summary });
       return;
     }
-    const r = refusalOf(answer, { entity, mode: 'adjust', account: (n) => (n === 2 ? `${other?.number ?? ''} ${other?.name ?? 'That account'}` : accountLine), custodial: target.custodialName });
+    const r = refusalOf(answer, { entity, mode: correcting ? 'adjust-correct' : 'adjust', journalId: jid, account: (n) => (n === 2 ? `${other?.number ?? ''} ${other?.name ?? 'That account'}` : accountLine), custodial: target.custodialName });
     if (r.line === 2 && otherId) refusedOther = otherId;
     refusal = r;
     busy = false;
@@ -183,20 +184,29 @@
       <div class="modal-layer">
         <div class="je-modal conn-dialog je-opening je-linked">
           <div class="je-modal-head">
-            <Dialog.Title class="je-modal-title" id="dlg-title">Adjust balance</Dialog.Title>
+            <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct entry' : 'Adjust balance'}</Dialog.Title>
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            <span class="combo-num mono">{target.account.number}</span> {target.account.name} · {target.custodialName}{mask ? ` ${mask}` : ''}, {target.institution} ·
-            <span class="lk-term">a reconciliation adjustment</span>
+            <span class="combo-num mono">{target.account.number}</span> {target.account.name} · {target.custodialName}{mask ? ` ${mask}` : ''}{target.institution ? `, ${target.institution}` : ''} ·
+            <span class="lk-term">a reconciliation adjustment</span>{#if original} · {shortDate(original.postedDate)} · <span class="cl-jid">Corrects {jid}</span>{/if}
           </Dialog.Description>
+          {#if original}
+            <div class="auth-note je-correct-note">
+              <span class="icon icon-sm"><Icon name="info" class="" /></span>
+              <span
+                ><strong>{jid} stays in the books.</strong> A posted entry is never edited. Posting adds two entries, each with its own Journal ID: a reversal that cancels {jid} line for line, and this corrected adjustment in its place. {jid}
+                is then marked Reversed, and the entry’s history shows all three.</span
+              >
+            </div>
+          {/if}
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
           {/if}
           {#if brokerage}
             <p class="ob-gloss lk-scope"><span class="icon icon-sm"><Icon name="info" class="" /></span><span>This changes the brokerage’s <strong>cash</strong> only. Its holdings come with their lots, which import from {target.institution}.</span></p>
           {/if}
-          {#if staged?.first}
+          {#if staged?.first && !correcting}
             <div class="je-dup-warning" role="status">
               <span class="icon"><Icon name="alert" class="" /></span>
               <span
@@ -312,7 +322,7 @@
             {#if closeOnly}
               <button bind:this={closeButton} class="btn btn-default" type="button" onclick={leave}>Close</button>
             {:else}
-              {#if candidate && direction !== null}
+              {#if candidate && direction !== null && !correcting}
                 <div class="je-dup-warning lk-foot-warn" role="status">
                   <span class="icon"><Icon name="alert" class="" /></span>
                   <span
@@ -321,9 +331,9 @@
                   >
                 </div>
               {/if}
-              <span class="footer-hint" id="adj-hint">{candidate ? '' : hint}</span>
+              <span class="footer-hint" id="adj-hint">{candidate && !correcting ? '' : hint}</span>
               <button class="btn btn-ghost" type="button" disabled={busy} onclick={leave}>Cancel</button>
-              {#if candidate}
+              {#if candidate && !correcting}
                 <button class="btn btn-outline" type="button" class:is-pending={busy} disabled={busy} onclick={() => post(true)}>{busy ? 'Posting…' : 'Post anyway'}</button>
                 {#if candidate.status === 'review'}
                   <a class="btn btn-default" href="/transactions" onclick={() => onclose()}>Match to that transaction instead</a>
@@ -337,7 +347,7 @@
                   type="button"
                   aria-disabled={canPost ? undefined : 'true'}
                   aria-describedby={hint ? 'adj-hint' : undefined}
-                  onclick={() => post()}>{busy ? 'Posting…' : 'Post adjustment'}</button
+                  onclick={() => post()}>{busy ? 'Posting…' : correcting ? 'Post correction' : 'Post adjustment'}</button
                 >
               {/if}
             {/if}

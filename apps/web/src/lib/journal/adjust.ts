@@ -3,7 +3,7 @@ import { cents, signed, typedCents } from '../transactions/money';
 import type { Side } from '../transactions/types';
 import { dateOk, effectSentence, textProblem } from './model';
 import type { Direction } from './requests';
-import type { DuplicateCandidate, LinkedTarget } from './types';
+import type { DuplicateCandidate, LinkedTarget, ManualRow } from './types';
 
 const flip = (s: Side): Side => (s === 'debit' ? 'credit' : 'debit');
 
@@ -70,3 +70,37 @@ export const adjustToastAmount = (t: Pick<LinkedTarget, 'account'>, direction: D
 
 /** A candidate's amount as a bank row shows it, "+$1,500.00": the route sends it signed as the linked line is (debit plus, credit minus). */
 export const candidateAmount = (c: DuplicateCandidate): string => signed(cents(c.amount));
+
+/**
+ * What Correct entry opens an adjustment with: its own fields, read back from the row. The linked leg is the debit when its signed amount is positive;
+ * Increase is the linked leg on the account's stored normal side.
+ */
+export function adjustmentFields(row: ManualRow, normalSide: Side): { direction: Direction; offsetAccountId: string | null; linkedAccountId: string | null } | null {
+  if (row.signedAmount === null) return null;
+  const linkedSide: Side = cents(row.signedAmount) >= 0n ? 'debit' : 'credit';
+  const linked = row.lines.find((l) => l.side === linkedSide);
+  const other = row.lines.find((l) => l.side !== linkedSide);
+  if (!linked || !other) return null;
+  return { direction: linkedSide === normalSide ? 'increase' : 'decrease', offsetAccountId: other.accountId, linkedAccountId: linked.accountId };
+}
+
+/**
+ * The linked account of a posted adjustment, as Correct entry needs it: read back from the row's own legs. The institution and the number are not on the row, so the
+ * subtitle names the custodial account alone, and a credit-normal leg reads as a card.
+ */
+export function targetOfAdjustment(row: ManualRow): LinkedTarget | null {
+  if (row.custodial === null || row.signedAmount === null) return null;
+  const linkedSide: Side = cents(row.signedAmount) >= 0n ? 'debit' : 'credit';
+  const leg = row.lines.find((l) => l.side === linkedSide);
+  if (!leg) return null;
+  return {
+    custodialId: row.custodial.id,
+    custodialName: row.custodial.name,
+    institution: '',
+    last4: null,
+    accountType: leg.normalSide === 'credit' ? 'credit_card' : 'checking',
+    account: { id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide },
+    feedStart: null,
+    staged: null,
+  };
+}

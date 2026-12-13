@@ -3,6 +3,8 @@
   import { tick, untrack, type ComponentProps } from 'svelte';
   import EntryDialog from '../journal/EntryDialog.svelte';
   import JournalToast, { type Note } from '../journal/JournalToast.svelte';
+  import AdjustDialog from '../journal/AdjustDialog.svelte';
+  import { targetOfAdjustment } from '../journal/adjust';
   import OpeningDialog from '../journal/OpeningDialog.svelte';
   import type { EntryAccount, ManualRow } from '../journal/types';
   import Icon from '../shell/Icon.svelte';
@@ -63,7 +65,7 @@
   let toast = $state<{ journalId: string | null; text: string; amount?: string } | null>(null);
   let rowRefusal = $state<{ refusal: Refusal; row: ReviewRow } | null>(null);
   // Hand entries (POLY-211): the dialog that is open, the note after it posts, the entry whose popover is open and the one just posted.
-  let hand = $state<{ kind: 'new' } | { kind: 'correct'; row: ManualRow } | { kind: 'opening'; row: ManualRow } | null>(null);
+  let hand = $state<{ kind: 'new' } | { kind: 'correct'; row: ManualRow } | { kind: 'opening'; row: ManualRow } | { kind: 'adjustment'; row: ManualRow } | null>(null);
   let note = $state<Note | null>(null);
   let opened = $state<string | null>(untrack(() => entry));
   let marked = $state<string | null>(untrack(() => entry));
@@ -267,7 +269,7 @@
   function correct(row: ManualRow) {
     clearNotes();
     handOpener = root?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(row.entryId)}"] .je-link`) ?? null;
-    hand = row.source === 'opening' ? { kind: 'opening', row } : { kind: 'correct', row };
+    hand = row.source === 'opening' ? { kind: 'opening', row } : row.source === 'adjustment' ? { kind: 'adjustment', row } : { kind: 'correct', row };
   }
   const handDone: ComponentProps<typeof EntryDialog>['ondone'] = async (r) => {
     if (r.kind === 'unknown') {
@@ -534,6 +536,8 @@
   <EntryDialog {entityId} {entity} accounts={entryAccounts} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
 {:else if hand?.kind === 'correct'}
   <EntryDialog {entityId} {entity} accounts={entryAccounts} original={hand.row} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
+{:else if hand?.kind === 'adjustment' && targetOfAdjustment(hand.row)}
+  <AdjustDialog {entityId} {entity} target={targetOfAdjustment(hand.row)!} accounts={entryAccounts} original={hand.row} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
 {:else if hand?.kind === 'opening'}
   {@const leg = hand.row.lines.find((l) => l.number !== '3100') ?? hand.row.lines[0]!}
   <OpeningDialog
@@ -541,6 +545,7 @@
     {entity}
     account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide, inactive: leg.inactive }}
     original={hand.row}
+    linked={hand.row.custodial ? { custodialName: hand.row.custodial.name, institution: 'the bank', last4: null, accountType: leg.normalSide === 'credit' ? 'credit_card' : 'checking', feedStart: null } : null}
     onclose={() => (hand = null)}
     ondone={handDone}
     returnFocus={() => handOpener}
