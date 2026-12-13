@@ -145,14 +145,20 @@ async function obeAccount(tx: Tx, entityId: string): Promise<{ id: string; curre
  * accounts now linked to the custodial account. The opening is refused with `no_imports` when there is none (D7), and with `before_feed` when it is dated on
  * or after the feed or on or after any live non-opening line already on the account. `feedStart` is then the earlier of the two dates.
  */
+async function feedStartOf(tx: Tx, entityId: string, custodialId: string): Promise<string | null> {
+  const res = await tx.execute<{ feed: string | null }>(sql`
+    SELECT min(r.posted_date)::text AS feed FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+     WHERE p.entity_id = ${entityId}::uuid AND p.custodial_account_id = ${custodialId}::uuid`);
+  return res.rows[0]?.feed ?? null;
+}
+
 async function checkFeed(tx: Tx, entityId: string, accountId: string, custodialId: string, postingDate: string): Promise<void> {
-  const res = await tx.execute<{ feed: string | null; first: string | null }>(sql`
-    SELECT (SELECT min(r.posted_date)::text FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-             WHERE p.entity_id = ${entityId}::uuid AND p.custodial_account_id = ${custodialId}::uuid) AS feed,
-           (SELECT min(e.posting_date)::text FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+  const feed = await feedStartOf(tx, entityId, custodialId);
+  const res = await tx.execute<{ first: string | null }>(sql`
+    SELECT (SELECT min(e.posting_date)::text FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
              WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.reverses_entry_id IS NULL AND e.source_ref IS DISTINCT FROM 'opening'
                AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)) AS first`);
-  const { feed, first } = res.rows[0]!;
+  const { first } = res.rows[0]!;
   if (feed === null) throw new LedgerInputError('no_imports', 'the account has no imported transactions yet');
   const start = first !== null && first < feed ? first : feed;
   if (postingDate >= start) throw new LedgerInputError('before_feed', 'an opening balance is dated before the feed starts', { feedStart: start });
@@ -240,6 +246,10 @@ async function writeAdjustment(tx: Tx, entityId: string, b: AdjustmentInput, lin
   const entry = await insertEntry(tx, { entityId, postingDate: b.postingDate, description: b.reason, sourceRef: 'adjustment' }, link);
   const locked = await lockedOf(tx, entityId, b.custodialAccountId);
   if (locked.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: 1 });
+  // F2 (architect-points §5, SC §15): the adjustment is not dated before its account's feed, and an account with no raw row takes none (never a pass).
+  const feed = await feedStartOf(tx, entityId, b.custodialAccountId);
+  if (feed === null) throw new LedgerInputError('no_imports', 'the account has no imported transactions yet');
+  if (b.postingDate < feed) throw new LedgerInputError('before_feed', 'an adjustment is dated on or after the feed starts', { feedStart: feed });
   let offset: { id: string; currency: string };
   if (b.offsetAccountId === null) offset = await reconAccount(tx, entityId);
   else {

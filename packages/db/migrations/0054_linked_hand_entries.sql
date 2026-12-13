@@ -433,6 +433,16 @@ CREATE OR REPLACE FUNCTION app.check_manual_entry() RETURNS trigger
       IF v_n <> 2 OR v_nlocked <> 1 OR v_nother <> 1 OR v_pos <> 1 OR v_neg <> 1 THEN
         RAISE EXCEPTION 'journal entry % is not a reconciliation adjustment', NEW.id USING ERRCODE = '23514';
       END IF;
+      -- F2 (architect-points §5, SC §15): not dated before the feed. The feed start is read exactly as F1 reads it below; no raw row refuses.
+      SELECT a.custodial_account_id INTO v_cust
+        FROM public.journal_line l JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+       WHERE l.entry_id = NEW.id AND EXISTS (SELECT 1 FROM public.custodial_account c WHERE c.entity_id = a.entity_id AND c.id = a.custodial_account_id AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))) LIMIT 1;
+      SELECT min(r.posted_date) INTO v_feed
+        FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+       WHERE p.entity_id = NEW.entity_id AND p.custodial_account_id = v_cust;
+      IF v_feed IS NULL OR NEW.posting_date < v_feed THEN
+        RAISE EXCEPTION $m$journal entry % is dated before its account's feed$m$, NEW.id USING ERRCODE = '23514';
+      END IF;
       RETURN NULL;
     END IF;
 
