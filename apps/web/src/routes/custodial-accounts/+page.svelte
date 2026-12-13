@@ -182,7 +182,7 @@
     entityId={data.entityId}
     entity={data.entity?.name ?? 'this entity'}
     account={{ ...t.account, inactive: false }}
-    linked={{ custodialName: t.custodialName, institution: t.institution, last4: t.last4, accountType: t.accountType, feedStart: t.feedStart }}
+    linked={{ custodialName: t.custodialName, institution: t.institution, last4: t.last4, accountType: t.accountType, feedStart: t.feedStart, feedStarts: data.linked[setting.id]?.feed.ranges.map((r) => r.start) }}
     returnFocus={back}
     onclose={() => (setting = null)}
     ondone={handDone}

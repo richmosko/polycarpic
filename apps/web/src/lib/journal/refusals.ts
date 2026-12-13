@@ -20,6 +20,8 @@ export type JournalRefusal = {
   /** before_feed: the As of field is marked invalid, with these words under it, and the cap moves to this day. */
   feedStart?: string;
   asOfHelp?: string;
+  /** The bound is an entry by hand, not the start of a feed: no words about imports. */
+  plain?: boolean;
   /** The server did not answer, so the list behind the dialog is read again (SC7). */
   unknown?: boolean;
 };
@@ -36,6 +38,8 @@ const NO_ANSWER: Record<Mode, string> = {
 };
 
 export type Context = {
+  /** The start of each of the account's feed ranges: a before_feed bound that is none of them is an entry by hand, not the feed (POLY-220 addendum 3). */
+  feedStarts?: string[];
   entity: string;
   mode: Mode;
   /** "1100-004 Cash in the safe" for a line number, or the opening balance's account when the line is 0. */
@@ -71,6 +75,10 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   }
   if (adjusting && status === 422 && code === 'no_imports') {
     return dead(`${c.custodial ?? c.account(1)} has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.`);
+  }
+  if (status === 409 && code === 'before_feed' && a.feedStart && c.feedStarts && !c.feedStarts.includes(a.feedStart)) {
+    const day = longDate(a.feedStart);
+    return live(`${c.custodial ?? c.account(0)} has an entry dated ${day}, so its opening balance must be dated before that. Choose an earlier date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day} to post.`, plain: true });
   }
   if (status === 409 && code === 'before_feed' && a.feedStart) {
     const day = longDate(a.feedStart);
