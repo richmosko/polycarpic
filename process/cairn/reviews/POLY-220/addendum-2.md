@@ -1,6 +1,6 @@
-# POLY-220 ruling, Addendum 2: where the map is called, and gate-check's lists (architect)
+# POLY-220 ruling, Addendum 2: the map's place, gate-check, the openapi query flag, and backend's calls (architect)
 
-Against the frozen ruling @ `130e9662` and Addendum 1 @ `b5800c84`. Raised by backend-220. Recipients: backend-220, qa-220, seceng-220, team-lead.
+Against the frozen ruling @ `130e9662` and Addendum 1 @ `b5800c84`. Raised by backend-220. Recipients: backend-220, qa-220, frontend-220, seceng-220, team-lead. §1–§3 were first pushed @ `06bbcc0e`; §4–§6 complete the addendum in this one file.
 
 ## 1. The map lives in `@poly/ledger`, and `@poly/import` does not depend on it
 
@@ -35,3 +35,41 @@ Addendum 1 replaced it. `GRANT SELECT (entity_id, id, starts_on) ON custodial_fe
 - pgTAP `02`: no `poly_govern` policy on the new table, so a policy list compared whole would catch a leftover.
 
 No count in ruling §3.9 or §9 changes.
+
+## 4. The openapi generator's query flag
+
+**Ruled: fix the generator.** `before` is not made required. In `apps/web/scripts/openapi.ts` (`:26–29`), a query parameter's `required` is `!schema.isOptional()`, not the constant `true`. This is backend's edit; the path is added to backend's list under this addendum. `openapi.json` is regenerated.
+
+**Test (qa, in `apps/web/src/lib/api/openapi-contract.test.ts`):**
+- `GET …/held`: `before` has `required: false`.
+- `GET …/feed-start`: `date` has `required: true`.
+- Every query parameter that already existed keeps `required: true`.
+- **Red on the fault:** the constant.
+
+## 5. `log.schema.json`
+
+**Confirmed: no change.** `event` is a pattern, not a list (`log.schema.json:13`). The keys the ruling allows, `outcome` and `entity_id`, are already declared (`:32` and its `entity_id` entry). So ruling §5's sentence "gains the event" and §7's row are void for this file, and it leaves backend's path list.
+
+Seceng's SC10 (`{outcome, entity_id}` only; no date and no cursor) is held by the log-capture tests, not by the schema.
+
+## 6. backend's six calls
+
+| # | Call | Ruling |
+|---|---|---|
+| 1 (S) | `map_provider_account` and `move_feed_start` in `def137`, not in `definers` | **Accepted.** This is §2 above. |
+| 2 (S) | `end_connection_feeds` ends only the accounts the unlinking connection fed | **Accepted, in this exact form.** It considers only the custodial accounts C that have a provider account on this connection mapped to C. Of those, it ends each C that has an open range and no provider account mapped on a `linked` connection once this row's state is `unlinking`. Any other account's open range is untouched by this unlink, even one with no linked provider account (a backfilled case): its end waits for a manager's unmap. |
+| 3 (S) | A move to the current start is a no-op | **Accepted.** Step-up, role, seat, lock and the reason check (B5) run first, as for any move. A start equal to the open version's `starts_on` then returns that date and writes no version and no `audit_event`. The route answers 200 `{feedStart}`. |
+| 4 | `import_posted` names the **latest** import or adjustment in `[S, S′)` | **Not accepted: it names the earliest.** The page's sentence, "Choose Mar 6, 2025 or earlier" (`#move-refused-posted`, `#move-later-blocked`), is the highest new start that passes, which is the earliest blocking line's date. `hand_entry_after` names the **latest** live `manual` or `opening` line on or after S′, because the new start must come after it. Both texts' `%` date take these values. |
+| 5 | The held cursor is `<date>_<rawId>` | **Accepted.** Order `posted_date DESC, id DESC`. The cursor is that row's `YYYY-MM-DD_<uuid>`, matched whole by `^\d{4}-\d{2}-\d{2}_[0-9a-f-]{36}$`; any other value is 400 `invalid`. It is opaque to the page and appears in no log line (SC10). |
+| 6 (S) | `custodial.staged` excludes held rows | **Accepted.** `staged` is the rows that can still post (POLY-216's `#adjust-pending`). PC8's visibility is held by `held.count`, the held list and For review's held rows. **Test:** for one account, `staged.count + held.count` equals its unposted rows on mapped provider accounts, and a row moved into the range by a move earlier leaves `held` and joins `staged`. |
+
+## Pins this moves (§4–§6)
+
+- `openapi.json`: the `before` flag.
+- `openapi-contract.test.ts`: the three assertions in §4.
+- The `prosrc` pin for `move_feed_start`: its no-op branch and the earliest-date read.
+- The feed-move tests: the `import_posted` and `hand_entry_after` dates, and the no-op case with no version and no audit.
+
+No count changes.
+
+**Seceng's word on the S rows (1, 2, 3, 6):** asked at this push; recorded here when given.
