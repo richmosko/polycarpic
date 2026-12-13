@@ -34,9 +34,9 @@ Outside this loop: the Custodial Accounts intro reads "a connection's account im
 
 The seed cannot reach them without SQL or a fault: adjust-refused-feed, adjust-refused-role, -network and -unavailable, adjust-posting, opening-posting, opening-refused-feed and -exists (server races and outages); adjust-dup-posted (no posted import on the seed); adjust-card (no card account); for-review-before-opening (no import before the opening). The e2e suite at bfc72734 (399/399) asserts their texts.
 
-## Recheck at 682a7ef0
+## Recheck at 1606f559
 
-Fresh build of 682a7ef0, seeded by serve.ts (Travel Card ··7777 added). Desktop and 390px; dark for adjust-filled, adjust-popover and opening-on-posted. Unreached states reached by a temp script (not committed): request intercepts on POST `journal-entries`, one For review post, and two superuser INSERTs of raw import rows. Screenshots and texts: `/Users/mosko/Projects/polycarpic/.claude/worktrees/ux-216/temp/poly-216-check/recheck/<state>-<d|p|dd>.png`, `texts.json`.
+Fresh build of 1606f559 (frontend-216's V4 on backend's fields and G1 as a function; no `apps/` or `packages/` change between it and the tip checked), seeded by serve.ts (Travel Card ··7777 added). Desktop and 390px; dark for adjust-filled, adjust-popover and opening-on-posted. Unreached states reached by a temp script (not committed): request intercepts on POST `journal-entries`, one For review post, and two superuser INSERTs of raw import rows. Screenshots and texts: `/Users/mosko/Projects/polycarpic/.claude/worktrees/ux-216/temp/poly-216-check/recheck/<state>-<d|p|dd>.png`, `texts.json`.
 
 | Item | Result | Evidence |
 |---|---|---|
@@ -63,7 +63,7 @@ Newly reached states:
 | adjust-refused-feed | match: text exact, Date invalid with "Choose a date on or after Mar 15, 2026.", help and `min` moved | adjust-refused-feed-d, -p |
 | no_imports (adjustment) | match, Close only | adjust-refused-noimports-d |
 | opening-refused-feed, opening-refused-exists | match, texts exact (on Travel Card) | opening-refused-feed-d, opening-refused-exists-d |
-| adjust-dup-posted | match: "…Posted as JE-000004…", Post anyway and Open that entry | adjust-dup-posted-d, -p |
+| adjust-dup-posted | match: "…Posted as JE-000002…", Post anyway and Open that entry | adjust-dup-posted-d, -p |
 | for-review-before-opening | **deviation V12**: the caution text is exact and the checkbox is disabled, but the row's Review still opens the post dialog, and Post answers the generic "Not posted. Something went wrong on our side…" (spec: the row cannot be selected or posted) | for-review-before-opening-d, for-review-before-opening-post-d |
 | V13 (new, minor) | at 390px the `info` icon of the 3200 note touches its text ("ⓘ3200") | adjust-card-p |
 
