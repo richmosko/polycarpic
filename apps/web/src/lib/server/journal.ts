@@ -34,6 +34,7 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
     case 'not_adjustable':
       return refuse(422, e.code);
     case 'before_feed':
+      return reply(409, { code: e.code, feedStart: e.feedStart, ...(e.bound === undefined ? {} : { bound: e.bound }) });
     case 'in_feed_range':
       return reply(409, { code: e.code, feedStart: e.feedStart });
     // POLY-220 SC10: the code and only a date or Journal ID the manager already reads on the card or on Posted.

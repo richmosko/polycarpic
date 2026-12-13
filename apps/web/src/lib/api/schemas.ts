@@ -439,7 +439,9 @@ export const journalError = z.strictObject({
   at: z.string().optional(),
   /** `before_feed` and `in_feed_range`: the first day of the account's feed, a date the manager already reads on the card (POLY-216 SC11). */
   feedStart: z.iso.date().optional(),
-  /** `hand_entry_after`: the latest hand line's date; `import_posted`: the latest import or adjustment's date (POLY-220 SC10). Dates the card already shows. */
+  /** `before_feed`: whether `feedStart` is the feed's start or the account's first hand line (POLY-220 Addendum 3). */
+  bound: z.enum(['feed', 'entry']).optional(),
+  /** `hand_entry_after`: the latest hand line's date; `import_posted`: the earliest blocking import or adjustment's date (POLY-220 SC10). Dates the card already shows. */
   date: z.iso.date().optional(),
 });
 

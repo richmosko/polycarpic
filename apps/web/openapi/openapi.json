@@ -7143,6 +7143,13 @@
                     "at": {
                       "type": "string"
                     },
+                    "bound": {
+                      "enum": [
+                        "feed",
+                        "entry"
+                      ],
+                      "type": "string"
+                    },
                     "by": {
                       "anyOf": [
                         {
@@ -13046,6 +13053,13 @@
                     "at": {
                       "type": "string"
                     },
+                    "bound": {
+                      "enum": [
+                        "feed",
+                        "entry"
+                      ],
+                      "type": "string"
+                    },
                     "by": {
                       "anyOf": [
                         {
@@ -13338,6 +13352,13 @@
                   "additionalProperties": false,
                   "properties": {
                     "at": {
+                      "type": "string"
+                    },
+                    "bound": {
+                      "enum": [
+                        "feed",
+                        "entry"
+                      ],
                       "type": "string"
                     },
                     "by": {
@@ -14099,6 +14120,13 @@
                     "at": {
                       "type": "string"
                     },
+                    "bound": {
+                      "enum": [
+                        "feed",
+                        "entry"
+                      ],
+                      "type": "string"
+                    },
                     "by": {
                       "anyOf": [
                         {
@@ -14391,6 +14419,13 @@
                   "additionalProperties": false,
                   "properties": {
                     "at": {
+                      "type": "string"
+                    },
+                    "bound": {
+                      "enum": [
+                        "feed",
+                        "entry"
+                      ],
                       "type": "string"
                     },
                     "by": {
@@ -16939,6 +16974,13 @@
                   "additionalProperties": false,
                   "properties": {
                     "at": {
+                      "type": "string"
+                    },
+                    "bound": {
+                      "enum": [
+                        "feed",
+                        "entry"
+                      ],
                       "type": "string"
                     },
                     "by": {

@@ -14,9 +14,11 @@ export class LedgerInputError extends Error {
   feedStart?: string;
   /** The end of the feed just before a held day (`in_hand_range`, POLY-220 ruling §4). */
   feedEnd?: string;
+  /** `before_feed`: what `feedStart` is the bound of. `entry` only when the account's first live non-opening line is strictly earlier than every feed start; a tie and every adjustment refusal is `feed` (Addendum 3). */
+  bound?: 'feed' | 'entry';
   /** The date a feed refusal names: the latest hand line (`hand_entry_after`) or import or adjustment (`import_posted`). */
   date?: string;
-  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string; feedStart?: string; feedEnd?: string; date?: string }) {
+  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string; feedStart?: string; feedEnd?: string; date?: string; bound?: 'feed' | 'entry' }) {
     super(message);
     this.name = 'LedgerInputError';
     this.code = code;
@@ -24,6 +26,7 @@ export class LedgerInputError extends Error {
     if (extra?.journalNumber !== undefined) this.journalNumber = extra.journalNumber;
     if (extra?.feedStart !== undefined) this.feedStart = extra.feedStart;
     if (extra?.feedEnd !== undefined) this.feedEnd = extra.feedEnd;
+    if (extra?.bound !== undefined) this.bound = extra.bound;
     if (extra?.date !== undefined) this.date = extra.date;
   }
 }

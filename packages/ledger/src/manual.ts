@@ -158,8 +158,9 @@ async function checkFeed(tx: Tx, entityId: string, accountId: string, custodialI
                AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)) AS first`);
   const { feed, first } = res.rows[0]!;
   if (feed === null) return;
-  const start = first !== null && first < feed ? first : feed;
-  if (postingDate >= start) throw new LedgerInputError('before_feed', 'an opening balance must be dated before the feed starts', { feedStart: start });
+  const byEntry = first !== null && first < feed;
+  const start = byEntry ? first : feed;
+  if (postingDate >= start) throw new LedgerInputError('before_feed', 'an opening balance must be dated before the feed starts', { feedStart: start, bound: byEntry ? 'entry' : 'feed' });
 }
 
 async function liveOpening(tx: Tx, entityId: string, accountId: string): Promise<string | null> {
@@ -252,7 +253,7 @@ async function writeAdjustment(tx: Tx, entityId: string, b: AdjustmentInput, lin
        ORDER BY (c.ends_on IS NULL) DESC, c.starts_on DESC LIMIT 1`);
     const latest = ranges.rows[0]?.starts_on;
     if (latest === undefined) throw new LedgerInputError('not_adjustable', 'the account is kept by hand and takes no adjustment');
-    throw new LedgerInputError('before_feed', 'an adjustment must be dated on a day its feed covers', { feedStart: latest });
+    throw new LedgerInputError('before_feed', 'an adjustment must be dated on a day its feed covers', { feedStart: latest, bound: 'feed' });
   }
   let offset: { id: string; currency: string };
   if (b.offsetAccountId === null) offset = await reconAccount(tx, entityId);
