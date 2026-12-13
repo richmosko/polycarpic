@@ -42,6 +42,7 @@ Read at origin `6bbf0782`. Migration 0055 is unchanged since `a8216975` (838 lin
   - **Test (qa):** in a transaction, enter a non-session identity (for example the worker's job context, kind `system:import_poll`), then `SET LOCAL ROLE poly_app` and call each definer directly. Each must give 42501 `no user in context`.
     - For the map, use a call that changes no range (a tracked-only write, or an unmap that ends nothing). It is red on the body without the check: the call commits.
     - For the move, assert the exact message. Without the check it is `step_up_required`, which is red against `no user in context`.
+  - **Built at `29c5364c`: matches.** The 0055 diff from `a8216975` is exactly the two checks, in the stated positions, with no other line changed. qa's dedicated test is not yet on origin.
 - **N3.** Lock order. `unlink_connection` locks the connection row and then the entity (now inside `end_connection_feeds`). That order already held before 0055, through the statement-level write-seq bump on `provider_connection`. A deadlock against a path that takes the opposite order aborts one side with 40P01. That fails closed, and nothing here is new.
 
 ## 2. `@poly/ledger` feeds module and the routes
