@@ -161,7 +161,7 @@ async function checkFeed(tx: Tx, entityId: string, accountId: string, custodialI
   const { first } = res.rows[0]!;
   if (feed === null) throw new LedgerInputError('no_imports', 'the account has no imported transactions yet');
   const start = first !== null && first < feed ? first : feed;
-  if (postingDate >= start) throw new LedgerInputError('before_feed', 'an opening balance is dated before the feed starts', { feedStart: start });
+  if (postingDate >= start) throw new LedgerInputError('before_feed', 'an opening balance must be dated before the feed starts', { feedStart: start });
 }
 
 async function liveOpening(tx: Tx, entityId: string, accountId: string): Promise<string | null> {
@@ -249,7 +249,7 @@ async function writeAdjustment(tx: Tx, entityId: string, b: AdjustmentInput, lin
   // F2 (architect-points §5, SC §15): the adjustment is not dated before its account's feed, and an account with no raw row takes none (never a pass).
   const feed = await feedStartOf(tx, entityId, b.custodialAccountId);
   if (feed === null) throw new LedgerInputError('no_imports', 'the account has no imported transactions yet');
-  if (b.postingDate < feed) throw new LedgerInputError('before_feed', 'an adjustment is dated on or after the feed starts', { feedStart: feed });
+  if (b.postingDate < feed) throw new LedgerInputError('before_feed', 'an adjustment must be dated on or after the feed starts', { feedStart: feed });
   let offset: { id: string; currency: string };
   if (b.offsetAccountId === null) offset = await reconAccount(tx, entityId);
   else {
