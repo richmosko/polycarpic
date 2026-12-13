@@ -87,3 +87,8 @@ Still open with the Principal: D12, D7/D8.
 
 Principal's pick, 2026-12-12: D12, no step-up on a balance adjustment or its correction (as ruled, R14).
 Still open with the Principal: D7/D8.
+
+### @team-lead — 2026-12-12
+
+Principal's pick, 2026-12-12: D7 and D8 as drawn. On a linked account the opening balance is not offered until the first import (`no_imports`); one opening balance, then imports; itemised history from before the feed comes by file upload (POLY-77), not by hand entries.
+No point is open with the Principal. Every `[P:…]` row of the ruling stands as written.
