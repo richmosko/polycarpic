@@ -51,7 +51,7 @@ export const T216 = {
 // ------------------------------------------------------------------ route answers (ruling §5)
 export const R216 = {
   notAdjustable: { status: 422, body: { code: 'not_adjustable' } },
-  beforeFeed: (feedStart: string) => ({ status: 409, body: { code: 'before_feed', feedStart } }),
+  beforeFeed: (feedStart: string, bound: 'feed' | 'entry' = 'feed') => ({ status: 409, body: { code: 'before_feed', feedStart, bound } }), // Addendum 3 correction @ 824a3416: the body names its bound
 } as const;
 
 // ------------------------------------------------------------------ fixtures
