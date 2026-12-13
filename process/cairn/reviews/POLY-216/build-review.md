@@ -78,7 +78,7 @@
 - `index.test.ts`'s ruled export list gains both names.
 - The journal SQL now sits in the ledger package, as U5 and `journal-sql.test.ts` require.
 
-The other changes are tests only: one `‮` escape in `adjust.test.ts`, and a new SC10 e2e test (one duplicates request per field commit, none per keystroke), which §8 of the ruling asks for. **The verdict stands at `c4b46ae2`.**
+The other changes are tests only: one U+202E escape in `adjust.test.ts`, and a new SC10 e2e test (one duplicates request per field commit, none per keystroke), which §8 of the ruling asks for. **The verdict stands at `c4b46ae2`.**
 
 ## 6. The read-contract change (`c4b46ae2..1effd086`, packages and apps)
 
