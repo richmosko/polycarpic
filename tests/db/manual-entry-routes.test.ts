@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
-import { count, world, type World } from './helpers/posting';
+import { count, handPost, legs, raw, world, type World } from './helpers/posting';
 import { must } from './helpers/pg';
 import { clearLog, logLines, rawLog, webErrors, logStream } from './helpers/web-log';
 import { connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
@@ -319,12 +319,9 @@ describe('not_correctable (the original is not a hand entry, is a reversal, or t
     let target = orig.entryId;
     let b: unknown = body();
     if (what.startsWith('imported')) {
-      target = await asUser(w.manager, async (q) => {
-        const id = await rawEntry(q, w, 'import'); // POLY-216: 'imported' is now the marker 'import' (an unmarked entry cannot exist)
-        await rawLine(q, w, id, 1, w.expenses, '5.0000');
-        await rawLine(q, w, id, 2, w.income, '-5.0000');
-        return id;
-      });
+      // POLY-216: an imported entry is one posted from a bank row (marker 'import', linked to its draft); an unmarked entry cannot exist
+      const r = raw(w, { date: '2026-01-05', amount: '-5.00' });
+      target = (await handPost(w, w.manager, [r], legs(w, r))).entry;
     }
     if (what === 'reversal') {
       const c = await correctRoute(w, w.manager, orig.entryId, body());

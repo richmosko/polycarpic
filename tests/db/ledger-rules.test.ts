@@ -15,7 +15,9 @@ const one = (sql: string) => must(sql, f.db).rows[0];
 const NO_ACTOR = 'journal entries need a signed-in user';
 const RLS = 'new row violates row-level security policy for table "journal_entry"';
 const counter = (e: string) => Number(one(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`)[0]);
-const entry = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${e}', '2026-02-01', 'r', 'import') RETURNING id`; // 'import': the hand guards fire before the foreign keys these cases pin
+const entry = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${e}', '2026-02-01', 'r', 'manual') RETURNING id`;
+// 'import' only where a foreign key is pinned: the 'manual' line guard (23514) answers before it; the entry is never committed there
+const entryImport = (e: string) => entry(e).replace("'manual'", "'import'");
 
 beforeAll(async () => { f = await ledgerFixture(); });
 afterAll(async () => { await f?.close(); });
@@ -189,7 +191,7 @@ describe('the composite same-entity keys (G2): one test per key, each with a pos
     const { AF: b } = acc();
     const c = await openSuper(f.db, M);
     try {
-      const id = (await c.q(entry(f.S.entity)))[0].id;
+      const id = (await c.q(entryImport(f.S.entity)))[0].id;
       const r = await failOf(c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, f.S.entity, b.cash]));
       expect(r?.code).toBe('23503');
       expect(r?.constraint).toMatch(/account/);

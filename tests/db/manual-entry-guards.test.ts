@@ -195,7 +195,11 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
 });
 
 /** The id of 3200 (Reconciliation adjustments) in the entity: the only account an adjustment's second line may take. */
-const adj3200 = (): string => one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND number = '3200'`)[0]!;
+const adj3200 = (): string => {
+  const r = rowsOf(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND number = '3200'`);
+  if (!r.length) throw new Error('account 3200 is not seeded in this entity (red until the D1 seed, build part 2)');
+  return r[0]![0]!;
+};
 /** An adjustment's two lines on a locked account and 3200 (A1, L5). */
 async function adjLines(q: Q, id: string, amount = D): Promise<void> {
   await rawLine(q, w, id, 1, h.custodialCash, amount);
