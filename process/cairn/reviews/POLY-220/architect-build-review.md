@@ -1,0 +1,65 @@
+# POLY-220 architect build review (read in progress; no verdict)
+
+Read against the frozen ruling @ `130e9662` and Addenda 1–6, on origin @ `6bbf0782`. The verdict waits for pnpm pre-pr and the final sha the lead names.
+
+## Counts the ruling pins
+
+| Pin | Ruled | @ 6bbf0782 | Read by |
+|---|---|---|---|
+| `ERROR_CODES` | 54: +in_feed_range, hand_entry_after, import_posted, in_hand_range, feed_overlap, feed_open; −no_imports | 54, all six present, `no_imports` absent | `apps/web/src/lib/api/schemas.ts:184` |
+| Registry operations (`method:` count) | 41 | 41 | `apps/web/src/lib/api/registry.ts` |
+| `definers.json` | 137 | 137 | `packages/db/sql/definers.json` |
+| `LEDGER_TRIGGERS` | 135 | 135 | `infra/backup/restore-lib.sh` |
+| Export tables (`exported`) | 16, with `custodial_feed_range` carrying `moved_from` (Add. 1) | 16; 14 columns including `moved_from` | `packages/ledger/export/lists.json` |
+| gate-check `definers` / `def137` (Add. 2 §2) | +3 / +2 | `end_connection_feeds`, `check_import_feed` (poly_journal), `audit_feed_range` (poly_govern) / `map_provider_account`, `move_feed_start` | `infra/postgres/gate-check.sql:135`, `:87` |
+
+## Boundaries and generator
+
+- **The map lives in `@poly/ledger`** (Add. 2 §1). `packages/import/src` holds no `@poly/ledger` import and no `mapAccount`. The route `PATCH …/provider-accounts/[pa]` calls `mapProviderAccount` directly.
+- **`layers.json`:** `@poly/import`'s `allow` is `["db","secrets"]`. `reservedLiterals` pins `map_provider_account` and `move_feed_start` to `packages/ledger/src/feeds.ts`. posting → ledger is allowed, as `heldInfo` needs (Add. 6 correction).
+- **openapi** (Add. 2 §4): `apps/web/scripts/openapi.ts:29` reads `required: !(schema as z.ZodType).isOptional()`.
+
+## 0055 against the ruling and addenda
+
+| Point | Found |
+|---|---|
+| `moved_from` and its CHECK (Add. 1) | `:22`, `:39` `CHECK ((kind = 'moved') = (moved_from IS NOT NULL))`. The guard compares it to the superseded start (`:99`). The audit reads `NEW.moved_from` and no table |
+| No `poly_govern` read (Add. 1, 2 §3) | none granted |
+| Purge (Add. 4) | `:47` `SELECT (entity_id), DELETE`; both policies `:52–53` |
+| `poly_journal` reads (Add. 2 §7, Add. 5 §8) | `provider_connection (id, entity_id, state, created_at)` `:148`; `provider_account (connection_id, tracked)` `:150` |
+| `poly_app` UPDATE (custodial_account_id) revoked | `:153` |
+| Map no-op compares both columns (Add. 5 §6) | `:205–210`; a tracked-only change writes `tracked` alone |
+| Backfill checks 1–6, case (d) from `created_at` (Add. 2 §7) | `:785–828`; `:741` |
+| `bump_write_seq` grant and revoke around the triggers (Add. 4 §1) | revoke `:139` |
+| Temporary `entity (id, purged_at)` read for the backfill | granted `:155`, policy `:156`, dropped and revoked `:834–835`: the 0034/0036/0042/0044 form; the net ACL is unchanged |
+
+## Reads
+
+| Point | Found |
+|---|---|
+| Preview body (Add. 5 §5) | `feedPreviewAnswer` is strict `{offered, stopped}` of `previewSide` (`schemas.ts:452`) |
+| `EntryAccount.lockedAccount` (Add. 5 §7) | `manual-reads.ts:75`, `chart-types.ts:84` |
+| `handSpans`, `opening.date` (Add. 6) | `custodial.ts:404`, `:571` |
+| Viewer's `moves.by` (Add. 6 correction) | `custodial.ts:555`: `{kind: 'manager'}` when not a manager |
+| `lastRow` per mapped provider account (ruling §4) | `packages/import/src/list.ts:83` |
+
+## Findings needing a build change
+
+None so far.
+
+## ARCH changes this loop owes (prepared, to land after green)
+
+1. **§3.2 Hand entries (`#invariants`):** the "feed start" definition, today the earliest `posted_date` of any raw row, becomes the stored ranges:
+   - the definition: `custodial_feed_range`, the `custodial_feed_current` view and `app.feed_start_at`; half-open; the guard; the version kinds;
+   - "The feed" bullet: H1–H4, with an unfed account taking entries by hand and `in_feed_range` / `in_hand_range`;
+   - the line "an adjustment is refused when its locked account has no feed start" changes to "no current range".
+2. **§3.2 new bullet, feed ranges:** how a range opens (S1 at the map, with step-up), moves (S2, the reason check, step-up) and ends (E1 at an unmap or unlink, the trigger on linked→unlinking; a provider revoke ends none). Also held rows (V1), and the backfill's outcomes by state.
+3. **§3.1 Core entities (`#erd`):** a `custodial_feed_range` row (insert-only, the guard, the purge's delete). The `provider_account` row: the map goes through `app.map_provider_account` only, and `poly_app` holds no UPDATE of `custodial_account_id`.
+4. **§4.2a (`#flow-hand-entry`):**
+   - the 422 list drops `no_imports`, and the new codes are added with their statuses;
+   - `before_feed`'s `feedStart` (Add. 3) is unchanged in meaning;
+   - the map, move, preview and held routes get their order and refusals.
+5. **§4.2 (`#flow-import`):** For review's `held` field, and posting refusing a held row (`in_hand_range`).
+6. **§2.2 / §2.4 (`#component-table`, `#screen-dtos`):** the map moves to `@poly/ledger` (`feeds.ts`), and `@poly/import`'s row loses it. The Custodial Accounts card DTO gains ranges, hand spans, held and moves.
+7. **§3.4 purge:** `custodial_feed_range` joins the purged tables.
+8. **§3.4c export:** 16 tables.
