@@ -3,19 +3,22 @@
 /** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
 export type Decimal = string;
 
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable' | 'not_adjustable' | 'no_imports' | 'before_feed';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   /** 1-based line of a hand entry that a step-5 refusal names (POLY-211 §2.1). */
   line?: number;
   /** The journal number of the live opening balance (`opening_exists`). */
   journalNumber?: string;
-  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string }) {
+  /** The first day of the custodial account's feed (`before_feed`, POLY-216 ruling §4). */
+  feedStart?: string;
+  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string; feedStart?: string }) {
     super(message);
     this.name = 'LedgerInputError';
     this.code = code;
     if (extra?.line !== undefined) this.line = extra.line;
     if (extra?.journalNumber !== undefined) this.journalNumber = extra.journalNumber;
+    if (extra?.feedStart !== undefined) this.feedStart = extra.feedStart;
   }
 }
 

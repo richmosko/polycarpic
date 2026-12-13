@@ -3,7 +3,14 @@
 import { sql, type Tx } from '@poly/db';
 import type { Decimal } from './errors.ts';
 import { UUID } from './entry-sql.ts';
-import type { AccountClass, EntryAccount, EntrySide, EntryTakes } from './chart-types.ts';
+import type { AccountClass, DuplicateCandidate, EntryAccount, EntrySide, EntryTakes } from './chart-types.ts';
+
+// POLY-216 seam (qa, test seam commit): signature only; backend-lead builds the body (ruling §4, R10).
+export async function duplicateCandidates(
+  _tx: Tx, _entityId: string, _custodialAccountId: string, _q: { date: string; direction: 'increase' | 'decrease'; amount: string },
+): Promise<DuplicateCandidate[]> {
+  throw new Error('POLY-216: duplicateCandidates is not built');
+}
 
 /**
  * Every non-root account of the entity, in number order, with its class and whether a hand line may name it (`takes`, ruling §2.2). The order

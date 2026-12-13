@@ -78,10 +78,33 @@ export interface EntryAccount {
 /** The two routes' bodies. Set opening balance names its account; its correction does not (the account is the original's). */
 export type PostBody =
   | { kind: 'entry'; postingDate: string; description: string; lines: ManualLine[] }
-  | { kind: 'opening'; accountId: string; postingDate: string; amount: string };
+  | { kind: 'opening'; accountId: string; postingDate: string; amount: string }
+  | ({ kind: 'adjustment'; custodialAccountId: string } & AdjustmentFields);
 export type CorrectBody =
   | { kind: 'entry'; postingDate: string; description: string; lines: ManualLine[] }
-  | { kind: 'opening'; postingDate: string; amount: string };
+  | { kind: 'opening'; postingDate: string; amount: string }
+  | ({ kind: 'adjustment' } & AdjustmentFields);
+/** POLY-216 ruling §4/§5. `offsetAccountId: null` = the entity's Reconciliation adjustments account; else a hand-predicate account. `reason` becomes the entry's description. */
+export interface AdjustmentFields {
+  direction: 'increase' | 'decrease';
+  amount: string;
+  postingDate: string;
+  reason: string;
+  offsetAccountId: string | null;
+}
+export interface AdjustmentInput extends AdjustmentFields {
+  custodialAccountId: string;
+}
+/** POLY-216 ruling §4: one candidate of the possible-duplicate read. */
+export interface DuplicateCandidate {
+  rawTransactionId: string;
+  date: string;
+  payee: string;
+  amount: string;
+  status: 'review' | 'posted';
+  entryId: string | null;
+  journalNumber: string | null;
+}
 export interface ManualPosted {
   entryId: string;
   journalNumber: string;

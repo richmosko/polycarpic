@@ -7,10 +7,11 @@ import { sql, type Tx } from '@poly/db';
 import { LedgerForbidden, LedgerInputError, LedgerRefused } from './errors.ts';
 import { refused } from './internal.ts';
 import { checkDate, insertEntry, insertLines, TEXT_CONTROLS, UUID, writeReversal, type LineInput } from './entry-sql.ts';
+import type { AdjustmentInput } from './chart-types.ts';
 import { MANUAL_AMOUNT, MANUAL_MAX_LINES, MANUAL_TEXT_MAX, type CorrectBody, type ManualCorrected, type ManualLine, type ManualPosted } from './chart-types.ts';
 
 export { MANUAL_MAX_LINES };
-export type { CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes } from './chart-types.ts';
+export type { AdjustmentInput, AdjustmentFields, DuplicateCandidate, CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes } from './chart-types.ts';
 
 export interface ManualEntryInput {
   postingDate: string;
@@ -262,4 +263,9 @@ export async function correctManualEntry(tx: Tx, entityId: string, entryId: stri
     }
     return { reversal: { entryId: reversal.id, journalNumber: reversal.journalNumber }, replacement };
   });
+}
+
+// ---- POLY-216 seam (qa, test seam commit): the signature the tests and the builders share. backend-lead replaces the body (ruling §4). ------
+export async function postAdjustment(_tx: Tx, _entityId: string, _input: AdjustmentInput): Promise<ManualPosted> {
+  throw new Error('POLY-216: postAdjustment is not built');
 }
