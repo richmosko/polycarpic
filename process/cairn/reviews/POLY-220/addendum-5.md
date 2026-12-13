@@ -19,8 +19,8 @@ The drawn "What changes" block (`custodial-feeds.html`) shows a count and a date
 
 An unmap of a provider account that is unmapped but `tracked = true` therefore writes `tracked = false`:
 - it writes no range and needs no step-up, because it opens and ends nothing;
-- `provider_account_50_audit` fires as for any change.
+- it writes no audit event, because `provider_account_50_audit` fires only when `custodial_account_id` changes (`0038:321–322`). Seceng confirms this fits SC6 and E2.
 
 `import-persona-link`'s "Skip for now" expectation holds: all four end `tracked = false` and unmapped. Its PATCH body drops `tracked` (`mapBody` is strict; Part B of pins-review), so it is `{custodialAccountId: null}`. The build changes: the definer's no-op test compares both columns.
 
-**qa adds one case:** the same unmap sent a second time writes nothing and no audit event.
+**qa adds one case:** the first unmap of such an account sets `tracked = false` and writes no audit event. The same unmap sent a second time writes nothing, again with no audit event.
