@@ -72,6 +72,7 @@ test('the export list is exactly the ruled one', () => {
       'moveFeedStart',
       'feedPreview',
       'heldRows',
+      'heldInfo',
     ].sort(),
   );
 });
