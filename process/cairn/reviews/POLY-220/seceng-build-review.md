@@ -1,0 +1,100 @@
+# POLY-220 security build review (seceng) — read in progress, no verdict yet
+
+Read at origin `6bbf0782`. Migration 0055 is unchanged since `a8216975` (838 lines). Checked against the ruling @ `130e9662`, Addenda 1–6, and `seceng-conditions.md` SC1–SC16. The db side is green per `qa-run11-findings.md` @ `e77e7eb2`; I read the code and ran nothing. The verdict waits for `pnpm pre-pr` and the lead's final sha, which gets a delta read.
+
+**No finding needs a migration change.**
+
+## 1. Migration 0055, line by line
+
+| Area | Lines | Against | Result |
+|---|---|---|---|
+| Table and CHECKs | 13–40 | §3.1, A1, Addendum 1 | Met. Each CHECK is a non-NULL boolean on every row (`kind` NOT NULL; `moved_from` CHECK; actor CHECK; provider pair). The `supersedes` FK is same-entity, with UNIQUE. |
+| RLS and grants on the table | 42–53 | §3.1, Addendum 4 | Met. ENABLE + FORCE. `poly_app` SELECT under `visible_entities()`. `poly_journal` SELECT, INSERT (`USING/WITH CHECK (true)`). `poly_purge` `SELECT (entity_id), DELETE`, with both a SELECT and a DELETE policy. No UPDATE or DELETE for any login role. |
+| View | 56–60 | §3.2 | Met. `security_invoker = true`; SELECT for `poly_app` and `poly_journal` only. |
+| Guard | 63–126 | §3.4, SC2, B4, Addendum 1 | Met. INVOKER, owner `poly_owner`, `search_path = ''`. UPDATE is refused. DELETE only for `poly_purge` on a purged entity. INSERT only as `poly_journal`. Then the lock first with a FOUND assert (XX000). Then B4's rules: the supersede pairing; superseded row open, current, same account and feed; `moved` keeps the end NULL and `moved_from` equals the old start; `ended` keeps the start. Then overlap and two-open, excluding empty ranges. ENABLE ALWAYS. |
+| No-truncate, write-seq | 127–140 | SC14, Addendum 4 | Met. `bump_write_seq` EXECUTE goes to `poly_owner` from `poly_journal` and is taken back by `poly_journal` around the three triggers (0050:744–751's form). All ENABLE ALWAYS. |
+| New grants | 143–156 | §3.5, B2, SC11, Addendum 5 §8 | Met. `step_up_fresh` comes from `poly_govern` and `seat_locked` from `poly_authz`, both to `poly_journal`. `provider_connection_journal_select` is present (B2). `poly_journal` gets `SELECT (connection_id, tracked)` and `UPDATE (custodial_account_id, tracked)` on `provider_account`, with an UPDATE policy. **`poly_app`'s `UPDATE (custodial_account_id)` is revoked (D1).** The backfill's temporary entity read is granted at 155–156 and dropped at 834–835. See note N1. |
+| `feed_start_at` | 161–169 | §3.3, SC1 | Met. `sql STABLE`, INVOKER, `search_path = ''`, owner `poly_journal`, EXECUTE `poly_app` and `poly_journal`. It reads the current view only. |
+| `map_provider_account` | 172–282 | §2 B3, S1, E1, SC4–SC6, SC8, Addendum 5 §6 | Met. Owner `poly_journal`, definer, `search_path = ''`, EXECUTE `poly_app` only. The order is B3's: session user, role, seat and both targets filtered by `p_entity` (one P0001), then the lock with FOUND, then the provider account row `FOR UPDATE`. Next, `feed_open` before step-up (this is after the role check, so it is no oracle). Step-up only when the call opens or ends a range. **E is computed before the provider account's row changes** (234–250); it counts raw rows of any status, live imports and live adjustments, and is never below the start. S1: the connection is `linked`, a start is required, it is no later than tomorrow UTC, at or after the last end, and later than every live `manual` or `opening` line. A tracked-only change writes no range and needs no step-up. See note N2. |
+| `move_feed_start` | 285–356 | S2, B5, B6, SC7–SC9, Addendum 2 row 3 | Met. Step-up first, then role, seat and target, then the lock with FOUND, then the open range (else `not_found`). Then the **reason in the database**: NFC, 1–500 code points, and the character class `\x01-\x1F \x7F-\x9F` plus U+061C, U+200E, U+200F, U+202A–U+202E and U+2066–U+2069. That names C1 explicitly, so SC9's U+0085 case is held whatever the ctype. A no-op comes only after all of those. Moving earlier: refused over live hand lines dated on or after S′, and over the previous end. Moving later: the future cap, then B6's `[current start, S′)` window. It writes `moved_from` (Addendum 1). |
+| `end_connection_feeds` | 360–398 | E1, Addendum 2 row 2, SC5 | Met. It locks first with FOUND. It considers only accounts this connection's provider accounts are mapped to, and ends each one left with no provider account on a `linked` connection. E is the same three-way maximum. The actor is the unlinking manager, and a NULL actor fails the actor CHECK, so a non-session writer fails closed. Its EXECUTE goes to `poly_owner` only for the duration of trigger creation (434–446). |
+| `check_import_feed` and two triggers | 401–446 | H4, B1, SC3 | Met. One function on the `journal_entry` insert **and** on the `draft` `entry_id` update, both deferred and ENABLE ALWAYS. The draft branch checks the row being linked, which closes the early-fire path. A provider account that is not mapped is left to `check_import_entry` (`has no custodial account`). |
+| Replaced `check_manual_line` and `check_manual_entry` | 449–678 | SC15 (diff against 0054) | Met. The diff against the 0054 bodies (run whole) changes only these: L3 and M1 gain the locked-account branch with `feed_start_at` and the new text; F2 reads `feed_start_at`; F1 reads `min(starts_on)` from the current view and skips when there is no range (H2). Every POLY-211 and POLY-216 text is still present. The rest of the changes are comments. |
+| `audit_feed_range` | 683–718 | A1, Addendum 1, SC9 | Met. Owner `poly_govern`, definer. It reads `NEW` and `tx_identity` only, never `custodial_feed_range`. The payload keys are exactly `{custodial_account_id, range_id, from, to}`, with no reason. `backfilled` writes nothing. Its EXECUTE goes to `poly_owner` only around trigger creation. |
+| Backfill | 721–770 | §3.7, D3, Addendum 2 §7 (d), SC13 | Met. It runs as `poly_journal`, with the role named, over live entities only. The start is the least of the raw-row minimum, import minimum and adjustment minimum, else the connection's UTC creation date for case (d). The range ends unless a mapped provider account is on a `linked` connection. |
+| Postconditions | 772–830 | SC13, Addendum 2 §6 (6) and §7 | Met. All six counts each raise `POLY-220: backfill check N failed`, and the file rolls back. Check 3 also catches any live hand line on a case-(d) account. Check 6 catches an open range with no linked provider account. |
+| Close | 833–838 | — | The backfill's entity policy and grant are dropped. CREATE on `app` is revoked from `poly_journal` and `poly_govern`. |
+
+**Notes, none blocking:**
+- **N1.** `poly_journal` keeps `SELECT (created_at)` on `provider_connection` after the backfill (line 148). The ruling listed `(id, entity_id, state)`. It is a non-sensitive timestamp that `poly_app` already reads, and only `poly_journal` definers can use it. **Accepted.** pgTAP's whole-list compare must include it, so that a later widening shows.
+- **N2.** `map_provider_account` checks `v_user IS NOT NULL`, but not `tx_identity.kind = 'session'` as `unlink_connection` does. Only `poly_app` holds EXECUTE, and every `poly_app` transaction carries a session identity. A range-changing call also needs `step_up_fresh()`, which a non-session caller cannot pass. **Accepted.** Add the kind check if the definer is ever granted to another role.
+- **N3.** Lock order. `unlink_connection` locks the connection row and then the entity (now inside `end_connection_feeds`). That order already held before 0055, through the statement-level write-seq bump on `provider_connection`. A deadlock against a path that takes the opposite order aborts one side with 40P01. That fails closed, and nothing here is new.
+
+## 2. `@poly/ledger` feeds module and the routes
+
+- **The definers have one caller each.** `map_provider_account` and `move_feed_start` are called only from `packages/ledger/src/feeds.ts` (grep over `packages/*/src` and `apps/web/src`), per Addendum 2's `reservedLiterals`.
+- **PATCH `…/provider-accounts/{pa}`** (`provider-accounts/[pa]/+server.ts`):
+  - the body is strict (`mapBody`), and the rate limit is `map`;
+  - `LedgerRefused` → 404; `step_up_required` → 403; the dates go through `answerJournalRefusal`;
+  - a viewer gets the definer's `not_found` → 404 (ruling §2);
+  - the log line is `provider_account.mapped {outcome, entity_id}`;
+  - **met.**
+- **POST `…/feed-start`:**
+  - `requireStanding(manager = true)` makes a viewer 403 `forbidden` and a non-member or foreign account the one 404;
+  - the definer then takes step-up first;
+  - the reason is checked in TS as well as in the database (400 `invalid` via `bad_text`), and the rate limit is `map`;
+  - the log line is `custodial_feed.moved {outcome, entity_id}`;
+  - **met.**
+- **GET `…/feed-start?date=`:** manager standing; it logs nothing; the rate limit is `entry`; the answer is counts and a date range (Addendum 5 §5). **Met.**
+- **GET `…/held`:**
+  - any member's standing (viewers read raw rows already, K17);
+  - the cursor is checked against `^date_uuid$`, any other value is 400;
+  - it logs nothing;
+  - it reads under RLS as `poly_app`, filtered by entity and account, with `status = 'unposted'` (the value `0039:75` allows);
+  - **met.**
+- **Card read** (`custodial.ts` `linkedInfo`):
+  - `moves.by` is `{kind: 'manager'}` for a non-manager; there is no actor id in the type, and `my_entity_members()` is not widened (Addendum 6 correction);
+  - `handSpans` and `held.count` are read as `poly_app` under RLS, with no definer;
+  - **met.**
+
+## 3. Test plants that switch guards off
+
+- **`tests/db/feed-gate.test.ts`** is SC16's plant. It disables `custodial_feed_range_10_guard` inside `BEGIN … ROLLBACK`, on a per-file `cloneMigrated()`, and runs the gate inside the same transaction. An `afterEach` asserts `tgenabled = 'A'`. This is §12's form. **Accepted.**
+- **`tests/db/helpers/feeds.ts` `plantRange`** writes through the guard with `SET LOCAL ROLE poly_journal`, so the guard stays armed. It is a fixture, not an exemption.
+- **`tests/db/feed-hand.test.ts:107`** plants an inactive locked account with `ledger_account_45_lifecycle` off. It runs in one transaction and re-arms with ENABLE ALWAYS, which is POLY-216 §11's accepted form.
+- **None of these can run outside tests.** No guard-off statement appears under `packages/*/src`, `apps/*/src`, `infra/` or `scripts/`. Every one is under `tests/` or `apps/web/tests/e2e/`, and none is in a built artefact.
+  - The e2e seeds in `apps/web/tests/e2e/*-fixtures.ts` are unchanged in form. POLY-216 §9's condition (guard-off seeds before the first `spawn` in `serve.ts`) is re-checked at the delta read.
+
+## 4. Gate and drill (SC16)
+
+- **`gate-check.sql`:**
+  - `forced` gains the table;
+  - `def137` gains map and move;
+  - `definers` gains the three triggers' functions;
+  - `app_execute` gains map, move and `feed_start_at`;
+  - line 27 checks the five feed triggers for `A`;
+  - line 28 checks that the guard is INVOKER and owned by `poly_owner`;
+  - line 29: no login role but `poly_app` (SELECT only) holds any privilege on the table;
+  - line 26 is the overlap and two-open count;
+  - **met.**
+- **`restore-lib.sh`:** `LEDGER_TRIGGERS` gains the nine triggers, and `ledger_check` runs the same overlap query as L4. A dump from before 0055 has no view, and the check skips it. **Met.**
+
+## 5. Still to read at the final sha
+
+- The delta from `6bbf0782`.
+- The `pnpm pre-pr` result.
+- The journal-entries routes' `in_feed_range` body, and posting's `in_hand_range`. I will check each is `{code}` plus the one date, and that the refusal maps by exact text.
+- The SECURITY doc sections in my sub-issue: C-96, §4.2.1's map, move, preview, held and unlink rows, R-47.
+- qa's test list against SC1–SC16 and T1–T17, each shown red on its fault.
+
+## 6. R-47: what I would tell the Principal
+
+R-47 says a manager could lower the date floor for balance adjustments, by linking a bank account with older history. That was possible because the feed start was worked out afresh on every read, from whichever bank accounts were linked at that moment.
+
+In this build the feed start is stored, and nothing moves it except two things:
+- a manager's deliberate move, which needs a fresh second step, a written reason, a kept history and an audit record;
+- the automatic end when a feed is stopped.
+
+Linking a second bank account with older transactions no longer changes the start. Those older transactions are held, shown on the account, and never posted. Moving a start later is refused while any bank import or adjustment sits in the dates it would give up.
+
+**My recommendation, once the delta read passes: close R-47.** What remains is a manager deliberately moving a start, and you already accepted that, with its controls.
