@@ -46,12 +46,14 @@ describe('the rate limit', () => {
     expect(src).toMatch(/LimitedAction\s*=[^;]*'entry'/);
     expect(src).toMatch(/POSTING_PER_ACCOUNT[^=]*=\s*\{[^}]*\bentry:\s*60\b/);
   });
-  // ruling.md §8 (POLY-216): one new code, before_opening, on the error bodies (48 to 49) and on the bulk row's check enum.
-  it('ERROR_CODES is 49 with before_opening, and CHECK_CODES carries before_opening  [red if: the code is missing or another is added]', async () => {
-    expect(ERROR_CODES).toHaveLength(49);
-    expect(ERROR_CODES as readonly string[]).toContain('before_opening');
+  // ruling.md §5 (POLY-220): 49 -> 54: +in_feed_range, hand_entry_after, import_posted, in_hand_range, feed_overlap, feed_open; -no_imports (U6).
+  it('ERROR_CODES is 54: the six feed codes are in, no_imports is out; CHECK_CODES carries before_opening and in_hand_range  [red if: a code is missing, kept or another is added]', async () => {
+    expect(ERROR_CODES).toHaveLength(54);
+    for (const c of ['in_feed_range', 'hand_entry_after', 'import_posted', 'in_hand_range', 'feed_overlap', 'feed_open', 'before_opening']) expect(ERROR_CODES as readonly string[], c).toContain(c);
+    expect(ERROR_CODES as readonly string[]).not.toContain('no_imports');
     const { CHECK_CODES } = await import('@poly/posting/checks');
     expect(CHECK_CODES as readonly string[]).toContain('before_opening');
-    expect(CHECK_CODES).toHaveLength(14);
+    expect(CHECK_CODES as readonly string[]).toContain('in_hand_range');
+    expect(CHECK_CODES).toHaveLength(15);
   });
 });
