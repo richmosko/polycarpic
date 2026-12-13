@@ -26,6 +26,12 @@ What the delta read from `6bbf0782` checked:
   - **Met.**
 - **The rest of the delta** is page, CSS, e2e, design and CI-list changes, with no new grant, route or log key. The CI list's `feed-opening-bound` is a DB area.
 
+- **qa's race-test change at `e98cf8bc` keeps the PASS.** The delta from `cfda8a3b` touches no migration, `src` or route file. It changes docs, `process/`, two tests and one CI path (`gate-check.sql` now runs the tenancy area).
+  - *The guard locks for itself* (`feed-races.test.ts`) is unchanged apart from a diagnostic dump. It still proves a guard that takes no lock goes red, through `lock_timeout` and its 55P03.
+  - In `feed-races-owed`'s move-first test, a post that takes no lock settles inside 600 ms, so the test goes red. If it did not settle, it would also commit, and the `IMPORT_HELD` assertion would go red.
+  - A blocked post cannot settle before the move commits: it has no `lock_timeout`. So a slow runner gives no false red.
+  - The one false green needs a lock-free post that is still running 600 ms later and runs its deferred check after the move's commit. That is narrow. The deterministic lock proof is the test above, so the file need not move to SERIAL.
+
 **SECURITY doc** (v1.51.0, in this commit):
 - §4.2.1: the map row is rewritten for the definer; new rows for move, preview and held; the unlink row gains the automatic end.
 - C-96:
