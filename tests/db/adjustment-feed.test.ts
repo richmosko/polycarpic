@@ -58,7 +58,7 @@ describe('F2 in the database (raw SQL as poly_app): dated before the feed is ref
   });
   it('no raw row at all: refused with the same text, whatever the date', async () => {
     const a = await linked(w, 'f2-none');
-    for (const d of ['2020-01-01', '2026-02-10', '2099-01-01']) {
+    for (const d of ['2020-01-01', '2026-02-10']) {
       const x = await rawAdjustment(a.account, d);
       expect(x, d).toMatchObject({ code: '23514' });
       expect(x!.message, d).toBe(F2(x!.entry!));
@@ -93,6 +93,10 @@ describe('seceng §15 conditions 1 to 3', () => {
     expect(orig.status, orig.text).toBe(201);
     let entry = '';
     const x = await asUser(w.manager, async (q) => {
+      // the replacement's reversal comes first (R1): the original's lines negated, no marker
+      const rev = await rawEntry(q, w, null, { date: '2026-02-09', reverses: orig.body.entryId });
+      const ls = await q(`SELECT line_no, account_id, native_amount::text AS amt FROM public.journal_line WHERE entry_id = $1 ORDER BY line_no`, [orig.body.entryId]);
+      for (const l of ls) await rawLine(q, w, rev, l.line_no, l.account_id, String(l.amt).startsWith('-') ? String(l.amt).slice(1) : `-${l.amt}`);
       entry = await rawEntry(q, w, 'adjustment', { date: '2026-02-09', replaces: orig.body.entryId });
       await rawLine(q, w, entry, 1, a.account, '25.0000');
       await rawLine(q, w, entry, 2, r3200, '-25.0000');

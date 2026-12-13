@@ -11,7 +11,7 @@ import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/pg';
 import { connect, disconnect } from './helpers/web-api';
 import { openSuper } from './helpers/ledger';
-import { world, type World } from './helpers/posting';
+import { raw, world, type World } from './helpers/posting';
 import { MANUAL_FUNCTIONS, MANUAL_TRIGGERS, PROSRC_FRAGMENTS, T, asUser, bodyOf, handAccounts, one, rawEntry, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
 
 let db: string;
@@ -21,6 +21,8 @@ beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
   w = await world(db);
+  // F2 (POLY-216 ruling R9): an adjustment needs a feed start on or before its date, so the linked accounts get one early bank row (qa-fixture-changes.md).
+  raw(w, { date: '2020-01-01' });
   h = await handAccounts(w);
   OFF = [h.custodialCash, h.cardLiability, h.obe, h.cashInTransit, h.gains, h.gainsLoss, h.root, h.natureParent, h.legacy7990, h.lots, h.fixedIncomeChild];
 });

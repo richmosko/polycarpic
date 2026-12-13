@@ -8,9 +8,9 @@ import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
 import { must, psql } from './helpers/pg';
 import { openSuper } from './helpers/ledger';
-import { world, type World } from './helpers/posting';
+import { raw, world, type World } from './helpers/posting';
 import { T, asUser, handAccounts, rawEntry, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
-import { T216, linked, reconAccount } from './helpers/adjust';
+import { T216, feedRowOn, linked, reconAccount } from './helpers/adjust';
 import { postAdjustment } from '../../packages/ledger/src/index.ts';
 
 let db: string;
@@ -25,11 +25,15 @@ beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
   w = await world(db);
+  // F2 (POLY-216 ruling R9): an adjustment needs a feed start on or before its date, so the linked accounts get one early bank row (qa-fixture-changes.md).
   w2 = await world(db);
   h = await handAccounts(w);
   r3200 = reconAccount(db, w.e) ?? '';
+  raw(w, { date: '2020-01-01' });
   second = await linked(w, 'second');
+  feedRowOn(w, second.providerAccount, '2020-01-01');
   const gone = await linked(w, 'gone');
+  feedRowOn(w, gone.providerAccount, '2020-01-01');
   inactiveLocked = gone.account;
   // seceng §11: a custodial's locked account cannot be made inactive through the product (0052 ledger_account_45_lifecycle), so this branch of the line guard can't be
   // reached any other way. The plant disables that one trigger on this throwaway clone, inside one transaction, and enables it ALWAYS again before the commit; the
@@ -39,6 +43,7 @@ beforeAll(async () => {
   // class can tell from a build that signs by class. The plant is a superuser write no login role can make (poly_app has no UPDATE on normal_side); the shape guard
   // fires on BEFORE INSERT only, so it stays armed (seceng §13). One transaction on this throwaway clone.
   contra = await linked(w, 'contra');
+  feedRowOn(w, contra.providerAccount, '2020-01-01');
   must(`BEGIN; UPDATE public.ledger_account SET normal_side = 'credit' WHERE id = '${contra.account}'; COMMIT;`, db);
 }, 120_000);
 afterAll(async () => {

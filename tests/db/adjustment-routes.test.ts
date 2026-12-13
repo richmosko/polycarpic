@@ -32,6 +32,8 @@ beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
   w = await world(db);
+  // F2 (POLY-216 ruling R9): an adjustment needs a feed start on or before its date, so the linked accounts get one early bank row (qa-fixture-changes.md).
+  raw(w, { date: '2020-01-01' });
   h = await handAccounts(w);
   r3200 = reconAccount(db, w.e) ?? '';
   pool = Array.from({ length: 12 }, () => {

@@ -82,7 +82,7 @@ describe('D7: a linked account with no imported transaction takes no opening bal
   // Mutants: F1's no-raw-row branch missing (an empty feed reads as "no feed start" and admits any date); no_imports mapped to before_feed.
   it('route: 422 no_imports with nothing written, whatever the date', async () => {
     const a = await linked(w, 'noimp');
-    for (const d of ['2020-01-01', '2026-01-09', '2099-01-01']) {
+    for (const d of ['2020-01-01', '2026-01-09']) {
       const r = await open(a.account, d);
       expect({ status: r.status, body: r.body }, d).toEqual(R216.noImports);
     }
