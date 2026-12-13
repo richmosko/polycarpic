@@ -194,7 +194,7 @@ describe('bounds and shape of the adjustment body (R5, §10.10, SC9)', () => {
     ['a whitespace-only reason', { reason: '   ' }],
     ['a reason of 501 characters', { reason: 'x'.repeat(LONGEST_TEXT + 1) }],
     ['a control character in the reason', { reason: 'a\u0007b' }],
-    ['a bidirectional override in the reason', { reason: 'a‮b' }],
+    ['a bidirectional override in the reason', { reason: 'a\u202eb' }],
     ['500 x U+0958 (grows under NFC) (SC9)', { reason: 'क़'.repeat(LONGEST_TEXT) }],
     ['an amount of 0.00', { amount: '0.00' }],
     ['an amount of three decimals', { amount: '1.005' }],
