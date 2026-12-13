@@ -14,13 +14,12 @@ Each point gives its mechanism and a recommendation. **P** = the Principal's (th
 - **P4 Who moves a feed start, and which way.** *Rec: manager or owner, either direction, with §8.3's refusals.* An earlier start is refused over hand lines. A later start is refused over live imports or adjustments, until those are reversed. The move is also criterion 7's correction.
 - **P5 The move's audit record.** *Rec: an `audit_event` `custodial_feed.moved` with the range, the old and new dates and the actor, written by the definer in the same transaction.* It also appears on the account's history wherever ux-220 places it.
 - **P6 Closing R-47.** It closes when the map writes a stored range and every reader reads only that. *Rec: close at merge, with seceng's review of the map definer.*
-- **Drawn for P1 to P5** (`docs/DESIGN/styled-screens/custodial-feeds.html`; "only if chosen" states draw the options that are not the recommendation):
-  - P1: the Feed start box on every map to a custodial account with no open range, in New connection and Change accounts (`#link-map`, `#link-map-error`, `#link-map-refused`, `#change-ended`); a fed account's row keeps its start; the date is always required, no later than today (U2 as answered: `#link-map-empty`).
-  - P2: `#change-mfa` (the map), `#move-mfa` (the move) and `#end-feed-mfa` (the end), each "only if chosen"; `#change-untrack` shows the unmap with no step-up.
-  - P3: automatic is drawn as the default: `#unlink-confirm`, `#change-untrack` and `#card-after-unlink` say "entries by hand from the day after its last import". Picked by the manager (seceng's B and C): `#unlink-confirm-pick`, `#change-untrack-pick`, `#card-open`, `#menu-open`, `#end-feed` (floor: the latest row sent, C), `#end-feed-posted-floor` (floor: the latest posted, B), `#end-feed-blocked`, `#end-feed-refused`, `#feed-ended`.
-  - P4: `#move`, `#move-earlier`, `#move-earlier-blocked`, `#move-later`, `#move-later-blocked`; owners only is `#menu-fed-owner-only`, "only if chosen".
-  - P5: a required Reason in Move feed start and End feed; every move is listed in the card's details, newest first (`#card-moved`), with who, when, both dates and the reason; the card is the one place moves are read. Owners told (seceng's C): `#move-owners-told`.
-  - PC8: the rows left out are counted and listed read-only on the card for every member (`#card-held`, and `#viewer`).
+- **Drawn as decided** (`docs/DESIGN/styled-screens/custodial-feeds.html` @ the ruling's sha; no option states remain):
+  - P1: the Feed start box on every map to a custodial account with no open range, the date required and no later than today (`#link-map` to `#link-map-none`, `#change-ended`).
+  - P2: a step-up line on each form that sets or changes a feed's dates, and Confirm it's you for the map (`#change-mfa`), the move (`#move-mfa`) and the Not tracked that ends a feed (`#change-untrack-mfa`); Unlink keeps its own.
+  - P3: automatic end, the day after the latest transaction received (`#change-untrack`, `#unlink-confirm`, `#card-after-unlink`).
+  - P4/P5: any manager or owner moves, either direction, with a reason; every move listed on the card (`#card-moved`); no notice.
+  - PC8: rows left out are counted and listed read-only on the card for every member (`#card-held`, `#viewer`).
 
 ## Architect: the lead picks
 
