@@ -52,3 +52,8 @@ D6 (which date "feed start" is) is the architect's to rule against seceng P2.1.
 
 Lead pick on architect-points.md @ d176eb7b, A1: the D3 pre-fill of the difference is dropped this loop (no provider balance is stored; storing one is an import change). The manager types the amount. This revises my D3 pick at aea1947b; the two entry points stand. Follow-up for the stored provider balance to be filed at close.
 NOT decided, the Principal's: D1, D2 (now with the architect's variant: fixed two lines, offset 3200 or any hand-entry account), D7, D8, D11, D12, A2.
+
+### @team-lead — 2026-12-12
+
+Lead pick on ruling.md @ e4a78198, §8 O1: as recommended, no stored possible-duplicate badge and no Dismiss this loop; `#dup-on-posted` and `#dup-popover` are not built.
+NOT decided, the Principal's: O2 (Match to that entry), with D1, D2, D7, D8, D11, D12 and A2 as before.
