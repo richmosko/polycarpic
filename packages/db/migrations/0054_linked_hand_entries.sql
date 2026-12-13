@@ -1,14 +1,15 @@
 -- Custom migration (generate --custom). Runs as session_user poly_migrator with SET ROLE poly_owner active (src/migrate.ts).
 -- POLY-216 ruling §2, §3 and Addendum 1 (SC1 to SC3, SC6): the marked-entry CHECK, the import revokes, the opening balance on a locked account.
 --
--- Does any statement here touch a row that already exists? No. The CHECK is NOT VALID (no row is read or rewritten, and none is validated);
--- the revokes and policy drops are catalog changes; the two function replacements change no row. No backfill, no UPDATE, no DELETE.
+-- Does any statement here touch a row that already exists? No row is updated, deleted or validated. The CHECK is NOT VALID (no row is read or
+-- rewritten); the revokes, policy drops and the five function replacements are catalog changes. The one data statement pair is the 3200 seed: it
+-- INSERTs one chart_template_account row and one ledger_account row per live entity, and READS the live entities' accounts to refuse a collision
+-- and to check its own postcondition. No backfill, no UPDATE, no DELETE.
 --
 -- Decided (POLY-216.md @ f81293c2): D1 = equity 3200, D2 = the adjustment's other line is 3200 or any account on the hand predicate. Built here:
 -- the 3200 seed, the two key-list edits, L5 and A1, and 'adjustment' in every hand marker set.
 -- A2 (decided, b426c70e): app.check_import_opening() and its trigger journal_entry_47_import_opening, item (8).
--- HELD, marked `[HELD:...]` below at the place it slots in:
---   D7  one OR term in F1 (`v_feed IS NULL`): written as the ruling recommends; deleting it is the whole of the alternative
+-- D7 (decided as drawn): with no raw row at all, an opening on a locked account is refused (F1's `v_feed IS NULL` term).
 -- Ends on poly_owner, with CREATE on app revoked.
 
 -- (1) The CHECK (ruling §2, SC1). Never NULL: each branch is a non-NULL boolean. NOT VALID, so older unmarked rows stay and pg_restore
@@ -460,7 +461,7 @@ CREATE OR REPLACE FUNCTION app.check_manual_entry() RETURNS trigger
        WHERE l.entity_id = NEW.entity_id AND l.account_id = v_other AND e.id <> NEW.id
          AND e.reverses_entry_id IS NULL AND e.source_ref IS DISTINCT FROM 'opening'
          AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id);
-      -- [HELD:D7] `v_feed IS NULL OR` is D7's recommendation (no import yet: refused). Alternative: drop that term.
+      -- D7: no raw row yet means no feed start: refused.
       IF v_feed IS NULL OR NEW.posting_date >= v_feed OR (v_first IS NOT NULL AND NEW.posting_date >= v_first) THEN
         RAISE EXCEPTION 'ledger account % opening balance is not before its feed', v_other USING ERRCODE = '23514';
       END IF;
