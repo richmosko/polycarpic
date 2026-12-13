@@ -17,7 +17,7 @@
 import { expect } from 'vitest';
 import { api, type Answer } from './web-api';
 import { must } from './sql';
-import { one, rowsOf, type User, type World } from './posting';
+import { custodialOf, one, providerAccountOf, rowsOf, type User, type World } from './posting';
 
 // ------------------------------------------------------------------ DTOs (ruling §4)
 export type FeedProvider = { name: string; mask: string | null; institution: string | null; unlinkedAt: string | null };
@@ -37,7 +37,7 @@ export type HeldRow = { rawTransactionId: string; date: string; payee: string; a
 export type FeedPreview = { offered: HeldRow[]; stopped: HeldRow[] };
 export type FeedRangeRow = {
   id: string; feedId: string; supersedesId: string | null; kind: 'backfilled' | 'started' | 'moved' | 'ended';
-  startsOn: string; endsOn: string | null; providerAccountId: string | null; reason: string | null; actorUserId: string | null;
+  startsOn: string; endsOn: string | null; movedFrom: string | null; providerAccountId: string | null; reason: string | null; actorUserId: string | null;
 };
 /** entryAccounts' locked-account row (ruling §4 "Reads"): takes 'yes' and the ranges. */
 export type EntryAccountFeed = { takes: 'yes'; feedRanges: { start: string; end: string | null }[] };
@@ -123,10 +123,10 @@ export async function unmapped(w: World, u: User, pa: string): Promise<void> {
 }
 
 // ------------------------------------------------------------------ reads (superuser)
-const ROW_COLS = `id, feed_id, supersedes_id, kind, starts_on::text, ends_on::text, provider_account_id, reason, actor_user_id`;
+const ROW_COLS = `id, feed_id, supersedes_id, kind, starts_on::text, ends_on::text, provider_account_id, reason, actor_user_id, moved_from::text`;
 const toRow = (r: string[]): FeedRangeRow => ({
   id: r[0]!, feedId: r[1]!, supersedesId: r[2] || null, kind: r[3] as FeedRangeRow['kind'], startsOn: r[4]!, endsOn: r[5] || null,
-  providerAccountId: r[6] || null, reason: r[7] || null, actorUserId: r[8] || null,
+  providerAccountId: r[6] || null, reason: r[7] || null, actorUserId: r[8] || null, movedFrom: r[9] || null,
 });
 /** Every version of a custodial account's ranges, oldest first. */
 export const versionsOf = (db: string, custodial: string): FeedRangeRow[] =>
@@ -153,6 +153,8 @@ export type Plant = {
   custodial: string; kind?: FeedRangeRow['kind']; start: string; end?: string | null;
   /** `feedId` and `supersedes` default to the row's own id and NULL (a first version). */
   supersedes?: string; feedId?: string; provider?: { connection: string; providerAccount: string }; reason?: string; actor?: string | null;
+  /** Addendum 1: a moved version carries the start it replaced. Default: the superseded row's starts_on for kind moved, else NULL; pass null or a date to plant a wrong one. */
+  movedFrom?: string | null;
 };
 /**
  * One superuser transaction that runs SET LOCAL ROLE poly_journal and inserts one version (the guard admits no other writer, SC2). Returns the new id.
@@ -162,12 +164,13 @@ export function plantRange(db: string, w: World, p: Plant): string {
   const kind = p.kind ?? 'started';
   const actor = p.actor === undefined ? (kind === 'backfilled' ? null : w.owner.id) : p.actor;
   const q = (v: string | null | undefined) => (v == null ? 'NULL' : `'${v.replace(/'/g, "''")}'`);
+  const moved = p.movedFrom !== undefined ? (p.movedFrom === null ? 'NULL' : `DATE '${p.movedFrom}'`) : kind === 'moved' && p.supersedes ? `(SELECT starts_on FROM public.custodial_feed_range WHERE id = '${p.supersedes}')` : 'NULL';
   return one(
     db,
     `WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
-       (id, entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, ends_on, connection_id, provider_account_id, reason, actor_user_id)
+       (id, entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, ends_on, connection_id, provider_account_id, reason, actor_user_id, moved_from)
      SELECT n.id, '${w.e}', '${p.custodial}', COALESCE(${q(p.feedId)}::uuid, n.id), ${q(p.supersedes)}::uuid, '${kind}', DATE '${p.start}', ${p.end ? `DATE '${p.end}'` : 'NULL'},
-       ${q(p.provider?.connection)}::uuid, ${q(p.provider?.providerAccount)}::uuid, ${q(p.reason)}, ${q(actor)}::uuid FROM n RETURNING id`.replace(/^/, `SET LOCAL ROLE poly_journal; `),
+       ${q(p.provider?.connection)}::uuid, ${q(p.provider?.providerAccount)}::uuid, ${q(p.reason)}, ${q(actor)}::uuid, ${moved} FROM n RETURNING id`.replace(/^/, `SET LOCAL ROLE poly_journal; `),
   );
 }
 /** The (code, message) of the database's refusal of a plant, or null if it was admitted (and so is now a row). */
@@ -195,3 +198,34 @@ export function refused(db: string, sql: string): { code: string; message: strin
   }
   throw new Error('expected a refusal, but the statement was admitted');
 }
+
+// ------------------------------------------------------------------ account fixtures (ruling §8: a feed is opened through the map, never by a raw row)
+export type Fed = { custodial: string; account: string; pa: string };
+let seq = 0;
+/** A fresh checking custodial account with its locked cash account and ONE UNMAPPED provider account on the world's (linked) connection. Opens nothing. */
+export async function unfed(w: World, tag = `f${++seq}`): Promise<Fed> {
+  const c = await custodialOf(w.db, w.e, w.owner.handle, 'checking', `Bank ${tag}`);
+  return { custodial: c.custodial, account: c.account!, pa: providerAccountOf(w.db, w.e, w.connection, null, `pa-${tag}-${c.custodial.slice(0, 8)}`) };
+}
+/** An unfed account, then its feed opened at `start` through the product route as the world's manager (a fresh step-up). */
+export async function fedFrom(w: World, start: string, tag?: string): Promise<Fed> {
+  const f = await unfed(w, tag);
+  await mapped(w, w.manager, f.pa, f.custodial, start);
+  return f;
+}
+/** A second provider account mapped (by superuser) to the same custodial: the only way to a two-provider account, since the map refuses to join an open range. */
+export function joinProvider(w: World, f: Fed, tag: string): string {
+  const pa = providerAccountOf(w.db, w.e, w.connection, null, `pa-${tag}-${f.custodial.slice(0, 8)}`);
+  must(`UPDATE public.provider_account SET custodial_account_id = '${f.custodial}', tracked = true WHERE id = '${pa}'`, w.db);
+  return pa;
+}
+/** A provider account on a NEW connection of the given state (the state is set after the insert, as the product's own unlink does). */
+export function connectionIn(w: World, state: 'linked' | 'unlinking' | 'unlinked'): string {
+  const c = one(w.db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${w.e}', 'fake', 'aggregator', '${w.owner.id}') RETURNING id`);
+  if (state !== 'linked') must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${c}'`, w.db);
+  if (state === 'unlinked') must(`UPDATE public.provider_connection SET state = 'unlinked', unlinked_at = now() WHERE id = '${c}'`, w.db);
+  return c;
+}
+export const paOn = (w: World, connection: string, custodial: string | null, tag: string): string => providerAccountOf(w.db, w.e, connection, custodial, `pa-${tag}-${Math.random().toString(36).slice(2, 6)}`);
+export const trackedOf = (db: string, pa: string): boolean => one(db, `SELECT tracked FROM public.provider_account WHERE id = '${pa}'`) === 't';
+export const mappedTo = (db: string, pa: string): string | null => one(db, `SELECT COALESCE(custodial_account_id::text, '') FROM public.provider_account WHERE id = '${pa}'`) || null;

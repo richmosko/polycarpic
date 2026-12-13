@@ -109,3 +109,79 @@ describe('the guard (SC2, T2): who writes, and what a version may be', () => {
     expect(Number(writeSeq(db, w.e))).toBeGreaterThan(Number(before));
   });
 });
+
+describe('CHECK constraints refuse NULL-passing rows (§3.1, Addendum 1; each asserted as a refusal)', () => {
+  it('moved_from: NULL on a moved version, and set on started or ended, are 23514', async () => {
+    const c = await fresh();
+    const first = plantRange(db, w, { custodial: c, kind: 'started', start: '2026-03-10' });
+    const e1 = plantError(db, w, { custodial: c, kind: 'moved', start: '2026-03-01', supersedes: first, feedId: first, reason: 'qa', movedFrom: null })!;
+    expect(e1.code).toBe('23514');
+    expect(e1.message).toMatch(/check constraint|feed version is not valid/);
+    const e2 = plantError(db, w, { custodial: await fresh(), kind: 'started', start: '2026-03-10', movedFrom: '2026-03-01' })!;
+    expect(e2.code).toBe('23514');
+    expect(e2.message).toContain('check constraint');
+    expect(spansOf(db, c)).toEqual([['2026-03-10', null]]);
+  });
+  it('the guard refuses a moved_from that is not the superseded start (B4 text), and admits the right one', async () => {
+    const c = await fresh();
+    const first = plantRange(db, w, { custodial: c, kind: 'started', start: '2026-03-10' });
+    expectRefusal(plantError(db, w, { custodial: c, kind: 'moved', start: '2026-03-01', supersedes: first, feedId: first, reason: 'qa', movedFrom: '2026-03-09' })!, T220.VERSION(c));
+    expect(plantError(db, w, { custodial: c, kind: 'moved', start: '2026-03-01', supersedes: first, feedId: first, reason: 'qa' }), 'the right moved_from').toBeNull();
+    expect(currentOf(db, c).map((r) => [r.startsOn, r.movedFrom])).toEqual([['2026-03-01', '2026-03-10']]);
+  });
+  it('a moved version without a reason, a backfilled one with an actor, a started one without one, and the length bounds are each refused', async () => {
+    const c = await fresh();
+    const first = plantRange(db, w, { custodial: c, kind: 'started', start: '2026-03-10' });
+    const noReason = plantError(db, w, { custodial: c, kind: 'moved', start: '2026-03-01', supersedes: first, feedId: first })!;
+    expect(noReason.code).toBe('23514');
+    expect(noReason.message).toContain('check constraint');
+    const d = await fresh();
+    expect(plantError(db, w, { custodial: d, kind: 'backfilled', start: '2026-01-01', actor: w.owner.id })!.code).toBe('23514');
+    expect(plantError(db, w, { custodial: d, kind: 'started', start: '2026-01-01', actor: null })!.code).toBe('23514');
+    expect(plantError(db, w, { custodial: d, kind: 'backfilled', start: '2026-01-01', actor: null }), 'positive control').toBeNull();
+    expect(plantError(db, w, { custodial: await fresh(), kind: 'started', start: '2026-01-01', end: '2025-12-31' })!.message, 'ends before it starts').toContain('check constraint');
+    expect(plantError(db, w, { custodial: c, kind: 'moved', start: '2026-03-01', supersedes: first, feedId: first, reason: '' })!.code).toBe('23514');
+    expect(plantError(db, w, { custodial: c, kind: 'moved', start: '2026-03-01', supersedes: first, feedId: first, reason: 'x'.repeat(501) })!.code, '501 code points').toBe('23514');
+    expect(plantError(db, w, { custodial: c, kind: 'moved', start: '2026-03-01', supersedes: first, feedId: first, reason: 'x'.repeat(500) }), '500 is admitted').toBeNull();
+  });
+});
+
+describe('who may touch the table (T10, SC2, SC11)', () => {
+  it('poly_app: SELECT only; INSERT, UPDATE and DELETE are 42501 at the grant; poly_worker holds nothing', async () => {
+    const c = await fresh();
+    plantRange(db, w, { custodial: c, start: '2026-08-01' });
+    for (const role of ['poly_app', 'poly_worker']) {
+      const ins = `SET LOCAL ROLE ${role}; INSERT INTO public.custodial_feed_range (entity_id, custodial_account_id, feed_id, kind, starts_on, actor_user_id) VALUES ('${w.e}', '${c}', gen_random_uuid(), 'started', DATE '2027-01-01', '${w.owner.id}')`;
+      expect(refused(db, ins).code, `${role} insert`).toBe('42501');
+      expect(refused(db, `SET LOCAL ROLE ${role}; UPDATE public.custodial_feed_range SET ends_on = DATE '2027-01-01' WHERE custodial_account_id = '${c}'`).code, `${role} update`).toBe('42501');
+      expect(refused(db, `SET LOCAL ROLE ${role}; DELETE FROM public.custodial_feed_range WHERE custodial_account_id = '${c}'`).code, `${role} delete`).toBe('42501');
+    }
+    expect(refused(db, `SET LOCAL ROLE poly_worker; SELECT 1 FROM public.custodial_feed_range`).code).toBe('42501');
+    expect(spansOf(db, c)).toEqual([['2026-08-01', null]]);
+  });
+  it('poly_purge may DELETE only on a purged entity: on a live entity the guard refuses 42501 append-only', async () => {
+    const c = await fresh();
+    plantRange(db, w, { custodial: c, start: '2026-08-01' });
+    expectRefusal(refused(db, `SET LOCAL ROLE poly_purge; DELETE FROM public.custodial_feed_range WHERE custodial_account_id = '${c}'`), T220.GUARD_UPDATE);
+    expect(spansOf(db, c)).toEqual([['2026-08-01', null]]);
+  });
+  it('a direct UPDATE of provider_account.custodial_account_id as poly_app is 42501 (the revoke, SC11)', async () => {
+    const c = await fresh();
+    expect(refused(db, `SET LOCAL ROLE poly_app; UPDATE public.provider_account SET custodial_account_id = '${c}' WHERE id = '${w.providerAccount}'`).code).toBe('42501');
+    expect(one(db, `SELECT custodial_account_id FROM public.provider_account WHERE id = '${w.providerAccount}'`)).toBe(w.custodial);
+  });
+});
+
+describe('the lock and the FOUND assert (SC2, §7.1)', () => {
+  it('an entity with no write-sequence row: a poly_journal insert is XX000 "has no write sequence", not a silent pass', async () => {
+    const x = await world(db);
+    const c = (await custodialOf(db, x.e, x.owner.handle, 'checking', 'NoSeq')).custodial;
+    must(`DELETE FROM app.entity_write_seq WHERE entity_id = '${x.e}'`, db);
+    try {
+      expectRefusal(plantError(db, x, { custodial: c, start: '2026-08-01' })!, T220.NO_SEQ(x.e));
+    } finally {
+      must(`INSERT INTO app.entity_write_seq (entity_id, seq) VALUES ('${x.e}', 0) ON CONFLICT DO NOTHING`, db);
+    }
+    expect(spansOf(db, c)).toEqual([]);
+  });
+});
