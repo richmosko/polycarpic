@@ -50,6 +50,7 @@
       "kind",
       "starts_on",
       "ends_on",
+      "moved_from",
       "connection_id",
       "provider_account_id",
       "reason",

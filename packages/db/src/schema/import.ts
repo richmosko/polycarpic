@@ -221,6 +221,7 @@ export const custodialFeedRange = pgTable(
     kind: text('kind').notNull(),
     startsOn: date('starts_on', { mode: 'string' }).notNull(),
     endsOn: date('ends_on', { mode: 'string' }),
+    movedFrom: date('moved_from', { mode: 'string' }),
     connectionId: uuid('connection_id'),
     providerAccountId: uuid('provider_account_id'),
     reason: text('reason'),
@@ -240,5 +241,6 @@ export const custodialFeedRange = pgTable(
     check('custodial_feed_range_reason_check', sql`${t.reason} IS NULL OR char_length(${t.reason}) BETWEEN 1 AND 500`),
     check('custodial_feed_range_moved_reason_check', sql`${t.kind} <> 'moved' OR ${t.reason} IS NOT NULL`),
     check('custodial_feed_range_actor_check', sql`(${t.kind} = 'backfilled') = (${t.actorUserId} IS NULL)`),
+    check('custodial_feed_range_moved_from_check', sql`(${t.kind} = 'moved') = (${t.movedFrom} IS NOT NULL)`),
   ],
 ).enableRLS();

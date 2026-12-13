@@ -495,9 +495,8 @@ export async function linkedInfo(tx: Tx, entityId: string, manager: boolean): Pr
        AND app.feed_start_at(r.entity_id, p.custodial_account_id, r.posted_date) IS NULL
      GROUP BY p.custodial_account_id`);
   const moves = await tx.execute<{ custodial: string; from: string; to: string; at: string; reason: string; name: string | null }>(sql`
-    SELECT m.custodial_account_id AS custodial, s.starts_on::text AS from, m.starts_on::text AS to, m.created_at::text AS at, m.reason, u.name
+    SELECT m.custodial_account_id AS custodial, m.moved_from::text AS from, m.starts_on::text AS to, m.created_at::text AS at, m.reason, u.name
       FROM public.custodial_feed_range m
-      JOIN public.custodial_feed_range s ON s.entity_id = m.entity_id AND s.id = m.supersedes_id
       LEFT JOIN app.my_entity_members() u ON u.entity_id = m.entity_id AND u.user_id = m.actor_user_id
      WHERE m.entity_id = ${entityId}::uuid AND m.kind = 'moved'
      ORDER BY m.created_at DESC, m.id DESC`);

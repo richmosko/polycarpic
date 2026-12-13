@@ -19,6 +19,7 @@ CREATE TABLE public.custodial_feed_range (
   kind text NOT NULL,
   starts_on date NOT NULL,
   ends_on date,
+  moved_from date,
   connection_id uuid,
   provider_account_id uuid,
   reason text,
@@ -34,7 +35,8 @@ CREATE TABLE public.custodial_feed_range (
   CONSTRAINT custodial_feed_range_provider_pair_check CHECK ((connection_id IS NULL) = (provider_account_id IS NULL)),
   CONSTRAINT custodial_feed_range_reason_check CHECK (reason IS NULL OR char_length(reason) BETWEEN 1 AND 500),
   CONSTRAINT custodial_feed_range_moved_reason_check CHECK (kind <> 'moved' OR reason IS NOT NULL),
-  CONSTRAINT custodial_feed_range_actor_check CHECK ((kind = 'backfilled') = (actor_user_id IS NULL))
+  CONSTRAINT custodial_feed_range_actor_check CHECK ((kind = 'backfilled') = (actor_user_id IS NULL)),
+  CONSTRAINT custodial_feed_range_moved_from_check CHECK ((kind = 'moved') = (moved_from IS NOT NULL))
 );--> statement-breakpoint
 CREATE INDEX custodial_feed_range_account_idx ON public.custodial_feed_range (entity_id, custodial_account_id);--> statement-breakpoint
 ALTER TABLE public.custodial_feed_range ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -98,7 +100,7 @@ CREATE FUNCTION app.guard_feed_range() RETURNS trigger
          OR v_sup.custodial_account_id IS DISTINCT FROM NEW.custodial_account_id
          OR v_sup.feed_id IS DISTINCT FROM NEW.feed_id
          OR EXISTS (SELECT 1 FROM public.custodial_feed_range x WHERE x.entity_id = NEW.entity_id AND x.supersedes_id = NEW.supersedes_id)
-         OR (NEW.kind = 'moved' AND NEW.ends_on IS NOT NULL)
+         OR (NEW.kind = 'moved' AND (NEW.ends_on IS NOT NULL OR NEW.moved_from IS DISTINCT FROM v_sup.starts_on))
          OR (NEW.kind = 'ended' AND NEW.starts_on IS DISTINCT FROM v_sup.starts_on) THEN
         RAISE EXCEPTION 'custodial account % feed version is not valid', NEW.custodial_account_id USING ERRCODE = '23514';
       END IF;
@@ -147,9 +149,6 @@ GRANT SELECT (connection_id) ON public.provider_account TO poly_journal;--> stat
 GRANT UPDATE (custodial_account_id, tracked) ON public.provider_account TO poly_journal;--> statement-breakpoint
 CREATE POLICY provider_account_journal_update ON public.provider_account FOR UPDATE TO poly_journal USING (true) WITH CHECK (true);--> statement-breakpoint
 REVOKE UPDATE (custodial_account_id) ON public.provider_account FROM poly_app;--> statement-breakpoint
--- The audit of a move reads the start it replaces: poly_govern, two columns, one policy.
-GRANT SELECT (entity_id, id, starts_on) ON public.custodial_feed_range TO poly_govern;--> statement-breakpoint
-CREATE POLICY custodial_feed_range_govern_select ON public.custodial_feed_range FOR SELECT TO poly_govern USING (true);--> statement-breakpoint
 -- The backfill below reads live entities; the grant and policy are dropped again after it (0036's form).
 GRANT SELECT (id, purged_at) ON public.entity TO poly_journal;--> statement-breakpoint
 CREATE POLICY entity_feeds_backfill ON public.entity FOR SELECT TO poly_journal USING (purged_at IS NULL);--> statement-breakpoint
@@ -339,8 +338,8 @@ CREATE FUNCTION app.move_feed_start(p_entity uuid, p_custodial uuid, p_start dat
         RAISE EXCEPTION 'custodial account % has an import or adjustment dated before %', p_custodial, p_start USING ERRCODE = '23514';
       END IF;
     END IF;
-    INSERT INTO public.custodial_feed_range (entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, connection_id, provider_account_id, reason, actor_user_id)
-      VALUES (p_entity, p_custodial, v_open.feed_id, v_open.id, 'moved', p_start, v_open.connection_id, v_open.provider_account_id, p_reason, v_user);
+    INSERT INTO public.custodial_feed_range (entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, moved_from, connection_id, provider_account_id, reason, actor_user_id)
+      VALUES (p_entity, p_custodial, v_open.feed_id, v_open.id, 'moved', p_start, v_open.starts_on, v_open.connection_id, v_open.provider_account_id, p_reason, v_user);
     RETURN p_start;
   END
   $fn$;--> statement-breakpoint
@@ -685,18 +684,18 @@ CREATE FUNCTION app.audit_feed_range() RETURNS trigger
     v_to date;
   BEGIN
     IF NEW.kind = 'backfilled' THEN RETURN NULL; END IF;
+    -- Addendum 1: reads NEW only. started: null to the start; moved: the replaced start to the new one; ended: null to the end.
     IF NEW.kind = 'started' THEN
       v_to := NEW.starts_on;
     ELSIF NEW.kind = 'moved' THEN
-      SELECT s.starts_on INTO v_from FROM public.custodial_feed_range s WHERE s.entity_id = NEW.entity_id AND s.id = NEW.supersedes_id;
+      v_from := NEW.moved_from;
       v_to := NEW.starts_on;
     ELSE
-      v_from := NEW.starts_on;
       v_to := NEW.ends_on;
     END IF;
     INSERT INTO public.audit_event (entity_id, actor_user_id, actor, kind, payload)
     VALUES (NEW.entity_id, app.current_user_id(), v_actor, 'custodial_feed.' || (CASE NEW.kind WHEN 'started' THEN 'started' WHEN 'moved' THEN 'moved' ELSE 'ended' END),
-            jsonb_build_object('custodial_account_id', NEW.custodial_account_id, 'range_id', NEW.id, 'from', v_from, 'to', v_to));
+            jsonb_build_object('custodial_account_id', NEW.custodial_account_id, 'range_id', NEW.feed_id, 'from', v_from, 'to', v_to));
     RETURN NULL;
   END
   $fn$;--> statement-breakpoint
