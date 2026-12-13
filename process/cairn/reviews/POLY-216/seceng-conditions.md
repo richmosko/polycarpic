@@ -94,3 +94,4 @@ With SC1 fixed, the revokes (SC3) and SC8 built: no entry without a marker can b
 - **SC1:** the expression is never NULL. The CASE test `reverses_entry_id IS NULL` is non-NULL; the first branch is `FALSE AND …` = FALSE on a NULL marker; the second is `IS NULL`, non-NULL. The pin compares `pg_get_constraintdef` whole.
 - **SC2:** the clause binds to lines already on the locked account, not to provider links, so a relink moves nothing. Excluding `opening` lines and reversed entries is right: a corrected opening's original and its reversal cancel, and the replacement opening is the entry being checked. It also refuses an opening dated on or after a live adjustment on the account, which is intended: an opening comes before every hand or imported line.
 - SC3–SC13 and §4 stand unchanged.
+- **At `de5cc7ad`: the pass stands.** The diff from `b4b30e57` adds only SC10's cadence (as SC10 states it, now a frontend rule) and the counts table; the SC1 and SC2 text is unchanged.
