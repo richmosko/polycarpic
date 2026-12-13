@@ -1,0 +1,33 @@
+// POLY-216: the books linked-entries.spec.ts drives (DESIGN styled-screens/linked-entries.html @ 908fafce). `Linked Trust` is the review owner's, the review
+// viewer a viewer of it. It holds Primary Checking ··1234 at Bank Y with a feed (a provider account linked to it, imported rows from 2026-02-20 and one For
+// review row, Stripe Payout +1,500.00 on 2026-03-10: the possible duplicate), a Brokerage ··4821 at Custodian X with no feed, and a second checking with no feed.
+// The connection, batch and raw rows are superuser statements (what the import job writes); the accounts come from @poly/ledger in the owner's session.
+// Nothing is posted here: every journal row in the spec is made through the page. No journal SQL.
+type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
+type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
+type Ledger = typeof import('@poly/ledger');
+export type SeededLinked = { entity: string; db: string; checking: string; brokerage: string; bare: string; feedStart: string; dupDate: string };
+
+export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: Record<'owner' | 'viewer', string>; tenant: Tenant; L: Ledger }): Promise<SeededLinked> {
+  const { db, must, users: u, tenant, L } = o;
+  const one = (sql: string) => must(sql, db).rows[0]![0]!;
+  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Linked Trust', 'trust_grantor');\nCOMMIT;`, db, { role: 'poly_app' });
+  const entity = one(`SELECT id FROM public.entity WHERE name = 'Linked Trust'`);
+  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${u.viewer}', 'viewer')`, db);
+  const make = (name: string, institution: string, accountType: (typeof L.ACCOUNT_TYPES)[number], numberLast4?: string) =>
+    tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: entity, name, institution, accountType, ...(numberLast4 ? { numberLast4 } : {}) })).id);
+  const checking = await make('Primary Checking', 'Bank Y', 'checking', '1234');
+  const brokerage = await make('Brokerage', 'Custodian X', 'brokerage', '4821');
+  const bare = await make('Spare Checking', 'Bank Y', 'checking', '9999');
+  const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
+  const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-linked-${entity}', 'Primary Checking', '${checking}') RETURNING id`);
+  const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${entity}', '${connection}', 'done', '2026-02-01', '2026-03-31', now()) RETURNING id`);
+  const feedStart = '2026-02-20';
+  const dupDate = '2026-03-10';
+  const raw = (payee: string, amount: string, date: string, n: number) =>
+    one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
+      VALUES ('${entity}', '${connection}', '${batch}', '${account}', '${date}', ${amount}, 'USD', '${payee}', sha256(convert_to('${entity}|${payee}|${amount}|${date}|${n}', 'UTF8'))) RETURNING id`);
+  raw('Comcast', '-42.00', feedStart, 1);
+  raw('Stripe Payout', '1500.00', dupDate, 2);
+  return { entity, db, checking, brokerage, bare, feedStart, dupDate };
+}
