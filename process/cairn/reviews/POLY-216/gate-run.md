@@ -21,3 +21,9 @@
 - packages/import/src/ingest.ts inserts import_batch / raw_transaction as `poly_worker`; the revoke is on `poly_app` only. packages/ledger/src (chart.ts, custodial.ts, entry-sql.ts) are the package writers: covered by the db suite.
 - infra/postgres/gate-check.sql and infra/backup/restore-lib.sh both name the new definer and trigger (`check_import_opening`, `journal_entry_47_import_opening`).
 - F2: no seed outside tests/db posts an adjustment.
+
+## Closing runs (qa-216), tip 4142c057
+- **e2e, whole suite, fresh build:** 398 pass, 3 fail, 3 skipped, 0 flaky; wall 319 s (CI cap: see ci.yml; local well inside). The 3 reds were all TEST-SIDE, in linked-entries.spec.ts, none build-side: two (opening refusal count, opening lines) counted every opening on the entity and now saw Savings's fixture opening; one expected the old "Dated before…" wording where the build (and ux's design) say "Dated on or before…". Fixed in the commit that carries this section (counts scoped to Primary Checking's ledger account; wording updated).
+- **linked-entries.spec.ts alone, once, after the first fix:** 27 pass, 1 fail: the "backfilled row" cell's sentence now matched two rows (Savings's Rent and Rent Backfill, strict mode). Test-side again; I scoped it to the Rent Backfill row. A second rerun was refused by the permission classifier (beyond the grant), so **that cell and the two scoped cells are not re-run after the final edit**: needs one more linked-entries.spec.ts run.
+- **tests/layers, `.svelte-kit` and `node_modules/$app` aside (restored):** 17 files, 1300 tests, all pass; 20 s. `check.mjs` clean.
+- **tests/db, the last read on the final code:** adjustment-routes 59, import-opening 15, manual-entry-reads 20, posting-list 32 = 126 pass, 0 fail; 14 s.

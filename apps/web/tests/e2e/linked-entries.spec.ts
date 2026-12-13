@@ -333,7 +333,9 @@ test.describe('Set opening balance on a linked account (#opening)', () => {
     await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('12480.00');
     await dialog(page).getByLabel('As of').fill(ids().feedStart);
     await expect(dialog(page).getByText(new RegExp(apos('Choose a date before Feb 20, 2026, the first day Bank Y’s imports cover.')))).toBeVisible();
-    const open = await rows(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '$ENTITY' AND source_ref = 'opening'`);
+    // Savings carries its own opening from the fixture (ruling §8's V12 row); only Primary Checking's is counted here.
+    const open = await rows(`SELECT count(DISTINCT e.id) FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id JOIN public.ledger_account a ON a.id = l.account_id
+      WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'opening' AND a.custodial_account_id = '${ids().checking}'`);
     expect(Number(open[0]![0])).toBe(0);
   });
   test('the day before the first imported day posts: "Opening balance posted as JE-… · Bank Y checking $12,480.00" [red if: the day before is refused, or the lines are wrong]', async ({ page }) => {
@@ -346,12 +348,12 @@ test.describe('Set opening balance on a linked account (#opening)', () => {
     await button(page, /^Post/).click();
     await expect(page.getByRole('status').filter({ hasText: /Opening balance posted as JE-\d{6}/ }).first()).toContainText(/Bank Y checking[^$]*\$12,480\.00/);
     const lines = await rows(`SELECT CASE WHEN a.custodial_account_id IS NOT NULL THEN 'locked' ELSE a.number END AS acct, l.native_amount::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
-      WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'opening' ORDER BY acct`);
+      WHERE e.entity_id = '$ENTITY' AND e.source_ref = 'opening' AND e.id IN (SELECT l2.entry_id FROM public.journal_line l2 JOIN public.ledger_account a2 ON a2.id = l2.account_id WHERE a2.custodial_account_id = '${ids().checking}') ORDER BY acct`);
     expect(lines).toEqual([['3100', '-12480.0000'], ['locked', '12480.0000']]);
   });
   // A2 (R8, decided: refuse at posting): a bank row dated on or before the opening is held in For review with the drawn sentence, and cannot post. The row is
   // added after the opening, as a late backfill (F1 keeps one from existing before it).
-  test('a backfilled row dated before the opening reads "Dated before this account’s opening balance, JE-… (Feb 19, 2026), which already counts it, so it can’t post." and has no Post [red if: it posts, or the sentence differs]', async ({ page }) => {
+  test('a backfilled row dated before the opening reads "Dated on or before this account’s opening balance, JE-… (Feb 19, 2026), which already counts it, so it can’t post." and has no Post [red if: it posts, or the sentence differs]', async ({ page }) => {
     await rows(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
       SELECT r.entity_id, r.connection_id, r.batch_id, r.provider_account_id, '2026-02-10', -2100.00, 'USD', 'Rent Backfill', sha256(convert_to('rent-backfill-e2e', 'UTF8'))
         FROM public.raw_transaction r WHERE r.entity_id = '$ENTITY' AND r.payee = 'Comcast' RETURNING id`);
@@ -359,8 +361,8 @@ test.describe('Set opening balance on a linked account (#opening)', () => {
     await page.waitForLoadState('networkidle');
     // The For review row is a list entry with a checkbox, not a table row: the sentence is looked for on the page, beside the payee.
     await expect(page.getByText('Rent Backfill').first()).toBeVisible();
-    await expect(page.getByText(/Dated before this account.s opening balance, JE-\d{6} \(Feb 19, 2026\), which already counts it, so it can.t post\./)).toBeVisible();
-    await expect(page.getByText('To post it, use Correct entry on the opening balance with an earlier date.')).toBeVisible();
+    await expect(page.locator('.draft-row', { hasText: 'Rent Backfill' }).getByText(/Dated on or before this account.s opening balance, JE-\d{6} \(Feb 19, 2026\), which already counts it, so it can.t post\./)).toBeVisible();
+    await expect(page.locator('.draft-row', { hasText: 'Rent Backfill' }).getByText('To post it, use Correct entry on the opening balance with an earlier date.')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Post .*Rent Backfill/ })).toHaveCount(0);
   });
   test('afterwards the menu says "It has an opening balance, JE-… . To change it, use Correct entry on that entry." and offers no second opening [red if: a second opening can be started]', async ({ page }) => {
