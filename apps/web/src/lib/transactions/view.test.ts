@@ -137,6 +137,10 @@ describe('before_opening (POLY-216 R10)', () => {
       expect(r.closeOnly).toBe(true);
     }
   });
+  it('offers no Review action: the row’s toast carries only the note  [red if: the toast offers Review]', () => {
+    expect(refusalOf({ status: 409, code: 'before_opening' }, { ...ctx, action: 'post' }).noAction).toBe(true);
+    expect(refusalOf({ status: 409, code: 'already_posted' }, { ...ctx, action: 'post' }).noAction).toBeUndefined();
+  });
   it('wins over the group 409 text  [red if: a group post reads "changed since you opened this group"]', () => {
     expect(refusalOf({ status: 409, code: 'before_opening' }, { ...ctx, action: 'post', group: true }).text).toBe(note);
   });

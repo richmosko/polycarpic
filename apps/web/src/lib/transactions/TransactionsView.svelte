@@ -536,7 +536,7 @@
   {:else if rowRefusal}
     <div class="toast post-refusal" role="alert">
       <span class="icon"><Icon name="circle-alert" class="" /></span><span><strong>{rowRefusal.refusal.lead}</strong> {rowRefusal.refusal.text}</span>
-      {#if waiting.some((r) => r.rawTransactionId === rowRefusal?.row.rawTransactionId)}
+      {#if !rowRefusal.refusal.noAction && waiting.some((r) => r.rawTransactionId === rowRefusal?.row.rawTransactionId)}
         <button class="link-btn toast-action" type="button" onclick={() => openDialog([waiting.find((r) => r.rawTransactionId === rowRefusal!.row.rawTransactionId)!])}>Review</button>
       {/if}
     </div>
