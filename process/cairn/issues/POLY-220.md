@@ -93,3 +93,7 @@ Addendum 4 @ 20a3c8d2 (`reviews/POLY-220/addendum-4.md`), seceng agreed and it r
 
 Addendum 5 @ 7d817f23 (`reviews/POLY-220/addendum-5.md`), named by the lead for two clarifications from qa's first run (`qa-run1-findings.md` @ 8026091c): (5) the move preview answers a count and a date range per side, `{offered|stopped: {count, from, to}}`, as the drawn block shows; (6) `tracked` is true exactly when a custodial account is mapped, and Skip's PATCH body drops `tracked`. No security condition changes. Recipients: backend-220, qa-220, frontend-220.
 qa's first run on backend's 7806cef1: 454 passed, 38 failed; four build faults (the gate-check's trigger mode for the guard, stale definers.json grantees, an NFD reason accepted, a stale chart schema) are with backend.
+
+### @team-lead — 2026-12-13
+
+Addendum 5 closed @ 9469d731 (`reviews/POLY-220/addendum-5.md`), each row named by the lead. Beyond rows 5 and 6: §6 corrected @ b7e5be45 (a tracked-only unmap writes no audit event; seceng confirmed the row fits SC6); §7 `EntryAccount.lockedAccount` feeds the picker's "By hand, no feed" note (a gap in the state walk); §8 `GRANT SELECT (connection_id, tracked) ON public.provider_account TO poly_journal`, ruled by seceng (form (a); the unconditional write refused); §9 a viewer's chart `feedRanges` is an empty array, never null. Backend's miss against ruling §4, sent to backend: `lastRow` and the per-custodial `openRange`, `latestHand`, `lastEnd` on the connections load.
