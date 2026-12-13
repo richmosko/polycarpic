@@ -172,3 +172,4 @@ The test's comment should say the branch is unreachable through the product (def
 **The test that matters for SC5** is the grant: pgTAP `11_poly_app_grants.sql` lists `poly_app`'s UPDATE columns on `ledger_account` exactly (`name`, `inactive_at`), so that a re-grant of `parent_id` fails it.
 
 **SC5 reads:** 3200 cannot be made inactive (L1, `0052:371`), cannot take a child (R5's key list, §3.4), and cannot be re-parented: no login role holds `UPDATE (parent_id)` (`0050:138`), and the 0054 lock holds system accounts and roots against owner paths.
+- **Addendum 2 as aligned (`ruling.md` @ `5dfde0d9`) matches this re-ruling:** it is defence in depth, it cites `0050:138`, the `poly_app` case asserts 42501 at the grant, and the trigger cases run as superuser. The same commit's `duplicateCandidates` amount note (`raw_transaction.amount` with the bank's sign) discloses nothing new, because a manager already reads that row. Pass.
