@@ -412,9 +412,7 @@
     {
       "id": "move-feed-start",
       "action": "Move a custodial account's feed start",
-      "tables": [
-        "public.custodial_feed_range"
-      ],
+      "tables": [],
       "cells": {
         "viewer": "deny",
         "manager": "allow",
@@ -427,9 +425,7 @@
     {
       "id": "preview-feed-move",
       "action": "Preview a feed-start move",
-      "tables": [
-        "public.custodial_feed_range"
-      ],
+      "tables": [],
       "cells": {
         "viewer": "deny",
         "manager": "allow",
@@ -442,10 +438,7 @@
     {
       "id": "read-held-rows",
       "action": "Read the bank rows no feed covers",
-      "tables": [
-        "public.custodial_feed_range",
-        "public.raw_transaction"
-      ],
+      "tables": [],
       "cells": {
         "viewer": "allow",
         "manager": "allow",
@@ -454,6 +447,32 @@
       "probe": null,
       "db": false,
       "note": "enforced by: SELECT policies on raw_transaction and custodial_feed_range: entity_id = any ((select app.visible_entities())). Every member reads the held rows (POLY-220 V1); a non-member, unknown or foreign id is the one 404."
+    },
+    {
+      "id": "read-feed-ranges",
+      "action": "Read a custodial account's feed ranges",
+      "tables": [
+        "public.custodial_feed_range",
+        "public.custodial_feed_current"
+      ],
+      "cells": {
+        "viewer": "allow",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": [
+        {
+          "op": "select",
+          "table": "public.custodial_feed_range",
+          "sql": "select entity_id from public.custodial_feed_range where entity_id = :entity"
+        },
+        {
+          "op": "select",
+          "table": "public.custodial_feed_current",
+          "sql": "select entity_id from public.custodial_feed_current where entity_id = :entity"
+        }
+      ],
+      "note": "enforced by: SELECT policy entity_id = any ((select app.visible_entities())) TO poly_app on custodial_feed_range; custodial_feed_current is a security_invoker view over it, so the caller's policy applies. poly_app holds SELECT only (gate-check 29); the purge holds SELECT (entity_id) and DELETE; the only writers are the poly_journal definers (map_provider_account, move_feed_start, end_connection_feeds). Card data, kept apart from read-books."
     },
     {
       "id": "sync-now",
