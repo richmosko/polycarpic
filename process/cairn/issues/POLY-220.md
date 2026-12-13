@@ -107,3 +107,7 @@ Design check, first pass: 4 to fix and 3 minor, plus the lead's three from the s
 
 Two correction lines under Addendum 6: `heldInfo` is a ruled export of `@poly/ledger`, read by posting (@ 463f25c8); a viewer's `moves.by` is `{ kind: 'manager' }` with no actor id or name, shown "a manager", and `app.my_entity_members()` is not widened (@ 24dc9e84). The second narrows the drawn card for viewers: the design showed the mover's name to every member; an existing rule (0029) gives other members' names to managers only. The lead took the stricter form and told the Principal; showing viewers the name would need seceng's ruling and the Principal's word.
 Full design check @ 919ddfa3: all 54 states at 1280 and 390 by name; the first seven items fixed; 10 to fix and 4 minor, with frontend. qa's runs: feed-races, feed-races-owed, feed-hand-spans, feed-logs and feed-backfill green in their latest runs (da54ae83); the whole-set run is next.
+
+### @team-lead — 2026-12-13
+
+The Principal closed R-47 on 2026-12-13, on seceng's recommendation @ 801a8eec: the residual is the deliberate move of a feed start, which needs a session, a fresh step-up and a reason, is refused over any live hand line on or after the new start and over an earlier feed, and is audited. No harm is constructible while no file import of history exists; the condition for that import is recorded on POLY-77.
