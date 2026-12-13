@@ -6,9 +6,9 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { ROOT, server } from './helpers/pg';
+import { ROOT, must, server } from './helpers/pg';
 import { connect, disconnect } from './helpers/web-api';
 import { custodialOf, world, type World } from './helpers/posting';
 import { plantRange } from './helpers/feeds';
@@ -40,6 +40,10 @@ beforeAll(async () => {
   plantRange(db, w, { custodial: open, kind: 'started', start: '2026-01-01' });
 }, 120_000);
 afterAll(() => disconnect());
+// every plant runs inside BEGIN..ROLLBACK; none may leave the guard disabled for the next case (a leaked 'D' would make later cases see a broken database)
+afterEach(() => {
+  expect(must(`SELECT tgenabled FROM pg_trigger WHERE tgname = 'custodial_feed_range_10_guard'`, db).rows, 'the guard is ENABLE ALWAYS after every case').toEqual([['A']]);
+});
 
 const GUARD_OFF = 'ALTER TABLE public.custodial_feed_range DISABLE TRIGGER custodial_feed_range_10_guard';
 const ins = (c: string, start: string, end: string | null) => `INSERT INTO public.custodial_feed_range (entity_id, custodial_account_id, feed_id, kind, starts_on, ends_on, actor_user_id)

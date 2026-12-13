@@ -152,7 +152,7 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
     // POLY-210 §8: the hints (add and the four flags) say what this caller's write would do, so a viewer's are off; everything else is the manager's.
     const hint = ({ add, canRename, canDeactivate, canReactivate, canRemove, canEnter, canOpen, canAdjust, feedRanges, ...rest }: any) => rest; // POLY-216: canAdjust and feedStart are a manager's reads of a linked account
     expect(v.body.accounts.map(hint)).toEqual(m.body.accounts.map(hint));
-    expect(v.body.accounts.every((r: any) => r.add === null && !r.canRename && !r.canDeactivate && !r.canReactivate && !r.canRemove && !r.canEnter && !r.canOpen && !r.canAdjust && (r.feedRanges ?? null) === null)).toBe(true);
+    expect(v.body.accounts.every((r: any) => r.add === null && !r.canRename && !r.canDeactivate && !r.canReactivate && !r.canRemove && !r.canEnter && !r.canOpen && !r.canAdjust && Array.isArray(r.feedRanges) && r.feedRanges.length === 0)).toBe(true); // Addendum 5 section 9: an empty array on every row, never null; a viewer's ranges come from the card read
     expect(v.body.tags).toEqual(m.body.tags);
     expect([m.body.canEdit, v.body.canEdit]).toEqual([true, false]);
     expect(JSON.stringify(v.body)).not.toMatch(/number_mask|numberMask|created_by|actor/i);

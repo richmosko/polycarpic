@@ -71,6 +71,8 @@ describe('S1: a map with no open range opens one (P1)', () => {
     expect(trackedOf(db, f.pa)).toBe(false);
     expect(mappedTo(db, f.pa)).toBeNull();
     expect(rangeHash(db, w.e), 'no range written').toEqual(before);
+    const mappedAudits = () => one(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}' AND kind = 'provider_account.mapped' AND payload->>'provider_account_id' = '${f.pa}'`);
+    expect(mappedAudits(), 'a tracked-only change writes no mapped audit (the trigger fires on custodial_account_id only, Addendum 5 corrected)').toBe('0');
     const version = () => one(db, `SELECT xmin::text FROM public.provider_account WHERE id = '${f.pa}'`);
     const audits = () => one(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
     const v1 = version();

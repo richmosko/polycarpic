@@ -57,3 +57,13 @@ describe('the rate limit', () => {
     expect(CHECK_CODES).toHaveLength(15);
   });
 });
+
+describe('the picker mark (Addendum 5 section 7)', () => {
+  it('EntryAccount names lockedAccount as a boolean, beside feedRanges  [red if: the key is missing or not a boolean]', () => {
+    const src = readFileSync(fileURLToPath(new URL('../../../../../packages/ledger/src/chart-types.ts', import.meta.url)), 'utf8');
+    const entry = src.slice(src.indexOf('export interface EntryAccount'));
+    expect(entry.length).toBeGreaterThan(0);
+    expect(entry).toMatch(/lockedAccount:\s*boolean/);
+    expect(entry).toMatch(/feedRanges:/);
+  });
+});
