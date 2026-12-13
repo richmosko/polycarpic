@@ -140,3 +140,22 @@ What stays open is outside R-46: the worker's database credential and the owner'
   - No actor id is added, so SC10 of POLY-211 holds.
 - **Logs: nothing new.** No log call changed, and neither route is touched.
 - `packages/posting/src/checks.ts` changes the `ManualRow` type only.
+
+## 9. SC10(a) strengthened at `9a736e93`
+
+**§4.1(a) is met at `9a736e93`. The test I accepted earlier could not catch the fault it named.**
+- **Why the old test could not fail.** The logger's allowlist (`packages/config/src/log.ts:1–6`, `sanitize`) drops any key that `log.schema.json` does not declare. It records only a `dropped` count, never the key or the value. So a log call of `{amount, date}` printed nothing that the raw-log string check could see.
+- **What the new line pins.** It asserts that no log line of the request carries `dropped`. That catches every attempt to log the query under an undeclared key, and qa has shown it red on that plant.
+- **The remaining hole: a declared key whose pattern the value passes.** I checked every key in `log.schema.json`.
+  - **No string key can carry the amount or the date.**
+    - Each one is a UUID, a hex string, an enum, or a lowercase identifier.
+    - `route`'s pattern refuses any four digits in a row (`^(?!.*\d{4})`), so a path or query string carrying `2026-…` is dropped and counted.
+    - `ts` matches only the logger's own full timestamp format, and the logger sets it, never a caller.
+  - **Integer keys can carry it.** Keys such as `count` (no maximum), `ms`, `latency_ms`, `live` or `sent` could take an amount in cents or a date written as a number, for example `count: 123456`.
+  - **Nothing automated covers that today.** Two things cover it in practice:
+    - It needs a deliberate wrong-key log call. The accidental case of logging the query object is now caught.
+    - Every log call and every `log.schema.json` change goes through code review and the seceng gate (C-33).
+  - **Not a merge condition.** The reach is one manager's own figures, written to server logs that only the operator reads.
+  - **Optional pin that would close it.** Assert the exact key set of each log line of the duplicates request, in the same form §4.2 uses for `journal.manual_posted`. Any new key would then go red, declared or not. It is qa's to take or leave.
+
+**The pass stands.**
