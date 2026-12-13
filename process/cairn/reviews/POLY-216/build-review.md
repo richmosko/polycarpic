@@ -67,3 +67,15 @@
 | counts (`chart-migration`, `custodial-seed`, `ledger-append-only`, `ledger-numbering`, `chart-routes`, `custodial-api`, `manual-entry-reads`, `posting-list`, `helpers/custodial.ts`) | 17 chart rows; old key lists | +1 for 3200; the new DTO keys; `check_import_opening` in the table map | accepted: each matches §4 and §3.3 |
 
 **Still open (not on my axis):** `tests/infra/backup/ledger-seed.ts` (`architect-points.md` §7 @ `85517119`): qa edits it, and the CI backup job proves it.
+
+## 5. The move after the review (`bfc72734..c4b46ae2`, packages and apps)
+
+`adjustmentMatches` and `openingsBefore` moved from `packages/posting/src/list.ts` to `packages/ledger/src/review-reads.ts`. **The SQL and the logic are verbatim** (both queries, the empty-input return, the map building). The only change is that the return types are now named (`AdjustmentMatch`, `OpeningBefore`), with the same fields.
+
+**The export is right for `layers.json`:**
+- `review-reads.ts` imports only `@poly/db`, which `ledger` (layer 3) is allowed.
+- It is exported from the `@poly/ledger` root (no new subpath), which `posting` (layer 5) already imports.
+- `index.test.ts`'s ruled export list gains both names.
+- The journal SQL now sits in the ledger package, as U5 and `journal-sql.test.ts` require.
+
+The other changes are tests only: one `‮` escape in `adjust.test.ts`, and a new SC10 e2e test (one duplicates request per field commit, none per keystroke), which §8 of the ruling asks for. **The verdict stands at `c4b46ae2`.**
