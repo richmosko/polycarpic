@@ -79,16 +79,23 @@ const plantHand = (w: W, account: string, source: 'manual' | 'opening' | 'adjust
   const id = randomUUID();
   const draft = o.raw ? `INSERT INTO public.draft (entity_id, raw_transaction_id, entry_id, actor_kind, actor_id, bumped_xact, bumped_at) VALUES ('${w.e}', '${o.raw}', '${id}', 'user', '${w.owner.id}', pg_current_xact_id(), now());` : '';
   const no = ++hand;
-  must(`BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${w.owner.id}', NULL, 'session'); ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_10_stamp; ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_10_open_entry;
+  // The plant writes a 0054 world's rows, which the later rules would refuse. Inside its own transaction it records every journal trigger's mode, switches the user
+  // triggers of both tables off, writes, and commits; the next statement puts each back in the mode it had, and the plant proves none is left disabled.
+  must(`BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${w.owner.id}', NULL, 'session');
+    CREATE TABLE IF NOT EXISTS public.qa_plant_triggers (tbl text, trg text, mode "char");
+    INSERT INTO public.qa_plant_triggers SELECT tgrelid::regclass::text, tgname, tgenabled FROM pg_trigger WHERE tgrelid IN ('public.journal_entry'::regclass, 'public.journal_line'::regclass) AND NOT tgisinternal;
+    ALTER TABLE public.journal_entry DISABLE TRIGGER USER; ALTER TABLE public.journal_line DISABLE TRIGGER USER;
     INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, source_ref, created_txid)
       VALUES ('${id}', '${w.e}', ${no}, DATE '${date}', 'planted ${source}', 'user', '${w.owner.id}', '${source}', pg_current_xact_id());
     INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ('${id}', '${w.e}', 1, '${account}', 'USD', 10, 10);
     ${draft}
-    ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_10_stamp; ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_10_open_entry;
     COMMIT;`, w.db);
-  // a plant that switches a trigger off proves it is on again (ENABLE ALWAYS = 'A')
-  const off = rowsOf(w.db, `SELECT tgname FROM pg_trigger WHERE tgname IN ('journal_entry_10_stamp', 'journal_line_10_open_entry') AND tgenabled <> 'A'`);
-  if (off.length) throw new Error(`the plant left a trigger not enabled: ${JSON.stringify(off)}`);
+  must(`DO $r$ DECLARE t record; BEGIN
+      FOR t IN SELECT DISTINCT ON (tbl, trg) tbl, trg, mode FROM public.qa_plant_triggers ORDER BY tbl, trg, mode LOOP
+        EXECUTE format('ALTER TABLE %s %s TRIGGER %I', t.tbl, CASE t.mode WHEN 'A' THEN 'ENABLE ALWAYS' WHEN 'R' THEN 'ENABLE REPLICA' ELSE 'ENABLE' END, t.trg);
+      END LOOP; TRUNCATE public.qa_plant_triggers; END $r$;`, w.db);
+  const off = rowsOf(w.db, `SELECT tgname FROM pg_trigger WHERE tgrelid IN ('public.journal_entry'::regclass, 'public.journal_line'::regclass) AND NOT tgisinternal AND tgenabled = 'D'`);
+  if (off.length) throw new Error(`the plant left a trigger disabled: ${JSON.stringify(off)}`);
 };
 const feedRows =(db: string, c: string) => rowsOf(db, `SELECT kind, starts_on::text, ends_on::text FROM public.custodial_feed_current WHERE custodial_account_id = '${c}' ORDER BY starts_on`).map((r) => r.map((v) => (v === '' ? null : v))); // psql prints NULL as ''
 
