@@ -145,11 +145,20 @@ describe('Posted: a reconciliation adjustment', () => {
   const adjustment = {
     kind: 'manual' as const, entryId: 'e245', journalNumber: '245', postedDate: '2026-09-14', description: 'Bank fee of Aug 30 that the feed never sent.', source: 'adjustment' as const, amount: '37.18', currency: 'USD',
     postedAt: '2026-09-14T21:20:00.000Z', postedBy: { kind: 'manager' as const }, lines: [leg('credit', 'Assets › Cash and cash equivalents › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,
-    custodial: { id: 'ca', name: 'Primary Checking' }, signedAmount: '-37.18',
+    custodial: { id: 'ca', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking' as const, feedStart: '2026-02-20' }, signedAmount: '-37.18',
   };
   it('reads as one bank-shaped row: composed name, source line, reason, other side, signed amount  [red if: it reads "2 lines" or an unsigned amount]', () => {
     const out = text(render(PostedList, { props: { rows: [adjustment], total: 1 } }).body);
     for (const part of ['Balance adjustment · Primary Checking', 'Reconciliation adjustment', 'Bank fee of Aug 30 that the feed never sent.', 'Equity', 'Reconciliation adjustments', '−$37.18', 'JE-000245']) expect(out, part).toContain(part);
+    expect(out).not.toContain('2 lines');
+  });
+  it('an opening balance on a linked account reads the same way: its account in the source line, Opening Balance Equity, a bank-row sign  [red if: "2 lines" or an unsigned amount]', () => {
+    const opening = {
+      ...adjustment, entryId: 'e101', journalNumber: '101', source: 'opening' as const, description: 'Opening balance · Bank Y checking', amount: '12480.00', signedAmount: '12480.00',
+      lines: [{ ...leg('debit', 'Assets › Cash and cash equivalents › Bank Y checking'), amount: '12480.00' }, { ...leg('credit', 'Equity › Opening Balance Equity'), amount: '12480.00' }],
+    };
+    const out = text(render(PostedList, { props: { rows: [opening], total: 1 } }).body);
+    for (const part of ['Opening balance · Bank Y checking', 'Opening balance · Primary Checking', 'Opening Balance Equity', '+$12,480.00']) expect(out, part).toContain(part);
     expect(out).not.toContain('2 lines');
   });
 });

@@ -13,7 +13,7 @@
   import { journalId } from '../transactions/requests';
   import { fieldText, cents as centsOf, decimal, money, signed, typedCents } from '../transactions/money';
   import { maskOf } from '../custodial/display';
-  import { adjustEffect, adjustmentFields, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
+  import { adjustEffect, adjustmentFields, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem, stagedCaution } from './adjust';
   import { ADJUST_PICKER_FOOT } from './copy';
   import { dateOk, localToday, offered, splitAmount } from './model';
   import NormalBadge from './NormalBadge.svelte';
@@ -166,6 +166,7 @@
     void post();
   }
   const staged = $derived(target.staged && target.staged.count > 0 ? target.staged : null);
+  const caution = $derived(staged?.first ? stagedCaution(staged.count, target.custodialName, staged.first) : null);
   const candidateWhere = $derived(candidate ? (candidate.status === 'review' ? 'For review' : `Posted as ${candidate.journalNumber ? journalId(candidate.journalNumber) : 'an entry'}`) : '');
 </script>
 
@@ -218,13 +219,13 @@
           {#if brokerage}
             <p class="ob-gloss lk-scope"><span class="icon icon-sm"><Icon name="info" class="" /></span><span>This changes the brokerage’s <strong>cash</strong> only. Its holdings come with their lots, which import from {target.institution}.</span></p>
           {/if}
-          {#if staged?.first && !correcting}
+          {#if caution && !correcting}
             <div class="je-dup-warning" role="status">
               <span class="icon"><Icon name="alert" class="" /></span>
               <span
-                ><strong>{staged.count} staged {staged.count === 1 ? 'draft' : 'drafts'} on {target.custodialName} {staged.count === 1 ? 'isn’t' : 'aren’t'} posted yet:</strong>
-                {shortDate(staged.first.date)} · {staged.first.payee} {signed(centsOf(staged.first.amount))}{staged.count > 1 ? ` and ${staged.count - 1} more` : ''}, in For review. If {staged.count > 1 ? 'one of them explains' : 'it explains'} the difference, post it instead.
-                <a class="je-link" href="/transactions" onclick={() => onclose()}>{staged.count > 1 ? 'Open them in For review' : 'Open it in For review'}</a></span
+                ><strong>{caution.lead}</strong>
+                {caution.body}
+                <a class="je-link" href="/transactions" onclick={() => onclose()}>{caution.link}</a></span
               >
             </div>
           {/if}

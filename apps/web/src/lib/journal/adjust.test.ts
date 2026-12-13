@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { leadFirst } from '../accounts/view';
 import { splitAmount } from './model';
-import { targetOfAdjustment, adjustmentFields, adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
+import { stagedCaution, targetOfAdjustment, adjustmentFields, adjustEffect, adjustReadiness, adjustSides, adjustToastAmount, candidateAmount, directionCards, reasonProblem } from './adjust';
 import { refusalOf } from './refusals';
 import type { LinkedTarget } from './types';
 
@@ -153,5 +153,23 @@ describe('design check V2, V3', () => {
     expect(t.feedStart).toBe('2026-02-20');
     expect(t.institution).toBe('Bank Y');
     expect(adjustReadiness({ direction: 'decrease', amount: '5.00', date: '2026-02-01', reason: 'Why' }, '2026-03-01', t.feedStart).hint).toBe('Fix the date to post.');
+  });
+});
+
+describe('G1: the caution over staged drafts', () => {
+  const first = { date: '2026-09-13', payee: 'Comcast', amount: '-42.00' };
+  it('one draft keeps the singular text', () => {
+    expect(stagedCaution(1, 'Primary Checking', first)).toEqual({
+      lead: '1 staged draft on Primary Checking isn’t posted yet:',
+      body: 'Sep 13 · Comcast −$42.00, in For review. If it explains the difference, post it instead.',
+      link: 'Open it in For review',
+    });
+  });
+  it('several name the first and count the rest', () => {
+    const c = stagedCaution(2, 'Primary Checking', first);
+    expect(c.lead).toBe('2 staged drafts on Primary Checking aren’t posted yet:');
+    expect(c.body).toBe('Sep 13 · Comcast −$42.00 and 1 more, in For review. If one of them explains the difference, post it instead.');
+    expect(c.link).toBe('Open them in For review');
+    expect(stagedCaution(3, 'X', first).body).toContain('and 2 more');
   });
 });

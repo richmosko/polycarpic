@@ -557,7 +557,7 @@
     {entity}
     account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide, inactive: leg.inactive }}
     original={hand.row}
-    linked={hand.row.custodial ? { custodialName: hand.row.custodial.name, institution: hand.row.custodial.institution ?? 'the bank', last4: hand.row.custodial.last4 ?? null, accountType: hand.row.custodial.accountType ?? (leg.normalSide === 'credit' ? 'credit_card' : 'checking'), feedStart: hand.row.custodial.feedStart ?? null } : null}
+    linked={hand.row.custodial ? { custodialName: hand.row.custodial.name, institution: hand.row.custodial.institution, last4: hand.row.custodial.last4, accountType: hand.row.custodial.accountType, feedStart: hand.row.custodial.feedStart } : null}
     onclose={() => (hand = null)}
     ondone={handDone}
     returnFocus={() => handOpener}

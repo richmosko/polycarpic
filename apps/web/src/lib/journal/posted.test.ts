@@ -6,7 +6,7 @@ const leg = (side: 'debit' | 'credit', path: string) => ({ accountId: path, side
 const row = (over: Partial<ManualRow>): ManualRow => ({
   kind: 'manual', entryId: 'e', journalNumber: '245', postedDate: '2026-09-14', description: 'Bank fee of Aug 30 that the feed never sent.', source: 'adjustment', amount: '37.18', currency: 'USD',
   postedAt: '2026-09-14T21:20:00Z', postedBy: { kind: 'manager' }, lines: [leg('credit', 'Assets › Cash › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,
-  custodial: { id: 'ca', name: 'Primary Checking' }, signedAmount: '-37.18', ...over,
+  custodial: { id: 'ca', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking' as const, feedStart: '2026-02-20' }, signedAmount: '-37.18', ...over,
 });
 
 describe('manualView', () => {

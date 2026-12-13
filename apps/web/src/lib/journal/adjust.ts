@@ -1,4 +1,5 @@
 // What Adjust balance decides from what is typed (DESIGN § Entries on linked accounts; ruling R3, R4, R5). Pure, so every rule is testable alone.
+import { shortDate } from '../transactions/format';
 import { cents, signed, typedCents } from '../transactions/money';
 import type { Side } from '../transactions/types';
 import { dateOk, effectSentence, textProblem } from './model';
@@ -56,6 +57,16 @@ export function adjustReadiness(f: { direction: Direction | null; amount: string
   return { ready: true, hint: '' };
 }
 
+/** The caution over Adjust balance when drafts on the account are staged: the first named, the rest counted (DESIGN #adjust-pending). */
+export function stagedCaution(count: number, custodialName: string, first: { date: string; payee: string; amount: string }): { lead: string; body: string; link: string } {
+  const one = count === 1;
+  return {
+    lead: `${count} staged ${one ? 'draft' : 'drafts'} on ${custodialName} ${one ? 'isn’t' : 'aren’t'} posted yet:`,
+    body: `${shortDate(first.date)} · ${first.payee} ${signed(cents(first.amount))}${one ? '' : ` and ${count - 1} more`}, in For review. If ${one ? 'it explains' : 'one of them explains'} the difference, post it instead.`,
+    link: one ? 'Open it in For review' : 'Open them in For review',
+  };
+}
+
 /** What the linked line does, live under Amount: "What you own in Bank Y checking goes down by $37.18." Null until direction and amount are valid. */
 export function adjustEffect(t: LinkedTarget, direction: Direction | null, cents: bigint | null): string | null {
   if (direction === null || cents === null) return null;
@@ -97,11 +108,11 @@ export function targetOfAdjustment(row: ManualRow): LinkedTarget | null {
   return {
     custodialId: row.custodial.id,
     custodialName: row.custodial.name,
-    institution: row.custodial.institution ?? '',
-    last4: row.custodial.last4 ?? null,
-    accountType: row.custodial.accountType ?? (leg.normalSide === 'credit' ? 'credit_card' : 'checking'),
+    institution: row.custodial.institution,
+    last4: row.custodial.last4,
+    accountType: row.custodial.accountType,
     account: { id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide },
-    feedStart: row.custodial.feedStart ?? null,
+    feedStart: row.custodial.feedStart,
     staged: null,
   };
 }
