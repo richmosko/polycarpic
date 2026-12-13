@@ -28,8 +28,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.47.0</span>
-    <span><strong>Last updated:</strong> 2026-12-12</span>
+    <span><strong>Version:</strong> 0.48.0</span>
+    <span><strong>Last updated:</strong> 2026-12-13</span>
   </div>
 </header>
 
@@ -1058,7 +1058,7 @@ flowchart TD
     <li><strong>A viewer sees no post control.</strong> Why: these actions are a manager's or owner's (SECURITY §4.2.1), the rest of the product hides manager actions from a viewer, and a disabled button would explain nothing a viewer can act on.</li>
   </ul>
   <h3 id="flow-linked-entries">5.23 Entries on linked accounts</h3>
-  <p class="section-hint"><strong>Story:</strong> a manager or owner plugs a difference between a bank, brokerage or card account and what its feed brought in; and gives a linked account one opening balance dated before its imports start; an adjustment carries a reason that stays with the entry. Screen: <a href="styled-screens/linked-entries.html#ca-menu">styled-screens/linked-entries.html</a> (<code>#ca-menu</code> to <code>#ca-empty</code>, <code>#chart-menu</code>, <code>#adjust</code> to <code>#for-review-before-opening</code>, <code>#opening</code> to <code>#opening-popover</code>, <code>#picker-obe</code> to <code>#picker-linked</code>). Rules and words: <code>design-system-spec.md</code> § Entries on linked accounts.</p>
+  <p class="section-hint"><strong>Story:</strong> a manager or owner plugs a difference between a bank, brokerage or card account and what its feed brought in; and gives a linked account one opening balance dated before its imports start; an adjustment carries a reason that stays with the entry. Screen: <a href="styled-screens/linked-entries.html#ca-menu">styled-screens/linked-entries.html</a> (<code>#ca-menu</code> to <code>#ca-empty</code>, <code>#chart-menu</code>, <code>#adjust</code> to <code>#for-review-before-opening</code>, <code>#opening</code> to <code>#opening-popover</code>, <code>#picker-obe</code> to <code>#picker-adjustments</code>). Rules and words: <code>design-system-spec.md</code> § Entries on linked accounts.</p>
   <pre class="mermaid">
 flowchart TD
   card([Custodial Accounts card\nor Chart of accounts row]) -- "actions menu:\nAdjust balance" --> adj[Adjust balance: decrease or increase,\namount, date, reason;\nthe two lines shown, read-only]
@@ -1079,6 +1079,30 @@ flowchart TD
     <li><strong>The accounts the books keep say why they are missing</strong> from New journal entry's list: Opening Balance Equity, Cash in Transit, the realized-gain accounts, 3200 Reconciliation adjustments and a linked account each answer a search with the reason and where to go instead.</li>
     <li><strong>A viewer sees none of these controls:</strong> no card menu, no Adjust balance. The rows and the popovers read as for anyone else.</li>
   </ul>
+  <h3 id="flow-custodial-feeds">5.24 Custodial accounts and their feeds</h3>
+  <p class="section-hint"><strong>Story:</strong> a manager or owner keeps a bank, brokerage or card account by hand with no feed, links a feed later from a feed start they pick after the account's latest entry by hand, enters itemised history by hand before a feed start, moves a feed start on purpose with a reason, and keeps the account by hand again after its feed ends; no day on one account holds both an entry by hand and a posted bank transaction. Screen: <a href="styled-screens/custodial-feeds.html">styled-screens/custodial-feeds.html</a> (<code>#cards</code> to <code>#ca-empty</code>, <code>#move</code> to <code>#moved</code>, <code>#je-fed</code> to <code>#adjust-unfed</code>, <code>#link-map</code> to <code>#unlinked</code>, <code>#fr-note</code> to <code>#fr-post-selected</code>, <code>#add-held-yes</code>, <code>#added-custodial</code>). Rules and words: <code>design-system-spec.md</code> § Custodial accounts and their feeds.</p>
+  <pre class="mermaid">
+flowchart TD
+  add([Add account: held at a bank? Yes]) --> hand[Kept by hand: entries, an opening\nbalance and adjustments on any day]
+  hand -- "Connections: choose it\nfor a provider account" --> pick{Feed start after its\nlatest entry by hand?}
+  pick -- no --> fix([Refused on the row:\nchoose a later day])
+  pick -- yes --> fed[Fed from the feed start:\nby hand before it,\nthe feed from it on]
+  fed -- "card menu:\nMove feed start…" --> mv{After the latest entry by hand,\nno later than the first posted import,\nand a reason?}
+  mv -- no --> mvfix([Refused in the dialog:\nwhy, and the days that work])
+  mv -- yes --> moved([Moved: held transactions offered\nor no longer offered; the move\nkept on the card])
+  fed -- "Unlink, or Not tracked" --> ended[Feed ended: by hand again\nfrom the day after its end]
+  ended -- "linked again" --> pick
+  fed -. "a bank transaction dated\nbefore the feed start" .-> held([Kept, never offered;\nthe card counts it])
+  </pre>
+  <ul>
+    <li><strong>One date decides, not the account's kind.</strong> A custodial account is locked only for the days a feed covers. Why: an account added by hand, or one whose feed ended, must stay usable; importing is a convenience, never a requirement.</li>
+    <li><strong>The feed start is picked at the link and stored,</strong> after the account's latest entry by hand. Why: a start computed from the feed's own rows moves whenever older rows arrive, and the days it reopens would count money twice. For an account with nothing posted, "Everything it sends" is offered, since any day works.</li>
+    <li><strong>Every card says where its entries come from,</strong> in one line under its name and as a list in its details. Why: the date that decides which entries an account takes is otherwise invisible, and the refusals that follow from it would read as arbitrary.</li>
+    <li><strong>A bank transaction on a day kept by hand is kept, never offered,</strong> and counted on the card and under For review rather than listed. Why: listing rows that can never post invites a click that can only fail; the count says nothing was lost.</li>
+    <li><strong>Moving a feed start is its own dialog with a required reason,</strong> on the account's card, never a side effect of unlinking or relinking. It shows what the move changes before it runs and refuses a day that would put a posted bank transaction and an entry by hand on one day. Why: the move changes which bank transactions count, so it is deliberate and leaves a record.</li>
+    <li><strong>Unlinking says when the account goes back to entries by hand,</strong> per account, in the confirmation. Why: the end of a feed decides the first day the account takes entries by hand again.</li>
+    <li><strong>A viewer sees none of these controls;</strong> the cards' lines and lists read as for anyone else.</li>
+  </ul>
 </section>
 
 <section id="screens" data-section="screens">
@@ -1094,6 +1118,7 @@ flowchart TD
     <figure class="screen-card"><a href="styled-screens/journal-entry.html"><img src="styled-screens/thumbs/journal-entry.png" alt="Journal entries by hand"></a><figcaption><a href="styled-screens/journal-entry.html">Journal entries by hand</a><span>New journal entry from Transactions and the chart: 2 to 50 lines, each saying what it does, the live balance in the footer, <a href="styled-screens/journal-entry.html#fifty">50 lines</a> folding on a phone, <a href="styled-screens/journal-entry.html#picker-kept">why an account isn’t listed</a>, <a href="styled-screens/journal-entry.html#refused-inactive">refusals</a>; <a href="styled-screens/journal-entry.html#correct">Correct entry</a> as a reversal and a new entry; <a href="styled-screens/journal-entry.html#opening">Set opening balance</a> against Opening Balance Equity.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/rules.html"><img src="styled-screens/thumbs/rules.png" alt="Transactions: Rules screen"></a><figcaption><a href="styled-screens/rules.html">Transactions: Rules</a><span>Bank categories: map a bank's category to one of the entity's, so For review suggests it after any rule.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/linked-entries.html"><img src="styled-screens/thumbs/linked-entries.png" alt="Entries on linked accounts"></a><figcaption><a href="styled-screens/linked-entries.html">Entries on linked accounts</a><span><a href="styled-screens/linked-entries.html#adjust">Adjust balance</a> from a Custodial Accounts break, with the <a href="styled-screens/linked-entries.html#adjust-dup">possible-duplicate warning</a>; the adjustment <a href="styled-screens/linked-entries.html#posted">on Posted</a>; an <a href="styled-screens/linked-entries.html#opening">opening balance before the feed</a>; <a href="styled-screens/linked-entries.html#picker-transit">why an account isn’t listed</a>.</span></figcaption></figure>
+    <figure class="screen-card"><a href="styled-screens/custodial-feeds.html"><img src="styled-screens/thumbs/custodial-feeds.png" alt="Custodial accounts and their feeds"></a><figcaption><a href="styled-screens/custodial-feeds.html">Custodial accounts and their feeds</a><span>Each card says where its entries come from; <a href="styled-screens/custodial-feeds.html#link-map">the feed start picked at linking</a>, after the latest entry by hand; <a href="styled-screens/custodial-feeds.html#move-earlier">Move feed start</a> with a reason; <a href="styled-screens/custodial-feeds.html#je-fed">entries by hand before the feed start</a>; <a href="styled-screens/custodial-feeds.html#unlink-confirm">unlinking</a> and <a href="styled-screens/custodial-feeds.html#card-after-unlink">the card after</a>; <a href="styled-screens/custodial-feeds.html#fr-note">bank transactions not offered</a>; <a href="styled-screens/custodial-feeds.html#added-custodial">an account added by hand, usable at once</a>.</span></figcaption></figure>
 
     <figure class="screen-card"><a href="styled-screens/account-register.html"><img src="styled-screens/thumbs/account-register.png" alt="Account register screen"></a><figcaption><a href="styled-screens/account-register.html">Account register</a><span>Drill-down from the GL: multi-crumb breadcrumb, Journal ID plus Dr/Cr/running-balance table, each line expanding to its full entry; Corrected and rule-posted rows.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/custodial-accounts.html"><img src="styled-screens/thumbs/custodial-accounts.png" alt="Custodial Accounts screen"></a><figcaption><a href="styled-screens/custodial-accounts.html">Custodial Accounts</a><span>Totals card, a group-by toggle (Institution or Account type), then per-account cards under group headers: link-health and reconciliation badges in the header, market value, book value and cash side by side, reconciliation details and a lots sub-card behind a chevron; the section row to Connections; <a href="styled-screens/custodial-accounts.html#create">New account</a> (<a href="styled-screens/custodial-accounts.html#create-invalid">its messages</a>, <a href="styled-screens/custodial-accounts.html#created">saved</a>).</span></figcaption></figure>
@@ -1150,6 +1175,9 @@ flowchart TD
   <p class="section-hint">Unresolved design decisions and assumptions that could be wrong. Batched to team-lead for relay to the Principal — not blocking.</p>
   <ul>
     <li><strong>Avatar cluster overflow:</strong> the "+N" fold for 4th+ members is specified but not yet shown live in either reference screen (both currently have ≤2 members) — worth a quick visual check once a real multi-member entity exists.</li>
+    <li><strong>OQ-F1, a feed's end date:</strong> the day after its last import, the unlink day, or a day the manager picks (§ Custodial accounts and their feeds; <code>#unlink-confirm</code>, <code>#unlink-confirm-today</code>, <code>#unlink-confirm-pick</code>). Detail: <code>process/cairn/reviews/POLY-220/open-points.md</code>.</li>
+    <li><strong>OQ-F2, who may move a feed start:</strong> managers and owners, or owners only; both directions or earlier only (<code>#menu-fed-owner-only</code>).</li>
+    <li><strong>OQ-F3, MFA for a feed start:</strong> whether Move feed start and a Change accounts save that sets a feed start ask for Confirm it's you (<code>#move-mfa</code>, <code>#change-mfa</code>).</li>
     <li>Native iOS/macOS token export format (kickoff §2.10) — not yet decided, non-blocking for web.</li>
   </ul>
 </section>
