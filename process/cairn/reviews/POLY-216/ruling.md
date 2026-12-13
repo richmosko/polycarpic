@@ -1,6 +1,6 @@
 # POLY-216 ruling: hand entries on linked accounts (architect)
 
-Re-issued whole. It folds seceng's conditions (`seceng-conditions.md` @ `5ad70dd4`, SC1–SC13, §4 exemptions, §9 and §12), every Principal pick recorded on POLY-216.md up to `c99d9132`, and rule F2 (`architect-points.md` §5 @ `b3aca92e`). Read against the design at `067ff868` (`docs/DESIGN/styled-screens/linked-entries.html`, 45 states; spec § Entries on linked accounts and § Transactions workflow → Possible-duplicate warning; flow 5.23). Error codes and texts here are exact; tests take them from here. POLY-211's ruling (`reviews/POLY-211/ruling.md` with its addenda) stands wherever this file is silent. No point is open.
+Re-issued whole. It folds seceng's conditions (`seceng-conditions.md` @ `7e44ebd2`: SC1–SC13, §4 exemptions, §9, §12, and §15's F2 conditions 1–4, which bind the build), every Principal pick recorded on POLY-216.md up to `c99d9132`, and rule F2 (`architect-points.md` §5 @ `b3aca92e`). Read against the design at `067ff868` (`docs/DESIGN/styled-screens/linked-entries.html`, 45 states; spec § Entries on linked accounts and § Transactions workflow → Possible-duplicate warning; flow 5.23). Error codes and texts here are exact; tests take them from here. POLY-211's ruling (`reviews/POLY-211/ruling.md` with its addenda) stands wherever this file is silent. No point is open.
 
 ## 0. In one paragraph
 
@@ -61,7 +61,7 @@ Order: grants and the CHECK as `poly_owner`; function replacements and the new d
    - O1: the non-3100 line may also be on a locked account.
    - **F1 (`opening` on a locked account)**, `ledger account % opening balance is not before its feed`: no feed start, or `posting_date >=` feed start, or `posting_date >=` the earliest live non-opening line on the account (R8).
    - **A1 (`adjustment`)**, `journal entry % is not a reconciliation adjustment`: not exactly two lines with one on a locked account and one on `reconciliation_adjustments` or the hand predicate, with opposite signs.
-   - **F2 (`adjustment`, after A1)**, `journal entry % is dated before its account's feed`: line A's custodial has no feed start, or `posting_date <` feed start (R9).
+   - **F2 (`adjustment`, after A1)**, `journal entry % is dated before its account's feed`: line A's custodial has no feed start, or `posting_date <` feed start (R9). F1 and F2 read feed start with one SQL (a shared expression or helper); a NULL minimum is a refusal, never "no bound".
    - M1 and O2 are unchanged.
    - It reads `raw_transaction (provider_account_id, posted_date)`, `provider_account (custodial_account_id)` and `custodial_account (id, entity_id, account_type)`, all already granted to `poly_journal` (`0040:38, 42`). **No new grant.** Reads go through `poly_journal`'s `USING (true)` policies, never RLS.
 8. **`app.check_import_opening()`** (new definer, owner `poly_journal`, `SET search_path = ''`, no EXECUTE for any login role) on `CREATE CONSTRAINT TRIGGER journal_entry_47_import_opening AFTER INSERT ON public.journal_entry DEFERRABLE INITIALLY DEFERRED FOR EACH ROW`, ENABLE ALWAYS.
@@ -194,7 +194,7 @@ Order, body cap (128 KiB), rate limit `entry`, the 42501 re-read on the SQLSTATE
 **F2 (R9; the 5 cases qa pins):**
 1. Dated the day before feed start: refused (23514 F2 text; route 409 `before_feed` with `feedStart`).
 2. Dated on feed start: commits.
-3. No raw row at all: refused (route 422 `no_imports`).
+3. No raw row at all: refused (route 422 `no_imports`); and a locked account whose only provider account is unlinked: refused with the F2 text (fail closed, §15.3).
 4. Feed start set only by an unposted raw row: the bound still holds.
 5. The adjustment correction with a replacement dated before feed start: refused the same way.
 Each is shown red against 0054 without F2.
