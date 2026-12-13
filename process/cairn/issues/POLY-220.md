@@ -66,3 +66,7 @@ Still the Principal's: P6, closing R-47, at the build review.
 ### @team-lead — 2026-12-13
 
 The ruling is frozen at `130e9662` (`reviews/POLY-220/ruling.md`, its second revision), against the design at `56721099` (50 states). seceng's binding conditions SC1-SC16 are at `b5174fbf` (`seceng-conditions.md` §9a-§13); seceng passes the ruling, with no guard exemption. Any later change is a numbered addendum. Counts: ERROR_CODES 49 to 54, operations 38 to 41, definers.json 132 to 137, LEDGER_TRIGGERS 126 to 135, export tables 15 to 16, migration 0055. Plan-stage sub-issues a, b, c closed at those shas; the build review and design check re-close them.
+
+### @team-lead — 2026-12-13
+
+Addendum 1 @ b5800c84 (`reviews/POLY-220/addendum-1.md`), seceng agreed: no new grant for the audit function. `custodial_feed_range` gains `moved_from`, required exactly on a `moved` row and checked by the guard against the replaced start; `audit_feed_range` reads the new row only. backend's proposed SELECT grant for `poly_govern` is not taken. Recipients: backend-220, qa-220, seceng-220.
