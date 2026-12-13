@@ -105,14 +105,22 @@ export interface TrailEntry {
   postedAt: string;
   lines: ManualEntryLine[];
 }
+export interface LinkedCustodial {
+  id: string;
+  name: string;
+  institution: string;
+  last4: string | null;
+  accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card';
+  feedStart: string | null;
+}
 export interface ManualEntry {
   entryId: string;
   journalNumber: string;
   postingDate: string;
   description: string;
   source: 'entry' | 'opening' | 'adjustment';
-  /** An adjustment only: the custodial account it adjusts, and line 1's signed amount on its locked account (debit positive); null for the other sources. */
-  custodial: { id: string; name: string } | null;
+  /** An adjustment, or an opening balance on a locked account: the custodial account it sets or adjusts, and its line on the locked account signed (debit positive); null otherwise. */
+  custodial: LinkedCustodial | null;
   signedAmount: Decimal | null;
   /** The sum of the debits, two decimals. */
   amount: Decimal;
@@ -187,17 +195,20 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
     slot.lines.push({ accountId: l.account_id, side: l.side, amount: l.amount, memo: l.memo, path: l.path, number: l.number, normalSide: l.normal_side, inactive: l.inactive });
     byEntry.set(l.entry_id, slot);
   }
-  // An adjustment's custodial account and the signed amount of its line on the locked account.
-  const adj = main.rows.filter((m) => m.source_ref === 'adjustment').map((m) => m.id);
-  const custodial = new Map<string, { custodial: { id: string; name: string }; signed: string }>();
+  // An adjustment's or an opening's custodial account and the signed amount of its line on the locked account (the one line of a custodial account's locked kind).
+  const adj = main.rows.filter((m) => m.source_ref === 'adjustment' || m.source_ref === 'opening').map((m) => m.id);
+  const custodial = new Map<string, { custodial: LinkedCustodial; signed: string }>();
   if (adj.length > 0) {
-    const cr = await tx.execute<{ entry_id: string; id: string; name: string; signed: string }>(sql`
-      SELECT l.entry_id, c.id, c.name, l.native_amount::text AS signed
+    const cr = await tx.execute<{ entry_id: string; id: string; name: string; institution: string; last4: string | null; account_type: LinkedCustodial['accountType']; feed: string | null; signed: string }>(sql`
+      SELECT l.entry_id, c.id, c.name, c.institution, c.number_mask AS last4, c.account_type, l.native_amount::text AS signed,
+             (SELECT min(r.posted_date)::text FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+               WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.id) AS feed
         FROM public.journal_line l
         JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
         JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
-       WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(adj)})`);
-    for (const r of cr.rows) custodial.set(r.entry_id, { custodial: { id: r.id, name: r.name }, signed: r.signed });
+       WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(adj)})
+         AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
+    for (const r of cr.rows) custodial.set(r.entry_id, { custodial: { id: r.id, name: r.name, institution: r.institution, last4: r.last4, accountType: r.account_type, feedStart: r.feed }, signed: r.signed });
   }
   const linesOf = (id: string): ManualEntryLine[] => byEntry.get(id)?.lines ?? [];
 

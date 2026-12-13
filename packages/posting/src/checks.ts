@@ -145,8 +145,8 @@ export interface ManualRow {
   postedDate: string;
   description: string;
   source: 'entry' | 'opening' | 'adjustment';
-  /** An adjustment only: the custodial account it adjusts and its line on the locked account, signed (debit positive); null otherwise. */
-  custodial: { id: string; name: string } | null;
+  /** An adjustment, or an opening balance on a locked account: the custodial account and its line on the locked account, signed (debit positive); null otherwise. */
+  custodial: { id: string; name: string; institution: string; last4: string | null; accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card'; feedStart: string | null } | null;
   signedAmount: string | null;
   amount: string;
   currency: string;
