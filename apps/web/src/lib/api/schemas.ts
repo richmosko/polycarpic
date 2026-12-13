@@ -323,6 +323,8 @@ const chartRow = z.strictObject({
   canEnter: z.boolean(),
   opening: z.strictObject({ entryId: z.uuid(), journalNumber: z.string() }).nullable(),
   canOpen: z.boolean(),
+  canAdjust: z.boolean(),
+  feedStart: z.iso.date().nullable(),
 });
 export const chartTree = z.strictObject({
   accounts: z.array(chartRow),
