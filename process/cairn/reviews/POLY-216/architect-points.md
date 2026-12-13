@@ -132,3 +132,36 @@ One date per custodial account, **`S`, the feed start**, and one rule for every 
 | Risk | high: mid-build rewrite of reviewed guard functions plus a step-up route; the interim of 6.3.4 is needed anyway if Q6's picker slips | low: 0054's rules stand and are only re-pointed from a computed `S` to a stored one |
 
 **Recommendation:** its own loop, right after POLY-216, carrying POLY-210 Q6 (the start date at linking) with it, since the two are one rule. POLY-216 ships F2 as picked. Never-linked custodial accounts stay unable to take hand entries until then, as they have been since 0053. If the Principal wants them usable before that loop, the smallest safe step inside POLY-216 is: the hand predicate admits a locked account whose custodial has no provider account and no raw row, together with 6.3.4's link refusal. That is about +30 % of POLY-216, and it reopens the same reviewed functions.
+
+## 7. The backup seed's unmarked entries (`tests/infra/backup/ledger-seed.ts`, gate-run.md §4 @ `b3987baa`)
+
+**Rule: every non-reversal seed entry carries `'manual'`; the reversal `rv` carries none. No guard-off.**
+
+| Entry | Marker |
+|---|---|
+| seed-A 1, 2, 3 (`en`) | `'manual'` |
+| seed-A 4, `rv` (`reverses_entry_id = en`) | NULL (the CHECK's reversal branch; L0 refuses a hand marker on a reversal) |
+| seed-A 5, `rp` (`replaces_entry_id = en`) | `'manual'`, the same as `en`, so S1 holds; R1 holds because `rv` commits earlier in the same `DO` block |
+| seed-B 1, 2 | `'manual'` |
+| seed-T 1 | `'manual'` (purged afterwards; the purge's DELETEs are untouched by the CHECK) |
+
+**Why `'manual'` passes with every guard armed (0053's rules read against the seed):**
+- **L3 / M1, the hand predicate:** `cash` is the entity's Suspense (asset, `system_key = 'suspense'`, parent set), which the predicate admits by name. `sales` and `fees` are income and expense categories with no system key, a parent and a tax tag.
+- **L2 / C1:** USD lines, with base equal to native and no rate.
+- **D1:** dated 2026-03-02, in the past.
+- **L1:** `rv` mirrors `en` line by line.
+- **Identity:** the session identity is already inserted.
+- Not `'import'`: that needs drafts and raw rows (`check_import_entry`). Not `'opening'`: that needs a 3100 line.
+
+**Smallest change:** `post()` writes `source_ref` itself. It is `'manual'`, or NULL when `extra` starts with `reverses_entry_id`. That is one column and one value in the template; the five call sites and their `extra` stay as they are.
+
+**What it keeps:** SEED stays 2 entities, 7 entries, 16 lines (no entry or line added), with the same numbers and the same amounts. The chain covers `source_ref`: the seed's hashes change, but the drill recomputes them and pins none.
+
+**Other writers outside `tests/db` and `packages` (git grep at this sha):**
+- **Entry inserts:** none beyond this file. The two e2e fixtures (`custodial-fixtures.ts`, `export-fixtures.ts`) already pass `sourceRef: 'opening'`. `apps/web` writes through the posting route (`'import'`).
+- **Updates:**
+  - `global-setup.ts`, `ledger-check.test.ts` and `ledger-read.test.ts` run UPDATEs under `chainFault`, or with named triggers off, on seed rows.
+  - The CHECK is re-tested on an UPDATE. These rows will be marked, and none of the UPDATEs writes `source_ref`, so they pass unchanged.
+  - Before the seed fix, those UPDATEs would fail too. That is the same root cause, not a second writer.
+
+**Owner:** qa-216 edits `ledger-seed.ts`. The backup job runs in CI only.
