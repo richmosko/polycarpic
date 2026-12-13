@@ -87,3 +87,10 @@ Tests, each as `poly_app` with a manager session **and** as superuser under `ses
 ## 5. R-46 (recommendation to the lead; the closure is the Principal's)
 
 With SC1 fixed, the revokes (SC3) and SC8 built: no entry without a marker can be written by any role, superuser included, short of dropping the constraint; an `import` entry is bound to bank rows that only the worker (`poly_worker`, under a job grant for its own connection) or the owner can write. The two paths R-46 names are closed. What remains is the worker's credential and the owner's, which are outside R-46's scope (SECURITY's secret-management and host controls). **I expect to recommend closing R-46** at the build review; file import (POLY-77) reopens the bank-row path by design and carries its own criterion @ `1a8aa7bd`.
+
+## 6. Against Addendum 1 (`ruling.md` @ `b4b30e57`)
+
+**Pass. SC1 and SC2 are met; the ruling with Addendum 1 gates the build.**
+- **SC1:** the expression is never NULL. The CASE test `reverses_entry_id IS NULL` is non-NULL; the first branch is `FALSE AND …` = FALSE on a NULL marker; the second is `IS NULL`, non-NULL. The pin compares `pg_get_constraintdef` whole.
+- **SC2:** the clause binds to lines already on the locked account, not to provider links, so a relink moves nothing. Excluding `opening` lines and reversed entries is right: a corrected opening's original and its reversal cancel, and the replacement opening is the entry being checked. It also refuses an opening dated on or after a live adjustment on the account, which is intended: an opening comes before every hand or imported line.
+- SC3–SC13 and §4 stand unchanged.
