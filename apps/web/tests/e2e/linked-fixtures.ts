@@ -6,7 +6,7 @@
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
 type Ledger = typeof import('@poly/ledger');
-export type SeededLinked = { entity: string; db: string; checking: string; brokerage: string; bare: string; card: string; savings: string; feedStart: string; dupDate: string };
+export type SeededLinked = { entity: string; db: string; checking: string; brokerage: string; bare: string; card: string; savings: string; closed: string; feedStart: string; dupDate: string };
 
 export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: Record<'owner' | 'viewer', string>; tenant: Tenant; L: Ledger }): Promise<SeededLinked> {
   const { db, must, users: u, tenant, L } = o;
@@ -57,5 +57,11 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
   openFeed(brokerage, brokerAccount, feedStart);
   openFeed(card, cardAccount, feedStart);
   openFeed(savings, savingsAccount, '2026-02-11');
-  return { entity, db, checking, brokerage, bare, card, savings, feedStart, dupDate };
+  // an ended feed (design spec, the actions menu, "Feed ended"): it ran Jan 5 to Jan 31, 2026 (ends_on is the first day after it)
+  const closed = await make('Closed Savings', 'Bank Y', 'savings', '3131');
+  const closedAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-closed-${entity}', 'Closed Savings', '${closed}') RETURNING id`);
+  const first = openFeed(closed, closedAccount, '2026-01-05');
+  one(`SET LOCAL ROLE poly_journal; INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, ends_on, connection_id, provider_account_id, actor_user_id)
+    VALUES (gen_random_uuid(), '${entity}', '${closed}', '${first}', '${first}', 'ended', DATE '2026-01-05', DATE '2026-02-01', '${connection}', '${closedAccount}', '${u.owner}') RETURNING id`);
+  return { entity, db, checking, brokerage, bare, card, savings, closed, feedStart, dupDate };
 }

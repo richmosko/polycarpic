@@ -182,6 +182,24 @@ test.describe('F2: an adjustment starts at the feed', () => {
     await expect(page.getByRole('menuitem', { name: 'Adjust balance' })).toHaveCount(0);
     await expect(page.getByRole('menuitem', { name: 'Move feed start' })).toHaveCount(0);
   });
+  // Design spec, the actions menu: a fed card carries notes under New journal entry and Move feed start (texts from the spec, not the page).
+  test('a fed card says under New journal entry "Dated before Feb 20, 2026, its feed start." and under Move feed start "Now Feb 20, 2026." [red if: a note is missing or reads otherwise]', async ({ page }) => {
+    await openCards(page);
+    await openMenu(page, 'Primary Checking');
+    await expect(page.getByRole('menuitem', { name: 'Move feed start' })).toBeVisible();
+    await expect(page.getByText('Dated before Feb 20, 2026, its feed start.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Now Feb 20, 2026.', { exact: true })).toBeVisible();
+  });
+  // Design spec, "Feed ended": New journal entry names both hand windows, Adjust balance names the days its feed covered, no Move feed start.
+  test('an ended feed says "Dated before Jan 5, 2026 or from Feb 1, 2026: the feed covered the days between." and offers Adjust balance for "Dated Jan 5, 2026 to Jan 31, 2026, the days its feed covered." [red if: a note differs, Adjust balance is missing, or Move feed start is listed]', async ({ page }) => {
+    await openCards(page);
+    await openMenu(page, 'Closed Savings');
+    await expect(page.getByText('Dated before Jan 5, 2026 or from Feb 1, 2026: the feed covered the days between.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Adjust balance' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText('Dated Jan 5, 2026 to Jan 31, 2026, the days its feed covered.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Set opening balance' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Move feed start' })).toHaveCount(0);
+  });
 });
 
 test.describe('the possible duplicate (#adjust-dup): a warning, never a control (R10, SC10)', () => {
