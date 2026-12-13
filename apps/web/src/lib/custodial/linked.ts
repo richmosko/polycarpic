@@ -19,7 +19,7 @@ export type LinkedInfoIn = {
   handCount: number;
   firstPostedImport: string | null;
   held: { count: number };
-  moves: { from: string; to: string; by: { kind: 'member'; name: string } | { kind: 'former' }; at: string; reason: string }[];
+  moves: { from: string; to: string; by: { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' }; at: string; reason: string }[];
   canMove: boolean;
   adjustments: { count: number; net: string; last: { date: string; reason: string } | null };
   staged: { count: number; first: { date: string; payee: string; amount: string } | null };
@@ -45,7 +45,7 @@ function feedOf(i: LinkedInfoIn, manager: boolean): FeedFacts {
     opening: i.opening ? { journalNumber: i.opening.journalNumber, date: i.opening.date } : null,
     firstPostedImport: i.firstPostedImport,
     held: i.held,
-    moves: i.moves.map((m) => ({ from: m.from, to: m.to, by: m.by.kind === 'member' ? m.by.name : 'a former member', at: m.at, reason: m.reason })),
+    moves: i.moves.map((m) => ({ from: m.from, to: m.to, by: m.by.kind === 'member' ? m.by.name : m.by.kind === 'manager' ? 'a manager' : 'a former member', at: m.at, reason: m.reason })),
     canMove: manager && i.canMove,
   };
 }
