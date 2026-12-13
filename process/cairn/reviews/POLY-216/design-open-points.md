@@ -1,0 +1,20 @@
+# POLY-216 design: open points (ux-designer)
+
+Points the docs do not settle. Each carries the assumption I draw until the lead picks; a different pick changes the named state only. Seceng's questions (`seceng-preconditions.md`) cover the data side; these are the ones a screen shows.
+
+| # | Point | I draw | Alternative |
+|---|---|---|---|
+| D1 | The adjustments account: name and number | **7980 Reconciliation adjustments**, an expense under 7000 beside 7990, kept by the books (not in any picker, no menu). QuickBooks' equivalent is "Reconciliation Discrepancies", also an expense. | An equity account (3200); or one per linked account |
+| D2 | Form of a hand adjustment | **Its own dialog, "Adjust balance"**, like Set opening balance: one amount, a direction (Increase / Decrease the balance), a date, a reason; the two lines shown read-only (the linked account and 7980). Linked accounts stay out of New journal entry's picker. | The picker lists linked accounts with free lines (use case 2 then posts here; the duplicate warning runs in New journal entry) |
+| D3 | Entry point of an adjustment | **Custodial Accounts card details**, beside the reconciliation figure ("Adjust balance"); also the GL chart row of the linked sub-account (a menu it does not have today). A break pre-fills the amount with the difference. | Custodial Accounts only |
+| D4 | Reason on an adjustment and on resolve transfer | **Required**, 1–500 characters, shown on Posted under the payee and in the popover. | Optional on adjustment |
+| D5 | Brokerage | Adjustment and opening balance touch the **cash sub-account only**; holdings come with lots (POLY-67). The dialog says so. | Any non-lot sub-account |
+| D6 | Feed start for the opening date | **The date of the earliest imported transaction on the account**; As of must be **before** it. Error: "Choose a date before Mar 3, 2025, the first day Bank Y's imports cover." | The provider's history-window start |
+| D7 | Opening balance on a linked account with no imported rows yet | **Not offered until the first import**: the menu item is disabled with "Available after the first import, so its date can sit before the feed." | Allowed with today as the cap; a later earlier import is flagged |
+| D8 | Pre-feed history (use case 3) beyond one opening | **Out of this design**: one opening balance, then imports. Years of history = a later loop (manual entries dated before the feed). | Hand entries before the feed date allowed now |
+| D9 | Correcting an adjustment | **Correct entry** in its popover, as a hand entry (reversal + new, reason required again) | Not correctable; a second adjustment instead |
+| D10 | Where a stuck transfer shows | **Exceptions tab** row ("Transfer waiting for its other side · 12 days") and a status line on its Posted row; **Resolve transfer** in the Journal ID popover footer and on the Exceptions row. "Stuck" = one leg in Cash in Transit older than N days (N = 7?). | Posted only |
+| D11 | What Resolve transfer does | Two choices: **Pair it with another row** (a waiting leg of the opposite side, same amount) or **Its other side isn't coming: book it to an account** (category or account picker, Cash in Transit cleared to it). A **mispaired** matched transfer offers **Unpair**: both legs go back to waiting. Amount always copied by the server, never typed. | Book-to-account only |
+| D12 | Who may resolve / adjust | **Manager or owner**, no step-up; a viewer sees no control (C-96 default). | Step-up (Confirm it's you) on adjust and resolve |
+| D13 | Duplicate warning reach | Runs in **Adjust balance** (the only hand line on a linked account under D2), against For review and Posted imports, same account, same amount and direction, ±window. Match to that transaction / Open that entry / Post anyway, as before 48e28fb1. Mirror on For review returns too. | Advisory only, no mirror |
+| D14 | Coined labels | "Adjust balance" (industry: *reconciliation adjustment*), "Resolve transfer" (industry: *clear in-transit item*). Both shown with the industry term in the dialog subtitle. | Use the industry terms as the labels |
