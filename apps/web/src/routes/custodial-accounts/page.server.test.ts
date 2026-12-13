@@ -15,7 +15,7 @@ const item = {
   market: '17634.7500',
   unrealized: '0.0000',
 };
-const calls: { summary: unknown[][]; handles: string[] } = { summary: [], handles: [] };
+const calls: { summary: unknown[][]; handles: string[]; second: string[] } = { summary: [], handles: [], second: [] };
 let rolled: unknown;
 vi.mock('@poly/db', async (orig) => ({
   ...((await orig()) as object), // @poly/ledger builds sql fragments at import (POLY-211), so the real `sql` must stay
@@ -23,6 +23,11 @@ vi.mock('@poly/db', async (orig) => ({
     calls.handles.push(h);
     return fn({});
   },
+}));
+// POLY-220: a manager's load also reads the second-step state (the move and the map ask for a fresh step-up); a viewer's does not.
+vi.mock('@poly/auth/web', async (orig) => ({
+  ...((await orig()) as object),
+  mySecondStep: async (h: string) => (calls.second.push(h), { secondStep: { secondStepAt: null, step: 'password', hasPassword: true, resetCodeNeeded: false, totpAddedAt: null, passkeys: [] }, recentAuthOk: false }),
 }));
 vi.mock('@poly/ledger', async (orig) => ({
   ...((await orig()) as object),
@@ -48,6 +53,7 @@ const as = (role: string) => ({ current: ENTITY, switcher: [{ id: ENTITY, name: 
 beforeEach(() => {
   calls.summary = [];
   calls.handles = [];
+  calls.second = [];
   rolled = { byInstitution: [group], byType: [{ ...group, key: 'checking', label: 'checking' }], totals };
 });
 
@@ -64,7 +70,9 @@ describe('the Custodial Accounts load', () => {
   it('sets canManage for owner and manager only  [red if: a viewer can manage]', async () => {
     expect((await run(as('owner'))).canManage).toBe(true);
     expect((await run(as('manager'))).canManage).toBe(true);
+    expect(calls.second, 'a manager and an owner read the second-step state').toHaveLength(2);
     expect((await run(as('viewer'))).canManage).toBe(false);
+    expect(calls.second, 'a viewer does not').toHaveLength(2);
   });
   it('takes the group-by from the cookie and answers institution for any other value  [red if: x is passed through]', async () => {
     expect((await run(as('owner'), 'type')).groupBy).toBe('type');

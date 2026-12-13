@@ -13,16 +13,16 @@ const recorder = (status = 200) => {
 const base = '/api/v1/entities/e/provider-accounts';
 
 describe('the map step’s requests', () => {
-  it('Skip for now sends one PATCH per account, each exactly {custodialAccountId:null, tracked:false} [red if: Skip leaves an account tracked, skips one, or adds a key]', async () => {
+  it('Skip for now sends one PATCH per account, each exactly {custodialAccountId:null} (tracked follows the map, Addendum 5 section 6) [red if: Skip skips one, or adds a key such as tracked]', async () => {
     const r = recorder();
     expect(await skipAll('e', ['a1', 'a2', 'a3'], r.f)).toBe(true);
     expect(r.sent.map((s) => [s.method, s.url])).toEqual(['a1', 'a2', 'a3'].map((a) => ['PATCH', `${base}/${a}`]));
-    for (const s of r.sent) expect(s.body).toEqual({ custodialAccountId: null, tracked: false });
+    for (const s of r.sent) expect(s.body).toEqual({ custodialAccountId: null });
   });
-  it('Save sends every account: the chosen custodial account tracked, the rest Not tracked [red if: an unchosen account is left out]', async () => {
+  it('Save sends every account: the chosen custodial account, the rest unmapped, with no tracked key [red if: an unchosen account is left out or a key is added]', async () => {
     const r = recorder();
     await saveChoices('e', ['a1', 'a2'], { a1: 'c1', a2: '' }, r.f);
-    expect(r.sent.map((s) => s.body)).toEqual([{ custodialAccountId: 'c1', tracked: true }, { custodialAccountId: null, tracked: false }]);
+    expect(r.sent.map((s) => s.body)).toEqual([{ custodialAccountId: 'c1' }, { custodialAccountId: null }]);
   });
   it('a refused request is reported so the dialog stays open [red if: a failure reads as saved]', async () => {
     expect(await skipAll('e', ['a1'], recorder(403).f)).toBe(false);
