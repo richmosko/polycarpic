@@ -316,7 +316,7 @@ test.describe('before_opening answers on the page (stubbed)', () => {
     await button(page, 'Post 4 entries').click();
     await expect(page.getByText('Posted 2 of 4 selected, JE-000501 to JE-000502.')).toBeVisible();
     await expect(page.getByText('2 are still here and 1 stays selected:')).toBeVisible();
-    await expect(page.getByText(/Bulk Vendor: dated on or before the account.s opening balance, so it can.t post\. Its line in the list says how to fix it\./)).toBeVisible();
+    await expect(page.getByText(/Jan 12 · Bulk Vendor · −\$1\.00: dated on or before the account.s opening balance, so it can.t post\. Its line in the list says how to fix it\./)).toBeVisible();
   });
 });
 
@@ -373,7 +373,7 @@ test.describe('Set opening balance on a linked account (#opening)', () => {
   });
   // A2 (R8, decided: refuse at posting): a bank row dated on or before the opening is held in For review with the drawn sentence, and cannot post. The row is
   // added after the opening, as a late backfill (F1 keeps one from existing before it).
-  test('a backfilled row dated before the opening reads "Dated on or before this account’s opening balance, JE-… (Feb 19, 2026), which already counts it, so it can’t post." and has no Post [red if: it posts, or the sentence differs]', async ({ page }) => {
+  test('a bank row dated before the feed start, with the opening later, is held and has no Post, and never reads the opening sentence (a backfilled range from the row is the only way to meet one) [red if: it posts, or reads the opening sentence]', async ({ page }) => {
     await rows(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
       SELECT r.entity_id, r.connection_id, r.batch_id, r.provider_account_id, '2026-02-10', -2100.00, 'USD', 'Rent Backfill', sha256(convert_to('rent-backfill-e2e', 'UTF8'))
         FROM public.raw_transaction r WHERE r.entity_id = '$ENTITY' AND r.payee = 'Comcast' RETURNING id`);
@@ -381,8 +381,7 @@ test.describe('Set opening balance on a linked account (#opening)', () => {
     await page.waitForLoadState('networkidle');
     // The For review row is a list entry with a checkbox, not a table row: the sentence is looked for on the page, beside the payee.
     await expect(page.getByText('Rent Backfill').first()).toBeVisible();
-    await expect(page.locator('.draft-row', { hasText: 'Rent Backfill' }).getByText(/Dated on or before this account.s opening balance, JE-\d{6} \(Feb 19, 2026\), which already counts it, so it can.t post\./)).toBeVisible();
-    await expect(page.locator('.draft-row', { hasText: 'Rent Backfill' }).getByText('To post it, use Correct entry on the opening balance with an earlier date.')).toBeVisible();
+    await expect(page.locator('.draft-row', { hasText: 'Rent Backfill' }).getByText(/Dated on or before this account.s opening balance/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Post .*Rent Backfill/ })).toHaveCount(0);
   });
   test('afterwards the menu says "It has an opening balance, JE-… . To change it, use Correct entry on that entry." and offers no second opening [red if: a second opening can be started]', async ({ page }) => {

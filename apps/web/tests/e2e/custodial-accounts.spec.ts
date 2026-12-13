@@ -83,9 +83,9 @@ for (const who of ['owner', 'viewer'] as const) {
     test('each account shows its name, then ··mask when on file, then the institution; the wallet has no mask; no badge and no chevron  [red if: a full number, an unmasked tail, a badge or a chevron is drawn]', async ({ page }) => {
       await open(page, ids().full);
       const main = page.getByRole('main');
-      await expect(main.getByText('··1234')).toBeVisible();
-      await expect(main.getByText('··4821')).toBeVisible();
-      await expect(main.getByText('··2208')).toBeVisible();
+      await expect(main.getByText('··1234').locator('visible=true')).toHaveCount(1); // the phone line carries the mask too (design check, phone ruling): hidden at this width
+      await expect(main.getByText('··4821').locator('visible=true')).toHaveCount(1); // the phone line carries the mask too (design check, phone ruling): hidden at this width
+      await expect(main.getByText('··2208').locator('visible=true')).toHaveCount(1); // the phone line carries the mask too (design check, phone ruling): hidden at this width
       const wallet = main.locator('article, li, div').filter({ hasText: 'Crypto Wallet' }).filter({ hasText: 'Coinbase' }).last();
       await expect(wallet.getByText(/··/)).toHaveCount(0);
       await expect(main.getByRole('button', { name: /details/i })).toHaveCount(0); // the chevron

@@ -48,20 +48,23 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
   raw('Comcast', '-42.00', feedStart, 1);
   raw('Stripe Payout', '1500.00', dupDate, 2);
   // POLY-220: a feed is a stored range, opened through the map, no longer the first raw row's date. The fixture plants each started version as poly_journal (the
-  // guard admits no other writer). Savings starts the day after its opening, so its 2026-02-10 bank row is HELD (before the feed), not counted twice.
+  // guard admits no other writer). 
   const openFeed = (custodial: string, provider: string, start: string) =>
-    one(`SET LOCAL ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
+    one(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
       (id, entity_id, custodial_account_id, feed_id, kind, starts_on, connection_id, provider_account_id, actor_user_id)
-      SELECT n.id, '${entity}', '${custodial}', n.id, 'started', DATE '${start}', '${connection}', '${provider}', '${u.owner}' FROM n RETURNING id`);
+      SELECT n.id, '${entity}', '${custodial}', n.id, 'started', DATE '${start}', '${connection}', '${provider}', '${u.owner}' FROM n RETURNING id; RESET ROLE;`);
   openFeed(checking, account, feedStart);
   openFeed(brokerage, brokerAccount, feedStart);
   openFeed(card, cardAccount, feedStart);
-  openFeed(savings, savingsAccount, '2026-02-11');
+  // V12 (a bank row on the opening's own day, which the opening already counts) is the migration's legacy shape: a backfilled range from the first raw row's day, no actor.
+  one(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
+      (id, entity_id, custodial_account_id, feed_id, kind, starts_on, connection_id, provider_account_id, actor_user_id)
+      SELECT n.id, '${entity}', '${savings}', n.id, 'backfilled', DATE '2026-02-10', '${connection}', '${savingsAccount}', NULL FROM n RETURNING id; RESET ROLE;`);
   // an ended feed (design spec, the actions menu, "Feed ended"): it ran Jan 5 to Jan 31, 2026 (ends_on is the first day after it)
   const closed = await make('Closed Savings', 'Bank Y', 'savings', '3131');
   const closedAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-closed-${entity}', 'Closed Savings', '${closed}') RETURNING id`);
   const first = openFeed(closed, closedAccount, '2026-01-05');
-  one(`SET LOCAL ROLE poly_journal; INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, ends_on, connection_id, provider_account_id, actor_user_id)
-    VALUES (gen_random_uuid(), '${entity}', '${closed}', '${first}', '${first}', 'ended', DATE '2026-01-05', DATE '2026-02-01', '${connection}', '${closedAccount}', '${u.owner}') RETURNING id`);
+  one(`SET ROLE poly_journal; INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, ends_on, connection_id, provider_account_id, actor_user_id)
+    VALUES (gen_random_uuid(), '${entity}', '${closed}', '${first}', '${first}', 'ended', DATE '2026-01-05', DATE '2026-02-01', '${connection}', '${closedAccount}', '${u.owner}') RETURNING id; RESET ROLE;`);
   return { entity, db, checking, brokerage, bare, card, savings, closed, feedStart, dupDate };
 }
