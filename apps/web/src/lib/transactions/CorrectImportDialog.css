@@ -52,3 +52,6 @@
 .txn .ci-desc-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; }
 .txn .je-popover { font-family: var(--font-sans); }
 .txn .row-flag.lk-shape { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
+.txn .ci-dialog .je-link, .txn .je-popover .je-link { text-decoration: underline; text-decoration-color: var(--muted-foreground); text-underline-offset: 2px; color: inherit; cursor: pointer; }
+.txn .ci-dialog .je-link:hover, .txn .je-popover .je-link:hover { color: var(--primary); text-decoration-color: currentColor; }
+.txn .ci-dialog .je-link:focus-visible, .txn .je-popover .je-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; border-radius: var(--radius-sm); }
