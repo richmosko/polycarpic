@@ -24,8 +24,8 @@ A manager corrects an entry that was posted from an imported bank transaction: c
 - [x] The replacement passes every import check the original passed; the bank transaction stays posted and is never offered for review again. — tests/db/correct-import-routes.test.ts: the chain verifies ok over E, V and R; the bank rows stay posted on a live entry; a re-import of the same bank line is refused by the de-dupe key
 - [x] A viewer cannot correct; a correction of a corrected or reversed entry is refused. — tests/db/correct-import-routes.test.ts: a viewer is 403 forbidden, on an import entry and on a hand entry alike (the role before the kind); a reversal, a hand entry and E itself after correction: not_correctable, not_correctable, already_corrected
 - [x] The corrected entry shows that it was corrected, by whom and when, and links to the original. — tests/db/correct-import-reads.test.ts: carries R's entryId and Journal ID, corrected true, the trail with E as the original and its reversal; E's number is on no row; postedBy is the corrector
-- [ ] The correction screen is designed first (ux-designer), with phone-width and refusal states.
-- [ ] seceng reviews the three guard changes this needs: a posted draft re-pointed to its own entry's replacement; "replaced only once reversed" widened to imported entries; and no draft left linked to a reversed entry.
+- [x] The correction screen is designed first (ux-designer), with phone-width and refusal states. — no test; record: `docs/DESIGN/styled-screens/correct-imported.html` drawn before the build, and `process/cairn/reviews/POLY-219/design-check.md` (final at a9f73868, every state at 1440 and 390)
+- [x] seceng reviews the three guard changes this needs: a posted draft re-pointed to its own entry's replacement; "replaced only once reversed" widened to imported entries; and no draft left linked to a reversed entry. — no test; record: `process/cairn/reviews/POLY-219/seceng-conditions.md` and `security-build-review.md` (pass at 73be4310, delta pass at a873b387)
 
 ## Comments
 
