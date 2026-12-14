@@ -251,7 +251,7 @@ describe('the page load (arch-ruling.md 5, item 13)', () => {
   it('returns exactly entity, entityId, canManage, linked, entryAccounts, groupBy, pricesAvailable, totals, byInstitution, byType [red if: a key is added or missing]', async () => {
     const w = await world();
     const d = await load({ handle: w.owner.handle, entity: w.e, role: 'owner' });
-    expect(Object.keys(d).sort()).toEqual(['byInstitution', 'byType', 'canManage', 'entity', 'entityId', 'entryAccounts', 'groupBy', 'linked', 'pricesAvailable', 'totals']); // POLY-216: linked (the cards' adjust reads) and entryAccounts (the Other side)
+    expect(Object.keys(d).sort()).toEqual(['byInstitution', 'byType', 'canManage', 'entity', 'entityId', 'entryAccounts', 'groupBy', 'linked', 'pricesAvailable', 'secondStep', 'totals']); // POLY-216: linked (the cards' adjust reads) and entryAccounts (the Other side)
     expect(d.entity).toEqual({ id: w.e, name: 'E' });
     expect(d).toMatchObject({ entityId: w.e, groupBy: 'institution', pricesAvailable: false, byInstitution: [], byType: [] });
     expect(d.totals.count).toBe(0);

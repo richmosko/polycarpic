@@ -1,5 +1,7 @@
 // Post N entries: the parts, where it stops, and the one summary (DESIGN § Posting many; ruling RR6).
 import { entries, inParts, notReady } from './list';
+import { shortDate } from './format';
+import { cents, signed } from './money';
 import { journalId, type Answer, type RowResult } from './requests';
 import { BEFORE_OPENING_TEXT } from '@poly/posting/checks';
 import type { ReviewRow } from './types';
@@ -73,6 +75,7 @@ function reason(row: ReviewRow, result: RowResult | undefined): string {
     case 'failed':
       return 'not posted: something went wrong on our side. Post it again.';
     case 'needs_review':
+      if (result.code === 'in_hand_range') return `dated before ${row.source.accountName}’s feed start, which moved after this page loaded, so it can’t post. Those days are kept by hand; its line in the list says so.`;
       return NAMED[result.code ?? ''] ?? UNNAMED;
   }
   switch (notReady(row)) {
@@ -100,7 +103,7 @@ export function banner(run: Run, entity: string): Banner {
   const postedIds = new Set(posted.map((r) => r.rawTransactionId));
   const left = run.selected.filter((r) => !postedIds.has(r.rawTransactionId));
   // A row the books refuse (before_opening) cannot be selected again, so it is still here but does not stay selected.
-  const held = (r: ReviewRow) => byId.get(r.rawTransactionId)?.code === 'before_opening';
+  const held = (r: ReviewRow) => ['before_opening', 'in_hand_range'].includes(byId.get(r.rawTransactionId)?.code ?? '');
   const base = { posted: posted.length, left: left.filter((r) => !held(r)).map((r) => r.rawTransactionId) };
 
   if (run.stopped) {
@@ -113,7 +116,7 @@ export function banner(run: Run, entity: string): Banner {
     const lead = posted.length === 0 ? 'Nothing was posted.' : `Posted ${posted.length} of ${entries(run.sent.length)}${range}. Posting stopped:`;
     return { ...base, lead, rest: `${why[0]} ${why[1]}`, lines: [] };
   }
-  const lines = left.map((r) => `${r.payee}: ${reason(r, byId.get(r.rawTransactionId))}`);
+  const lines = left.map((r) => `${shortDate(r.postedDate)} · ${r.payee} · ${signed(cents(r.amount))}: ${reason(r, byId.get(r.rawTransactionId))}`);
   const lead = posted.length === 0 ? 'Nothing was posted.' : `Posted ${posted.length} of ${run.selected.length} selected${range}.`;
   const stays = left.filter((r) => !held(r)).length;
   const here = `${left.length} ${left.length === 1 ? 'is' : 'are'} still here`;

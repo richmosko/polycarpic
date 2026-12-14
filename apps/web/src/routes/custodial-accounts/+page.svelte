@@ -1,6 +1,7 @@
 <script lang="ts">
   import SectionNav from '../../lib/connections/SectionNav.svelte';
   import AccountCard from '../../lib/custodial/AccountCard.svelte';
+  import { dayBefore, lastRange, openRange } from '../../lib/custodial/feed';
   import { countOf, figure, owedLine } from '../../lib/custodial/display';
   import Fig from '../../lib/custodial/Fig.svelte';
   import { CREATE_COPY } from '../../lib/custodial/create';
@@ -14,6 +15,11 @@
   import type { ComponentProps } from 'svelte';
   import { journalId } from '../../lib/transactions/requests';
   import Icon from '../../lib/shell/Icon.svelte';
+  import EntryDialog from '../../lib/journal/EntryDialog.svelte';
+  import MoveFeedDialog from '../../lib/custodial/MoveFeedDialog.svelte';
+  import { MOVE_COPY } from '../../lib/custodial/move';
+  import { claimReturn } from '../../lib/auth/reauth-return';
+  import { onMount } from 'svelte';
 
   let { data } = $props();
   // The cookie chose the first render; a click changes the view at once and writes the cookie for the next load (per device).
@@ -33,6 +39,11 @@
   let adjusting = $state<AccountOf | null>(null);
   let setting = $state<AccountOf | null>(null);
   let note = $state<Note | null>(null);
+  // New journal entry on a card's locked account (POLY-220 H1: dated on a day no feed covers) and Move feed start.
+  let entering = $state<AccountOf | null>(null);
+  let moving = $state<AccountOf | null>(null);
+  let moved = $state<{ text: string; waiting: boolean } | null>(null);
+  onMount(() => void claimReturn('custodial'));
   const back = () => opener;
   const targetOf = (a: AccountOf): LinkedTarget | null => {
     const l = data.linked[a.id];
@@ -44,7 +55,9 @@
       last4: a.numberLast4,
       accountType: a.accountType as LinkedTarget['accountType'],
       account: l.account,
-      feedStart: l.feedStart,
+      feedStart: l.feed.ranges[0]?.start ?? null,
+      adjustFrom: (openRange(l.feed) ?? lastRange(l.feed))?.start ?? null,
+      adjustTo: lastRange(l.feed)?.end ? dayBefore(lastRange(l.feed)!.end!) : null,
       staged: l.staged,
     };
   };
@@ -105,7 +118,7 @@
     {#if t.count === 0}
       <p class="text-muted-foreground py-2 text-[13px]">
         No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash.
-        {data.canManage ? 'Add the first with New account. Adjust balance and Set opening balance appear on each card once it exists.' : 'An owner or manager of this entity adds them.'}
+        {data.canManage ? 'Add the first with New account. Its menu then holds what you can post on it, such as its opening balance.' : 'An owner or manager of this entity adds them.'}
       </p>
     {:else}
       <div class="mt-3.5 grid grid-cols-2 gap-4 min-[1101px]:grid-cols-4">
@@ -162,7 +175,7 @@
         </div>
         <div class="flex flex-col gap-6">
           {#each g.accounts as account (account.id)}
-            <AccountCard {account} linked={data.linked[account.id] ?? null} onadjust={() => from(account, (a) => (adjusting = a))} onopening={() => from(account, (a) => (setting = a))} />
+            <AccountCard {account} linked={data.linked[account.id] ?? null} onadjust={() => from(account, (a) => (adjusting = a))} onopening={() => from(account, (a) => (setting = a))} onentry={() => from(account, (a) => (entering = a))} onmove={() => from(account, (a) => (moving = a))} entityId={data.entityId} />
           {/each}
         </div>
       </section>
@@ -184,5 +197,35 @@
     onclose={() => (setting = null)}
     ondone={handDone}
   />
+{/if}
+{#if entering && data.entityId && data.linked[entering.id]?.account}
+  <EntryDialog entity={data.entity?.name ?? 'this entity'} entityId={data.entityId} accounts={data.entryAccounts} startAccount={data.linked[entering.id]!.account!.id} returnFocus={back} onclose={() => (entering = null)} ondone={async (r) => { entering = null; await handDone(r); }} />
+{/if}
+{#if moving && data.entityId && data.linked[moving.id]}
+  <MoveFeedDialog
+    entityId={data.entityId}
+    custodialId={moving.id}
+    name={moving.name}
+    accountLine={data.linked[moving.id]!.account ? `${data.linked[moving.id]!.account!.number} ${data.linked[moving.id]!.account!.name}` : moving.name}
+    feed={data.linked[moving.id]!.feed}
+    secondStep={data.secondStep}
+    returnFocus={back}
+    onclose={() => (moving = null)}
+    ondone={async (r) => {
+      const was = moving;
+      moving = null;
+      await invalidateAll();
+      if ('feedStart' in r && was) moved = { text: MOVE_COPY.toast(was.name, r.feedStart, r.waiting), waiting: r.waiting > 0 };
+    }}
+  />
+{/if}
+{#if moved}
+  <div class="txn">
+    <div class="toast" role="status">
+      <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
+      <span>{moved.text}</span>
+      {#if moved.waiting}<a class="toast-action" href="/transactions">Open For review</a>{/if}
+    </div>
+  </div>
 {/if}
 {#if note}<JournalToast {note} href={entryHref(note.entryId)} />{/if}

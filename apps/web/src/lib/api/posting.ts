@@ -15,11 +15,13 @@ const STATUS = {
   rule_exists: 409,
   gate_failed: 422,
   before_opening: 409,
+  in_hand_range: 409,
   invalid_account: 422,
   rule_not_possible: 422,
   rule_limit_reached: 422,
 } as const satisfies Partial<Record<ErrorCode, number>>;
 
-export function answerRefusal(refusal: { code: keyof typeof STATUS; gate?: Gate | undefined }): Response {
+export function answerRefusal(refusal: { code: keyof typeof STATUS; gate?: Gate | undefined; held?: { feedStart: string } | { feedEnd: string } | undefined }): Response {
+  if (refusal.code === 'in_hand_range') return reply(409, { code: refusal.code, ...(refusal.held ?? {}) });
   return reply(STATUS[refusal.code], refusal.code === 'gate_failed' ? { code: refusal.code, gate: refusal.gate } : { code: refusal.code });
 }

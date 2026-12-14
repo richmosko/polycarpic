@@ -136,6 +136,10 @@ type Seeder = { db: string; entity: string; writer: string; connection: string; 
 export async function seedPosting(s: Seeder): Promise<Posting> {
   const raw = seedRaw(s.db, s.entity, s.connection, s.batch, s.account, s.hash)!;
   const raw_no_draft = seedRaw(s.db, s.entity, s.connection, s.batch, s.account, s.hash + 1)!;
+  // POLY-220: the matrix's feed-range read probes need a row (as provider_category_map below): a custodial account with a backfilled range from 2000
+  const probeAccount = must(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${s.entity}', 'matrix feed probe', 'Bank M', 'checking') RETURNING id`, s.db).rows[0]![0]!;
+  must(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, kind, starts_on, actor_user_id)
+    SELECT n.id, '${s.entity}', '${probeAccount}', n.id, 'backfilled', DATE '2000-01-01', NULL FROM n; RESET ROLE;`, s.db);
   return s.tenant(s.writer, async (tx) => {
     const draft = (await s.q(tx, `INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [s.entity, raw]))[0].id;
     const account = (await s.q(tx, `SELECT id FROM public.ledger_account WHERE entity_id = $1 AND system_key = 'suspense'`, [s.entity]))[0].id;

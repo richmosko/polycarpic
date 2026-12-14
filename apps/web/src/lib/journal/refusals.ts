@@ -20,6 +20,10 @@ export type JournalRefusal = {
   /** before_feed: the As of field is marked invalid, with these words under it, and the cap moves to this day. */
   feedStart?: string;
   asOfHelp?: string;
+  /** in_feed_range: the footer hint while the refusal stands; Post stays disabled until the date or the account changes. */
+  hint?: string;
+  /** The bound is an entry by hand, not the start of a feed: no words about imports. */
+  plain?: boolean;
   /** The server did not answer, so the list behind the dialog is read again (SC7). */
   unknown?: boolean;
 };
@@ -44,6 +48,8 @@ export type Context = {
   journalId?: string;
   /** The custodial account's name, for before_feed. */
   custodial?: string;
+  /** in_feed_range: whether the account already had a feed when the form opened (its start moved) or not (it was linked meanwhile), and the custodial account's name. */
+  hadFeed?: boolean;
 };
 
 const who = (a: JournalAnswer) => (a.by?.kind === 'member' ? a.by.name : 'Another manager');
@@ -67,16 +73,26 @@ export function refusalOf(a: JournalAnswer, c: Context): JournalRefusal {
   }
   if (adjusting && status === 409 && code === 'before_feed' && a.feedStart) {
     const day = longDate(a.feedStart);
-    return live(`${c.custodial ?? c.account(1)}’s imports now start on ${day}, so an adjustment must be dated on or after that. Choose a later date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date on or after ${day}.` });
+    return live(`${c.custodial ?? c.account(1)}’s feed start moved to ${day} after this form opened, so an adjustment must be dated on or after that. Choose a later date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date on or after ${day}.` });
   }
-  if (adjusting && status === 422 && code === 'no_imports') {
-    return dead(`${c.custodial ?? c.account(1)} has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.`);
+  if (status === 409 && code === 'in_feed_range' && a.feedStart) {
+    const day = longDate(a.feedStart);
+    const acct = c.account(a.line ?? 1);
+    const msg = c.hadFeed
+      ? `${acct}’s feed start moved to ${day} after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date.`
+      : `${acct} was linked to a feed starting ${day} after this form opened, so an entry by hand on it must be dated before that, and nothing was saved. Choose an earlier date, or another account.`;
+    const hint = c.hadFeed ? `Choose a date before ${day} to post.` : `Choose a date before ${day}, or another account for line ${a.line ?? 1}, to post.`;
+    return live(msg, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.`, hint });
+  }
+  if (status === 409 && code === 'before_feed' && a.feedStart && a.bound === 'entry') {
+    const day = longDate(a.feedStart);
+    return live(`${c.custodial ?? c.account(0)} has an entry dated ${day}, so its opening balance must be dated before that, and nothing was saved. Choose an earlier date.`, { feedStart: a.feedStart, asOfHelp: `Choose a date before ${day}.`, plain: true });
   }
   if (status === 409 && code === 'before_feed' && a.feedStart) {
     const day = longDate(a.feedStart);
-    return live(`${c.custodial ?? c.account(0)} now has imports from ${day}, so its opening balance must be dated before that. Choose an earlier date.`, {
+    return live(`An opening balance on ${c.custodial ?? c.account(0)} must be dated before ${day}, its feed start, and nothing was saved. Choose an earlier date.`, {
       feedStart: a.feedStart,
-      asOfHelp: `Choose a date before ${day}.`,
+      asOfHelp: `Choose a date before ${day}, its feed start.`,
     });
   }
   if (status === 409 && code === 'opening_exists') {

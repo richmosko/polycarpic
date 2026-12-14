@@ -169,9 +169,9 @@ describe('bounds and shape', () => {
 
 describe('account checks (step 5): the first failing line wins, and nothing is used (SC8, SC12)', () => {
   const cases = (): [string, string, string][] => [
-    ['a custodial account', h.custodialCash, 'not_postable'], ['3100', h.obe, 'not_postable'], ['Cash in Transit', h.cashInTransit, 'not_postable'],
+    ['a locked custodial account on a covered day (POLY-220)', h.custodialCash, 'in_feed_range'], ['3100', h.obe, 'not_postable'], ['Cash in Transit', h.cashInTransit, 'not_postable'],
     ['4100', h.gains, 'not_postable'], ['a root', h.root, 'not_postable'], ['an account under 1300', h.lots, 'not_postable'],
-    ['an inactive account', h.inactive, 'inactive_account'], ['a custodial card liability', h.cardLiability, 'not_postable'],
+    ['an inactive account', h.inactive, 'inactive_account'], ['a locked card liability on a covered day (POLY-220)', h.cardLiability, 'in_feed_range'],
     ['a nature parent (1100)', h.natureParent, 'not_postable'], ['7990', h.legacy7990, 'not_postable'],
     ['an account under 1200', h.fixedIncomeChild, 'not_postable'],
   ];
@@ -180,7 +180,7 @@ describe('account checks (step 5): the first failing line wins, and nothing is u
     const [name, account, code] = cases()[i]!;
     const before = journalNumbers(db, w.e);
     const a = await post(body([line(w.expenses, 'debit', '1.00'), line(account, 'credit', '1.00')]));
-    expect([name, { status: a.status, body: a.body }]).toEqual([name, code === 'inactive_account' ? Rb.inactive(2) : Rb.notPostable(2)]);
+    expect([name, { status: a.status, body: a.body }]).toEqual([name, code === 'inactive_account' ? Rb.inactive(2) : code === 'in_feed_range' ? { status: 409, body: { code: 'in_feed_range', feedStart: '2000-01-01' } } : Rb.notPostable(2)]);
     expect(journalNumbers(db, w.e)).toEqual(before);
   });
   it('an inactive account before a not-postable one: line order wins, and inactive is checked first for the same line', async () => {

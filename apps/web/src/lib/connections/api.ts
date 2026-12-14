@@ -36,9 +36,15 @@ export async function linkConnection(entity: string, provider: string, fetcher: 
   return { status: r.status, code: r.code, body: ok ? { connectionId: id, accounts } : null };
 }
 
-export async function mapProviderAccount(entity: string, account: string, custodialAccountId: string | null, fetcher: typeof fetch = fetch): Promise<Answer> {
-  const r = await call('PATCH', `${base(entity)}/provider-accounts/${encodeURIComponent(account)}`, { custodialAccountId, tracked: custodialAccountId !== null }, fetcher);
-  return { status: r.status, code: r.code, body: null };
+/** Where a refused map names the day that refused it: `hand_entry_after` carries the latest entry by hand and its Journal ID. */
+export type MapRefusal = { date: string | null; journalNumber: string | null };
+
+/** One PATCH per provider account. `feedStart` goes only when the map opens a feed (POLY-220 §5: the body is strict, `tracked` is not sent). */
+export async function mapProviderAccount(entity: string, account: string, custodialAccountId: string | null, feedStart?: string, fetcher: typeof fetch = fetch): Promise<Answer<MapRefusal | null>> {
+  const r = await call('PATCH', `${base(entity)}/provider-accounts/${encodeURIComponent(account)}`, feedStart ? { custodialAccountId, feedStart } : { custodialAccountId }, fetcher);
+  const d = r.data as { date?: unknown; journalNumber?: unknown } | null;
+  const refusal = r.status === 409 && typeof d?.date === 'string' ? { date: d.date, journalNumber: typeof d.journalNumber === 'string' ? d.journalNumber : null } : null;
+  return { status: r.status, code: r.code, body: refusal };
 }
 
 export async function unlinkConnection(entity: string, connection: string, fetcher: typeof fetch = fetch): Promise<Answer> {

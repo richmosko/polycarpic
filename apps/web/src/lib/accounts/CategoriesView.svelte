@@ -17,6 +17,7 @@
   import AddDialog from './AddDialog.svelte';
   import { ENTRY_MENU as J } from '../journal/copy';
   import { ACCT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
+  import { dayBefore } from '../custodial/feed';
   import { CUSTODIAL_ADDED, INACTIVE_COPY as I, TYPE_HELP, TYPE_HELP_GENERAL } from './copy-manage';
   import InactiveDialog from './InactiveDialog.svelte';
   import RemoveDialog from './RemoveDialog.svelte';
@@ -96,11 +97,13 @@
       last4: c.numberLast4,
       accountType: c.accountType as LinkedTarget['accountType'],
       account: optionOf(a) as LinkedTarget['account'],
-      feedStart: a.feedStart,
+      feedStart: a.feedRanges[0]?.start ?? null,
+      adjustFrom: (a.feedRanges.find((r) => r.end === null) ?? a.feedRanges.at(-1))?.start ?? null,
+      adjustTo: a.feedRanges.at(-1)?.end ? dayBefore(a.feedRanges.at(-1)!.end!) : null,
       staged: null,
     };
   };
-  const linkedOf = (a: CategoryAccount) => (a.custodial && a.canAdjust ? (({ custodialName, institution, last4, accountType, feedStart }) => ({ custodialName, institution, last4, accountType, feedStart }))(targetOf(a)) : null);
+  const linkedOf = (a: CategoryAccount) => (a.custodial && a.canAdjust ? (({ custodialName, institution, last4, accountType, feedStart }) => ({ custodialName, institution, last4, accountType, feedStart, feedStarts: a.feedRanges.map((r) => r.start) }))(targetOf(a)) : null);
   const offered = $derived(offer && list ? (list.accounts.find((a) => a.id === offer) ?? null) : null);
 
   // Yes then Continue: this dialog gives way to New custodial account, which offers the types that sit where it was opened.

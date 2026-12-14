@@ -284,7 +284,7 @@ test.describe('the map step with no custodial account', () => {
     await d.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect.poll(() => patches.length).toBe(4);
-    for (const b of patches) expect(b).toEqual({ custodialAccountId: null, tracked: false });
+    for (const b of patches) expect(b).toEqual({ custodialAccountId: null });
   });
 });
 

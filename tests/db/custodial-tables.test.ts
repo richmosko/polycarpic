@@ -48,7 +48,7 @@ describe('the table (0035)', () => {
   it('every FK touching it is NO ACTION; the ledger and provider-account links are MATCH SIMPLE on (entity_id, custodial_account_id)', () => {
     const r = sup(`SELECT conname, confdeltype, confupdtype, confmatchtype FROM pg_constraint
       WHERE contype = 'f' AND (conrelid = '${T}'::regclass OR confrelid = '${T}'::regclass) ORDER BY 1`).rows;
-    expect(r).toEqual([['custodial_account_entity_id_entity_id_fk', 'a', 'a', 's'], ['ledger_account_custodial_fk', 'a', 'a', 's'], ['provider_account_custodial_fk', 'a', 'a', 's']]);
+    expect(r).toEqual([['custodial_account_entity_id_entity_id_fk', 'a', 'a', 's'], ['custodial_feed_range_custodial_fk', 'a', 'a', 's'], ['ledger_account_custodial_fk', 'a', 'a', 's'], ['provider_account_custodial_fk', 'a', 'a', 's']]);
     expect(sup(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ledger_account_custodial_fk'`).rows[0]![0])
       .toMatch(/FOREIGN KEY \(entity_id, custodial_account_id\) REFERENCES (public\.)?custodial_account\(entity_id, id\)/);
     // A key on custodial_account_id alone would pass the tuple above and let a mapping point at another entity's account (seceng, POLY-64).

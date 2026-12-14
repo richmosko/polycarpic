@@ -27,12 +27,12 @@ export type Conn = { q: Q; commit: () => Promise<Refusal | null>; end: () => Pro
 export const pidOf = async (c: Conn): Promise<number> => (await c.q('SELECT pg_backend_pid() AS p')).rows[0].p as number;
 
 /** An open transaction, entered as `as`. `end()` rolls back whatever was not committed. */
-export async function open(db: string, as: As): Promise<Conn> {
+export async function open(db: string, as: As, o: { isolation?: 'REPEATABLE READ' | 'SERIALIZABLE' } = {}): Promise<Conn> {
   const connectionString = as.role === 'super' ? server().superUrl.replace(/\/[^/]*$/, `/${db}`) : url(as.role === 'signup' ? 'poly_auth' : as.role, db);
   const c = new pgmod.Client({ connectionString });
   await c.connect();
   const q: Q = (text, values) => c.query({ text, values, queryMode: 'extended' });
-  await q('BEGIN');
+  await q(o.isolation ? `BEGIN ISOLATION LEVEL ${o.isolation}` : 'BEGIN');
   if (as.role === 'poly_app' || as.role === 'poly_auth') await enterAs(q, db, as.role, as.user, as.session ?? null);
   else if (as.role === 'super' && as.user) await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [as.user]);
   return {

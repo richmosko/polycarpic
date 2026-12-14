@@ -3,15 +3,20 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
-import { count, entriesOf, one, post, raw, rowRef, statusOf, world, debit } from './helpers/posting';
+import { count, entriesOf, one, post, raw, rowRef, statusOf, world as baseWorld, debit, type World } from './helpers/posting';
 import { api, connect, disconnect } from './helpers/web-api';
+import { plantRange } from './helpers/feeds';
+// POLY-220: raw rows on a mapped provider account are held until a feed covers their dates; these tests post them, so the world's account gets an open range from 2000 (what 0055's backfill gave a linked account).
+const world = async (db: string): Promise<World> => { const w = await baseWorld(db); plantRange(db, w, { custodial: w.custodial, kind: 'backfilled', start: '2000-01-01', actor: null }); return w; };
+
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(() => disconnect());
 
 function tombstone(connection: string): void {
-  must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${connection}'`, db);
+  // the unlink trigger ends the connection's feeds in the user's name (an ended version has an actor), as the route's session would
+  must(`BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) SELECT pg_current_xact_id(), linked_by_user_id, NULL, 'session' FROM public.provider_connection WHERE id = '${connection}'; SET LOCAL session_replication_role = origin; UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${connection}'; COMMIT;`, db);
   must(`UPDATE public.provider_connection SET state = 'unlinked', unlinked_at = now() WHERE id = '${connection}'`, db);
   must(`DELETE FROM app.job_grant WHERE connection_id = '${connection}'`, db);
 }
@@ -32,7 +37,7 @@ describe('N28: the rows of an unlinked connection stay postable', () => {
   it('S3: the mapping API stays open on an unlinked connection\'s accounts [red if: mapping is refused after an unlink]', async () => {
     const w = await world(db);
     tombstone(w.connection);
-    const a = await api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${w.providerAccount}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial } });
+    const a = await api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${w.providerAccount}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial, feedStart: '2026-01-05' } });
     expect(a.status, a.text).toBe(200);
   });
 });

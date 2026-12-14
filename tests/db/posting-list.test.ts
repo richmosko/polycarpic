@@ -6,7 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
-import { asUser, cardWith, count,credit, custodialOf, debit, draftOf, entry, handPost, legs, one, post, postSelected, providerAccountOf, raw, rowRef, save, world, type Raw, type User, type World } from './helpers/posting';
+import { asUser, cardWith, count, credit, custodialOf, debit, draftOf, entry, handPost, legs, one, post, postSelected, providerAccountOf, raw, rowRef, save, type Raw, type User, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
 import { api, connect, disconnect, signedIn } from './helpers/web-api';
 import { plantCategory } from './helpers/chart';
 
@@ -14,7 +15,7 @@ let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(() => disconnect());
 
-const ROW_KEYS = ['adjustmentMatch', 'amount', 'bank', 'bankCategory', 'beforeOpening', 'blocked', 'currency', 'draftVersion', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
+const ROW_KEYS = ['adjustmentMatch', 'amount', 'bank', 'bankCategory', 'beforeOpening', 'blocked', 'currency', 'draftVersion', 'held', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
 const POSTED_KEYS = ['amount', 'currency', 'description', 'journalNumber', 'kind', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source'];
 const PAGE_KEYS = ['accounts', 'canPost', 'counts', 'entryAccounts', 'forReview', 'lastImportAt', 'posted']; // entryAccounts: ruling §2.3
 

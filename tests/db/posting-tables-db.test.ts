@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { fail, openSuper, failOf, expectRefused } from './helpers/ledger';
 import { must, psql } from './helpers/pg';
-import { asUser, count, draftOf, handDraft, handPost, legs, one, raw, rowsOf, world, type Q, type World } from './helpers/posting';
+import { asUser, count, draftOf, handDraft, handPost, legs, one, raw, rowsOf, type Q, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
 import { connect, disconnect } from './helpers/web-api';
 
 let db: string;

@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/pg';
 import { plantCategory } from './helpers/chart';
-import { asUser, count, entriesOf, postSelected, raw, rowRef, statusOf, world, type Raw, type User, type World } from './helpers/posting';
+import { asUser, count, entriesOf, postSelected, raw, rowRef, statusOf, type Raw, type User, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
 import { api, connect, disconnect } from './helpers/web-api';
 
 let db: string;

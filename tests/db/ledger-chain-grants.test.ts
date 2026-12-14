@@ -165,7 +165,14 @@ describe('poly_journal stays a trigger owner (H7)', () => {
     // POLY-210 §4: the remove definer is the second poly_journal definer that is not a trigger (poly_app executes it; the role check is inside).
     const REMOVE = 'app.remove_ledger_account(uuid,uuid)';
     expect(got.filter((r) => r[0] === REMOVE).length).toBe(1);
-    expect(got.filter((r) => r[0] !== SEAM && r[0] !== SEED && r[0] !== REMOVE && (r[1] !== 'trigger' || r[2] !== 'true' || r[3] !== 'false' || r[4] !== 'false'))).toEqual([]);
+    // POLY-220 (ruling §3.2, §3.5): the feed reader is an invoker SQL function; the map and the move are definers poly_app calls (the role and step-up checks are inside). None has dynamic SQL, none is PUBLIC's.
+    const READER = 'app.feed_start_at(uuid,uuid,date)';
+    expect(got.filter((r) => r[0] === READER)).toEqual([[READER, 'date', 'false', 'false', 'false']]);
+    const FEED_DEFINERS = ['app.map_provider_account(uuid,uuid,uuid,date)', 'app.move_feed_start(uuid,uuid,date,text)'];
+    expect(got.filter((r) => r[0] === FEED_DEFINERS[0])).toEqual([[FEED_DEFINERS[0], 'void', 'true', 'false', 'false']]);
+    expect(got.filter((r) => r[0] === FEED_DEFINERS[1])).toEqual([[FEED_DEFINERS[1], 'date', 'true', 'false', 'false']]); // the move returns the stored start
+    const NOT_TRIGGERS = [SEAM, SEED, REMOVE, READER, ...FEED_DEFINERS];
+    expect(got.filter((r) => !NOT_TRIGGERS.includes(r[0] as string) && (r[1] !== 'trigger' || r[2] !== 'true' || r[3] !== 'false' || r[4] !== 'false'))).toEqual([]);
   });
   it('after the migration the two chain functions are attached to their own table only, and a direct call fails', () => {
     const got = must(`SELECT tgfoid::regprocedure::text, tgrelid::regclass::text, tgname FROM pg_trigger WHERE tgfoid::regproc::text IN ('app.chain_entry', 'app.journal_line_chain_guard') ORDER BY 1`, f.db).rows;

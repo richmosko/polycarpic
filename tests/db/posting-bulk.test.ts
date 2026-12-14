@@ -12,9 +12,13 @@ vi.mock('../../packages/config/src/log.ts', async (orig) => {
 
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
-import { asUser, cardWith, count, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, postSelected, providerAccountOf, raw, removeRule, rowRef, rowsOf, save, statusOf, world, type Line, type Raw, type User, type World } from './helpers/posting';
+import { asUser, cardWith, count, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, postSelected, providerAccountOf, raw, removeRule, rowRef, rowsOf, save, statusOf, world as baseWorld, type Line, type Raw, type User, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 import { plantCategory } from './helpers/chart';
+import { plantRange } from './helpers/feeds';
+// POLY-220: raw rows on a mapped provider account are held until a feed covers their dates; these tests post them, so the world's account gets an open range from 2000 (what 0055's backfill gave a linked account).
+const world = async (db: string): Promise<World> => { const w = await baseWorld(db); plantRange(db, w, { custodial: w.custodial, kind: 'backfilled', start: '2000-01-01', actor: null }); return w; };
+
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
@@ -391,7 +395,7 @@ describe('rate limits (D42, D45, D52; addendum 8 per-address table; RR2)', () =>
   });
   it('the actions that existed keep their limit: the 11th provider-account map is 429 (RR2)', async () => {
     const w = await world(db);
-    const call = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial } });
+    const call = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial, feedStart: '2026-01-05' } });
     await aligned();
     expect(await times(10, call)).toEqual([404]);
     expect(refusal(await call())).toEqual(refused(429, 'too_many'));
@@ -410,7 +414,7 @@ describe('rate limits (D42, D45, D52; addendum 8 per-address table; RR2)', () =>
     expect(refusal(await save(60))).toEqual(refused(429, 'too_many'));
     expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}' AND provider_category LIKE 'RATE_PAIR_%'`), 'the 61st wrote nothing').toBe(60);
     expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`)).toBe(audit);
-    const map = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial } });
+    const map = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial, feedStart: '2026-01-05' } });
     expect((await map()).status, 'the shared map bucket is untouched by 61 bank-category saves').toBe(404);
   });
   it('the category routes: 60 calls in a minute pass the limit, the 61st by the same account is 429 too_many', async () => {

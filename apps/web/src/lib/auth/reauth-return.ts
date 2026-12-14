@@ -16,7 +16,9 @@ export type PendingReturn =
   /** The export page of one entity: the page only, no action to reopen. The path is built from the validated entity id. */
   | { key: 'export'; entity: string }
   /** The Connections page of one entity, after the check that link or unlink asked for: the page only, no action to reopen (POLY-194). */
-  | { key: 'connect' | 'unlink'; entity: string };
+  | { key: 'connect' | 'unlink'; entity: string }
+  /** Custodial Accounts, after the check that Move feed start asked for: the page only, no date or reason is kept (POLY-220). */
+  | { key: 'custodial'; entity: string };
 export type ReturnKey = PendingReturn['key'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,7 +28,7 @@ const uuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 function pendingOf(v: Record<string, unknown>): PendingReturn | null {
   if (v.key === 'second-step') return v.action === undefined ? { key: 'second-step' } : null;
   if (v.key === 'invitation') return v.action === 'accept' && uuid(v.invitation) ? { key: 'invitation', action: 'accept', invitation: v.invitation } : null;
-  if (v.key === 'connect' || v.key === 'unlink') return v.action === undefined && uuid(v.entity) ? { key: v.key, entity: v.entity.toLowerCase() } : null;
+  if (v.key === 'connect' || v.key === 'unlink' || v.key === 'custodial') return v.action === undefined && uuid(v.entity) ? { key: v.key, entity: v.entity.toLowerCase() } : null;
   if (v.key === 'export') return v.action === undefined && uuid(v.entity) ? { key: 'export', entity: v.entity.toLowerCase() } : null;
   if (v.key !== 'entities') return null;
   if (v.action === undefined) return { key: 'entities' };
@@ -40,6 +42,7 @@ function pendingOf(v: Record<string, unknown>): PendingReturn | null {
 export function returnPath(p: PendingReturn): string {
   if (p.key === 'entities') return '/entities';
   if (p.key === 'invitation') return `/invitation/${p.invitation}`;
+  if (p.key === 'custodial') return `/custodial-accounts?entity=${p.entity.toLowerCase()}`;
   if (p.key === 'connect' || p.key === 'unlink') return `/custodial-accounts/connections?entity=${p.entity.toLowerCase()}`;
   if (p.key === 'export') return `/settings/export?entity=${p.entity.toLowerCase()}`;
   return '/settings/second-step?setup=1';

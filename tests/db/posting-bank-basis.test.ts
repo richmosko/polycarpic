@@ -4,7 +4,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
-import { asUser, count, debit, draftOf, entriesOf, one, postSelected, raw, rowRef, save, statusOf, world, type Raw, type World } from './helpers/posting';
+import { asUser, count, debit, draftOf, entriesOf, one, postSelected, raw, rowRef, save, statusOf, type Raw, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
 import { must } from './helpers/pg';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 

@@ -386,32 +386,74 @@ export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType
 /** POLY-216 ruling §4: what the Custodial Accounts card needs to offer Adjust balance and Set opening balance on a linked account. */
 export interface LinkedInfo {
   custodialId: string;
-  /** A manager, and the custodial account has an active locked account. */
+  /** A manager, the custodial account has an active locked account, and it has a current feed range (an unfed account takes no adjustment). */
   canAdjust: boolean;
   lockedAccountId: string | null;
   /** The live opening balance on the locked account. */
-  opening: { entryId: string; journalNumber: string } | null;
-  /** The earliest raw row of the account's provider accounts, any status. */
-  feedStart: string | null;
+  opening: { entryId: string; journalNumber: string; date: string } | null;
+  /** POLY-220 §4: the current feed ranges, earliest first. `end` null is the open range. `provider` is the provider account the feed was opened with. */
+  ranges: FeedRangeInfo[];
+  /** The latest live hand line (`manual` or `opening`) on the locked account, and how many live hand entries it holds. */
+  latestHand: { date: string; journalNumber: string } | null;
+  handCount: number;
+  /**
+   * POLY-220 Addendum 6: the By hand gaps around the current ranges, in date order, half-open `[start, end)`. Before the first range (`start` null), between two
+   * ranges (never a zero-day gap), after the last range when it has ended (`end` null); an account with no range has one span, null to null. `count` is the live
+   * `manual` entries dated inside the span (no opening, no adjustment, no reversed entry); `latest` the latest of them.
+   */
+  handSpans: HandSpan[];
+  /** The earliest live import or adjustment line on or after the open range's start (the floor for moving it later), or null. */
+  firstPostedImport: string | null;
+  /** Raw rows no current range covers, for every member (V1). */
+  held: { count: number };
+  /** Every move of a feed start, newest first. A viewer sees `by` as `{kind: 'manager'}` with no name (Addendum 6 correction). */
+  moves: { from: string; to: string; by: { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' }; at: string; reason: string }[];
+  /** A manager, and a range is open. */
+  canMove: boolean;
   /** Live adjustments dated this calendar year (UTC): how many, their net signed amount on the locked account, and the latest. */
   adjustments: { count: number; net: Decimal; last: { date: string; reason: string } | null };
   /** Raw rows still For review (unposted): how many and the earliest. */
   staged: { count: number; first: { date: string; payee: string; amount: Decimal } | null };
 }
 
+export interface HandSpan {
+  start: string | null;
+  end: string | null;
+  count: number;
+  latest: { date: string; journalNumber: string } | null;
+}
+
+/** The gaps around the ranges (Addendum 6): the pure shape, before the entries are counted into it. */
+function spanBounds(rs: { start: string; end: string | null }[]): { start: string | null; end: string | null }[] {
+  if (rs.length === 0) return [{ start: null, end: null }];
+  const out: { start: string | null; end: string | null }[] = [{ start: null, end: rs[0]!.start }];
+  for (let i = 1; i < rs.length; i++) {
+    const prev = rs[i - 1]!;
+    if (prev.end !== null && prev.end < rs[i]!.start) out.push({ start: prev.end, end: rs[i]!.start });
+  }
+  const last = rs[rs.length - 1]!;
+  if (last.end !== null) out.push({ start: last.end, end: null });
+  return out;
+}
+
+export interface FeedRangeInfo {
+  id: string;
+  start: string;
+  end: string | null;
+  provider: { name: string; mask: string | null; institution: string; unlinkedAt: string | null } | null;
+}
+
 export async function linkedInfo(tx: Tx, entityId: string, manager: boolean): Promise<LinkedInfo[]> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
-  const base = await tx.execute<{ custodial: string; locked: string | null; inactive: boolean | null; feed: string | null }>(sql`
-    SELECT c.id AS custodial, a.id AS locked, a.inactive_at IS NOT NULL AS inactive,
-           (SELECT min(r.posted_date)::text FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-             WHERE p.entity_id = c.entity_id AND p.custodial_account_id = c.id) AS feed
+  const base = await tx.execute<{ custodial: string; locked: string | null; inactive: boolean | null }>(sql`
+    SELECT c.id AS custodial, a.id AS locked, a.inactive_at IS NOT NULL AS inactive
       FROM public.custodial_account c
       LEFT JOIN public.ledger_account a ON a.entity_id = c.entity_id AND a.custodial_account_id = c.id
            AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))
      WHERE c.entity_id = ${entityId}::uuid AND c.account_type <> 'tax_authority'
      ORDER BY c.created_at, c.id`);
-  const openings = await tx.execute<{ account_id: string; id: string; journal_number: string }>(sql`
-    SELECT l.account_id, e.id, e.journal_number::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id
+  const openings = await tx.execute<{ account_id: string; id: string; journal_number: string; date: string }>(sql`
+    SELECT l.account_id, e.id, e.journal_number::text, e.posting_date::text AS date FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id
      WHERE e.entity_id = ${entityId}::uuid AND e.source_ref = 'opening' AND e.reverses_entry_id IS NULL
        AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)`);
   const adj = await tx.execute<{ custodial: string; n: string; net: string }>(sql`
@@ -441,21 +483,103 @@ export async function linkedInfo(tx: Tx, entityId: string, manager: boolean): Pr
            (array_agg(round(r.amount, 2)::text ORDER BY r.posted_date, r.id))[1] AS amount
       FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
      WHERE r.entity_id = ${entityId}::uuid AND r.status = 'unposted' AND p.custodial_account_id IS NOT NULL
+       AND app.feed_start_at(r.entity_id, p.custodial_account_id, r.posted_date) IS NOT NULL
      GROUP BY p.custodial_account_id`);
-  const open = new Map(openings.rows.map((r) => [r.account_id, { entryId: r.id, journalNumber: r.journal_number }]));
+  const ranges = await tx.execute<{ custodial: string; id: string; start: string; end: string | null; name: string | null; mask: string | null; institution: string | null; unlinked_at: string | null }>(sql`
+    SELECT f.custodial_account_id AS custodial, f.id, f.starts_on::text AS start, f.ends_on::text AS end, p.name, p.number_mask AS mask, k.provider AS institution, k.unlinked_at::text AS unlinked_at
+      FROM public.custodial_feed_current f
+      LEFT JOIN public.provider_account p ON p.entity_id = f.entity_id AND p.id = f.provider_account_id
+      LEFT JOIN public.provider_connection k ON k.entity_id = p.entity_id AND k.id = p.connection_id
+     WHERE f.entity_id = ${entityId}::uuid
+     ORDER BY f.starts_on, f.id`);
+  const hand = await tx.execute<{ custodial: string; n: string; date: string; journal_number: string }>(sql`
+    SELECT h.custodial, count(*) OVER (PARTITION BY h.custodial)::text AS n, h.date, h.journal_number FROM (
+    SELECT DISTINCT a.custodial_account_id AS custodial, e.posting_date::text AS date, e.journal_number::text AS journal_number, e.posting_date AS d, e.journal_number AS jn
+      FROM public.journal_entry e
+      JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id AND a.custodial_account_id IS NOT NULL
+      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+     WHERE e.entity_id = ${entityId}::uuid AND e.source_ref IN ('manual', 'opening') AND e.reverses_entry_id IS NULL
+       AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)
+    ) h ORDER BY h.custodial, h.d DESC, h.jn DESC`);
+  const manuals = await tx.execute<{ custodial: string; date: string; journal_number: string }>(sql`
+    SELECT DISTINCT a.custodial_account_id AS custodial, e.posting_date::text AS date, e.journal_number::text AS journal_number
+      FROM public.journal_entry e
+      JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id AND a.custodial_account_id IS NOT NULL
+      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+     WHERE e.entity_id = ${entityId}::uuid AND e.source_ref = 'manual' AND e.reverses_entry_id IS NULL
+       AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)`);
+  const firstImp = await tx.execute<{ custodial: string; date: string }>(sql`
+    SELECT a.custodial_account_id AS custodial, min(e.posting_date)::text AS date
+      FROM public.journal_entry e
+      JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id AND a.custodial_account_id IS NOT NULL
+      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+      JOIN public.custodial_feed_current f ON f.entity_id = a.entity_id AND f.custodial_account_id = a.custodial_account_id AND f.ends_on IS NULL
+     WHERE e.entity_id = ${entityId}::uuid AND e.source_ref IN ('import', 'adjustment') AND e.reverses_entry_id IS NULL AND e.posting_date >= f.starts_on
+       AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)
+     GROUP BY a.custodial_account_id`);
+  const held = await tx.execute<{ custodial: string; n: string }>(sql`
+    SELECT p.custodial_account_id AS custodial, count(*)::text AS n
+      FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+     WHERE r.entity_id = ${entityId}::uuid AND r.status = 'unposted' AND p.custodial_account_id IS NOT NULL
+       AND app.feed_start_at(r.entity_id, p.custodial_account_id, r.posted_date) IS NULL
+     GROUP BY p.custodial_account_id`);
+  const moves = await tx.execute<{ custodial: string; from: string; to: string; at: string; reason: string; name: string | null }>(sql`
+    SELECT m.custodial_account_id AS custodial, m.moved_from::text AS from, m.starts_on::text AS to, m.created_at::text AS at, m.reason, u.name
+      FROM public.custodial_feed_range m
+      LEFT JOIN app.my_entity_members() u ON u.entity_id = m.entity_id AND u.user_id = m.actor_user_id
+     WHERE m.entity_id = ${entityId}::uuid AND m.kind = 'moved'
+     ORDER BY m.created_at DESC, m.id DESC`);
+  const open = new Map(openings.rows.map((r) => [r.account_id, { entryId: r.id, journalNumber: r.journal_number, date: r.date }]));
+  const manualBy = new Map<string, { date: string; journalNumber: string }[]>();
+  for (const r of manuals.rows) manualBy.set(r.custodial, [...(manualBy.get(r.custodial) ?? []), { date: r.date, journalNumber: r.journal_number }]);
   const adjBy = new Map(adj.rows.map((r) => [r.custodial, r]));
   const lastBy = new Map(lastAdj.rows.map((r) => [r.custodial, r]));
   const stagedBy = new Map(staged.rows.map((r) => [r.custodial, r]));
+  const rangesBy = new Map<string, FeedRangeInfo[]>();
+  for (const r of ranges.rows) {
+    const one: FeedRangeInfo = { id: r.id, start: r.start, end: r.end, provider: r.name === null ? null : { name: r.name, mask: r.mask, institution: r.institution ?? '', unlinkedAt: r.unlinked_at } };
+    rangesBy.set(r.custodial, [...(rangesBy.get(r.custodial) ?? []), one]);
+  }
+  const handBy = new Map<string, { n: string; date: string; journal_number: string }>();
+  for (const r of hand.rows) if (!handBy.has(r.custodial)) handBy.set(r.custodial, r);
+  const impBy = new Map(firstImp.rows.map((r) => [r.custodial, r.date]));
+  const heldBy = new Map(held.rows.map((r) => [r.custodial, Number(r.n)]));
+  const movesBy = new Map<string, LinkedInfo['moves']>();
+  for (const r of moves.rows) {
+    movesBy.set(r.custodial, [...(movesBy.get(r.custodial) ?? []), { from: r.from, to: r.to, by: !manager ? { kind: 'manager' as const } : r.name === null ? { kind: 'former' as const } : { kind: 'member' as const, name: r.name }, at: r.at, reason: r.reason }]);
+  }
   return base.rows.map((b) => {
+    const rs = rangesBy.get(b.custodial) ?? [];
+    const h = handBy.get(b.custodial);
     const a = adjBy.get(b.custodial);
     const l = lastBy.get(b.custodial);
     const s = stagedBy.get(b.custodial);
     return {
       custodialId: b.custodial,
-      canAdjust: manager && b.locked !== null && b.inactive === false,
+      canAdjust: manager && b.locked !== null && b.inactive === false && rs.length > 0,
       lockedAccountId: b.locked,
       opening: b.locked === null ? null : (open.get(b.locked) ?? null),
-      feedStart: b.feed,
+      ranges: rs,
+      latestHand: h ? { date: h.date, journalNumber: h.journal_number } : null,
+      handCount: h ? Number(h.n) : 0,
+      handSpans: spanBounds(rs).map((sp): HandSpan => {
+        const inside = (manualBy.get(b.custodial) ?? []).filter((m) => (sp.start === null || m.date >= sp.start) && (sp.end === null || m.date < sp.end));
+        const latest = inside.reduce<{ date: string; journalNumber: string } | null>(
+          (best, m) => (best === null || m.date > best.date || (m.date === best.date && Number(m.journalNumber) > Number(best.journalNumber)) ? m : best),
+          null,
+        );
+        return { start: sp.start, end: sp.end, count: inside.length, latest };
+      }),
+      firstPostedImport: impBy.get(b.custodial) ?? null,
+      held: { count: heldBy.get(b.custodial) ?? 0 },
+      moves: movesBy.get(b.custodial) ?? [],
+      canMove: manager && rs.some((r) => r.end === null),
       adjustments: { count: a ? Number(a.n) : 0, net: a?.net ?? ZERO, last: l ? { date: l.date, reason: l.reason } : null },
       staged: { count: s ? Number(s.n) : 0, first: s && s.date !== null ? { date: s.date, payee: s.payee ?? '', amount: s.amount ?? '0.00' } : null },
     };

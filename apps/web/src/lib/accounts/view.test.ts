@@ -22,7 +22,7 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   canEnter: false,
   canOpen: false,
   canAdjust: false,
-  feedStart: null,
+  feedRanges: [],
   opening: null,
   ...o,
 });
@@ -102,7 +102,7 @@ describe('listOf', () => {
     canEnter: false,
     canOpen: false,
     canAdjust: false,
-    feedStart: null,
+    feedRanges: [],
     opening: null,
     ...o,
   });

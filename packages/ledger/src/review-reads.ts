@@ -43,3 +43,27 @@ export async function openingsBefore(tx: Tx, entityId: string, rawIds: readonly 
   for (const m of res.rows) out.set(m.raw, { journalNumber: m.journal_number, date: m.date });
   return out;
 }
+
+export type HeldInfo = { feedStart: string } | { feedEnd: string };
+
+/**
+ * POLY-220 V1, from the review side: per raw row mapped to a custodial account whose date no current range covers, why it is held. `feedStart` is the next
+ * range's start after the row's date; `feedEnd` is the end of the range just before it, when no later range exists. A covered or unmapped row has no entry.
+ */
+export async function heldInfo(tx: Tx, entityId: string, rawIds: readonly string[]): Promise<Map<string, HeldInfo>> {
+  const out = new Map<string, HeldInfo>();
+  if (rawIds.length === 0) return out;
+  const res = await tx.execute<{ raw: string; next_start: string | null; prev_end: string | null }>(sql`
+    SELECT r.id AS raw,
+           (SELECT min(f.starts_on)::text FROM public.custodial_feed_current f WHERE f.entity_id = r.entity_id AND f.custodial_account_id = p.custodial_account_id AND f.starts_on > r.posted_date) AS next_start,
+           (SELECT max(f.ends_on)::text FROM public.custodial_feed_current f WHERE f.entity_id = r.entity_id AND f.custodial_account_id = p.custodial_account_id AND f.ends_on <= r.posted_date) AS prev_end
+      FROM public.raw_transaction r
+      JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id AND p.custodial_account_id IS NOT NULL
+     WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})
+       AND app.feed_start_at(r.entity_id, p.custodial_account_id, r.posted_date) IS NULL`);
+  for (const m of res.rows) {
+    if (m.next_start !== null) out.set(m.raw, { feedStart: m.next_start });
+    else if (m.prev_end !== null) out.set(m.raw, { feedEnd: m.prev_end });
+  }
+  return out;
+}

@@ -11,6 +11,7 @@ export const CHECK_CODES = [
   'invalid_account',
   'dates_differ',
   'before_opening',
+  'in_hand_range',
   'already_posted',
   'bank_line_mismatch',
   'unmapped_account',
@@ -112,6 +113,8 @@ export interface ReviewRow {
   adjustmentMatch: { entryId: string; journalNumber: string; date: string; amount: string } | null;
   /** POLY-216 R8 (A2): the live opening balance on this row's account that is dated on or after the row, so posting it is refused. Computed on read. */
   beforeOpening: { journalNumber: string; date: string } | null;
+  /** POLY-220 V1: this row's account is kept by hand on the row's day, so it is held: listed with why, no Review, never posted. `feedStart` is the next range's start, `feedEnd` the end of the one before. */
+  held: { feedStart: string } | { feedEnd: string } | null;
 }
 
 export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
@@ -147,7 +150,7 @@ export interface ManualRow {
   description: string;
   source: 'entry' | 'opening' | 'adjustment';
   /** An adjustment, or an opening balance on a locked account: the custodial account and its line on the locked account, signed (debit positive); null otherwise. */
-  custodial: { id: string; name: string; institution: string; last4: string | null; accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card'; feedStart: string | null } | null;
+  custodial: { id: string; name: string; institution: string; last4: string | null; accountType: 'checking' | 'savings' | 'brokerage' | 'credit_card' } | null;
   signedAmount: string | null;
   amount: string;
   currency: string;
@@ -420,6 +423,7 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
   invalid_account: (_check, c) => `That account isn’t in ${c.entityName}’s books. Choose another account.`,
   dates_differ: () => 'These transactions are from more than one bank date. Group transactions from one date at a time.',
   before_opening: () => BEFORE_OPENING_TEXT,
+  in_hand_range: () => 'This account is kept by hand on this day, so the transaction can’t be posted. It waits here and nothing is lost.',
   already_posted: (_check, c) => (c.poster ? `${c.poster.name} posted it at ${c.poster.time} as ${c.poster.journalId}.` : 'Another manager posted it.'),
   bank_line_mismatch: () => "The bank line no longer matches the bank’s amount. Close and open the transaction again.",
   currency: (check) => `This transaction is in ${check.currency ?? ''}; only US dollars post for now.`,

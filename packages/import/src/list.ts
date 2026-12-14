@@ -52,6 +52,13 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
       FROM public.provider_account a WHERE a.entity_id = ${entityId} ORDER BY a.provider_account_ref`)
   ).rows as Row[];
 
+  // POLY-220: the latest raw row of each provider account, any status (the end text of #change-untrack and #unlink-confirm).
+  const lastRows = (
+    await tx.execute(sql`SELECT r.provider_account_id, max(r.posted_date)::text AS last_row FROM public.raw_transaction r
+      WHERE r.entity_id = ${entityId} GROUP BY r.provider_account_id`)
+  ).rows as Row[];
+  const lastRowBy = new Map(lastRows.map((r) => [r.provider_account_id as string, r.last_row as string]));
+
   const batches = (
     await tx.execute(sql`SELECT DISTINCT ON (b.connection_id) b.connection_id, b.status, b.started_at, b.finished_at, b.inserted, b.duplicate
       FROM public.import_batch b WHERE b.entity_id = ${entityId} ORDER BY b.connection_id, b.started_at DESC, b.id`)
@@ -73,6 +80,7 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
       numberMask: (a.number_mask as string | null) ?? null,
       tracked: a.tracked as boolean,
       custodialAccountId: (a.custodial_account_id as string | null) ?? null,
+      lastRow: lastRowBy.get(a.id as string) ?? null,
     });
     accountsBy.set(a.connection_id as string, list);
   }

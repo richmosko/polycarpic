@@ -2,7 +2,8 @@
 // strict, and the new rate-limit action is `entry` at 60 per account. Titles end [red if: <mutation>].
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { EntryAccount } from '@poly/ledger';
 import { ROUTES } from './registry.ts';
 import { ERROR_CODES } from './schemas.ts';
 
@@ -46,12 +47,22 @@ describe('the rate limit', () => {
     expect(src).toMatch(/LimitedAction\s*=[^;]*'entry'/);
     expect(src).toMatch(/POSTING_PER_ACCOUNT[^=]*=\s*\{[^}]*\bentry:\s*60\b/);
   });
-  // ruling.md §8 (POLY-216): one new code, before_opening, on the error bodies (48 to 49) and on the bulk row's check enum.
-  it('ERROR_CODES is 49 with before_opening, and CHECK_CODES carries before_opening  [red if: the code is missing or another is added]', async () => {
-    expect(ERROR_CODES).toHaveLength(49);
-    expect(ERROR_CODES as readonly string[]).toContain('before_opening');
+  // ruling.md §5 (POLY-220): 49 -> 54: +in_feed_range, hand_entry_after, import_posted, in_hand_range, feed_overlap, feed_open; -no_imports (U6).
+  it('ERROR_CODES is 54: the six feed codes are in, no_imports is out; CHECK_CODES carries before_opening and in_hand_range  [red if: a code is missing, kept or another is added]', async () => {
+    expect(ERROR_CODES).toHaveLength(54);
+    for (const c of ['in_feed_range', 'hand_entry_after', 'import_posted', 'in_hand_range', 'feed_overlap', 'feed_open', 'before_opening']) expect(ERROR_CODES as readonly string[], c).toContain(c);
+    expect(ERROR_CODES as readonly string[]).not.toContain('no_imports');
     const { CHECK_CODES } = await import('@poly/posting/checks');
     expect(CHECK_CODES as readonly string[]).toContain('before_opening');
-    expect(CHECK_CODES).toHaveLength(14);
+    expect(CHECK_CODES as readonly string[]).toContain('in_hand_range');
+    expect(CHECK_CODES).toHaveLength(15);
+  });
+});
+
+describe('the picker mark (Addendum 5 section 7)', () => {
+  it('EntryAccount names lockedAccount as a boolean, beside feedRanges  [red if: the key is missing or not a boolean]', () => {
+    // the type itself, through the package's public name: a missing or non-boolean key stops svelte-check, and the runtime shape is read from a typed value
+    expectTypeOf<EntryAccount['lockedAccount']>().toEqualTypeOf<boolean>();
+    expectTypeOf<EntryAccount['feedRanges']>().toBeArray();
   });
 });

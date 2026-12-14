@@ -1,6 +1,6 @@
 // A refused request in the drawn words (DESIGN § A server refusal and its table). An error body is a code (and, on a 422 gate
 // failure, the gate); nothing the service sends is ever shown.
-import { clockTime } from './format';
+import { clockTime, longDate } from './format';
 import { journalId, type Answer } from './requests';
 import { unsupportedKind } from './list';
 import type { PostedRow, ReviewRow } from './types';
@@ -65,6 +65,13 @@ export function refusalOf(answer: Answer, c: Context): Refusal {
   }
   if (status === 409 && code === 'before_opening') {
     return dead(`${c.account ?? 'This account'} has an opening balance dated on or after this transaction, which already counts it, so nothing was saved. To post it, use Correct entry on the opening balance with an earlier date.`, { noAction: true });
+  }
+  // POLY-220 G3: the feed start moved (or the feed ended) after this page loaded, so the row now falls on a day kept by hand (DESIGN #fr-refused-review, #fr-refused-row).
+  if (status === 409 && code === 'in_hand_range') {
+    const account = c.account ?? 'This account';
+    const why = answer.feedEnd ? `${account}’s feed ended on ${longDate(answer.feedEnd)}` : answer.feedStart ? `${account}’s feed start moved to ${longDate(answer.feedStart)}` : `${account}’s feed changed`;
+    if (c.group) return dead(`${why} after this page loaded, so a transaction here falls on a day kept by hand and nothing was posted. Close to reload the list; it stays there with why it can’t post.`);
+    return dead(`${why} after this page loaded, so this transaction falls on a day kept by hand and nothing was saved. Close to reload the list; it stays there with why it can’t post.`, { noAction: true });
   }
   if (c.group && (status === 409 || status === 404)) {
     const which = c.changedPayee ? `${c.changedPayee} changed since you opened this group` : 'A transaction in this group changed since you opened it';

@@ -13,7 +13,7 @@ const rule = { ruleId: 'r1', ruleVersion: 1, accountId: 'exp', path: 'Expenses',
 const ref = { ...rule, pattern: 'office supply co.', displayName: 'Office Supply Co.' };
 const row = (over: Partial<ReviewRow> = {}): ReviewRow => ({
   rawTransactionId: 'a',
-  adjustmentMatch: null, beforeOpening: null,
+  adjustmentMatch: null, beforeOpening: null, held: null,
   postedDate: '2026-09-12',
   payee: 'Office Supply Co.',
   amount: '-84.20',
@@ -148,7 +148,7 @@ describe('before_opening (POLY-216 R10)', () => {
     const run = await postMany(many1(), async (part) => ({ status: 200, code: null, results: part.map((r) => ({ rawTransactionId: r.rawTransactionId, status: 'needs_review', gate: 'G3', code: 'before_opening' })) }));
     expect(banner(run, 'Family Trust').rest).toBe('1 is still here:');
     expect(banner(run, 'Family Trust').left).toEqual([]);
-    expect(banner(run, 'Family Trust').lines).toEqual(['Office Supply Co.: dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.']);
+    expect(banner(run, 'Family Trust').lines).toEqual(['Sep 12 · Office Supply Co. · −$84.20: dated on or before the account’s opening balance, so it can’t post. Its line in the list says how to fix it.']);
   });
 });
 
@@ -180,9 +180,9 @@ describe('posting many', () => {
     const run = await postMany(many(3), async (part) => ({ status: 200, code: null, results: part.map((r, i) => ({ rawTransactionId: r.rawTransactionId, ...outcomes[i]! })) }));
     const b = banner(run, 'Family Trust');
     expect(b.lines).toEqual([
-      'Office Supply Co.: not posted: something went wrong on our side. Post it again.',
-      'Office Supply Co.: has a bank line that no longer matches the bank. Review it again.',
-      'Office Supply Co.: a check didn’t pass. Review it to see which.',
+      'Sep 12 · Office Supply Co. · −$84.20: not posted: something went wrong on our side. Post it again.',
+      'Sep 12 · Office Supply Co. · −$84.20: has a bank line that no longer matches the bank. Review it again.',
+      'Sep 12 · Office Supply Co. · −$84.20: a check didn’t pass. Review it to see which.',
     ]);
     expect(b.left).toEqual(['r0', 'r1', 'r2']);
   });
@@ -209,7 +209,7 @@ describe('posting many', () => {
     const selected = [row({ rawTransactionId: 'x' }), row({ rawTransactionId: 'y', payee: 'Stripe Payout', proposal: { kind: 'none', quiet: null } })];
     const b = banner(await postMany(selected, async (part) => ok(part, 216)), 'Family Trust');
     expect(b.lead).toBe('Posted 1 of 2 selected, JE-000216.');
-    expect(b.lines).toEqual(['Stripe Payout: needs an account.']);
+    expect(b.lines).toEqual(['Sep 12 · Stripe Payout · −$84.20: needs an account.']);
   });
 });
 

@@ -8,7 +8,7 @@ import { parseAccounts, parseConnections } from './types';
 
 const ID = '0b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6e';
 const ISO = '2026-12-01T10:00:00.000Z';
-const account = { id: ID, name: 'Everyday Checking', numberMask: '4417', tracked: true, custodialAccountId: ID };
+const account = { id: ID, name: 'Everyday Checking', numberMask: '4417', tracked: true, custodialAccountId: ID, lastRow: '2026-12-01' };
 const connection = {
   id: ID, provider: 'fake-persona-1', providerName: 'Persona 1', sourceType: 'aggregator', linkHealth: 'ok', state: 'linked', linkedAt: ISO, unlinkedAt: null,
   linkedByMe: true, canUnlink: true, accounts: [account], running: false, lastBatch: { status: 'done', startedAt: ISO, finishedAt: ISO, inserted: 3, duplicate: 1 }, forReview: 8,

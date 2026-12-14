@@ -1,6 +1,6 @@
 // POLY-216f, F2 (architect-points.md §5 @ b3aca92e, picked at POLY-216.md @ c99d9132): the adjustment twin of F1. An adjustment on a linked account is refused when its
-// custodial has no raw row, or when posting_date is before the feed start (the earliest posted_date of ANY raw row, any status, of the custodial's provider accounts).
-// Database (app.check_manual_entry, the adjustment branch): 23514 "journal entry % is dated before its account's feed", at commit. Ledger and route: 422 no_imports,
+// custodial has no feed range, or when posting_date is not covered by one (POLY-220: the stored ranges; fixtures open them with feedRowOn).
+// Database (app.check_manual_entry, the adjustment branch): 23514 "journal entry % is dated before its account's feed", at commit. Ledger and route: 422 not_adjustable (no range; POLY-220 U6 replaced no_imports),
 // 409 before_feed + feedStart, for the post and for Correct entry on an adjustment. Red before F2: today an adjustment has no lower bound.
 // Each refusal asserts the code and the exact text; the edge (feed start itself) commits.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,7 +8,8 @@ import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
 import { world, type World } from './helpers/posting';
 import { asUser, bodyOf, correctRoute, postEntryRoute, rawEntry, rawLine, refusedAt, rowsOf } from './helpers/manual';
-import { R216, feedRowOn, linkProviderAccount, linked, reconAccount } from './helpers/adjust';
+import { R216, feedRowOn, linked, reconAccount } from './helpers/adjust';
+import { nextManager, spansOf, unmapped } from './helpers/feeds';
 
 let db: string;
 let w: World;
@@ -103,25 +104,32 @@ describe('seceng §15 conditions 1 to 3', () => {
     }).then(() => null, (e: any) => ({ code: (e?.code ? e : e?.cause ?? e).code, message: (e?.code ? e : e?.cause ?? e).message }));
     expect(x).toEqual({ code: '23514', message: F2(entry) });
   });
-  // 3: fail closed. The only provider account unlinked: no raw row is found, so F2 refuses; a NULL minimum is never "no bound".
-  it('raw SQL: the only provider account unlinked, an adjustment is refused with the F2 text', async () => {
+  // POLY-220 (pins-review B): unmapping the only provider account ENDS the range at E = the day after its latest row; an adjustment inside [S, E) commits (A1), one at E is refused.
+  it('the only provider account unmapped ends the range: an adjustment dated in [S, E) commits, one dated E is refused with the F2 text', async () => {
     const a = await linked(w, 'f2-unlinked');
     feedRowOn(w, a.providerAccount, '2026-02-10');
-    linkProviderAccount(db, a.providerAccount, null);
-    const x = await rawAdjustment(a.account, '2026-03-01');
+    await unmapped(w, nextManager(w), a.providerAccount);
+    expect(spansOf(db, a.custodial)).toEqual([['2026-02-10', '2026-02-11']]);
+    expect(await rawAdjustment(a.account, '2026-02-10')).toBeNull();
+    const x = await rawAdjustment(a.account, '2026-02-11');
     expect(x).toMatchObject({ code: '23514' });
     expect(x!.message).toBe(F2(x!.entry!));
   });
-  // 1: one feed-start read for F1 and F2: the guard's source names the any-status minimum for both branches (the text is pinned, the behaviour above).
-  it('the guard source carries the F2 text and reads the feed start in both the opening and the adjustment branch', () => {
+  // 1: ONE reader. POLY-220: both branches read the stored ranges through feed_start_at / custodial_feed_current; neither computes min(posted_date). The old pin passed either form.
+  it('the guard source carries the F2 text and reads the stored ranges in both the opening and the adjustment branch, with no min(posted_date)', () => {
     const src = bodyOf(db, 'app.check_manual_entry()');
     expect(src).toContain("is dated before its account's feed");
     expect(src).toContain('is not before its feed');
-    expect((src.match(/min\(\s*\w*\.?posted_date\s*\)/gi) ?? []).length + (src.match(/feed_start|feedStart|app\.\w*feed\w*\(/gi) ?? []).length, 'both branches read the feed start').toBeGreaterThanOrEqual(2);
+    expect(src, 'no computed start').not.toMatch(/min\(\s*\w*\.?posted_date\s*\)/i);
+    expect((src.match(/feed_start_at|custodial_feed_current/g) ?? []).length, 'both branches read the stored ranges').toBeGreaterThanOrEqual(2);
+    const f1 = src.slice(src.indexOf('is not before its feed') - 1500, src.indexOf('is not before its feed'));
+    const f2 = src.slice(src.indexOf("is dated before its account's feed") - 1500, src.indexOf("is dated before its account's feed"));
+    expect(f1, 'F1 reads it').toMatch(/feed_start_at|custodial_feed_current/);
+    expect(f2, 'F2 reads it').toMatch(/feed_start_at|custodial_feed_current/);
   });
 });
 
-describe('F2 on the route: 409 before_feed with feedStart, 422 no_imports', () => {
+describe('F2 on the route: 409 before_feed with feedStart, 422 not_adjustable', () => {
   it('the post: the day before the feed start is 409 before_feed carrying that date, and nothing is written', async () => {
     const a = await linked(w, 'f2r-before');
     feedRowOn(w, a.providerAccount, '2026-02-10');
@@ -135,10 +143,10 @@ describe('F2 on the route: 409 before_feed with feedStart, 422 no_imports', () =
     const r = await postEntryRoute(w, w.manager, body(a, '2026-02-10'));
     expect(r.status, r.text).toBe(201);
   });
-  it('the post: no raw row is 422 no_imports', async () => {
+  it('the post: no range is 422 not_adjustable, body exactly {code}', async () => {
     const a = await linked(w, 'f2r-none');
     const r = await postEntryRoute(w, w.manager, body(a, '2026-02-10'));
-    expect({ status: r.status, body: r.body }).toEqual(R216.noImports);
+    expect({ status: r.status, body: r.body }).toEqual({ status: 422, body: { code: 'not_adjustable' } });
     expect(rowsOf(db, `SELECT 1 FROM public.journal_line WHERE account_id = '${a.account}'`)).toEqual([]);
   });
   // Correct entry on an adjustment is the same rule on its replacement's date.
@@ -152,14 +160,16 @@ describe('F2 on the route: 409 before_feed with feedStart, 422 no_imports', () =
     const ok = await correctRoute(w, w.manager, orig.body.entryId, fields('2026-02-10'));
     expect(ok.status, ok.text).toBe(201);
   });
-  it('the correction: once the account has no raw row (unlinked) the answer is 422 no_imports', async () => {
+  it('the correction after the only provider account is unmapped: a replacement inside the ended range commits, one at its end is 409 before_feed carrying the range start', async () => {
     const a = await linked(w, 'f2c-none');
     feedRowOn(w, a.providerAccount, '2026-02-10');
     const orig = await postEntryRoute(w, w.manager, body(a, '2026-02-10'));
     expect(orig.status, orig.text).toBe(201);
-    linkProviderAccount(db, a.providerAccount, null);
+    await unmapped(w, nextManager(w), a.providerAccount); // E = 2026-02-11
+    const bad = await correctRoute(w, w.manager, orig.body.entryId, fields('2026-02-11'));
+    expect({ status: bad.status, body: bad.body }).toEqual(R216.beforeFeed('2026-02-10'));
     const r = await correctRoute(w, w.manager, orig.body.entryId, fields('2026-02-10'));
-    expect({ status: r.status, body: r.body }).toEqual(R216.noImports);
+    expect(r.status, r.text).toBe(201);
   });
 });
 

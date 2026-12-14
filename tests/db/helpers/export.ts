@@ -14,6 +14,7 @@ import { link, seed, type Row } from './chain-encoder';
 import { sessionWithHandle } from './handle';
 import { acct as acctByKey } from './chart';
 import { asUser, categoryOf, entry, handDraft, legs, raw, world, type Raw, type User, type World } from './posting';
+import { plantRange } from './feeds';
 import { must } from './sql';
 import { api, signedIn, type Answer } from './web-api';
 
@@ -22,7 +23,7 @@ import { api, signedIn, type Answer } from './web-api';
 export const EXPORT_TABLES = [
   'public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter', 'public.ledger_account',
   'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account',
-  'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule', 'public.provider_category_map',
+  'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule', 'public.provider_category_map', 'public.custodial_feed_range',
 ] as const;
 export const EXCLUDED_TABLES = ['public.audit_event', 'public.membership', 'public.invitation', 'public.notification', 'app.job_grant', 'app.entity_write_seq', 'app.connection_request'] as const;
 /** The file's order of `tables` is the builder's; what is pinned is the set. */
@@ -107,6 +108,7 @@ const one = (db: string, sql: string): string => must(sql, db).rows[0]![0]!;
 async function fill(w: World, tag: string): Promise<void> {
   const r1: Raw = raw(w, { payee: `Payee ${tag} 1`, memo: `memo ${tag} 1`, payload: { source: 'qa', tag } });
   const r2: Raw = raw(w, { amount: '-20.00', payee: `Payee ${tag} 2`, memo: null });
+  plantRange(w.db, w, { custodial: w.custodial, kind: 'started', start: '2000-01-01' }); // POLY-220: the rows are posted below, so a feed covers them; this is also the row of the sixteenth table
   // two postings through @poly/ledger (bank transaction r1 and r2), drafts made by hand then linked
   await asUser(w.owner, async (qq, tx) => {
     for (const r of [r1, r2]) {

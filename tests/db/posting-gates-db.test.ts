@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { expectGuardsArmed, fail, openSuper, expectRefused, runAs, withLineGuardOff } from './helpers/ledger';
 import { must, psql } from './helpers/pg';
-import { cardWith, count, custodialOf,draftOf, entry, handDraft, handPost, legs, asUser, one, providerAccountOf, raw, statusOf, world, type World } from './helpers/posting';
+import { cardWith, count, custodialOf, draftOf, entry, handDraft, handPost, legs, asUser, one, providerAccountOf, raw, statusOf, type World } from './helpers/posting';
+import { fedWorld as world } from './helpers/feeds';
+import { openOrExtend } from './helpers/adjust';
 import { connect, disconnect } from './helpers/web-api';
 import { chainOf, headOf } from './helpers/chain';
 import { postEntry } from '../../packages/ledger/src/index.ts';
@@ -111,6 +113,7 @@ describe('G5: the bank lines are the bank transactions, one each (D12 re-issued,
     expect(one(db, `SELECT class FROM public.ledger_account WHERE id = '${card.account}'`)).toBe('liability');
     const pa = providerAccountOf(db, w.e, w.connection, card.custodial, 'card-1');
     const r = raw(w, { providerAccount: pa, amount: '-12.00' });
+    openOrExtend(w, pa, r.date); // POLY-220: a started range from the row's day
     await handPost(w, w.manager, [r], [{ account: card.account!, amount: '-12.00' }, { account: w.expenses, amount: '12.00' }]);
     expect(statusOf(db, r.id)).toBe('posted');
   });

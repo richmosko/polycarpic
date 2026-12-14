@@ -38,6 +38,8 @@ const WANT = [
   'GET /api/v1/entities/{id}/connections',
   'GET /api/v1/entities/{id}/custodial-accounts',
   'GET /api/v1/entities/{id}/custodial-accounts/{ca}/duplicates', // POLY-216 §5
+  'GET /api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', // POLY-220 §5: the move preview
+  'GET /api/v1/entities/{id}/custodial-accounts/{ca}/held', // POLY-220 §5
   'GET /api/v1/entities/{id}/invitations',
   'GET /api/v1/entities/{id}/members',
   'GET /api/v1/entities/{id}/provider-categories',
@@ -51,6 +53,7 @@ const WANT = [
   'POST /api/v1/entities/{id}/accounts',
   'POST /api/v1/entities/{id}/connections',
   'POST /api/v1/entities/{id}/custodial-accounts',
+  'POST /api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', // POLY-220 §5: the move
   'POST /api/v1/entities/{id}/drafts/post',
   'POST /api/v1/entities/{id}/drafts/post-selected',
   'POST /api/v1/entities/{id}/export',
@@ -111,6 +114,18 @@ describe('openapi.json and its freshness check', () => {
       expect(JSON.stringify(doc.paths[p].post.requestBody), p).toContain('"additionalProperties":false');
     }
     expect(JSON.stringify(doc.paths['/api/v1/entities/{id}/offers'].post.requestBody)).not.toContain('viewer');
+  });
+
+  // POLY-220 Addendum 2 section 4: a query parameter is required exactly when its schema is not optional. Red on the fault: the generator's constant `true`.
+  it('query flags: held `before` is optional, feed-start `date` is required, and every other query parameter keeps required: true [red if: the generator marks every query parameter required]', () => {
+    const doc = JSON.parse(readFileSync(file, 'utf8'));
+    const query = (path: string, method: string) => (doc.paths[path][method].parameters as { in: string; name: string; required: boolean }[]).filter((x) => x.in === 'query');
+    expect(query('/api/v1/entities/{id}/custodial-accounts/{ca}/held', 'get')).toEqual([expect.objectContaining({ name: 'before', required: false })]);
+    expect(query('/api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', 'get')).toEqual([expect.objectContaining({ name: 'date', required: true })]);
+    const others = Object.entries(doc.paths).flatMap(([path, ops]) => Object.entries(ops as Record<string, any>).flatMap(([m, op]) => (op.parameters ?? []).filter((x: any) => x.in === 'query').map((x: any) => ({ path, m, name: x.name, required: x.required }))))
+      .filter((x) => !/custodial-accounts\/\{ca\}\/(held|feed-start)$/.test(x.path));
+    expect(others.length, 'there are other query parameters to hold').toBeGreaterThan(0);
+    for (const x of others) expect(x.required, `${x.m} ${x.path} ?${x.name}`).toBe(true);
   });
 
   it('lower and remove publish the step-up refusal on 403, and create does not (S13) [red if: step_up_required is missing from the error codes or from either route\'s 403]', () => {

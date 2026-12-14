@@ -32,10 +32,22 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
     case 'not_postable':
       return reply(422, { code: e.code, line: e.line });
     case 'not_adjustable':
-    case 'no_imports':
       return refuse(422, e.code);
     case 'before_feed':
-      return reply(409, { code: 'before_feed', feedStart: e.feedStart });
+      return reply(409, { code: e.code, feedStart: e.feedStart, ...(e.bound === undefined ? {} : { bound: e.bound }) });
+    case 'in_feed_range':
+      return reply(409, { code: e.code, feedStart: e.feedStart });
+    // POLY-220 SC10: the code and only a date or Journal ID the manager already reads on the card or on Posted.
+    case 'hand_entry_after':
+      return reply(409, { code: 'hand_entry_after', ...(e.date === undefined ? {} : { date: e.date }), ...(e.journalNumber === undefined ? {} : { journalNumber: e.journalNumber }) });
+    case 'import_posted':
+      return reply(409, { code: 'import_posted', ...(e.date === undefined ? {} : { date: e.date }) });
+    case 'feed_open':
+    case 'feed_overlap':
+    case 'link_unavailable':
+      return refuse(409, e.code);
+    case 'step_up_required':
+      return refuse(403, 'step_up_required');
     case 'opening_exists':
       return reply(409, { code: 'opening_exists', journalNumber: e.journalNumber });
     case 'already_corrected': {

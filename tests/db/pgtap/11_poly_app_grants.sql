@@ -24,7 +24,9 @@ INSERT INTO want_tbl VALUES ('app.tx_identity','SELECT'), ('drizzle.__drizzle_mi
   -- POLY-191 (D13, D17, D19 amended, addendum 5): drafts, their lines and rules are readable; a line and a rule are deletable by a manager (policy), a draft never.
   ('public.draft','SELECT'), ('public.draft_line','SELECT'), ('public.draft_line','DELETE'), ('public.rule','SELECT'), ('public.rule','DELETE'),
   -- POLY-65 (S5, S19): the tag list is read by every session; the bank-category map is read and deleted by a manager (policy)
-  ('public.tax_tag','SELECT'), ('public.provider_category_map','SELECT'), ('public.provider_category_map','DELETE');
+  ('public.tax_tag','SELECT'), ('public.provider_category_map','SELECT'), ('public.provider_category_map','DELETE'),
+  -- POLY-220 (ruling §3.9): the feed ranges are read by poly_app under RLS and written by no login role
+  ('public.custodial_feed_range','SELECT'), ('public.custodial_feed_current','SELECT'); -- the view poly_app reads the current versions through (ruling §3.2)
 CREATE TEMP TABLE want_col (rel text, col text, priv text);
 INSERT INTO want_col VALUES
   ('public.entity','name','INSERT'), ('public.entity','name','UPDATE'), ('public.entity','self_user_id','INSERT'), ('public.entity','tax_classification','INSERT'),
@@ -79,7 +81,6 @@ INSERT INTO want_col VALUES
   ('public.provider_account','provider_account_ref','INSERT'),
   ('public.provider_account','name','INSERT'),
   ('public.provider_account','number_mask','INSERT'),
-  ('public.provider_account','custodial_account_id','UPDATE'),
   ('public.provider_account','tracked','UPDATE'),
   -- POLY-216 (SC3, ruling §2): no INSERT column on import_batch, raw_transaction or raw_transaction_payload; 0054 revokes the 20 rows that stood here (only the worker writes bank rows).
   -- POLY-191 (ruling §3, addendum 5; D18): no actor, version or timestamp column is writable.
@@ -145,7 +146,9 @@ INSERT INTO want_fn VALUES ('app.current_user_id()'), ('app.current_session_id()
   -- POLY-194 (ruling 1.3): the user's unlink
   ('app.unlink_connection(uuid,uuid)'),
   -- POLY-210 (ruling §5): the one definer that removes an unused hand-added account
-  ('app.remove_ledger_account(uuid,uuid)');
+  ('app.remove_ledger_account(uuid,uuid)'),
+  -- POLY-220 (ruling §3.9, Addendum 2): the map, the move and the one reader of a feed's coverage
+  ('app.map_provider_account(uuid,uuid,uuid,date)'), ('app.move_feed_start(uuid,uuid,date,text)'), ('app.feed_start_at(uuid,uuid,date)');
 CREATE FUNCTION pg_temp.fn_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
     SELECT p.oid::regprocedure::text AS x FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -158,12 +161,12 @@ SELECT is(to_regprocedure('app.enter_asserted_user(uuid, uuid)')::text, NULL, 'a
 
 -- Granted to the role itself (the second reading).
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_table_grants WHERE grantee='poly_app'),
-  ARRAY['app.credential_public_key','app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.draft','public.draft_line','public.entity','public.entity_journal_counter','public.import_batch','public.journal_chain','public.journal_line','public.ledger_account','public.membership','public.notification','public.provider_account','public.provider_category_map','public.raw_transaction','public.raw_transaction_payload','public.rule','public.tax_tag'],
+  ARRAY['app.credential_public_key','app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.custodial_feed_current','public.custodial_feed_range','public.draft','public.draft_line','public.entity','public.entity_journal_counter','public.import_batch','public.journal_chain','public.journal_line','public.ledger_account','public.membership','public.notification','public.provider_account','public.provider_category_map','public.raw_transaction','public.raw_transaction_payload','public.rule','public.tax_tag'],
   'granted: table grants name only the tenant tables, the ledger reads, tx_identity and __drizzle_migrations');
-SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('app.credential_public_key','public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations','public.import_batch','public.provider_account','public.raw_transaction','public.raw_transaction_payload','public.tax_tag')),
+SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('app.credential_public_key','public.audit_event','public.custodial_account','public.custodial_feed_current','public.custodial_feed_range','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations','public.import_batch','public.provider_account','public.raw_transaction','public.raw_transaction_payload','public.tax_tag')),
   ARRAY['public.draft','public.draft_line','public.entity_type','public.invitation','public.journal_chain','public.journal_entry','public.provider_category_map','public.provider_connection','public.rule'], 'granted: column grants beyond the table-level ones are on entity_type, invitation, journal_entry and provider_connection (POLY-64) only (no BetterAuth table, no email_challenge)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_app'),
-  ARRAY['app.accept_offer','app.begin_export','app.complete_export','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.mint_job_grant','app.my_entity_members','app.my_locked_count','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.own_person_present','app.owner_count','app.recent_auth_ok','app.recheck_export','app.remove_ledger_account','app.revoke_my_session','app.role_entities','app.seat_locked_self','app.second_step_required','app.unlink_connection','app.visible_entities','app.withdraw_invitation'],
+  ARRAY['app.accept_offer','app.begin_export','app.complete_export','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.feed_start_at','app.has_role','app.issue_invitation','app.issue_offer','app.map_provider_account','app.mint_job_grant','app.move_feed_start','app.my_entity_members','app.my_locked_count','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.own_person_present','app.owner_count','app.recent_auth_ok','app.recheck_export','app.remove_ledger_account','app.revoke_my_session','app.role_entities','app.seat_locked_self','app.second_step_required','app.unlink_connection','app.visible_entities','app.withdraw_invitation'],
   'granted: routine_privileges lists exactly these functions (POLY-174 adds nine)');
 SELECT is((SELECT array_agg(schemaname||'.'||tablename||' '||policyname ORDER BY 1) FROM pg_policies WHERE 'poly_app' = ANY (roles) AND tablename IN ('email_challenge','session','user','account','verification','two_factor','passkey','session_handle','sign_in_record','second_step_streak')), NULL::text[],
   'no policy naming poly_app on email_challenge or any BetterAuth table (email_challenge_own is dropped)');

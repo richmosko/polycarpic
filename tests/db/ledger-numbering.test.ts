@@ -2,6 +2,7 @@
 // Written from the rulings, not from the build. Most of it passes as soon as the stamp trigger exists, so each case names the mutant that must turn it red.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must, psql } from './helpers/pg';
+import { cloneMigrated } from './helpers/api';
 import { open, type Conn } from './helpers/founder';
 import { ID, expectRefused, fail, failOf, ledgerFixture, openSuper, postEntry, runAs, scratchEntity, seedAccounts, type LedgerFx } from './helpers/ledger';
 
@@ -234,8 +235,22 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
     const r = fns();
     const names = r.map((x) => x[0]);
     for (const n of ['create_journal_counter', 'journal_entry_stamp', 'check_entry_balanced', 'check_reversal_mirror']) expect(names, n).toContain(n);
-    for (const x of r) { if (x[0] !== 'posting_date_allowed') expect(x[2], `${x[0]} secdef`).toBe('t'); // posting_date_allowed is an invoker SQL function (X3, P6)
+    for (const x of r) { if (!['posting_date_allowed', 'feed_start_at'].includes(x[0] as string)) expect(x[2], `${x[0]} secdef`).toBe('t'); // posting_date_allowed (X3, P6) and feed_start_at (POLY-220 ruling §3.2) are invoker SQL functions
        expect(x[3], `${x[0]} search_path`).toBe('true'); expect(x[4], `${x[0]} public execute`).toBe('f'); }
+  });
+  // POLY-220 (seceng-build-review §3 @ 6c146554): app.feed_start_at is the one invoker function besides posting_date_allowed; the exemption is by exact name and carries these pins.
+  const feedReader = (db: string) => must(`SELECT count(*) OVER (), p.prosecdef, l.lanname, p.provolatile, coalesce(p.proconfig @> ARRAY['search_path=""'], false)::text,
+      (SELECT string_agg(a.grantee::regrole::text, ',' ORDER BY a.grantee::regrole::text) FROM aclexplode(p.proacl) a),
+      (p.prosrc ~* 'custodial_feed_current')::text, (p.prosrc ~* '\\m(insert|update|delete)\\M')::text
+    FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang WHERE p.oid = to_regprocedure('app.feed_start_at(uuid, uuid, date)') OR p.proname = 'feed_start_at'`, db).rows;
+  it('feed_start_at: one overload, invoker, sql, STABLE, empty search_path, EXECUTE only poly_journal and poly_app, reads the view and writes nothing [red if: it becomes a definer, a second overload appears, PUBLIC gains EXECUTE]', () => {
+    expect(feedReader(f.db)).toEqual([['1', 'f', 'sql', 's', 'true', 'poly_app,poly_journal', 'true', 'false']]);
+    const planted = cloneMigrated();
+    must('ALTER FUNCTION app.feed_start_at(uuid, uuid, date) SECURITY DEFINER', planted);
+    expect(feedReader(planted)[0]![1], 'the plant is on').toBe('t');
+    expect(feedReader(planted), 'the pin sees the definer').not.toEqual(feedReader(f.db));
+    must('GRANT EXECUTE ON FUNCTION app.feed_start_at(uuid, uuid, date) TO PUBLIC', planted);
+    expect(feedReader(planted)[0]![5]).not.toBe('poly_app,poly_journal');
   });
   // Mutant: a definer re-attached to another table to borrow its grants.
   it('each poly_journal trigger function is attached only to its intended table', () => {
@@ -254,10 +269,12 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
     for (const [fn, tables] of Object.entries(posting)) expect(r.filter((x) => x.startsWith(`${fn}>`)).map((x) => x.split('>')[1]!.replace(/^public\./, '')).sort(), fn).toEqual(tables);
     Object.assign(allowed, posting);
     // POLY-110 Addendum G3 (R4, D1, A3): bump_write_seq sits on the 14 exported tables (three triggers each) and nowhere else; create_write_seq on entity only
-    const exported = ['custodial_account', 'draft', 'draft_line', 'entity_journal_counter', 'import_batch', 'journal_chain', 'journal_entry', 'journal_line', 'ledger_account', 'provider_account', 'provider_category_map', 'provider_connection', 'raw_transaction', 'raw_transaction_payload', 'rule'];
+    const exported = ['custodial_account', 'custodial_feed_range', 'draft', 'draft_line', 'entity_journal_counter', 'import_batch', 'journal_chain', 'journal_entry', 'journal_line', 'ledger_account', 'provider_account', 'provider_category_map', 'provider_connection', 'raw_transaction', 'raw_transaction_payload', 'rule'];
     expect([...new Set(r.filter((x) => x.startsWith('bump_write_seq>')).map((x) => x.split('>')[1]!.replace(/^public\./, '')))].sort(), 'bump_write_seq').toEqual(exported);
-    expect(r.filter((x) => x.startsWith('bump_write_seq>')), 'three triggers per table').toHaveLength(45);
+    expect(r.filter((x) => x.startsWith('bump_write_seq>')), 'three triggers per table').toHaveLength(48); // 16 tables, three triggers each (POLY-220: custodial_feed_range)
     expect(r.filter((x) => x.startsWith('create_write_seq>')).map((x) => x.split('>')[1]!.replace(/^public\./, '')), 'create_write_seq').toEqual(['entity']);
+    // POLY-220 (ruling §3.9): the feed triggers, each on its own table
+    Object.assign(allowed, { guard_feed_range: ['custodial_feed_range'], audit_feed_range: ['custodial_feed_range'], end_connection_feeds: ['provider_connection'], check_import_feed: ['draft', 'journal_entry'] });
     Object.assign(allowed, { bump_write_seq: exported, create_write_seq: ['entity'] });
     expect(r.length).toBeGreaterThanOrEqual(5);
     for (const x of r) { const [fn, tbl] = x.split('>'); expect(allowed[fn!] ?? ['journal_line'], `${fn} on ${tbl}`).toContain(tbl); } // the open-entry function is unnamed in the rulings: it may sit on journal_line only

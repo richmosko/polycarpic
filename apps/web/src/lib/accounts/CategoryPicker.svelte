@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null };
+  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string };
 </script>
 
 <script lang="ts">
@@ -154,6 +154,7 @@
               <span class="min-w-0 flex-1">
                 <span class="block">{it.name}</span>
                 {#if it.path}<span class="text-muted-foreground block text-xs">{it.path}</span>{/if}
+                {#if it.note}<span class="text-muted-foreground block text-xs italic">{it.note}</span>{/if}
               </span>
               {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs max-md:basis-full max-md:pl-6">{tagName(it.tag)}</span>{/if}
               {#if badge}<span class="shrink-0">{@render badge(it)}</span>{/if}

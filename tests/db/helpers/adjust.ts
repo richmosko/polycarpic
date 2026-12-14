@@ -15,6 +15,7 @@
 // (raw rows on w.providerAccount). Every hand-written raw row here is seeded as the superuser (the worker's job; poly_app no longer may).
 import { custodialOf, one, providerAccountOf, raw, rowsOf, type Raw, type World } from './posting';
 import { must } from './sql';
+import { plantRange } from './feeds';
 
 // ------------------------------------------------------------------ DTOs (ruling §4)
 export type Direction = 'increase' | 'decrease';
@@ -50,8 +51,7 @@ export const T216 = {
 // ------------------------------------------------------------------ route answers (ruling §5)
 export const R216 = {
   notAdjustable: { status: 422, body: { code: 'not_adjustable' } },
-  noImports: { status: 422, body: { code: 'no_imports' } },
-  beforeFeed: (feedStart: string) => ({ status: 409, body: { code: 'before_feed', feedStart } }),
+  beforeFeed: (feedStart: string, bound: 'feed' | 'entry' = 'feed') => ({ status: 409, body: { code: 'before_feed', feedStart, bound } }), // Addendum 3 correction @ 824a3416: the body names its bound
 } as const;
 
 // ------------------------------------------------------------------ fixtures
@@ -62,6 +62,7 @@ export function feedRow(w: World, date: string, o: { amount?: string; providerAc
 /** The feed starts on `first`: one row on `first` and one a week later. Returns the first row. */
 export function feedFrom(w: World, first: string, later?: string): Raw {
   const r = feedRow(w, first);
+  openOrExtend(w, w.providerAccount, first);
   feedRow(w, later ?? one(w.db, `SELECT (DATE '${first}' + 7)::text`));
   return r;
 }
@@ -75,7 +76,23 @@ export async function linked(w: World, tag: string): Promise<{ custodial: string
   return { custodial: c.custodial, account: c.account!, providerAccount: providerAccountOf(w.db, w.e, w.connection, c.custodial, `pa-${tag}-${c.custodial.slice(0, 8)}`) };
 }
 /** One bank row on this provider account (superuser seed). */
-export const feedRowOn = (w: World, providerAccount: string, date: string, amount = '-5.00'): Raw => raw(w, { date, amount, providerAccount });
+export const feedRowOn = (w: World, providerAccount: string, date: string, amount = '-5.00'): Raw => {
+  const r = raw(w, { date, amount, providerAccount });
+  openOrExtend(w, providerAccount, date);
+  return r;
+};
+/**
+ * POLY-220 re-pin (qa-fixture-changes.md): a raw row no longer makes the feed start; the range does. Every old call that meant "the feed starts at the earliest row of the
+ * account" still reads that way: the first row plants a started range at its date (poly_journal, the one writer the guard admits), and a row dated earlier plants a
+ * moved version that supersedes it. A provider account on no custodial account opens nothing. Synchronous on purpose (dozens of call sites).
+ */
+export function openOrExtend(w: World, providerAccount: string, date: string): void {
+  const custodial = one(w.db, `SELECT COALESCE(custodial_account_id::text, '') FROM public.provider_account WHERE id = '${providerAccount}'`);
+  if (!custodial) return;
+  const cur = rowsOf(w.db, `SELECT id, starts_on::text, ends_on::text FROM public.custodial_feed_current WHERE custodial_account_id = '${custodial}' ORDER BY starts_on DESC LIMIT 1`)[0];
+  if (!cur) { plantRange(w.db, w, { custodial, kind: 'started', start: date, provider: { connection: w.connection, providerAccount } }); return; }
+  if (cur[2] === '' && date < cur[1]!) plantRange(w.db, w, { custodial, kind: 'moved', start: date, supersedes: cur[0]!, feedId: one(w.db, `SELECT feed_id FROM public.custodial_feed_range WHERE id = '${cur[0]}'`), reason: 'qa fixture: the earliest row' });
+}
 /** Superuser: set a custodial's provider account's link (null: unlink). The SC2 unlink-then-relink fixture. */
 export function linkProviderAccount(db: string, providerAccount: string, custodial: string | null): void {
   must(`UPDATE public.provider_account SET custodial_account_id = ${custodial ? `'${custodial}'` : 'NULL'} WHERE id = '${providerAccount}'`, db);

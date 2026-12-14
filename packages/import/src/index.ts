@@ -7,4 +7,4 @@ export { connectionsPage, listConnections, type ConnectionBatch, type Connection
 export { keyState, type KeyState } from './credential-key.ts';
 export { ConnectionNotFound, revokeConnection, unlinkConnection } from './unlink.ts';
 export { ingest, recordFailedBatch, type IngestResult } from './ingest.ts';
-export { linkFake, mapAccount, LinkRefused, LinkUnavailable, MappingTargetNotFound, ProviderAccountNotFound, StepUpRequired, type LinkResult, type MappedAccount } from './link.ts';
+export { linkFake, LinkRefused, LinkUnavailable, StepUpRequired, type LinkResult, type MappedAccount } from './link.ts';

@@ -13,18 +13,13 @@ export interface MappedAccount {
   numberMask: string | null;
   tracked: boolean;
   custodialAccountId: string | null;
+  /** POLY-220 (ruling §4): the posted date of the account's latest raw row of any status, null when it has none. Set by the connections read only. */
+  lastRow?: string | null;
 }
 
 export interface LinkResult {
   connection: { id: string; provider: string; sourceType: string; linkHealth: string };
   accounts: MappedAccount[];
-}
-
-export class ProviderAccountNotFound extends Error {
-  constructor() {
-    super('provider account not found');
-    this.name = 'ProviderAccountNotFound';
-  }
 }
 
 /** The step-up is stale: the route answers 403 step_up_required. Thrown before any write. */
@@ -51,14 +46,6 @@ export class LinkRefused extends Error {
   constructor() {
     super('link refused');
     this.name = 'LinkRefused';
-  }
-}
-
-/** The custodial account named by a mapping is another entity's or does not exist (23503 on provider_account_custodial_fk). */
-export class MappingTargetNotFound extends Error {
-  constructor() {
-    super('mapping target not found');
-    this.name = 'MappingTargetNotFound';
   }
 }
 
@@ -135,20 +122,4 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
     grant.fill(0);
   }
   return { connection: { id: connectionId, provider: conn.provider as string, sourceType: conn.source_type as string, linkHealth: conn.link_health as string }, accounts };
-}
-
-/** Map a provider account to a custodial account (or unmap with null) and set whether it is tracked. A manager's decision (§4.2.1). */
-export async function mapAccount(tx: Tx, providerAccountId: string, change: { custodialAccountId: string | null; tracked?: boolean }, entityId?: string): Promise<MappedAccount> {
-  let rows: Row[];
-  try {
-    rows = (await tx.execute(sql`UPDATE public.provider_account
-        SET custodial_account_id = ${change.custodialAccountId}, tracked = COALESCE(${change.tracked ?? null}::boolean, tracked)
-      WHERE id = ${providerAccountId} AND (${entityId ?? null}::uuid IS NULL OR entity_id = ${entityId ?? null}::uuid) RETURNING id, name, number_mask, tracked, custodial_account_id`)).rows as Row[];
-  } catch (e) {
-    const f = pgFields(e);
-    if (f.code === '23503' && f.constraint === 'provider_account_custodial_fk') throw new MappingTargetNotFound();
-    throw e;
-  }
-  if (rows.length === 0) throw new ProviderAccountNotFound();
-  return toAccount(rows[0]!);
 }

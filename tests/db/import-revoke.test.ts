@@ -71,8 +71,9 @@ describe('what poly_app keeps (positive cases: the revoke is not a blanket)', ()
       expect(n, t).toBeGreaterThanOrEqual(0);
     }
   });
-  it('still maps a provider_account to a custodial account (the map route; poly_app keeps UPDATE on that column)', async () => {
-    expect(await tryAs(w.manager, `UPDATE public.provider_account SET tracked = true, custodial_account_id = $1 WHERE id = $2`, [w.custodial, w.providerAccount])).toBeNull();
+  it('still sets tracked on a provider_account; the mapping column is no longer poly_app\'s to update (POLY-220 §3.5: app.map_provider_account is the one writer)', async () => {
+    expect(await tryAs(w.manager, `UPDATE public.provider_account SET tracked = true WHERE id = $1`, [w.providerAccount])).toBeNull();
+    expect(await tryAs(w.manager, `UPDATE public.provider_account SET custodial_account_id = $1 WHERE id = $2`, [w.custodial, w.providerAccount])).toMatchObject({ code: '42501', message: expect.stringMatching(/permission denied for table provider_account/) });
   });
 });
 

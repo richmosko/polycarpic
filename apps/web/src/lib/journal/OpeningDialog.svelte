@@ -43,6 +43,8 @@
   const correcting = $derived(original !== null);
   const today = localToday();
   // The day the account's imports start, which a refusal (before_feed) may move earlier.
+  /** The cap is an entry by hand, not the feed's start (addendum 3). */
+  let plain = $state(false);
   let feedStart = $state<string | null>(untrack(() => linked?.feedStart ?? null));
   const cap = $derived(feedStart ? dayBefore(feedStart) : today);
   const card = $derived(linked?.accountType === 'credit_card');
@@ -99,6 +101,7 @@
     }
     refusal = refusalOf(answer, { entity, mode: original ? 'opening-correct' : 'opening', account: () => accountLine, journalId: jid, custodial: linked?.custodialName });
     if (refusal.feedStart) feedStart = refusal.feedStart;
+    if (refusal.plain) plain = true;
     busy = false;
     working = false;
     if (refusal.unknown) ondone({ kind: 'unknown' });
@@ -201,10 +204,12 @@
             <label for="ob-date">As of</label>
             <input class="input" id="ob-date" type="date" bind:value={date} max={cap} disabled={locked} aria-invalid={beforeFeed ? 'true' : undefined} aria-describedby={beforeFeed ? 'ob-date-err' : undefined} />
             {#if beforeFeed && feedStart}
-              <div class="cap-error" id="ob-date-err">{refusal?.asOfHelp ?? `Choose a date before ${longDate(feedStart)}, the first day ${linked?.institution ?? 'its'}’s imports cover.`}</div>
+              <div class="cap-error" id="ob-date-err">{refusal?.asOfHelp ?? `Choose a date before ${longDate(feedStart)}, its feed start.`}</div>
             {/if}
-            {#if linked && feedStart}
-              <div class="row-meta">A day before {longDate(feedStart)}, the first day its imports cover, so the opening balance and the imports never count the same money.</div>
+            {#if linked && feedStart && !plain}
+              <div class="row-meta">A day before {longDate(feedStart)}, its feed start, so the opening balance and the imports never count the same money.</div>
+            {:else if linked && !plain}
+              <div class="row-meta">The day its balance starts in the books, from a statement if you have one. Entries by hand on it come after this date. If a feed is linked later, it starts after them.</div>
             {:else}
               <div class="row-meta">The day its balance starts in the books. Entries on it should come after this date.</div>
             {/if}
@@ -230,15 +235,17 @@
               <button bind:this={closeButton} class="btn btn-default" type="button" onclick={leave}>Close</button>
             {:else}
               <span class="footer-status"><span class="footer-hint" id="ob-hint">{hint}</span></span>
-              <button class="btn btn-ghost" type="button" disabled={busy} onclick={leave}>Cancel</button>
-              <button
-                class="btn btn-default"
-                class:is-pending={busy}
-                type="button"
-                aria-disabled={canPost ? undefined : 'true'}
-                aria-describedby={hint ? 'ob-hint' : undefined}
-                onclick={post}>{busy ? 'Posting…' : correcting ? 'Post correction' : 'Post opening balance'}</button
-              >
+              <span class="footer-actions">
+                <button class="btn btn-ghost" type="button" disabled={busy} onclick={leave}>Cancel</button>
+                <button
+                  class="btn btn-default"
+                  class:is-pending={busy}
+                  type="button"
+                  aria-disabled={canPost ? undefined : 'true'}
+                  aria-describedby={hint ? 'ob-hint' : undefined}
+                  onclick={post}>{busy ? 'Posting…' : correcting ? 'Post correction' : 'Post opening balance'}</button
+                >
+              </span>
             {/if}
           </div>
         </div>

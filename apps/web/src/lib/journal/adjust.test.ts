@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { leadFirst } from '../accounts/view';
 import { splitAmount } from './model';
@@ -15,6 +16,8 @@ const t = (kind: 'asset' | 'card'): LinkedTarget => ({
     ? { id: 'a1', number: '1100-001', name: 'Bank Y checking', path: 'Assets › Cash › Bank Y checking', class: 'asset', normalSide: 'debit' }
     : { id: 'a2', number: '2100-001', name: 'Travel Card', path: 'Liabilities › Travel Card', class: 'liability', normalSide: 'credit' },
   feedStart: '2025-03-03',
+  adjustFrom: '2025-03-03',
+  adjustTo: null,
   staged: null,
 });
 const today = '2026-09-14';
@@ -82,26 +85,38 @@ describe('the line sentence and the signed amounts', () => {
 });
 
 describe('before_feed (ruling §5)', () => {
-  it('moves the cap and names the day', () => {
-    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { entity: 'Mosko household', mode: 'opening', account: () => '1100-001 Bank Y checking', custodial: 'Primary Checking' });
+  // Addendum 3: the bound is either a feed start (the imports clause) or an entry by hand (none); the spec's #opening-refused-feed and #opening-refused-entry.
+  const ctx = { entity: 'Mosko household', mode: 'opening' as const, account: () => '1100-001 Bank Y checking', custodial: 'Primary Checking', institution: 'Bank Y' };
+  it('opening, the bound is a feed start: the imports clause, the cap moves, the day is named', () => {
+    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20', bound: 'feed' } as never, ctx);
     expect(r.lead).toBe('Not posted.');
-    expect(r.text).toBe('Primary Checking now has imports from Feb 20, 2025, so its opening balance must be dated before that. Choose an earlier date.');
+    expect(r.text).toBe('An opening balance on Primary Checking must be dated before Feb 20, 2025, its feed start, and nothing was saved. Choose an earlier date.');
     expect(r.feedStart).toBe('2025-02-20');
-    expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
+    expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025, its feed start.');
     expect(r.closeOnly).toBe(false);
+  });
+  it('opening, the bound is an entry by hand (no feed starts there): no imports clause', () => {
+    const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20', bound: 'entry' } as never, ctx);
+    expect(r.text).toBe('Primary Checking has an entry dated Feb 20, 2025, so its opening balance must be dated before that, and nothing was saved. Choose an earlier date.');
+    expect(r.text).not.toMatch(/imports/);
+    expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
+    expect(r.plain, 'the page marks the bound as an entry by hand').toBe(true);
   });
   it('an adjustment before the feed: live, the day named, the cap moves', () => {
     const r = refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { entity: 'E', mode: 'adjust', account: () => '', custodial: 'Primary Checking' });
-    expect(r.text).toBe('Primary Checking’s imports now start on Feb 20, 2025, so an adjustment must be dated on or after that. Choose a later date.');
+    expect(r.text).toBe('Primary Checking’s feed start moved to Feb 20, 2025 after this form opened, so an adjustment must be dated on or after that. Choose a later date.');
     expect(r.feedStart).toBe('2025-02-20');
     expect(r.closeOnly).toBe(false);
   });
-  it('no_imports closes the dialog with the drawn text; not_adjustable keeps the unexpected-error text, and "the adjustment" is named when nothing answers', () => {
-    const none = refusalOf({ status: 422, code: 'no_imports' }, { entity: 'E', mode: 'adjust', account: () => '', custodial: 'Primary Checking' });
-    expect(none.text).toBe('Primary Checking has no imports yet, so it takes no adjustment and nothing was saved. Try again after its first import.');
-    expect(none.closeOnly).toBe(true);
-    expect(refusalOf({ status: 422, code: 'not_adjustable' }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toMatch(/^Something went wrong on our side/);
+  it('with no answer the adjustment dialog says it cannot tell whether the adjustment was posted', () => {
     expect(refusalOf({ status: 0, code: null }, { entity: 'E', mode: 'adjust', account: () => '' }).text).toContain('whether the adjustment was posted');
+  });
+  it('no_imports is gone (ruling U6): no server sends it, so the page reads it as any unknown answer, and no web source names it  [red while the dead branch stays]', () => {
+    const ctx = { entity: 'E', mode: 'adjust' as const, account: () => '', custodial: 'Primary Checking' };
+    expect(refusalOf({ status: 422, code: 'no_imports' }, ctx).text).toMatch(/^Something went wrong on our side/);
+    expect(refusalOf({ status: 422, code: 'not_adjustable' }, ctx).text).toMatch(/^Something went wrong on our side/);
+    expect(readFileSync(new URL('./refusals.ts', import.meta.url), 'utf8'), 'refusals.ts').not.toContain('no_imports');
+    expect(readFileSync(new URL('./copy.ts', import.meta.url), 'utf8'), 'copy.ts').not.toContain('no_imports');
   });
   it('an offset the server refuses leaves the dialog open on the other side; the linked account closes it', () => {
     const ctx = { entity: 'E', mode: 'adjust' as const, account: (n: number) => (n === 2 ? '6100 Fees' : '1100-001 Bank Y checking') };
@@ -140,7 +155,7 @@ describe('design check V2, V3', () => {
     expect(leadFirst(list, null).map((a) => a.id)).toEqual(['sus', 'rec', 'fee']);
     expect(leadFirst(list, 'gone').map((a) => a.id)).toEqual(['sus', 'rec', 'fee']);
   });
-  it('V2: Correct adjustment carries the feed start of its account, so the date rule applies', () => {
+  it('V2: Correct adjustment carries no feed dates; the server’s before_feed answer applies the date rule', () => {
     const row = {
       entryId: 'e', journalNumber: '1', postedDate: '2026-03-01', description: 'Why', source: 'adjustment', amount: '5.00', currency: 'USD', postedAt: '', postedBy: { kind: 'manager' }, corrected: false, trail: [],
       custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking', feedStart: '2026-02-20' }, signedAmount: '-5.00',
@@ -150,9 +165,10 @@ describe('design check V2, V3', () => {
       ],
     } as unknown as Parameters<typeof targetOfAdjustment>[0];
     const t = targetOfAdjustment(row)!;
-    expect(t.feedStart).toBe('2026-02-20');
+    // POLY-220: the row carries no feed dates; the date field is open and the server's before_feed answer moves the floor
+    expect([t.feedStart, t.adjustFrom, t.adjustTo]).toEqual([null, null, null]);
     expect(t.institution).toBe('Bank Y');
-    expect(adjustReadiness({ direction: 'decrease', amount: '5.00', date: '2026-02-01', reason: 'Why' }, '2026-03-01', t.feedStart).hint).toBe('Fix the date to post.');
+    expect(adjustReadiness({ direction: 'decrease', amount: '5.00', date: '2026-02-01', reason: 'Why' }, '2026-03-01', t.feedStart).ready, 'no client-side floor').toBe(true);
   });
 });
 
@@ -171,5 +187,40 @@ describe('G1: the caution over staged drafts', () => {
     expect(c.body).toBe('Sep 13 · Comcast −$42.00 and 1 more, in For review. If one of them explains the difference, post it instead.');
     expect(c.link).toBe('Open them in For review');
     expect(stagedCaution(3, 'X', first).body).toContain('and 2 more');
+  });
+});
+
+// Design check P4 (spec line @ 7b711ade): the footer hint while an in_feed_range refusal stands. The component disables Post on `refusal.hint` until an edit clears the refusal.
+describe('in_feed_range footer hint (P4)', () => {
+  const ctx = { entity: 'E', mode: 'entry' as const, account: () => '1100-001 Bank Y checking' };
+  it('the account was already on a feed whose start moved: "Choose a date before {date} to post."', () => {
+    const r = refusalOf({ status: 409, code: 'in_feed_range', feedStart: '2025-02-27', line: 1 }, { ...ctx, hadFeed: true });
+    expect(r.hint).toBe('Choose a date before Feb 27, 2025 to post.');
+  });
+  it('the account was linked meanwhile: "Choose a date before {date}, or another account for line N, to post."', () => {
+    const r = refusalOf({ status: 409, code: 'in_feed_range', feedStart: '2026-09-11', line: 2 }, { ...ctx, hadFeed: false });
+    expect(r.hint).toBe('Choose a date before Sep 11, 2026, or another account for line 2, to post.');
+  });
+  it('no other refusal carries a hint, so Post is not held by one', () => {
+    expect(refusalOf({ status: 422, code: 'not_postable', line: 2 }, ctx).hint).toBeUndefined();
+    expect(refusalOf({ status: 409, code: 'before_feed', feedStart: '2025-02-20' }, { ...ctx, mode: 'opening' as const }).hint).toBeUndefined();
+  });
+});
+
+// Addendum 3 correction @ 824a3416: the 409 before_feed body names its bound; the page takes the wording from `bound` alone and no longer compares feedStart with the loaded feed starts.
+describe('before_feed wording follows the answer\'s bound', () => {
+  const answer = (o: Record<string, unknown>) => ({ status: 409, code: 'before_feed', ...o }) as unknown as Parameters<typeof refusalOf>[0];
+  const ctx = { entity: 'Mosko household', mode: 'opening' as const, account: () => '1100-001 Bank Y checking', custodial: 'Primary Checking', institution: 'Bank Y' };
+  it("bound 'feed': the feed-start sentence and field mark, even when the page loaded a different start (a start moved earlier after the form opened)", () => {
+    const r = refusalOf(answer({ feedStart: '2025-02-10', bound: 'feed' }), ctx);
+    expect(r.text).toBe('An opening balance on Primary Checking must be dated before Feb 10, 2025, its feed start, and nothing was saved. Choose an earlier date.');
+    expect(r.asOfHelp).toBe('Choose a date before Feb 10, 2025, its feed start.');
+    expect(r.plain, 'not an entry').not.toBe(true);
+  });
+  it("bound 'entry': the entry sentence and the plain field mark, even when feedStart equals a loaded start", () => {
+    const r = refusalOf(answer({ feedStart: '2025-02-20', bound: 'entry' }), ctx);
+    expect(r.text).toBe('Primary Checking has an entry dated Feb 20, 2025, so its opening balance must be dated before that, and nothing was saved. Choose an earlier date.');
+    expect(r.asOfHelp).toBe('Choose a date before Feb 20, 2025.');
+    expect(r.plain).toBe(true);
   });
 });

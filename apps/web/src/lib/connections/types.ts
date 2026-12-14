@@ -1,7 +1,9 @@
 // POLY-194 ruling §4: what the Connections page reads from GET /api/v1/entities/{id}/connections. The page also runs in the browser, where zod is not
 // in the bundle, so the reply is checked by hand: every key the page draws is checked by type, and nothing else is copied across.
 
-export type MappedAccount = { id: string; name: string; numberMask: string | null; tracked: boolean; custodialAccountId: string | null };
+import type { FeedTarget } from './feed-start';
+
+export type MappedAccount = { id: string; name: string; numberMask: string | null; tracked: boolean; custodialAccountId: string | null; /** The date of the latest raw row, any status: where an ended feed would end (POLY-220 §4). */ lastRow?: string | null };
 export type Batch = { status: 'running' | 'done' | 'failed'; startedAt: string; finishedAt: string | null; inserted: number; duplicate: number };
 export type Connection = {
   id: string;
@@ -23,7 +25,7 @@ export type Provider = { id: string; name: string; description?: string; group?:
 export type ConnectionsView = { canLink: boolean; canMap: boolean; linkOn: boolean; providers: Provider[]; connections: Connection[] };
 
 /** A custodial account the mapping selects offer: the page's own list, never a typed one. */
-export type Target = { id: string; name: string; mask: string | null };
+export type Target = { id: string; name: string; mask: string | null; feed?: FeedTarget };
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null);
@@ -36,7 +38,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function account(v: unknown): MappedAccount | null {
   const o = obj(v);
   if (!o || !str(o.id) || !UUID.test(o.id) || !str(o.name) || !strOrNull(o.numberMask) || !bool(o.tracked) || !strOrNull(o.custodialAccountId)) return null;
-  return { id: o.id, name: o.name, numberMask: o.numberMask, tracked: o.tracked, custodialAccountId: o.custodialAccountId };
+  return { id: o.id, name: o.name, numberMask: o.numberMask, tracked: o.tracked, custodialAccountId: o.custodialAccountId, ...(str(o.lastRow) || o.lastRow === null ? { lastRow: o.lastRow } : {}) };
 }
 /** The link answer's accounts: every drawn key type-checked, or null when any account is not the shape (the dialog then shows its error). */
 export function parseAccounts(data: unknown): MappedAccount[] | null {

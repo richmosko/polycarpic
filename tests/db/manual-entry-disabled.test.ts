@@ -12,7 +12,7 @@ import { must } from './helpers/pg';
 import { connect, disconnect } from './helpers/web-api';
 import { openSuper } from './helpers/ledger';
 import { world, type World } from './helpers/posting';
-import { utcToday, MANUAL_FUNCTIONS, MANUAL_TRIGGERS, PROSRC_FRAGMENTS, T, asUser, bodyOf, handAccounts, one, rawEntry, openPlanted, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
+import { offText, utcToday, MANUAL_FUNCTIONS, MANUAL_TRIGGERS, PROSRC_FRAGMENTS, T, asUser, bodyOf, handAccounts, one, rawEntry, openPlanted, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
 
 let db: string;
 let w: World;
@@ -115,7 +115,7 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
         return e;
       });
       expect(id).not.toBe('');
-      expect([f?.code, f?.message], a).toEqual(['23514', T.M1(a)]);
+      expect([f?.code, f?.message], a).toEqual(['23514', offText(h, a)]);
     }
   });
   it('M1: an inactive account refuses with the same text', async () => {
@@ -282,7 +282,7 @@ describe('journal_line_13_manual alone (the entry check dropped): each refusal c
   it('L3: every account off the hand predicate is refused at its line with the M1 text; a good account admits (F1, F2, F7)', async () => {
     for (const a of [...OFF, h.inactive]) {
       const f = await lineRefusal(async (q) => { const e = await superEntry(q, 'manual'); await superLine(q, e, 1, a, D); });
-      expect([f?.code, f?.message], a).toEqual(['23514', T.M1(a)]);
+      expect([f?.code, f?.message], a).toEqual(['23514', offText(h, a)]);
     }
     const ok = await alone(['_45'], async (q) => { const e = await superEntry(q, 'manual'); await superLine(q, e, 1, w.expenses, D); });
     expect(ok).toBeNull();
@@ -340,7 +340,7 @@ describe('disabled-guard rows that need a live guard of the other kind', () => {
       await q('SET CONSTRAINTS public.journal_entry_45_manual IMMEDIATE');
     });
     expect(atCommit).toBe(true);
-    expect([f?.code, f?.message]).toEqual(['23514', T.M1(h.custodialCash)]);
+    expect([f?.code, f?.message]).toEqual(['23514', T.COVERED(h.custodialCash)]);
   });
   it('parity: a manual line commits on exactly the accounts postable-by-hand (K2.3 extended): every non-root account of the world, one probe each', async () => {
     const all = rowsOf(db, `SELECT id, number FROM public.ledger_account WHERE entity_id = '${w.e}' AND parent_id IS NOT NULL ORDER BY number COLLATE "C"`);

@@ -62,7 +62,7 @@ describe('T3: the route accepts every registered id and nothing else', () => {
       expect(masks(list.body.connections.find((c: any) => c.id === r.body.connection.id).accounts), `${id} in the list`).toEqual(wantMasks);
     }
   });
-  it('Skip for now (ruling b018af35): PATCH {custodialAccountId: null, tracked: false} for every account leaves the connection linked with no tracked account, nothing mapped and every row kept [red if: the PATCH ignores tracked, or untracking drops the account]', async () => {
+  it('Skip for now (ruling b018af35): PATCH {custodialAccountId: null} for every account (tracked ends false: Addendum 5) leaves the connection linked with no tracked account, nothing mapped and every row kept [red if: the PATCH ignores tracked, or untracking drops the account]', async () => {
     const w = await H.web();
     const t = await H.world(w);
     const id = 'fake-persona-1';
@@ -72,7 +72,7 @@ describe('T3: the route accepts every registered id and nothing else', () => {
     const n = r.body.accounts.length;
     expect(n).toBe(PERSONAS[id as keyof typeof PERSONAS].accounts.length);
     for (const a of r.body.accounts) {
-      const p = await w.api('PATCH', `/api/v1/entities/${t.e}/provider-accounts/${a.id}`, { handle: t.manager.handle, body: { custodialAccountId: null, tracked: false } });
+      const p = await w.api('PATCH', `/api/v1/entities/${t.e}/provider-accounts/${a.id}`, { handle: t.manager.handle, body: { custodialAccountId: null } });
       expect(p.status, p.text).toBe(200);
     }
     expect(must(`SELECT count(*) FILTER (WHERE tracked), count(*) FILTER (WHERE custodial_account_id IS NOT NULL), count(*) FROM public.provider_account WHERE connection_id = '${c}'`, db()).rows).toEqual([['0', '0', String(n)]]);

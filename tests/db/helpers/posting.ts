@@ -85,6 +85,9 @@ export async function cardWith(w: World, liabilities: 0 | 1 | 2): Promise<{ cust
     }
   }
   expect(count(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}' AND custodial_account_id = '${custodial}' AND class = 'liability'`), 'the fixture').toBe(liabilities);
+  // POLY-220: the card's bank row is held until a feed covers it: a backfilled range from 2000 (inline: helpers/feeds.ts imports this file)
+  must(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, kind, starts_on, actor_user_id)
+    SELECT n.id, '${w.e}', '${custodial}', n.id, 'backfilled', DATE '2000-01-01', NULL FROM n; RESET ROLE;`, w.db);
   return { custodial, accounts, r: raw(w, { amount: '-12.00', providerAccount: providerAccountOf(w.db, w.e, w.connection, custodial, `card-${custodial}`) }) };
 }
 

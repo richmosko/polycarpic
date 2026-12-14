@@ -113,7 +113,7 @@ describe('T1: a locked viewer, manager or owner reads nothing of the shared enti
 
   it('every table with a visible_entities policy (from pg_policies): rows for the enrolled twin, none for each locked role [red if: visible_entities does not read the lock (R3 reverted), per table]', async () => {
     const tables = visibleTables(db);
-    expect(tables.length, tables.map((t) => t.table).join()).toBe(15);
+    expect(tables.length, tables.map((t) => t.table).join()).toBe(16); // 15 + custodial_feed_range (POLY-220 ruling §3.1)
     for (const { table, column } of tables) {
       for (const role of ROLE_NAMES) {
         expect.soft(await count(s.twin[role].id, table, column, s.entity), `${table}: the enrolled ${role} reads rows`).toBeGreaterThan(0);
@@ -657,11 +657,12 @@ const canExecute = (database: string): string[] =>
     .map((f) => `${role}:${f}`));
 
 describe('T22: no login role executes the forms that name another user (AD3)', () => {
-  it('false for poly_app, poly_worker, poly_journal and PUBLIC on all three; a planted grant is found [red if: a grant is added, or PUBLIC is not revoked]', () => {
+  it('false for poly_app, poly_worker and PUBLIC on all three, and for poly_journal on all but seat_locked(uuid, uuid) (the one ruled exception, ruling §3.5); a planted grant is found [red if: a grant is added, or PUBLIC is not revoked]', () => {
     for (const f of TWO_ARGUMENT) expect(val(db, `SELECT to_regprocedure('${f}') IS NOT NULL`), f).toBe('t');
-    expect(canExecute(db)).toEqual([]);
+    // The one ruled exception: poly_journal executes the two-argument seat_locked, for the feed definers' own role check (ruling §3.5 line 142; seceng SC8). Nobody else does.
+    expect(canExecute(db)).toEqual(['poly_journal:app.seat_locked(uuid, uuid)']);
     const own = cloneMigrated();
     must('GRANT EXECUTE ON FUNCTION app.reset_pending(uuid) TO poly_app', own);
-    expect(canExecute(own)).toEqual(['poly_app:app.reset_pending(uuid)']);
+    expect(canExecute(own)).toEqual(['poly_app:app.reset_pending(uuid)', 'poly_journal:app.seat_locked(uuid, uuid)']);
   });
 });

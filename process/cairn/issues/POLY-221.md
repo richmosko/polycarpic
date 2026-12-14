@@ -1,0 +1,24 @@
+---
+id: POLY-221
+title: Feeds follow-ups
+status: backlog
+milestone: POLY-M2
+parent: null
+blocked_by: []
+assignee: null
+labels: []
+priority: null
+pr: null
+created: 2026-12-13
+updated: 2026-12-13
+---
+
+From POLY-220 (PR #224). Batched, none blocks.
+
+- The backfill's "fed by" provider account (0055:744-749) orders by first row then id, without preferring a linked connection: for an account mapped on several connections it can name one that is not linked. Display only. Check on staging whether any account shows it.
+- heldInfo (packages/posting review-reads.ts:53) holds a row only when it finds a next start or a previous end; a mapped account with zero ranges (unreachable through the product) is offered in the list and refused at the post. Defence in depth: hold with neither date, with its screen text ruled by ux-designer.
+- permission-matrix.json: the map-linked-account note says "no longer custodial_account_id" (history wording); state it as it is.
+- Custodial card chevron sits left in the built page and right in the drawing (older than POLY-220): pick one.
+- export-page R8 keeps its old substring check beside the exact compare of d.counts: remove the substring check.
+- tests/ci: one "pin with a leading v" test with a 5 s limit failed once locally and passed on re-run; measure its margin if it shows in CI.
+- A raw import's gap test exists only in feed-hand (H4); add an e2e row for a held gap row if the card's text for it is ever changed.

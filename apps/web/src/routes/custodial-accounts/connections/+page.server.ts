@@ -1,6 +1,6 @@
 import { mySecondStep } from '@poly/auth/web';
 import { withSession } from '@poly/db';
-import { custodialSummary } from '@poly/ledger';
+import { custodialSummary, linkedInfo } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
 import { readConnections } from '../../../lib/connections/api';
 import type { Target } from '../../../lib/connections/types';
@@ -21,8 +21,20 @@ export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
   let secondStep: { on: boolean; resume: unknown; hasPassword: boolean; hasApp: boolean; hasPasskey: boolean } | null = null;
   // The custodial accounts' names are read for every member: a mapped account's row names its destination, viewer or not.
   const asOf = new Date().toISOString().slice(0, 10);
-  const items = await withSession(handle, (tx) => custodialSummary(tx, current, asOf));
-  targets = items.map((i) => ({ id: i.id, name: i.name, mask: i.numberLast4 ? `··${i.numberLast4}` : null }));
+  // A manager's map needs each account's feed: the open feed's start, the latest entry by hand and where the last feed ended (POLY-220 §4).
+  const manager = entry.role === 'owner' || entry.role === 'manager';
+  const { items, infos } = await withSession(handle, async (tx) => ({ items: await custodialSummary(tx, current, asOf), infos: manager ? await linkedInfo(tx, current, true) : [] }));
+  const feedOf = new Map(infos.map((f) => [f.custodialId, f]));
+  targets = items.map((i) => {
+    const f = feedOf.get(i.id);
+    const last = f?.ranges.at(-1);
+    return {
+      id: i.id,
+      name: i.name,
+      mask: i.numberLast4 ? `··${i.numberLast4}` : null,
+      ...(f ? { feed: { openStart: f.ranges.find((r) => r.end === null)?.start ?? null, latestHand: f.latestHand, lastEnd: last?.end ?? null, lastFeed: last?.end ? { start: last.start, end: last.end } : null } } : {}),
+    };
+  });
   // KP21: with linking off nothing on the page starts a link, so the state is read only when an Unlink can ask for a step-up (the unlink route still does).
   if (view.canLink && (view.linkOn || view.connections.some((c) => c.canUnlink))) {
     const s = (await mySecondStep(handle)).secondStep;

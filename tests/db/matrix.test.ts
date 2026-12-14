@@ -19,6 +19,7 @@ const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'en
   'read-drafts-rules', 'draft-write', 'chart-rules-edit', // POLY-191 addendum 12
   'read-tax-tags', 'write-chart-system-tables', 'read-chart-templates', // POLY-65 (S5, S19, S23)
   'export-books', 'recheck-books', // POLY-110 (seceng A8 as amended): active with a probe
+  'read-feed-ranges', // POLY-220: the feed ranges and their current view, a select probe on each
 ].sort();
 
 beforeAll(() => {
@@ -34,7 +35,7 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
   });
 
   // Mutation: any of the five rows' probe set back to null, or a typo in one of its table names, turns this red.
-  it('exactly the twenty-one rows of POLY-62, POLY-107, POLY-64, POLY-191, POLY-110, POLY-194 and POLY-65 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
+  it('exactly the twenty-two rows of POLY-62, POLY-107, POLY-64, POLY-191, POLY-110, POLY-194, POLY-65 and POLY-220 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
     const { rows } = loadMatrix();
     const { active, inactive, unresolved } = activeRows(db, rows);
     console.info(`permission matrix: ${active.length} active, ${inactive.length} inactive of ${rows.length}`);

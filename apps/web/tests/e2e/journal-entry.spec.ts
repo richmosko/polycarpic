@@ -231,6 +231,21 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(dialog(page).getByText(/Can.t take entries by hand\. Choose another account\./)).toBeVisible();
   });
 
+  // Design check P4 (spec line @ 7b711ade): after in_feed_range, Post entry is aria-disabled with the footer hint until the date or the account changes.
+  test('after an in_feed_range refusal Post entry is disabled with "Choose a date before Sep 11, 2026, or another account for line 2, to post." until the date changes [red if: Post stays live, the hint differs, or it stays disabled after an edit]', async ({ page }) => {
+    await transactions(page);
+    await page.route('**/api/v1/entities/*/journal-entries', (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'in_feed_range', line: 2, feedStart: '2026-09-11' }) }));
+    await button(page, 'New journal entry').click();
+    await fillThree(page, 'Refused by a feed');
+    await button(page, 'Post entry').click();
+    await expect(dialog(page).getByText(/Not posted\./)).toBeVisible();
+    await expect(button(page, 'Post entry')).toHaveAttribute('aria-disabled', 'true');
+    await expect(dialog(page).getByText('Choose a date before Sep 11, 2026, or another account for line 2, to post.', { exact: true })).toBeVisible();
+    await dialog(page).getByLabel('Date').fill('2026-09-01');
+    await expect(dialog(page).getByText(/or another account for line 2, to post/)).toHaveCount(0);
+    await expect(button(page, 'Post entry')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   // Design db0c8505 / 7704d9da: an account made inactive since the entry was posted. The popover leg reads "(inactive)" after the account (no badge); the
   // Correct entry dialog keeps the line and shows the inactive error under it ("Inactive: it takes no new entries. Choose another account."), and Post correction waits.
   test('an account made inactive after posting: the popover leg reads "(inactive)" after the account, and Correct entry shows the inactive error on that line', async ({ page }) => {

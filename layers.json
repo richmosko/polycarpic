@@ -41,6 +41,8 @@
     "publish_credential_keys": ["packages/db/src/credential-keys.ts"],
     "mint_job_grant": ["packages/import/src/link.ts"],
     "unlink_connection": ["packages/import/src/unlink.ts"],
+    "map_provider_account": ["packages/ledger/src/feeds.ts"],
+    "move_feed_start": ["packages/ledger/src/feeds.ts"],
     "finish_unlink": ["packages/import/src/unlink.ts"],
     "enter_auth_session": ["packages/db/src/context.ts"],
     "provision_person": ["packages/tenancy/src/index.ts"],

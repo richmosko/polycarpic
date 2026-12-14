@@ -6,6 +6,7 @@
   import NormalBadge from './NormalBadge.svelte';
   import NothingFor from './NothingFor.svelte';
   import { PICKER_FOOT } from './copy';
+  import { daysNote, lineInFeedHelp } from './feed-days';
   import { badAmount, editLine, lineCents, sideOf, type EditLine } from '../transactions/edit';
   import { money } from '../transactions/money';
   import { balancingAmount, effectSentence, normalTail, lineDone, MAX_LINES, started, textProblem, TEXT_PROBLEM, totals } from './model';
@@ -17,6 +18,7 @@
     unlisted,
     locked = false,
     refused,
+    inFeed = null,
     changedFrom,
     original = [],
   }: {
@@ -28,6 +30,8 @@
     locked?: boolean;
     /** The line whose account the server refused, with the words under it. */
     refused?: { line: number; help: string } | null;
+    /** A line whose account has a feed covering the entry's date: the words under it (DESIGN #je-line-in-feed). */
+    inFeed?: { line: number; name: string; span: { start: string; end: string | null } } | null;
     /** Correct entry: the Journal ID the lines are compared with, and the lines to compare. */
     changedFrom?: string;
     original?: EditLine[];
@@ -43,14 +47,14 @@
   /** A line's account that no longer takes entries: it stays on the line, marked, until another is chosen. */
   const gone = (l: EditLine) => (l.account !== '' && !listedIds.has(l.account) ? (byId.get(l.account) ?? null) : null);
   const goneHelp = (a: EntryAccount) => (a.takes === 'inactive' ? 'Inactive: it takes no new entries. Choose another account.' : 'Can’t take entries by hand. Choose another account.');
-  const items = $derived<PickerItem[]>(accounts.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined })));
+  const items = $derived<PickerItem[]>(accounts.map((a) => ({ ...asItem(a), note: a.lockedAccount ? daysNote(a.feedRanges) : undefined })));
 
   let box = $state<HTMLElement | null>(null);
   let editing = $state<number[]>([]);
 
   const same = (a: EditLine, b: EditLine | undefined) => !!b && a.account === b.account && sideOf(a) === sideOf(b) && lineCents(a) === lineCents(b);
   const changed = (l: EditLine, i: number) => changedFrom !== undefined && !same(l, original[i]);
-  const bad = (l: EditLine, n: number) => badAmount(l) || refused?.line === n || gone(l) !== null;
+  const bad = (l: EditLine, n: number) => badAmount(l) || refused?.line === n || inFeed?.line === n || gone(l) !== null;
   const folded = (l: EditLine, i: number) => lineDone(l) && !bad(l, i + 1) && textProblem(l.memo, false) === null && !editing.includes(l.key);
 
   async function focusAccount(n: number) {
@@ -191,6 +195,8 @@
         <div class="ml-note" role="row"><span role="cell">{refused.help}</span></div>
       {:else if gone(line)}
         <div class="ml-note ml-err" role="row"><span role="cell" class="cap-error">{goneHelp(gone(line)!)}</span></div>
+      {:else if inFeed?.line === n}
+        <div class="ml-note ml-err" role="row"><span role="cell" class="cap-error">{lineInFeedHelp(inFeed.name, inFeed.span)}</span></div>
       {/if}
       {#if memoBad}
         <div class="ml-note" role="row"><span role="cell">{TEXT_PROBLEM[memoBad]}</span></div>

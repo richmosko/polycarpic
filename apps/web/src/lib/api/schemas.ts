@@ -86,7 +86,8 @@ export const entityParams = z.strictObject({ id: z.uuid() });
 
 // Import (POLY-64 ruling §6). The link body names a source and nothing else: no user, entity, grant, hash or sealed field (K21).
 export const linkBody = z.strictObject({ provider: z.enum(LINKABLE_PROVIDERS.map((p) => p.id) as [LinkableProviderId, ...LinkableProviderId[]]) });
-export const mapBody = z.strictObject({ custodialAccountId: z.uuid().nullable(), tracked: z.boolean().optional() });
+/** POLY-220 §5: a map that opens a feed range names its start; `tracked` is no longer a field (the database sets it from the map). */
+export const mapBody = z.strictObject({ custodialAccountId: z.uuid().nullable(), feedStart: z.iso.date().optional() }).refine((b) => b.custodialAccountId !== null || b.feedStart === undefined, { message: 'an unmap names no feed start' });
 export const providerAccountParams = z.strictObject({ id: z.uuid(), pa: z.uuid() });
 export const providerAccount = z.strictObject({
   id: z.uuid(),
@@ -94,6 +95,7 @@ export const providerAccount = z.strictObject({
   numberMask: z.string().regex(/^[0-9A-Z]{4}$/).nullable(),
   tracked: z.boolean(),
   custodialAccountId: z.uuid().nullable(),
+  lastRow: z.iso.date().nullable().optional(),
 });
 export const linkedConnection = z.strictObject({
   connection: z.strictObject({ id: z.uuid(), provider: z.string(), sourceType: z.string(), linkHealth: z.string() }),
@@ -227,8 +229,13 @@ export const ERROR_CODES = [
   'opening_exists',
   'not_correctable',
   'not_adjustable',
-  'no_imports',
   'before_feed',
+  'in_feed_range',
+  'hand_entry_after',
+  'import_posted',
+  'in_hand_range',
+  'feed_overlap',
+  'feed_open',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -325,7 +332,7 @@ const chartRow = z.strictObject({
   opening: z.strictObject({ entryId: z.uuid(), journalNumber: z.string() }).nullable(),
   canOpen: z.boolean(),
   canAdjust: z.boolean(),
-  feedStart: z.iso.date().nullable(),
+  feedRanges: z.array(z.strictObject({ start: z.iso.date(), end: z.iso.date().nullable() })),
 });
 export const chartTree = z.strictObject({
   accounts: z.array(chartRow),
@@ -383,7 +390,7 @@ export const postResults = z.strictObject({
   ),
 });
 /** A posting refusal: the code, and the failed gate on a 422 `gate_failed`. */
-export const postingError = z.strictObject({ code: z.enum(ERROR_CODES), gate: z.enum(GATES).optional() });
+export const postingError = z.strictObject({ code: z.enum(ERROR_CODES), gate: z.enum(GATES).optional(), feedStart: z.iso.date().optional(), feedEnd: z.iso.date().optional() });
 
 // Journal entries by hand (POLY-211 ruling §4, Addendum 1 SC8, SC9). Strict bodies; the ledger owns every text and amount rule (500 code points of the NFC
 // form, cents), so a shape the schema lets through but the ledger refuses is the same 400 `invalid`. Both routes read at most 128 KiB.
@@ -430,6 +437,24 @@ export const journalError = z.strictObject({
   journalNumber: journalNumber.optional(),
   by: z.union([z.strictObject({ kind: z.literal('member'), name: z.string() }), z.strictObject({ kind: z.literal('former') }), z.strictObject({ kind: z.literal('manager') })]).optional(),
   at: z.string().optional(),
-  /** `before_feed` only: the first day of the account's feed, a date the manager already reads on the card (POLY-216 SC11). */
+  /** `before_feed` and `in_feed_range`: the first day of the account's feed, a date the manager already reads on the card (POLY-216 SC11). */
   feedStart: z.iso.date().optional(),
+  /** `before_feed`: whether `feedStart` is the feed's start or the account's first hand line (POLY-220 Addendum 3). */
+  bound: z.enum(['feed', 'entry']).optional(),
+  /** `hand_entry_after`: the latest hand line's date; `import_posted`: the earliest blocking import or adjustment's date (POLY-220 SC10). Dates the card already shows. */
+  date: z.iso.date().optional(),
+});
+
+// Custodial feed ranges (POLY-220 ruling §5). The move's date and reason are checked by the ledger and the database; the schemas bound the shape only.
+export const feedStartParams = z.strictObject({ id: z.uuid(), ca: z.uuid() });
+export const feedStartBody = z.strictObject({ date: z.iso.date(), reason: z.string().max(4000) });
+export const feedStartAnswer = z.strictObject({ feedStart: z.iso.date() });
+export const feedPreviewQuery = z.strictObject({ date: z.iso.date() });
+const previewSide = z.strictObject({ count: z.int().min(0), from: z.iso.date().nullable(), to: z.iso.date().nullable() });
+export const feedPreviewAnswer = z.strictObject({ offered: previewSide, stopped: previewSide });
+/** The cursor is `<date>_<rawTransactionId>` of the last row of the previous page. */
+export const heldQuery = z.strictObject({ before: z.string().max(60).optional() });
+export const heldAnswer = z.strictObject({
+  rows: z.array(z.strictObject({ rawTransactionId: z.uuid(), date: z.iso.date(), payee: z.string(), amount: z.string() })),
+  more: z.boolean(),
 });

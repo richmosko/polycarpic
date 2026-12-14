@@ -207,3 +207,40 @@ export const providerCategoryMap = pgTable(
     check('provider_category_map_version_check', sql`${t.version} >= 1`),
   ],
 ).enableRLS();
+
+// POLY-220 ruling §3.1: one row per version of one custodial feed range. Insert-only; app.guard_feed_range() and the definers in
+// 0055_custodial_feeds.sql are the only writers. The view custodial_feed_current is hand-written there.
+export const custodialFeedRange = pgTable(
+  'custodial_feed_range',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull(),
+    custodialAccountId: uuid('custodial_account_id').notNull(),
+    feedId: uuid('feed_id').notNull(),
+    supersedesId: uuid('supersedes_id'),
+    kind: text('kind').notNull(),
+    startsOn: date('starts_on', { mode: 'string' }).notNull(),
+    endsOn: date('ends_on', { mode: 'string' }),
+    movedFrom: date('moved_from', { mode: 'string' }),
+    connectionId: uuid('connection_id'),
+    providerAccountId: uuid('provider_account_id'),
+    reason: text('reason'),
+    actorUserId: uuid('actor_user_id'),
+    createdAt: tstz('created_at').defaultNow().notNull(),
+  },
+  (t) => [
+    unique('custodial_feed_range_entity_id_id_key').on(t.entityId, t.id),
+    unique('custodial_feed_range_supersedes_key').on(t.supersedesId),
+    foreignKey({ name: 'custodial_feed_range_custodial_fk', columns: [t.entityId, t.custodialAccountId], foreignColumns: [custodialAccount.entityId, custodialAccount.id] }),
+    foreignKey({ name: 'custodial_feed_range_supersedes_fk', columns: [t.entityId, t.supersedesId], foreignColumns: [t.entityId, t.id] }),
+    foreignKey({ name: 'custodial_feed_range_provider_fk', columns: [t.entityId, t.connectionId, t.providerAccountId], foreignColumns: [providerAccount.entityId, providerAccount.connectionId, providerAccount.id] }),
+    index('custodial_feed_range_account_idx').on(t.entityId, t.custodialAccountId),
+    check('custodial_feed_range_kind_check', sql`${t.kind} IN ('backfilled', 'started', 'moved', 'ended')`),
+    check('custodial_feed_range_dates_check', sql`${t.endsOn} IS NULL OR ${t.endsOn} >= ${t.startsOn}`),
+    check('custodial_feed_range_provider_pair_check', sql`(${t.connectionId} IS NULL) = (${t.providerAccountId} IS NULL)`),
+    check('custodial_feed_range_reason_check', sql`${t.reason} IS NULL OR char_length(${t.reason}) BETWEEN 1 AND 500`),
+    check('custodial_feed_range_moved_reason_check', sql`${t.kind} <> 'moved' OR ${t.reason} IS NOT NULL`),
+    check('custodial_feed_range_actor_check', sql`(${t.kind} = 'backfilled') = (${t.actorUserId} IS NULL)`),
+    check('custodial_feed_range_moved_from_check', sql`(${t.kind} = 'moved') = (${t.movedFrom} IS NOT NULL)`),
+  ],
+).enableRLS();

@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { count, custodialOf, handPost, providerAccountOf, raw, world, type World } from './helpers/posting';
+import { count, custodialOf, handPost, providerAccountOf, raw, type World } from './helpers/posting';
+import { mappedWorld as world } from './helpers/feeds';
 import { must } from './helpers/pg';
 import { clearLog, logLines, rawLog, webErrors, logStream } from './helpers/web-log';
 import { lockOnly } from './helpers/locked';
@@ -74,7 +75,7 @@ describe('POST …/journal-entries kind adjustment: the thin slice (R1, R3 to R5
   it('a card (credit normal): decrease debits the liability account, increase credits it', async () => {
     const card = await custodialOf(db, w.e, w.owner.handle, 'credit_card', 'Card Adj');
     expect(card.account, 'the card has one liability account').not.toBeNull();
-    raw(w, { date: '2020-01-01', providerAccount: providerAccountOf(db, w.e, w.connection, card.custodial, `card-adj-${card.custodial.slice(0, 8)}`) }); // F2: a feed start before the entries
+    feedRowOn(w, providerAccountOf(db, w.e, w.connection, card.custodial, `card-adj-${card.custodial.slice(0, 8)}`), '2020-01-01'); // F2: a feed start before the entries
     const down = await post(adj({ custodialAccountId: card.custodial, direction: 'decrease', amount: '40.00' }));
     expect(down.status, down.text).toBe(201);
     expect(linesOf(down.body.entryId)).toEqual([['1', card.account, '40.0000', '40.0000'], ['2', r3200, '-40.0000', '-40.0000']]);
@@ -307,7 +308,7 @@ describe('GET …/custodial-accounts/{ca}/duplicates (R10, §10.9)', () => {
   // A posted row discloses only what the caller already reads on Posted: status posted with its entry.
   it('a row already posted is a candidate with status posted and its entry and journal number', async () => {
     const d = await linked(w, 'dup-posted');
-    const r = raw(w, { date: '2026-03-03', amount: '-9.00', providerAccount: d.providerAccount });
+    const r = feedRowOn(w, d.providerAccount, '2026-03-03', '-9.00');
     const made = await handPost(w, w.manager, [r], [{ account: d.account, amount: '-9.00' }, { account: w.expenses, amount: '9.00' }]);
     const a = await dup(d.custodial, { date: '2026-03-03', direction: 'decrease', amount: '9.00' });
     expect(found(a)).toEqual([{ rawTransactionId: r.id, date: '2026-03-03', payee: expect.any(String), amount: '-9.00', status: 'posted', entryId: made.entry, journalNumber: expect.any(String) }]);

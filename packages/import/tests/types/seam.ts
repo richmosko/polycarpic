@@ -10,7 +10,8 @@ import { dedupHash } from '../../src/hash.ts';
 import { fakeAdapter } from '../../src/fake.ts';
 import { ingest } from '../../src/ingest.ts';
 import type { IngestResult, Range } from '../../src/ingest.ts';
-import { linkFake, mapAccount } from '../../src/link.ts';
+import * as linkModule from '../../src/link.ts';
+import { linkFake } from '../../src/link.ts';
 import type { LinkResult, MappedAccount } from '../../src/link.ts';
 import type { ImportAdapter, RawTxn, ReportedBalance } from '../../src/adapter.ts';
 
@@ -85,8 +86,8 @@ export const linkHealth: string = lr.connection.linkHealth;
 export const accounts: MappedAccount[] = lr.accounts;
 // @ts-expect-error RC1: a link cannot name its user
 export const named = linkFake(tx, { entityId: 'e', actorUserId: 'u' }, recipient, 'fake');
-export const mapped: Promise<MappedAccount> = mapAccount(tx, 'pa', { custodialAccountId: null, tracked: true });
-export const mappedNoTracked: Promise<MappedAccount> = mapAccount(tx, 'pa', { custodialAccountId: 'ca' });
+// @ts-expect-error POLY-220 (Addendum 2): the map is @poly/ledger's mapProviderAccount; mapAccount left @poly/import
+export const mapGone = linkModule.mapAccount;
 declare const ma: MappedAccount;
 export const maCustodial: string | null = ma.custodialAccountId;
 // @ts-expect-error the sealed columns never come back to the caller

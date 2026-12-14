@@ -101,9 +101,11 @@ type AccountFacts = {
   /** The locked account of a custodial account: a card's liability account, or the cash account of a checking, savings or brokerage account (check_import_entry's definition). */
   locked: boolean;
   custodialAccountId: string | null;
+  /** The start of the current range that covers the entry's date on a locked account (app.feed_start_at, the one reader), or null when none does. */
+  feedStart: string | null;
 };
 
-async function accountFacts(tx: Tx, entityId: string, ids: readonly string[]): Promise<Map<string, AccountFacts>> {
+async function accountFacts(tx: Tx, entityId: string, ids: readonly string[], postingDate: string): Promise<Map<string, AccountFacts>> {
   const valid = [...new Set(ids.filter((i) => UUID.test(i)))];
   if (valid.length === 0) return new Map();
   const res = await tx.execute<AccountFacts>(sql`
@@ -115,18 +117,21 @@ async function accountFacts(tx: Tx, entityId: string, ids: readonly string[]): P
            EXISTS (SELECT 1 FROM public.custodial_account c WHERE c.entity_id = a.entity_id AND c.id = a.custodial_account_id
                     AND ((c.account_type = 'credit_card' AND a.class = 'liability')
                       OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))) AS locked,
-           a.custodial_account_id AS "custodialAccountId"
+           a.custodial_account_id AS "custodialAccountId",
+           app.feed_start_at(a.entity_id, a.custodial_account_id, ${postingDate}::date)::text AS "feedStart"
       FROM public.ledger_account a
      WHERE a.entity_id = ${entityId}::uuid AND a.id IN (${sql.join(valid.map((i) => sql`${i}::uuid`), sql`, `)})`);
   return new Map(res.rows.map((r) => [r.id, r]));
 }
 
 /** The first failing line in line order (1-based): inactive before not postable. `balanceSheetOnly` is Set opening balance's extra class rule; `allowLocked` (opening only) admits a locked account. */
-function refuseLine(facts: Map<string, AccountFacts>, accountIds: readonly string[], balanceSheetOnly: boolean, allowLocked = false): void {
+function refuseLine(facts: Map<string, AccountFacts>, accountIds: readonly string[], balanceSheetOnly: boolean, allowLocked = false, byDate = false): void {
   for (let i = 0; i < accountIds.length; i++) {
     const f = facts.get(accountIds[i]!.toLowerCase());
     if (f?.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: i + 1 });
-    if (!f || !(f.ok || (allowLocked && f.locked)) || (balanceSheetOnly && f.class !== 'asset' && f.class !== 'liability')) {
+    // H1: a locked account takes a `manual` line on a day no feed covers; on a covered day it is `in_feed_range`.
+    if (byDate && f?.locked && f.feedStart !== null) throw new LedgerInputError('in_feed_range', 'the account is fed by its provider on that day', { line: i + 1, feedStart: f.feedStart });
+    if (!f || !(f.ok || ((allowLocked || byDate) && f.locked)) || (balanceSheetOnly && f.class !== 'asset' && f.class !== 'liability')) {
       throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: i + 1 });
     }
   }
@@ -141,27 +146,21 @@ async function obeAccount(tx: Tx, entityId: string): Promise<{ id: string; curre
 }
 
 /**
- * F1's two clauses (POLY-216 ruling R7, SC2), read under the counter lock like the rest of step 5. Feed start: the earliest raw row, any status, of the provider
- * accounts now linked to the custodial account. The opening is refused with `no_imports` when there is none (D7), and with `before_feed` when it is dated on
- * or after the feed or on or after any live non-opening line already on the account. `feedStart` is then the earlier of the two dates.
+ * F1's two clauses (POLY-216 ruling R7, SC2; POLY-220 H2), read under the counter lock like the rest of step 5. With a current range, the opening is refused with
+ * `before_feed` when it is dated on or after the earliest current start or on or after any live non-opening line already on the account; `feedStart` is then
+ * the earlier of the two dates. With no range it is a hand-kept account's opening and neither clause applies.
  */
-async function feedStartOf(tx: Tx, entityId: string, custodialId: string): Promise<string | null> {
-  const res = await tx.execute<{ feed: string | null }>(sql`
-    SELECT min(r.posted_date)::text AS feed FROM public.raw_transaction r JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-     WHERE p.entity_id = ${entityId}::uuid AND p.custodial_account_id = ${custodialId}::uuid`);
-  return res.rows[0]?.feed ?? null;
-}
-
 async function checkFeed(tx: Tx, entityId: string, accountId: string, custodialId: string, postingDate: string): Promise<void> {
-  const feed = await feedStartOf(tx, entityId, custodialId);
-  const res = await tx.execute<{ first: string | null }>(sql`
-    SELECT (SELECT min(e.posting_date)::text FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+  const res = await tx.execute<{ feed: string | null; first: string | null }>(sql`
+    SELECT (SELECT min(c.starts_on)::text FROM public.custodial_feed_current c WHERE c.entity_id = ${entityId}::uuid AND c.custodial_account_id = ${custodialId}::uuid) AS feed,
+           (SELECT min(e.posting_date)::text FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
              WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.reverses_entry_id IS NULL AND e.source_ref IS DISTINCT FROM 'opening'
                AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)) AS first`);
-  const { first } = res.rows[0]!;
-  if (feed === null) throw new LedgerInputError('no_imports', 'the account has no imported transactions yet');
-  const start = first !== null && first < feed ? first : feed;
-  if (postingDate >= start) throw new LedgerInputError('before_feed', 'an opening balance must be dated before the feed starts', { feedStart: start });
+  const { feed, first } = res.rows[0]!;
+  if (feed === null) return;
+  const byEntry = first !== null && first < feed;
+  const start = byEntry ? first : feed;
+  if (postingDate >= start) throw new LedgerInputError('before_feed', 'an opening balance must be dated before the feed starts', { feedStart: start, bound: byEntry ? 'entry' : 'feed' });
 }
 
 async function liveOpening(tx: Tx, entityId: string, accountId: string): Promise<string | null> {
@@ -180,8 +179,8 @@ type Link = { replaces?: string };
 
 async function writeHandEntry(tx: Tx, entityId: string, b: ManualEntryInput, link: Link): Promise<ManualPosted> {
   const entry = await insertEntry(tx, { entityId, postingDate: b.postingDate, description: b.description, sourceRef: 'manual' }, link);
-  const facts = await accountFacts(tx, entityId, b.lines.map((l) => l.accountId));
-  refuseLine(facts, b.lines.map((l) => l.accountId), false);
+  const facts = await accountFacts(tx, entityId, b.lines.map((l) => l.accountId), b.postingDate);
+  refuseLine(facts, b.lines.map((l) => l.accountId), false, false, true);
   const lines: LineInput[] = b.lines.map((l) => {
     const f = facts.get(l.accountId.toLowerCase())!;
     const native = l.side === 'debit' ? l.amount : `-${l.amount}`;
@@ -193,10 +192,10 @@ async function writeHandEntry(tx: Tx, entityId: string, b: ManualEntryInput, lin
 
 async function writeOpening(tx: Tx, entityId: string, b: OpeningInput, link: Link): Promise<ManualPosted> {
   // The description names the account as it is now. An account that is not the entity's is refused before any number is taken.
-  const pre = (await accountFacts(tx, entityId, [b.accountId])).get(b.accountId.toLowerCase());
+  const pre = (await accountFacts(tx, entityId, [b.accountId], b.postingDate)).get(b.accountId.toLowerCase());
   if (!pre) throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: 1 });
   const entry = await insertEntry(tx, { entityId, postingDate: b.postingDate, description: `Opening balance · ${pre.name}`, sourceRef: 'opening' }, link);
-  const facts = await accountFacts(tx, entityId, [b.accountId]);
+  const facts = await accountFacts(tx, entityId, [b.accountId], b.postingDate);
   refuseLine(facts, [b.accountId], true, true);
   const taken = await liveOpening(tx, entityId, pre.id);
   if (taken !== null) throw new LedgerInputError('opening_exists', 'the account has an opening balance', { journalNumber: taken });
@@ -217,14 +216,14 @@ async function writeOpening(tx: Tx, entityId: string, b: OpeningInput, link: Lin
 }
 
 /** The locked account of a custodial account of this entity, read under the counter lock: exactly one, or none (`not_adjustable`). */
-async function lockedOf(tx: Tx, entityId: string, custodialId: string): Promise<AccountFacts & { inactive: boolean }> {
+async function lockedOf(tx: Tx, entityId: string, custodialId: string, postingDate: string): Promise<AccountFacts & { inactive: boolean }> {
   if (!UUID.test(custodialId)) throw new LedgerInputError('not_adjustable', 'the account has no locked account');
   const res = await tx.execute<{ id: string }>(sql`
     SELECT a.id FROM public.ledger_account a JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
      WHERE a.entity_id = ${entityId}::uuid AND a.custodial_account_id = ${custodialId}::uuid
        AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
   if (res.rows.length !== 1) throw new LedgerInputError('not_adjustable', 'the account has no locked account');
-  const f = (await accountFacts(tx, entityId, [res.rows[0]!.id])).get(res.rows[0]!.id.toLowerCase());
+  const f = (await accountFacts(tx, entityId, [res.rows[0]!.id], postingDate)).get(res.rows[0]!.id.toLowerCase());
   if (!f) throw new LedgerInputError('not_adjustable', 'the account has no locked account');
   return f;
 }
@@ -244,16 +243,22 @@ async function reconAccount(tx: Tx, entityId: string): Promise<{ id: string; cur
  */
 async function writeAdjustment(tx: Tx, entityId: string, b: AdjustmentInput, link: Link): Promise<ManualPosted> {
   const entry = await insertEntry(tx, { entityId, postingDate: b.postingDate, description: b.reason, sourceRef: 'adjustment' }, link);
-  const locked = await lockedOf(tx, entityId, b.custodialAccountId);
+  const locked = await lockedOf(tx, entityId, b.custodialAccountId, b.postingDate);
   if (locked.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: 1 });
-  // F2 (architect-points §5, SC §15): the adjustment is not dated before its account's feed, and an account with no raw row takes none (never a pass).
-  const feed = await feedStartOf(tx, entityId, b.custodialAccountId);
-  if (feed === null) throw new LedgerInputError('no_imports', 'the account has no imported transactions yet');
-  if (b.postingDate < feed) throw new LedgerInputError('before_feed', 'an adjustment must be dated on or after the feed starts', { feedStart: feed });
+  // H3 (A1 to A3): the date must be covered by a current range (an ended range counts). With no range the account is kept by hand and takes no adjustment;
+  // a date outside every range is `before_feed`, where `feedStart` is the open range's start, else the latest range's start.
+  if (locked.feedStart === null) {
+    const ranges = await tx.execute<{ starts_on: string }>(sql`
+      SELECT c.starts_on::text FROM public.custodial_feed_current c WHERE c.entity_id = ${entityId}::uuid AND c.custodial_account_id = ${b.custodialAccountId}::uuid
+       ORDER BY (c.ends_on IS NULL) DESC, c.starts_on DESC LIMIT 1`);
+    const latest = ranges.rows[0]?.starts_on;
+    if (latest === undefined) throw new LedgerInputError('not_adjustable', 'the account is kept by hand and takes no adjustment');
+    throw new LedgerInputError('before_feed', 'an adjustment must be dated on a day its feed covers', { feedStart: latest, bound: 'feed' });
+  }
   let offset: { id: string; currency: string };
   if (b.offsetAccountId === null) offset = await reconAccount(tx, entityId);
   else {
-    const f = (await accountFacts(tx, entityId, [b.offsetAccountId])).get(b.offsetAccountId.toLowerCase());
+    const f = (await accountFacts(tx, entityId, [b.offsetAccountId], b.postingDate)).get(b.offsetAccountId.toLowerCase());
     if (f?.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: 2 });
     if (!f || !f.ok) throw new LedgerInputError('not_postable', 'the account takes no entries by hand', { line: 2 });
     offset = f;
