@@ -23,7 +23,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Goal:** a manager corrects an entry posted from a bank transaction (category, split, description) in one step; the bank's own line cannot change and the replacement stays tied to the same bank transaction.
 - **Status:** In Progress
 
-- **Before it:** POLY-220 (Custodial accounts without a feed) merged 2026-12-14 via PR [#224](https://github.com/richmosko/polycarpic/pull/224) — ARCH 1.58.0, SECURITY 1.51.0 (C-96; R-47 closed by the Principal), DESIGN 0.48.0, migration 0055; follow-ups on POLY-221 and POLY-77; its staging read of the backfill is pending the Principal's go-ahead.
+- **Before it:** POLY-220 (Custodial accounts without a feed) merged 2026-12-14 via PR [#224](https://github.com/richmosko/polycarpic/pull/224) — ARCH 1.58.0, SECURITY 1.51.0 (C-96; R-47 closed by the Principal), DESIGN 0.48.0, migration 0055; follow-ups on POLY-221 and POLY-77; read back on staging 2026-12-14 (c810a276, 56 migrations).
 
 - **Before it:** POLY-216 (Hand entries on linked accounts) merged 2026-12-13 via PR [#223](https://github.com/richmosko/polycarpic/pull/223) — ARCH 1.57.0, SECURITY 1.50.0 (R-46 closed, R-47 accepted until POLY-220), DESIGN 0.47.0, migration 0054; follow-ups on POLY-220, POLY-71, POLY-218 and POLY-189.
 
