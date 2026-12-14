@@ -26,8 +26,8 @@ When built, this replaces the POLY-219 decision Q4 ("a grouped entry is correcte
 - [x] No bank line's amount, account or memo changes; each account's reconciled balance is the same before and after. Proved by `ungroup-import` "bank lines byte for byte", traps 1, 7, 8 (live and book balance per account, `verify_chain`) and 9; green at `96c522b1` (full db at `652350e6`, ungroup-cut at `07c645a6`).
 - [x] Every resulting entry balances; a split leg with no category yet posts against Suspense. Proved by `ungroup-import` "Suspense … balances" and transfer (trap 14); `ungroup-routes` zero-sum 422; e2e Q6 and `#ungroup-suspense`; green at `96c522b1` (full db at `652350e6`, ungroup-cut at `07c645a6`).
 - [x] The trail of each resulting entry shows what it came from, and each original shows what replaced it. Proved by `ungroup-reads` trail both ways and 1→1 length one; viewer read (SC7); e2e "the successor's popover says where it came from" and V1; green at `96c522b1` (full db at `652350e6`, ungroup-cut at `07c645a6`).
-- [ ] seceng rules the guard changes (successor uniqueness, the draft routing, the posted-draft exception) before the build.
-- [ ] The split screens are designed first (ux-designer), with phone-width and refusal states.
+- [x] seceng rules the guard changes (successor uniqueness, the draft routing, the posted-draft exception) before the build. Proved by the record: `seceng-preconditions.md` @ `e4aeea75` and `seceng-conditions.md` SC1–SC12 @ `9e6d9b7a`, `e2dea979` are ancestors of the first build commits (`df8d9583`, `d9754704`); SC13–SC15 (`481b8c2e`) were ruled before the allowlist edit was pushed (`ee2c7509`); build review pass at `96c522b1` (`security-build-review.md`).
+- [x] The split screens are designed first (ux-designer), with phone-width and refusal states. Proved by the record: `docs/DESIGN/styled-screens/ungroup-entry.html` final @ `75af34a9`, an ancestor of the first page commit (`2c050cc6`), with 390 px and refusal states; design check "matches" @ `09d08182` (`design-check.md`).
 
 ## Comments
 
