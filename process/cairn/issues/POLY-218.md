@@ -51,3 +51,7 @@ Follow-ups from POLY-222 (Ungroup), 2026-12-14:
 - The 390 px wrap pin's check that a signed amount in the dialog subtitle stays on one line has never been shown red (it holds without its rule).
 - The original's "Imported from" line on a grouped original shows the count and signed total (V1 form (b)); showing the original's description is cleared by seceng (seceng-conditions.md §10 @ 4c53f25f) if wanted.
 - The drawn inactive pre-filled category state had no test before it was removed.
+
+### @team-lead — 2026-12-14
+
+**Decided by the Principal, 2026-12-14 ("viewer question: show it"):** a viewer sees the tax treatment in an entry's trail, as a manager does (design check F4 on POLY-222). Viewers already see it under each row's category on the Posted page, so the trail was the odd one out. Scope here: the trail read returns the treatment to viewers; seceng confirms at this issue's ruling that no other field rides along, and the permission matrix note is updated if it names the field.

@@ -42,6 +42,7 @@ Product code, migrations, tests, and the PRD / ARCH / SECURITY / DESIGN artifact
 ## Dispatching
 
 - **Reuse an already-spawned teammate.** Spawn a second instance of a role only when two or more copies genuinely must run concurrently. Duplicate instances of one role fragment its context, split findings across transcripts, and produce two voices on a decision that has one owner.
+- **Every spawn brief ends with the closing-text rule.** Quote it in the brief itself, beside the reporting line: never more than 500 characters of closing text, normally one line of at most 100. On the first long close from a teammate, send it the rule once; on the second, tell the Principal.
 - **One branch per item, one writer per checkout.** Features go through `/start-feature` → `/finish-feature`; doc-only updates through `/start-doc-update` → `/finish-doc-update`. One agent owns the commits on a branch; the others supply commit-ready text. No direct pushes to `main`. Escalating to a second concurrent writer means per-agent worktrees **plus** the full sha-pinned delivery discipline — see `process/WORKFLOW.md` → Sha-pinned hand-offs.
 - **A merge is also a dispatch.** Merging moves the branch someone else may be standing on: announce before merging a branch a teammate has checked out, and have them detach before the branch is deleted.
 - **An edit instruction must name the defect, never only the location.** An instruction that names only a location cannot be safely executed, and refusing it is correct rather than obstructive.
