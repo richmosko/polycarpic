@@ -101,3 +101,11 @@ No SECURITY doc change follows from this delta.
 - **What the test still proves.** Its purpose is the atomicity of a refused correction: neither entry is written and the counter is unchanged. Those assertions are kept.
 - **Cross-entity foreign keys** (C-22) stay covered by `ledger-rules.test.ts:190` and `:203` (23503).
 - **The eight catalog edits** grow pins for 0056's triggers and definers.
+
+## 9. The I6 fix `a21a930f` (Toast's timer)
+
+**Verdict: pass.**
+- **The timer.** `shell/Toast.svelte` now runs `setTimeout(() => (value = null), left)` on a `$bindable` value, so the timer only writes state, the form ruled. `ondismiss` is called by the × alone.
+- **The sites.** All seven bind their own toast state; the alert toast has no timer. No parent `$effect` watches those states.
+- **The test.** `keepalive-source.test.ts` is unchanged in the commit. Run alone at `a21a930f`: 13 of 13 pass.
+- **Correction to §7.** It passed this file at `a873b387` without running the I6 source scan.
