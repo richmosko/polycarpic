@@ -84,6 +84,16 @@ describe('step 2: the target is an import successor written in this transaction 
     expect(await refusedAfterStage(E, (q) => route(q, E.entry, [E.drafts[0]!]))).toEqual(M.NOT_SUCCESSOR(E.entry));
     unmoved(E);
   });
+  it('an import entry written in this transaction that replaces nothing is 42501 naming it  [red if: replaces_entry_id IS NOT NULL dropped (plant M3)]', async () => {
+    const E = await three();
+    let x = '';
+    const f = await refusedAfterStage(E, async (q) => {
+      x = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) SELECT entity_id, posting_date, 'qa plain import', 'import' FROM public.journal_entry WHERE id = $1 RETURNING id`, [E.entry]))[0].id as string;
+      return route(q, x, [E.drafts[0]!]);
+    });
+    expect(f).toEqual(M.NOT_SUCCESSOR(x));
+    unmoved(E);
+  });
   it('the reversal V is 42501 naming V  [red if: reverses_entry_id IS NULL dropped]', async () => {
     const E = await three();
     let v = '';

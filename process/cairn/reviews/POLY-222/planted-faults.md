@@ -30,7 +30,35 @@ Against `ruling.md` @ `c3ba985c` and `seceng-conditions.md` @ `e037153a`. Test f
 
 ## Planted faults
 
-Filled at the first green build: each guard isolated, each plant reaching the guard it tests.
+Run by a scratch runner: one edit, the named files run, the edit restored from git. Plants on `2413df58` (build `d9754704`); SC13–SC15 and M3b on `ee2c7509`. "Red" means the named test failed on its own assertion.
 
 | # | Guard | Plant | Test that goes red | Result |
 |---|---|---|---|---|
+| M1 | mover step 1 | session check removed | route-drafts "non-session marker", "no marker" | red 2/25 |
+| M2 | step 2 created_txid | term dropped | route-drafts "successor committed in an EARLIER transaction" | red 1/25 |
+| M3 | step 2 replaces IS NOT NULL | term dropped | none at first; added "an import entry written in this transaction that replaces nothing" | **green, test gap closed**: red 1/26 on `ee2c7509` |
+| M4 | step 2 reverses IS NULL | term dropped | none | **green**: a reversal carries no marker, so source_ref refuses first (sent to seceng) |
+| M5 | step 2 source_ref = 'import' | term dropped | route-drafts "marked other than import" | red 1/25 |
+| M6 | step 3 has_role | term dropped | route-drafts "a viewer's marker" | red 1/25 |
+| M7 | step 3 seat_locked | term dropped | none | **green**: has_role already refuses a locked seat (sent to seceng) |
+| M8 | step 4 | check removed | route-drafts NULL, empty, 201, NULL element, duplicate | red 5/25 |
+| M9 | step 5 entity_id = v_entity | term dropped | none | **green**: a draft on v_original is of its entity by construction (sent to seceng) |
+| M10 | step 5 entry_id = v_original | term dropped | route-drafts live entry, another original, routed twice | red 3/25 |
+| M11 | step 5 count | compare removed | route-drafts six step-5 rows | red 6/25 |
+| SC10a | X5 steps 3–4 | UPDATE put back (postconditions neutered) | ungroup-import trap 3, route-drafts positive, catalog, correct-import-catalog | red 27/81 |
+| SC10b | X5 step 1 | check removed | correct-import-guards S1 row; ungroup-catalog byte diff | red 2/33 |
+| SC10c | X5 step 2 | check removed | correct-import-guards X5a rows (3); ungroup-catalog byte diff | red 4/33 |
+| T6 | partial index | predicate `source_ref <> 'import'` (postcondition neutered) | ungroup-catalog indexdef row | red 1/9 |
+| SC11 | pairing memo | memo dropped from the key | ungroup-import "different cleaner"; routes trap 2, "code and group only" | red 3/30 |
+| SC4 | one cleaner | route passes identity, not payeeOf | ungroup-import "product's own posting" | red 1/12 |
+| SC5 | 1→1 routes all | all drafts but one | correct-import*, correct-import-routes | red 15/22 |
+| SC12 | focus read entity term | dropped (list.ts) | ungroup-cut SC12 row | red 1/3, **by a TypeError in the load, not the assertion** (page fails closed; sent to seceng) |
+| A1.2 | cut group read whole | extra read off | ungroup-cut both trap-15 rows | red 2/3 |
+| D10 | sibling read | replacedBy [] | ungroup-reads three rows | red 3/4 |
+| SC13 (viewer) | replacedBy keys | actorId added to the sibling object | ungroup-reads viewer row and two shape rows | red 3/4 |
+| T10 | zero-sum group | ledger check off | ungroup-routes zero-sum row (the database refuses: 500) | red 1/18 |
+| SC13 | definers.json | mover entry renamed | feed-catalog, pgtap definer rows | red 5/83 |
+| SC14 | gate-check app_execute | mover line swapped | gate-check rows | red 6/309 |
+| SC15 | poly_app's poly_journal set | sixth function granted (check_draft_entry_live) | ledger-chain-grants exact-set row | red 1/34 |
+| SC3 | one draft mover | second definer, in-test rolled-back plant | correct-import-catalog planted row | red on every run |
+| SC8 | entry_count | the next run (unit) | log.test | pending |
