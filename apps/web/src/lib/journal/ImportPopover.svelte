@@ -192,9 +192,6 @@
         {#if transfer}
           <p class="ci-pop-note">{TRANSFER_NOTE}</p>
         {/if}
-        {#if canPost && ungroupable === 'unmatched'}
-          <p class="ci-pop-note" id="ug-unm-why-{row.rawTransactionId}">{UNMATCHED_NOTE}</p>
-        {/if}
       </div>
       {#if canPost}
         {@const canUngroup = ungroupable !== 'one_line'}
@@ -225,9 +222,15 @@
           >
         {/snippet}
         {#if transfer && canUngroup}
-          <div class="je-popover-foot">{@render ungroupButton()}</div>
+          <div class="je-popover-foot" class:ug-foot-note={ungroupable === 'unmatched'}>
+            {#if ungroupable === 'unmatched'}<p class="ci-pop-note" id="ug-unm-why-{row.rawTransactionId}">{UNMATCHED_NOTE}</p>{/if}
+            {@render ungroupButton()}
+          </div>
         {:else if !transfer && canUngroup}
-          <div class="je-popover-foot"><div class="ci-pop-btns">{@render ungroupButton()}{@render correctButton()}</div></div>
+          <div class="je-popover-foot" class:ug-foot-note={ungroupable === 'unmatched'}>
+            {#if ungroupable === 'unmatched'}<p class="ci-pop-note" id="ug-unm-why-{row.rawTransactionId}">{UNMATCHED_NOTE}</p>{/if}
+            <div class="ci-pop-btns">{@render ungroupButton()}{@render correctButton()}</div>
+          </div>
         {:else if !transfer}
           <div class="je-popover-foot">{@render correctButton()}</div>
         {/if}

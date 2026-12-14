@@ -247,7 +247,7 @@
           </div>
           <Dialog.Description class="je-modal-subtitle">
             Imported · {shortDate(row.postedDate)} · {row.description} ·{#if row.bankLines.length > 1}{' '}{row.bankLines.length} bank transactions grouped ·{/if}
-            {signed(bankCents(row))} · {custodial} · posted by {who(row.postedBy)} ·
+            <span class="nowrap">{signed(bankCents(row))}</span> · {custodial} · posted by {who(row.postedBy)} ·
             <span class="cl-jid"
               >Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => ((about = !about), (why = false))}
                 ><span class="icon icon-sm"><Icon name="info" class="" /></span></button

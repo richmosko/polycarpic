@@ -15,6 +15,9 @@
 .txn .ci-ft-k { font-size: 12px; color: var(--muted-foreground); }
 .txn .ci-pop-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
 .txn .ci-pop-btns { display: flex; gap: 8px; }
+/* POLY-222: a disabled Ungroup's reason sits in the footer above the buttons, so a clamped popover never scrolls it away. */
+.txn .je-popover-foot.ug-foot-note { flex-wrap: wrap; }
+.txn .ug-foot-note .ci-pop-note { flex: 1 1 100%; margin: 0 0 8px; }
 .txn .ci-pop-src { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 10px; font-size: 12px; color: var(--muted-foreground); }
 .txn .ci-pop-src .icon { flex: none; margin-top: 1px; }
 .txn .ci-corrected-by { margin: 0 0 10px; font-size: 13px; line-height: 1.5; }

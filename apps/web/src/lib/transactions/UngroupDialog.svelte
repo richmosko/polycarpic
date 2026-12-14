@@ -239,9 +239,9 @@
               {@const own = rows.filter((r) => r.entryId === row.entryId)}
               {@const out = own.find((r) => cents(r.amount) < 0n)?.source.accountName ?? row.bankLines.find((l) => l.side === 'credit')?.path.split(' › ').at(-1)}
               {@const into = own.find((r) => cents(r.amount) > 0n)?.source.accountName ?? row.bankLines.find((l) => l.side === 'debit')?.path.split(' › ').at(-1)}
-              Imported · {shortDate(row.postedDate)} · matched transfer · {money(lines[0]?.signed ?? 0n)} · {out} to {into} · posted by {who(row.postedBy)} ·
+              Imported · {shortDate(row.postedDate)} · matched transfer · <span class="nowrap">{money(lines[0]?.signed ?? 0n)}</span> · {out} to {into} · posted by {who(row.postedBy)} ·
             {:else}
-              Imported · {shortDate(row.postedDate)} · {row.description} · {n} bank transactions grouped · {signed(bankCents(row))} · {custodial} · posted by {who(row.postedBy)} ·
+              Imported · {shortDate(row.postedDate)} · {row.description} · {n} bank transactions grouped · <span class="nowrap">{signed(bankCents(row))}</span> · {custodial} · posted by {who(row.postedBy)} ·
             {/if}
             <span class="cl-jid"
               >Ungroups {jid}<button class="icon-btn ci-info" type="button" aria-label="About ungrouping {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => ((about = !about), (why = false))}
