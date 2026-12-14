@@ -181,14 +181,30 @@ The test seam qa writes against first: `correctImportEntry` from `@poly/ledger`,
 
 `import_check` is reachable only by a race (unmeasured). Test the route mapping with a thrown error carrying a gated message, and say so in the test name.
 
-## 9. Staging read (for the Principal, before the migration; I have not run it)
+## 9. Staging read
 
-On the staging box, in the form INFRA gives for `gate-check.sh` (`docker compose -p polycarpic-prod exec -T postgres psql -U postgres -d polycarpic`):
+Done read-only on staging, recorded on POLY-219.md @ `6727fba3`. It ran against container `polycarpic-staging-postgres-1` (the staging form; the prod project name does not apply there). The query is:
 ```
-docker compose -p polycarpic-prod exec -T postgres psql -U postgres -d polycarpic -At -c "SELECT count(*) FROM public.draft d WHERE d.entry_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = d.entity_id AND r.reverses_entry_id = d.entry_id);"
+SELECT count(*) FROM public.draft d WHERE d.entry_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = d.entity_id AND r.reverses_entry_id = d.entry_id);
 ```
-Expected `0`. A non-zero count is a live gap and goes to the Principal before the build (seceng §5). The host and the ssh step are the lead's operator procedure.
+The result was 0, but staging holds no journal entries, so the read proves nothing about a populated ledger; the tests carry X4.
 
 ## 10. Size
 
 The inventory's figure stands at $112 and 64 gate cycles (unmeasured). The X5 form adds one function and one grant, and leaving `check_manual_entry` alone saves a 130-line replacement; net zero.
+
+## Addendum 1 (against seceng-conditions.md @ `e3df155d`)
+
+- **SC1, log schema.** `packages/config/log.schema.json:54`: `entry_kind`'s enum becomes `["entry", "opening", "adjustment", "import"]`. That file joins backend-lead's paths in §7. T12 asserts the line carries `entry_kind: 'import'` and no `dropped`.
+- **SC7, the D1 in-place confirm.** It uses the `NewAccountDialog.svelte:41` form: `CONFIRM_DELAY_MS = 600`.
+  - The confirm ignores any activation within 600 ms of its rendering. It also disables itself before the request.
+  - The drawing does not change.
+  - Test: a double click on a picker option sends zero requests; a later single click sends one.
+  - [red if: the confirm takes the second click].
+- **SC12, a description the hand text rule refuses.** It shows on the quick change.
+  - The page runs the same rule as `checkField(…, true)` (1 to 500 NFC code points, not blank, no `TEXT_CONTROLS` character) on `row.description` before it shows `#quick-confirm`.
+  - When it fails, the confirm offers no Post. It says the description must be edited first, with one action that opens Correct entry with Description marked invalid. ux-designer draws this as `#quick-desc`.
+  - The server still answers 400 `invalid`, which reaches the existing generic error only if the page check is missed.
+  - Nothing is cut or rewritten silently.
+  - Test: a row whose description is only spaces offers no quick Post, and the dialog opens with the field marked.
+- **§9** is replaced above by the read as done.
