@@ -88,7 +88,7 @@ describe('ungroupable on each Posted row (D8; ruling §4)', () => {
 
 // ------------------------------------------------------------------ a viewer's data (trap 13, SC7, P18)
 describe('a viewer\'s Posted data after an ungroup (trap 13; SC7)', () => {
-  it('no actorId at any depth, replacedBy included; replacedBy items carry exactly entryId, journalNumber, rawTransactionId; bankLines keep their four keys; no custodialAccountId, currency-of-line or native leaks  [red if: the sibling read carries who, or bankLinesOf\'s new fields reach the page]', async () => {
+  it('no actorId at any depth, replacedBy included; replacedBy items carry exactly entryId, journalNumber, rawTransactionId; bankLines keep their four keys; neither holds custodialAccountId, currency or native  [red if: the sibling read carries who, or bankLinesOf\'s new fields reach the page]', async () => {
     const x = await world(db);
     const E = await grouped(x, [{ amount: '-11.00', payee: 'View A' }, { amount: '-12.00', payee: 'View B' }]);
     const a = await ungroupRoute(x, x.owner, E.entry, eachAlone(E.rows, x.suspense));
@@ -101,8 +101,12 @@ describe('a viewer\'s Posted data after an ungroup (trap 13; SC7)', () => {
     expect(vo.replacedBy).toHaveLength(2);
     for (const s of vo.replacedBy) expect(Object.keys(s).sort()).toEqual(['entryId', 'journalNumber', 'rawTransactionId']);
     for (const b of v.bankLines) expect(Object.keys(b).sort()).toEqual(['amount', 'memo', 'path', 'side']);
-    const keys = keysDeep(review);
-    for (const k of ['actorId', 'custodialAccountId', 'native']) expect(keys.has(k), k).toBe(false);
+    // source.custodialAccountId was served before this loop (list.ts sourceOf); the new fields must stay out of bankLines and replacedBy (architect @ this loop)
+    for (const k of ['custodialAccountId', 'native', 'currency']) {
+      for (const b of v.bankLines) expect(keysDeep(b).has(k), `bankLines ${k}`).toBe(false);
+      for (const s of vo.replacedBy) expect(keysDeep(s).has(k), `replacedBy ${k}`).toBe(false);
+    }
+    expect(keysDeep(review).has('actorId'), 'actorId at any depth').toBe(false);
     const text = JSON.stringify(review);
     for (const u of [x.owner, x.manager]) { expect(text).not.toContain(u.name); expect(text).not.toContain(u.id); }
   });
