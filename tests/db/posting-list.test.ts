@@ -16,7 +16,8 @@ beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(() => disconnect());
 
 const ROW_KEYS = ['adjustmentMatch', 'amount', 'bank', 'bankCategory', 'beforeOpening', 'blocked', 'currency', 'draftVersion', 'held', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
-const POSTED_KEYS = ['amount', 'currency', 'description', 'journalNumber', 'kind', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source'];
+// POLY-219 ruling §5: + entryId, corrected, trail, bankLines, correctable
+const POSTED_KEYS = ['amount', 'bankLines', 'correctable', 'corrected', 'currency', 'description', 'entryId', 'journalNumber', 'kind', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source', 'trail'];
 const PAGE_KEYS = ['accounts', 'canPost', 'counts', 'entryAccounts', 'forReview', 'lastImportAt', 'posted']; // entryAccounts: ruling §2.3
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;

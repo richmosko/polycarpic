@@ -48,14 +48,19 @@ describe('the rate limit', () => {
     expect(src).toMatch(/POSTING_PER_ACCOUNT[^=]*=\s*\{[^}]*\bentry:\s*60\b/);
   });
   // ruling.md §5 (POLY-220): 49 -> 54: +in_feed_range, hand_entry_after, import_posted, in_hand_range, feed_overlap, feed_open; -no_imports (U6).
-  it('ERROR_CODES is 54: the six feed codes are in, no_imports is out; CHECK_CODES carries before_opening and in_hand_range  [red if: a code is missing, kept or another is added]', async () => {
-    expect(ERROR_CODES).toHaveLength(54);
+  it('ERROR_CODES carries the six feed codes are in, no_imports is out; CHECK_CODES carries before_opening and in_hand_range  [red if: a code is missing, kept or another is added]', async () => {
     for (const c of ['in_feed_range', 'hand_entry_after', 'import_posted', 'in_hand_range', 'feed_overlap', 'feed_open', 'before_opening']) expect(ERROR_CODES as readonly string[], c).toContain(c);
     expect(ERROR_CODES as readonly string[]).not.toContain('no_imports');
     const { CHECK_CODES } = await import('@poly/posting/checks');
     expect(CHECK_CODES as readonly string[]).toContain('before_opening');
     expect(CHECK_CODES as readonly string[]).toContain('in_hand_range');
     expect(CHECK_CODES).toHaveLength(15);
+  });
+  // POLY-219 ruling §2.6 and §8.10: 54 -> 56, the two names asserted, not only the length.
+  it('ERROR_CODES is 56 with bank_account_closed and import_check  [red if: either name is missing, or another code is added]', () => {
+    expect(ERROR_CODES as readonly string[]).toContain('bank_account_closed');
+    expect(ERROR_CODES as readonly string[]).toContain('import_check');
+    expect(ERROR_CODES).toHaveLength(56);
   });
 });
 
