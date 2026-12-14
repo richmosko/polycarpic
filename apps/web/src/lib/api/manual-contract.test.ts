@@ -56,11 +56,11 @@ describe('the rate limit', () => {
     expect(CHECK_CODES as readonly string[]).toContain('in_hand_range');
     expect(CHECK_CODES).toHaveLength(15);
   });
-  // POLY-219 ruling §2.6 and §8.10: 54 -> 56, the two names asserted, not only the length.
-  it('ERROR_CODES is 56 with bank_account_closed and import_check  [red if: either name is missing, or another code is added]', () => {
-    expect(ERROR_CODES as readonly string[]).toContain('bank_account_closed');
+  // POLY-219 ruling §2.6 and §8.10, as Addendum 2 re-counts them: 54 -> 55, import_check in, bank_account_closed never added (Q1 withdrawn).
+  it('ERROR_CODES is 55 with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
     expect(ERROR_CODES as readonly string[]).toContain('import_check');
-    expect(ERROR_CODES).toHaveLength(56);
+    expect(ERROR_CODES as readonly string[]).not.toContain('bank_account_closed');
+    expect(ERROR_CODES).toHaveLength(55);
   });
 });
 

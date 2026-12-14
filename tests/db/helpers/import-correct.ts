@@ -4,7 +4,7 @@
 //
 // What the build must export (ruling §3, §4):
 //   @poly/ledger   correctImportEntry(tx, entityId, entryId, {kind: 'import', description, lines: ManualLine[]}) -> ManualCorrected
-//                  LedgerInputCode gains 'bank_account_closed'
+//                  (Addendum 2: no bank_account_closed; a bank-linked account cannot be inactive)
 //   route          POST /api/v1/entities/{id}/journal-entries/{entryId}/correct, body kind 'import' (z.strictObject)
 //   database       0056_correct_imported.sql: app.repoint_import_drafts() + journal_entry_41_import_repoint (X5),
 //                  app.refuse_posted_draft() with the poly_journal branch (X1–X3), app.check_draft_entry_live() +

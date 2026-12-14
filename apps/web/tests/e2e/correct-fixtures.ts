@@ -8,9 +8,9 @@ type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
 type Ledger = typeof import('@poly/ledger');
 export type Posted = { entry: string; rows: string[] };
 export type SeededCorrect = {
-  entity: string; db: string; checking: string; old: string;
+  entity: string; db: string; checking: string;
   restaurants: string; groceries: string; coffee: string;
-  quick: Posted; dbl: Posted; enter: Posted; blank: Posted; split: Posted; grouped: Posted; transfer: Posted; closed: Posted;
+  quick: Posted; dbl: Posted; enter: Posted; blank: Posted; split: Posted; grouped: Posted; transfer: Posted;
   raced: Posted; inactive: Posted; network: Posted; corrected: Posted & { replacement: string | null };
 };
 
@@ -29,7 +29,6 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
     tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: entity, name, institution: 'Bank Y', accountType, numberLast4: last4 })).id);
   const checking = await make('Primary Checking', 'checking', '1234');
   const savings = await make('Savings', 'savings', '5555');
-  const old = await make('Old Checking', 'checking', '8888');
   const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
   const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${entity}', '${connection}', 'done', '2026-02-01', '2026-03-31', now()) RETURNING id`);
   const ledgerOf = (custodial: string) => one(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${custodial}'`);
@@ -42,7 +41,6 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   };
   const paChecking = feed(checking, 'chk');
   const paSavings = feed(savings, 'sav');
-  const paOld = feed(old, 'old');
   let n = 0;
   const raw = (pa: string, payee: string, amount: string, date: string) =>
     one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
@@ -50,7 +48,7 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   /** An imported entry over `rows` ([provider account, payee, amount]) on `date`: the bank lines as the bank says, the rest on `lines`. */
   const post = async (rows: [string, string, string][], date: string, description: string, lines: [string, string][]): Promise<Posted> => {
     const ids = rows.map(([pa, payee, amount]) => raw(pa, payee, amount, date));
-    const bank = rows.map(([pa, , amount]) => [ledgerOf(pa === paChecking ? checking : pa === paSavings ? savings : old), amount] as [string, string]);
+    const bank = rows.map(([pa, , amount]) => [ledgerOf(pa === paChecking ? checking : savings), amount] as [string, string]);
     const entry = await tenant(u.owner, async (tx) => {
       const made = await L.postEntry(tx, { entityId: entity, postingDate: date, description, sourceRef: 'import',
         lines: [...bank, ...lines].map(([accountId, a]) => ({ accountId, currency: 'USD', nativeAmount: a, baseAmount: a })) });
@@ -72,10 +70,6 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   const split = await one1('Market Run', '-100.00', '2026-03-06', groceries);
   const grouped = await post([[paChecking, 'Hardware North', '-10.00'], [paChecking, 'Hardware South', '-15.00']], '2026-03-07', 'Hardware', [[groceries, '25.00']]);
   const transfer = await post([[paChecking, 'To savings', '-30.00'], [paSavings, 'From checking', '30.00']], '2026-03-08', 'Transfer', []);
-  const closed = await post([[paOld, 'Old Diner', '-7.00']], '2026-03-09', 'Old Diner', [[restaurants, '7.00']]);
-  // L1 (0052) refuses any custodial ledger account going inactive, so no product path reaches Q1's state: planted with the lifecycle trigger off for one transaction
-  const oldLedger = ledgerOf(old);
-  must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${oldLedger}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle; COMMIT;`, db);
   const raced = await one1('Raced Cafe', '-5.25', '2026-03-10');
   const inactive = await one1('Tea House', '-6.75', '2026-03-11');
   const network = await one1('Quiet Grill', '-18.00', '2026-03-12');
@@ -85,5 +79,5 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   if (typeof fn === 'function') {
     replacement = (await tenant(u.owner, (tx) => fn(tx, entity, correctedE.entry, { kind: 'import', description: 'Corrected Deli', lines: [{ accountId: groceries, side: 'debit', amount: '21.00', memo: null }] }))).replacement.entryId;
   }
-  return { entity, db, checking, old, restaurants, groceries, coffee, quick, dbl, enter, blank, split, grouped, transfer, closed, raced, inactive, network, corrected: { ...correctedE, replacement } };
+  return { entity, db, checking, restaurants, groceries, coffee, quick, dbl, enter, blank, split, grouped, transfer, raced, inactive, network, corrected: { ...correctedE, replacement } };
 }

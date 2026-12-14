@@ -202,17 +202,12 @@ test.describe('an owner', () => {
     expect(await rows(`SELECT account_id FROM public.journal_line l JOIN public.ledger_account x ON x.id = l.account_id WHERE l.entry_id = '${live[0]![0]}' AND x.custodial_account_id IS NULL`)).toEqual([[restaurants]]);
   });
 
-  test('D5 and Q1: a transfer\'s popover has no Correct entry and says why; a closed bank account\'s offers it disabled with the reason  [red if: either is offered]', async ({ page }) => {
-    const { transfer, closed } = ids();
+  test('D5: a transfer\'s popover has no Correct entry and says why  [red if: a transfer is offered]', async ({ page }) => {
+    const { transfer } = ids();
     await openPosted(page);
     await rowOf(page, transfer.entry).first().getByRole('button', { name: `JE-${await numberOf(transfer.entry)}` }).click();
     await expect(page.getByText('Both lines come from bank feeds, so this entry has no line of yours to correct.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Correct entry' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await rowOf(page, closed.entry).getByRole('button', { name: `JE-${await numberOf(closed.entry)}` }).click();
-    await expect(page.getByRole('button', { name: 'Correct entry' })).toBeDisabled();
-    await expect(page.getByText(apos('Old Checking is closed, so this entry can’t be corrected: its bank line would post to a closed account. Reactivate Old Checking to correct it.'))).toBeVisible();
-    await expect(rowOf(page, closed.entry).getByRole('button', { name: /Change category$/ })).toHaveCount(0);
   });
 });
 

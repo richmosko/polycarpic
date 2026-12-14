@@ -115,17 +115,6 @@ describe('the refusals of §4 (D7), each writing nothing', () => {
     expect((await rejection(correctImport(w, w.manager, T.entry, importBody([line(w.suspense, 'debit', '1.00')])))).code).toBe('not_correctable');
     expect(counterOf(db, w.e)).toBe(before);
   });
-  it('Q1: a bank line on an inactive account is 409 {code:"bank_account_closed"} and the journal counter is unchanged (§8.8)  [red if: a reversal written before the refusal]', async () => {
-    const x = await world(db);
-    const E = await postedImport(x, 1);
-    // L1 (0052) refuses a custodial ledger account going inactive; planted with the lifecycle trigger off for one transaction (qa-fixture-changes.md #3)
-    must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${x.cash}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle; COMMIT;`, db);
-    const before = counterOf(db, x.e);
-    const a = await correctImportRoute(x, x.manager, E.entry, body1Of(x, E));
-    expect({ status: a.status, body: a.body }).toEqual({ status: 409, body: { code: 'bank_account_closed' } });
-    expect((await rejection(correctImport(x, x.manager, E.entry, body1Of(x, E)))).code).toBe('bank_account_closed');
-    expect(counterOf(db, x.e)).toBe(before);
-  });
   it('a split that does not sum to the bank amount is 422 unbalanced, writing nothing  [red if: the balance read from the body alone]', async () => {
     const E = await postedImport(w, 1, { amounts: ['-50.00'] });
     const before = counterOf(db, w.e);

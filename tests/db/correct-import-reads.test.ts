@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
 import { fedWorld as world, plantRange } from './helpers/feeds';
-import { must } from './helpers/pg';
 import { custodialOf, entry, handPost, providerAccountOf, raw, type Raw, type User, type World } from './helpers/posting';
 import { line } from './helpers/manual';
 import { bankTotal, correctImportRoute, importBody, postedImport } from './helpers/import-correct';
@@ -57,7 +56,7 @@ describe('a corrected imported row on Posted (§5, §8.6)', () => {
     const review = await load(w, 'manager');
     for (const r of E.rows) expect(postedOf(review, r).bankLines.map((b: any) => b.amount).sort()).toEqual(['3.00', '4.00']);
   });
-  it('correctable is "transfer" for an entry with no line off a custodial account, and "closed" when a bank line\'s account is inactive  [red if: either reads "yes"]', async () => {
+  it('correctable is "transfer" for an entry with no line off a custodial account, else "yes" (Addendum 2: no "closed")  [red if: a transfer reads "yes"]', async () => {
     const x = await world(db);
     const sav = await custodialOf(db, x.e, x.owner.handle, 'savings', 'Bank Z');
     plantRange(db, x, { custodial: sav.custodial, kind: 'backfilled', start: '2000-01-01', actor: null });
@@ -65,13 +64,9 @@ describe('a corrected imported row on Posted (§5, §8.6)', () => {
     const out = raw(x, { amount: '-30.00' }), into = raw(x, { amount: '30.00', providerAccount: pa });
     await handPost(x, x.manager, [out, into], [{ account: x.cash, amount: '-30.00' }, { account: sav.account!, amount: '30.00' }]);
     const c = await postedImport(x, 1);
-    const onSav = raw(x, { amount: '-5.00', providerAccount: pa });
-    await handPost(x, x.manager, [onSav], [{ account: sav.account!, amount: '-5.00' }, { account: x.expenses, amount: '5.00' }]);
-    must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${sav.account}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle; COMMIT;`, db);
     const review = await load(x, 'manager');
     expect(postedOf(review, out)).toMatchObject({ correctable: 'transfer', lines: [] });
-    expect(postedOf(review, into).correctable, 'a transfer whose savings leg is now closed').toMatch(/^(transfer|closed)$/);
-    expect(postedOf(review, onSav).correctable).toBe('closed');
+    expect(postedOf(review, into).correctable).toBe('transfer');
     expect(postedOf(review, c.rows[0]!).correctable).toBe('yes');
   });
 });

@@ -15,13 +15,12 @@ const row = (o: Partial<PostedRow> = {}): PostedRow => ({
 } as PostedRow);
 
 describe('quickEligible (ruling §6 row 1)', () => {
-  it('is true only for one manager line, one bank line, correctable yes and a manager  [red if: a split, a grouped entry, a transfer, a closed account or a viewer gets the pencil]', () => {
+  it('is true only for one manager line, one bank line, correctable yes and a manager  [red if: a split, a grouped entry, a transfer or a viewer gets the pencil]', () => {
     expect(m.quickEligible(row(), true)).toBe(true);
     expect(m.quickEligible(row(), false), 'viewer').toBe(false);
     expect(m.quickEligible(row({ lines: [mline('a', '80.00'), mline('b', '4.12')] }), true), 'split').toBe(false);
     expect(m.quickEligible(row({ bankLines: [{ path: 'x', side: 'credit', amount: '80.00', memo: null }, { path: 'x', side: 'credit', amount: '4.12', memo: null }] }), true), 'grouped').toBe(false);
     expect(m.quickEligible(row({ lines: [], correctable: 'transfer' }), true), 'transfer').toBe(false);
-    expect(m.quickEligible(row({ correctable: 'closed' }), true), 'closed').toBe(false);
   });
 });
 
@@ -78,12 +77,6 @@ describe('correctionRefusal: DESIGN § Correcting an imported entry, Refusals (@
     expect(named.closeOnly).toBe(true);
     expect(named.text).toMatch(/^Alex Rivera corrected JE-000221 at .+, so it can’t be corrected again\. Close to see the entry as it is now\.$/);
     expect(of({ status: 409, code: 'already_corrected' })).toMatchObject({ lead: 'Not saved.', closeOnly: true, text: 'JE-000221 has already been corrected, so it can’t be corrected again. Close to see the entry as it is now.' });
-  });
-  it('409 bank_account_closed: close only, naming the bank account  [red if: Post stays offered]', () => {
-    expect(of({ status: 409, code: 'bank_account_closed' })).toMatchObject({
-      lead: 'Not saved.', closeOnly: true,
-      text: 'Primary Checking was closed after you opened this, so the bank line can’t post again and nothing changed. Reactivate Primary Checking on Custodial Accounts to correct this entry.',
-    });
   });
   it('409 import_check: fields stay and Post stays enabled  [red if: close only, or the database message shown]', () => {
     expect(of({ status: 409, code: 'import_check' })).toMatchObject({
