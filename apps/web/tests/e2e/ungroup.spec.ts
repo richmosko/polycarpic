@@ -1,0 +1,192 @@
+// POLY-222: ungrouping a posted imported entry on the running server (DESIGN styled-screens/ungroup-entry.html @ 16b894ca; ruling §4, §5, Addendum 1;
+// seceng SC6, SC7). Accessible names and ids are frontend-lead-222's seam (its messages @ 2c050cc6); notes come from ungroup.ts, the one source the
+// page renders from. The books are ungroup-fixtures.ts's (Ungroup Trust: the review owner's, the review viewer a viewer); each test that changes an
+// entry has its own. Every page claim is checked against the database too: a toast alone passes a wrong build. Titles end [red if: <wrong build>].
+import { expect, type Page, type Request } from '@playwright/test';
+import { base, seed, test } from './support.ts';
+import { TRANSFER_NOTE, UNMATCHED_NOTE } from '../../src/lib/transactions/ungroup.ts';
+import type { Posted, SeededUngroup } from './ungroup-fixtures.ts';
+
+const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
+const ids = () => seed<SeededUngroup>('ungroup.json');
+const apos = (t: string) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, '.').replace(/ /g, '\\s+'));
+
+async function rows(sql: string): Promise<string[][]> {
+  const s = seed<{ testServer: unknown }>('seeds.json');
+  process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
+  const { must } = await import('../../../../tests/db/helpers/sql.ts');
+  return must(sql.replaceAll('$ENTITY', ids().entity), ids().db).rows as string[][];
+}
+const numberOf = async (entry: string) => (await rows(`SELECT lpad(journal_number::text, 6, '0') FROM public.journal_entry WHERE id = '${entry}'`))[0]![0]!;
+/** Each bank row's live entry, in row order. */
+const liveOf = async (p: Posted) => (await rows(`SELECT d.entry_id FROM public.draft d WHERE d.raw_transaction_id IN ('${p.rows.join("','")}') ORDER BY array_position(ARRAY['${p.rows.join("','")}']::uuid[], d.raw_transaction_id)`)).map((r) => r[0]!);
+const reversed = async (entry: string) => (await rows(`SELECT count(*)::text FROM public.journal_entry WHERE reverses_entry_id = '${entry}'`))[0]![0] === '1';
+const managerLines = (entry: string) => rows(`SELECT l.account_id, l.native_amount::text FROM public.journal_line l JOIN public.ledger_account x ON x.id = l.account_id WHERE l.entry_id = '${entry}' AND x.custodial_account_id IS NULL ORDER BY l.line_no`);
+
+async function openPosted(page: Page): Promise<void> {
+  await page.goto(`${base}/transactions?entity=${ids().entity}`);
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('tab', { name: /^Posted/ }).click();
+}
+const rowOf = (page: Page, entry: string) => page.locator(`[data-entry="${entry}"]`);
+async function popover(page: Page, entry: string) {
+  const no = await numberOf(entry);
+  await rowOf(page, entry).first().getByRole('button', { name: `JE-${no}` }).click();
+  return page.getByRole('dialog', { name: `Journal entry JE-${no}` });
+}
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Ungroup entry' });
+async function category(page: Page, k: number, leaf: string): Promise<void> {
+  await dialog(page).getByRole('combobox', { name: `Category, entry ${k}` }).click();
+  await page.getByRole('option', { name: new RegExp(leaf) }).first().click();
+}
+function ungroups(page: Page): Request[] {
+  const seen: Request[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && /\/journal-entries\/[^/]+\/ungroup$/.test(new URL(r.url()).pathname)) seen.push(r); });
+  return seen;
+}
+const post = (page: Page) => dialog(page).getByRole('button', { name: 'Ungroup', exact: true });
+
+test.describe('an owner', () => {
+  test.use(state('owner'));
+
+  test('D3: a 2-row entry opens with each line in its own entry; Ungroup posts two entries replacing E, E reversed; the toast names all four numbers; the rows read Ungrouped  [red if: no route, the toast without the write, or stale rows]', async ({ page }) => {
+    const { pair, restaurants, groceries } = ids();
+    const E = await numberOf(pair.entry);
+    await openPosted(page);
+    await (await popover(page, pair.entry)).getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).locator('#ug-to-1')).toHaveValue('1');
+    await expect(dialog(page).locator('#ug-to-2')).toHaveValue('2');
+    await category(page, 1, 'Restaurants');
+    await category(page, 2, 'Groceries');
+    await post(page).click();
+    await expect(page.getByRole('status')).toContainText(new RegExp(`Ungrouped JE-${E} into JE-\\d{6} and JE-\\d{6}; reversed by JE-\\d{6}`));
+    expect(await reversed(pair.entry)).toBe(true);
+    const [a, b] = await liveOf(pair);
+    expect(a).not.toBe(b);
+    expect(await rows(`SELECT replaces_entry_id::text, source_ref FROM public.journal_entry WHERE id IN ('${a}', '${b}') ORDER BY journal_number`)).toEqual([[pair.entry, 'import'], [pair.entry, 'import']]);
+    expect(await managerLines(a!)).toEqual([[restaurants, '40.0000']]);
+    expect(await managerLines(b!)).toEqual([[groceries, '25.0000']]);
+    await expect(rowOf(page, a!).getByText('Ungrouped')).toBeVisible();
+    await expect(page.locator('[data-entry]').getByText(`JE-${E}`, { exact: true })).toHaveCount(0);
+  });
+
+  test('a chosen grouping: line 3 moved into entry 1 gives two entries, counts 2 and 1  [red if: the select ignored, or a group of the wrong lines]', async ({ page }) => {
+    const { three } = ids();
+    await openPosted(page);
+    await (await popover(page, three.entry)).getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await dialog(page).getByRole('combobox', { name: /^New entry for line 3, / }).selectOption({ label: 'Entry 1' });
+    await expect(dialog(page).locator('#ug-e-3')).toHaveCount(0);
+    await post(page).click();
+    await expect(page.getByRole('status')).toContainText(/Ungrouped JE-\d{6} into JE-\d{6} and JE-\d{6}; reversed by JE-\d{6}/);
+    const [r1, r2, r3] = await liveOf(three);
+    expect(r1).toBe(r3);
+    expect(r2).not.toBe(r1);
+    expect(await reversed(three.entry)).toBe(true);
+  });
+
+  test('D8: an entry whose bank line does not match is offered disabled with the reason, and clicking sends nothing  [red if: offered live, or the reason missing]', async ({ page }) => {
+    const { unmatched } = ids();
+    const seen = ungroups(page);
+    await openPosted(page);
+    const pop = await popover(page, unmatched.entry);
+    const b = pop.getByRole('button', { name: 'Ungroup', exact: true });
+    await expect(b).toHaveAttribute('aria-disabled', 'true');
+    await expect(b).toHaveAttribute('aria-describedby', `ug-unm-why-${unmatched.rows[0]}`);
+    await expect(page.locator(`#ug-unm-why-${unmatched.rows[0]}`)).toHaveText(apos(UNMATCHED_NOTE));
+    await b.click({ force: true });
+    await expect(dialog(page)).toHaveCount(0);
+    expect(seen).toHaveLength(0);
+    expect(await reversed(unmatched.entry)).toBe(false);
+  });
+
+  test('an entry of one bank line has no Ungroup; Correct entry stays  [red if: Ungroup offered on one line]', async ({ page }) => {
+    await openPosted(page);
+    const pop = await popover(page, ids().single.entry);
+    await expect(pop.getByRole('button', { name: 'Correct entry' })).toBeVisible();
+    await expect(pop.getByRole('button', { name: 'Ungroup', exact: true })).toHaveCount(0);
+  });
+
+  test('Q6: a transfer offers Ungroup only, with the transfer note; ungrouped, each leg posts against Suspense  [red if: a transfer refused, or a leg unbalanced]', async ({ page }) => {
+    const { transfer, suspense } = ids();
+    await openPosted(page);
+    const pop = await popover(page, transfer.entry);
+    await expect(pop).toContainText(apos(TRANSFER_NOTE));
+    await expect(pop.getByRole('button', { name: 'Correct entry' })).toHaveCount(0);
+    await pop.getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await post(page).click();
+    await expect(page.getByRole('status')).toContainText(/Ungrouped JE-\d{6} into/);
+    const [a, b] = await liveOf(transfer);
+    expect(await managerLines(a!)).toEqual([[suspense, '30.0000']]);
+    expect(await managerLines(b!)).toEqual([[suspense, '-30.0000']]);
+  });
+
+  test('a zero-sum entry shows its note and blocks Ungroup: nothing is sent  [red if: a zero-sum group posted, or the note missing]', async ({ page }) => {
+    const { zero } = ids();
+    const seen = ungroups(page);
+    await openPosted(page);
+    await (await popover(page, zero.entry)).getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await dialog(page).getByRole('combobox', { name: /^New entry for line 2, / }).selectOption({ label: 'Entry 1' });
+    await expect(dialog(page).locator('#ug-z-1')).toBeVisible();
+    await post(page).click({ force: true });
+    await expect(dialog(page)).toBeVisible();
+    expect(seen).toHaveLength(0);
+    expect(await reversed(zero.entry)).toBe(false);
+  });
+
+  test('a refusal (a 422 ungroup_groups from the server) shows the generic refusal as an alert and writes nothing  [red if: the refusal is silent or names a row]', async ({ page }) => {
+    const { refused } = ids();
+    await page.route('**/journal-entries/*/ungroup', (r) => r.fulfill({ status: 422, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify({ code: 'ungroup_groups' }) }));
+    await openPosted(page);
+    await (await popover(page, refused.entry)).getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await post(page).click();
+    const alert = dialog(page).locator('.post-refusal[role=alert]');
+    await expect(alert).toBeVisible();
+    for (const id of refused.rows) await expect(alert).not.toContainText(id);
+    expect(await reversed(refused.entry)).toBe(false);
+  });
+
+  test('the successor\'s popover says where it came from; the original opens in place with Open buttons for both successors  [red if: the trail is one-sided]', async ({ page }) => {
+    const { done } = ids();
+    expect(done.successors, 'the fixture ungrouped an entry (the build exports ungroupImportEntry)').toHaveLength(2);
+    const [b, c] = [await numberOf(done.successors[0]!), await numberOf(done.successors[1]!)];
+    const a = await numberOf(done.entry);
+    await openPosted(page);
+    const pop = await popover(page, done.successors[0]!);
+    await expect(pop).toContainText(new RegExp(`Ungrouped by .+ · from JE-${a}, with JE-${c}`));
+    await pop.getByRole('button', { name: `JE-${a}` }).click();
+    await expect(page.getByRole('button', { name: `Open JE-${b}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Open JE-${c}` })).toBeVisible();
+  });
+
+  test('phone width (390 px): the dialog fits with no sideways scroll, and Ungroup and Cancel are reachable  [red if: the dialog overflows a phone]', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPosted(page);
+    await (await popover(page, ids().phone.entry)).getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await expect(dialog(page)).toBeVisible();
+    const over = await dialog(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(over).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await post(page).scrollIntoViewIfNeeded();
+    await expect(post(page)).toBeInViewport();
+    await expect(dialog(page).getByRole('button', { name: 'Cancel' })).toBeVisible();
+  });
+});
+
+test.describe('a viewer', () => {
+  test.use(state('viewer'));
+  test('SC7: no Ungroup anywhere; the ungrouped row\'s popover names no one; the page JSON holds no actorId and no owner name  [red if: the viewer\'s trail carries who]', async ({ page }) => {
+    const { done } = ids();
+    expect(done.successors).toHaveLength(2);
+    await openPosted(page);
+    await popover(page, done.successors[0]!);
+    await expect(page.getByRole('button', { name: 'Ungroup', exact: true })).toHaveCount(0);
+    const data = await page.request.get(`${base}/transactions/__data.json?entity=${ids().entity}`);
+    expect(data.status()).toBe(200);
+    const text = await data.text();
+    expect(text).not.toContain('actorId');
+    const names = await rows(`SELECT u.name FROM public."user" u JOIN public.membership m ON m.user_id = u.id WHERE m.entity_id = '$ENTITY' AND m.role IN ('owner', 'manager')`);
+    expect(names.length).toBeGreaterThan(0);
+    for (const [n] of names) expect(text).not.toContain(n!);
+  });
+});
