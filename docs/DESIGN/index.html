@@ -28,8 +28,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.48.0</span>
-    <span><strong>Last updated:</strong> 2026-12-13</span>
+    <span><strong>Version:</strong> 0.49.0</span>
+    <span><strong>Last updated:</strong> 2026-12-14</span>
   </div>
 </header>
 
@@ -1105,6 +1105,32 @@ flowchart TD
     <li><strong>Every action that sets or changes a feed's dates asks for Confirm it's you:</strong> the map that starts a feed, a move of its start, and the stop that ends it. Why: these decide which bank transactions count in the books.</li>
     <li><strong>Bank transactions on days kept by hand stay visible on the card</strong> to every member, counted and listed read-only. Why: a move or an end must never hide a real bank transaction.</li>
     <li><strong>A viewer sees none of these controls;</strong> the cards' lines and lists read as for anyone else.</li>
+  </ul>
+  <h3 id="flow-correct-imported">5.25 Correcting an imported entry</h3>
+  <p class="section-hint"><strong>Story:</strong> a manager or owner corrects an entry posted from a bank transaction: changes its category in one action, splits it across two or more categories, or fixes its description or a line memo; the bank's line stays as the bank sent it and the bank transaction stays posted. Screens: <a href="styled-screens/correct-imported.html">correct-imported.html</a>; spec: <code>design-system-spec.md</code> § Correcting an imported entry.</p>
+  <pre class="mermaid">
+flowchart TD
+  row([Posted: an imported row]) -- "one line of yours:\nCategory cell" --> pick[Pick a category]
+  pick --> conf{Change category?\nFrom, To, what it posts}
+  conf -- "Split or edit instead…" --> dlg
+  conf -- Change category --> post
+  row -- "Journal ID popover:\nCorrect entry" --> chk{A line of yours,\nbank account open?}
+  chk -- "no: a matched transfer,\nor the account closed" --> why([The popover says why;\nno correction])
+  chk -- yes --> dlg[Correct entry: bank line locked,\nyour lines, memo, description]
+  dlg --> bal{Lines add up to\nthe bank amount?}
+  bal -- no --> off([Off by: Post correction disabled])
+  bal -- yes --> post[Post: a reversal and a corrected\nentry, both on the bank date]
+  post -- refused --> ref([Not saved: why, and what to do])
+  post -- done --> done([Row: new Journal ID, Corrected;\nthe bank transaction stays posted])
+  </pre>
+  <ul>
+    <li><strong>A correction never edits the posted entry:</strong> it posts a reversal (a reversing entry) and a corrected entry (a correcting entry) in one step, both on the bank date, and the original reads Reversed. Why: the ledger keeps every posted entry, and one step means the books are never half corrected.</li>
+    <li><strong>The bank line is locked:</strong> account, amount, date and the bank's memo stay as the bank sent them, and an (i) says why and points to Adjust balance for a wrong bank figure. Why: the line is the bank's record; it keeps the entry tied to the same bank transaction and the account matching the bank.</li>
+    <li><strong>Changing a category is one action on Posted,</strong> on a row with one line of the manager's: pick, confirm, done. Why: a mis-categorised transaction is the everyday fix, and it needs no dialog.</li>
+    <li><strong>A split must add up to the bank amount</strong> before it can post, and lines go only to categories and accounts that take entries by hand. Why: the bank amount is fixed, so the manager's lines can only divide it.</li>
+    <li><strong>The bank transaction moves to the corrected entry</strong> and stays posted; it never returns to For review. A grouped entry is corrected whole. Why: ungrouping or unposting would offer a bank transaction for review twice.</li>
+    <li><strong>The explanations sit behind (i) popovers,</strong> on "Corrects JE-n" and on the bank line, with "Posting adds" always in view. Why: the dialog stays short, and the list of what posting adds already says what happens.</li>
+    <li><strong>A viewer sees no correction control;</strong> the trail reads "Corrected by a manager".</li>
   </ul>
 </section>
 
