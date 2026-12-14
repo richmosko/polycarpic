@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 Batch of small items left by POLY-211 (PR #222).
@@ -41,3 +41,13 @@ Follow-ups from POLY-219 (Correct imported entries), 2026-12-14. Sources: `proce
 - Folded account path: the full path shows only in the browser's native `title` tooltip, which the Principal found too small on his walk. The designer's proposal: make the folded "…" a button ("Show full path") that unfolds the path in place at the row's text size; it must work on touch. Shared `AcctPath`, so it changes every folded path.
 - Architect advisory A2: the Posted read makes two more queries per page load over at most 100 entries; unmeasured.
 - A future "close a bank account" issue designs its own states; POLY-219 removed the closed-account refusal because nothing creates that state.
+
+### @team-lead — 2026-12-14
+
+Follow-ups from POLY-222 (Ungroup), 2026-12-14:
+- A viewer's trail shows an original's category without its tax treatment ("7100" where a manager sees "7100 · Not deductible"): the trail's line data carries no tax tag and a viewer has no account list (design check F4). Whether a viewer should see tax treatment is the Principal's decision; the fix is in the trail read.
+- New journal entry: the (i) "Debit and credit, in plain words" expands in place and redraws the dialog; it should open its own popover like the other (i) icons (the Principal, on the POLY-222 walk).
+- Two separate amount parsers exist (architect's build-review advisory 2); fold into one.
+- The 390 px wrap pin's check that a signed amount in the dialog subtitle stays on one line has never been shown red (it holds without its rule).
+- The original's "Imported from" line on a grouped original shows the count and signed total (V1 form (b)); showing the original's description is cleared by seceng (seceng-conditions.md §10 @ 4c53f25f) if wanted.
+- The drawn inactive pre-filled category state had no test before it was removed.

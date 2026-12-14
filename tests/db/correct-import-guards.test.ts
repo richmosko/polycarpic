@@ -49,6 +49,12 @@ async function replace(q: Q, E: string, o: { marker?: string; replaces?: string 
   }
   return r;
 }
+/** POLY-222 (ruling §2.2, §3.3): R, then every draft of E routed to it by app.route_import_drafts, as correctImportEntry does. */
+async function replaceRouted(q: Q, E: { entry: string; drafts: string[] }, o: Parameters<typeof replace>[2] = {}): Promise<string> {
+  const r = await replace(q, E.entry, o);
+  await q(`SELECT app.route_import_drafts($1::uuid, $2::uuid[])`, [r, E.drafts]);
+  return r;
+}
 /** A planted superuser transaction (rolled back); `fn` gets its q. The manager is the stamped actor. */
 async function planted<T>(fn: (q: Q) => Promise<T>): Promise<T> {
   const p = await openPlanted(db, w.manager.id);
@@ -62,10 +68,10 @@ async function refusal(p: Promise<unknown>): Promise<{ code: string; message: st
 const asJournal = (q: Q) => q(`SET LOCAL ROLE poly_journal`);
 
 // ------------------------------------------------------------------ the positive case (everything below refuses a variant of it)
-describe('the raw correction as poly_app commits: V then R, both import-checked, the drafts moved by the database (X5)', () => {
-  it('V and R written by raw SQL as poly_app commit; every draft of a grouped E is on R and none on E  [red if: the X5 trigger is absent or moves one draft]', async () => {
+describe('the raw correction as poly_app commits: V, R, then the drafts routed by app.route_import_drafts (POLY-222 §2.2, §3.3)', () => {
+  it('V, R and the route written by raw SQL as poly_app commit; every draft of a grouped E is on R and none on E  [red if: the mover is absent or moves one draft]', async () => {
     const E = await postedImport(w, 2);
-    const R = await asUser(w.manager, async (q) => { await reverse(q, E.entry); return replace(q, E.entry); });
+    const R = await asUser(w.manager, async (q) => { await reverse(q, E.entry); return replaceRouted(q, E); });
     expect(draftsOf(db, R)).toEqual([...E.drafts].sort());
     expect(draftsOf(db, E.entry)).toEqual([]);
   });
@@ -128,15 +134,15 @@ describe('X5 step 1 / S1: the marker is kept both ways (T8)', () => {
   });
 });
 
-describe('X5 step 4: a replacement of an entry that links no draft is refused', () => {
-  it('planted: an import entry with no draft (its import check off in the rolled-back transaction), reversed and replaced: 23514 at R\'s insert  [red if: step 4 removed]', async () => {
+describe('X5 step 4 removed (POLY-222 §2.2, A3): a replacement routed no draft is refused by G4 at commit, not at its insert', () => {
+  it('planted: E reversed and replaced with no route call; R\'s insert passes and moves nothing; the import check (journal_entry_40_import) fired then refuses with "journal entry R is linked to no draft"  [red if: X5 steps 3–4 kept, so R\'s insert moves the drafts]', async () => {
+    const E = await postedImport(w, 2);
     await planted(async (q) => {
-      const E = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, DATE '2026-01-12', 'planted', 'import') RETURNING id`, [w.e]))[0].id as string;
-      await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', -5, -5), ($1, $2, 2, $4, 'USD', 5, 5)`, [E, w.e, w.cash, w.expenses]);
-      await reverse(q, E);
-      const f = await refusal(replace(q, E));
-      expect(f.code).toBe('23514');
-      expect(f.message).toMatch(new RegExp(`^journal entry ${UUID} replaces an entry that links no draft$`));
+      await reverse(q, E.entry);
+      const R = await replace(q, E.entry);
+      expect((await q(`SELECT count(*)::int AS n FROM public.draft WHERE entry_id = $1`, [R]))[0].n, 'R\'s insert moved no draft').toBe(0);
+      const f = await refusal(q(`SET CONSTRAINTS journal_entry_40_import IMMEDIATE`));
+      expect(f).toEqual({ code: '23514', message: `journal entry ${R} is linked to no draft` });
     });
   });
 });
@@ -223,7 +229,7 @@ describe('D14: a posted draft is frozen except for the database\'s own move (T1,
     const E = await postedImport(w, 2, { draftMemo: 'kept memo' });
     expect(rowsOf(db, `SELECT count(*) FROM public.draft WHERE memo = 'kept memo' AND id IN ('${E.drafts.join("','")}')`)).toEqual([['2']]);
     const before = rowsOf(db, `SELECT id, version, actor_kind, actor_id, coalesce(memo, ''), updated_at::text FROM public.draft WHERE id IN ('${E.drafts.join("','")}') ORDER BY id`);
-    const R = await asUser(w.manager, async (q) => { await reverse(q, E.entry); return replace(q, E.entry); });
+    const R = await asUser(w.manager, async (q) => { await reverse(q, E.entry); return replaceRouted(q, E); });
     expect(draftsOf(db, R)).toHaveLength(2);
     expect(rowsOf(db, `SELECT id, version, actor_kind, actor_id, coalesce(memo, ''), updated_at::text FROM public.draft WHERE id IN ('${E.drafts.join("','")}') ORDER BY id`)).toEqual(before);
   });
@@ -259,7 +265,7 @@ describe('X4: no draft stays linked to a reversed entry (T2, T10)', () => {
   });
   it('T2 positive: the same V then R with constraints left deferred commits  [the passing case beside both points]', async () => {
     const E = await postedImport(w, 2);
-    const R = await asUser(w.manager, async (q) => { await reverse(q, E.entry); return replace(q, E.entry); });
+    const R = await asUser(w.manager, async (q) => { await reverse(q, E.entry); return replaceRouted(q, E); });
     expect(draftsOf(db, R)).toHaveLength(2);
   });
 });
@@ -269,25 +275,25 @@ describe('the replacement passes the import checks on the bank rows, never on th
   const MISMATCH = new RegExp(`^journal entry ${UUID} custodial leg does not match its raw transactions$`);
   it('R with the bank amount changed (and the manager line to balance) is refused at commit (G5)  [red if: draft_40_import / journal_entry_40_import skipped for a replacement]', async () => {
     const E = await postedImport(w, 1, { amounts: ['-20.00'] });
-    const f = await refusedAt(w.manager, async (q) => { await reverse(q, E.entry); await replace(q, E.entry, { lines: [[w.cash, '-21.00'], [w.expenses, '21.00']] }); });
+    const f = await refusedAt(w.manager, async (q) => { await reverse(q, E.entry); await replaceRouted(q, E, { lines: [[w.cash, '-21.00'], [w.expenses, '21.00']] }); });
     expect([f.stage, f.code]).toEqual(['commit', '23514']);
     expect(f.message).toMatch(MISMATCH);
   });
   it('R with a ±X pair added on the bank account is refused at commit (the multiset, L4)  [red if: the bank leg compared by sum]', async () => {
     const E = await postedImport(w, 1, { amounts: ['-20.00'] });
-    const f = await refusedAt(w.manager, async (q) => { await reverse(q, E.entry); await replace(q, E.entry, { lines: [[w.cash, '-20.00'], [w.cash, '5.00'], [w.cash, '-5.00'], [w.expenses, '20.00']] }); });
+    const f = await refusedAt(w.manager, async (q) => { await reverse(q, E.entry); await replaceRouted(q, E, { lines: [[w.cash, '-20.00'], [w.cash, '5.00'], [w.cash, '-5.00'], [w.expenses, '20.00']] }); });
     expect([f.stage, f.code]).toEqual(['commit', '23514']);
     expect(f.message).toMatch(MISMATCH);
   });
   it('R dated a day off is refused at commit (G3)  [red if: the date check skipped for a replacement]', async () => {
     const E = await postedImport(w, 1);
-    const f = await refusedAt(w.manager, async (q) => { await reverse(q, E.entry); await replace(q, E.entry, { date: '2026-01-13' }); });
+    const f = await refusedAt(w.manager, async (q) => { await reverse(q, E.entry); await replaceRouted(q, E, { date: '2026-01-13' }); });
     expect([f.stage, f.code]).toEqual(['commit', '23514']);
     expect(f.message).toMatch(new RegExp(`^journal entry ${UUID} date differs from its raw transactions$`));
   });
   it('R with the bank line moved to Suspense is refused at commit  [red if: the custodial leg not required]', async () => {
     const E = await postedImport(w, 1, { amounts: ['-20.00'] });
-    const f = await refusedAt(w.manager, async (q) => { await reverse(q, E.entry); await replace(q, E.entry, { lines: [[w.suspense, '-20.00'], [w.expenses, '20.00']] }); });
+    const f = await refusedAt(w.manager, async (q) => { await reverse(q, E.entry); await replaceRouted(q, E, { lines: [[w.suspense, '-20.00'], [w.expenses, '20.00']] }); });
     expect([f.stage, f.code]).toEqual(['commit', '23514']);
     expect(f.message).toMatch(MISMATCH);
   });

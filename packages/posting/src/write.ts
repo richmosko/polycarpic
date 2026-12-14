@@ -10,7 +10,7 @@ import {
   MAX_GROUP_ROWS,
   memoProblem,
   scaled,
-  shortDate,
+  entryDescription,
   type Gate,
   type AccountType,
   signedLine,
@@ -163,12 +163,11 @@ async function post(tx: Tx, entityId: string, raws: Raw[], drafts: Locked[], lin
     const amount = decimalOf(signedLine(l));
     return { accountId: l.accountId!, currency: 'USD', nativeAmount: amount, baseAmount: amount, ...(l.memo ? { memo: l.memo } : {}) };
   });
-  // With no memo the entry takes the payee every row shares, else the group's default text.
-  const payees = new Set(raws.map((r) => cleanBankText(r.payee, BANK_TEXT_MAX)));
+  // With no memo the entry takes the payee every row shares, else the group's default text (entryDescription, Q4-A).
   const entry = await postEntry(tx, {
     entityId,
     postingDate: raws[0]!.posted_date,
-    description: memo || (payees.size === 1 ? [...payees][0]! : `${raws.length} transactions, ${shortDate(raws[0]!.posted_date)}`),
+    description: memo || entryDescription(raws.map((r) => cleanBankText(r.payee, BANK_TEXT_MAX)), raws[0]!.posted_date),
     sourceRef: 'import',
     lines: [...bankLines, ...managerLines],
   });

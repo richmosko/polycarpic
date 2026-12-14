@@ -11,6 +11,7 @@ const row = (o: Partial<PostedRow> = {}): PostedRow => ({
   kind: 'imported', rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Whole Foods Market', amount: '-84.12', currency: 'USD', source,
   journalNumber: '221', description: 'Whole Foods Market', lines: [mline('rest', '84.12', 'debit', 'lunch')], postedBy: { kind: 'manager' }, postedAt: '2026-09-12T09:41:00.000Z',
   entryId: 'e221', corrected: false, trail: [], bankLines: [{ path: 'Assets › Bank Y checking', side: 'credit', amount: '84.12', memo: 'WHOLEFDS 123' }], correctable: 'yes',
+  ungroupable: 'one_line', bankLine: null, // POLY-222 ruling §4 (D8), Addendum 1 A1.1
   ...o,
 } as PostedRow);
 

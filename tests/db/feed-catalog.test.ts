@@ -12,11 +12,12 @@ import { FEED_DEFINERS, FEED_FN, FEED_GUARD, FEED_TABLE, FEED_TRIGGERS, FEED_VIE
 let db: string;
 beforeAll(() => { db = cloneMigrated(); });
 
-describe('definers.json (139 since POLY-219) against the catalog', () => {
-  it('139 entries (POLY-219 adds two); the five new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
+describe('definers.json (140 since POLY-222) against the catalog', () => {
+  it('140 entries (POLY-219 adds two, POLY-222 one); the five new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
     const allow = loadAllow();
-    expect(allow).toHaveLength(139); // POLY-219 0056: repoint_import_drafts, check_draft_entry_live
+    expect(allow).toHaveLength(140); // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts
     const by = (sig: string) => allow.find((a) => a.function === sig);
+    expect(by('app.route_import_drafts(p_successor uuid, p_drafts uuid[])'), 'the mover (POLY-222 §2.3)').toMatchObject({ owner: 'poly_journal', execute: ['poly_app'] });
     for (const sig of ['app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial uuid, p_start date)', 'app.move_feed_start(p_entity uuid, p_custodial uuid, p_start date, p_reason text)']) {
       expect(by(sig), sig).toMatchObject({ owner: 'poly_journal', execute: ['poly_app'] });
     }
@@ -178,9 +179,9 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 });
 
 describe('one source of truth for the db package files', () => {
-  it('the journal and the snapshot carry 0056 (POLY-219)', () => {
+  it('the journal and the snapshot carry 0057 (POLY-222)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0056_/);
+    expect(journal.at(-1)!.tag).toMatch(/^0057_/);
   });
 });
 

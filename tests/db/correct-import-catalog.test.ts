@@ -18,14 +18,14 @@ const BODIES = `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p
 const MOVERS = `${BODIES} AND p.prosrc ~* 'UPDATE\\s+public\\.draft\\M' ORDER BY 1`;
 
 describe('the poly_journal definers (T15, SC3)', () => {
-  it('are exactly the 25 before 0056 plus repoint_import_drafts and check_draft_entry_live (27), each search_path pinned to empty  [red if: a definer added or dropped]', () => {
+  it('are exactly the 25 before 0056 plus repoint_import_drafts and check_draft_entry_live, plus 0057\'s route_import_drafts (28), each search_path pinned to empty  [red if: a definer added or dropped]', () => {
     const got = rowsOf(db, DEFINERS);
-    expect(got.map((r) => r[0]).sort()).toEqual([...DEFINERS_BEFORE, ...NEW_DEFINERS].sort());
-    expect(got).toHaveLength(27);
+    expect(got.map((r) => r[0]).sort()).toEqual([...DEFINERS_BEFORE, ...NEW_DEFINERS, 'route_import_drafts'].sort());
+    expect(got).toHaveLength(28);
     for (const [name, , config] of got) expect(config.split(','), name).toContain('search_path=""');
   });
-  it('only repoint_import_drafts has an UPDATE of public.draft in its body; none runs EXECUTE of a string or format()  [red if: a second definer that moves drafts]', () => {
-    expect(rowsOf(db, MOVERS).map((r) => r[0])).toEqual(['repoint_import_drafts']);
+  it('only route_import_drafts has an UPDATE of public.draft in its body (POLY-222 SC3; repoint_import_drafts lost its own); none runs EXECUTE of a string or format()  [red if: a second definer that moves drafts, or repoint kept its UPDATE]', () => {
+    expect(rowsOf(db, MOVERS).map((r) => r[0])).toEqual(['route_import_drafts']);
     expect(rowsOf(db, `${BODIES} AND p.prosrc ~* '\\mEXECUTE\\s+(format\\s*\\(|''|\\$|[a-z_]+\\s*(;|\\|\\||USING))' ORDER BY 1`)).toEqual([]);
   });
   it('the planted fault: a second poly_journal definer that updates draft, created and rolled back here, is caught by the same predicate  [shows the pin can fail]', () => {
@@ -35,7 +35,7 @@ describe('the poly_journal definers (T15, SC3)', () => {
       ${MOVERS};
       ROLLBACK;`, db);
     expect(r.ok, r.err).toBe(true);
-    expect(r.rows.map((x) => x[0])).toEqual(['qa_planted_mover', 'repoint_import_drafts']);
+    expect(r.rows.map((x) => x[0])).toEqual(['qa_planted_mover', 'route_import_drafts']);
   });
   it('poly_journal is NOLOGIN; the one login role that is a member is poly_migrator, by SET ROLE only (INHERIT FALSE, roles.sql C-85), so no login role holds its draft grant by inheritance  [red if: a login role inherits poly_journal]', () => {
     expect(rowsOf(db, `SELECT rolcanlogin::text FROM pg_roles WHERE rolname = 'poly_journal'`)).toEqual([['false']]);

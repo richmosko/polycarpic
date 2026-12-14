@@ -1,0 +1,41 @@
+/* Ungroup entry (POLY-222): DESIGN screen.css § ungroup-entry.html, under .txn like transactions.css. Tokens only. */
+.txn .ug-row { display: grid; grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1fr) 96px 128px; column-gap: 8px; align-items: center; padding: 5px 0; font-size: 13px; }
+.txn .ug-head { font-size: 12px; color: var(--muted-foreground); padding: 6px 0 4px; border-bottom: 1px solid var(--border); }
+.txn .ug-head .ml-num { font-family: inherit; }
+.txn .ug-acct, .txn .ug-memo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.txn .ug-acct .acct-mid { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.txn .ug-acct .acct-more { display: inline; }
+.txn .ug-row.is-bank .ml-label .icon { vertical-align: -2px; margin-right: 4px; color: var(--muted-foreground); }
+.txn .select.ug-select { height: 32px; padding-top: 0; padding-bottom: 0; }
+.txn .ml-note.ug-note { padding-top: 6px; }
+.txn .ug-bank + .cl-eyebrow { margin-top: 16px; }
+.txn .ug-entries { display: grid; gap: 12px; }
+.txn .ug-entry { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; background: var(--card); }
+.txn .ug-entry-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; font-size: 13px; }
+.txn .ug-entry-name { font-weight: 600; }
+.txn .ug-entry-meta { font-size: 12px; color: var(--muted-foreground); }
+.txn .ug-entry-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.txn .ug-entry-fields .field { margin: 0; }
+.txn .ug-entry.is-invalid { border-color: var(--destructive); }
+.txn .ug-zero { display: inline-flex; align-items: flex-start; gap: 6px; margin-top: 0; }
+.txn .ug-zero .icon { flex: none; margin-top: 1px; }
+.txn .ug-entry-note { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
+.txn .ug-entry-legs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 10px; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.txn .ug-entry-legs .leg-side { margin-right: 2px; }
+.txn .ug-bal { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+@media (max-width: 760px) {
+  .txn .ug-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label amt" "acct acct" "memo memo" "to to"; row-gap: 6px; padding: 10px 0; }
+  .txn .ug-row.is-bank + .ug-row.is-bank { border-top: 1px solid var(--border); }
+  .txn .ug-head { display: none; }
+  .txn .ug-row > .ml-label { grid-area: label; }
+  .txn .ug-row > .ug-amt { grid-area: amt; }
+  .txn .ug-row > .ug-acct { grid-area: acct; white-space: normal; }
+  .txn .ug-row > .ug-memo { grid-area: memo; white-space: normal; overflow-wrap: anywhere; }
+  .txn .ug-row > .ug-to { grid-area: to; }
+  .txn .ug-acct .acct-mid { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .txn .ug-acct .acct-more { display: none; }
+  .txn .select.ug-select { width: 100%; height: 44px; }
+  .txn .ml-note.ug-note { padding-left: 0; }
+  .txn .ug-entry-fields { grid-template-columns: minmax(0, 1fr); }
+  .txn .ug-bal { flex-basis: 100%; margin-left: 0; }
+}

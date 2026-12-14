@@ -77,7 +77,8 @@
     "begin_export": ["packages/ledger/src/export.ts"],
     "complete_export": ["packages/ledger/src/export.ts"],
     "recheck_export": ["packages/ledger/src/export.ts"],
-    "confirm_reset_code": ["packages/auth/src/anchor.ts"]
+    "confirm_reset_code": ["packages/auth/src/anchor.ts"],
+    "route_import_drafts": ["packages/ledger/src/import-route.ts"]
   },
   "confinedMembers": { "enterNewUser": ["packages/auth/src/user-hooks.ts", "packages/db/src/context.ts"] }
 }

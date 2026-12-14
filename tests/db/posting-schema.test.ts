@@ -150,7 +150,7 @@ describe('who reaches the tables', () => {
       'public.custodial_account SELECT(account_type,entity_id,id)',
       'public.custodial_feed_current SELECT', 'public.custodial_feed_range INSERT', 'public.custodial_feed_range SELECT', // POLY-220 §3.1, §3.2
       'public.draft SELECT(entity_id,entry_id,id,raw_transaction_id)',
-      'public.draft UPDATE(entry_id)', // POLY-219 0056 (X5): the import repoint moves a draft to its entry's replacement
+      'public.draft UPDATE(entry_id)', // POLY-219 0056 granted it; since POLY-222 0057 route_import_drafts is its one user (the privilege is unchanged)
       'public.draft_line DELETE',
       'public.draft_line SELECT(draft_id,entity_id,id)',
       'public.entity_journal_counter INSERT',

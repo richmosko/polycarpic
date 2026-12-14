@@ -140,6 +140,8 @@ export interface ManualTrailEntry {
   /** ISO 8601. */
   postedAt: string;
   lines: ManualLineDTO[];
+  /** On an `original`: every entry that replaces it (POLY-222 §3.5). Two or more reads "Ungrouped", else "Corrected". No actor. */
+  replacedBy: { entryId: string; journalNumber: string; rawTransactionId: string | null }[];
 }
 /** A live hand entry on the Posted list: a manual entry or an opening balance. A viewer's `postedBy` is `{ kind: 'manager' }` and no actor id appears. */
 export interface ManualRow {
@@ -201,6 +203,10 @@ export interface PostedRow {
   bankLines: { path: string; side: 'debit' | 'credit'; amount: string; memo: string | null }[];
   /** `transfer`: no manager line (D5). */
   correctable: 'yes' | 'transfer';
+  /** Ungroup (POLY-222 §4, D8): `one_line` when the entry has fewer than two bank lines; `unmatched` when its loaded rows do not pair exactly with its bank lines. */
+  ungroupable: 'yes' | 'one_line' | 'unmatched';
+  /** Addendum 1 A1.1: the 0-based index into the entry's `bankLines` the read's pairing gave this row; null unless `ungroupable` is `yes`. */
+  bankLine: number | null;
 }
 
 export interface PostableAccount {
@@ -440,3 +446,9 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
   zero_amount: () => "$0.00 from the bank, so it can’t be posted.",
   not_manager: (_check, c) => `You can view ${c.entityName} but not post in it. An owner can change your role.`,
 };
+
+/** An imported entry's default description (Q4-A): the one payee every row shares, else `n transactions, <date>`. Payees are already cleaned. */
+export function entryDescription(payees: readonly string[], postedDate: string): string {
+  const one = new Set(payees);
+  return one.size === 1 ? [...one][0]! : `${payees.length} transactions, ${shortDate(postedDate)}`;
+}

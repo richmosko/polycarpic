@@ -77,6 +77,9 @@ test('the export list is exactly the ruled one', () => {
       'correctImportEntry',
       'entryTrails',
       'bankLinesOf',
+      // POLY-222 ruling §3.1, §3.4: the one pairing function and the ungroup writer
+      'pairBankLines',
+      'ungroupImportEntry',
     ].sort(),
   );
 });

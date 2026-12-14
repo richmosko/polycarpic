@@ -61,6 +61,7 @@ const WANT = [
   'POST /api/v1/entities/{id}/invitations',
   'POST /api/v1/entities/{id}/journal-entries',
   'POST /api/v1/entities/{id}/journal-entries/{entryId}/correct',
+  'POST /api/v1/entities/{id}/journal-entries/{entryId}/ungroup', // POLY-222 §5
   'POST /api/v1/entities/{id}/offers',
   'POST /api/v1/me/notices/read',
   'POST /api/v1/me/offers/lookup',

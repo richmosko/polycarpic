@@ -150,7 +150,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -226,7 +228,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -482,7 +486,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -558,7 +564,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -634,7 +642,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -710,7 +720,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -786,7 +798,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -941,7 +955,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1017,7 +1033,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1093,7 +1111,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1169,7 +1189,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1245,7 +1267,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1321,7 +1345,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1397,7 +1423,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1473,7 +1501,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1586,7 +1616,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1662,7 +1694,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1738,7 +1772,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1814,7 +1850,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1890,7 +1928,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -1966,7 +2006,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2042,7 +2084,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2118,7 +2162,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2283,7 +2329,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2359,7 +2407,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2435,7 +2485,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2511,7 +2563,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2587,7 +2641,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2663,7 +2719,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2739,7 +2797,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -2815,7 +2875,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -3241,7 +3303,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -3317,7 +3381,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -3393,7 +3459,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -3747,7 +3815,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -3823,7 +3893,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -3899,7 +3971,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4125,7 +4199,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4201,7 +4277,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4277,7 +4355,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4353,7 +4433,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4429,7 +4511,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4505,7 +4589,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4581,7 +4667,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4717,7 +4805,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4793,7 +4883,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4869,7 +4961,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -4945,7 +5039,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5142,7 +5238,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5218,7 +5316,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5294,7 +5394,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5458,7 +5560,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5534,7 +5638,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5610,7 +5716,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5686,7 +5794,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5762,7 +5872,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -5982,7 +6094,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6058,7 +6172,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6134,7 +6250,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6210,7 +6328,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6286,7 +6406,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6503,7 +6625,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6579,7 +6703,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6655,7 +6781,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6731,7 +6859,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6807,7 +6937,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -6962,7 +7094,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7038,7 +7172,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7114,7 +7250,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7190,7 +7328,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7323,7 +7463,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     },
@@ -7336,6 +7478,11 @@
                       "format": "date",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
+                    },
+                    "group": {
+                      "maximum": 200,
+                      "minimum": 1,
+                      "type": "integer"
                     },
                     "journalNumber": {
                       "pattern": "^\\d+$",
@@ -7418,7 +7565,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7494,7 +7643,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7570,7 +7721,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7740,7 +7893,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7816,7 +7971,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7892,7 +8049,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -7968,7 +8127,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -8044,7 +8205,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -8396,7 +8559,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -8472,7 +8637,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -8548,7 +8715,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -8624,7 +8793,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -8700,7 +8871,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     },
@@ -8797,7 +8970,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -8873,7 +9048,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     },
@@ -8970,7 +9147,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -9357,7 +9536,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -9433,7 +9614,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -9509,7 +9692,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -9585,7 +9770,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -9661,7 +9848,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -9737,7 +9926,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -9951,7 +10142,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10027,7 +10220,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10103,7 +10298,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10179,7 +10376,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10255,7 +10454,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10331,7 +10532,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10407,7 +10610,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10483,7 +10688,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10586,7 +10793,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10662,7 +10871,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10738,7 +10949,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10814,7 +11027,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10890,7 +11105,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -10966,7 +11183,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11250,7 +11469,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11326,7 +11547,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11402,7 +11625,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11478,7 +11703,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11554,7 +11781,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11630,7 +11859,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11706,7 +11937,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11886,7 +12119,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -11962,7 +12197,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12038,7 +12275,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12185,7 +12424,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12261,7 +12502,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12337,7 +12580,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12413,7 +12658,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12489,7 +12736,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12565,7 +12814,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12641,7 +12892,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -12930,7 +13183,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -13006,7 +13261,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -13082,7 +13339,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -13158,7 +13417,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -13291,7 +13552,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     },
@@ -13304,6 +13567,11 @@
                       "format": "date",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
+                    },
+                    "group": {
+                      "maximum": 200,
+                      "minimum": 1,
+                      "type": "integer"
                     },
                     "journalNumber": {
                       "pattern": "^\\d+$",
@@ -13386,7 +13654,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -13462,7 +13732,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -13595,7 +13867,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     },
@@ -13608,6 +13882,11 @@
                       "format": "date",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
+                    },
+                    "group": {
+                      "maximum": 200,
+                      "minimum": 1,
+                      "type": "integer"
                     },
                     "journalNumber": {
                       "pattern": "^\\d+$",
@@ -13690,7 +13969,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -14069,7 +14350,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -14145,7 +14428,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -14221,7 +14506,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -14297,7 +14584,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -14430,7 +14719,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     },
@@ -14443,6 +14734,11 @@
                       "format": "date",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
+                    },
+                    "group": {
+                      "maximum": 200,
+                      "minimum": 1,
+                      "type": "integer"
                     },
                     "journalNumber": {
                       "pattern": "^\\d+$",
@@ -14525,7 +14821,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -14601,7 +14899,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -14734,7 +15034,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     },
@@ -14747,6 +15049,11 @@
                       "format": "date",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
+                    },
+                    "group": {
+                      "maximum": 200,
+                      "minimum": 1,
+                      "type": "integer"
                     },
                     "journalNumber": {
                       "pattern": "^\\d+$",
@@ -14829,7 +15136,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -14850,6 +15159,1014 @@
           }
         ],
         "summary": "Correct a hand entry, an opening balance, an adjustment or an imported entry: a reversal and a replacement, both or neither (never an edit)"
+      }
+    },
+    "/api/v1/entities/{id}/journal-entries/{entryId}/ungroup": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "groups": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "description": {
+                          "maxLength": 4000,
+                          "type": "string"
+                        },
+                        "rawTransactionIds": {
+                          "items": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "maxItems": 200,
+                          "minItems": 1,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "rawTransactionIds",
+                        "description",
+                        "accountId"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 200,
+                    "minItems": 2,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "groups"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entries": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "entryId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "journalNumber": {
+                            "pattern": "^\\d+$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entryId",
+                          "journalNumber"
+                        ],
+                        "type": "object"
+                      },
+                      "minItems": 2,
+                      "type": "array"
+                    },
+                    "reversal": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "entryId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "journalNumber": {
+                          "pattern": "^\\d+$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entryId",
+                        "journalNumber"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "reversal",
+                    "entries"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Ungrouped"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity or entry, or the caller is not a member"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "bound": {
+                      "enum": [
+                        "feed",
+                        "entry"
+                      ],
+                      "type": "string"
+                    },
+                    "by": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "member",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "former",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "manager",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    },
+                    "date": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
+                    "group": {
+                      "maximum": 200,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "journalNumber": {
+                      "pattern": "^\\d+$",
+                      "type": "string"
+                    },
+                    "line": {
+                      "maximum": 50,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "already_corrected (with who corrected it and when, when visible), ungroup_unmatched (the bank lines do not pair exactly with the transactions), or import_check"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_large: the body is over 128 KiB"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "bound": {
+                      "enum": [
+                        "feed",
+                        "entry"
+                      ],
+                      "type": "string"
+                    },
+                    "by": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "member",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "former",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "manager",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    },
+                    "date": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
+                    "feedStart": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
+                    "group": {
+                      "maximum": 200,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "journalNumber": {
+                      "pattern": "^\\d+$",
+                      "type": "string"
+                    },
+                    "line": {
+                      "maximum": 50,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "ungroup_groups (not a split of the entry's transactions, or the 1-based group adds up to zero), inactive_account or not_postable (with the 1-based group), or not_correctable"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Ungroup an imported entry: a reversal and one entry per group of its bank transactions, each with its own bank lines and category (never an edit)"
       }
     },
     "/api/v1/entities/{id}/members": {
@@ -14974,7 +16291,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15050,7 +16369,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15126,7 +16447,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15267,7 +16590,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15343,7 +16668,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15419,7 +16746,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15495,7 +16824,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15571,7 +16902,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15760,7 +17093,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15836,7 +17171,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15912,7 +17249,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -15988,7 +17327,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16064,7 +17405,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16140,7 +17483,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16290,7 +17635,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16366,7 +17713,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16442,7 +17791,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16518,7 +17869,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16594,7 +17947,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16670,7 +18025,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16746,7 +18103,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -16955,7 +18314,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17031,7 +18392,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17107,7 +18470,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17183,7 +18548,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17316,7 +18683,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     },
@@ -17329,6 +18698,11 @@
                       "format": "date",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                       "type": "string"
+                    },
+                    "group": {
+                      "maximum": 200,
+                      "minimum": 1,
+                      "type": "integer"
                     },
                     "journalNumber": {
                       "pattern": "^\\d+$",
@@ -17411,7 +18785,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17487,7 +18863,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17563,7 +18941,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17777,7 +19157,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17853,7 +19235,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -17929,7 +19313,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18107,7 +19493,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18183,7 +19571,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18259,7 +19649,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18335,7 +19727,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18411,7 +19805,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18487,7 +19883,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18563,7 +19961,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18639,7 +20039,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18752,7 +20154,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18828,7 +20232,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18904,7 +20310,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -18980,7 +20388,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19056,7 +20466,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19132,7 +20544,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19208,7 +20622,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19357,7 +20773,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19433,7 +20851,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19509,7 +20929,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19585,7 +21007,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19746,7 +21170,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19822,7 +21248,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -19939,7 +21367,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20015,7 +21445,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20091,7 +21523,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20167,7 +21601,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20328,7 +21764,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20404,7 +21842,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20553,7 +21993,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20629,7 +22071,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20705,7 +22149,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20781,7 +22227,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20857,7 +22305,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -20933,7 +22383,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21076,7 +22528,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21152,7 +22606,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21228,7 +22684,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21304,7 +22762,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21380,7 +22840,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21456,7 +22918,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21571,7 +23035,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21647,7 +23113,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21723,7 +23191,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21799,7 +23269,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21875,7 +23347,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }
@@ -21951,7 +23425,9 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "import_check"
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched"
                       ],
                       "type": "string"
                     }

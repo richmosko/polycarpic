@@ -10,3 +10,4 @@ export { bankCategories, setBankCategory, BankCategoryBadAccount, BankCategoryRe
 export { postSelected, BUDGET_MS, type RowResult, type RowStatus, type Run, type SelectedOptions } from './selected.ts';
 export { cleanBankText, rulePattern } from './text.ts';
 export { confirm, confirmRow, removeRule, save, type Basis, type DialogEntry, type Posted, type RowRef, type SaveInput, type SelectedRow } from './write.ts';
+export { ungroupEntry } from './ungroup.ts';

@@ -1,13 +1,14 @@
 // The For review and Posted lists (POLY-191 ruling §4, D34, D54; seceng P1). A read and nothing else: no statement here writes, and none
 // names raw_transaction_payload (D21). Everything is read under the caller's own session and row-level security.
 import { sql, type Tx } from '@poly/db';
-import { type TrailEntry, accountPaths, adjustmentMatches, bankLinesOf, entryAccounts, entrySummaries, entryTrails, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, openingsBefore, postableAccounts, heldInfo } from '@poly/ledger';
+import { type BankLine, type TrailEntry, accountPaths, pairBankLines, adjustmentMatches, bankLinesOf, entryAccounts, entrySummaries, entryTrails, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, openingsBefore, postableAccounts, heldInfo } from '@poly/ledger';
 import {
   decimalOf,
   type AccountType,
   type Blocked,
   evaluate,
   FOR_REVIEW_LIMIT,
+  MAX_GROUP_ROWS,
   POSTED_LIMIT,
   scaled,
   type LineDTO,
@@ -33,7 +34,8 @@ const money = (amount: string): string => decimalOf(scaled(amount)!);
 /** The length a bank text is cut to, as the ledger takes it. */
 export const BANK_TEXT_MAX = 500;
 const REFERENCE_MAX = 200;
-const payeeOf = (payee: string): string => cleanBankText(payee, BANK_TEXT_MAX);
+/** The one cleaner of a raw payee for the Posted read and for ungroup's pairing (POLY-222 §4, SC4). */
+export const payeeOf = (payee: string): string => cleanBankText(payee, BANK_TEXT_MAX);
 
 /**
  * Why a row cannot post (addenda 10 and 12). Crypto wallets and tax authorities have no bank line. Anything else without one is unmapped: no
@@ -218,7 +220,17 @@ function byOf(manager: boolean, names: Map<string, string>): (actorId: string) =
 }
 
 const trailOf = (trail: readonly TrailEntry[], by: (actorId: string) => PostedBy): ManualTrailEntry[] =>
-  trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines }));
+  trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines, replacedBy: t.replacedBy }));
+
+/** `one_line` under two bank lines; otherwise the exact pairing of the entry's rows, all loaded (Addendum 1 A1.2), decides, and gives each row its line. */
+function pairedOf(bank: readonly BankLine[], rows: readonly RawRead[]): { ungroupable: PostedRow['ungroupable']; lines: Map<string, number> | null } {
+  if (bank.length < 2) return { ungroupable: 'one_line', lines: null };
+  const lines = pairBankLines(
+    bank.map((l) => ({ custodialAccountId: l.custodialAccountId, currency: l.currency, native: l.native, memo: l.memo })),
+    rows.map((r) => ({ id: r.id, custodialAccountId: r.custodial_account_id, currency: r.currency, amount: r.amount, memo: payeeOf(r.payee) })),
+  );
+  return lines === null ? { ungroupable: 'unmatched', lines: null } : { ungroupable: 'yes', lines };
+}
 
 async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: string | undefined): Promise<PostedRow[]> {
   const base = sql`r.entity_id = ${entityId}::uuid AND r.status = 'posted' AND d.entry_id IS NOT NULL`;
@@ -233,6 +245,18 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
   const trails = await entryTrails(tx, entityId, entryIds);
   const banks = await bankLinesOf(tx, entityId, entryIds);
   const by = byOf(manager, manager ? await memberNames(tx, entityId) : new Map<string, string>());
+  // Addendum 1 A1.2: an entry with fewer loaded rows than locked lines (the one cut at POSTED_LIMIT, or the focused row's) is read whole, in one more
+  // query and only when there is one. Then D8 (§4) and each row's bank line come from the exact pairing of the entry's rows.
+  const count = new Map<string, number>();
+  for (const r of raws) count.set(r.entry_id!, (count.get(r.entry_id!) ?? 0) + 1);
+  const short = [...count].filter(([id, n]) => n < (banks.get(id)?.length ?? 0)).map(([id]) => id);
+  if (short.length > 0) {
+    const ids = (xs: readonly string[]) => sql.join(xs.map((x) => sql`${x}::uuid`), sql`, `);
+    raws.push(...(await tx.execute<RawRead>(rawRead(sql`${base} AND d.entry_id IN (${ids(short)}) AND r.id NOT IN (${ids(raws.map((r) => r.id))})`, POSTED_ORDER, 2 * MAX_GROUP_ROWS))).rows);
+  }
+  const loaded = new Map<string, RawRead[]>();
+  for (const r of raws) loaded.set(r.entry_id!, [...(loaded.get(r.entry_id!) ?? []), r]);
+  const paired = new Map([...loaded].map(([id, rs]) => [id, pairedOf(banks.get(id) ?? [], rs)]));
   const rows = raws.map((r): PostedRow => {
     const e = summaries.get(r.entry_id!)!;
     const bank = banks.get(r.entry_id!) ?? [];
@@ -256,6 +280,8 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
       trail,
       bankLines: bank.map((l) => ({ path: l.path, side: l.side, amount: l.amount, memo: l.memo })),
       correctable: e.lines.length === 0 ? 'transfer' : 'yes',
+      ungroupable: paired.get(r.entry_id!)!.ungroupable,
+      bankLine: paired.get(r.entry_id!)!.lines?.get(r.id) ?? null,
     };
   });
   return rows.sort(presentOrder);
@@ -304,6 +330,8 @@ function cutAtLimit(rows: (PostedRow | ManualRow)[], focus: ReadonlySet<string>)
   const kept = rows.slice(0, POSTED_LIMIT);
   const numbers = new Set(kept.map((r) => r.journalNumber));
   const focused = (r: PostedRow | ManualRow) => focus.has(r.kind === 'imported' ? r.rawTransactionId : r.entryId);
+  // Addendum 1 A1.2: a focused row keeps its whole entry, so its siblings list beside it.
+  for (const r of rows) if (focused(r)) numbers.add(r.journalNumber);
   return [...kept, ...rows.slice(POSTED_LIMIT).filter((r) => numbers.has(r.journalNumber) || focused(r))];
 }
 

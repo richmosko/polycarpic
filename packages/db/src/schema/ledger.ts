@@ -158,7 +158,8 @@ export const journalEntry = pgTable(
     unique('journal_entry_entity_id_journal_number_key').on(t.entityId, t.journalNumber),
     unique('journal_entry_entity_id_id_key').on(t.entityId, t.id),
     unique('journal_entry_reverses_entry_id_key').on(t.reversesEntryId),
-    unique('journal_entry_replaces_entry_id_key').on(t.replacesEntryId),
+    // POLY-222 §2.1 (migration 0057): an `import` original may have several successors (an ungroup); every other replacement stays one to one.
+    uniqueIndex('journal_entry_replaces_entry_id_key').on(t.replacesEntryId).where(sql`${t.sourceRef} IS DISTINCT FROM 'import'`),
     foreignKey({ name: 'journal_entry_reverses_fk', columns: [t.entityId, t.reversesEntryId], foreignColumns: [t.entityId, t.id] }),
     foreignKey({ name: 'journal_entry_replaces_fk', columns: [t.entityId, t.replacesEntryId], foreignColumns: [t.entityId, t.id] }),
     check('journal_entry_journal_number_check', sql`${t.journalNumber} >= 1`),

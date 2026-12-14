@@ -45,7 +45,9 @@ describe('the committed schema', () => {
       // POLY-205 ruling §4, §9: credential_keyring.state, credential_keys.published and the web's link.key_state
       'key_id', 'key_ids', 'replaced', 'state', 'published', 'retired', 'flagged', 'restored',
       // POLY-211 ruling Addendum 3: journal.manual_posted and journal.manual_corrected
-      'entry_kind', 'line_count'].sort());
+      'entry_kind', 'line_count',
+      // POLY-222 ruling §5 (SC8): journal.import_ungrouped
+      'entry_count'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
     // D30, D40: nothing that could carry a payee, memo, amount, account or database text
@@ -69,6 +71,20 @@ describe('the committed schema', () => {
     expect(validate({ ...line, ...posted, line_count: 1 })).toBe(false);
     expect(validate({ ...line, ...posted, line_count: 51 })).toBe(false);
     expect(validate({ ...line, ...posted, entry_kind: 'other' })).toBe(false);
+  });
+  // POLY-222 ruling §5, seceng SC8: journal.import_ungrouped carries entity_id, draft_count and entry_count only.
+  it('POLY-222: journal.import_ungrouped arrives whole with draft_count and entry_count; entry_count is an integer 2 to 200  [red if: entry_count left out of the schema, or unbounded]', () => {
+    expect(schema().properties.entry_count).toEqual({ type: 'integer', minimum: 2, maximum: 200 });
+    const fields = { entity_id: UUID, draft_count: 3, entry_count: 2 };
+    const { log, json } = make();
+    log.info('journal.import_ungrouped', fields);
+    const { ts: _ts, level: _l, service: _s, event: _e, ...rest } = json()[0];
+    expect(rest).toEqual(fields);
+    expect(json()[0]).not.toHaveProperty('dropped');
+    const line = { ts: '2026-12-14T12:00:00.000Z', level: 'info', service: 'web', event: 'journal.import_ungrouped' };
+    expect(validate({ ...line, ...fields })).toBe(true);
+    expect(validate({ ...line, ...fields, entry_count: 200 })).toBe(true);
+    for (const bad of [1, 201, 2.5, '2']) expect(validate({ ...line, ...fields, entry_count: bad }), String(bad)).toBe(false);
   });
   const COUNTS = ['count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed'] as const;
   it('POLY-191: the gate is G1 to G6 and the posting counts are integers bounded by the route caps  [red if: a posting field is free text or unbounded]', () => {

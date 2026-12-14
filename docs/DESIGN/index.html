@@ -28,7 +28,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.49.0</span>
+    <span><strong>Version:</strong> 0.50.0</span>
     <span><strong>Last updated:</strong> 2026-12-14</span>
   </div>
 </header>
@@ -1128,9 +1128,34 @@ flowchart TD
     <li><strong>The bank line is locked:</strong> account, amount, date and the bank's memo stay as the bank sent them, and an (i) says why and points to Adjust balance for a wrong bank figure. Why: the line is the bank's record; it keeps the entry tied to the same bank transaction and the account matching the bank.</li>
     <li><strong>Changing a category is one action on Posted,</strong> on a row with one line of the manager's: pick, confirm, done. Why: a mis-categorised transaction is the everyday fix, and it needs no dialog.</li>
     <li><strong>A split must add up to the bank amount</strong> before it can post, and lines go only to categories and accounts that take entries by hand. Why: the bank amount is fixed, so the manager's lines can only divide it.</li>
-    <li><strong>The bank transaction moves to the corrected entry</strong> and stays posted; it never returns to For review. A grouped entry is corrected whole. Why: ungrouping or unposting would offer a bank transaction for review twice.</li>
+    <li><strong>The bank transaction moves to the corrected entry</strong> and stays posted; it never returns to For review. A grouped entry is corrected whole; separating its bank transactions is Ungroup (5.26). Why: unposting would offer a bank transaction for review twice.</li>
     <li><strong>The explanations sit behind (i) popovers,</strong> on "Corrects JE-n" and on the bank line, with "Posting adds" always in view. Why: the dialog stays short, and the list of what posting adds already says what happens.</li>
     <li><strong>A viewer sees no correction control;</strong> the trail reads "Corrected by a manager".</li>
+  </ul>
+  <h3 id="flow-ungroup-entry">5.26 Ungrouping an entry</h3>
+  <p class="section-hint"><strong>Story:</strong> a manager or owner ungroups an entry posted from two or more bank transactions (a grouped entry, or a matched transfer) into separate entries, choosing which bank transactions go together; no bank line changes and nothing returns to For review. Screens: <a href="styled-screens/ungroup-entry.html">ungroup-entry.html</a>; spec: <code>design-system-spec.md</code> § Ungrouping an entry.</p>
+  <pre class="mermaid">
+flowchart TD
+  row([Posted: a row of an entry]) -- "Journal ID popover" --> n{Two or more\nbank transactions?}
+  n -- "no" --> one([Correct entry only;\nno Ungroup])
+  n -- yes --> ok{Every bank line\nmatched exactly?}
+  ok -- no --> dis([Ungroup disabled;\nthe popover says why])
+  ok -- yes --> dlg[Ungroup entry: each bank line locked,\neach in its own new entry]
+  dlg -- "New entry per line" --> grp{At least two\nnew entries?}
+  grp -- no --> blk([Ungroup disabled:\nput them in at least two entries])
+  grp -- yes --> cat[Each new entry: description pre-filled,\ncategory 1900 Suspense]
+  cat --> post[Post: one reversal and\none entry per group, on the bank date]
+  post -- refused --> ref([Not saved: why, and what to do])
+  post -- done --> done([Rows: new Journal IDs, Ungrouped;\neach bank transaction stays posted])
+  </pre>
+  <ul>
+    <li><strong>Ungroup starts from the Journal ID popover,</strong> beside Correct entry, and only on an entry with two or more bank transactions; it shows disabled, with the reason, when a bank line has no exact match. Why: the manager learns before filling in anything that it cannot post; the popover is where an entry's bank transactions are listed, and Correct entry posts one corrected entry, a different result.</li>
+    <li><strong>The dialog opens with every bank transaction in its own entry;</strong> the manager joins lines by choosing the same entry. Why: the most common case is all apart, and a line can never be left out, because every line always names an entry.</li>
+    <li><strong>Each new entry starts in Suspense</strong>, whatever the original's category. Why: the manager ungroups because the entries differ, so the original's category is no safer a guess for one entry than for another; Suspense posts, and the manager chooses each category in the dialog or later with Correct entry.</li>
+    <li><strong>Each new entry's description starts as posting would name it:</strong> the shared payee, else "n transactions, date". Why: the same rule that named the original names its parts.</li>
+    <li><strong>Posting adds lists one reversal and the new entries,</strong> each balancing on its own, with the explanation behind the (i) on "Ungroups JE-n". Why: the manager sees exactly what will post before posting it.</li>
+    <li><strong>Each new entry's trail leads back to the original,</strong> and the original names every entry that replaced it. Why: ungrouping changes how the books read, so both ends must show it.</li>
+    <li><strong>A viewer sees no Ungroup;</strong> the trail reads "Ungrouped by a manager".</li>
   </ul>
 </section>
 
@@ -1148,6 +1173,7 @@ flowchart TD
     <figure class="screen-card"><a href="styled-screens/rules.html"><img src="styled-screens/thumbs/rules.png" alt="Transactions: Rules screen"></a><figcaption><a href="styled-screens/rules.html">Transactions: Rules</a><span>Bank categories: map a bank's category to one of the entity's, so For review suggests it after any rule.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/linked-entries.html"><img src="styled-screens/thumbs/linked-entries.png" alt="Entries on linked accounts"></a><figcaption><a href="styled-screens/linked-entries.html">Entries on linked accounts</a><span><a href="styled-screens/linked-entries.html#adjust">Adjust balance</a> from a Custodial Accounts break, with the <a href="styled-screens/linked-entries.html#adjust-dup">possible-duplicate warning</a>; the adjustment <a href="styled-screens/linked-entries.html#posted">on Posted</a>; an <a href="styled-screens/linked-entries.html#opening">opening balance before the feed</a>; <a href="styled-screens/linked-entries.html#picker-transit">why an account isn’t listed</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/correct-imported.html"><img src="styled-screens/thumbs/correct-imported.png" alt="Correct an imported entry"></a><figcaption><a href="styled-screens/correct-imported.html">Correct an imported entry</a><span><a href="styled-screens/correct-imported.html#quick-confirm">Change a category</a> from Posted in one action; <a href="styled-screens/correct-imported.html#correct">Correct entry</a> on an imported entry with its <a href="styled-screens/correct-imported.html#correct-why">locked bank line</a>; a <a href="styled-screens/correct-imported.html#split-off">split</a>; the <a href="styled-screens/correct-imported.html#corrected-popover">corrected entry</a> and <a href="styled-screens/correct-imported.html#original-popover">its original</a>.</span></figcaption></figure>
+    <figure class="screen-card"><a href="styled-screens/ungroup-entry.html"><img src="styled-screens/thumbs/ungroup-entry.png" alt="Ungroup an entry"></a><figcaption><a href="styled-screens/ungroup-entry.html">Ungroup an entry</a><span><a href="styled-screens/ungroup-entry.html#popover">Ungroup</a> from a grouped entry’s popover, <a href="styled-screens/ungroup-entry.html#popover-unmatched">disabled with its reason</a> when a bank line has no exact match; <a href="styled-screens/ungroup-entry.html#ungroup-two">choose which bank transactions go together</a>; <a href="styled-screens/ungroup-entry.html#ungroup-suspense">each new entry starting in Suspense</a>; <a href="styled-screens/ungroup-entry.html#ungroup-transfer">a matched transfer</a>; <a href="styled-screens/ungroup-entry.html#ungroup-done-popover">a new entry’s trail</a> and <a href="styled-screens/ungroup-entry.html#original-popover">its original</a>; <a href="styled-screens/ungroup-entry.html#refused-corrected">refusals</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/custodial-feeds.html"><img src="styled-screens/thumbs/custodial-feeds.png" alt="Custodial accounts and their feeds"></a><figcaption><a href="styled-screens/custodial-feeds.html">Custodial accounts and their feeds</a><span>Each card says where its entries come from; <a href="styled-screens/custodial-feeds.html#link-map">the feed start picked at linking</a>, after the latest entry by hand; <a href="styled-screens/custodial-feeds.html#move-earlier">Move feed start</a> with a reason; <a href="styled-screens/custodial-feeds.html#je-fed">entries by hand before the feed start</a>; <a href="styled-screens/custodial-feeds.html#unlink-confirm">unlinking</a> and <a href="styled-screens/custodial-feeds.html#card-after-unlink">the card after</a>; <a href="styled-screens/custodial-feeds.html#fr-held">bank transactions not offered</a>; <a href="styled-screens/custodial-feeds.html#added-custodial">an account added by hand, usable at once</a>.</span></figcaption></figure>
 
     <figure class="screen-card"><a href="styled-screens/account-register.html"><img src="styled-screens/thumbs/account-register.png" alt="Account register screen"></a><figcaption><a href="styled-screens/account-register.html">Account register</a><span>Drill-down from the GL: multi-crumb breadcrumb, Journal ID plus Dr/Cr/running-balance table, each line expanding to its full entry; Corrected and rule-posted rows.</span></figcaption></figure>
