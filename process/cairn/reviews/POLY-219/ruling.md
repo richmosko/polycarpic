@@ -208,3 +208,25 @@ The inventory's figure stands at $112 and 64 gate cycles (unmeasured). The X5 fo
   - Nothing is cut or rewritten silently.
   - Test: a row whose description is only spaces offers no quick Post, and the dialog opens with the field marked.
 - **§9** is replaced above by the read as done.
+
+## Addendum 2 (Q1 withdrawn; POLY-219.md @ `c55ea647`)
+
+A bank-linked ledger account cannot be made inactive. L1 (`0052:371`) refuses it, and no other path can set it: there is no INSERT grant on `inactive_at`, `custodial_account_id` cannot be updated, and `custodial_account` has no state column. So the closed-bank-account case is removed:
+- A line on an inactive account still meets `journal_line_postable` (`0054:231`) and answers 409 `import_check`.
+- `correctable` becomes `'yes' | 'transfer'`.
+- Counts now: `ERROR_CODES` back to 55 (§2.6). All other counts stand. §4's `bank_account_closed` row, §5's `closed` value, §6's `#popover-closed` row and §8.8 are void.
+- **backend-lead:**
+  - `packages/ledger/src/import-correct.ts:77` (the throw, and `inactive` dropped from `BankLine` if unused);
+  - `errors.ts:6` (the code);
+  - `manual-reads.ts` `bankLinesOf` (`inactive` if unused);
+  - `packages/posting/src/{checks.ts:203, list.ts:258}`;
+  - `apps/web/src/lib/server/journal.ts:48`;
+  - `apps/web/src/lib/api/{schemas.ts:240, registry.ts:178}`;
+  - `apps/web/openapi/openapi.json`, regenerated.
+- **frontend-lead:** the `closed` branches in the correction model, the popover and the quick cell; the `bank_account_closed` refusal and its copy.
+- **qa:**
+  - `tests/db/correct-import-routes.test.ts:118–125` (the Q1 case) is deleted;
+  - `apps/web/src/lib/api/manual-contract.test.ts:60–61` becomes 55 with `import_check`, and asserts `bank_account_closed` is absent;
+  - `apps/web/src/lib/transactions/correct-import.test.ts:24, 82–85` drop the `closed` rows;
+  - `tests/db/helpers/import-correct.ts:7` (the comment).
+- **ux-designer:** `docs/DESIGN/styled-screens/correct-imported.html` (`#popover-closed`, `#refused-closed`, and the header list at lines 12 and 16) and `design-system-spec.md:982` (the refusal row).
