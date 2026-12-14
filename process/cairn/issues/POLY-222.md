@@ -59,3 +59,7 @@ Principal's walk on the seeded app, 2026-12-14 (tip `ece650f0`, code `96c522b1`)
 - W3. The disabled Ungroup's reason (no exact match) and the zero-sum block are visible, but the wording does not explain itself. Copy fix owed with W2.
 - W4. Not this loop's page: the (i) "Debit and credit, in plain words" in New journal entry expands in place and redraws the dialog; it should open its own popover like the other (i) icons. Follow-up.
 Walk still in progress (transfer, wording, viewer).
+
+### @team-lead — 2026-12-14
+
+Principal, 2026-12-14, on the walk findings above: W2 is withdrawn (the "New entry" selects were seen; the control is fine). W3: the no-exact-match guard is accepted as a rare safety guard; the zero-sum block stands for this loop. No design or copy fix is owed from W2 or W3. Raised for POLY-223: let a new entry in the dialog take added or removed lines as the hand-entry form does, and revisit the zero-sum block there.

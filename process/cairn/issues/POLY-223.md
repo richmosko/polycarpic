@@ -26,3 +26,9 @@ Needs a chained many-to-one link, so a new chain version: the verifier's known s
 - [ ] The new chain version covers every new row from the cut-over on; a chain mixing versions verifies; a row claiming the old version after the cut-over is refused.
 - [ ] The verifier, the export fingerprint and a restore from backup are shown working on a chain that holds both versions.
 - [ ] The screens are designed first (ux-designer), with phone-width and refusal states; seceng rules the chain change before the build.
+
+## Comments
+
+### @team-lead — 2026-12-14
+
+From the Principal's POLY-222 walk, 2026-12-14: (1) a grouping whose bank transactions add up to $0.00 is blocked in POLY-222; today's route is to ungroup to Suspense and combine later, so combine must accept that case. (2) Asked: could a new entry in the Ungroup dialog take added or removed lines, like the hand-entry form? Today each new entry takes one category and is divided afterwards with Correct entry (POLY-222 D4). Decide here whether the regroup dialogs get the line editor.
