@@ -40,3 +40,13 @@ Feature started. Branch: `feature/poly-222-regroup-posted-entries`. The architec
 Principal, 2026-12-14: "two loops". This issue ships split only; combine is POLY-223. Body and criteria narrowed to match (the combine criterion moved there; a design-first criterion added).
 Settled before any ruling, by seceng @ 0b784a3d (seceng-preconditions.md §8): X2 holds as built; one routing definer serves the split and the 1→1 correction (a 1→1 body carries no draft ids); a successor's bank lines are copied from the original's, paired one to one by account, amount and memo, and the split is refused when a line has no exact pairing.
 NOT decided, with the Principal: P6 (in a split the request names which bank transactions go together; the database refuses a grouping that leaves one behind, crosses entities or mismatches amounts), and the inventory's Q2, Q4 and Q6, which come with the drawing.
+
+### @team-lead — 2026-12-14
+
+Principal, 2026-12-14, on the drawing @ 7c08b8e9 ("go with all recommendations"):
+1. D1: the action is named "Ungroup" (button, dialog title, post button, badge and trail wording), not "Split entry". "Split" keeps its one meaning: one transaction across categories.
+2. D3 as drawn: the dialog opens with every bank line in its own new entry.
+3. D4 as drawn: one category per new entry; dividing a new entry across categories is Correct entry afterwards.
+4. D8: an entry that cannot be ungrouped shows the action disabled up front with the reason; the Posted read computes it in memory with the same pairing function the route calls (architect: no extra query, unmeasured). When the page limit cuts a group, the action is offered and the server decides.
+5. P6 approved: in an ungroup the request names which bank transactions go together and nothing else about a bank line; the database refuses a grouping that leaves a transaction behind, crosses entities or mismatches amounts. A 1→1 correction keeps the no-choice rule of POLY-219.
+The other design points (D2, D5 to D7, D9 to D13) and the inventory's Q2-B, Q4-A, Q5-A and Q6 (transfers can be ungrouped, each leg to Suspense, tested on seeded data) stand as drawn and recommended. NOT decided: nothing is open with the Principal; refusal code names and the sibling read are the ruling's.
