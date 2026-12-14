@@ -19,6 +19,7 @@ import { must } from './helpers/sql';
 import { acct } from './helpers/chart';
 import { count, credit, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, providerAccountOf, raw, rowRef, rowsOf, save, statusOf, type Raw, type World } from './helpers/posting';
 import { fedWorld as world } from './helpers/feeds';
+import { openOrExtend } from './helpers/adjust';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
 let db: string;
@@ -93,7 +94,9 @@ describe('what posts', () => {
   it('a card transaction posts to the card\'s liability account', async () => {
     const w = await world(db);
     const card = await custodialOf(db, w.e, w.owner.handle, 'credit_card', 'Card Co');
-    const r = raw(w, { providerAccount: providerAccountOf(db, w.e, w.connection, card.custodial, 'card-1') });
+    const cardPa = providerAccountOf(db, w.e, w.connection, card.custodial, 'card-1');
+    const r = raw(w, { providerAccount: cardPa });
+    openOrExtend(w, cardPa, r.date); // POLY-220: a started range from the row's day
     const a = await post(w, w.manager, { rows: [rowRef(r)], lines: [debit(w.expenses, '84.20')] });
     expect(a.status, a.text).toBe(200);
     expect(posted(db, r).lines[0]!.slice(0, 2)).toEqual([card.account, '-84.2000']);
