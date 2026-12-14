@@ -54,7 +54,9 @@
 .txn .trail-acct { display: flex; flex-direction: column; min-width: 0; }
 .txn .correction-trail .trail-row > .trail-acct { flex: 1; }
 /* A Journal ID or a signed amount never breaks across lines (DESIGN spec). */
-.txn span.mono, .txn .toast-amount, .txn .nowrap { white-space: nowrap; }
+.txn .toast span.mono, .txn .toast-amount, .txn .nowrap { white-space: nowrap; }
+/* A popover opens inside its row's Journal ID cell: it never inherits that cell's text rules. */
+.txn .je-popover { white-space: normal; }
 .txn .ml-eyebrow-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .txn .ml-count { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .txn .ml-gloss { margin: 0 0 8px; font-size: 13px; }
