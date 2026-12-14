@@ -32,6 +32,8 @@ import {
   health,
   idParams,
   journalCorrected,
+  journalUngroupBody,
+  journalUngrouped,
   journalCorrectBody,
   journalCorrectParams,
   journalError,
@@ -177,6 +179,18 @@ export const ROUTES: readonly ApiRoute[] = [
       ...journalRefusals,
       409: { description: 'already_corrected (with who corrected it and when, when visible), opening_exists, before_feed or in_feed_range (with the feedStart date), or import_check (an imported entry)', schema: journalError },
       422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date, not_correctable or not_adjustable', schema: journalError },
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/journal-entries/{entryId}/ungroup',
+    summary: 'Ungroup an imported entry: a reversal and one entry per group of its bank transactions, each with its own bank lines and category (never an edit)',
+    request: { params: journalCorrectParams, body: journalUngroupBody },
+    responses: {
+      201: ok('Ungrouped', journalUngrouped),
+      ...journalRefusals,
+      409: { description: 'already_corrected (with who corrected it and when, when visible), ungroup_unmatched (the bank lines do not pair exactly with the transactions), or import_check', schema: journalError },
+      422: { description: 'ungroup_groups (not a split of the entry\'s transactions, or the 1-based group adds up to zero), inactive_account or not_postable (with the 1-based group), or not_correctable', schema: journalError },
     },
   },
   {

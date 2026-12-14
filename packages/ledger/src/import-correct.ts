@@ -1,12 +1,13 @@
 // Correct entry on an imported entry (POLY-219 ruling §3). One transaction: a reversal V of the live `import` entry E, then a replacement R marked
-// `import` that replaces E and is dated as E. The database moves every draft of E to R when R is inserted (migration 0056, journal_entry_41_import_repoint);
-// nothing here writes a draft. R's bank lines are E's, copied on the server; only R's manager lines and description come from the request (M5).
+// `import` that replaces E and is dated as E. Every draft of E then moves to R through app.route_import_drafts (migration 0057; POLY-222 §3.3), the
+// only writer of a posted draft. R's bank lines are E's, copied on the server; only R's manager lines and description come from the request (M5).
 // Step order as the ruling fixes it: shape, role, the original, its lines, balance, then the writes in a savepoint.
 import { sql, type Tx } from '@poly/db';
 import { LedgerForbidden, LedgerInputError, LedgerRefused } from './errors.ts';
 import { insertEntry, insertLines, UUID, writeReversal, type LineInput } from './entry-sql.ts';
 import { atSavepoint, cents, checkField, isReversedKey } from './manual.ts';
 import { MANUAL_MAX_LINES, type ManualCorrected, type ManualLine } from './chart-types.ts';
+import { routeImportDrafts } from './import-route.ts';
 
 /** The body of a correction of an imported entry: the description and the manager's lines only. Any other field is never read. */
 export interface ImportCorrectBody {
@@ -39,7 +40,7 @@ function checkBody(b: ImportCorrectBody): bigint {
 }
 
 /** Step 2: the caller's role, with no date term. A non-member is refused as not found; a viewer is forbidden. */
-async function checkRole(tx: Tx, entityId: string): Promise<void> {
+export async function checkRole(tx: Tx, entityId: string): Promise<void> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerRefused();
   const res = await tx.execute<{ member: boolean; manager: boolean }>(sql`
     SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`);
@@ -90,20 +91,12 @@ export async function correctImportEntry(tx: Tx, entityId: string, entryId: stri
       throw e;
     }
     const replacement = await insertEntry(sp, { entityId, postingDate: original.posting_date, description: body.description, sourceRef: 'import' }, { replaces: entryId });
+    // POLY-222 §3.3 (A1, A2): every draft of E moves to R, named by the server from E's drafts read as the caller; the body names none.
+    const drafts = await sp.execute<{ id: string }>(sql`SELECT d.id FROM public.draft d WHERE d.entity_id = ${entityId}::uuid AND d.entry_id = ${entryId}::uuid ORDER BY d.id`);
+    await routeImportDrafts(sp, replacement.id, drafts.rows.map((d) => d.id));
 
     // The manager's accounts, read under the counter lock the entry row took, against P1 (check_import_entry, postableAccounts). Inactive first.
-    const ids = [...new Set(body.lines.map((l) => l.accountId).filter((id) => typeof id === 'string' && UUID.test(id)).map((id) => id.toLowerCase()))];
-    const facts = new Map<string, { id: string; inactive: boolean; ok: boolean }>();
-    if (ids.length > 0) {
-      const res = await sp.execute<{ id: string; inactive: boolean; ok: boolean }>(sql`
-        SELECT a.id, a.inactive_at IS NOT NULL AS inactive,
-               (a.custodial_account_id IS NULL AND a.parent_id IS NOT NULL
-                AND ((a.class IN ('income', 'expense') AND a.system_key IS NULL AND a.tax_tag IS NOT NULL)
-                  OR (a.class IN ('asset', 'liability', 'equity') AND (a.system_key IS NULL OR a.system_key = 'suspense')))) AS ok
-          FROM public.ledger_account a
-         WHERE a.entity_id = ${entityId}::uuid AND a.id IN (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`);
-      for (const r of res.rows) facts.set(r.id, r);
-    }
+    const facts = await accountFacts(sp, entityId, body.lines.map((l) => l.accountId));
     body.lines.forEach((l, i) => {
       const f = typeof l.accountId === 'string' ? facts.get(l.accountId.toLowerCase()) : undefined;
       if (f?.inactive) throw new LedgerInputError('inactive_account', 'the account is inactive', { line: i + 1 });
@@ -126,4 +119,20 @@ export async function correctImportEntry(tx: Tx, entityId: string, entryId: stri
     await insertLines(sp, entityId, replacement.id, out);
     return { reversal: { entryId: reversal.id, journalNumber: reversal.journalNumber }, replacement: { entryId: replacement.id, journalNumber: replacement.journalNumber } };
   });
+}
+
+/** The manager's accounts, read under the counter lock the entry row took, against P1 (check_import_entry, postableAccounts). Keyed by lower-cased id. */
+export async function accountFacts(tx: Tx, entityId: string, accountIds: readonly unknown[]): Promise<Map<string, { id: string; inactive: boolean; ok: boolean }>> {
+  const ids = [...new Set(accountIds.filter((id): id is string => typeof id === 'string' && UUID.test(id)).map((id) => id.toLowerCase()))];
+  const facts = new Map<string, { id: string; inactive: boolean; ok: boolean }>();
+  if (ids.length === 0) return facts;
+  const res = await tx.execute<{ id: string; inactive: boolean; ok: boolean }>(sql`
+    SELECT a.id, a.inactive_at IS NOT NULL AS inactive,
+           (a.custodial_account_id IS NULL AND a.parent_id IS NOT NULL
+            AND ((a.class IN ('income', 'expense') AND a.system_key IS NULL AND a.tax_tag IS NOT NULL)
+              OR (a.class IN ('asset', 'liability', 'equity') AND (a.system_key IS NULL OR a.system_key = 'suspense')))) AS ok
+      FROM public.ledger_account a
+     WHERE a.entity_id = ${entityId}::uuid AND a.id IN (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`);
+  for (const r of res.rows) facts.set(r.id, r);
+  return facts;
 }

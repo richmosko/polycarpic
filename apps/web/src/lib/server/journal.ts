@@ -1,5 +1,5 @@
 // How the two journal-entry routes answer a refusal (POLY-211 ruling §4, Addendum 1 SC6, SC8). One 404 for an entity or an entry the caller cannot see, 403 for a
-// member below manager, and an error body that is the code plus only the additions the ruling names: `line`, `journalNumber`, `by` with `at`.
+// member below manager, and an error body that is the code plus only the additions the ruling names: `line`, `journalNumber`, `by` with `at`, `group`.
 import { withSession } from '@poly/db';
 import { correctionOf, LedgerForbidden, LedgerInputError, LedgerRefused } from '@poly/ledger';
 import { memberNames } from '@poly/posting';
@@ -30,7 +30,12 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
       return refuse(422, 'not_correctable');
     case 'inactive_account':
     case 'not_postable':
-      return reply(422, { code: e.code, line: e.line });
+      return reply(422, e.group === undefined ? { code: e.code, line: e.line } : { code: e.code, group: e.group });
+    // POLY-222 SC6: the code and only the 1-based group the caller sent, never an id or an amount.
+    case 'ungroup_groups':
+      return reply(422, e.group === undefined ? { code: e.code } : { code: e.code, group: e.group });
+    case 'ungroup_unmatched':
+      return refuse(409, e.code);
     case 'not_adjustable':
       return refuse(422, e.code);
     case 'before_feed':
