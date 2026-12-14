@@ -1502,3 +1502,9 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** The one-line rule of earlier the same day was mostly ignored on POLY-222: 99 of 119 idle notifications repeated a message already sent, against 72 of 99 on POLY-219. Most were one line, but each teammate of the first team sent at least one full repeat with lists or a table before being reminded, and qa sent a second after the reminder. A reminder held for the rest of the loop each time, so the rule is stated as a prohibition, first in the section, and repeated where a teammate reads it at spawn.
 **Alternatives considered:** leaving the wording and relying on reminders (costs a message per teammate per loop); a hook (none can shorten or rewrite idle-notification text; `TeammateIdle` and `Stop` can only block, which costs a further turn).
 **Approved by:** the Principal, 2026-12-14 ("It seems to be mostly ignored. Can we make the statement stronger, like 'NEVER EVER WRITE MORE THAN ONE 500 CHARS FOR CLOSING TEXT'"). The placement, the 100-character normal close and the spawn-brief line are the lead's.
+
+### 2026-12-14 — Viewers see tax treatment in an entry's trail
+**Decision:** The trail of a corrected or ungrouped entry shows the category's tax treatment to viewers, as it does to managers. Built on POLY-218.
+**Why:** Viewers already see the treatment under each row's category on the Posted page; the trail hid it only because the read sent viewers less data, not by decision.
+**Alternatives considered:** leaving the trail as built (inconsistent with the rest of the page).
+**Approved by:** the Principal, 2026-12-14 ("viewer question: show it"). The Why wording is the lead's.
