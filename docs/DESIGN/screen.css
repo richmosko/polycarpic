@@ -3397,6 +3397,8 @@ ol.backup-codes { margin-top: 0; }
 .ci-ft-k { font-size: 12px; color: var(--muted-foreground); }
 .ci-pop-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
 .ci-pop-btns { display: flex; gap: 8px; }
+.ci-desc-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; }
+.ci-quick .je-popover-foot:not(.spread) .ci-pop-btns { margin-left: auto; }
 .ci-pop-src { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 10px; font-size: 12px; color: var(--muted-foreground); }
 .ci-pop-src .icon { flex: none; margin-top: 1px; }
 .ci-corrected-by { margin: 0 0 10px; font-size: 13px; line-height: 1.5; }
