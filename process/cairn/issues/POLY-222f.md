@@ -1,7 +1,7 @@
 ---
 id: POLY-222f
 title: Tests: ungroup reds, planted faults and the gate
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-222
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [apps/web/**, packages/**, tests/**, layers.json, eslint.config.js, apps/
 stage: execute
 estimate.cost_usd: "34.00"
 estimate.gate_cycles: 14
+actual.cost_usd: "20.6857"
+actual.tokens: 61585213
+actual.gate_cycles: 14
+actual.wall_clock: 913
+ratio: "0.61"
 labels: []
 priority: null
 pr: null

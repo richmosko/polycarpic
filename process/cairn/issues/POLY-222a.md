@@ -1,7 +1,7 @@
 ---
 id: POLY-222a
 title: Plan: inventory, ruling and review
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-222
 blocked_by: []
@@ -10,11 +10,16 @@ paths: [process/cairn/reviews/POLY-222/**, process/cairn/issues/POLY-222.md, pro
 stage: plan
 estimate.cost_usd: "26.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "10.9177"
+actual.tokens: 29625961
+actual.gate_cycles: 10
+actual.wall_clock: 581
+ratio: "0.42"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 Inventory against the tree, the ruling for split then combine (successor uniqueness, draft routing, the posted-draft exception, the chain version), and the build review. Sketch: process/cairn/reviews/POLY-219/transfer-split-note.md.

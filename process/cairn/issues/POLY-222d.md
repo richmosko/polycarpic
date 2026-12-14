@@ -1,7 +1,7 @@
 ---
 id: POLY-222d
 title: Build: migration 0057, ledger, posting and route
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-222
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [packages/db/**, packages/ledger/**, packages/posting/**, packages/config
 stage: execute
 estimate.cost_usd: "18.00"
 estimate.gate_cycles: 6
+actual.cost_usd: "9.6442"
+actual.tokens: 30860274
+actual.gate_cycles: 4
+actual.wall_clock: 518
+ratio: "0.54"
 labels: []
 priority: null
 pr: null

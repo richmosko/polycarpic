@@ -1,7 +1,7 @@
 ---
 id: POLY-222b
 title: Security: preconditions, conditions and review
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-222
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-222/**, process/cairn/issues/POLY-222.md, pro
 stage: plan
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "6.8722"
+actual.tokens: 15652915
+actual.gate_cycles: 10
+actual.wall_clock: 894
+ratio: "0.34"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-13

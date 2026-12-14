@@ -1,7 +1,7 @@
 ---
 id: POLY-222e
 title: Build: Ungroup dialog and Posted wiring
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-222
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [apps/web/**, tests/**, layers.json, eslint.config.js, apps/*/package.jso
 stage: execute
 estimate.cost_usd: "26.00"
 estimate.gate_cycles: 8
+actual.cost_usd: "14.2117"
+actual.tokens: 43156972
+actual.gate_cycles: 7
+actual.wall_clock: 884
+ratio: "0.55"
 labels: []
 priority: null
 pr: null
