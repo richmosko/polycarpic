@@ -51,7 +51,7 @@ The form I require: T2 sets `SET CONSTRAINTS ALL IMMEDIATE` at **two** points, b
   - no draft links a reversed entry (X4, and the §9 staging count);
   - D11 already carries the same exposure.
 
-  No new control is required. The §9 count being 0 is what makes this inert, so it is read before the migration.
+  No new control is required. The staging read (POLY-219.md @ `6727fba3`; read-only `docker exec` on `polycarpic-staging-postgres-1`, not ruling §9's `polycarpic-prod` form) is 0 drafts on a reversed entry, but staging holds 0 journal entries, so it proves nothing about a populated ledger. The premise therefore rests on construction, not on that read. Before 0056, the only writer that could reverse an import without moving its drafts is `reverseEntry`/`correctEntry`, which no page or route imports (the layer test in SECURITY's writers list). From 0056 on, X4 refuses it. The same query is run on any populated ledger the migration reaches, and a non-zero count goes to the Principal.
 - **SC12. Not security, for the architect.** The quick change sends the row's description back unchanged. An import description that the hand text rule refuses (empty after trim, or a character `checkField` refuses but `cleanBankText` keeps) gets 400 `invalid`, which has no drawn state. Refusing is the safe direction; the gap is a missing state, not a hole.
 
 ## 3. Counts against the tree (at `cc08f004`)
