@@ -238,6 +238,9 @@ export const ERROR_CODES = [
   'feed_open',
   // POLY-219 ruling §4: the import correction's commit-time refusal
   'import_check',
+  // POLY-222 ruling §5: ungroup a posted imported entry
+  'ungroup_groups',
+  'ungroup_unmatched',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -434,6 +437,11 @@ export const journalCorrectParams = z.strictObject({ id: z.uuid(), entryId: z.uu
 const handPosted = z.strictObject({ entryId: z.uuid(), journalNumber });
 export const journalPosted = handPosted;
 export const journalCorrected = z.strictObject({ reversal: handPosted, replacement: handPosted });
+/** `POST …/journal-entries/{entryId}/ungroup` (POLY-222 ruling §5): 2 to 200 groups that partition the entry's raw transactions. */
+export const journalUngroupBody = z.strictObject({
+  groups: z.array(z.strictObject({ rawTransactionIds: z.array(z.uuid()).min(1).max(MAX_GROUP_ROWS), description: handText, accountId: z.uuid() })).min(2).max(MAX_GROUP_ROWS),
+});
+export const journalUngrouped = z.strictObject({ reversal: handPosted, entries: z.array(handPosted).min(2) });
 /** A refusal of the two journal routes: the code, and only these additions (`line`, `journalNumber`, `by` with `at`). */
 export const journalError = z.strictObject({
   code: z.enum(ERROR_CODES),
@@ -447,6 +455,8 @@ export const journalError = z.strictObject({
   bound: z.enum(['feed', 'entry']).optional(),
   /** `hand_entry_after`: the latest hand line's date; `import_posted`: the earliest blocking import or adjustment's date (POLY-220 SC10). Dates the card already shows. */
   date: z.iso.date().optional(),
+  /** `ungroup_groups`, `inactive_account`, `not_postable` on an ungroup: the 1-based group the caller sent (POLY-222 §5). */
+  group: z.int().min(1).max(MAX_GROUP_ROWS).optional(),
 });
 
 // Custodial feed ranges (POLY-220 ruling §5). The move's date and reason are checked by the ledger and the database; the schemas bound the shape only.

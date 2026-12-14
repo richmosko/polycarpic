@@ -23,7 +23,9 @@ export { formatJournalId, type EntryInput, type EntryMarker, type LineInput, typ
 export { MANUAL_MAX_LINES, postManualEntry, postOpeningBalance, correctManualEntry, postAdjustment } from './manual.ts';
 export type { AdjustmentInput, AdjustmentFields, DuplicateCandidate, CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes, ManualEntryInput, OpeningInput } from './manual.ts';
 export { correctImportEntry, type ImportCorrectBody } from './import-correct.ts';
-export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, entryTrails, bankLinesOf, type BankLine, type ManualEntry, type ManualEntryLine, type TrailEntry } from './manual-reads.ts';
+export { ungroupImportEntry, type ImportUngroupBody, type ImportUngrouped } from './import-ungroup.ts';
+export { pairBankLines, type PairLine, type PairRow } from './pair.ts';
+export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, entryTrails, bankLinesOf, type BankLine, type ManualEntry, type ManualEntryLine, type TrailEntry, type TrailSuccessor } from './manual-reads.ts';
 import type { Decimal } from './errors.ts';
 
 /** The fixed bounds, each named in the review and given a case at its edge. */

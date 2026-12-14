@@ -107,6 +107,12 @@ export interface ManualEntryLine {
   /** The account is inactive now (read time), not when the line posted. */
   inactive: boolean;
 }
+/** A successor of a replaced original (POLY-222 §3.5): its id, number and one raw transaction it holds (null on a hand entry). No actor. */
+export interface TrailSuccessor {
+  entryId: string;
+  journalNumber: string;
+  rawTransactionId: string | null;
+}
 export interface TrailEntry {
   journalNumber: string;
   role: 'original' | 'reversal';
@@ -115,6 +121,8 @@ export interface TrailEntry {
   /** ISO 8601, UTC. */
   postedAt: string;
   lines: ManualEntryLine[];
+  /** On an `original`: every entry that replaces it, by journal number (two or more after an ungroup). Empty on a reversal. */
+  replacedBy: TrailSuccessor[];
 }
 export interface LinkedCustodial {
   id: string;
@@ -264,7 +272,7 @@ export async function entryTrails(tx: Tx, entityId: string, liveIds: readonly st
       chain.rows
         .filter((c) => c.head === id)
         .sort((a, b) => a.depth - b.depth || (a.role === b.role ? 0 : a.role === 'reversal' ? -1 : 1))
-        .map((c): TrailEntry => ({ journalNumber: c.journal_number, role: c.role, postingDate: c.posting_date, actorId: c.actor_id, postedAt: c.posted_at, lines: byEntry.get(c.id)?.lines ?? [] })),
+        .map((c): TrailEntry => ({ journalNumber: c.journal_number, role: c.role, postingDate: c.posting_date, actorId: c.actor_id, postedAt: c.posted_at, lines: byEntry.get(c.id)?.lines ?? [], replacedBy: [] })),
     );
   }
   return out;

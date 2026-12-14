@@ -218,7 +218,7 @@ function byOf(manager: boolean, names: Map<string, string>): (actorId: string) =
 }
 
 const trailOf = (trail: readonly TrailEntry[], by: (actorId: string) => PostedBy): ManualTrailEntry[] =>
-  trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines }));
+  trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines, replacedBy: t.replacedBy }));
 
 async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: string | undefined): Promise<PostedRow[]> {
   const base = sql`r.entity_id = ${entityId}::uuid AND r.status = 'posted' AND d.entry_id IS NOT NULL`;
@@ -256,6 +256,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
       trail,
       bankLines: bank.map((l) => ({ path: l.path, side: l.side, amount: l.amount, memo: l.memo })),
       correctable: e.lines.length === 0 ? 'transfer' : 'yes',
+      ungroupable: 'yes',
     };
   });
   return rows.sort(presentOrder);

@@ -3,7 +3,7 @@
 /** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
 export type Decimal = string;
 
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable' | 'not_adjustable' | 'before_feed' | 'in_feed_range' | 'hand_entry_after' | 'import_posted' | 'in_hand_range' | 'feed_overlap' | 'feed_open' | 'link_unavailable' | 'step_up_required';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable' | 'not_adjustable' | 'before_feed' | 'in_feed_range' | 'hand_entry_after' | 'import_posted' | 'in_hand_range' | 'feed_overlap' | 'feed_open' | 'link_unavailable' | 'step_up_required' | 'ungroup_groups' | 'ungroup_unmatched';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   /** 1-based line of a hand entry that a step-5 refusal names (POLY-211 §2.1). */
@@ -18,7 +18,9 @@ export class LedgerInputError extends Error {
   bound?: 'feed' | 'entry';
   /** The date a feed refusal names: the latest hand line (`hand_entry_after`) or import or adjustment (`import_posted`). */
   date?: string;
-  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string; feedStart?: string; feedEnd?: string; date?: string; bound?: 'feed' | 'entry' }) {
+  /** 1-based group of an ungroup body that a refusal names (POLY-222 §3.4: `ungroup_groups`, `inactive_account`, `not_postable`). */
+  group?: number;
+  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string; feedStart?: string; feedEnd?: string; date?: string; bound?: 'feed' | 'entry'; group?: number }) {
     super(message);
     this.name = 'LedgerInputError';
     this.code = code;
@@ -28,6 +30,7 @@ export class LedgerInputError extends Error {
     if (extra?.feedEnd !== undefined) this.feedEnd = extra.feedEnd;
     if (extra?.bound !== undefined) this.bound = extra.bound;
     if (extra?.date !== undefined) this.date = extra.date;
+    if (extra?.group !== undefined) this.group = extra.group;
   }
 }
 
