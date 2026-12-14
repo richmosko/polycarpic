@@ -65,7 +65,7 @@ export const entryMeta = (e: UgEntry): string =>
 export const bankNote = (n: number): string => `Lines 1 ${n === 2 ? 'and' : 'to'} ${n} are from the bank, so their account, amount and date can’t change. Choose the new entry each one goes to.`;
 
 /** Under a new entry still in Suspense. */
-export const SUSPENSE_NOTE = 'Every new entry starts in Suspense. Choose its category now, or post and correct it later.';
+export const SUSPENSE_NOTE = 'This entry starts in Suspense. Choose its category now, or post and correct it later.';
 
 /** What every new entry opens with: 1900 Suspense, whatever the original's category (the Principal, on the walk); '' when Suspense isn't postable. */
 export const startCategory = (accounts: readonly PostableAccount[]): string => accounts.find((a) => a.number === '1900')?.id ?? '';
