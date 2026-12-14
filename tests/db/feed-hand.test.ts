@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { cloneMigrated } from './helpers/api';
 import { api, connect, disconnect, signedIn } from './helpers/web-api';
 import { acct } from './helpers/chart';
-import { handPost, raw, world, type User, type World } from './helpers/posting';
+import { asUser as asPostingUser, debit, handPost, post, raw, rowRef, world, type User, type World } from './helpers/posting';
 import { must } from './helpers/sql';
 import { asUser, bodyOf, line, one, openPlanted, pair, rawEntry, rawLine, refusedAt, rowsOf } from './helpers/manual';
 import { T216, R216 } from './helpers/adjust';
@@ -284,6 +284,34 @@ describe('H4 imports (T4, B1, SC3): a raw row on an uncovered day is refused at 
     const row2 = raw(w, { providerAccount: c1.pa, date: '2026-02-15', amount: '-4.00' });
     const e: any = await handPost(w, w.manager, [row2], [{ account: c2.account, amount: '-4.00' }, { account: w.expenses, amount: '4.00' }], { sourceRef: 'import' }).then(() => null, (x) => x);
     expect(String(e?.cause?.message ?? e?.message)).toContain(T220.IMPORT_HELD(row2.id)[1]);
+  });
+  // architect-220: the list (reviewList) and the post route both read heldInfo, so a row's verdict is one predicate; these two hold it through both, on a row in each shape of uncovered day.
+  const listed = async (id: string) => {
+    const { reviewList } = await import('../../packages/posting/src/index.ts');
+    const list = await asPostingUser(w.manager, (_q: unknown, tx: any) => reviewList(tx, w.e));
+    return (list.forReview.find((r: any) => r.rawTransactionId === id) as any)?.held;
+  };
+  const refusedByRoute = async (r: { id: string; amount: string; date: string }) => {
+    const a = await post(w, w.manager, { rows: [rowRef(r as any)], lines: [debit(w.expenses, '9.00')] });
+    return show(a);
+  };
+  it('a row dated in the gap between an ended range and a later started one: the list holds it with feedStart = the later start, the post is 409 in_hand_range with that start', async () => {
+    const f = await ranged('ended');
+    const S2 = '2026-04-01';
+    plantRange(db, w, { custodial: f.custodial, kind: 'started', start: S2 });
+    const inGap = raw(w, { providerAccount: f.pa, date: '2026-03-25', amount: '-9.00' });
+    const covered = raw(w, { providerAccount: f.pa, date: '2026-03-12', amount: '-9.00' }); // positive control: inside the first range, not held
+    expect(await listed(inGap.id)).toEqual({ feedStart: S2 });
+    expect(await listed(covered.id)).toBeNull();
+    expect(await refusedByRoute(inGap)).toEqual(R220.inHandRangeStart(S2));
+    expect(Number(must(`SELECT count(*) FROM public.draft WHERE raw_transaction_id = '${inGap.id}' AND entry_id IS NOT NULL`, db).rows[0]![0]), 'nothing was posted').toBe(0);
+  });
+  it('a row dated after an ended range with no later range: the list holds it with feedEnd, the post is 409 in_hand_range with that end', async () => {
+    const f = await ranged('ended');
+    const late = raw(w, { providerAccount: f.pa, date: '2026-03-25', amount: '-9.00' });
+    expect(await listed(late.id)).toEqual({ feedEnd: E });
+    expect(await refusedByRoute(late)).toEqual(R220.inHandRangeEnd(E));
+    expect(Number(must(`SELECT count(*) FROM public.draft WHERE raw_transaction_id = '${late.id}' AND entry_id IS NOT NULL`, db).rows[0]![0]), 'nothing was posted').toBe(0);
   });
   it('B1: SET CONSTRAINTS draft_48_import_feed IMMEDIATE, then link a held row\'s draft: the check fires (the draft trigger exists and is deferred)', async () => {
     const f = await ranged('open');
