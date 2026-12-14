@@ -107,6 +107,16 @@ test.describe('an owner', () => {
     await expect(pop.getByRole('button', { name: 'Ungroup', exact: true })).toHaveCount(0);
   });
 
+  test('#ungroup-suspense: an entry over two categories opens each new entry in Suspense, with the reason  [red if: a new entry takes one of the two categories]', async ({ page }) => {
+    const { twoCat } = ids();
+    const n = await numberOf(twoCat.entry);
+    await openPosted(page);
+    await (await popover(page, twoCat.entry)).getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).toContainText(apos(`JE-${n} used two categories, so this entry starts in Suspense.`));
+    await expect(dialog(page).getByRole('combobox', { name: 'Category, entry 1' })).toContainText('Suspense');
+  });
+
   test('Q6: a transfer offers Ungroup only, with the transfer note; ungrouped, each leg posts against Suspense  [red if: a transfer refused, or a leg unbalanced]', async ({ page }) => {
     const { transfer, suspense } = ids();
     await openPosted(page);

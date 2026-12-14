@@ -9,7 +9,7 @@ type Ledger = typeof import('@poly/ledger');
 export type Posted = { entry: string; rows: string[] };
 export type SeededUngroup = {
   entity: string; db: string; suspense: string; restaurants: string; groceries: string;
-  pair: Posted; three: Posted; unmatched: Posted; single: Posted; transfer: Posted; zero: Posted; refused: Posted; phone: Posted;
+  pair: Posted; three: Posted; unmatched: Posted; single: Posted; transfer: Posted; zero: Posted; refused: Posted; phone: Posted; twoCat: Posted;
   done: Posted & { successors: string[] };
 };
 
@@ -69,6 +69,8 @@ export async function seedUngroup(o: { db: string; must: Must; asUserSql: (uid: 
   const zero = await post([c('Refund In', '5.00'), c('Charge Out', '-5.00'), c('Other Out', '-7.00')], '2026-03-07', 'Mixed', [[groceries, '7.00']]);
   const refused = await post([c('Race One', '-1.00'), c('Race Two', '-2.00')], '2026-03-08', 'Race', [[groceries, '3.00']]);
   const phone = await post([c('Phone One', '-11.00'), c('Phone Two', '-12.00')], '2026-03-09', 'Phone', [[groceries, '23.00']]);
+  // #ungroup-suspense: a grouped entry over two categories, so each new entry starts in Suspense with the reason.
+  const twoCat = await post([c('Split Diner', '-16.00'), c('Split Grocer', '-17.00')], '2026-03-11', 'Two categories', [[restaurants, '16.00'], [groceries, '17.00']]);
   const doneE = await post([c('Viewer One', '-13.00'), c('Viewer Two', '-14.00')], '2026-03-10', 'Viewer pair', [[groceries, '27.00']]);
   let successors: string[] = [];
   const fn = (L as Record<string, unknown>).ungroupImportEntry as undefined | ((...a: unknown[]) => Promise<{ entries: { entryId: string }[] }>);
@@ -76,5 +78,5 @@ export async function seedUngroup(o: { db: string; must: Must; asUserSql: (uid: 
     const body = { groups: doneE.rows.map((r, i) => ({ rawTransactionIds: [r], description: `Viewer part ${i + 1}`, accountId: suspense })) };
     successors = (await tenant(u.owner, (tx) => fn(tx, entity, doneE.entry, body, (p: string) => p))).entries.map((e) => e.entryId);
   }
-  return { entity, db, suspense, restaurants, groceries, pair, three, unmatched, single, transfer, zero, refused, phone, done: { ...doneE, successors } };
+  return { entity, db, suspense, restaurants, groceries, pair, three, unmatched, single, transfer, zero, refused, phone, twoCat, done: { ...doneE, successors } };
 }
