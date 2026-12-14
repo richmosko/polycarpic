@@ -1,7 +1,7 @@
 ---
 id: POLY-219d
 title: Build: migration, ledger and route
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-219
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [process/cairn/reviews/POLY-219/**, process/cairn/issues/POLY-219.md, pnp
 stage: execute
 estimate.cost_usd: "22.00"
 estimate.gate_cycles: 8
+actual.cost_usd: "7.5648"
+actual.tokens: 22159944
+actual.gate_cycles: 2
+actual.wall_clock: 60
+ratio: "0.34"
 labels: []
 priority: null
 pr: null

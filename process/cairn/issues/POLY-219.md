@@ -1,7 +1,7 @@
 ---
 id: POLY-219
 title: Correct imported entries
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: []
