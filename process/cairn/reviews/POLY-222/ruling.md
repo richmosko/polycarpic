@@ -172,3 +172,10 @@ The inventory's split estimate stands: about $120 (unmeasured), against POLY-219
 | `tests/db/posting-schema.test.ts:153` | comment only: `draft UPDATE(entry_id)` is now used by `route_import_drafts`; the privilege is unchanged | qa |
 
 None in `infra/backup/**` or the drill: they list triggers only, and §2 adds no trigger. Seceng rules each pin's form (`9e6d9b7a` conditions and its follow-up).
+
+## Note on the original's import line (design check V1 @ `a2580d86`; no data change, not an addendum)
+
+This takes form (b), the smaller of the two. When the original held two or more bank transactions, its "Imported from" line drops the name: "Imported from <account> · <institution> via <provider> · <bank date> · <n> bank transactions · <signed total>". When the original held one, the line keeps that row's payee, which is true. The line names no single row's payee for a grouped original, so it states nothing false. No field is added, the read and the API are unchanged, and nothing new is exposed. Form (a) (carrying the original's `description` on `TrailEntry`) is not built.
+- **frontend-lead:** the original's line in `apps/web/src/lib/journal/ImportPopover.svelte`, choosing the form on the original's bank-line count.
+- **qa:** one assertion, in the unit or e2e spec, on a 3-row ungroup: the original's line contains "3 bank transactions" and the signed total, and contains no row's payee.
+- **ux-designer:** the drawing's original popover and the spec line take this form.
