@@ -118,3 +118,21 @@ Before the verdict I will read the bodies of `move_feed_start`, `end_connection_
 - `feeds.ts` beyond the preview;
 - the tests;
 - the snapshot JSON.
+
+## Closing on `1354ed53`
+
+**Closing: PASS on architecture at `1354ed53`.**
+
+`git diff --stat cfda8a3b 1354ed53`, outside tests and process, touches four files:
+- `permission-matrix.json`: the approved `read-feed-ranges` row, the three action rows' `tables: []`, and N2 in two notes;
+- `infra/ci/changes.mjs`: `gate-check.sql` joins the tenancy area's paths;
+- `docs/ARCH/index.html`: the bound and N2 lines;
+- `docs/SECURITY/index.html`: seceng's.
+
+There is no code change.
+
+**Counts at the tree:** ERROR_CODES 54; operations 41; definers.json 137; LEDGER_TRIGGERS 135; export 16. None moved.
+
+The matrix has 44 rows: the ruling's three new rows plus `read-feed-ranges`. No count of matrix rows is ruled, and ARCH states none.
+
+qa's catalogue re-pins (`ledger-numbering`, `pgtap/04`, `07` and `11`, the grant and policy tests) follow the build and change no ruled number.
