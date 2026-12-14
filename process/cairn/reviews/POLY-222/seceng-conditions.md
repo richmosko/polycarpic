@@ -82,3 +82,14 @@ Against `ruling.md` @ `c3ba985c` and my preconditions @ `0b784a3d`. Tree read at
 - §4.2.1: the "Post, Split, Group, … Correct entry" row gains Ungroup (manager and owner, no step-up, same reasoning).
 - The Logged list gains `journal.import_ungrouped` and `entry_count`.
 - No new risk, no R- entry, no change to any ✓/✗ cell.
+
+## 5. Addendum 1 (@ `45b48943`)
+
+SC1–SC11 hold on `45b48943`; one condition is added.
+- **`bankLine`.** The server never reads it: it partitions by raw id and pairs again (§3.4 steps 5–6), so a forged index cannot steer a route. It is an index into `bankLines`, which the page already serves, so a viewer learns nothing new (SC7).
+- **The cut-group read.** It returns only rows the same page would show with a larger limit, under the same RLS and entity filter, so neither a viewer nor another entity's member sees anything new.
+- **SC12. The cut-group read (A1.2).**
+  - It uses the posted read's own `base`, with RLS and the entity filter.
+  - `short` and `loaded` are bound parameters in the `sql` tag, never joined text.
+  - `cutAtLimit` keeps a row only by a journal number already in the loaded set.
+  - Trap 15 adds a case: a focused id of another entity's raw row adds no row and no `bankLine`. Plant: the entity filter dropped from the extra read.
