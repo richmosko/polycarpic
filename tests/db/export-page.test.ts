@@ -128,5 +128,7 @@ describe('R8 card counts are current, over the derived list', () => {
     const count = (t: string) => Number(sql(`SELECT count(*) FROM ${t} WHERE entity_id = '${w.e}'`, db).rows[0]![0]);
     const total = ['public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter', 'public.ledger_account', 'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account', 'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule', 'public.provider_category_map', 'public.custodial_feed_range'].reduce((n, t) => n + count(t), 0);
     for (const n of [count('public.ledger_account'), count('public.journal_entry'), count('public.raw_transaction'), count('public.draft'), total]) expect(text, `the count ${n}`).toContain(String(n));
+    // the substring check above can be met by a uuid or a timestamp; the named fields are compared exactly (R8 once stayed green on a stale total of 46 against 47)
+    expect((d as any).counts, 'the counts by name, the total a number').toEqual({ accounts: count('public.ledger_account'), journalEntries: count('public.journal_entry'), rawImports: count('public.raw_transaction'), drafts: count('public.draft'), total });
   });
 });
