@@ -43,3 +43,16 @@ Built shots: frontend-lead-222 `temp/poly-222-built/`, build 3f8e7a90 on 7528d1a
   - The text the drawing needs: `Imported from <account> · <institution> via <provider> · <bank date> · <the original entry's description> · <n> bank transactions · <signed total>`, e.g. "Imported from Primary Checking · Bank Y via Plaid · Sep 12 · Blue Bottle Coffee · 3 bank transactions · −$16.50", where "Blue Bottle Coffee" is JE-000219's description. It is the same line the live grouped entry's popover shows ("… · Hardware · 3 bank transactions · −$21.00"). An entry with one bank transaction keeps its bank payee, as built.
   - Acceptable fallback if the trail can't carry the description this loop: drop the name for an entry with two or more bank transactions, giving "Imported from Primary Checking · Bank Y via Fake · Mar 10 · 2 bank transactions · −$27.00". That needs no data change. Naming one row's payee is not acceptable.
 - **V2. `#ungroup-suspense`: not checked.** It is not "matches". It is checked when qa's two-category seed is shot.
+
+## Re-shot of 2cae0099: final line
+
+The re-shots of 2cae0099 cover 11 states, each at 1440 and 390, plus tall-popover-1280; all 23 PNGs were read. The other states were shot at ccb35d42 and the change does not touch them.
+
+- **F1 fixed.** In popover-unmatched the reason sits in the footer above the disabled Ungroup, and it is in view at 390.
+- **F2 fixed.** Every leg's amount is right-aligned: ungroup-done-popover, viewer-ungroup-popover and tall-popover-1280.
+- **F3 fixed.** The toast and the refused-generic subtitle now break only at the spaces around an ID or an amount. Popover text still wraps (popover, popover-transfer, viewer-popover).
+- **V1 matches form (b).** original-popover reads "… · Mar 10 · 2 bank transactions · −$27.00".
+- **V2 `#ungroup-suspense`: matches** at both widths. Both entries start in 1900 Suspense, and the note "JE-000009 used two categories, so this entry starts in Suspense…" is shown.
+- **F4 open, for the lead to place as a follow-up.** The viewer's trail tag still reads "7100" with no tax treatment; the fix is in the trail read, not the page.
+
+**Verdict: the built screens match the design.** The one open item is F4.
