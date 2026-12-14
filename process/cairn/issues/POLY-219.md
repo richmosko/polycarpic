@@ -65,3 +65,12 @@ The Principal's decisions, 2026-12-14, on the screen at 585a1725 (`docs/DESIGN/s
 - D12: the hand Correct entry dialog gets the same (i) popover and trimmed text in this loop's frontend build.
 The Principal's own changes, already drawn: the "Corrects JE-n" note and the bank line's "Why can't I change it?" each open from an (i) popover (2015b55b, 585a1725).
 Not decided: D5, D7 and D9 (the architect's, in the ruling); D6, D8, D10 and D11 stand as the designer's recommendations unless the ruling says otherwise.
+
+### @team-lead — 2026-12-13
+
+Staging read for X4 (ruling.md §9), run by the lead over SSH with the Principal's go-ahead, 2026-12-14 about 03:50Z, read-only (`default_transaction_read_only=on`, container `polycarpic-staging-postgres-1`; the ruling's command names the prod project, which is not the staging form):
+- drafts linked to a reversed entry: 0
+- drafts with an entry at all: 0
+- journal entries: 0
+- migrations applied: 56
+The count is 0 because staging holds no journal entry, so it shows no live gap and proves nothing about a populated ledger; the tests carry that.
