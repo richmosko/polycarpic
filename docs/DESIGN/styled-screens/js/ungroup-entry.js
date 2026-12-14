@@ -1,8 +1,8 @@
-// Split an imported entry: states by URL hash; no hash = #posted.
+// Ungroup an imported entry: states by URL hash; no hash = #posted.
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["posted", "popover", "popover-single", "popover-transfer", "viewer", "viewer-popover", "split", "split-about", "split-why", "split-two", "split-one", "split-suspense", "split-transfer", "split-inactive", "split-posting", "split-done", "split-done-popover", "original-popover", "viewer-split-popover", "refused-corrected", "refused-unmatched", "refused-partition", "refused-network"];
+  var states = ["posted", "popover", "popover-unmatched", "popover-single", "popover-transfer", "viewer", "viewer-popover", "ungroup", "ungroup-about", "ungroup-why", "ungroup-two", "ungroup-one", "ungroup-suspense", "ungroup-transfer", "ungroup-inactive", "ungroup-posting", "ungroup-done", "ungroup-done-popover", "original-popover", "viewer-ungroup-popover", "refused-corrected", "refused-unmatched", "refused-generic", "refused-network"];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'posted';
