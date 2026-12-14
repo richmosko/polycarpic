@@ -1,7 +1,8 @@
 // Ungrouping an imported entry (POLY-222 ruling §4–§5, DESIGN § Ungrouping an entry): the bank lines and the rows they belong to, what the dialog opens
 // with, the body it sends, and the refusals in the drawn words. The page names only which bank transactions go together; it never sends a bank field.
+import { entryDescription } from '@poly/posting/checks';
 import type { JournalAnswer } from '../journal/requests';
-import { clockTime, shortDate } from './format';
+import { clockTime } from './format';
 import { cents, money, signed } from './money';
 import type { PostableAccount, PostedRow, Side } from './types';
 
@@ -28,29 +29,19 @@ export type UgEntry = {
 const lineSigned = (side: Side, amount: string) => (side === 'debit' ? cents(amount) : -cents(amount));
 
 /**
- * The entry's bank lines paired one to one with its rows on the page. A row names its line when the read paired it (`bankLine`); otherwise the page pairs
- * by amount and memo, in line order against rows in id order, and only when that is a bijection. Any line left without a row keeps a null id: the server
- * decides (D8, a group cut by the page limit).
+ * The entry's bank lines in line order, each with the raw id of the row the Posted read paired with it (Addendum 1 A1.1: the row whose `bankLine` is
+ * the line's index). The page never pairs by itself: the server partitions by raw id and pairs again.
  */
 export function ugLines(row: PostedRow, rows: readonly PostedRow[]): UgLine[] {
   const own = rows.filter((r) => r.entryId === row.entryId);
-  const lines = row.bankLines.map((l, i) => ({ n: i + 1, path: l.path, side: l.side, signed: lineSigned(l.side, l.amount), memo: l.memo, rawTransactionId: null as string | null }));
-  const indexed = own.filter((r) => typeof (r as { bankLine?: unknown }).bankLine === 'number');
-  if (indexed.length === own.length && own.length > 0) {
-    for (const r of indexed) {
-      const at = lines[(r as unknown as { bankLine: number }).bankLine];
-      if (at) at.rawTransactionId = r.rawTransactionId;
-    }
-    return lines;
-  }
-  const free = [...own].sort((a, b) => a.rawTransactionId.localeCompare(b.rawTransactionId));
-  for (const l of lines) {
-    const at = free.findIndex((r) => cents(r.amount) === l.signed && r.payee === l.memo);
-    if (at < 0) continue;
-    l.rawTransactionId = free[at]!.rawTransactionId;
-    free.splice(at, 1);
-  }
-  return lines;
+  return row.bankLines.map((l, i) => ({
+    n: i + 1,
+    path: l.path,
+    side: l.side,
+    signed: lineSigned(l.side, l.amount),
+    memo: l.memo,
+    rawTransactionId: own.find((r) => r.bankLine === i)?.rawTransactionId ?? null,
+  }));
 }
 
 /** The entries that hold a line, in entry order; `to[i]` is line i's entry number. */
@@ -83,11 +74,8 @@ export function startCategory(row: PostedRow, accounts: readonly PostableAccount
   return { accountId: suspense, note: `${why}, so this entry starts in Suspense. Choose its category now, or post and correct it later.` };
 }
 
-/** The posting rule's description for one group (Q4-A): the payee every transaction shares, else "2 transactions, Sep 12". */
-export function startDescription(payees: readonly string[], postedDate: string): string {
-  const set = new Set(payees);
-  return set.size === 1 ? [...set][0]! : `${payees.length} transactions, ${shortDate(postedDate)}`;
-}
+/** The posting rule's description for one group (Q4-A), the one the server writes when it posts a group. */
+export const startDescription = entryDescription;
 
 /** The row payee of each line in an entry, for its description: a line with no row on the page counts its memo. */
 export const payeesOf = (e: UgEntry, rows: readonly PostedRow[]): string[] => e.lines.map((l) => rows.find((r) => r.rawTransactionId === l.rawTransactionId)?.payee ?? l.memo ?? '');
@@ -158,7 +146,7 @@ export type UngroupContext = {
 const NOT_SAVED = 'Not saved.';
 const GENERIC = 'This couldn’t be saved, so nothing changed. Close and open the entry again to see it as it is now.';
 
-/** Ruling §5's table, each code to the drawn text (DESIGN § Ungrouping an entry, Refusals). */
+/** Ruling §5's table, each code to the drawn text (DESIGN § Ungrouping an entry, Refusals); `ungroup_unmatched`, a race only, is the generic error (A1.3). */
 export function ungroupRefusal(a: JournalAnswer, c: UngroupContext): UngroupRefusal {
   const live = (text: string, more: Partial<UngroupRefusal> = {}): UngroupRefusal => ({ lead: NOT_SAVED, text, closeOnly: false, reloads: false, ...more });
   const dead = (text: string): UngroupRefusal => ({ lead: NOT_SAVED, text, closeOnly: true, reloads: true });
@@ -175,8 +163,6 @@ export function ungroupRefusal(a: JournalAnswer, c: UngroupContext): UngroupRefu
     const by = a.by?.kind === 'member' ? a.by.name : 'Another manager';
     return dead(`${by} ungrouped or corrected ${jid} at ${clockTime(a.at)}, so it can’t be ungrouped now. Close to see the entry as it is now.`);
   }
-  if (status === 409 && code === 'ungroup_unmatched')
-    return dead(`A bank line of ${jid} doesn’t match its bank transaction exactly, so this entry can’t be ungrouped and nothing changed. Correct entry still works on it.`);
   if (status === 409 && code === 'import_check')
     return live('A check on imported entries refused this ungroup as it was saved, so nothing changed. Your choices are still here: post again, or close and open the entry again to see it as it is now.');
   if (status === 422 && (code === 'inactive_account' || code === 'not_postable') && a.group) {
@@ -195,16 +181,9 @@ export function ungroupRefusal(a: JournalAnswer, c: UngroupContext): UngroupRefu
 
 // ---- Posted: who can ungroup, and what an ungroup left behind -----------------------------------------------------------------------------
 
-export type Ungroupable = 'yes' | 'one_line' | 'unmatched';
-/** D8: worked out by the Posted read with the route's own pairing. */
-export const ungroupableOf = (row: PostedRow): Ungroupable => (row as PostedRow & { ungroupable?: Ungroupable }).ungroupable ?? (row.bankLines.length > 1 ? 'yes' : 'one_line');
-
-export type Successor = { entryId: string; journalNumber: string; rawTransactionId: string | null };
-type Trail = PostedRow['trail'][number];
-/** The entries that replaced an original (D10); empty on a reversal. */
-export const replacedByOf = (t: Trail): Successor[] => (t as Trail & { replacedBy?: Successor[] }).replacedBy ?? [];
-/** An original replaced by more than one entry was ungrouped; by one, corrected. */
-export const wasUngrouped = (t: Trail | undefined): boolean => (t ? replacedByOf(t).length > 1 : false);
+type Trail = { replacedBy: readonly unknown[] };
+/** An original replaced by more than one entry was ungrouped; by one, corrected (D10). */
+export const wasUngrouped = (t: Trail | undefined): boolean => (t ? t.replacedBy.length > 1 : false);
 
 /** The note under the legs when Ungroup is offered but disabled (#popover-unmatched). */
 export const UNMATCHED_NOTE = 'This entry can’t be ungrouped: a bank line doesn’t match its bank transaction exactly. Correct entry still works on it.';

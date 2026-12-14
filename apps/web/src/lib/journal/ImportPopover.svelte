@@ -13,7 +13,7 @@
   import { cents, money, signed } from '../transactions/money';
   import { journalId } from '../transactions/requests';
   import type { PostableAccount, PostedBy, PostedRow, Side } from '../transactions/types';
-  import { replacedByOf, TRANSFER_NOTE, UNMATCHED_NOTE, ungroupableOf, wasUngrouped } from '../transactions/ungroup';
+  import { TRANSFER_NOTE, UNMATCHED_NOTE, wasUngrouped } from '../transactions/ungroup';
 
   let {
     row,
@@ -59,9 +59,9 @@
   );
   /** POLY-222: the original was ungrouped (replaced by more than one entry), and the entries that replaced it beside this one. */
   const ungrouped = $derived(wasUngrouped(original));
-  const replacedBy = $derived(original ? replacedByOf(original) : []);
+  const replacedBy = $derived(original?.replacedBy ?? []);
   const siblings = $derived(replacedBy.filter((s) => s.entryId !== row.entryId));
-  const ungroupable = $derived(ungroupableOf(row));
+  const ungroupable = $derived(row.ungroupable);
   const transfer = $derived(row.correctable === 'transfer');
   /** The original's bank legs, signed debit positive: its import line in place. */
   const originalSrc = $derived.by(() => {

@@ -12,7 +12,16 @@ export const ADJUSTMENTS_KEY = 'reconciliation_adjustments';
 
 /** A leg of a hand entry, with the account's stored normal side and whether the account is inactive now (ruling Addendum 2). */
 export type ManualLeg = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: Side; inactive: boolean };
-export type TrailEntry = { journalNumber: string; role: 'original' | 'reversal'; postingDate: string; postedBy: PostedBy; postedAt: string; lines: ManualLeg[] };
+/** `replacedBy`: on an original, the entries that replaced it (POLY-222 D10); empty on a reversal. */
+export type TrailEntry = {
+  journalNumber: string;
+  role: 'original' | 'reversal';
+  postingDate: string;
+  postedBy: PostedBy;
+  postedAt: string;
+  lines: ManualLeg[];
+  replacedBy: { entryId: string; journalNumber: string; rawTransactionId: string | null }[];
+};
 
 /** A live hand entry on Posted: one row, however many lines. */
 export type ManualRow = {
