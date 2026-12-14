@@ -10,7 +10,7 @@ export type Posted = { entry: string; rows: string[] };
 export type SeededCorrect = {
   entity: string; db: string; checking: string;
   restaurants: string; groceries: string; coffee: string;
-  quick: Posted; dbl: Posted; enter: Posted; blank: Posted; split: Posted; grouped: Posted; transfer: Posted;
+  quick: Posted; dbl: Posted; enter: Posted; blank: Posted; split: Posted; grouped: Posted; grouped3: Posted; transfer: Posted;
   raced: Posted; inactive: Posted; network: Posted; corrected: Posted & { replacement: string | null };
 };
 
@@ -68,7 +68,9 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   const enter = await one1('Bike Shop', '-40.00', '2026-03-04');
   const blank = await one1('Blank Payee', '-9.99', '2026-03-05', restaurants, '   ');
   const split = await one1('Market Run', '-100.00', '2026-03-06', groceries);
-  const grouped = await post([[paChecking, 'Hardware North', '-10.00'], [paChecking, 'Hardware South', '-15.00'], [paChecking, 'Hardware East', '-5.00']], '2026-03-07', 'Hardware', [[groceries, '30.00']]);
+  const grouped = await post([[paChecking, 'Hardware North', '-10.00'], [paChecking, 'Hardware South', '-15.00']], '2026-03-07', 'Hardware', [[groceries, '25.00']]);
+  // the drawn grouped state (three bank transactions), for the design-check shots; no case here corrects it
+  const grouped3 = await post([[paChecking, 'Paint Store A', '-6.00'], [paChecking, 'Paint Store B', '-7.00'], [paChecking, 'Paint Store C', '-8.00']], '2026-03-09', 'Paint', [[groceries, '21.00']]);
   const transfer = await post([[paChecking, 'To savings', '-30.00'], [paSavings, 'From checking', '30.00']], '2026-03-08', 'Transfer', []);
   const raced = await one1('Raced Cafe', '-5.25', '2026-03-10');
   const inactive = await one1('Tea House', '-6.75', '2026-03-11');
@@ -79,5 +81,5 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   if (typeof fn === 'function') {
     replacement = (await tenant(u.owner, (tx) => fn(tx, entity, correctedE.entry, { kind: 'import', description: 'Corrected Deli', lines: [{ accountId: groceries, side: 'debit', amount: '21.00', memo: null }] }))).replacement.entryId;
   }
-  return { entity, db, checking, restaurants, groceries, coffee, quick, dbl, enter, blank, split, grouped, transfer, raced, inactive, network, corrected: { ...correctedE, replacement } };
+  return { entity, db, checking, restaurants, groceries, coffee, quick, dbl, enter, blank, split, grouped, grouped3, transfer, raced, inactive, network, corrected: { ...correctedE, replacement } };
 }
