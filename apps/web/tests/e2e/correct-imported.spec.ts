@@ -73,8 +73,11 @@ test.describe('an owner', () => {
     const seen = corrects(page);
     await pick(page, dbl.entry, 'Groceries', 'dblclick');
     await expect(confirm(page)).toBeVisible();
+    // a single click on Change category inside the delay counts for nothing (the button's own guard, not the double click's)
+    await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
     await sleep(CONFIRM_DELAY_MS + 400);
-    expect(seen, 'the double click posted nothing').toHaveLength(0);
+    expect(seen, 'the double click, and a click inside the delay, posted nothing').toHaveLength(0);
+    await expect(confirm(page)).toBeVisible();
     expect((await afterOf(dbl)).reversed).toBe(false);
     await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
     await expect.poll(() => seen.length).toBe(1);

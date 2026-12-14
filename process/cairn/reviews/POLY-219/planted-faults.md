@@ -36,3 +36,20 @@ Notes
 - SC2: removing the jsonb equality reddens T5, not SC2. SC2 holds because `draft_10_stamp` leaves a posted draft unchanged; its fault is a stamp
   that rewrites the row, which would be a 0040 change. SC2 is kept as a positive pin.
 - Not yet run: SC7 (double click / Enter repeat). It waits for frontend's push.
+
+## Second round (seceng's rulings @ 7c01e006; SC7 on frontend's d08f82f7), tree @ 14e4942c plus the SC7 test change below
+
+| Fault planted | Files run | Run result | Tests red |
+|---|---|---|---|
+| SC2: `draft_stamp`'s early return for a posted draft removed (0040:80–82), seceng's plant | correct-import-guards | Tests 24 passed (24) | none: the move branch (0040:89, entry_id changes and memo does not) still keeps version, actor and stamps, so the row is unchanged |
+| SC2: that early return removed AND the move branch off, so a move re-stamps the row | correct-import-guards | Tests 8 failed, 16 passed (24) | SC2's own case with `a posted draft is frozen` (read in a run filtered to SC2), plus every case that moves a draft through D14 |
+| T9 catalog: `draft_40_import` disabled alone | drill-trigger-list | Tests 2 failed, 2 passed (4) | the list and the ENABLE ALWAYS triggers are the same set; a listed trigger that is gone is reported |
+| T9 catalog: `journal_entry_40_import` disabled alone | drill-trigger-list | Tests 2 failed, 2 passed (4) | the same two |
+| SC7: Change category's own guard (`e.detail >= 2`, the 600 ms delay) removed | e2e `-g SC7` | 2 passed (before the test change) | none: the double click's second half lands on Cancel and the repeated Enter on the confirm; neither reaches the button |
+| SC7: the same fault, after the test change (a single click on Change category inside the delay) | e2e `-g SC7` | 1 failed, 1 passed | SC7 double click: "the double click, and a click inside the delay, posted nothing", received 1 request |
+| SC7: only the 600 ms delay removed from Change category | e2e `SC7: a double` | 1 failed | the same assertion, 1 request |
+| SC7: the confirm-wide `guard` (detail ≥ 2 on every button) off | e2e `-g SC7` | 1 failed, 1 passed | SC7 double click: the confirm is gone (Cancel took the second click), per architect-219's form (confirm still open, zero requests) |
+
+- SC2 is the same kind of case as T9: two branches of `draft_stamp` cover each other, and only removing both turns SC2 red.
+- SC7: as first written, the test never reached the button's own guard. The double-click case now also clicks Change category inside the delay (fixture-change row 14).
+- Clean e2e after the change, faults restored (`git status` shows only the spec): 11 passed.
