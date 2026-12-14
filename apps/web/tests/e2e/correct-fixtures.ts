@@ -10,7 +10,7 @@ export type Posted = { entry: string; rows: string[] };
 export type SeededCorrect = {
   entity: string; db: string; checking: string;
   restaurants: string; groceries: string; coffee: string;
-  quick: Posted; dbl: Posted; enter: Posted; blank: Posted; split: Posted; grouped: Posted; grouped3: Posted; transfer: Posted;
+  quick: Posted; dbl: Posted; enter: Posted; blank: Posted; split: Posted; grouped: Posted; grouped3: Posted; transfer: Posted; twice: Posted;
   raced: Posted; inactive: Posted; network: Posted; corrected: Posted & { replacement: string | null };
 };
 
@@ -76,10 +76,12 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   const inactive = await one1('Tea House', '-6.75', '2026-03-11');
   const network = await one1('Quiet Grill', '-18.00', '2026-03-12');
   const correctedE = await one1('Corrected Deli', '-21.00', '2026-03-13');
+  // changed twice by the quick path (the Principal's walk, finding 4)
+  const twice = await one1('Twice Diner', '-14.00', '2026-03-14');
   let replacement: string | null = null;
   const fn = (L as Record<string, unknown>).correctImportEntry as undefined | ((...a: unknown[]) => Promise<{ replacement: { entryId: string } }>);
   if (typeof fn === 'function') {
     replacement = (await tenant(u.owner, (tx) => fn(tx, entity, correctedE.entry, { kind: 'import', description: 'Corrected Deli', lines: [{ accountId: groceries, side: 'debit', amount: '21.00', memo: null }] }))).replacement.entryId;
   }
-  return { entity, db, checking, restaurants, groceries, coffee, quick, dbl, enter, blank, split, grouped, grouped3, transfer, raced, inactive, network, corrected: { ...correctedE, replacement } };
+  return { entity, db, checking, restaurants, groceries, coffee, quick, dbl, enter, blank, split, grouped, grouped3, transfer, twice, raced, inactive, network, corrected: { ...correctedE, replacement } };
 }

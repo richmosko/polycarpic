@@ -30,6 +30,26 @@ describe('correctImportEntry: the category change of one imported row (D1, rulin
   });
 });
 
+describe('a replacement of an import is itself correctable (the Principal\'s walk, finding 4)', () => {
+  it('R1, the import replacement of E, is corrected again: R2 is import, replaces R1, R1 reversed, every draft on R2, E untouched  [red if: R1 refused as not_correctable, or a second change goes nowhere]', async () => {
+    const E = await postedImport(w, 1);
+    const first = await newCategory(w);
+    const second = await newCategory(w);
+    const one = await correctImport(w, w.manager, E.entry, importBody([line(first, 'debit', bankTotal(E.rows))]));
+    const R1 = one.replacement.entryId;
+    const two = await correctImport(w, w.manager, R1, importBody([line(second, 'debit', bankTotal(E.rows))]));
+    expect(two).toEqual(CORRECTED_201);
+    const R2 = two.replacement.entryId;
+    expect(reversalOf(db, R1), 'R1 is reversed by the second call').toBe(two.reversal.entryId);
+    expect(linkOf(db, R2)).toEqual({ sourceRef: 'import', replaces: R1, reverses: '', date: linkOf(db, E.entry).date });
+    expect(draftsOf(db, R1)).toEqual([]);
+    expect(draftOf(db, E.rows[0]!.id)!.entryId).toBe(R2);
+    expect(statusOf(db, E.rows[0]!.id)).toBe('posted');
+    expect(bankLinesOf(db, R2)).toEqual(bankLinesOf(db, E.entry));
+    expect(managerLinesOf(db, R2).map((l) => l[0])).toEqual([second]);
+  });
+});
+
 describe('a grouped entry moves whole (ruling §8.1, T1)', () => {
   it('every draft of a 3-row grouped entry links R after the correction; the count equals the bank rows  [red if: only some drafts move, LIMIT 1]', async () => {
     const E = await postedImport(w, 3);

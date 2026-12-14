@@ -251,6 +251,71 @@ test.describe('an owner', () => {
     expect(seen).toHaveLength(0);
   });
 
+  test('walk 4: a row changed once by the quick path changes again: one request for the replacement, 201, the new category and a trail back through both corrections  [red if: the second Change category does nothing]', async ({ page }) => {
+    const { twice } = ids();
+    await openPosted(page);
+    await pick(page, twice.entry, 'Groceries');
+    await sleep(CONFIRM_DELAY_MS + 100);
+    await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Category changed to Groceries' })).toBeVisible();
+    const R1 = (await afterOf(twice)).live;
+    const n1 = await numberOf(R1);
+    await expect(rowOf(page, R1).getByRole('button', { name: /^Category: Groceries\. Change category$/ })).toBeVisible();
+    // the second change, on the same (now corrected) row
+    const seen = corrects(page);
+    await pick(page, R1, 'Coffee shops');
+    await expect(confirm(page)).toBeVisible();
+    await sleep(CONFIRM_DELAY_MS + 100);
+    const answered = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith(`/journal-entries/${R1}/correct`), { timeout: 10_000 });
+    await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
+    expect((await answered).status(), 'the second change answers 201').toBe(201);
+    expect(seen, 'exactly one request, for the replacement').toHaveLength(1);
+    expect(new URL(seen[0]!.url()).pathname).toBe(`/api/v1/entities/${ids().entity}/journal-entries/${R1}/correct`);
+    const second = await afterOf({ ...twice, entry: R1 });
+    expect(second).toMatchObject({ marker: 'import', replaces: R1, reversed: true });
+    const R2 = second.live;
+    expect(R2).not.toBe(R1);
+    await expect(rowOf(page, R2).getByRole('button', { name: /^Category: Coffee shops\. Change category$/ })).toBeVisible();
+    // the trail: R2 corrects R1, which corrected E
+    await rowOf(page, R2).getByRole('button', { name: `JE-${await numberOf(R2)}` }).click();
+    await expect(page.getByText(`corrects JE-${n1}`)).toBeVisible();
+    expect((await rows(`SELECT replaces_entry_id::text FROM public.journal_entry WHERE id = '${R1}'`))[0]![0]).toBe(twice.entry);
+  });
+
+  test('design check F7 (1440): the locked bank line shows its account name, not cut off  [red if: the leaf is clipped]', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { grouped3 } = ids(); // opened only
+    const E = await numberOf(grouped3.entry);
+    await openPosted(page);
+    await rowOf(page, grouped3.entry).first().getByRole('button', { name: `JE-${E}` }).click();
+    await page.getByRole('button', { name: 'Correct entry' }).click();
+    const d = page.getByRole('dialog', { name: 'Correct entry' });
+    const line = d.getByRole('row', { name: /^Line 1\s*, from the bank, locked/ });
+    await expect(line).toBeVisible();
+    // the account name's own text (wherever the build puts it) lies wholly inside every ancestor that clips it
+    const clipped = await line.evaluate((row, name) => {
+      const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const at = n.textContent!.indexOf(name);
+        if (at < 0) continue;
+        const r = document.createRange();
+        r.setStart(n, at);
+        r.setEnd(n, at + name.length);
+        const a = r.getBoundingClientRect();
+        if (a.width === 0) continue; // a visually hidden copy
+        for (let p = n.parentElement; p && p !== row; p = p.parentElement) {
+          const cs = getComputedStyle(p);
+          if (cs.overflowX === 'visible' && cs.textOverflow !== 'ellipsis') continue;
+          const b = p.getBoundingClientRect();
+          if (a.left < b.left - 0.5 || a.right > b.right + 0.5) return `cut by ${p.className}`;
+        }
+        return '';
+      }
+      return 'no visible text of the account name';
+    }, 'Bank Y checking');
+    expect(clipped).toBe('');
+  });
+
   test('AC 4: a split from Correct entry posts R with the bank line and two manager lines; the row shows Corrected and the new Journal ID  [red if: the split collapsed, or R not import]', async ({ page }) => {
     const { split, groceries, restaurants } = ids();
     const E = await numberOf(split.entry);
@@ -287,7 +352,8 @@ test.describe('an owner', () => {
     await rowOf(page, grouped.entry).first().getByRole('button', { name: `JE-${E}` }).click();
     await page.getByRole('button', { name: 'Correct entry' }).click();
     const d = page.getByRole('dialog', { name: 'Correct entry' });
-    await expect(d).toContainText(apos(`Lines 1 to ${grouped.rows.length} are from the bank, so their account, amount and date can’t change.`));
+    // design check F8: two lines read 'Lines 1 and 2'; three or more stay a range
+    await expect(d).toContainText(apos(`${grouped.rows.length === 2 ? 'Lines 1 and 2' : `Lines 1 to ${grouped.rows.length}`} are from the bank, so their account, amount and date can’t change.`));
     await d.getByRole('combobox').last().click();
     await page.getByRole('option', { name: /Restaurants/ }).first().click();
     await d.getByRole('button', { name: 'Post correction' }).click();
