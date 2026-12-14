@@ -3409,10 +3409,19 @@ ol.backup-codes { margin-top: 0; }
 .ci-why p { margin: 6px 0 0; max-width: 64ch; line-height: 1.5; }
 .ci-dialog .field label .ml-changed { font-weight: 400; }
 .ci-dialog .input-readonly .icon { color: var(--muted-foreground); }
-.ci-dialog .post-refusal + .auth-note { margin-bottom: 16px; }
+.ci-dialog .je-modal-head + .je-modal-subtitle { position: relative; }
+.ci-info { display: inline-flex; width: 24px; height: 24px; margin: -4px 0 -4px 2px; vertical-align: middle; color: var(--muted-foreground); }
+.ci-info[aria-expanded="true"] { color: var(--foreground); background: var(--accent); }
+.ci-about { position: absolute; z-index: 6; top: 92px; right: 28px; width: 400px; padding: 12px 14px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--popover-border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); font-size: 13px; line-height: 1.5; }
+.ci-about p { margin: 0; }
+.ci-about p + p { margin-top: 8px; color: var(--muted-foreground); }
+.dark .ci-about { box-shadow: 0 12px 32px oklch(0 0 0 / 60%); }
+.ci-dialog { position: relative; }
+.ci-dialog .je-modal-subtitle { margin-bottom: 16px; }
 @media (max-width: 760px) {
   .ci-cat { margin: 0; }
   .ci-cat-cell .combo-pop { left: 0; right: 0; width: auto; }
+  .ci-about { position: static; width: auto; margin: 0 0 16px; box-shadow: none; }
   .je-popover.ci-quick { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 30; width: auto; max-height: 85dvh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   .je-popover.ci-pop-tall { max-height: none; }
   .ci-quick .je-popover-foot { flex-wrap: wrap; gap: 8px; padding-bottom: 16px; }
