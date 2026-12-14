@@ -2,7 +2,7 @@
 // seceng SC6, SC7). Accessible names and ids are frontend-lead-222's seam (its messages @ 2c050cc6); notes come from ungroup.ts, the one source the
 // page renders from. The books are ungroup-fixtures.ts's (Ungroup Trust: the review owner's, the review viewer a viewer); each test that changes an
 // entry has its own. Every page claim is checked against the database too: a toast alone passes a wrong build. Titles end [red if: <wrong build>].
-import { expect, type Page, type Request } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 import { base, seed, test } from './support.ts';
 import { TRANSFER_NOTE, UNMATCHED_NOTE } from '../../src/lib/transactions/ungroup.ts';
 import type { Posted, SeededUngroup } from './ungroup-fixtures.ts';
@@ -207,6 +207,28 @@ test.describe('an owner', () => {
     await expect(line).toContainText('3 bank transactions');
     await expect(line).toContainText(/[−-]\$9\.00/);
     for (const payee of ['Trio One', 'Trio Two', 'Trio Three']) await expect(line, payee).not.toContainText(payee);
+  });
+
+  test('390 px wrap: an entry popover with a long account path has no sideways overflow; the dialog subtitle\'s signed amount and the toast\'s Journal IDs each stay on one line  [red if: nowrap reaches popover text, or leaves an ID or amount]', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { wrap } = ids();
+    const one = (l: Locator) => l.evaluate((el) => el.getClientRects().length);
+    await openPosted(page);
+    const pop = await popover(page, wrap.entry);
+    await expect(pop).toContainText('long-lived equipment purchases');
+    for (const sel of ['.je-popover-body', '.correction-trail']) {
+      const over = await pop.locator(sel).first().evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(over, `${sel} does not overflow sideways`).toBeLessThanOrEqual(0);
+    }
+    await pop.getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await expect(dialog(page)).toBeVisible();
+    const amount = dialog(page).locator('.je-modal-subtitle .nowrap');
+    await expect(amount).toContainText(/[−-]\$222,222\.21/);
+    expect(await one(amount), 'the signed amount is one line').toBe(1);
+    await post(page).click();
+    const ids4 = page.getByRole('status').locator('span.mono');
+    await expect(ids4).toHaveCount(4);
+    for (let i = 0; i < 4; i++) expect(await one(ids4.nth(i)), `toast Journal ID ${i + 1} is one line`).toBe(1);
   });
 
   test('phone width (390 px): the dialog fits with no sideways scroll, and Ungroup and Cancel are reachable  [red if: the dialog overflows a phone]', async ({ page }) => {

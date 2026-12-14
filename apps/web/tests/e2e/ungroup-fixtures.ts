@@ -9,7 +9,7 @@ type Ledger = typeof import('@poly/ledger');
 export type Posted = { entry: string; rows: string[] };
 export type SeededUngroup = {
   entity: string; db: string; suspense: string; restaurants: string; groceries: string;
-  pair: Posted; three: Posted; unmatched: Posted; single: Posted; transfer: Posted; zero: Posted; refused: Posted; phone: Posted; twoCat: Posted; trio: Posted & { successors: string[] };
+  pair: Posted; three: Posted; unmatched: Posted; single: Posted; transfer: Posted; zero: Posted; refused: Posted; phone: Posted; twoCat: Posted; wrap: Posted; trio: Posted & { successors: string[] };
   done: Posted & { successors: string[] };
 };
 
@@ -72,6 +72,9 @@ export async function seedUngroup(o: { db: string; must: Must; asUserSql: (uid: 
   // #ungroup-suspense: a grouped entry over two categories, so each new entry starts in Suspense with the reason.
   const twoCat = await post([c('Split Diner', '-16.00'), c('Split Grocer', '-17.00')], '2026-03-11', 'Two categories', [[restaurants, '16.00'], [groceries, '17.00']]);
   const doneE = await post([c('Viewer One', '-13.00'), c('Viewer Two', '-14.00')], '2026-03-10', 'Viewer pair', [[groceries, '27.00']]);
+  // The 390 px wrap pin: a long category path in the popover, then an ungroup whose toast holds four Journal IDs.
+  const longCat = await category('Household furnishings, appliances and long-lived equipment purchases');
+  const wrap = await post([c('Wrap Store One', '-123456.78'), c('Wrap Store Two', '-98765.43')], '2026-03-13', 'Wrap', [[longCat, '222222.21']]);
   // V1 (form b): a 3-row ungroup, whose original's import line names no payee.
   const trioE = await post([c('Trio One', '-2.00'), c('Trio Two', '-3.00'), c('Trio Three', '-4.00')], '2026-03-12', 'Trio', [[groceries, '9.00']]);
   let successors: string[] = [];
@@ -83,5 +86,5 @@ export async function seedUngroup(o: { db: string; must: Must; asUserSql: (uid: 
     const tbody = { groups: trioE.rows.map((r, i) => ({ rawTransactionIds: [r], description: `Trio part ${i + 1}`, accountId: suspense })) };
     trio = (await tenant(u.owner, (tx) => fn(tx, entity, trioE.entry, tbody, (p: string) => p))).entries.map((e) => e.entryId);
   }
-  return { entity, db, suspense, restaurants, groceries, pair, three, unmatched, single, transfer, zero, refused, phone, twoCat, trio: { ...trioE, successors: trio }, done: { ...doneE, successors } };
+  return { entity, db, suspense, restaurants, groceries, pair, three, unmatched, single, transfer, zero, refused, phone, twoCat, wrap, trio: { ...trioE, successors: trio }, done: { ...doneE, successors } };
 }
