@@ -45,6 +45,8 @@ function ungroups(page: Page): Request[] {
   return seen;
 }
 const post = (page: Page) => dialog(page).getByRole('button', { name: 'Ungroup', exact: true });
+/** Decision 7's note, every new entry's, whatever the original's category (ux-designer-222b's text). Literal here: the red build has no export of it. */
+const SUSPENSE_NOTE = 'This entry starts in Suspense. Choose its category now, or post and correct it later.';
 
 test.describe('an owner', () => {
   test.use(state('owner'));
@@ -57,7 +59,12 @@ test.describe('an owner', () => {
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).locator('#ug-to-1')).toHaveValue('1');
     await expect(dialog(page).locator('#ug-to-2')).toHaveValue('2');
+    // Decision 7 (the Principal, on the walk): a single-category original still opens each new entry in Suspense; the manager may choose here.
+    for (const k of [1, 2]) await expect(dialog(page).getByRole('combobox', { name: `Category, entry ${k}` }), `entry ${k} starts in Suspense`).toContainText('Suspense');
+    const notes = dialog(page).getByText(apos(SUSPENSE_NOTE));
+    await expect(notes, 'the note on every card in Suspense').toHaveCount(2);
     await category(page, 1, 'Restaurants');
+    await expect(notes, 'gone from the card once another category is chosen').toHaveCount(1);
     await category(page, 2, 'Groceries');
     await post(page).click();
     await expect(page.getByRole('status')).toContainText(new RegExp(`Ungrouped JE-${E} into JE-\\d{6} and JE-\\d{6}; reversed by JE-\\d{6}`));
@@ -71,8 +78,8 @@ test.describe('an owner', () => {
     await expect(page.locator('[data-entry]').getByText(`JE-${E}`, { exact: true })).toHaveCount(0);
   });
 
-  test('a chosen grouping: line 3 moved into entry 1 gives two entries, counts 2 and 1  [red if: the select ignored, or a group of the wrong lines]', async ({ page }) => {
-    const { three } = ids();
+  test('a chosen grouping: line 3 moved into entry 1 gives two entries, counts 2 and 1; posted untouched, each manager line is on Suspense  [red if: the select ignored, a group of the wrong lines, or the original\'s category pre-filled]', async ({ page }) => {
+    const { three, suspense } = ids();
     await openPosted(page);
     await (await popover(page, three.entry)).getByRole('button', { name: 'Ungroup', exact: true }).click();
     await dialog(page).getByRole('combobox', { name: /^New entry for line 3, / }).selectOption({ label: 'Entry 1' });
@@ -83,6 +90,9 @@ test.describe('an owner', () => {
     expect(r1).toBe(r3);
     expect(r2).not.toBe(r1);
     expect(await reversed(three.entry)).toBe(true);
+    // Decision 7: the original was all Groceries; untouched, both new entries post their manager line to Suspense (lines 1+3 = $14.00, line 2 = $7.00).
+    expect(await managerLines(r1!)).toEqual([[suspense, '14.0000']]);
+    expect(await managerLines(r2!)).toEqual([[suspense, '7.0000']]);
   });
 
   test('D8: an entry whose bank line does not match is offered disabled with the reason, and clicking sends nothing  [red if: offered live, or the reason missing]', async ({ page }) => {
@@ -108,14 +118,15 @@ test.describe('an owner', () => {
     await expect(pop.getByRole('button', { name: 'Ungroup', exact: true })).toHaveCount(0);
   });
 
-  test('#ungroup-suspense: an entry over two categories opens each new entry in Suspense, with the reason  [red if: a new entry takes one of the two categories]', async ({ page }) => {
+  test('#ungroup-suspense: an entry over two categories opens each new entry in Suspense, with the same note as any other  [red if: a new entry takes one of the two categories, or the old per-original reason]', async ({ page }) => {
     const { twoCat } = ids();
     const n = await numberOf(twoCat.entry);
     await openPosted(page);
     await (await popover(page, twoCat.entry)).getByRole('button', { name: 'Ungroup', exact: true }).click();
     await expect(dialog(page)).toBeVisible();
-    await expect(dialog(page)).toContainText(apos(`JE-${n} used two categories, so this entry starts in Suspense.`));
-    await expect(dialog(page).getByRole('combobox', { name: 'Category, entry 1' })).toContainText('Suspense');
+    await expect(dialog(page)).toContainText(apos(SUSPENSE_NOTE));
+    await expect(dialog(page)).not.toContainText(`JE-${n} used two categories`);
+    for (const k of [1, 2]) await expect(dialog(page).getByRole('combobox', { name: `Category, entry ${k}` })).toContainText('Suspense');
   });
 
   test('Q6: a transfer offers Ungroup only, with the transfer note; ungrouped, each leg posts against Suspense  [red if: a transfer refused, or a leg unbalanced]', async ({ page }) => {
