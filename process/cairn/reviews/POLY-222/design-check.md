@@ -35,7 +35,7 @@ Built shots: frontend-lead-222 `temp/poly-222-built/`, build 3f8e7a90 on 7528d1a
 - **F1. The disabled Ungroup has no visible reason on a phone.** At 390 the popover is clamped, and the reason note sits under the legs, below the scroll. Fix (the drawing and spec now say so): the note goes in the popover footer, above the buttons, so it stays in view.
 - **F2. The amount of a short leg is not right-aligned.** In a new entry's popover, "DR Assets › Suspense $13.00" puts the amount right after the name, while every other leg's amount sits at the right edge. Seen at both widths, for manager and viewer alike, and in the clamp shot. Fix: the leg's account cell takes the remaining width, as it does in the other legs.
 - **F3. An ID or an amount breaks across lines at 390.** The toast shows "JE–" and "000017" on separate lines. The dialog subtitle shows "· −" and "$3.00" on separate lines (ungroup-posting and the refusals). Fix: no wrap inside a Journal ID or a signed amount (`white-space: nowrap` on those spans). The spec now states this rule.
-- **F4 (minor; confirm it is intended).** In the viewer's trail the struck original's category tag reads "7100", while the manager's reads "7100 · Not deductible". The spec does not hide tax treatment from a viewer.
+- **F4 (minor; confirm it is intended).** In the viewer's trail the struck original's category tag reads "7100", while the manager's reads "7100 · Not deductible". The spec does not hide tax treatment from a viewer. Not intended (frontend-lead-222): trail lines carry no tax tag, and the viewer has no account list to read it from. The fix is a tax tag in the trail read, which the lead decides as a follow-up.
 
 ## Verdicts by name
 
