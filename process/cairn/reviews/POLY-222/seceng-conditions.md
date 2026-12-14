@@ -95,3 +95,21 @@ SC1–SC11 hold on `45b48943`; one condition is added.
   - **The test.** The caller is a manager of **both** entity A and entity B; with one membership, RLS alone hides B and no plant can reach the test. The page is A's, and the focus is a raw id of a grouped entry in B. Assert that the page has no B row, no B `bankLine`, and no extra-read row from B.
   - **The plant** that reaches it: the entity term dropped from the focus read (`list.ts:228`, `${base} AND r.id = focus` read without `r.entity_id`). B's row is then loaded, its entry counts as short, and the extra read pulls in its siblings.
   - The extra read's own entity term cannot be reached by a plant: `short` holds only entry ids of rows already loaded under A's filter. qa's doubt @ `6cc4d975` is right.
+
+## 6. The definer allowlists and the grants pin (qa's full run @ `d9754704`)
+
+The ruling's §7 left these out. The mover is the intended shape: a `poly_journal` `SECURITY DEFINER` that `poly_app` calls, with the role and seat checks inside (SC1, SC3), as `remove_ledger_account`, `map_provider_account` and `move_feed_start` are. **SC13 to SC15 are owed before build-green.**
+- **SC13. `packages/db/sql/definers.json`** (backend-lead, as at POLY-219 `da98e471`). Add one entry beside `app.repoint_import_drafts()`: `{ "function": "app.route_import_drafts(p_successor uuid, p_drafts uuid[])", "owner": "poly_journal", "execute": ["poly_app"] }`. Nothing else changes; `repoint_import_drafts` keeps `"execute": []`.
+- **SC14. `infra/postgres/gate-check.sql`** (backend-lead, as at POLY-220 `5ad32158`). Two lists:
+  - the definer list (`def137`, after the POLY-220 line at `:87`): `('app.route_import_drafts(uuid,uuid[])', 'poly_journal', 'poly_app')`, commented `-- POLY-222: the draft mover, a poly_journal definer that poly_app alone executes`;
+  - `poly_app`'s EXECUTE set (`app_execute`, after `:153`): `('app.route_import_drafts(uuid,uuid[])')`.
+
+  Each list is exact both ways, so a missing entry or an extra grant fails the gate. No other line changes.
+- **SC15. `tests/db/ledger-chain-grants.test.ts`, "poly_journal stays a trigger owner"** (qa-engineer).
+  - Add `const ROUTE = 'app.route_import_drafts(uuid,uuid[])'` and expect it to be exactly `[ROUTE, 'integer', 'true', 'false', 'false']`: a definer with no dynamic SQL that PUBLIC cannot execute.
+  - Add ROUTE to `NOT_TRIGGERS`. The last assertion still fails on any other `poly_journal` function that is not a trigger.
+  - Add one assertion: the `poly_journal` functions `poly_app` can execute are exactly `remove_ledger_account`, `map_provider_account`, `move_feed_start` and `route_import_drafts`. That catches a callable definer added later, even one that is a trigger.
+  - Plant: a fifth `poly_journal` definer granted to `poly_app`. The new assertion goes red; read it for that.
+- **SECURITY's definer inventory.** SECURITY keeps no single list: `definers.json` and gate-check are C-15's record, and the doc describes each definer under its own control.
+  - The owed C-92 "Ungrouping" text (§4) names `route_import_drafts`: `poly_journal`, `search_path ''`, EXECUTE for `poly_app` only, its five checks, and that it is the one definer that updates `draft`.
+  - One sentence elsewhere is now false and is fixed in the same change: "`map_provider_account` and `move_feed_start` are the only definers `poly_app` may execute" (§4 feeds, `index.html:1732`) becomes "the only feed definers `poly_app` may execute".
