@@ -73,3 +73,23 @@ Neither popover covers the footer buttons at 390.
 | d12-correct-about | match | match |
 | d12-opening-about | match | match |
 | d12-adjust-about | match | match |
+
+## Final check at b7b11dd1
+
+Checked against the spec at d941b72b (placement, dismissing, toasts) and 3161133e (F7, F8), at 1440 and 390.
+
+| Shot | 390 | 1440 |
+|---|---|---|
+| flip-picker (bottom row, Whole Foods) | match — opens above the cell, in view | match — opens above the cell |
+| flip-confirm | match — the bottom sheet | match — opens above the cell, footer in view |
+| f7-f8-grouped (two-row Hardware) | match — the full path, wrapping; "Lines 1 and 2 are from the bank…" | match — "Assets › … › Bank Y checking"; "Lines 1 and 2…" |
+| toast-corrected | match — the x at the end, full width less 12px | match — the x after View |
+| toast-refusal (For review row, 409) | match — destructive tier, Review and the x | match |
+| corrected-twice-popover (Twice Diner) | match — both reversed entries in the trail | match |
+
+Two may-ship points for POLY-218, outside this loop:
+
+- **corrected-twice-popover:** both struck entries are headed "Original entry … — reversed", but JE-000017 was itself a corrected entry. Suggested heading: "Corrected entry JE-000017 (Mar 14) — reversed".
+- **toast-refusal:** the For review row's 409 copy says "Close and open it again to see the latest.", but a toast has no Close; its action is Review. Suggested: "Review it again to see the latest." This copy predates this loop.
+
+**Verdict:** the build at b7b11dd1 matches the design. No must-fix is open. F1, F7 and F8 are fixed. F2–F6 and the two points above go to POLY-218.
