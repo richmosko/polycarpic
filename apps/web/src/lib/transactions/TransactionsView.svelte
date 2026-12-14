@@ -17,6 +17,9 @@
   import { refusalOf, type Action, type Refusal } from './refusals';
   import * as api from './requests';
   import ReviewDialog from './ReviewDialog.svelte';
+  import CorrectImportDialog from './CorrectImportDialog.svelte';
+  import type { CorrectionRefusal } from './correct-import';
+  import type { JournalAnswer } from '../journal/requests';
   import './transactions.css';
   import type { ManagerLine, PostedRow, ReviewData, ReviewRow, Submit } from './types';
 
@@ -71,6 +74,8 @@
   // Hand entries (POLY-211): the dialog that is open, the note after it posts, the entry whose popover is open and the one just posted.
   let hand = $state<{ kind: 'new' } | { kind: 'correct'; row: ManualRow } | { kind: 'opening'; row: ManualRow } | { kind: 'adjustment'; row: ManualRow } | null>(null);
   let note = $state<Note | null>(null);
+  // Imported entries (POLY-219): the correction dialog that is open, with what Change category handed it.
+  let imported = $state<{ row: PostedRow; pick: string | null; refused: CorrectionRefusal | null; markDescription: boolean } | null>(null);
   let opened = $state<string | null>(untrack(() => entry));
   let marked = $state<string | null>(untrack(() => entry));
   let newButton = $state<HTMLButtonElement | null>(null);
@@ -302,6 +307,26 @@
       note = { kind: 'corrected', original: api.journalId(at.row.journalNumber), reversal: api.journalId(r.answer.reversal.journalNumber), replacement: api.journalId(r.answer.replacement!.journalNumber), entryId };
     } else if (r.answer.posted) note = { kind: 'posted', jid: api.journalId(r.answer.posted.journalNumber), text: r.summary.text, amount: r.summary.amount, entryId };
   };
+  function correctImport(row: PostedRow, o?: { pick: string | null; refused: CorrectionRefusal | null; markDescription: boolean }) {
+    clearNotes();
+    handOpener = root?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(row.entryId)}"] .je-link`) ?? null;
+    imported = { row, pick: o?.pick ?? null, refused: o?.refused ?? null, markDescription: o?.markDescription ?? false };
+  }
+  /** After a correction of an imported entry: Posted read again with that row's record, the row marked, and the toast (D1 names the category). */
+  async function importCorrected(row: PostedRow, r: { kind: 'corrected'; answer: JournalAnswer; to?: string } | { kind: 'unknown' } | { kind: 'reload' }) {
+    if (r.kind === 'unknown') return void (await reload());
+    if (r.kind === 'reload') return location.reload();
+    const entryId = r.answer.replacement?.entryId;
+    clearNotes();
+    await reload(row.rawTransactionId);
+    imported = null;
+    if (!entryId || !r.answer.reversal || !r.answer.replacement) return;
+    tab = 'posted';
+    marked = entryId;
+    const ids = { original: api.journalId(row.journalNumber), reversal: api.journalId(r.answer.reversal.journalNumber), replacement: api.journalId(r.answer.replacement.journalNumber), entryId };
+    const to = r.to ? data?.accounts.find((a) => a.id === r.to) : undefined;
+    note = to ? { kind: 'category', to: to.path.split(' › ').at(-1) ?? to.path, ...ids } : { kind: 'corrected', ...ids };
+  }
   const viewNote = () => {
     if (!note) return;
     opened = note.entryId;
@@ -517,7 +542,19 @@
             </div>
           {/each}
         {:else}
-          <PostedList rows={data.posted} total={data.counts.posted} {canPost} {marked} bind:opened oncorrect={correct} />
+          <PostedList
+            rows={data.posted}
+            total={data.counts.posted}
+            {canPost}
+            {marked}
+            bind:opened
+            oncorrect={correct}
+            {entityId}
+            {entity}
+            accounts={data.accounts}
+            oncorrectimport={correctImport}
+            onquickdone={(row, r) => void importCorrected(row, r)}
+          />
         {/if}
       </div>
     </div>
@@ -563,6 +600,23 @@
     ondone={handDone}
     returnFocus={() => handOpener}
   />
+{/if}
+
+{#if imported && data}
+  {#key imported.row.entryId}
+    <CorrectImportDialog
+      {entityId}
+      {entity}
+      row={imported.row}
+      accounts={data.accounts}
+      refused={imported.refused}
+      pick={imported.pick}
+      markDescription={imported.markDescription}
+      onclose={() => (imported = null)}
+      ondone={(r) => void importCorrected(imported!.row, r)}
+      returnFocus={() => handOpener}
+    />
+  {/key}
 {/if}
 
 {#if open && data}

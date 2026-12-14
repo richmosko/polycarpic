@@ -3,7 +3,8 @@
     | { kind: 'posted'; jid: string; text: string; amount: string; entryId: string }
     | { kind: 'adjustment'; jid: string; text: string; amount: string; entryId: string }
     | { kind: 'opening'; jid: string; text: string; amount: string; entryId: string }
-    | { kind: 'corrected'; original: string; reversal: string; replacement: string; entryId: string };
+    | { kind: 'corrected'; original: string; reversal: string; replacement: string; entryId: string }
+    | { kind: 'category'; to: string; original: string; reversal: string; replacement: string; entryId: string };
 </script>
 
 <script lang="ts">
@@ -25,6 +26,8 @@
     <span>Adjustment posted as <span class="mono">{note.jid}</span> · {note.text}{' '}<span class="toast-amount">{note.amount}</span></span>
   {:else if note.kind === 'opening'}
     <span>Opening balance posted as <span class="mono">{note.jid}</span> · {note.text}{' '}<span class="toast-amount">{note.amount}</span></span>
+  {:else if note.kind === 'category'}
+    <span>Category changed to <strong>{note.to}</strong>. <span class="mono">{note.original}</span> reversed by <span class="mono">{note.reversal}</span>, replaced by <span class="mono">{note.replacement}</span></span>
   {:else}
     <span>Corrected <span class="mono">{note.original}</span>: reversed by <span class="mono">{note.reversal}</span>, replaced by <span class="mono">{note.replacement}</span></span>
   {/if}
