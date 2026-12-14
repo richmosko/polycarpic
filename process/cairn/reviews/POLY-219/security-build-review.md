@@ -92,3 +92,12 @@ The pending web change (a truncated account path on the bank line) gets a delta 
 - **F7 and F8.** These are display only. The bank line's path is shortened on screen; the data sent and read is unchanged.
 
 No SECURITY doc change follows from this delta.
+
+## 8. qa's test-only commit `e2986fb6`
+
+**Verdict: pass.**
+- **Scope.** The commit touches only `tests/db` (four files) and `qa-fixture-changes.md`; nothing under `apps/` or `packages/`.
+- **The `ledger-posting.test.ts` change is the ruled behaviour, on the right guard.** An `import` replacement of a hand entry is now refused at its insert by `repoint_import_drafts` step 1 (`0056:54-57`, ruling §2.2 step 1), with S1's text, before any line can meet the foreign key.
+- **What the test still proves.** Its purpose is the atomicity of a refused correction: neither entry is written and the counter is unchanged. Those assertions are kept.
+- **Cross-entity foreign keys** (C-22) stay covered by `ledger-rules.test.ts:190` and `:203` (23503).
+- **The eight catalog edits** grow pins for 0056's triggers and definers.
