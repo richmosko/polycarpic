@@ -101,6 +101,14 @@
     refusal = null;
     if (reloads) ondone({ kind: 'reload' });
   }
+  /** SC7 for every button of the confirm: the second half of the double click that chose the option acts on nothing that opened under it
+   *  (Change category also waits out the delay, in `change`). */
+  function guard(e: MouseEvent) {
+    if (e.detail >= 2) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }
   function onkeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -131,7 +139,7 @@
   </CategoryPicker>
 
   {#if to}
-    <div class="je-popover posted-pop ci-quick" role="dialog" aria-labelledby="qc-t-{row.rawTransactionId}" tabindex="-1" bind:this={confirmEl} {onkeydown}>
+    <div class="je-popover posted-pop ci-quick" role="dialog" aria-labelledby="qc-t-{row.rawTransactionId}" tabindex="-1" bind:this={confirmEl} {onkeydown} onclickcapture={guard}>
       <div class="je-popover-head">
         <span class="je-id" id="qc-t-{row.rawTransactionId}">Change category?</span>
         <span class="je-popover-meta">{row.description} · {shortDate(row.postedDate)} · {signed(bankCents(row))}</span>
@@ -152,8 +160,7 @@
           </div>
         {:else}
           <p class="ci-pop-note">
-            This posts a correcting entry, a reclassification: {jid} is reversed and a new entry takes its place, both dated {shortDate(row.postedDate)}. The bank’s line ({money(cents(bank.amount))}
-            {bank.side === 'credit' ? 'out of' : 'into'} {row.source.accountName}) doesn’t change and stays tied to the same bank transaction.
+            {`This posts a correcting entry, a reclassification: ${jid} is reversed and a new entry takes its place, both dated ${shortDate(row.postedDate)}. The bank’s line (${money(cents(bank.amount))} ${bank.side === 'credit' ? 'out of' : 'into'} ${row.source.accountName}) doesn’t change and stays tied to the same bank transaction.`}
           </p>
         {/if}
       </div>

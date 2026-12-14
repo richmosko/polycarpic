@@ -165,8 +165,8 @@
     else onclose();
   }
 
-  // Any edit clears a refusal the person can fix.
-  let last = untrack(() => baseline);
+  // Any edit clears a refusal the person can fix; the state the dialog opened with (a quick pick included) is not an edit.
+  let last = untrack(() => fingerprint(description, lines));
   $effect(() => {
     const now = fingerprint(description, lines);
     untrack(() => {
