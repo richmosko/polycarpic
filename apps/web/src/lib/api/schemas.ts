@@ -236,6 +236,9 @@ export const ERROR_CODES = [
   'in_hand_range',
   'feed_overlap',
   'feed_open',
+  // POLY-219 ruling §4: the import correction's two new answers
+  'bank_account_closed',
+  'import_check',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -409,6 +412,8 @@ export const journalCorrectBody = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('entry'), postingDate: handDate, description: handText, lines: handLines }),
   z.strictObject({ kind: z.literal('opening'), postingDate: handDate, amount: z.string().max(40) }),
   z.strictObject({ kind: z.literal('adjustment'), direction: adjustDirection, amount: z.string().max(40), postingDate: handDate, reason: handText, offsetAccountId: z.uuid().nullable() }),
+  // POLY-219 ruling §4: an imported entry's correction carries the description and the manager's lines only; the bank lines are the server's (M5).
+  z.strictObject({ kind: z.literal('import'), description: handText, lines: z.array(handLine).min(1).max(MANUAL_MAX_LINES) }),
 ]);
 /** `GET …/custodial-accounts/{ca}/duplicates` (POLY-216 R10): the query is read as text and checked by the ledger; the params are two uuids. */
 export const duplicatesParams = z.strictObject({ id: z.uuid(), ca: z.uuid() });

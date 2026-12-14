@@ -3,7 +3,7 @@
 /** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
 export type Decimal = string;
 
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable' | 'not_adjustable' | 'before_feed' | 'in_feed_range' | 'hand_entry_after' | 'import_posted' | 'in_hand_range' | 'feed_overlap' | 'feed_open' | 'link_unavailable' | 'step_up_required';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable' | 'not_adjustable' | 'before_feed' | 'in_feed_range' | 'hand_entry_after' | 'import_posted' | 'in_hand_range' | 'feed_overlap' | 'feed_open' | 'link_unavailable' | 'step_up_required' | 'bank_account_closed';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   /** 1-based line of a hand entry that a step-5 refusal names (POLY-211 §2.1). */

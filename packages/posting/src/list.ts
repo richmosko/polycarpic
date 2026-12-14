@@ -1,7 +1,7 @@
 // The For review and Posted lists (POLY-191 ruling §4, D34, D54; seceng P1). A read and nothing else: no statement here writes, and none
 // names raw_transaction_payload (D21). Everything is read under the caller's own session and row-level security.
 import { sql, type Tx } from '@poly/db';
-import { accountPaths, adjustmentMatches, entryAccounts, entrySummaries, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, openingsBefore, postableAccounts, heldInfo } from '@poly/ledger';
+import { type TrailEntry, accountPaths, adjustmentMatches, bankLinesOf, entryAccounts, entrySummaries, entryTrails, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, openingsBefore, postableAccounts, heldInfo } from '@poly/ledger';
 import {
   decimalOf,
   type AccountType,
@@ -16,6 +16,7 @@ import {
   type PostableAccount,
   type PostedBy,
   type PostedRow,
+  type ManualTrailEntry,
   type NoneQuiet,
   type Proposal,
   type ReviewList,
@@ -207,6 +208,18 @@ export async function memberNames(tx: Tx, entityId: string): Promise<Map<string,
   return new Map(res.rows.map((r) => [r.user_id, r.name]));
 }
 
+/** Who posted, as the caller may see it (D54, Q5): a viewer gets `{ kind: 'manager' }` and never an actor id; a manager a member's name, or `former`. */
+function byOf(manager: boolean, names: Map<string, string>): (actorId: string) => PostedBy {
+  return (actorId) => {
+    if (!manager) return { kind: 'manager' };
+    const name = names.get(actorId);
+    return name === undefined ? { kind: 'former' } : { kind: 'member', name };
+  };
+}
+
+const trailOf = (trail: readonly TrailEntry[], by: (actorId: string) => PostedBy): ManualTrailEntry[] =>
+  trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines }));
+
 async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: string | undefined): Promise<PostedRow[]> {
   const base = sql`r.entity_id = ${entityId}::uuid AND r.status = 'posted' AND d.entry_id IS NOT NULL`;
   const raws = (await tx.execute<RawRead>(rawRead(base, POSTED_ORDER, POSTED_LIMIT))).rows;
@@ -215,13 +228,15 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
     raws.push(...(await tx.execute<RawRead>(rawRead(sql`${base} AND r.id = ${focus}::uuid`, POSTED_ORDER, 1))).rows);
   }
   if (raws.length === 0) return [];
-  const summaries = new Map((await entrySummaries(tx, entityId, [...new Set(raws.map((r) => r.entry_id!))])).map((e) => [e.id, e]));
-  const names = manager ? await memberNames(tx, entityId) : new Map<string, string>();
+  const entryIds = [...new Set(raws.map((r) => r.entry_id!))];
+  const summaries = new Map((await entrySummaries(tx, entityId, entryIds)).map((e) => [e.id, e]));
+  const trails = await entryTrails(tx, entityId, entryIds);
+  const banks = await bankLinesOf(tx, entityId, entryIds);
+  const by = byOf(manager, manager ? await memberNames(tx, entityId) : new Map<string, string>());
   const rows = raws.map((r): PostedRow => {
     const e = summaries.get(r.entry_id!)!;
-    const name = names.get(e.actorId);
-    // D54: a viewer's rows carry no name and no actor id.
-    const postedBy: PostedBy = !manager ? { kind: 'manager' } : name === undefined ? { kind: 'former' } : { kind: 'member', name };
+    const bank = banks.get(r.entry_id!) ?? [];
+    const trail = trailOf(trails.get(r.entry_id!) ?? [], by);
     return {
       kind: 'imported',
       rawTransactionId: r.id,
@@ -232,9 +247,15 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
       source: sourceOf(r),
       journalNumber: e.journalNumber,
       postedAt: e.createdAt,
-      postedBy,
+      // D54: a viewer's rows carry no name and no actor id.
+      postedBy: by(e.actorId),
       description: e.description,
       lines: e.lines,
+      entryId: e.id,
+      corrected: trail.length > 0,
+      trail,
+      bankLines: bank.map((l) => ({ path: l.path, side: l.side, amount: l.amount, memo: l.memo })),
+      correctable: e.lines.length === 0 ? 'transfer' : bank.some((l) => l.inactive) ? 'closed' : 'yes',
     };
   });
   return rows.sort(presentOrder);
@@ -244,12 +265,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
 async function manualRows(tx: Tx, entityId: string, manager: boolean, focus: string | undefined): Promise<ManualRow[]> {
   const entries = await manualEntries(tx, entityId, { limit: POSTED_LIMIT, focus });
   if (entries.length === 0) return [];
-  const names = manager ? await memberNames(tx, entityId) : new Map<string, string>();
-  const by = (actorId: string): PostedBy => {
-    if (!manager) return { kind: 'manager' };
-    const name = names.get(actorId);
-    return name === undefined ? { kind: 'former' } : { kind: 'member', name };
-  };
+  const by = byOf(manager, manager ? await memberNames(tx, entityId) : new Map<string, string>());
   return entries.map((e): ManualRow => ({
     kind: 'manual',
     entryId: e.entryId,
@@ -264,7 +280,7 @@ async function manualRows(tx: Tx, entityId: string, manager: boolean, focus: str
     postedAt: e.postedAt,
     postedBy: by(e.actorId),
     lines: e.lines,
-    trail: e.trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines })),
+    trail: trailOf(e.trail, by),
     corrected: e.trail.length > 0,
   }));
 }

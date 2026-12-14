@@ -45,6 +45,7 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
     case 'feed_open':
     case 'feed_overlap':
     case 'link_unavailable':
+    case 'bank_account_closed':
       return refuse(409, e.code);
     case 'step_up_required':
       return refuse(403, 'step_up_required');

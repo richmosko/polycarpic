@@ -191,6 +191,16 @@ export interface PostedRow {
   description: string;
   /** The entry's manager's lines. */
   lines: LineDTO[];
+  /** The live entry (POLY-219 §5). */
+  entryId: string;
+  /** The entry replaced an earlier one: `trail` is not empty. */
+  corrected: boolean;
+  /** Each replaced original and its reversal, newest correction first. A viewer's `postedBy` is `{ kind: 'manager' }`. */
+  trail: ManualTrailEntry[];
+  /** The entry's locked bank lines, read from the journal (never from sibling rows), in line order. */
+  bankLines: { path: string; side: 'debit' | 'credit'; amount: string; memo: string | null }[];
+  /** `transfer`: no manager line (D5); `closed`: a bank line's account is inactive (Q1). */
+  correctable: 'yes' | 'transfer' | 'closed';
 }
 
 export interface PostableAccount {

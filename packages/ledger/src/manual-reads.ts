@@ -171,40 +171,8 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
     SELECT e.id, e.journal_number::text, e.posting_date::text, e.description, e.source_ref, e.actor_id, ${ISO('e.created_at')} AS posted_at, e.replaces_entry_id
       FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id IN (${list(live)})`);
 
-  // The chain of replaced originals behind each live entry, walked up through replaces_entry_id, each with the reversal that points at it.
-  const chain = await tx.execute<EntryCols & { head: string; depth: number; role: 'original' | 'reversal' }>(sql`
-    WITH RECURSIVE up(head, id, depth) AS (
-      SELECT e.id, e.replaces_entry_id, 1 FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id IN (${list(live)}) AND e.replaces_entry_id IS NOT NULL
-      UNION ALL
-      SELECT up.head, o.replaces_entry_id, up.depth + 1 FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
-       WHERE o.replaces_entry_id IS NOT NULL AND up.depth < 100
-    )
-    SELECT up.head, up.depth, 'original' AS role, o.id, o.journal_number::text, o.posting_date::text, o.description, o.source_ref, o.actor_id,
-           ${ISO('o.created_at')} AS posted_at, o.replaces_entry_id
-      FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
-    UNION ALL
-    SELECT up.head, up.depth, 'reversal', r.id, r.journal_number::text, r.posting_date::text, r.description, r.source_ref, r.actor_id,
-           ${ISO('r.created_at')}, r.replaces_entry_id
-      FROM up JOIN public.journal_entry r ON r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = up.id`);
-
-  const all = [...new Set([...live, ...chain.rows.map((r) => r.id)])];
-  const lines = await tx.execute<{ entry_id: string; line_no: number; account_id: string; currency: string; side: EntrySide; amount: string; memo: string | null; path: string; number: string; normal_side: EntrySide; inactive: boolean }>(sql`
-    WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name::text AS path, a.parent_id, a.normal_side, a.inactive_at FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
-      UNION ALL
-      SELECT c.id, c.number, tree.path || ' › ' || c.name, c.parent_id, c.normal_side, c.inactive_at FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
-    )
-    SELECT l.entry_id, l.line_no, l.account_id, l.currency, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side,
-           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path, tree.number, tree.normal_side, tree.inactive_at IS NOT NULL AS inactive
-      FROM public.journal_line l JOIN tree ON tree.id = l.account_id
-     WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(all)})
-     ORDER BY l.entry_id, l.line_no`);
-  const byEntry = new Map<string, { currency: string; lines: ManualEntryLine[] }>();
-  for (const l of lines.rows) {
-    const slot = byEntry.get(l.entry_id) ?? { currency: l.currency, lines: [] };
-    slot.lines.push({ accountId: l.account_id, side: l.side, amount: l.amount, memo: l.memo, path: l.path, number: l.number, normalSide: l.normal_side, inactive: l.inactive });
-    byEntry.set(l.entry_id, slot);
-  }
+  const byEntry = await linesFor(tx, entityId, live);
+  const trails = await entryTrails(tx, entityId, live);
   // An adjustment's or an opening's custodial account and the signed amount of its line on the locked account (the one line of a custodial account's locked kind).
   const adj = main.rows.filter((m) => m.source_ref === 'adjustment' || m.source_ref === 'opening').map((m) => m.id);
   const custodial = new Map<string, { custodial: LinkedCustodial; signed: string }>();
@@ -223,10 +191,7 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
   const rows = main.rows.map((m): ManualEntry => {
     const own = linesOf(m.id);
     const cents = own.filter((l) => l.side === 'debit').reduce((n, l) => n + BigInt(l.amount.replace('.', '')), 0n);
-    const trail = chain.rows
-      .filter((c) => c.head === m.id)
-      .sort((a, b) => a.depth - b.depth || (a.role === b.role ? 0 : a.role === 'reversal' ? -1 : 1))
-      .map((c): TrailEntry => ({ journalNumber: c.journal_number, role: c.role, postingDate: c.posting_date, actorId: c.actor_id, postedAt: c.posted_at, lines: linesOf(c.id) }));
+    const trail = trails.get(m.id) ?? [];
     const digits = cents.toString().padStart(3, '0');
     return {
       entryId: m.id,
@@ -245,6 +210,93 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
     };
   });
   return rows.sort((a, b) => (a.postingDate === b.postingDate ? Number(BigInt(b.journalNumber) - BigInt(a.journalNumber)) : a.postingDate < b.postingDate ? 1 : -1));
+}
+
+/** Each entry's lines in line order, with the account's path, number, stored normal side and whether it is inactive now. */
+async function linesFor(tx: Tx, entityId: string, ids: readonly string[]): Promise<Map<string, { currency: string; lines: ManualEntryLine[] }>> {
+  const byEntry = new Map<string, { currency: string; lines: ManualEntryLine[] }>();
+  if (ids.length === 0) return byEntry;
+  const lines = await tx.execute<{ entry_id: string; line_no: number; account_id: string; currency: string; side: EntrySide; amount: string; memo: string | null; path: string; number: string; normal_side: EntrySide; inactive: boolean }>(sql`
+    WITH RECURSIVE tree AS (
+      SELECT a.id, a.number, a.name::text AS path, a.parent_id, a.normal_side, a.inactive_at FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      UNION ALL
+      SELECT c.id, c.number, tree.path || ' › ' || c.name, c.parent_id, c.normal_side, c.inactive_at FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
+    )
+    SELECT l.entry_id, l.line_no, l.account_id, l.currency, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side,
+           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path, tree.number, tree.normal_side, tree.inactive_at IS NOT NULL AS inactive
+      FROM public.journal_line l JOIN tree ON tree.id = l.account_id
+     WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(ids)})
+     ORDER BY l.entry_id, l.line_no`);
+  for (const l of lines.rows) {
+    const slot = byEntry.get(l.entry_id) ?? { currency: l.currency, lines: [] };
+    slot.lines.push({ accountId: l.account_id, side: l.side, amount: l.amount, memo: l.memo, path: l.path, number: l.number, normalSide: l.normal_side, inactive: l.inactive });
+    byEntry.set(l.entry_id, slot);
+  }
+  return byEntry;
+}
+
+/**
+ * The trail behind each live entry given (POLY-211 §2.2; POLY-219 §5): every replaced original, walked up through replaces_entry_id, each with the reversal
+ * that points at it, newest correction first. An entry never corrected maps to an empty list. Read as the caller under row-level security.
+ */
+export async function entryTrails(tx: Tx, entityId: string, liveIds: readonly string[]): Promise<Map<string, TrailEntry[]>> {
+  const out = new Map<string, TrailEntry[]>(liveIds.map((id) => [id, []]));
+  if (liveIds.length === 0) return out;
+  const chain = await tx.execute<EntryCols & { head: string; depth: number; role: 'original' | 'reversal' }>(sql`
+    WITH RECURSIVE up(head, id, depth) AS (
+      SELECT e.id, e.replaces_entry_id, 1 FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id IN (${list(liveIds)}) AND e.replaces_entry_id IS NOT NULL
+      UNION ALL
+      SELECT up.head, o.replaces_entry_id, up.depth + 1 FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
+       WHERE o.replaces_entry_id IS NOT NULL AND up.depth < 100
+    )
+    SELECT up.head, up.depth, 'original' AS role, o.id, o.journal_number::text, o.posting_date::text, o.description, o.source_ref, o.actor_id,
+           ${ISO('o.created_at')} AS posted_at, o.replaces_entry_id
+      FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
+    UNION ALL
+    SELECT up.head, up.depth, 'reversal', r.id, r.journal_number::text, r.posting_date::text, r.description, r.source_ref, r.actor_id,
+           ${ISO('r.created_at')}, r.replaces_entry_id
+      FROM up JOIN public.journal_entry r ON r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = up.id`);
+  if (chain.rows.length === 0) return out;
+  const byEntry = await linesFor(tx, entityId, [...new Set(chain.rows.map((r) => r.id))]);
+  for (const id of liveIds) {
+    out.set(
+      id,
+      chain.rows
+        .filter((c) => c.head === id)
+        .sort((a, b) => a.depth - b.depth || (a.role === b.role ? 0 : a.role === 'reversal' ? -1 : 1))
+        .map((c): TrailEntry => ({ journalNumber: c.journal_number, role: c.role, postingDate: c.posting_date, actorId: c.actor_id, postedAt: c.posted_at, lines: byEntry.get(c.id)?.lines ?? [] })),
+    );
+  }
+  return out;
+}
+
+export interface BankLine {
+  path: string;
+  side: EntrySide;
+  /** Two decimals, positive. */
+  amount: Decimal;
+  memo: string | null;
+  /** The account is inactive now. */
+  inactive: boolean;
+}
+
+/** Each entry's lines on a custodial-linked account (an imported entry's locked bank lines), in line order, read from the journal only (SC8). */
+export async function bankLinesOf(tx: Tx, entityId: string, entryIds: readonly string[]): Promise<Map<string, BankLine[]>> {
+  const out = new Map<string, BankLine[]>();
+  if (entryIds.length === 0) return out;
+  const res = await tx.execute<{ entry_id: string; path: string; side: EntrySide; amount: string; memo: string | null; inactive: boolean }>(sql`
+    WITH RECURSIVE tree AS (
+      SELECT a.id, a.name::text AS path, a.custodial_account_id, a.inactive_at FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      UNION ALL
+      SELECT c.id, tree.path || ' › ' || c.name, c.custodial_account_id, c.inactive_at FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
+    )
+    SELECT l.entry_id, tree.path, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side, round(abs(l.native_amount), 2)::text AS amount, l.memo,
+           tree.inactive_at IS NOT NULL AS inactive
+      FROM public.journal_line l JOIN tree ON tree.id = l.account_id
+     WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(entryIds)}) AND tree.custodial_account_id IS NOT NULL
+     ORDER BY l.entry_id, l.line_no`);
+  for (const { entry_id, ...line } of res.rows) out.set(entry_id, [...(out.get(entry_id) ?? []), line]);
+  return out;
 }
 
 /** How many live hand entries the entity has (the Posted tab's count). */

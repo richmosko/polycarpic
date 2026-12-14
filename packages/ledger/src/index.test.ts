@@ -73,6 +73,10 @@ test('the export list is exactly the ruled one', () => {
       'feedPreview',
       'heldRows',
       'heldInfo',
+      // POLY-219 ruling §3, §5: the import correction and the two Posted reads it needs
+      'correctImportEntry',
+      'entryTrails',
+      'bankLinesOf',
     ].sort(),
   );
 });

@@ -170,12 +170,12 @@ export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'POST',
     path: '/api/v1/entities/{id}/journal-entries/{entryId}/correct',
-    summary: 'Correct a hand entry, an opening balance or an adjustment: a reversal and a replacement, both or neither (never an edit)',
+    summary: 'Correct a hand entry, an opening balance, an adjustment or an imported entry: a reversal and a replacement, both or neither (never an edit)',
     request: { params: journalCorrectParams, body: journalCorrectBody },
     responses: {
       201: ok('Corrected', journalCorrected),
       ...journalRefusals,
-      409: { description: 'already_corrected (with who corrected it and when, when visible), opening_exists, before_feed or in_feed_range (with the feedStart date)', schema: journalError },
+      409: { description: 'already_corrected (with who corrected it and when, when visible), opening_exists, before_feed or in_feed_range (with the feedStart date), bank_account_closed or import_check (an imported entry)', schema: journalError },
       422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date, not_correctable or not_adjustable', schema: journalError },
     },
   },

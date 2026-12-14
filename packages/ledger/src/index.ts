@@ -22,7 +22,8 @@ export { formatJournalId, type EntryInput, type EntryMarker, type LineInput, typ
 // Named, not `export *`: policyRefusal stays inside the package (ruling line 523; the export list is pinned).
 export { MANUAL_MAX_LINES, postManualEntry, postOpeningBalance, correctManualEntry, postAdjustment } from './manual.ts';
 export type { AdjustmentInput, AdjustmentFields, DuplicateCandidate, CorrectBody, ManualCorrected, ManualLine, ManualPosted, PostBody, EntryAccount, EntrySide, EntryTakes, ManualEntryInput, OpeningInput } from './manual.ts';
-export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, type ManualEntry, type ManualEntryLine, type TrailEntry } from './manual-reads.ts';
+export { correctImportEntry, type ImportCorrectBody } from './import-correct.ts';
+export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, entryTrails, bankLinesOf, type BankLine, type ManualEntry, type ManualEntryLine, type TrailEntry } from './manual-reads.ts';
 import type { Decimal } from './errors.ts';
 
 /** The fixed bounds, each named in the review and given a case at its edge. */
