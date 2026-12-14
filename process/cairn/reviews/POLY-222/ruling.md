@@ -87,7 +87,7 @@ Order: (1) the key, (2) X5 narrowed, (3) the mover, (4) postconditions. Runs as 
 | 422 | `not_correctable` | E is a reversal, not `import`, or has one bank line (never offered) |
 | 429 | `too_many` | rate limit |
 
-A group summing to zero can only arise from three or more lines. The page blocks Post with a note on that entry (ux-designer adds it to the redraw); `#refused-partition` shows for `ungroup_groups` as drawn (D9).
+A group summing to zero can only arise from three or more lines. The page blocks Post with a note on that entry (ux-designer adds it to the redraw); `ungroup_groups` shows `#refused-generic` (the redraw @ `48880e31`), and so does `not_correctable`.
 
 ## 6. Who builds what (sub-issue `paths`)
 
