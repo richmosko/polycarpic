@@ -1,7 +1,7 @@
 ---
 id: POLY-219
 title: Correct imported entries
-status: todo
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: [ledger, import]
 priority: P1
 pr: null
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 A manager corrects an entry that was posted from an imported bank transaction: change its category, split it across accounts, or fix its description. Today a correction works only on hand-made entries; an imported entry can be changed only by posting a second, separate reclassification entry. Raised by the Principal, 2026-12-12, as a gap that matters for everyday use. Design sketch: `process/cairn/reviews/POLY-216/architect-points.md` §4 @ 170e8e9f (not a ruling).
@@ -36,3 +36,7 @@ Principal, 2026-12-12: this runs as the next loop after POLY-216.
 ### @team-lead — 2026-12-12
 
 Principal, 2026-12-12: POLY-220 (custodial accounts without a feed) runs first; this issue follows it.
+
+### @team-lead — 2026-12-13
+
+Feature started. Branch: `feature/poly-219-correct-imported-entries`.
