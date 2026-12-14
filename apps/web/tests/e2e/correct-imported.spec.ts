@@ -316,6 +316,21 @@ test.describe('an owner', () => {
     expect(clipped).toBe('');
   });
 
+  test('A4 (architect build review §7): a refusal toast (role alert) does not time out; it stays past 8 s until dismissed  [red if: the alert is given the 8 s timer]', async ({ page }) => {
+    await page.goto(`${base}/transactions?entity=${ids().entity}`);
+    await page.waitForLoadState('networkidle');
+    await page.route('**/drafts/post', (r) => r.request().method() === 'POST'
+      ? r.fulfill({ status: 409, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify({ code: 'stale' }) }) : r.fallback());
+    await page.getByRole('button', { name: /^Post .*Refused Shop/ }).click();
+    const alert = page.locator('.toast').filter({ has: page.getByRole('button', { name: 'Dismiss notification' }) }).and(page.getByRole('alert'));
+    await expect(alert).toBeVisible();
+    await page.mouse.move(1, 1);
+    await sleep(9_000);
+    await expect(alert, 'the refusal is still there after 8 s').toBeVisible();
+    await alert.getByRole('button', { name: 'Dismiss notification' }).click();
+    await expect(alert).toHaveCount(0);
+  });
+
   test('AC 4: a split from Correct entry posts R with the bank line and two manager lines; the row shows Corrected and the new Journal ID  [red if: the split collapsed, or R not import]', async ({ page }) => {
     const { split, groceries, restaurants } = ids();
     const E = await numberOf(split.entry);

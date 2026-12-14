@@ -76,6 +76,13 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   const inactive = await one1('Tea House', '-6.75', '2026-03-11');
   const network = await one1('Quiet Grill', '-18.00', '2026-03-12');
   const correctedE = await one1('Corrected Deli', '-21.00', '2026-03-13');
+  // a Waiting row, ready to post on Groceries: its inline Post is refused by the spec (route) to raise the alert toast (A4)
+  const waitingRaw = raw(paChecking, 'Refused Shop', '-11.00', '2026-03-20');
+  await tenant(u.owner, async (tx) => {
+    await tx.execute(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ('${entity}', '${waitingRaw}')`);
+    await tx.execute(`INSERT INTO public.draft_line (entity_id, draft_id, line_no, account_id, side, amount)
+      SELECT '${entity}', d.id, 1, '${groceries}', 'debit', 11.00 FROM public.draft d WHERE d.raw_transaction_id = '${waitingRaw}'`);
+  });
   // changed twice by the quick path (the Principal's walk, finding 4)
   const twice = await one1('Twice Diner', '-14.00', '2026-03-14');
   let replacement: string | null = null;
