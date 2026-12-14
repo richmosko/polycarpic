@@ -108,7 +108,7 @@ The ruling's §7 left these out. The mover is the intended shape: a `poly_journa
 - **SC15. `tests/db/ledger-chain-grants.test.ts`, "poly_journal stays a trigger owner"** (qa-engineer).
   - Add `const ROUTE = 'app.route_import_drafts(uuid,uuid[])'` and expect it to be exactly `[ROUTE, 'integer', 'true', 'false', 'false']`: a definer with no dynamic SQL that PUBLIC cannot execute.
   - Add ROUTE to `NOT_TRIGGERS`. The last assertion still fails on any other `poly_journal` function that is not a trigger.
-  - Add one assertion: the `poly_journal` functions `poly_app` can execute are exactly `remove_ledger_account`, `map_provider_account`, `move_feed_start` and `route_import_drafts`. That catches a callable definer added later, even one that is a trigger.
+  - Add one assertion: the `poly_journal` functions `poly_app` can execute are exactly `remove_ledger_account`, `map_provider_account`, `move_feed_start`, `route_import_drafts` and the invoker `feed_start_at` (an invoker grants nothing beyond `poly_app`'s own rights). That catches a callable definer added later, even one that is a trigger.
   - Plant: a fifth `poly_journal` definer granted to `poly_app`. The new assertion goes red; read it for that.
 - **SECURITY's definer inventory.** SECURITY keeps no single list: `definers.json` and gate-check are C-15's record, and the doc describes each definer under its own control.
   - The owed C-92 "Ungrouping" text (§4) names `route_import_drafts`: `poly_journal`, `search_path ''`, EXECUTE for `poly_app` only, its five checks, and that it is the one definer that updates `draft`.
