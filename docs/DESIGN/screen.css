@@ -3451,6 +3451,9 @@ ol.backup-codes { margin-top: 0; }
 .ug-entry-meta { font-size: 12px; color: var(--muted-foreground); }
 .ug-entry-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .ug-entry-fields .field { margin: 0; }
+.ug-entry.is-invalid { border-color: var(--destructive); }
+.ug-zero { display: inline-flex; align-items: flex-start; gap: 6px; margin-top: 0; }
+.ug-zero .icon { flex: none; margin-top: 1px; }
 .ug-entry-note { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
 .ug-entry-legs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 10px; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .ug-entry-legs .leg-side { margin-right: 2px; }
