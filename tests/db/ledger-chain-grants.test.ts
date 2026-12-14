@@ -175,6 +175,10 @@ describe('poly_journal stays a trigger owner (H7)', () => {
     const MOVER = 'app.route_import_drafts(uuid,uuid[])';
     expect(got.filter((r) => r[0] === MOVER)).toEqual([[MOVER, 'integer', 'true', 'false', 'false']]);
     const NOT_TRIGGERS = [SEAM, SEED, REMOVE, READER, ...FEED_DEFINERS, MOVER];
+    // seceng SC15 (@ 481b8c2e): the poly_journal functions poly_app can execute are exactly the four definers and the feed reader (an invoker, POLY-220),
+    // so a callable function added later fails here, a trigger included.
+    expect(must(`SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.proowner = 'poly_journal'::regrole AND has_function_privilege('poly_app', p.oid, 'EXECUTE') ORDER BY 1`, f.db).rows.map((r) => r[0]))
+      .toEqual([READER, ...FEED_DEFINERS, REMOVE, MOVER].sort());
     expect(got.filter((r) => !NOT_TRIGGERS.includes(r[0] as string) && (r[1] !== 'trigger' || r[2] !== 'true' || r[3] !== 'false' || r[4] !== 'false'))).toEqual([]);
   });
   it('after the migration the two chain functions are attached to their own table only, and a direct call fails', () => {
