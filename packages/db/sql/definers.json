@@ -11,6 +11,7 @@
   { "function": "app.drop_posted_lines()", "owner": "poly_journal", "execute": [] },
   { "function": "app.draft_link_own_entry()", "owner": "poly_journal", "execute": [] },
   { "function": "app.repoint_import_drafts()", "owner": "poly_journal", "execute": [] },
+  { "function": "app.route_import_drafts(p_successor uuid, p_drafts uuid[])", "owner": "poly_journal", "execute": ["poly_app"] },
   { "function": "app.check_draft_entry_live()", "owner": "poly_journal", "execute": [] },
   { "function": "app.check_import_entry()", "owner": "poly_journal", "execute": [] },
   { "function": "app.chain_entry()", "owner": "poly_journal", "execute": [] },
