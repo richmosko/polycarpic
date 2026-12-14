@@ -113,3 +113,12 @@ The ruling's §7 left these out. The mover is the intended shape: a `poly_journa
 - **SECURITY's definer inventory.** SECURITY keeps no single list: `definers.json` and gate-check are C-15's record, and the doc describes each definer under its own control.
   - The owed C-92 "Ungrouping" text (§4) names `route_import_drafts`: `poly_journal`, `search_path ''`, EXECUTE for `poly_app` only, its five checks, and that it is the one definer that updates `draft`.
   - One sentence elsewhere is now false and is fixed in the same change: "`map_provider_account` and `move_feed_start` are the only definers `poly_app` may execute" (§4 feeds, `index.html:1732`) becomes "the only feed definers `poly_app` may execute".
+
+## 7. The architect's eight-place list (ruling, note on §7 @ `588397c4`)
+
+The list is accepted as written. It agrees with SC13–SC15, and SC15's added exact-set assertion stands beside its `NOT_TRIGGERS` row. The three pins not yet ruled take these forms:
+- **`second-step-gates.test.ts:845–856`.** The signature is in `poly_app`'s EXECUTE set with no step-up entry and no exact-call guard (P15). Plant: the grant revoked.
+- **`pgtap/07_identity_marker.sql:144`.** `route_import_drafts` is in the `tx_identity` readers, in C order. Its step 1 is what refuses a `system:` job transaction (SC1).
+- **`posting-schema.test.ts:153`.** Comment only; no assertion changes.
+
+`permission-matrix.json` (mine): the row's action gains "Ungroup". Its note gains the mover, its order of checks, and X4 at commit. The note contains no "step-up" text, so `matrix.test.ts:109`'s step-up set is unchanged.
