@@ -470,19 +470,22 @@ export CLAUDE_CODE_SUBAGENT_MODEL=opus[1m]
 
 Useful for one-off "burn the budget" sessions — e.g. an end-of-milestone architectural audit pass. Unset when done.
 
-### Default assignments (template ships with)
+### Current assignments
+
+The values in each agent's frontmatter under `.claude/agents/`; the frontmatter is the source of truth.
 
 | Agent | Model | Effort | Rationale |
 |---|---|---|---|
 | `product-manager` | `sonnet` | `high` | Discovery interviews need deep listening + scope reasoning |
-| `ux-designer` | `sonnet` | `medium` | Dialogue + visual sketching; standard depth |
+| `ux-designer` | `opus` | `medium` | Styled screens and flows set the look every page is built to |
 | `architect` | `opus` | `high` | Novel system design with many tradeoffs |
-| `seceng` | `sonnet` | `high` | Threat modeling is mostly pattern-matching; effort:high covers the depth |
-| `frontend-lead` | `sonnet` | `medium` | Standard implementation work |
-| `backend-lead` | `sonnet` | `medium` | Standard implementation work |
+| `seceng` | `opus` | `high` | Threat modeling and rulings on a financial ledger (DECISIONS 2026-09-28) |
+| `frontend-lead` | `opus` | `medium` | Implementation on the stronger model at standard depth (DECISIONS 2026-12-14) |
+| `backend-lead` | `opus` | `medium` | Implementation on the stronger model at standard depth (DECISIONS 2026-12-14) |
 | `implementation-lead` | `sonnet` | `medium` | Standard implementation work |
-| `qa-engineer` | `sonnet` | `high` | Edge-case enumeration benefits from more reasoning budget |
+| `qa-engineer` | `opus` | `medium` | Acceptance tests and the Validate verdict on the stronger model at standard depth (DECISIONS 2026-12-14) |
 | `devops-engineer` | `sonnet` | `medium` | CI/CD + deploy work is mostly pattern-bound |
+| `mcp-broker` | `haiku` | `medium` | Relays distilled facts from MCP payloads; speed and cost dominate |
 
 Re-tune any of these per project; record the change as an entry in [`DECISIONS.md`](DECISIONS.md).
 
