@@ -257,6 +257,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
       bankLines: bank.map((l) => ({ path: l.path, side: l.side, amount: l.amount, memo: l.memo })),
       correctable: e.lines.length === 0 ? 'transfer' : 'yes',
       ungroupable: 'yes',
+      bankLine: null,
     };
   });
   return rows.sort(presentOrder);

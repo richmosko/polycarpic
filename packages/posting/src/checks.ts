@@ -205,6 +205,8 @@ export interface PostedRow {
   correctable: 'yes' | 'transfer';
   /** Ungroup (POLY-222 §4, D8): `one_line` when the entry has fewer than two bank lines; `unmatched` when its loaded rows do not pair exactly with its bank lines. */
   ungroupable: 'yes' | 'one_line' | 'unmatched';
+  /** Addendum 1 A1.1: the 0-based index into the entry's `bankLines` the read's pairing gave this row; null unless `ungroupable` is `yes`. */
+  bankLine: number | null;
 }
 
 export interface PostableAccount {
