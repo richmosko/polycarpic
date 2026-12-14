@@ -95,6 +95,7 @@ describe('S-5 a declared key is kept only if its value passes that field\'s sche
       live: 4, ok: 2, broken: 1, unreadable: 1, // POLY-109 §5.4
       key_id: 'k1', key_ids: 'k1,k2', replaced: 'k1', state: 'ok', published: 1, retired: 0, flagged: 0, restored: 0, // POLY-205 §4, §9
       entry_kind: 'entry', line_count: 2, // POLY-211 Addendum 3
+      entry_count: 2, // POLY-222 §5 (SC8)
     };
     const v = validator();
     const keys = Object.keys(s.properties).filter((k) => !['ts', 'level', 'service', 'event', 'dropped', 'err'].includes(k));
