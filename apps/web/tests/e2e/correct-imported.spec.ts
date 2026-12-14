@@ -9,7 +9,8 @@ import type { Posted, SeededCorrect } from './correct-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
 const ids = () => seed<SeededCorrect>('correct.json');
-const apos = (t: string) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, '.'));
+// the drawn copy with either apostrophe; any run of whitespace matches one space (the rendered text breaks lines inside a sentence)
+const apos = (t: string) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, '.').replace(/ /g, '\\s+'));
 const CONFIRM_DELAY_MS = 600;
 
 async function rows(sql: string): Promise<string[][]> {
@@ -118,7 +119,7 @@ test.describe('an owner', () => {
     await openPosted(page);
     await pick(page, raced.entry, 'Coffee shops');
     // meanwhile, the same owner corrects it through the route (another tab)
-    const other = await page.request.post(`${base}/api/v1/entities/${ids().entity}/journal-entries/${raced.entry}/correct`, { data: { kind: 'import', description: 'Raced Cafe', lines: [{ accountId: groceries, side: 'debit', amount: '5.25', memo: null }] } });
+    const other = await page.request.post(`${base}/api/v1/entities/${ids().entity}/journal-entries/${raced.entry}/correct`, { headers: { origin: base }, data: { kind: 'import', description: 'Raced Cafe', lines: [{ accountId: groceries, side: 'debit', amount: '5.25', memo: null }] } });
     expect(other.status()).toBe(201);
     await sleep(CONFIRM_DELAY_MS + 100);
     await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
@@ -138,7 +139,7 @@ test.describe('an owner', () => {
       await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
       const d = page.getByRole('dialog', { name: 'Correct entry' });
       await expect(d).toContainText('Not saved.');
-      await expect(d).toContainText(apos('Line 1’s category,'));
+      await expect(d).toContainText(apos('Line 2’s category,'));
       await expect(d).toContainText('was made inactive after you opened this, so nothing changed. Choose another category and post again.');
       await expect(d).toContainText(/Inactive: \d{4} Coffee shops takes no new entries\. Choose another category\./);
       expect((await afterOf(inactive)).reversed).toBe(false);
@@ -155,7 +156,7 @@ test.describe('an owner', () => {
     await sleep(CONFIRM_DELAY_MS + 100);
     await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
     await expect(confirm(page)).toContainText('No answer.');
-    await expect(confirm(page)).toContainText(apos('The server didn’t answer, so we can’t tell whether the correction was saved. Check the entry on Posted before you try again.'));
+    await expect(confirm(page)).toContainText(apos('The server didn’t answer, so we can’t tell whether the category was changed. Close to see the entry on Posted before you try again.'));
     await expect(confirm(page).getByRole('button', { name: 'Close' })).toBeVisible();
   });
 
@@ -191,7 +192,7 @@ test.describe('an owner', () => {
     await rowOf(page, grouped.entry).first().getByRole('button', { name: `JE-${E}` }).click();
     await page.getByRole('button', { name: 'Correct entry' }).click();
     const d = page.getByRole('dialog', { name: 'Correct entry' });
-    await expect(d).toContainText(apos('Lines 1 to 2 are from the bank, so their account, amount and date can’t change.'));
+    await expect(d).toContainText(apos('Lines 1 to 3 are from the bank, so their account, amount and date can’t change.'));
     await d.getByRole('combobox').last().click();
     await page.getByRole('option', { name: /Restaurants/ }).first().click();
     await d.getByRole('button', { name: 'Post correction' }).click();
