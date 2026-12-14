@@ -92,7 +92,7 @@ The team-mode task system fires `task_assignment` notifications into your mailbo
 ## Reporting (PT-94 A1–A3, C9)
 
 - **One message per turn, sha-first, ≤ 8 lines**: what landed (sha), paths changed, what is broken, one bubble-up only if it changes a decision. The `SendMessage` hook blocks anything longer.
-- **End the turn on the report.** Your last text of a turn reaches the lead as an idle notification, so nothing follows the `SendMessage` — no summary, no "standing by".
+- **End the turn on one line.** Your last text of a turn reaches the lead as an idle notification and is read in full. After a `SendMessage`, close with one line of at most 100 characters that names it ("Sent `<sha>`.", "Waiting for the slot."); never repeat the message, its numbers or a table. Up to 500 characters only for what no sent message holds, a blocker or a wait. The lead asks when it needs more.
 - **Never send** a task-assignment echo, "claimed", "dropping silently", or "waiting for X". Silence is the acknowledgement.
 - **Messages carry pointers, not rulings.** A decision goes to the issue file first (`cairn comment`, then `git commit -- <path>`); the message says `read PT-NN.md @ <sha>`. Never restate or reverse a ruling by message.
 - **No confirmation round trips.** Write "proceeding on X unless the file says otherwise" and proceed; the lead answers only when the file disagrees. **A failing check is reported the moment it is found**; passing results wait for the gate.
