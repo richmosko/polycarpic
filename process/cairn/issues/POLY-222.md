@@ -1,7 +1,7 @@
 ---
 id: POLY-222
 title: Regroup posted entries
-status: todo
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -30,3 +30,9 @@ When built, this replaces the POLY-219 decision Q4 ("a grouped entry is correcte
 - [ ] Every resulting entry balances; a split leg with no category yet posts against Suspense.
 - [ ] The trail of each resulting entry shows what it came from, and each original shows what replaced it.
 - [ ] seceng rules the guard changes (successor uniqueness, the draft routing, the posted-draft exception) before the build; combine ships only with the new chain version verified end to end.
+
+## Comments
+
+### @team-lead — 2026-12-13
+
+Feature started. Branch: `feature/poly-222-regroup-posted-entries`. The architect's sketch is `process/cairn/reviews/POLY-219/transfer-split-note.md`.
