@@ -56,3 +56,5 @@ The re-shots of 2cae0099 cover 11 states, each at 1440 and 390, plus tall-popove
 - **F4 open, for the lead to place as a follow-up.** The viewer's trail tag still reads "7100" with no tax treatment; the fix is in the trail read, not the page.
 
 **Verdict: the built screens match the design.** The one open item is F4.
+
+**Suspense start @ 954e7bb0 against the drawing @ 9025f775: matches** at 1440 and 390, read shot by shot: single category, two categories, matched transfer (each new entry in 1900 Suspense with the note "This entry starts in Suspense. Choose its category now, or post and correct it later."), and entry 1 chosen (7050 Restaurants with the changed dot and no note; entry 2 Suspense with its note). The inactive-category state is gone, as drawn. No overflow at either width.
