@@ -9,7 +9,7 @@ Criteria are the ten in `process/cairn/issues/POLY-220.md`, in order. A row is "
 | 3 | The start is stored; unlink or relink does not move it | `tests/db/feed-ranges.test.ts` (F1, the guard); `tests/db/feed-map.test.ts` E1/E2 (the automatic end); `tests/db/connections-tombstone-post.test.ts`; `tests/db/feed-races-owed.test.ts` (ingest against an ending unmap) |
 | 4 | After a feed ends the account takes hand entries again from the end; a later feed starts after the latest hand entry | `tests/db/feed-hand.test.ts` H1 to H4 (the ended-range cells); `tests/db/feed-hand-spans.test.ts` (fed, ended and fed again; ended); `tests/db/feed-map.test.ts` S1; e2e `linked-entries.spec.ts` ended-feed menu |
 | 5 | POLY-216's rules read the stored dates; no hand entry and bank row cover one range | `tests/db/linked-opening.test.ts`, `tests/db/adjustment-feed.test.ts`, `tests/db/feed-opening-bound.test.ts` (`bound`), `tests/db/feed-hand.test.ts` parity (PC11, T15) and H4 imports, `tests/db/feed-gate.test.ts` SC16 (an overlap fails the gate), `tests/db/feed-races.test.ts`, `tests/db/feed-races-owed.test.ts` |
-| 6 | Hand entries before the feed start; a deliberate move; a bank row in the hand range refused at posting | `tests/db/feed-hand.test.ts` H1 (`in_feed_range`) and H4 (`in_hand_range`); `tests/db/feed-move.test.ts` S2 earlier and later; `tests/db/feed-races-owed.test.ts` (import post against move later); e2e `journal-entry.spec.ts` P4 |
+| 6 | Hand entries before the feed start; a deliberate move; a bank row in the hand range refused at posting | `tests/db/feed-hand.test.ts` H1 (`in_feed_range`), H4 (`in_hand_range`), and the gap and after-end rows (a raw row between an ended and a later range, and after an ended range with no later one: listed held through `reviewList`, 409 `in_hand_range` at the post); `tests/db/feed-opening-bound.test.ts` (`bound` entry or feed); `tests/db/feed-move.test.ts` S2 earlier and later; `tests/db/feed-races-owed.test.ts` (import post against move later); e2e `journal-entry.spec.ts` P4 |
 | 7 | A wrong start can be corrected: by whom, with what audit | `tests/db/feed-move.test.ts` "S2: who, which range, which reason" (manager, step-up, one `moved` version with `moved_from`, one audit event, no reason in it); `tests/db/feed-identity.test.ts` (N2: a non-session identity is refused); `tests/db/feed-logs.test.ts` (SC10); `tests/db/feed-hand-spans.test.ts` (a viewer reads `{kind: 'manager'}`) |
 | 8 | Add account's "held at a bank?" question leads to a usable account | e2e `custodial-create.spec.ts` ("Done saves each account untracked") and `connections.spec.ts` (Skip sends `{custodialAccountId: null}`); both ran green in the loop's e2e run; the owner is frontend-220's flow |
 | 9 | The link and unlink screens designed first, with phone and refusal states | Not a test: ux-220's `design-check.md`, the styled screens and the spec sections they cite. The built pages are checked against them by `linked-entries.spec.ts`, `custodial-accounts.spec.ts` (every card has its chevron) and the lead's shots |
@@ -30,3 +30,13 @@ Run 11 was the whole feed set plus the seven re-pinned files (18 files, 383 test
 | `feed-backfill`: a clean world passes every check | 1.7 s |
 
 Each of those starts a migration copy. The feed set as a whole ran in 20 s (run 15) and 54.8 s with the re-pinned files (run 11), against a CI db shard cap of 15 minutes.
+
+## Added since the first map
+
+- `tests/db/feed-opening-bound.test.ts` (4 tests): the 409 `before_feed` `bound` pins ('entry' only for the first live non-opening line strictly earlier than every start).
+- `tests/db/feed-hand.test.ts` H4: the gap and after-end raw-row tests, through list and post.
+- `tests/db/feed-identity.test.ts` (N2): map and move refuse any non-session `tx_identity` kind with 42501 "no user in context"; a positive control; the fault test.
+- `tests/db/ledger-numbering.test.ts`: `feed_start_at` exemption with seceng's asserts, red on a SECURITY DEFINER clone.
+- `tests/db/export-page.test.ts` R8 compares `d.counts` exactly.
+
+Criterion 1 stays unticked on the issue (A2 wording is with the Principal).
