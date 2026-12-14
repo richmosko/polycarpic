@@ -25,7 +25,7 @@ A manager corrects an entry that was posted from an imported bank transaction: c
 - [ ] A viewer cannot correct; a correction of a corrected or reversed entry is refused.
 - [ ] The corrected entry shows that it was corrected, by whom and when, and links to the original.
 - [ ] The correction screen is designed first (ux-designer), with phone-width and refusal states.
-- [ ] seceng reviews the two guard changes this needs (a draft re-pointed to its replacement; the marker rule widened to imported entries).
+- [ ] seceng reviews the three guard changes this needs: a posted draft re-pointed to its own entry's replacement; "replaced only once reversed" widened to imported entries; and no draft left linked to a reversed entry.
 
 ## Comments
 
@@ -40,3 +40,8 @@ Principal, 2026-12-12: POLY-220 (custodial accounts without a feed) runs first; 
 ### @team-lead — 2026-12-13
 
 Feature started. Branch: `feature/poly-219-correct-imported-entries`.
+
+### @team-lead — 2026-12-13
+
+Criterion 9 reworded after the inventory (2aaf6ae5 §3) and seceng's preconditions (b5b50e3e §0): three guard changes, not two. The marker rule (S1) already covers imports; the gap is "replaced only once reversed" (R1). The third is new: no draft may stay linked to a reversed entry.
+Not decided: who moves the drafts (seceng X5), with the Principal. The inventory's five product points (§7) go to the Principal with the drawn screen.
