@@ -63,3 +63,7 @@ Walk still in progress (transfer, wording, viewer).
 ### @team-lead — 2026-12-14
 
 Principal, 2026-12-14, on the walk findings above: W2 is withdrawn (the "New entry" selects were seen; the control is fine). W3: the no-exact-match guard is accepted as a rare safety guard; the zero-sum block stands for this loop. No design or copy fix is owed from W2 or W3. Raised for POLY-223: let a new entry in the dialog take added or removed lines as the hand-entry form does, and revisit the zero-sum block there.
+
+### @team-lead — 2026-12-14
+
+Principal, on the walk, 2026-12-14: every new entry in the Ungroup dialog starts in Suspense ("Can we make this the default selection when the ungroup pop-up is called?"). This replaces D5 (pre-fill the original's category when it had one) and removes D7 (inactive pre-filled category). Page, drawing, spec and tests only; the server takes the category from the request and does not change. W4 (the (i) in New journal entry) stays a follow-up for POLY-218.
