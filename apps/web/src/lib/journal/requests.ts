@@ -9,6 +9,8 @@ export type Direction = 'increase' | 'decrease';
 export type AdjustmentBody = { kind: 'adjustment'; custodialAccountId: string; direction: Direction; amount: string; postingDate: string; reason: string; offsetAccountId: string | null };
 export type CorrectAdjustmentBody = Omit<AdjustmentBody, 'custodialAccountId'>;
 export type CorrectOpeningBody = { kind: 'opening'; postingDate: string; amount: string };
+/** POLY-219: an imported entry's correction; the bank lines are never sent (ruling §4, M5). */
+export type ImportBody = { kind: 'import'; description: string; lines: SentLine[] };
 
 type Posted = { entryId: string; journalNumber: string };
 /** What the toast says of the entry just posted. */
@@ -66,7 +68,7 @@ async function send(path: string, body: unknown, fetcher: typeof fetch): Promise
 const base = (entityId: string) => `/api/v1/entities/${encodeURIComponent(entityId)}/journal-entries`;
 
 export const sendEntry = (entityId: string, body: EntryBody | OpeningBody | AdjustmentBody, fetcher: typeof fetch = fetch) => send(base(entityId), body, fetcher);
-export const sendCorrection = (entityId: string, entryId: string, body: EntryBody | CorrectOpeningBody | CorrectAdjustmentBody, fetcher: typeof fetch = fetch) =>
+export const sendCorrection = (entityId: string, entryId: string, body: EntryBody | CorrectOpeningBody | CorrectAdjustmentBody | ImportBody, fetcher: typeof fetch = fetch) =>
   send(`${base(entityId)}/${encodeURIComponent(entryId)}/correct`, body, fetcher);
 
 const isCandidate = (v: unknown): v is DuplicateCandidate => {
