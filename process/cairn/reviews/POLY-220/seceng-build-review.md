@@ -193,6 +193,22 @@ What the delta read from `6bbf0782` checked:
   - My line on its red waits for the run's counts in `qa-run-full-findings.md`.
 - **`per-entity-lock` T22 at `48152098`: met.** The title names the one ruled exception, `seat_locked(uuid, uuid)` for `poly_journal`, and keeps the rest.
 
+- **The second run's security re-pins at `23752619`: all four files are met, and nothing is to revert.**
+  - **`import-grants`:** EXECUTE on `step_up_fresh` gains exactly `poly_journal` (`0055:144`, §3.5). The red cases are kept.
+  - **`import-policies`: tightens.** A manager's UPDATE now sets `tracked` only, and a new assertion requires `poly_app`'s UPDATE of `custodial_account_id` to be denied (D1, `0055:153`).
+  - **pgTAP `07`:** the marker readers gain exactly `map_provider_account` and `move_feed_start`. Each reads `app.tx_identity` for N2's check, so 39 becomes 41.
+  - **`posting-schema`:** I checked the added names against 0055.
+    - Four policies (26 to 30): `custodial_feed_range_journal_select` and `_journal_insert` (`:50–51`), `provider_connection_journal_select` (`:149`), and `provider_account_journal_update` (`:152`). The backfill's `entity_feeds_backfill` is dropped at `:844` and rightly absent.
+    - Grants (26 to 31):
+      - view SELECT (`:60`);
+      - table SELECT and INSERT (`:46`);
+      - `provider_account` SELECT, where `(connection_id, tracked)` (`:150`) merges into the existing three-column grant to make five;
+      - `provider_account` UPDATE `(custodial_account_id, tracked)` (`:151`);
+      - `provider_connection` SELECT `(created_at, entity_id, id, state)` (`:148`). That includes N1's `created_at`, as I required.
+
+      The widened row adds only `0055`'s two columns.
+- **The `feed_start_at` exemption's red is shown** (`qa-run-full-findings.md` §2). With the pin pointed at a `SECURITY DEFINER` clone, the result was 19 passed and 1 failed, on `'t'` against `'f'`. **Met.**
+
 ## 4. Gate and drill (SC16)
 
 - **`gate-check.sql`:**
