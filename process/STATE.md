@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-220-custodial-no-feed`
 - **Started:** 2026-12-13
 - **Goal:** a custodial account is locked only for the dates a feed covers: it takes hand entries with no feed and before a stored feed start, and no hand entry and bank transaction cover the same dates.
-- **Status:** In Progress
+- **Status:** In Review — PR [#224](https://github.com/richmosko/polycarpic/pull/224)
 
 - **Before it:** POLY-216 (Hand entries on linked accounts) merged 2026-12-13 via PR [#223](https://github.com/richmosko/polycarpic/pull/223) — ARCH 1.57.0, SECURITY 1.50.0 (R-46 closed, R-47 accepted until POLY-220), DESIGN 0.47.0, migration 0054; follow-ups on POLY-220, POLY-71, POLY-218 and POLY-189.
 

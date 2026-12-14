@@ -1,14 +1,14 @@
 ---
 id: POLY-220
 title: Custodial accounts without a feed
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: []
 assignee: null
 labels: [ledger, import]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/224
 created: 2026-12-12
 updated: 2026-12-13
 ---
@@ -111,3 +111,7 @@ Full design check @ 919ddfa3: all 54 states at 1280 and 390 by name; the first s
 ### @team-lead — 2026-12-13
 
 The Principal closed R-47 on 2026-12-13, on seceng's recommendation @ 801a8eec: the residual is the deliberate move of a feed start, which needs a session, a fresh step-up and a reason, is refused over any live hand line on or after the new start and over an earlier feed, and is audited. No harm is constructible while no file import of history exists; the condition for that import is recorded on POLY-77.
+
+### @team-lead — 2026-12-13
+
+PR opened: https://github.com/richmosko/polycarpic/pull/224. Awaiting Validate. Verified on 1354ed53: every tests/db file 4695 passed, whole e2e 407 passed, pre-pr green on the steps this branch touches; seceng PASS @ 7223b7eb, architect PASS @ 776eb2b6, design check passes on shots of 0d7ba63d. The Principal ruled criterion 1 (ticked with the A2 note) and closed R-47 on 2026-12-13.
