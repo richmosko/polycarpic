@@ -3432,3 +3432,5 @@ ol.backup-codes { margin-top: 0; }
   .ci-pop-btns { flex: 1 1 100%; }
   .ci-pop-btns .btn { flex: 1; min-height: 44px; }
 }
+.toast-close { width: 28px; height: 28px; margin: -4px -8px -4px 0; flex: none; color: var(--muted-foreground); }
+.toast-close:hover { color: var(--foreground); }
