@@ -336,3 +336,5 @@
 .txn .toast-amount { white-space: nowrap; }
 /* The tax treatment under a category (POLY-65): muted, 11px. */
 .txn .acct-tag-line { display: block; color: var(--muted-foreground); font-size: 11px; }
+.txn .toast-close { width: 28px; height: 28px; margin: -4px -8px -4px 0; flex: none; color: var(--muted-foreground); }
+.txn .toast-close:hover { color: var(--foreground); }

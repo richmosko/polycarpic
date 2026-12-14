@@ -7,6 +7,7 @@
   // the number, the name, its group path and its tax treatment. Arrow keys move, Enter chooses, Esc closes. Plain text only: bank-supplied text never reaches here.
   import type { Snippet } from 'svelte';
   import Icon from '../shell/Icon.svelte';
+  import { place } from '../shell/place';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { leadFirst, searchAccounts } from './view';
 
@@ -31,6 +32,7 @@
     leadId = null,
     trigger,
     triggerClass,
+    flip = false,
     popClass,
   }: {
     items: readonly PickerItem[];
@@ -63,6 +65,8 @@
     /** Drawn inside the button instead of the chosen item (Posted's Category cell, POLY-219 D1): the cell is then a plain button that opens the list, as drawn; `triggerClass` replaces the button's own look. */
     trigger?: Snippet;
     triggerClass?: string;
+    /** Open above the button when there is no room below (DESIGN § Correcting an imported entry, Placement). */
+    flip?: boolean;
     /** Replaces the list's width and placement classes. */
     popClass?: string;
   } = $props();
@@ -85,6 +89,16 @@
     active = 0;
     queueMicrotask(() => search?.focus());
   }
+  // An outside click closes the list (DESIGN § Correcting an imported entry, Dismissing): nothing is chosen, focus stays where it went.
+  let root = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (!open || inline) return;
+    const away = (e: PointerEvent) => {
+      if (root && !root.contains(e.target as Node)) close(false);
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  });
   function close(refocus = true) {
     open = false;
     if (refocus) button?.focus();
@@ -108,7 +122,7 @@
   const row = 'flex w-full items-baseline gap-2 px-3 py-2 text-left text-sm max-md:flex-wrap';
 </script>
 
-<div class="relative">
+<div class="relative" bind:this={root}>
   <button
     bind:this={button}
     {id}
@@ -136,7 +150,7 @@
     {#if !trigger}<Icon name="chevronDown" class="text-muted-foreground size-4 shrink-0" />{/if}
   </button>
   {#if open}
-    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} rounded-md border shadow-lg" role="presentation">
+    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} rounded-md border shadow-lg" role="presentation" use:place={{ gap: 4, enabled: flip && !inline }}>
       <input
         bind:this={search}
         bind:value={query}

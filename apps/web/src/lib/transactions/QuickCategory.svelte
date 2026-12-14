@@ -4,6 +4,7 @@
   import './transactions.css';
   import './CorrectImportDialog.css';
   import { tick } from 'svelte';
+  import { place } from '../shell/place';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
   import { tagName } from '../accounts/copy';
   import { sendCorrection, type JournalAnswer } from '../journal/requests';
@@ -109,6 +110,18 @@
       e.preventDefault();
     }
   }
+  // An outside click (on a phone, a tap above the sheet) closes the confirm as Cancel does; not in its first 600 ms (SC7), not while
+  // Change category runs.
+  $effect(() => {
+    if (!to) return;
+    const away = (e: PointerEvent) => {
+      if (!confirmEl || confirmEl.contains(e.target as Node) || busy || performance.now() - shownAt < CONFIRM_DELAY_MS) return;
+      if (refusal) shut();
+      else close();
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  });
   function onkeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -128,6 +141,7 @@
     value={null}
     onchoose={(id) => void choose(id)}
     triggerClass="ci-cat"
+    flip
     popClass="combo-pop"
     foot="Changing the category posts a correcting entry for {jid}. The bank’s line stays as it is."
   >
@@ -139,7 +153,7 @@
   </CategoryPicker>
 
   {#if to}
-    <div class="je-popover posted-pop ci-quick" role="dialog" aria-labelledby="qc-t-{row.rawTransactionId}" tabindex="-1" bind:this={confirmEl} {onkeydown} onclickcapture={guard}>
+    <div class="je-popover posted-pop ci-quick" role="dialog" aria-labelledby="qc-t-{row.rawTransactionId}" tabindex="-1" bind:this={confirmEl} {onkeydown} onclickcapture={guard} use:place={{ gap: 6 }}>
       <div class="je-popover-head">
         <span class="je-id" id="qc-t-{row.rawTransactionId}">Change category?</span>
         <span class="je-popover-meta">{row.description} · {shortDate(row.postedDate)} · {signed(bankCents(row))}</span>

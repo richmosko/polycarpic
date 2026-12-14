@@ -12,13 +12,14 @@
   import '../transactions/transactions.css';
   import './journal.css';
   import Icon from '../shell/Icon.svelte';
+  import Toast from '../shell/Toast.svelte';
 
-  let { note, onview, href }: { note: Note; onview?: () => void; href?: string } = $props();
+  let { note, onview, href, ondismiss }: { note: Note; onview?: () => void; href?: string; ondismiss: () => void } = $props();
 </script>
 
 <!-- The host class gives the toast its rules wherever the page mounts it: they are all scoped under .txn, and Transactions mounts it beside that root, not in it. -->
 <div class="txn">
-<div class="toast" role="status">
+<Toast {ondismiss}>
   <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
   {#if note.kind === 'posted'}
     <span>Posted as <span class="mono">{note.jid}</span> · {note.text}{' '}<span class="toast-amount">{note.amount}</span></span>
@@ -36,5 +37,5 @@
   {:else}
     <button class="link-btn toast-action" type="button" onclick={onview}>View</button>
   {/if}
-</div>
+</Toast>
 </div>

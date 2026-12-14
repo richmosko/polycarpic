@@ -3,6 +3,7 @@
   import { tick, untrack, type ComponentProps } from 'svelte';
   import EntryDialog from '../journal/EntryDialog.svelte';
   import JournalToast, { type Note } from '../journal/JournalToast.svelte';
+  import Toast from '../shell/Toast.svelte';
   import AdjustDialog from '../journal/AdjustDialog.svelte';
   import { targetOfAdjustment } from '../journal/adjust';
   import OpeningDialog from '../journal/OpeningDialog.svelte';
@@ -561,7 +562,7 @@
   {/if}
 
   {#if toast}
-    <div class="toast" role="status">
+    {#key toast}<Toast ondismiss={() => (toast = null)}>
       <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
       {#if toast.journalId}
         <span>Posted as <span class="mono">{toast.journalId}</span> · {toast.text}{#if toast.amount}{' '}<span class="toast-amount">{toast.amount}</span>{/if}</span>
@@ -569,18 +570,18 @@
       {:else}
         <span>Draft saved · {toast.text}{' '}<span class="toast-amount">{toast.amount}</span></span>
       {/if}
-    </div>
+    </Toast>{/key}
   {:else if rowRefusal}
-    <div class="toast post-refusal" role="alert">
+    <Toast class="post-refusal" alert ondismiss={() => (rowRefusal = null)}>
       <span class="icon"><Icon name="circle-alert" class="" /></span><span><strong>{rowRefusal.refusal.lead}</strong> {rowRefusal.refusal.text}</span>
       {#if !rowRefusal.refusal.noAction && waiting.some((r) => r.rawTransactionId === rowRefusal?.row.rawTransactionId)}
         <button class="link-btn toast-action" type="button" onclick={() => openDialog([waiting.find((r) => r.rawTransactionId === rowRefusal!.row.rawTransactionId)!])}>Review</button>
       {/if}
-    </div>
+    </Toast>
   {/if}
 </div>
 
-{#if note}<JournalToast {note} onview={viewNote} />{/if}
+{#if note}{#key note}<JournalToast {note} onview={viewNote} ondismiss={() => (note = null)} />{/key}{/if}
 
 {#if hand?.kind === 'new'}
   <EntryDialog {entityId} {entity} accounts={entryAccounts} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
