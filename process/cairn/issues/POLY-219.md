@@ -90,3 +90,7 @@ The Principal's walk of the seeded app at 0908c3ed, 2026-12-14, found three faul
 3. Outside click and Escape dismiss the picker and the confirm; SC7's 600 ms guard covers outside clicks too.
 Lead's call, under the Principal's eye: the toast rule applies to every toast in the app, because `JournalToast` is one shared component and has the fault everywhere it is used. The 8 s and the pause are the designer's choice; the Principal may change them.
 Not decided: the Principal's fourth point, correcting a mismatched transfer (out of this loop; options put to the Principal); F7 and F8 of the design check.
+
+### @team-lead — 2026-12-13
+
+Principal, 2026-12-14, after a second walk at a873b387: the second change on a corrected row works. Decided: POLY-222 (Regroup posted entries: split first, then combine) filed in POLY-M2, and a wrong-match criterion added to POLY-71 pointing at it. The transfer popover stays in this build (unreachable until POLY-71; the Principal keeps built screens a planned issue will reach). Design check F7 and F8 were fixed in this loop (a873b387); the other five may-ship points go to POLY-218.
