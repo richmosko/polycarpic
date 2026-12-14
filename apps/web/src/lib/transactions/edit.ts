@@ -51,7 +51,7 @@ export const lineCents = (l: EditLine) => typedCents(textOf(l));
 /** Something was typed that is not an amount above $0.00. */
 export const badAmount = (l: EditLine) => textOf(l).trim() !== '' && lineCents(l) === null;
 
-export function totals(rows: ReviewRow[], lines: EditLine[]): { debit: bigint; credit: bigint } {
+export function totals(rows: readonly { amount: string }[], lines: EditLine[]): { debit: bigint; credit: bigint } {
   let debit = 0n;
   let credit = 0n;
   for (const r of rows) {

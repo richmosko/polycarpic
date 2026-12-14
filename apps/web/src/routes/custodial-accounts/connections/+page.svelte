@@ -14,6 +14,7 @@
   import type { Connection, ConnectionsView } from '../../../lib/connections/types';
   import UnlinkDialog from '../../../lib/connections/UnlinkDialog.svelte';
   import Icon from '../../../lib/shell/Icon.svelte';
+  import Toast from '../../../lib/shell/Toast.svelte';
   import '../../../lib/transactions/transactions.css';
   import { btnPrimary, result, resultBody, resultTitle, tone, wide } from '../../../lib/export/styles';
 
@@ -74,7 +75,7 @@
     if (unlinking(view)) reread.arm();
   });
   onDestroy(() => reread.stop());
-  let unlinkingNote = $state('');
+  let unlinkingNote = $state<string | null>('');
   async function requested(note: string) {
     unlinkingNote = note;
     slow = false;
@@ -162,12 +163,11 @@
 
   {#if unlinkingNote}
     <div class="txn">
-      <div class="toast" role="status">
+      {#key unlinkingNote}<Toast bind:value={unlinkingNote} ondismiss={() => (unlinkingNote = '')}>
         <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
         <span>{unlinkingNote}</span>
         <a class="toast-action" href="/custodial-accounts?entity={data.entity.id}">See its card</a>
-        <button type="button" aria-label="Dismiss" class="hover:bg-accent rounded-md p-1" onclick={() => (unlinkingNote = '')}><Icon name="x" class="size-4" /></button>
-      </div>
+      </Toast>{/key}
     </div>
   {/if}
 

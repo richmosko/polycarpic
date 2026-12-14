@@ -27,7 +27,7 @@ export interface OpeningInput {
 // ---- step 1: shape ----------------------------------------------------------------------------------------------------------------------
 
 /** A text field: 1 to 500 code points of the NFC form, not only whitespace, no control or bidirectional character. Refused, never cut. */
-function checkField(t: unknown, required: boolean): void {
+export function checkField(t: unknown, required: boolean): void {
   if (typeof t !== 'string') throw new LedgerInputError('bad_text', 'a description or memo is text');
   const n = t.normalize('NFC');
   const len = [...n].length;
@@ -37,7 +37,7 @@ function checkField(t: unknown, required: boolean): void {
 }
 
 /** Cents of a positive amount: dollars and at most two decimals, at most 14 integer digits. */
-function cents(amount: unknown): bigint {
+export function cents(amount: unknown): bigint {
   if (typeof amount !== 'string' || !MANUAL_AMOUNT.test(amount)) throw new LedgerInputError('bad_amount', 'an amount is dollars and cents above zero');
   const [int = '0', frac = ''] = amount.split('.');
   const v = BigInt(int + frac.padEnd(2, '0'));
@@ -307,7 +307,7 @@ export async function policyRefusal(tx: Tx, entityId: string, err: unknown): Pro
 }
 
 /** Steps 3 to 6 run in a savepoint, so a 42501 can be rolled back and the role read again on the caller's transaction. */
-async function atSavepoint<T>(tx: Tx, entityId: string, work: (sp: Tx) => Promise<T>): Promise<T> {
+export async function atSavepoint<T>(tx: Tx, entityId: string, work: (sp: Tx) => Promise<T>): Promise<T> {
   try {
     return await tx.transaction((sp) => work(sp as unknown as Tx));
   } catch (e) {
@@ -316,7 +316,7 @@ async function atSavepoint<T>(tx: Tx, entityId: string, work: (sp: Tx) => Promis
   }
 }
 
-const isReversedKey = (err: unknown): boolean => {
+export const isReversedKey = (err: unknown): boolean => {
   for (let e = err as { code?: unknown; constraint?: unknown; cause?: unknown } | undefined, i = 0; e && typeof e === 'object' && i < 5; e = e.cause as typeof e, i++) {
     if (e.code === '23505' && e.constraint === 'journal_entry_reverses_entry_id_key') return true;
   }

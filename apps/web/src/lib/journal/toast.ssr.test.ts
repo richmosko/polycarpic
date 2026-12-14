@@ -9,7 +9,7 @@ describe('the hand-entry toast', () => {
       { kind: 'posted', jid: 'JE-000001', text: 'Dock', amount: '$50.00', entryId: 'e' },
       { kind: 'corrected', original: 'JE-000001', reversal: 'JE-000002', replacement: 'JE-000003', entryId: 'e' },
     ] as const) {
-      const html = render(JournalToast, { props: { note, href: '/x' } }).body;
+      const html = render(JournalToast, { props: { note, href: '/x', ondismiss: () => {} } }).body;
       expect(html).toMatch(/^(<!--[^>]*-->)*<div class="txn">\s*<div class="toast" role="status">/);
     }
   });

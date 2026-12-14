@@ -4,9 +4,12 @@
   import Icon from '../shell/Icon.svelte';
   import AcctPath from './AcctPath.svelte';
   import { badAmount, emptyLine, MAX_LINES, totals, type EditLine } from './edit';
-  import { cents, money } from './money';
+  import { cents, decimal, money } from './money';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
-  import type { PostableAccount, ReviewRow } from './types';
+  import type { PostableAccount, ReviewRow, Side } from './types';
+
+  /** A locked line read from a posted entry (POLY-219 §5 `bankLines`). */
+  type BankLine = { path: string; side: Side; amount: string; memo: string | null };
 
   let {
     rows,
@@ -19,6 +22,16 @@
     fixId,
     note,
     after,
+    bank,
+    bankNote,
+    bankInfo,
+    lineLabel = 'Account',
+    changed,
+    errors,
+    known = [],
+    pickerEmpty,
+    pickerFoot,
+    diffText,
   }: {
     rows: ReviewRow[];
     lines: EditLine[];
@@ -35,18 +48,38 @@
     note?: Snippet;
     /** Under the lines. */
     after?: Snippet;
+    /** Correcting a posted entry: its locked lines, shown instead of `rows`. */
+    bank?: BankLine[];
+    /** The words under the locked lines, and what follows them (the (i) and its popover). */
+    bankNote?: string;
+    bankInfo?: Snippet;
+    /** The picker's name per line: "Category, line 2". */
+    lineLabel?: string;
+    /** A line (0-based among the manager's) that differs from the entry being corrected. */
+    changed?: (i: number) => boolean;
+    /** Words under a line's category, by line number as shown: the control is marked invalid. */
+    errors?: Map<number, string>;
+    /** Accounts a line may hold that the picker no longer lists. */
+    known?: PickerItem[];
+    pickerEmpty?: Snippet<[string]>;
+    pickerFoot?: string;
+    /** The difference line when the lines do not balance. */
+    diffText?: (diff: bigint) => string;
   } = $props();
 
-  const sum = $derived(totals(rows, lines));
+  const bankSigned = (l: BankLine) => (l.side === 'debit' ? cents(l.amount) : -cents(l.amount));
+  /** The locked lines' amounts, signed, debit positive. */
+  const lockedAmounts = $derived(bank ? bank.map((l) => ({ amount: decimal(bankSigned(l)) })) : rows);
+  const sum = $derived(totals(lockedAmounts, lines));
   const diff = $derived(sum.debit - sum.credit);
   const full = $derived(lines.length >= MAX_LINES);
-  const number = (i: number) => rows.length + i + 1;
+  const number = (i: number) => (bank?.length ?? rows.length) + i + 1;
 
   let box = $state<HTMLElement | null>(null);
   /** Focus follows the line added, or the one before the line removed, so a keyboard user keeps their place. */
   async function focusLine(i: number) {
     await tick();
-    box?.querySelector<HTMLElement>(`[data-line="${number(i)}"] select`)?.focus();
+    box?.querySelector<HTMLElement>(`[data-line="${number(i)}"] [role="combobox"]`)?.focus();
   }
   function add() {
     if (full) return;
@@ -75,35 +108,52 @@
         class="ml-num">Debit</span
       ><span role="columnheader" class="ml-num">Credit</span><span role="columnheader"><span class="sr-only">Remove</span></span>
     </div>
-    {#each rows as row, i (row.rawTransactionId)}
-      {@const amount = cents(row.amount)}
-      <div class="ml-row is-bank" role="row">
-        <span role="cell" class="ml-label"><span class="icon icon-sm"><Icon name="lock" class="" /></span>Line {i + 1}</span>
-        <span role="cell" class="ml-acct">{#if row.lockedAccount}<AcctPath path={row.lockedAccount.path} short />{:else if row.blocked === 'unmapped_account'}<span class="draft-missing">Not linked yet</span>{:else if row.blocked === 'card_account_missing'}<span class="text-muted-foreground">No liability account</span>{/if}</span>
-        <span role="cell" class="ml-memo">{row.payee}</span>
-        <span role="cell" class="ml-num" data-label="Debit">{amount >= 0n ? money(amount) : ''}</span>
-        <span role="cell" class="ml-num" data-label="Credit">{amount < 0n ? money(amount) : ''}</span>
-        <span role="cell" class="ml-rm"></span>
-      </div>
-    {/each}
+    {#if bank}
+      {#each bank as l, i (i)}
+        <div class="ml-row is-bank" role="row">
+          <span role="cell" class="ml-label"><span class="icon icon-sm"><Icon name="lock" class="" /></span>Line {i + 1}<span class="sr-only">, from the bank, locked</span></span>
+          <span role="cell" class="ml-acct"><AcctPath path={l.path} short /></span>
+          <span role="cell" class="ml-memo">{l.memo ?? ''}</span>
+          <span role="cell" class="ml-num" data-label="Debit">{l.side === 'debit' ? money(cents(l.amount)) : ''}</span>
+          <span role="cell" class="ml-num" data-label="Credit">{l.side === 'credit' ? money(cents(l.amount)) : ''}</span>
+          <span role="cell" class="ml-rm"></span>
+        </div>
+      {/each}
+    {:else}
+      {#each rows as row, i (row.rawTransactionId)}
+        {@const amount = cents(row.amount)}
+        <div class="ml-row is-bank" role="row">
+          <span role="cell" class="ml-label"><span class="icon icon-sm"><Icon name="lock" class="" /></span>Line {i + 1}</span>
+          <span role="cell" class="ml-acct">{#if row.lockedAccount}<AcctPath path={row.lockedAccount.path} short />{:else if row.blocked === 'unmapped_account'}<span class="draft-missing">Not linked yet</span>{:else if row.blocked === 'card_account_missing'}<span class="text-muted-foreground">No liability account</span>{/if}</span>
+          <span role="cell" class="ml-memo">{row.payee}</span>
+          <span role="cell" class="ml-num" data-label="Debit">{amount >= 0n ? money(amount) : ''}</span>
+          <span role="cell" class="ml-num" data-label="Credit">{amount < 0n ? money(amount) : ''}</span>
+          <span role="cell" class="ml-rm"></span>
+        </div>
+      {/each}
+    {/if}
     <div class="ml-note ml-bank-note" role="row">
-      <span role="cell">{rows.length > 1 ? 'From the bank, one line per transaction, so they can’t be changed.' : 'From the bank, so it can’t be changed.'}</span>
+      <span role="cell">{bankNote ?? (rows.length > 1 ? 'From the bank, one line per transaction, so they can’t be changed.' : 'From the bank, so it can’t be changed.')}{#if bankInfo}{@render bankInfo()}{/if}</span>
     </div>
     {#each lines as line, i (line.key)}
       {@const n = number(i)}
-      <div class="ml-row" role="row" data-line={n}>
-        <span role="cell" class="ml-label">Line {n}</span>
+      {@const isChanged = changed?.(i) ?? false}
+      <div class="ml-row" class:ml-own={bank !== undefined} class:is-changed={isChanged} role="row" data-line={n}>
+        <span role="cell" class="ml-label">Line {n}{#if isChanged}<span class="ml-changed"><span class="sr-only">, changed</span></span>{/if}</span>
         {#if editable}
-          <span role="cell" class="ml-acct" data-label="Account">
+          <span role="cell" class="ml-acct" data-label={lineLabel}>
             <CategoryPicker
               id="ml-acct-{n}"
-              label="Account, line {n}"
+              label="{lineLabel}, line {n}"
               items={pickItems}
               value={line.account === '' ? null : line.account}
+              current={known.find((k) => k.id === line.account) ?? null}
               onchoose={(id) => (line.account = id ?? '')}
               disabled={locked}
-              invalid={invalid.includes(n)}
-              describedby={invalid.includes(n) ? fixId : undefined}
+              invalid={invalid.includes(n) || errors?.has(n)}
+              describedby={errors?.has(n) ? `ml-err-${n}` : invalid.includes(n) ? fixId : undefined}
+              empty={pickerEmpty}
+              foot={pickerFoot}
             />
           </span>
           <span role="cell" class="ml-memo" data-label="Line memo">
@@ -144,6 +194,9 @@
           <span role="cell" class="ml-rm"></span>
         {/if}
       </div>
+      {#if errors?.has(n)}
+        <div class="ml-note ml-err" role="row"><span role="cell" class="cap-error" id="ml-err-{n}">{errors.get(n)}</span></div>
+      {/if}
       {#if editable && badAmount(line)}
         <div class="ml-note" role="row"><span role="cell">Enter an amount above $0.00, in dollars and cents.</span></div>
       {/if}
@@ -171,6 +224,6 @@
   </div>
   <div class="ml-diff {diff === 0n ? 'is-balanced' : 'is-off'}" aria-live="polite">
     <span class="icon icon-sm"><Icon name={diff === 0n ? 'circle-check' : 'circle-x'} class="" /></span
-    >{diff === 0n ? 'Debits equal credits' : `Difference ${money(diff)}: ${diff < 0n ? 'debits' : 'credits'} are ${money(diff)} short`}
+    >{diff === 0n ? 'Debits equal credits' : diffText ? diffText(diff) : `Difference ${money(diff)}: ${diff < 0n ? 'debits' : 'credits'} are ${money(diff)} short`}
   </div>
 </div>

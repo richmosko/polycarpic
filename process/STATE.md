@@ -15,9 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-220 (Custodial accounts without a feed) merged 2026-12-14 via PR [#224](https://github.com/richmosko/polycarpic/pull/224) — ARCH 1.58.0, SECURITY 1.51.0 (C-96; R-47 closed by the Principal), DESIGN 0.48.0, migration 0055; follow-ups on POLY-221 and POLY-77; its staging read of the backfill is pending the Principal's go-ahead._
+_None. POLY-219 (Correct imported entries) merged 2026-12-14 via PR [#226](https://github.com/richmosko/polycarpic/pull/226) — ARCH 1.59.0, SECURITY 1.52.0, DESIGN 0.49.0, migration 0056; follow-ups on POLY-222, POLY-218, POLY-71 and POLY-67._
 
-- **Next:** the next POLY-M2 loop on the Principal's word (POLY-219 is queued); each open issue's tier is in `process/cairn/milestones/POLY-M2.md`.
+- **Next:** the Principal picks the next POLY-M2 issue; POLY-222 (Regroup posted entries) is filed there. A doc PR is owed first: a limit on a teammate's closing text in `.claude/agents/*.md`.
+
+- **Before it:** POLY-220 (Custodial accounts without a feed) merged 2026-12-14 via PR [#224](https://github.com/richmosko/polycarpic/pull/224) — ARCH 1.58.0, SECURITY 1.51.0 (C-96; R-47 closed by the Principal), DESIGN 0.48.0, migration 0055; follow-ups on POLY-221 and POLY-77; read back on staging 2026-12-14 (c810a276, 56 migrations).
 
 - **Before it:** POLY-216 (Hand entries on linked accounts) merged 2026-12-13 via PR [#223](https://github.com/richmosko/polycarpic/pull/223) — ARCH 1.57.0, SECURITY 1.50.0 (R-46 closed, R-47 accepted until POLY-220), DESIGN 0.47.0, migration 0054; follow-ups on POLY-220, POLY-71, POLY-218 and POLY-189.
 

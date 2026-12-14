@@ -19,6 +19,8 @@ const income = (amount: string) => line('inc', 'Income', amount);
 const posted = (lines: PostedRow['lines']): PostedRow => ({
   kind: 'imported', rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source,
   journalNumber: '1', description: 'Office Supply Co.', lines, postedBy: { kind: 'manager' }, postedAt: '2026-09-12T09:41:00.000Z',
+  // POLY-219 ruling §5: the live entry, its trail, the locked bank line and whether it may be corrected
+  entryId: 'e1', corrected: false, trail: [], bankLines: [{ path: 'Primary Checking', side: 'credit', amount: '84.20', memo: null }], correctable: 'yes',
 });
 const postedText = (lines: PostedRow['lines']) => text(render(PostedList, { props: { rows: [posted(lines)], total: 1 } }).body);
 

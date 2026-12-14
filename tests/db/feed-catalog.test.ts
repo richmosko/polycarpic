@@ -12,10 +12,10 @@ import { FEED_DEFINERS, FEED_FN, FEED_GUARD, FEED_TABLE, FEED_TRIGGERS, FEED_VIE
 let db: string;
 beforeAll(() => { db = cloneMigrated(); });
 
-describe('definers.json (137) against the catalog', () => {
-  it('137 entries; the five new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
+describe('definers.json (139 since POLY-219) against the catalog', () => {
+  it('139 entries (POLY-219 adds two); the five new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
     const allow = loadAllow();
-    expect(allow).toHaveLength(137);
+    expect(allow).toHaveLength(139); // POLY-219 0056: repoint_import_drafts, check_draft_entry_live
     const by = (sig: string) => allow.find((a) => a.function === sig);
     for (const sig of ['app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial uuid, p_start date)', 'app.move_feed_start(p_entity uuid, p_custodial uuid, p_start date, p_reason text)']) {
       expect(by(sig), sig).toMatchObject({ owner: 'poly_journal', execute: ['poly_app'] });
@@ -112,7 +112,7 @@ describe('the triggers (§3.9): nine new names, each ENABLE ALWAYS; the deferred
     const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
     const list = (/^LEDGER_TRIGGERS='([^']*)'/m.exec(sh)?.[1] ?? '').split(/\s+/).filter(Boolean);
     for (const t of FEED_TRIGGERS) expect(list, t).toContain(t.replace('public.', 'public.'));
-    expect(list).toHaveLength(135);
+    expect(list).toHaveLength(138); // POLY-219 0056 adds three
     expect(sh, 'the drill checks the overlap and the second open range too').toMatch(/custodial_feed_(range|current)/);
   });
 });
@@ -178,9 +178,9 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 });
 
 describe('one source of truth for the db package files', () => {
-  it('the journal and the snapshot carry 0055', () => {
+  it('the journal and the snapshot carry 0056 (POLY-219)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0055_/);
+    expect(journal.at(-1)!.tag).toMatch(/^0056_/);
   });
 });
 

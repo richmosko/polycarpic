@@ -15,6 +15,7 @@
   import type { ComponentProps } from 'svelte';
   import { journalId } from '../../lib/transactions/requests';
   import Icon from '../../lib/shell/Icon.svelte';
+  import Toast from '../../lib/shell/Toast.svelte';
   import EntryDialog from '../../lib/journal/EntryDialog.svelte';
   import MoveFeedDialog from '../../lib/custodial/MoveFeedDialog.svelte';
   import { MOVE_COPY } from '../../lib/custodial/move';
@@ -221,11 +222,11 @@
 {/if}
 {#if moved}
   <div class="txn">
-    <div class="toast" role="status">
+    {#key moved}<Toast bind:value={moved} ondismiss={() => (moved = null)}>
       <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
       <span>{moved.text}</span>
       {#if moved.waiting}<a class="toast-action" href="/transactions">Open For review</a>{/if}
-    </div>
+    </Toast>{/key}
   </div>
 {/if}
-{#if note}<JournalToast {note} href={entryHref(note.entryId)} />{/if}
+{#if note}{#key note}<JournalToast bind:note href={entryHref(note.entryId)} ondismiss={() => (note = null)} />{/key}{/if}
