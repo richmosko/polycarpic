@@ -173,12 +173,9 @@ The inventory's split estimate stands: about $120 (unmeasured), against POLY-219
 
 None in `infra/backup/**` or the drill: they list triggers only, and §2 adds no trigger. Seceng rules each pin's form (`9e6d9b7a` conditions and its follow-up).
 
-## Note on §3.5: the original's import line (design check V1 @ `a2580d86`; a read-only field, not an addendum)
+## Note on the original's import line (design check V1 @ `a2580d86`; no data change, not an addendum)
 
-The lead took form (a). It replaces the form (b) note committed at `aa5db1c1`.
-- **The field.** `TrailEntry` (`manual-reads.ts:116`) and `ManualTrailEntry` gain `description: string`. It is the trail entry's own `journal_entry.description`, which `entryTrails` already selects (`manual-reads.ts:252`, `o.description` and `r.description`). The mapping at `:267` passes it, and `trailOf` (`posting/src/list.ts:221`) copies it. No query changes. The trail is page data and is not in `openapi.json`, so there is nothing to regenerate.
-- **The line.** For an original that held two or more bank transactions: "Imported from <account> · <institution> via <provider> · <bank date> · <original's description> · <n> bank transactions · <signed total>". An original with one row keeps that row's payee.
-- **Exposure.** Under RLS, a viewer already reads the live entry's description on every Posted row. The original's is the same column of an entry in the same entity, and it carries no actor (P18). seceng-222 confirms in writing before backend pushes.
-- **backend-lead:** `TrailEntry`, `ManualTrailEntry`, the `entryTrails` map, `trailOf`.
-- **frontend-lead:** the original's line in `apps/web/src/lib/journal/ImportPopover.svelte` reads the original's `description`.
-- **qa:** on a 3-row ungroup, the original's trail entry has `description` equal to E's description. Its line contains that description, "3 bank transactions" and the signed total, and no row's payee. Shown red before backend pushes.
+This takes form (b), the smaller of the two. When the original held two or more bank transactions, its "Imported from" line drops the name: "Imported from <account> · <institution> via <provider> · <bank date> · <n> bank transactions · <signed total>". When the original held one, the line keeps that row's payee, which is true. The line names no single row's payee for a grouped original, so it states nothing false. No field is added, the read and the API are unchanged, and nothing new is exposed. Form (a) (carrying the original's `description` on `TrailEntry`) is not built. If it is proposed later, seceng-conditions.md §10 @ `4c53f25f` already clears it as no new exposure.
+- **frontend-lead:** the original's line in `apps/web/src/lib/journal/ImportPopover.svelte`, choosing the form on the original's bank-line count.
+- **qa:** one assertion, in the unit or e2e spec, on a 3-row ungroup: the original's line contains "3 bank transactions" and the signed total, and contains no row's payee.
+- **ux-designer:** the drawing's original popover and the spec line take this form.
