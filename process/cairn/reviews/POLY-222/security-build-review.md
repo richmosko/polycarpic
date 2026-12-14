@@ -41,7 +41,12 @@ Read against the preconditions @ `0b784a3d` and the conditions in `seceng-condit
 
 ## 5. Source scans
 
-Pending the slot: `pnpm --filter web test` (`keepalive-source` I6 included) and `tests/layers`, run by me at `359605f3`.
+Run by me at `96c522b1`, with only my doc commit on top:
+- `pnpm --filter web test`: 105 files and 1051 tests passed, `keepalive-source` (I6) among them.
+- `vitest run tests/layers`: 18 files and 1305 tests passed.
+- `scripts/layers/check.mjs` exited 0.
+
+These counts match qa's final run.
 
 ## 6. SECURITY 1.53.0
 
