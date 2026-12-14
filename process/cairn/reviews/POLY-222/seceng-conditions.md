@@ -13,6 +13,11 @@ Against `ruling.md` @ `c3ba985c` and my preconditions @ `0b784a3d`. Tree read at
 
 ## 2. The NULL-marker gap: closed by construction, not in scope
 
+**Plainly:**
+- **Reachable today?** No. No role can insert a replacement with a NULL marker: not `poly_app`, not `poly_journal`, not the migrator. Only a superuser who first drops the constraint could, and that superuser can already rewrite any row.
+- **What it would reach:** a second live entry beside the import successors, so a bank amount booked twice. Nothing reaches it.
+- **Fixed in this loop?** No fix is owed and nothing goes to the Principal. The pin below keeps it closed.
+
 - `journal_entry_marked` (`0054:17-18`) refuses any new non-reversal row whose `source_ref` is NULL, from every role. It is a CHECK, so it fires in replica mode as well. Being `NOT VALID` only skips rows that already exist.
 - A hand-marker replacement of an import is refused by S1 (`0055:584`), and an `import` one by repoint step 1. So nothing new can sit beside the import successors.
 - Unmarked replacements written before 0054 were unique under the full key, and the partial index keeps them unique.
@@ -61,6 +66,15 @@ Against `ruling.md` @ `c3ba985c` and my preconditions @ `0b784a3d`. Tree read at
 - **SC9. Restore.**
   - The partial index is built in pg_dump's post-data section. A restore of a pre-0057 dump with 0057 applied, and of a post-0057 dump, both load (the drill's existing run covers it; no new trigger, `LEDGER_TRIGGERS` stays 138).
   - `repoint_import_drafts`'s replaced body is diffed against 0056's: steps 1–2 byte for byte (memory: replaced function drops branches).
+
+- **SC10. X5 narrowed (§2.2, trap 3).**
+  - Steps 1–2 of `repoint_import_drafts` stay byte for byte. Their tests (POLY-219 T7, and "R before V") are red when step 1 or step 2 is planted out.
+  - Steps 3–4 are gone. A 3-draft entry ungrouped 2 + 1 puts every draft on its own group's successor. Plant: steps 3–4 kept, and the first successor takes all three drafts.
+  - The catalog pins that `repoint_import_drafts`'s `prosrc` has no `UPDATE`.
+- **SC11. The memo pairing is held by the server only (Q3c, trap 1).**
+  - The database checks amounts (L4), never memos.
+  - Test: ungroup two equal-amount bank lines on one account with different payees into separate groups. Each successor's bank-line memo equals its own draft's `payeeOf(payee)`.
+  - Plant: memo dropped from `pairBankLines`' key. The memos come out swapped or the assertion fails, and no database check catches it.
 
 ## 4. SECURITY doc change (owed at the build review, made by me)
 
