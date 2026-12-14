@@ -279,6 +279,9 @@ writeSecret('journal.json', await seedJournal({ db, must, asUserSql, users: revi
 // POLY-216 (linked-entries.spec.ts): Linked Trust, the review owner's, with the review viewer as a viewer (linked-fixtures.ts). Seeded before the first spawn.
 const { seedLinked } = await import('./linked-fixtures.ts');
 writeSecret('linked.json', await seedLinked({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+// POLY-219 (correct-imported.spec.ts): Correct Trust, the review owner's, with the review viewer as a viewer (correct-fixtures.ts).
+const { seedCorrect } = await import('./correct-fixtures.ts');
+writeSecret('correct.json', await seedCorrect({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 await dbStart.close();
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));

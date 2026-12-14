@@ -118,7 +118,8 @@ describe('the refusals of §4 (D7), each writing nothing', () => {
   it('Q1: a bank line on an inactive account is 409 {code:"bank_account_closed"} and the journal counter is unchanged (§8.8)  [red if: a reversal written before the refusal]', async () => {
     const x = await world(db);
     const E = await postedImport(x, 1);
-    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${x.cash}'`, db);
+    // L1 (0052) refuses a custodial ledger account going inactive; planted with the lifecycle trigger off for one transaction (qa-fixture-changes.md #3)
+    must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${x.cash}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle; COMMIT;`, db);
     const before = counterOf(db, x.e);
     const a = await correctImportRoute(x, x.manager, E.entry, body1Of(x, E));
     expect({ status: a.status, body: a.body }).toEqual({ status: 409, body: { code: 'bank_account_closed' } });

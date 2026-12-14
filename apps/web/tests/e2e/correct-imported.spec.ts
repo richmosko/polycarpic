@@ -1,0 +1,237 @@
+// POLY-219: correcting an imported entry on the running server (DESIGN styled-screens/correct-imported.html, spec § Correcting an imported entry
+// @ 23945081; ruling §4, §6, §8.5–§8.7, Addendum 1 SC7 and SC12; seceng's SC7 keyboard case). Accessible names are frontend-lead's seam
+// (temp seam file, 2026-12-13), the texts the spec's. Apostrophes are matched with `.`, so a straight or a typographic one both pass. The books are
+// correct-fixtures.ts's (Correct Trust: the review owner's, the review viewer a viewer); each test that changes an entry has its own.
+// Every page claim is checked against the database too (§8.5, §8.6): a toast alone passes a wrong build. Titles end [red if: <wrong build>].
+import { expect, type Page, type Request } from '@playwright/test';
+import { base, seed, sleep, test } from './support.ts';
+import type { Posted, SeededCorrect } from './correct-fixtures.ts';
+
+const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
+const ids = () => seed<SeededCorrect>('correct.json');
+const apos = (t: string) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, '.'));
+const CONFIRM_DELAY_MS = 600;
+
+async function rows(sql: string): Promise<string[][]> {
+  const s = seed<{ testServer: unknown }>('seeds.json');
+  process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
+  const { must } = await import('../../../../tests/db/helpers/sql.ts');
+  return must(sql.replaceAll('$ENTITY', ids().entity), ids().db).rows as string[][];
+}
+/** The live entry of a bank row, its marker, what it replaces, and whether E is reversed. */
+async function afterOf(p: Posted): Promise<{ live: string; marker: string; replaces: string; reversed: boolean }> {
+  const r = await rows(`SELECT d.entry_id, coalesce(j.source_ref, ''), coalesce(j.replaces_entry_id::text, ''),
+      EXISTS (SELECT 1 FROM public.journal_entry v WHERE v.reverses_entry_id = '${p.entry}')::text
+    FROM public.draft d JOIN public.journal_entry j ON j.id = d.entry_id WHERE d.raw_transaction_id = '${p.rows[0]}'`);
+  return { live: r[0]![0]!, marker: r[0]![1]!, replaces: r[0]![2]!, reversed: r[0]![3] === 'true' };
+}
+const numberOf = async (entry: string) => (await rows(`SELECT lpad(journal_number::text, 6, '0') FROM public.journal_entry WHERE id = '${entry}'`))[0]![0]!;
+async function openPosted(page: Page): Promise<void> {
+  await page.goto(`${base}/transactions?entity=${ids().entity}`);
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('tab', { name: /^Posted/ }).click();
+}
+const rowOf = (page: Page, entry: string) => page.locator(`[data-entry="${entry}"]`);
+/** Every POST to the correct route the page sends. */
+function corrects(page: Page): Request[] {
+  const seen: Request[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && /\/journal-entries\/[^/]+\/correct$/.test(new URL(r.url()).pathname)) seen.push(r); });
+  return seen;
+}
+async function pick(page: Page, entry: string, leaf: string, how: 'click' | 'dblclick' = 'click'): Promise<void> {
+  await rowOf(page, entry).getByRole('button', { name: /^Category: .+\. Change category$/ }).click();
+  const option = page.getByRole('listbox', { name: 'Categories and accounts' }).getByRole('option', { name: new RegExp(leaf) }).first();
+  await (how === 'dblclick' ? option.dblclick() : option.click());
+}
+const confirm = (page: Page) => page.getByRole('dialog', { name: 'Change category?' });
+
+test.describe('an owner', () => {
+  test.use(state('owner'));
+
+  test('D1: Change category posts a correction marked import, replacing E, E reversed; the row takes the new Journal ID and E\'s is gone  [red if: a manual reclassification, the toast without the write, or stale rows (§8.5, §8.6)]', async ({ page }) => {
+    const { quick } = ids();
+    const E = await numberOf(quick.entry);
+    await openPosted(page);
+    await pick(page, quick.entry, 'Groceries');
+    await expect(confirm(page)).toContainText(apos('This posts a correcting entry, a reclassification'));
+    await expect(confirm(page)).toContainText(apos('The bank’s line ($84.12 out of Primary Checking) doesn’t change'));
+    await sleep(CONFIRM_DELAY_MS + 100);
+    await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText(new RegExp(`Category changed to Groceries\\. JE-${E} reversed by JE-\\d{6}, replaced by JE-\\d{6}`));
+    const a = await afterOf(quick);
+    expect(a).toMatchObject({ marker: 'import', replaces: quick.entry, reversed: true });
+    const R = await numberOf(a.live);
+    await expect(rowOf(page, a.live).getByText(`JE-${R}`)).toBeVisible();
+    await expect(page.getByText(`JE-${E}`, { exact: true })).toHaveCount(0);
+  });
+
+  test('SC7: a double click on a picker option sends no request; a later single click on Change category sends one  [red if: the confirm takes the second click]', async ({ page }) => {
+    const { dbl } = ids();
+    await openPosted(page);
+    const seen = corrects(page);
+    await pick(page, dbl.entry, 'Groceries', 'dblclick');
+    await expect(confirm(page)).toBeVisible();
+    await sleep(CONFIRM_DELAY_MS + 400);
+    expect(seen, 'the double click posted nothing').toHaveLength(0);
+    expect((await afterOf(dbl)).reversed).toBe(false);
+    await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
+    await expect.poll(() => seen.length).toBe(1);
+    await sleep(500);
+    expect(seen).toHaveLength(1);
+  });
+
+  test('SC7 (seceng): Enter on a picker option, pressed again within 600 ms, sends no request; a later single Enter sends one  [red if: a held or repeated key posts]', async ({ page }) => {
+    const { enter } = ids();
+    await openPosted(page);
+    const seen = corrects(page);
+    await rowOf(page, enter.entry).getByRole('button', { name: /^Category: .+\. Change category$/ }).click();
+    await page.getByRole('listbox', { name: 'Categories and accounts' }).getByRole('option', { name: /Groceries/ }).first().focus();
+    await page.keyboard.press('Enter');
+    await sleep(150);
+    await page.keyboard.press('Enter');
+    await expect(confirm(page)).toBeVisible();
+    await sleep(CONFIRM_DELAY_MS + 400);
+    expect(seen, 'the repeated key posted nothing').toHaveLength(0);
+    await confirm(page).getByRole('button', { name: 'Change category', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => seen.length).toBe(1);
+  });
+
+  test('SC12: a row whose description is only spaces offers no quick Post; Edit in Correct entry opens the dialog with Description marked  [red if: the page posts and the server\'s 400 reaches the generic error]', async ({ page }) => {
+    const { blank } = ids();
+    await openPosted(page);
+    const seen = corrects(page);
+    await pick(page, blank.entry, 'Groceries');
+    await expect(confirm(page)).toContainText('Edit the description first.');
+    await expect(confirm(page)).toContainText('This entry has no description, and a correction needs one.');
+    await expect(confirm(page).getByRole('button', { name: 'Change category', exact: true })).toHaveCount(0);
+    await confirm(page).getByRole('button', { name: 'Edit in Correct entry' }).click();
+    const d = page.getByRole('dialog', { name: 'Correct entry' });
+    await expect(d.getByRole('textbox', { name: 'Description' })).toHaveAttribute('aria-invalid', 'true');
+    await expect(d).toContainText('Enter a description.');
+    await expect(d).toContainText('Fix the description to post.');
+    expect(seen).toHaveLength(0);
+  });
+
+  test('quick path, a close-only refusal: corrected meanwhile, the confirm shows already_corrected with Close only  [red if: a fresh correction posted, or a generic error]', async ({ page }) => {
+    const { raced, groceries, coffee } = ids();
+    await openPosted(page);
+    await pick(page, raced.entry, 'Coffee shops');
+    // meanwhile, the same owner corrects it through the route (another tab)
+    const other = await page.request.post(`${base}/api/v1/entities/${ids().entity}/journal-entries/${raced.entry}/correct`, { data: { kind: 'import', description: 'Raced Cafe', lines: [{ accountId: groceries, side: 'debit', amount: '5.25', memo: null }] } });
+    expect(other.status()).toBe(201);
+    await sleep(CONFIRM_DELAY_MS + 100);
+    await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
+    await expect(confirm(page)).toContainText('Not saved.');
+    await expect(confirm(page)).toContainText(apos('so it can’t be corrected again. Close to see the entry as it is now.'));
+    await expect(confirm(page).getByRole('button')).toHaveText(['Close']);
+    expect(Number((await rows(`SELECT count(*) FROM public.journal_line l JOIN public.draft d ON d.entry_id = l.entry_id WHERE d.raw_transaction_id = '${raced.rows[0]}' AND l.account_id = '${coffee}'`))[0]![0])).toBe(0);
+  });
+
+  test('quick path, a fixable refusal: the picked category made inactive meanwhile opens Correct entry with that line marked  [red if: close only, or the line not marked]', async ({ page }) => {
+    const { inactive, coffee } = ids();
+    await openPosted(page);
+    await pick(page, inactive.entry, 'Coffee shops');
+    await rows(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${coffee}'`);
+    try {
+      await sleep(CONFIRM_DELAY_MS + 100);
+      await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
+      const d = page.getByRole('dialog', { name: 'Correct entry' });
+      await expect(d).toContainText('Not saved.');
+      await expect(d).toContainText(apos('Line 1’s category,'));
+      await expect(d).toContainText('was made inactive after you opened this, so nothing changed. Choose another category and post again.');
+      await expect(d).toContainText(/Inactive: \d{4} Coffee shops takes no new entries\. Choose another category\./);
+      expect((await afterOf(inactive)).reversed).toBe(false);
+    } finally {
+      await rows(`UPDATE public.ledger_account SET inactive_at = NULL WHERE id = '${coffee}'`);
+    }
+  });
+
+  test('quick path, no answer: the confirm says No answer with Close  [red if: "Not saved." claimed with no answer]', async ({ page }) => {
+    const { network } = ids();
+    await openPosted(page);
+    await page.route('**/journal-entries/*/correct', (r) => r.abort('connectionreset'));
+    await pick(page, network.entry, 'Groceries');
+    await sleep(CONFIRM_DELAY_MS + 100);
+    await confirm(page).getByRole('button', { name: 'Change category', exact: true }).click();
+    await expect(confirm(page)).toContainText('No answer.');
+    await expect(confirm(page)).toContainText(apos('The server didn’t answer, so we can’t tell whether the correction was saved. Check the entry on Posted before you try again.'));
+    await expect(confirm(page).getByRole('button', { name: 'Close' })).toBeVisible();
+  });
+
+  test('AC 4: a split from Correct entry posts R with the bank line and two manager lines; the row shows Corrected and the new Journal ID  [red if: the split collapsed, or R not import]', async ({ page }) => {
+    const { split, groceries, restaurants } = ids();
+    const E = await numberOf(split.entry);
+    await openPosted(page);
+    await rowOf(page, split.entry).getByRole('button', { name: `JE-${E}` }).click();
+    await page.getByRole('button', { name: 'Correct entry' }).click();
+    const d = page.getByRole('dialog', { name: 'Correct entry' });
+    await expect(d).toContainText('Line 1, from the bank, locked');
+    await expect(d).toContainText(apos('From the bank, so its account, amount and date can’t change.'));
+    await d.getByRole('button', { name: 'Add line' }).click();
+    // the first manager line keeps Groceries at 60.00; the new one takes Restaurants at 40.00
+    await d.getByRole('textbox', { name: /Debit/ }).first().fill('60.00');
+    await d.getByRole('combobox').last().click();
+    await page.getByRole('option', { name: /Restaurants/ }).first().click();
+    await d.getByRole('textbox', { name: /Debit/ }).last().fill('40.00');
+    await expect(d).toContainText('Balanced · $100.00');
+    await d.getByRole('button', { name: 'Post correction' }).click();
+    await expect(page.getByRole('status')).toContainText(new RegExp(`Corrected JE-${E}: reversed by JE-\\d{6}, replaced by JE-\\d{6}`));
+    const a = await afterOf(split);
+    expect(a).toMatchObject({ marker: 'import', replaces: split.entry, reversed: true });
+    expect(await rows(`SELECT l.account_id, l.native_amount::text FROM public.journal_line l JOIN public.ledger_account x ON x.id = l.account_id WHERE l.entry_id = '${a.live}' AND x.custodial_account_id IS NULL ORDER BY l.line_no`))
+      .toEqual([[groceries, '60.0000'], [restaurants, '40.0000']]);
+    await expect(rowOf(page, a.live).getByText('Corrected')).toBeVisible();
+  });
+
+  test('a grouped entry is corrected whole from its popover: both bank rows move to R  [red if: one draft left on E (§8.1)]', async ({ page }) => {
+    const { grouped, restaurants } = ids();
+    const E = await numberOf(grouped.entry);
+    await openPosted(page);
+    await rowOf(page, grouped.entry).first().getByRole('button', { name: `JE-${E}` }).click();
+    await page.getByRole('button', { name: 'Correct entry' }).click();
+    const d = page.getByRole('dialog', { name: 'Correct entry' });
+    await expect(d).toContainText(apos('Lines 1 to 2 are from the bank, so their account, amount and date can’t change.'));
+    await d.getByRole('combobox').last().click();
+    await page.getByRole('option', { name: /Restaurants/ }).first().click();
+    await d.getByRole('button', { name: 'Post correction' }).click();
+    await expect(page.getByRole('status')).toContainText(`Corrected JE-${E}`);
+    const live = await rows(`SELECT DISTINCT entry_id FROM public.draft WHERE raw_transaction_id IN ('${grouped.rows.join("','")}')`);
+    expect(live).toHaveLength(1);
+    expect(live[0]![0]).not.toBe(grouped.entry);
+    expect(await rows(`SELECT account_id FROM public.journal_line l JOIN public.ledger_account x ON x.id = l.account_id WHERE l.entry_id = '${live[0]![0]}' AND x.custodial_account_id IS NULL`)).toEqual([[restaurants]]);
+  });
+
+  test('D5 and Q1: a transfer\'s popover has no Correct entry and says why; a closed bank account\'s offers it disabled with the reason  [red if: either is offered]', async ({ page }) => {
+    const { transfer, closed } = ids();
+    await openPosted(page);
+    await rowOf(page, transfer.entry).first().getByRole('button', { name: `JE-${await numberOf(transfer.entry)}` }).click();
+    await expect(page.getByText('Both lines come from bank feeds, so this entry has no line of yours to correct.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Correct entry' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await rowOf(page, closed.entry).getByRole('button', { name: `JE-${await numberOf(closed.entry)}` }).click();
+    await expect(page.getByRole('button', { name: 'Correct entry' })).toBeDisabled();
+    await expect(page.getByText(apos('Old Checking is closed, so this entry can’t be corrected: its bank line would post to a closed account. Reactivate Old Checking to correct it.'))).toBeVisible();
+    await expect(rowOf(page, closed.entry).getByRole('button', { name: /Change category$/ })).toHaveCount(0);
+  });
+});
+
+test.describe('a viewer', () => {
+  test.use(state('viewer'));
+  test('§8.7: no Change category, no Correct entry, "Corrected by a manager", and the page JSON holds no actorId and no actor name at any depth  [red if: the viewer\'s trail carries who]', async ({ page }) => {
+    const { corrected } = ids();
+    expect(corrected.replacement, 'the fixture corrected an entry (the build exports correctImportEntry)').not.toBeNull();
+    await openPosted(page);
+    await expect(page.getByRole('button', { name: /Change category$/ })).toHaveCount(0);
+    await rowOf(page, corrected.replacement!).getByRole('button', { name: /^JE-\d{6}$/ }).click();
+    await expect(page.getByText('Corrected by a manager')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Correct entry' })).toHaveCount(0);
+    const data = await page.request.get(`${base}/transactions/__data.json?entity=${ids().entity}`);
+    expect(data.status()).toBe(200);
+    const text = await data.text();
+    expect(text).not.toContain('actorId');
+    const names = await rows(`SELECT u.name FROM public."user" u JOIN public.membership m ON m.user_id = u.id WHERE m.entity_id = '$ENTITY' AND m.role IN ('owner', 'manager')`);
+    expect(names.length, 'the fixture has an owner').toBeGreaterThan(0);
+    for (const [n] of names) expect(text, 'no manager or owner name').not.toContain(n!);
+  });
+});
