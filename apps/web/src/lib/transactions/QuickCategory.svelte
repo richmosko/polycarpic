@@ -80,7 +80,9 @@
     const answer = await sendCorrection(entityId, row.entryId, quickBody(row, target.id));
     if (answer.status === 401) return location.assign('/sign-in');
     if (answer.status === 201) {
+      // The keyed row keeps this component for the replacement entry, which is correctable again: nothing may stay latched.
       busy = false;
+      working = false;
       to = null;
       ondone({ kind: 'corrected', answer, to: target.id });
       return;

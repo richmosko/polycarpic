@@ -286,7 +286,7 @@
           <LineGrid
             rows={[]}
             bank={row.bankLines}
-            bankNote={row.bankLines.length > 1 ? `Lines 1 to ${row.bankLines.length} are from the bank, so their account, amount and date can’t change.` : 'From the bank, so its account, amount and date can’t change.'}
+            bankNote={row.bankLines.length > 1 ? `Lines 1 ${row.bankLines.length === 2 ? 'and' : 'to'} ${row.bankLines.length} are from the bank, so their account, amount and date can’t change.` : 'From the bank, so its account, amount and date can’t change.'}
             bankInfo={whyInfo}
             bind:lines
             accounts={listed}
