@@ -63,12 +63,12 @@
   const siblings = $derived(replacedBy.filter((s) => s.entryId !== row.entryId));
   const ungroupable = $derived(row.ungroupable);
   const transfer = $derived(row.correctable === 'transfer');
-  /** The original's bank legs, signed debit positive: its import line in place. */
+  /** The original's bank legs, signed debit positive: its import line in place. With 2 or more it names no payee (ruling note on V1, form b). */
   const originalSrc = $derived.by(() => {
     if (!original) return src;
     const bank = original.lines.filter((l) => bankPaths.has(l.path));
     const sum = bank.reduce((t, l) => t + (l.side === 'debit' ? cents(l.amount) : -cents(l.amount)), 0n);
-    return `Imported from ${sourceLine(row.source)} · ${shortDate(original.postingDate)} · ${bank.length > 1 ? `${row.payee} · ${bank.length} bank transactions` : row.payee} · ${signed(sum)}`;
+    return `Imported from ${sourceLine(row.source)} · ${shortDate(original.postingDate)} · ${bank.length > 1 ? `${bank.length} bank transactions` : row.payee} · ${signed(sum)}`;
   });
   /** The original, shown in place from "corrects JE-n" (#original-popover). */
   let showing = $state<'live' | 'original'>('live');
