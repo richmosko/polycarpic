@@ -94,6 +94,7 @@ test.describe('an owner', () => {
     await expect(b).toHaveAttribute('aria-disabled', 'true');
     await expect(b).toHaveAttribute('aria-describedby', `ug-unm-why-${unmatched.rows[0]}`);
     await expect(page.locator(`#ug-unm-why-${unmatched.rows[0]}`)).toHaveText(apos(UNMATCHED_NOTE));
+    await expect(pop.locator(`.je-popover-foot #ug-unm-why-${unmatched.rows[0]}`), 'F1: the reason sits in the footer beside the button').toHaveCount(1);
     await b.click({ force: true });
     await expect(dialog(page)).toHaveCount(0);
     expect(seen).toHaveLength(0);
@@ -184,6 +185,8 @@ test.describe('an owner', () => {
       // Taller content than the window holds: the body scrolls and the head stays (frontend's clamp rule).
       const m = await pop.evaluate((el) => { const h = el.querySelector('.je-popover-head') as HTMLElement; const b = el.querySelector('.je-popover-body') as HTMLElement; return { need: h.offsetHeight + b.scrollHeight, sh: b.scrollHeight, ch: b.clientHeight }; });
       if (m.need > vp.height - 24) expect(m.sh, 'the body scrolls').toBeGreaterThan(m.ch);
+      const side = await pop.locator('.je-popover-body').evaluate((b) => b.scrollWidth - b.clientWidth);
+      expect(side, 'nothing overflows the body sideways').toBeLessThanOrEqual(0);
       const from = pop.getByRole('button', { name: `JE-${a}` });
       await from.scrollIntoViewIfNeeded();
       await expect(from).toBeInViewport();
@@ -191,6 +194,20 @@ test.describe('an owner', () => {
       await expect(page.getByRole('dialog', { name: `Journal entry JE-${a}` })).toBeVisible();
     });
   }
+
+  test('V1 (form b): a 3-row ungroup\'s original, opened in place, reads "3 bank transactions" and the signed total, and names no row\'s payee  [red if: the grouped original names one payee]', async ({ page }) => {
+    const { trio } = ids();
+    expect(trio.successors, 'the fixture ungrouped the trio').toHaveLength(3);
+    const a = await numberOf(trio.entry);
+    await openPosted(page);
+    const pop = await popover(page, trio.successors[0]!);
+    await pop.getByRole('button', { name: `JE-${a}` }).click();
+    const orig = page.getByRole('dialog', { name: `Journal entry JE-${a}` });
+    const line = orig.locator('.ci-pop-src');
+    await expect(line).toContainText('3 bank transactions');
+    await expect(line).toContainText(/[−-]\$9\.00/);
+    for (const payee of ['Trio One', 'Trio Two', 'Trio Three']) await expect(line, payee).not.toContainText(payee);
+  });
 
   test('phone width (390 px): the dialog fits with no sideways scroll, and Ungroup and Cancel are reachable  [red if: the dialog overflows a phone]', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
