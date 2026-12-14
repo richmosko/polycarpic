@@ -63,7 +63,8 @@ test.describe('an owner', () => {
     expect(a).toMatchObject({ marker: 'import', replaces: quick.entry, reversed: true });
     const R = await numberOf(a.live);
     await expect(rowOf(page, a.live).getByText(`JE-${R}`)).toBeVisible();
-    await expect(page.getByText(`JE-${E}`, { exact: true })).toHaveCount(0);
+    // E's number leaves the rows; the toast names it by design
+    await expect(page.locator('[data-entry]').getByText(`JE-${E}`, { exact: true })).toHaveCount(0);
   });
 
   test('SC7: a double click on a picker option sends no request; a later single click on Change category sends one  [red if: the confirm takes the second click]', async ({ page }) => {
@@ -192,7 +193,7 @@ test.describe('an owner', () => {
     await rowOf(page, grouped.entry).first().getByRole('button', { name: `JE-${E}` }).click();
     await page.getByRole('button', { name: 'Correct entry' }).click();
     const d = page.getByRole('dialog', { name: 'Correct entry' });
-    await expect(d).toContainText(apos('Lines 1 to 3 are from the bank, so their account, amount and date can’t change.'));
+    await expect(d).toContainText(apos(`Lines 1 to ${grouped.rows.length} are from the bank, so their account, amount and date can’t change.`));
     await d.getByRole('combobox').last().click();
     await page.getByRole('option', { name: /Restaurants/ }).first().click();
     await d.getByRole('button', { name: 'Post correction' }).click();
