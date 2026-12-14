@@ -2,6 +2,8 @@
   // New journal entry, and Correct entry (the same dialog): a balanced hand entry of 2 to 50 lines. Posting disables itself before any await (SC7).
   import '../transactions/transactions.css';
   import './journal.css';
+  import '../transactions/CorrectImportDialog.css';
+  import { aboutText, outside } from './about';
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
   import Icon from '../shell/Icon.svelte';
@@ -60,6 +62,8 @@
   const original_lines = untrack(() => lines.map((l) => ({ ...l })));
 
   let busy = $state(false);
+  /** The (i) after "Corrects JE-n" is open (D12). */
+  let about = $state(false);
   let refusal = $state<JournalRefusal | null>(null);
   let discarding = $state(false);
   /** An account the server refused: the picker stops offering it. */
@@ -172,7 +176,8 @@
       onInteractOutside={(e) => e.preventDefault()}
       onEscapeKeydown={(e) => {
         e.preventDefault();
-        cancel();
+        if (about) about = false;
+        else cancel();
       }}
       onCloseAutoFocus={(e) => {
         const to = returnFocus?.();
@@ -183,25 +188,21 @@
       {onkeydown}
     >
       <div class="modal-layer">
-        <div class="je-modal confirm-modal je-entry">
+        <div class="je-modal confirm-modal je-entry ci-dialog">
           <div class="je-modal-head">
             <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct entry' : 'New journal entry'}</Dialog.Title>
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={cancel}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
             {#if original}Manual journal entry · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager'} ·
-              <span class="cl-jid">Corrects {jid}</span>{:else}In {entity}’s books · <span class="cl-jid">Journal ID assigned at posting</span>{/if}
+              <span class="cl-jid">Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => (about = !about)}><span class="icon icon-sm"><Icon name="info" class="" /></span></button></span>{:else}In {entity}’s books · <span class="cl-jid">Journal ID assigned at posting</span>{/if}
           </Dialog.Description>
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
           {/if}
-          {#if original}
-            <div class="auth-note je-correct-note">
-              <span class="icon icon-sm"><Icon name="info" class="" /></span>
-              <span
-                ><strong>{jid} stays in the books.</strong> A posted entry is never edited. Posting adds two entries, each with its own Journal ID: a reversal that cancels {jid} line for line, and this corrected
-                entry in its place. {jid} is then marked Reversed, and the entry’s history shows all three.</span
-              >
+          {#if original && about}
+            <div class="ci-about" id="ci-about" role="dialog" aria-label="About correcting {jid}" use:outside={() => (about = false)}>
+              <p><strong>{jid} stays in the books.</strong> {aboutText(jid, 'entry')}</p>
             </div>
           {/if}
           <div class="cl-fields">

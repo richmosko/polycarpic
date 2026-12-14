@@ -3,6 +3,8 @@
   // The advisory duplicate check runs once per field commit or Post press, never per keystroke (SC10).
   import '../transactions/transactions.css';
   import './journal.css';
+  import '../transactions/CorrectImportDialog.css';
+  import { aboutText, outside } from './about';
   import { goto } from '$app/navigation';
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
@@ -65,6 +67,8 @@
   let reason = $state(start.reason);
   let otherId = $state<string>(start.otherId);
   let busy = $state(false);
+  /** The (i) after "Corrects JE-n" is open (D12). */
+  let about = $state(false);
   let refusal = $state<JournalRefusal | null>(null);
   /** A refused Other side: the picker stops offering it. */
   let refusedOther = $state<string | null>(null);
@@ -181,7 +185,10 @@
         content?.querySelector<HTMLElement>('input[type="radio"]')?.focus();
       }}
       onInteractOutside={(e) => e.preventDefault()}
-      onEscapeKeydown={(e) => busy && e.preventDefault()}
+      onEscapeKeydown={(e) => {
+        if (busy || about) e.preventDefault();
+        about = false;
+      }}
       onCloseAutoFocus={(e) => {
         const to = returnFocus?.();
         if (!to?.isConnected) return;
@@ -191,26 +198,22 @@
       {onkeydown}
     >
       <div class="modal-layer">
-        <div class="je-modal conn-dialog je-opening je-linked">
+        <div class="je-modal conn-dialog je-opening je-linked ci-dialog">
           <div class="je-modal-head">
             <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct adjustment' : 'Adjust balance'}</Dialog.Title>
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
             {#if original}
-              Reconciliation adjustment · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager'} · Corrects <span class="mono">{jid}</span>
+              Reconciliation adjustment · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager'} · <span class="cl-jid">Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => (about = !about)}><span class="icon icon-sm"><Icon name="info" class="" /></span></button></span>
             {:else}
               <span class="combo-num mono">{target.account.number}</span> {target.account.name} · {target.custodialName}{mask ? ` ${mask}` : ''}{target.institution ? `, ${target.institution}` : ''} ·
               <span class="lk-term">a reconciliation adjustment</span>
             {/if}
           </Dialog.Description>
-          {#if original}
-            <div class="auth-note je-correct-note">
-              <span class="icon icon-sm"><Icon name="info" class="" /></span>
-              <span
-                ><strong>{jid} stays in the books.</strong> A posted entry is never edited. Posting adds two entries, each with its own Journal ID: a reversal that cancels {jid} line for line, and this corrected adjustment in its place. {jid}
-                is then marked Reversed, and the entry’s history shows all three.</span
-              >
+          {#if original && about}
+            <div class="ci-about" id="ci-about" role="dialog" aria-label="About correcting {jid}" use:outside={() => (about = false)}>
+              <p><strong>{jid} stays in the books.</strong> {aboutText(jid, 'adjustment')}</p>
             </div>
           {/if}
           {#if refusal}

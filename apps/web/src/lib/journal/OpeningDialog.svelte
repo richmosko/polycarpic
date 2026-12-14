@@ -2,6 +2,8 @@
   // Set opening balance, and Correct opening balance (the same dialog, the account fixed): one entry against Opening Balance Equity.
   import '../transactions/transactions.css';
   import './journal.css';
+  import '../transactions/CorrectImportDialog.css';
+  import { aboutText, outside } from './about';
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
   import Icon from '../shell/Icon.svelte';
@@ -56,6 +58,8 @@
   let amount = $state(start.amount);
   let date = $state(start.date);
   let busy = $state(false);
+  /** The (i) after "Corrects JE-n" is open (D12). */
+  let about = $state(false);
   // A correction of an opening balance on an account made inactive since: the drawn variant is Close only, with nothing to post.
   let refusal = $state<JournalRefusal | null>(
     untrack(() => (original && account.inactive ? refusalOf({ status: 422, code: 'inactive_account', line: 1 }, { entity, mode: 'opening-correct', account: () => `${account.number} ${account.name}`, journalId: '' }) : null)),
@@ -144,7 +148,10 @@
         content?.querySelector<HTMLElement>('#ob-amt')?.focus();
       }}
       onInteractOutside={(e) => e.preventDefault()}
-      onEscapeKeydown={(e) => busy && e.preventDefault()}
+      onEscapeKeydown={(e) => {
+        if (busy || about) e.preventDefault();
+        about = false;
+      }}
       onCloseAutoFocus={(e) => {
         const to = returnFocus?.();
         if (!to?.isConnected) return;
@@ -154,30 +161,20 @@
       {onkeydown}
     >
       <div class="modal-layer">
-        <div class="je-modal conn-dialog je-opening" class:je-linked={linked !== null}>
+        <div class="je-modal conn-dialog je-opening ci-dialog" class:je-linked={linked !== null}>
           <div class="je-modal-head">
             <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct opening balance' : 'Set opening balance'}</Dialog.Title>
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name}{#if linked}{' · '}{linked.custodialName}{mask ? ` ${mask}` : ''}, {linked.institution}{:else} · {asset ? 'Assets' : 'Liabilities'}{/if}{/if}
+            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => (about = !about)}><span class="icon icon-sm"><Icon name="info" class="" /></span></button></span>{:else}<span class="combo-num mono">{account.number}</span> {account.name}{#if linked}{' · '}{linked.custodialName}{mask ? ` ${mask}` : ''}, {linked.institution}{:else} · {asset ? 'Assets' : 'Liabilities'}{/if}{/if}
           </Dialog.Description>
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
           {/if}
-          {#if original}
-            <div class="auth-note je-correct-note">
-              <span class="icon icon-sm"><Icon name="info" class="" /></span>
-              <span
-                ><strong>{jid} stays in the books.</strong> A posted entry is never edited. Posting adds two entries, each with its own Journal ID: a reversal that cancels {jid} line for line, and this corrected
-                opening balance in its place. {jid} is then marked Reversed, and the entry’s history shows all three.</span
-              >
-            </div>
-            <div class="field">
-              <span class="field-label" id="ob-acct-l">Account</span>
-              <div class="input input-readonly" role="textbox" aria-readonly="true" aria-labelledby="ob-acct-l">
-                <span class="icon icon-sm"><Icon name="lock" class="" /></span><span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'}
-              </div>
+          {#if original && about}
+            <div class="ci-about" id="ci-about" role="dialog" aria-label="About correcting {jid}" use:outside={() => (about = false)}>
+              <p><strong>{jid} stays in the books.</strong> {aboutText(jid, 'opening balance')}</p>
             </div>
           {/if}
           <div class="field">
