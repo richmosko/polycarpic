@@ -96,18 +96,21 @@
     {:else}
       {@const amount = cents(row.amount)}
       {@const path = postedPath(row)}
+      {@const legTo = row.correctable === 'transfer' ? row.bankLines.find((l) => l.side === (amount < 0 ? 'debit' : 'credit')) : undefined}
       <div class="posted-row" class:is-new={marked === row.entryId} class:is-same-entry={rows[i - 1]?.journalNumber === row.journalNumber} role="row" data-entry={row.entryId}>
         <span role="cell" class="posted-date">{shortDate(row.postedDate)}</span>
         <span role="cell" class="posted-payee"
           >{row.bankLines.length === 1 ? row.description : row.payee}{#if row.corrected}{' '}<span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>Corrected</span>{/if}<span class="row-source"
             ><span class="icon"><Icon name="custodial" class="" /></span>{sourceLine(row.source)}</span
-          ></span
+          >{#if row.correctable === 'transfer'}<span class="row-flag lk-shape">matched transfer — 1 entry</span>{/if}</span
         >
         {#if quickEligible(row, canPost)}
           <QuickCategory {row} {entityId} {entity} {accounts} ondone={(r) => onquickdone?.(row, r)} onedit={(o) => oncorrectimport?.(row, o)} />
         {:else}
           <span role="cell" class="posted-acct">
-            {#if path}
+            {#if legTo}
+              <AcctPath path={legTo.path} />
+            {:else if path}
               <AcctPath {path} />
             {:else}
               <span class="acct-path"><span class="acct-leaf">Split · {row.lines.length} lines</span></span>

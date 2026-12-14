@@ -51,3 +51,4 @@
 .txn .badge-reversed { background: transparent; color: var(--muted-foreground); border-color: var(--border); font-style: italic; }
 .txn .ci-desc-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; }
 .txn .je-popover { font-family: var(--font-sans); }
+.txn .row-flag.lk-shape { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
