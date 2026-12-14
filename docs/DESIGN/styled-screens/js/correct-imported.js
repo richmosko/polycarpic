@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["posted", "popover", "popover-transfer", "popover-closed", "viewer", "viewer-popover", "viewer-corrected-popover", "quick-picker", "quick-confirm", "quick-desc", "quick-desc-dialog", "quick-done", "corrected-wf-popover", "correct", "correct-about", "correct-why", "correct-category", "correct-text", "correct-posting", "correct-inactive", "correct-grouped", "split", "split-off", "split-picker", "split-posting", "corrected", "corrected-popover", "original-popover", "refused-corrected", "refused-corrected-bare", "refused-role", "refused-check", "refused-not-postable", "refused-import-check", "refused-closed", "refused-network"];
+  var states = ["posted", "popover", "popover-transfer", "popover-closed", "viewer", "viewer-popover", "viewer-corrected-popover", "quick-picker", "quick-confirm", "quick-desc", "quick-desc-dialog", "quick-refused", "quick-network", "refused-check", "refused-import-check", "quick-done", "corrected-wf-popover", "correct", "correct-about", "correct-why", "correct-category", "correct-text", "correct-posting", "correct-inactive", "correct-grouped", "split", "split-off", "split-picker", "split-posting", "corrected", "corrected-popover", "original-popover", "refused-corrected", "refused-corrected-bare", "refused-role", "refused-not-postable", "refused-closed", "refused-network"];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'posted';
