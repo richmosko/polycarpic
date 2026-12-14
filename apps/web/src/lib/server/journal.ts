@@ -14,6 +14,7 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
   if (e instanceof LedgerForbidden) return refuse(403, 'forbidden');
   if (!(e instanceof LedgerInputError)) return null;
   switch (e.code) {
+    case 'invalid':
     case 'bad_text':
     case 'bad_amount':
     case 'bad_date':

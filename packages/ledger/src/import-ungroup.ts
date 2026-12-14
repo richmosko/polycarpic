@@ -39,14 +39,18 @@ const decimal = (v: bigint): string => {
 /** Step 1: the shape. Anything else is `invalid` (the route's schema refuses it first). */
 function checkShape(body: ImportUngroupBody): void {
   const bad = (): never => {
-    throw new LedgerInputError('bad_text', 'an ungroup body is 2 to 200 groups of 1 to 200 ids, a description and a category');
+    throw new LedgerInputError('invalid', 'an ungroup body is 2 to 200 groups of 1 to 200 ids, a description and a category');
   };
   if (!body || !Array.isArray(body.groups) || body.groups.length < 2 || body.groups.length > MAX_GROUP_ROWS) bad();
   for (const g of body.groups) {
     if (!g || !Array.isArray(g.rawTransactionIds) || g.rawTransactionIds.length < 1 || g.rawTransactionIds.length > MAX_GROUP_ROWS) bad();
     if (g.rawTransactionIds.some((id) => typeof id !== 'string' || !UUID.test(id))) bad();
     if (typeof g.accountId !== 'string' || !UUID.test(g.accountId)) bad();
-    checkField(g.description, true);
+    try {
+      checkField(g.description, true);
+    } catch {
+      bad();
+    }
   }
 }
 

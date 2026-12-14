@@ -439,7 +439,7 @@ export const journalPosted = handPosted;
 export const journalCorrected = z.strictObject({ reversal: handPosted, replacement: handPosted });
 /** `POST …/journal-entries/{entryId}/ungroup` (POLY-222 ruling §5): 2 to 200 groups that partition the entry's raw transactions. */
 export const journalUngroupBody = z.strictObject({
-  groups: z.array(z.strictObject({ rawTransactionIds: z.array(z.uuid()).min(1).max(MAX_GROUP_ROWS), description: handText, accountId: z.uuid() })).min(2).max(MAX_GROUP_ROWS),
+  groups: z.array(z.strictObject({ rawTransactionIds: z.array(z.uuid()).min(1).max(MAX_GROUP_ROWS), description: handText.refine((t) => t.trim().length > 0), accountId: z.uuid() })).min(2).max(MAX_GROUP_ROWS),
 });
 export const journalUngrouped = z.strictObject({ reversal: handPosted, entries: z.array(handPosted).min(2) });
 /** A refusal of the two journal routes: the code, and only these additions (`line`, `journalNumber`, `by` with `at`). */
