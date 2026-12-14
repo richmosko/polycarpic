@@ -57,10 +57,42 @@ describe('the rate limit', () => {
     expect(CHECK_CODES).toHaveLength(15);
   });
   // POLY-219 ruling §2.6 and §8.10, as Addendum 2 re-counts them: 54 -> 55, import_check in, bank_account_closed never added (Q1 withdrawn).
-  it('ERROR_CODES is 55 with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
+  it('ERROR_CODES is 57 (POLY-222) with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
     expect(ERROR_CODES as readonly string[]).toContain('import_check');
     expect(ERROR_CODES as readonly string[]).not.toContain('bank_account_closed');
-    expect(ERROR_CODES).toHaveLength(55);
+    expect(ERROR_CODES).toHaveLength(57);
+  });
+  // POLY-222 ruling §5, §7 (trap 16): 55 -> 57, the two ungroup codes by name, not only the count.
+  it('ERROR_CODES holds ungroup_groups and ungroup_unmatched (57)  [red if: either name is missing, misspelt, or a third code added]', () => {
+    expect(ERROR_CODES as readonly string[]).toContain('ungroup_groups');
+    expect(ERROR_CODES as readonly string[]).toContain('ungroup_unmatched');
+  });
+});
+
+// POLY-222 ruling §5: the ungroup route, its strict body and its answers.
+describe('the ungroup route (POLY-222 §5)', () => {
+  const UNGROUP = '/api/v1/entities/{id}/journal-entries/{entryId}/ungroup';
+  const u = (n: number) => `22222222-2222-4222-8222-${String(n).padStart(12, '0')}`;
+  const g = (ids: string[], o: Record<string, unknown> = {}) => ({ rawTransactionIds: ids, description: 'Part', accountId: u(900), ...o });
+  it('is registered with 201 and 400, 403, 404, 409, 413, 422, 429  [red if: no entry, or a status dropped]', () => {
+    const r = find(UNGROUP);
+    expect(r, UNGROUP).toBeDefined();
+    expect(Object.keys(r!.responses).map(Number)).toEqual(expect.arrayContaining([201, 400, 401, 403, 404, 409, 413, 415, 422, 429]));
+  });
+  it('the body is strict: 2 to 200 groups, each 1 to 200 UUIDs, a hand-text description and a UUID account; nothing else  [red if: a bound or strictness missing]', () => {
+    const body = find(UNGROUP)!.request!.body as { safeParse: (v: unknown) => { success: boolean } };
+    const ok = { groups: [g([u(1)]), g([u(2), u(3)])] };
+    expect(body.safeParse(ok).success).toBe(true);
+    expect(body.safeParse({ groups: [g([u(1)])] }).success, 'one group').toBe(false);
+    expect(body.safeParse({ groups: Array.from({ length: 201 }, (_, i) => g([u(i + 1)])) }).success, '201 groups').toBe(false);
+    expect(body.safeParse({ groups: Array.from({ length: 200 }, (_, i) => g([u(i + 1)])) }).success, '200 groups').toBe(true);
+    expect(body.safeParse({ groups: [g([]), g([u(2)])] }).success, 'an empty group').toBe(false);
+    expect(body.safeParse({ groups: [g(Array.from({ length: 201 }, (_, i) => u(i + 1))), g([u(999)])] }).success, '201 ids in a group').toBe(false);
+    expect(body.safeParse({ groups: [g(['nope']), g([u(2)])] }).success, 'a malformed id').toBe(false);
+    expect(body.safeParse({ groups: [g([u(1)], { accountId: 'nope' }), g([u(2)])] }).success, 'a malformed account').toBe(false);
+    expect(body.safeParse({ groups: [g([u(1)], { description: '   ' }), g([u(2)])] }).success, 'a blank description').toBe(false);
+    expect(body.safeParse({ ...ok, draftIds: [u(1)] }).success, 'an unknown top key').toBe(false);
+    expect(body.safeParse({ groups: [g([u(1)], { amount: '-1.00' }), g([u(2)])] }).success, 'a bank field in a group').toBe(false);
   });
 });
 

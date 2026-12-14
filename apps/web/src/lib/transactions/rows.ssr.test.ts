@@ -21,6 +21,7 @@ const posted = (lines: PostedRow['lines']): PostedRow => ({
   journalNumber: '1', description: 'Office Supply Co.', lines, postedBy: { kind: 'manager' }, postedAt: '2026-09-12T09:41:00.000Z',
   // POLY-219 ruling §5: the live entry, its trail, the locked bank line and whether it may be corrected
   entryId: 'e1', corrected: false, trail: [], bankLines: [{ path: 'Primary Checking', side: 'credit', amount: '84.20', memo: null }], correctable: 'yes',
+  ungroupable: 'one_line', bankLine: null, // POLY-222 ruling §4 (D8), Addendum 1 A1.1
 });
 const postedText = (lines: PostedRow['lines']) => text(render(PostedList, { props: { rows: [posted(lines)], total: 1 } }).body);
 

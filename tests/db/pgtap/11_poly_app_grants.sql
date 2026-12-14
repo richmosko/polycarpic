@@ -148,7 +148,9 @@ INSERT INTO want_fn VALUES ('app.current_user_id()'), ('app.current_session_id()
   -- POLY-210 (ruling §5): the one definer that removes an unused hand-added account
   ('app.remove_ledger_account(uuid,uuid)'),
   -- POLY-220 (ruling §3.9, Addendum 2): the map, the move and the one reader of a feed's coverage
-  ('app.map_provider_account(uuid,uuid,uuid,date)'), ('app.move_feed_start(uuid,uuid,date,text)'), ('app.feed_start_at(uuid,uuid,date)');
+  ('app.map_provider_account(uuid,uuid,uuid,date)'), ('app.move_feed_start(uuid,uuid,date,text)'), ('app.feed_start_at(uuid,uuid,date)'),
+  -- POLY-222 (ruling §2.3): the mover of an ungroup's and a correction's drafts
+  ('app.route_import_drafts(uuid,uuid[])');
 CREATE FUNCTION pg_temp.fn_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
     SELECT p.oid::regprocedure::text AS x FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
