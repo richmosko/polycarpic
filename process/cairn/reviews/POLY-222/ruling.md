@@ -155,3 +155,20 @@ The inventory's split estimate stands: about $120 (unmeasured), against POLY-219
 ## Note on §3.5 (which trail entry carries `replacedBy`; changes no behaviour, not an addendum)
 
 §3.5's "`trail[0].replacedBy`" is wrong. `entryTrails` sorts by depth ascending, and at equal depth it puts the reversal first (`manual-reads.ts:266`). So `trail[0]` is the reversal, whose `replacedBy` is always empty. The field is on the immediate original: the first trail entry with `role === 'original'`, which is depth 1 and `trail[1]` in practice. The page and the tests read "Ungrouped" when that entry's `replacedBy.length > 1`, else "Corrected". qa's reds @ `6cc4d975` already read it this way. The data and the read are unchanged.
+
+## Note on §7 (definer lists the table missed; changes no behaviour, not an addendum)
+
+`app.route_import_drafts` is a non-trigger `poly_journal` definer that `poly_app` executes, as ruled in §2.3. Three definers of that shape already exist: `remove_ledger_account`, `map_provider_account` and `move_feed_start`. It reads `app.tx_identity`. Every list that names definers of that shape, or every `poly_app` EXECUTE, or every `tx_identity` reader, gains it. The grep that found these ran on `move_feed_start` and `remove_ledger_account` across the tree outside `docs/` and `process/`.
+
+| List | Gains | Who edits |
+|---|---|---|
+| `packages/db/sql/definers.json` | `{ "function": "app.route_import_drafts(p_successor uuid, p_drafts uuid[])", "owner": "poly_journal", "execute": ["poly_app"] }` | backend |
+| `infra/postgres/gate-check.sql:87` (owner and EXECUTE triples) | `('app.route_import_drafts(uuid,uuid[])', 'poly_journal', 'poly_app')` | backend |
+| `infra/postgres/gate-check.sql:154` (the `poly_app` EXECUTE allowlist) | `('app.route_import_drafts(uuid,uuid[])')` | backend |
+| `tests/db/ledger-chain-grants.test.ts:160–178` (`NOT_TRIGGERS`) | the signature, returning `integer`, a definer | qa |
+| `tests/db/second-step-gates.test.ts:845–856` (`poly_app`'s EXECUTE set) | the signature, with no exact-call guard and no step-up (P15) | qa |
+| `tests/db/pgtap/07_identity_marker.sql:144` (functions reading `tx_identity`) | `route_import_drafts`, in C-collation order | qa |
+| `packages/tenancy/permission-matrix.json:514` (the "enforced by" note for Post … Correct entry) | Ungroup, enforced by `app.route_import_drafts` (session identity, then manager and unlocked seat) | seceng |
+| `tests/db/posting-schema.test.ts:153` | comment only: `draft UPDATE(entry_id)` is now used by `route_import_drafts`; the privilege is unchanged | qa |
+
+None in `infra/backup/**` or the drill: they list triggers only, and §2 adds no trigger. Seceng rules each pin's form (`9e6d9b7a` conditions and its follow-up).
