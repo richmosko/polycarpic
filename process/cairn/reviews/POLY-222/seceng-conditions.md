@@ -122,3 +122,19 @@ The list is accepted as written. It agrees with SC13–SC15, and SC15's added ex
 - **`posting-schema.test.ts:153`.** Comment only; no assertion changes.
 
 `permission-matrix.json` (mine): the row's action gains "Ungroup". Its note gains the mover, its order of checks, and X4 at commit. The note contains no "step-up" text, so `matrix.test.ts:109`'s step-up set is unchanged.
+
+## 8. SC15's set, by name (static parse of 0000–0057)
+
+Method: a static parse of the migrations following `SET ROLE` and `ALTER … OWNER`, with each `GRANT` and `REVOKE EXECUTE … poly_app` applied in file order. It finds 30 `poly_journal`-owned functions, and five of them are executable by `poly_app`. qa's count is right; my "four" left out the invoker. Each one, and why it is allowed:
+
+| Function | Kind | Why `poly_app` may call it |
+|---|---|---|
+| `remove_ledger_account(uuid,uuid)` | definer | the one account-removal path; checks manager and that the account is unused inside (POLY-210) |
+| `map_provider_account(uuid,uuid,uuid,date)` | definer | the feed map; step-up and manager checked inside (POLY-220) |
+| `move_feed_start(uuid,uuid,date,text)` | definer | the feed move; step-up, manager and reason checked inside (POLY-220) |
+| `route_import_drafts(uuid,uuid[])` | definer | the draft mover; session identity, manager, unlocked seat, then only E's drafts onto E's successor made in this transaction (§2.3, SC1) |
+| `feed_start_at(uuid,uuid,date)` | **invoker** | the coverage reader; it runs with `poly_app`'s own rights under RLS, so its grant gives nothing beyond what `poly_app` already reads (POLY-220 §3.2) |
+
+- **SC13 and SC14 are unchanged.** `definers.json` lists definers only, so the invoker is not in it. `feed_start_at` is already in gate-check's `app_execute` (`:153`, POLY-220).
+- **The C-92 text is unchanged.** The narrowed feeds sentence (§6) speaks of definers, and `feed_start_at` is not one.
+- **SC15's pin** is the five-name set at `cc6310ab`. Its plant is a sixth `poly_journal` function granted to `poly_app`, definer or invoker.
