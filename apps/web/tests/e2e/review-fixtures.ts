@@ -40,6 +40,10 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
     const custodial = await tenant(writer, async (tx) => (await L.createCustodialAccount(tx, { entityId: id, name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking' })).id);
     const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${id}', 'fake', 'aggregator', '${writer}') RETURNING id`);
     const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${id}', '${connection}', 'e2e-${id}', 'Primary Checking', '${custodial}') RETURNING id`);
+    // POLY-220: bank rows on a mapped account are held until a feed range covers their dates; the feed is a started range from before the rows
+    one(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
+      (id, entity_id, custodial_account_id, feed_id, kind, starts_on, connection_id, provider_account_id, actor_user_id)
+      SELECT n.id, '${id}', '${custodial}', n.id, 'started', DATE '2025-12-01', '${connection}', '${account}', '${writer}' FROM n RETURNING id; RESET ROLE;`);
     const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${id}', '${connection}', 'done', '2026-01-01', '2026-01-31', now()) RETURNING id`);
     const expenses = await tenant(writer, async (tx) => (await L.createAccount(tx, id, { parentId: one(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND system_key = 'living_expense'`), name: 'Office supplies', taxTag: 'not_deductible' })).id);
     // an income category, so a credit has somewhere to go (the base chart's Income group takes no postings itself)
