@@ -68,7 +68,7 @@ export async function seedCorrect(o: { db: string; must: Must; asUserSql: (uid: 
   const enter = await one1('Bike Shop', '-40.00', '2026-03-04');
   const blank = await one1('Blank Payee', '-9.99', '2026-03-05', restaurants, '   ');
   const split = await one1('Market Run', '-100.00', '2026-03-06', groceries);
-  const grouped = await post([[paChecking, 'Hardware North', '-10.00'], [paChecking, 'Hardware South', '-15.00']], '2026-03-07', 'Hardware', [[groceries, '25.00']]);
+  const grouped = await post([[paChecking, 'Hardware North', '-10.00'], [paChecking, 'Hardware South', '-15.00'], [paChecking, 'Hardware East', '-5.00']], '2026-03-07', 'Hardware', [[groceries, '30.00']]);
   const transfer = await post([[paChecking, 'To savings', '-30.00'], [paSavings, 'From checking', '30.00']], '2026-03-08', 'Transfer', []);
   const raced = await one1('Raced Cafe', '-5.25', '2026-03-10');
   const inactive = await one1('Tea House', '-6.75', '2026-03-11');
