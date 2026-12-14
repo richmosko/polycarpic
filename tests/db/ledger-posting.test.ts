@@ -142,11 +142,13 @@ describe('correctEntry (assertion 16)', () => {
     expect(entryCount(e)).toBe(2);
   });
   // Mutant: reversal and replacement in two transactions, or a non-atomic replacement failure.
-  it('a replacement refused by the database (an account of another entity, 23503) leaves neither entry and the counter unchanged', async () => {
+  it('a replacement refused by the database (an import replacement of a hand entry: S1, 23514) leaves neither entry and the counter unchanged', async () => {
     const { e, original } = await setup();
     const other = await ent();
-    const r = await fail(f.tenant(O, (tx) => L.correctEntry(tx, original.id, { ...replacement(other.a), sourceRef: 'import' }))); // 'import': the hand guard would answer 23514 before the foreign key
-    expect(r.code).toBe('23503');
+    // since POLY-219 0056, X5 refuses an import replacement of a hand entry at its insert (S1), before the foreign key on the other entity's account
+    const r = await fail(f.tenant(O, (tx) => L.correctEntry(tx, original.id, { ...replacement(other.a), sourceRef: 'import' })));
+    expect(r.code).toBe('23514');
+    expect(r.message).toMatch(/^journal entry \S+ does not keep the source of the entry it replaces$/);
     expect(entryCount(e)).toBe(1);
     expect(last(e)).toBe(1);
   });
