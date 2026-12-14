@@ -51,3 +51,25 @@ Not yet read (log lines for these were not opened): ledger-numbering's second re
 ## feed_start_at exemption (seceng-build-review §3 @ 6c146554)
 
 `ledger-numbering.test.ts`: exempt by exact name next to `posting_date_allowed`, plus one test asserting: one overload; prosecdef false; language sql; STABLE; empty search_path; EXECUTE held by exactly poly_app and poly_journal; body reads `custodial_feed_current` and has no insert/update/delete. **The red is owed, not shown**: the plant (`ALTER FUNCTION … SECURITY DEFINER` on a clone, asserted on) has not been run. The next db slot runs ledger-numbering once with the plant and once without, and both count lines go here.
+
+## Second full run on f8a47ea7 (slot of 2026-12-13)
+
+**(1) tests/db, all files:** 192 files, 4695 tests: 14 failed, 4621 passed, 60 skipped (50 of those are adjustment-routes, which failed to load), 484.7 s against 529 s for the first run and the CI db shard cap of 15 min. 12 files red; all mine. Re-pins in the commit after f8a47ea7 (unrun):
+
+| File | Failing | Got vs expected | Fix |
+|---|---|---|---|
+| adjustment-routes | file load | 23514 "feed ranges overlap": `handAccounts` planted a second range on a `mappedWorld` account | `handAccounts` plants only when the account has no range |
+| locked-routes | 2 | GET feed-start and GET duplicates answered 400 (no query) now that `[ca]` fills | valid query strings for the two GETs |
+| import-grants | 1 | step_up_fresh EXECUTE `{poly_auth,poly_authz,poly_journal}` vs `{poly_auth,poly_authz}` | added name: poly_journal (ruling §3.5; security file, awaiting seceng) |
+| import-policies | 1 | `UPDATE … custodial_account_id` as poly_app: permission denied | the test updates `tracked` only and asserts the denial on the mapping column (security file, awaiting seceng) |
+| ledger-numbering | 1 | bump_write_seq tables 16 vs 15; (then) feed triggers unnamed | `custodial_feed_range`; 48 triggers; allowed: guard_feed_range, audit_feed_range (custodial_feed_range), end_connection_feeds (provider_connection), check_import_feed (draft, journal_entry) |
+| pgtap 07 | 1 | marker readers +`map_provider_account`, `move_feed_start` (39 to 41) | those two names (security file, awaiting seceng) |
+| posting-gates-db | 2, posting-list 1, posting-post 1 | card rows "dated on a day its account keeps by hand" / `in_hand_range` | `cardWith` plants a backfilled range for the card |
+| posting-list | 1 | row keys +`held` | `ROW_KEYS` +`held` (ruling §4) |
+| posting-schema | 2 | poly_journal policies 30 vs 26; grants 31 vs 26 | added: policies `custodial_feed_range_journal_insert`, `_journal_select`, `provider_account_journal_update`, `provider_connection_journal_select`; grants `custodial_feed_current SELECT`, `custodial_feed_range INSERT`, `custodial_feed_range SELECT`, `provider_account SELECT(connection_id,custodial_account_id,entity_id,id,tracked)` (replaces a 3-column one), `provider_account UPDATE(custodial_account_id,tracked)`, `provider_connection SELECT(created_at,entity_id,id,state)` (security file, awaiting seceng) |
+| second-step-reset | 1 | A8 filter did not know `FEED_GRANTS` | filter extended |
+| tenancy | 1 | matrix row read-feed-ranges: "wanted >0 rows, got 0" on both tables | `seedPosting` seeds a backfilled range (matrix helper) |
+
+**(2) ledger-numbering alone:** without the plant, 20/20, 12.8 s. With the pin pointed at a clone altered `SECURITY DEFINER`: 19 passed, 1 failed (the feed_start_at pin: got `[1,'t','sql','s',…]`, expected `[1,'f','sql','s',…]`), 14.3 s. The red is shown. The edit was reverted; the committed test keeps the two-sided form (the pin on the real function, and a not-equal check on the plant).
+
+**(3) whole e2e:** 401 passed, 3 failed, 5.3 min (the same as the first run, times 5.3 min both). The same three `transactions.spec.ts` tests fail with "Not posted. Primary Checking's feed changed after this page loaded…" (the in_hand_range text). The review fixture range I added at f1930aed is therefore not covering these rows, or not committed; I could not tell without a container. Owner: me. Needs one named single-spec run (`transactions`) after I read the seeded rows.
