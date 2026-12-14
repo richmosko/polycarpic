@@ -45,3 +45,8 @@ Feature started. Branch: `feature/poly-219-correct-imported-entries`.
 
 Criterion 9 reworded after the inventory (2aaf6ae5 §3) and seceng's preconditions (b5b50e3e §0): three guard changes, not two. The marker rule (S1) already covers imports; the gap is "replaced only once reversed" (R1). The third is new: no draft may stay linked to a reversed entry.
 Not decided: who moves the drafts (seceng X5), with the Principal. The inventory's five product points (§7) go to the Principal with the drawn screen.
+
+### @team-lead — 2026-12-13
+
+The Principal's decision, 2026-12-14, on seceng's P1 (seceng-preconditions.md @ b5b50e3e, X5): the stronger option. The database moves every draft of the corrected entry to its replacement by itself; the app never issues that UPDATE, and the D14 exception admits only that definer under X1 to X3.
+Not decided: the inventory's five product points (§7), which go to the Principal with the drawn screen.
