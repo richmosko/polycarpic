@@ -81,3 +81,12 @@ The Principal's decision, 2026-12-14: Q1 is withdrawn and the closed-bank-accoun
 Removed from this loop: the `bank_account_closed` code, `correctable: 'closed'`, the states `#popover-closed` and `#refused-closed`, and their copy. If such a line were ever posted, `journal_line_postable` (0054:231) refuses it and the route answers 409 `import_check`.
 The architect writes this as Addendum 2, the ruling's last. A later issue that adds closing a bank account designs its own state.
 Not changed: Q2 to Q5, D1 to D3, D12.
+
+### @team-lead — 2026-12-13
+
+The Principal's walk of the seeded app at 0908c3ed, 2026-12-14, found three faults on the one-action category change; all three are fixed in this loop to ux-designer's spec @ d941b72b:
+1. The picker and confirm stay in view (open above the cell when there is no room below).
+2. The corrected toast gets a close control and an 8 s timeout that pauses on hover or focus.
+3. Outside click and Escape dismiss the picker and the confirm; SC7's 600 ms guard covers outside clicks too.
+Lead's call, under the Principal's eye: the toast rule applies to every toast in the app, because `JournalToast` is one shared component and has the fault everywhere it is used. The 8 s and the pause are the designer's choice; the Principal may change them.
+Not decided: the Principal's fourth point, correcting a mismatched transfer (out of this loop; options put to the Principal); F7 and F8 of the design check.
