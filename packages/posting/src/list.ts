@@ -255,7 +255,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
       corrected: trail.length > 0,
       trail,
       bankLines: bank.map((l) => ({ path: l.path, side: l.side, amount: l.amount, memo: l.memo })),
-      correctable: e.lines.length === 0 ? 'transfer' : bank.some((l) => l.inactive) ? 'closed' : 'yes',
+      correctable: e.lines.length === 0 ? 'transfer' : 'yes',
     };
   });
   return rows.sort(presentOrder);

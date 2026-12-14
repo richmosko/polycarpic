@@ -199,8 +199,8 @@ export interface PostedRow {
   trail: ManualTrailEntry[];
   /** The entry's locked bank lines, read from the journal (never from sibling rows), in line order. */
   bankLines: { path: string; side: 'debit' | 'credit'; amount: string; memo: string | null }[];
-  /** `transfer`: no manager line (D5); `closed`: a bank line's account is inactive (Q1). */
-  correctable: 'yes' | 'transfer' | 'closed';
+  /** `transfer`: no manager line (D5). */
+  correctable: 'yes' | 'transfer';
 }
 
 export interface PostableAccount {

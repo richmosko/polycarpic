@@ -276,22 +276,19 @@ export interface BankLine {
   /** Two decimals, positive. */
   amount: Decimal;
   memo: string | null;
-  /** The account is inactive now. */
-  inactive: boolean;
 }
 
 /** Each entry's lines on a custodial-linked account (an imported entry's locked bank lines), in line order, read from the journal only (SC8). */
 export async function bankLinesOf(tx: Tx, entityId: string, entryIds: readonly string[]): Promise<Map<string, BankLine[]>> {
   const out = new Map<string, BankLine[]>();
   if (entryIds.length === 0) return out;
-  const res = await tx.execute<{ entry_id: string; path: string; side: EntrySide; amount: string; memo: string | null; inactive: boolean }>(sql`
+  const res = await tx.execute<{ entry_id: string; path: string; side: EntrySide; amount: string; memo: string | null }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.name::text AS path, a.custodial_account_id, a.inactive_at FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      SELECT a.id, a.name::text AS path, a.custodial_account_id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
-      SELECT c.id, tree.path || ' › ' || c.name, c.custodial_account_id, c.inactive_at FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
+      SELECT c.id, tree.path || ' › ' || c.name, c.custodial_account_id FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
     )
-    SELECT l.entry_id, tree.path, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side, round(abs(l.native_amount), 2)::text AS amount, l.memo,
-           tree.inactive_at IS NOT NULL AS inactive
+    SELECT l.entry_id, tree.path, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side, round(abs(l.native_amount), 2)::text AS amount, l.memo
       FROM public.journal_line l JOIN tree ON tree.id = l.account_id
      WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(entryIds)}) AND tree.custodial_account_id IS NOT NULL
      ORDER BY l.entry_id, l.line_no`);

@@ -175,7 +175,7 @@ export const ROUTES: readonly ApiRoute[] = [
     responses: {
       201: ok('Corrected', journalCorrected),
       ...journalRefusals,
-      409: { description: 'already_corrected (with who corrected it and when, when visible), opening_exists, before_feed or in_feed_range (with the feedStart date), bank_account_closed or import_check (an imported entry)', schema: journalError },
+      409: { description: 'already_corrected (with who corrected it and when, when visible), opening_exists, before_feed or in_feed_range (with the feedStart date), or import_check (an imported entry)', schema: journalError },
       422: { description: 'unbalanced, inactive_account or not_postable (with the 1-based line), future_date, not_correctable or not_adjustable', schema: journalError },
     },
   },

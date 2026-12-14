@@ -48,7 +48,7 @@ async function checkRole(tx: Tx, entityId: string): Promise<void> {
   if (!r.manager) throw new LedgerForbidden();
 }
 
-type BankLine = { account_id: string; currency: string; native: string; base: string; fx_rate: string | null; memo: string | null; inactive: boolean };
+type BankLine = { account_id: string; currency: string; native: string; base: string; fx_rate: string | null; memo: string | null };
 
 export async function correctImportEntry(tx: Tx, entityId: string, entryId: string, body: ImportCorrectBody): Promise<ManualCorrected> {
   const requested = checkBody(body);
@@ -65,16 +65,16 @@ export async function correctImportEntry(tx: Tx, entityId: string, entryId: stri
   if (original.reverses_entry_id !== null || original.source_ref !== 'import') throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
   if (original.reversed) throw new LedgerInputError('already_corrected', 'this entry has already been corrected');
 
-  // Step 4: E's lines in line order. Bank lines are those on a custodial-linked account; an entry with no other line is a transfer (D5).
+  // Step 4: E's lines in line order. Bank lines are those on a custodial-linked account (never inactive: L1, Addendum 2); an entry with no other
+  // line is a transfer (D5).
   const lines = await tx.execute<BankLine & { custodial: boolean }>(sql`
     SELECT l.account_id, l.currency, l.native_amount::text AS native, l.base_amount::text AS base, l.fx_rate::text AS fx_rate, l.memo,
-           a.custodial_account_id IS NOT NULL AS custodial, a.inactive_at IS NOT NULL AS inactive
+           a.custodial_account_id IS NOT NULL AS custodial
       FROM public.journal_line l JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
      WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = ${entryId}::uuid
      ORDER BY l.line_no`);
   const bank = lines.rows.filter((l) => l.custodial);
   if (bank.length === 0 || bank.length === lines.rows.length) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
-  if (bank.some((l) => l.inactive)) throw new LedgerInputError('bank_account_closed', 'the bank account is inactive');
 
   // Step 5: the manager's lines balance E's bank lines.
   const bankSum = bank.reduce((n, l) => n + scale4(l.native), 0n);

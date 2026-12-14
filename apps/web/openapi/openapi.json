@@ -150,7 +150,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -227,7 +226,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -484,7 +482,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -561,7 +558,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -638,7 +634,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -715,7 +710,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -792,7 +786,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -948,7 +941,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1025,7 +1017,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1102,7 +1093,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1179,7 +1169,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1256,7 +1245,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1333,7 +1321,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1410,7 +1397,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1487,7 +1473,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1601,7 +1586,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1678,7 +1662,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1755,7 +1738,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1832,7 +1814,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1909,7 +1890,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -1986,7 +1966,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2063,7 +2042,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2140,7 +2118,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2306,7 +2283,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2383,7 +2359,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2460,7 +2435,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2537,7 +2511,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2614,7 +2587,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2691,7 +2663,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2768,7 +2739,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -2845,7 +2815,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -3272,7 +3241,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -3349,7 +3317,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -3426,7 +3393,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -3781,7 +3747,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -3858,7 +3823,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -3935,7 +3899,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4162,7 +4125,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4239,7 +4201,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4316,7 +4277,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4393,7 +4353,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4470,7 +4429,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4547,7 +4505,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4624,7 +4581,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4761,7 +4717,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4838,7 +4793,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4915,7 +4869,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -4992,7 +4945,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -5190,7 +5142,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -5267,7 +5218,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -5344,7 +5294,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -5509,7 +5458,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -5586,7 +5534,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -5663,7 +5610,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -5740,7 +5686,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -5817,7 +5762,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6038,7 +5982,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6115,7 +6058,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6192,7 +6134,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6269,7 +6210,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6346,7 +6286,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6564,7 +6503,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6641,7 +6579,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6718,7 +6655,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6795,7 +6731,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -6872,7 +6807,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7028,7 +6962,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7105,7 +7038,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7182,7 +7114,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7259,7 +7190,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7393,7 +7323,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7489,7 +7418,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7566,7 +7494,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7643,7 +7570,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7814,7 +7740,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7891,7 +7816,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -7968,7 +7892,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8045,7 +7968,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8122,7 +8044,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8475,7 +8396,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8552,7 +8472,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8629,7 +8548,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8706,7 +8624,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8783,7 +8700,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8881,7 +8797,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -8958,7 +8873,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -9056,7 +8970,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -9444,7 +9357,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -9521,7 +9433,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -9598,7 +9509,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -9675,7 +9585,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -9752,7 +9661,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -9829,7 +9737,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10044,7 +9951,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10121,7 +10027,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10198,7 +10103,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10275,7 +10179,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10352,7 +10255,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10429,7 +10331,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10506,7 +10407,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10583,7 +10483,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10687,7 +10586,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10764,7 +10662,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10841,7 +10738,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10918,7 +10814,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -10995,7 +10890,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -11072,7 +10966,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -11357,7 +11250,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -11434,7 +11326,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -11511,7 +11402,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -11588,7 +11478,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -11665,7 +11554,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -11742,7 +11630,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -11819,7 +11706,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12000,7 +11886,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12077,7 +11962,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12154,7 +12038,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12302,7 +12185,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12379,7 +12261,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12456,7 +12337,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12533,7 +12413,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12610,7 +12489,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12687,7 +12565,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -12764,7 +12641,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13054,7 +12930,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13131,7 +13006,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13208,7 +13082,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13285,7 +13158,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13419,7 +13291,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13515,7 +13386,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13592,7 +13462,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13726,7 +13595,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -13822,7 +13690,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14202,7 +14069,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14279,7 +14145,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14356,7 +14221,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14433,7 +14297,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14567,7 +14430,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14599,7 +14461,7 @@
                 }
               }
             },
-            "description": "already_corrected (with who corrected it and when, when visible), opening_exists, before_feed or in_feed_range (with the feedStart date), bank_account_closed or import_check (an imported entry)"
+            "description": "already_corrected (with who corrected it and when, when visible), opening_exists, before_feed or in_feed_range (with the feedStart date), or import_check (an imported entry)"
           },
           "413": {
             "content": {
@@ -14663,7 +14525,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14740,7 +14601,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14874,7 +14734,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -14970,7 +14829,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15116,7 +14974,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15193,7 +15050,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15270,7 +15126,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15412,7 +15267,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15489,7 +15343,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15566,7 +15419,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15643,7 +15495,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15720,7 +15571,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15910,7 +15760,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -15987,7 +15836,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16064,7 +15912,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16141,7 +15988,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16218,7 +16064,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16295,7 +16140,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16446,7 +16290,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16523,7 +16366,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16600,7 +16442,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16677,7 +16518,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16754,7 +16594,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16831,7 +16670,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -16908,7 +16746,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17118,7 +16955,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17195,7 +17031,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17272,7 +17107,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17349,7 +17183,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17483,7 +17316,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17579,7 +17411,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17656,7 +17487,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17733,7 +17563,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -17948,7 +17777,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18025,7 +17853,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18102,7 +17929,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18281,7 +18107,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18358,7 +18183,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18435,7 +18259,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18512,7 +18335,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18589,7 +18411,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18666,7 +18487,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18743,7 +18563,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18820,7 +18639,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -18934,7 +18752,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19011,7 +18828,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19088,7 +18904,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19165,7 +18980,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19242,7 +19056,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19319,7 +19132,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19396,7 +19208,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19546,7 +19357,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19623,7 +19433,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19700,7 +19509,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19777,7 +19585,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -19939,7 +19746,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20016,7 +19822,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20134,7 +19939,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20211,7 +20015,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20288,7 +20091,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20365,7 +20167,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20527,7 +20328,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20604,7 +20404,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20754,7 +20553,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20831,7 +20629,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20908,7 +20705,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -20985,7 +20781,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21062,7 +20857,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21139,7 +20933,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21283,7 +21076,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21360,7 +21152,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21437,7 +21228,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21514,7 +21304,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21591,7 +21380,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21668,7 +21456,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21784,7 +21571,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21861,7 +21647,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -21938,7 +21723,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -22015,7 +21799,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -22092,7 +21875,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
@@ -22169,7 +21951,6 @@
                         "in_hand_range",
                         "feed_overlap",
                         "feed_open",
-                        "bank_account_closed",
                         "import_check"
                       ],
                       "type": "string"
