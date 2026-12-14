@@ -36,13 +36,13 @@ Run by a scratch runner: one edit, the named files run, the edit restored from g
 |---|---|---|---|---|
 | M1 | mover step 1 | session check removed | route-drafts "non-session marker", "no marker" | red 2/25 |
 | M2 | step 2 created_txid | term dropped | route-drafts "successor committed in an EARLIER transaction" | red 1/25 |
-| M3 | step 2 replaces IS NOT NULL | term dropped | none at first; added "an import entry written in this transaction that replaces nothing" | **green, test gap closed**: red 1/26 on `ee2c7509` |
-| M4 | step 2 reverses IS NULL | term dropped | none | **green**: a reversal carries no marker, so source_ref refuses first (sent to seceng) |
+| M3 | step 2 replaces IS NOT NULL | term dropped | none at first; added (asserts the definer's exact text) "an import entry written in this transaction that replaces nothing" | **green, test gap closed**: red 1/26 on `ee2c7509` |
+| M4 | step 2 reverses IS NULL | term dropped | none | green: equivalent mutant (seceng §9 @ eddba962) |
 | M5 | step 2 source_ref = 'import' | term dropped | route-drafts "marked other than import" | red 1/25 |
 | M6 | step 3 has_role | term dropped | route-drafts "a viewer's marker" | red 1/25 |
-| M7 | step 3 seat_locked | term dropped | none | **green**: has_role already refuses a locked seat (sent to seceng) |
+| M7 | step 3 seat_locked | term dropped | none | green: equivalent mutant (seceng §9 @ eddba962) |
 | M8 | step 4 | check removed | route-drafts NULL, empty, 201, NULL element, duplicate | red 5/25 |
-| M9 | step 5 entity_id = v_entity | term dropped | none | **green**: a draft on v_original is of its entity by construction (sent to seceng) |
+| M9 | step 5 entity_id = v_entity | term dropped | none | green: equivalent mutant (seceng §9 @ eddba962; entry_id = v_original plus the composite FK refuses a foreign draft) |
 | M10 | step 5 entry_id = v_original | term dropped | route-drafts live entry, another original, routed twice | red 3/25 |
 | M11 | step 5 count | compare removed | route-drafts six step-5 rows | red 6/25 |
 | SC10a | X5 steps 3–4 | UPDATE put back (postconditions neutered) | ungroup-import trap 3, route-drafts positive, catalog, correct-import-catalog | red 27/81 |
@@ -52,7 +52,8 @@ Run by a scratch runner: one edit, the named files run, the edit restored from g
 | SC11 | pairing memo | memo dropped from the key | ungroup-import "different cleaner"; routes trap 2, "code and group only" | red 3/30 |
 | SC4 | one cleaner | route passes identity, not payeeOf | ungroup-import "product's own posting" | red 1/12 |
 | SC5 | 1→1 routes all | all drafts but one | correct-import*, correct-import-routes | red 15/22 |
-| SC12 | focus read entity term | dropped (list.ts) | ungroup-cut SC12 row | red 1/3, **by a TypeError in the load, not the assertion** (page fails closed; sent to seceng) |
+| SC12a | focus read entity term | dropped (list.ts:240) | ungroup-cut SC12 row, on "the load with B's focused id resolves" (the load rejects) | red 1/3 (seceng §9 @ eddba962; the TypeError red is no longer counted) |
+| SC12b | focus and summary reads' entity terms | both dropped (list.ts:240, reads.ts:99) | ungroup-cut SC12 row, on "no B row" | red 1/3 |
 | A1.2 | cut group read whole | extra read off | ungroup-cut both trap-15 rows | red 2/3 |
 | D10 | sibling read | replacedBy [] | ungroup-reads three rows | red 3/4 |
 | SC13 (viewer) | replacedBy keys | actorId added to the sibling object | ungroup-reads viewer row and two shape rows | red 3/4 |

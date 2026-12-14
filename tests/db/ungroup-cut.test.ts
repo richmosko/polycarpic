@@ -65,16 +65,20 @@ describe('a cut group is read whole (A1.2, A1.3; trap 15)', () => {
 });
 
 describe('SC12: the extra read stays in this entity', () => {
-  it('a focused id of another entity\'s raw row (the user a manager of both) adds no row, no bankLine and no extra-read row (SC12 @ 5c7c3067)  [red if: the entity term dropped from the focus read, list.ts:228]', async () => {
+  it('a focused id of another entity\'s raw row (the user a manager of both) adds no row, no bankLine and no extra-read row (SC12 @ 5c7c3067)  [red if: the entity term dropped from the focus read (list.ts:240), or from it and the summary read (reads.ts:99)]', async () => {
     const x = await world(db);
     const y = await world(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${y.e}', '${x.manager.id}', 'manager')`, db);
     await seed(x);
     const foreign = await grouped(y, [{ amount: '-8.00', date: '2026-01-05', payee: 'Foreign A' }, { amount: '-9.00', date: '2026-01-05', payee: 'Foreign B' }]);
-    const plain = await load(x, x.manager);
-    const focused = await load(x, x.manager, `?posted=${foreign.rows[0]!.id}`);
+    // The control is a focus on an id no entity holds (seceng §9 @ eddba962): B's id must read exactly as an unknown one, and the load must resolve.
+    const unknown = await load(x, x.manager, `?posted=00000000-0000-4000-8000-000000000222`);
     const ids = (r: any) => r.posted.map((p: any) => `${p.kind}:${p.rawTransactionId ?? p.entryId}:${p.bankLine ?? ''}`).sort();
-    expect(ids(focused)).toEqual(ids(plain));
+    const focusedLoad = load(x, x.manager, `?posted=${foreign.rows[0]!.id}`);
+    await expect(focusedLoad, 'the load with B\'s focused id resolves').resolves.toBeTruthy();
+    const focused = await focusedLoad;
+    expect(focused.posted.filter((r: any) => r.entryId === foreign.entry || foreign.rows.some((f) => f.id === r.rawTransactionId)), 'no B row').toEqual([]);
+    expect(ids(focused), 'the rows of an unknown-focus load').toEqual(ids(unknown));
     const text = JSON.stringify(focused);
     for (const s of [foreign.entry, ...foreign.rows.map((r) => r.id), 'Foreign A', 'Foreign B']) expect(text, s).not.toContain(s);
   });
