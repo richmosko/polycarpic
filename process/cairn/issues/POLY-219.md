@@ -74,3 +74,10 @@ Staging read for X4 (ruling.md §9), run by the lead over SSH with the Principal
 - journal entries: 0
 - migrations applied: 56
 The count is 0 because staging holds no journal entry, so it shows no live gap and proves nothing about a populated ledger; the tests carry that.
+
+### @team-lead — 2026-12-13
+
+The Principal's decision, 2026-12-14: Q1 is withdrawn and the closed-bank-account refusal is removed. Q1 was decided on a premise the architect has since found false: a bank account's ledger account cannot be made inactive by any path at da98e471 (`ledger_account_lifecycle` L1, 0052:371; no state column on `custodial_account`; unlink and feeds never write `ledger_account`).
+Removed from this loop: the `bank_account_closed` code, `correctable: 'closed'`, the states `#popover-closed` and `#refused-closed`, and their copy. If such a line were ever posted, `journal_line_postable` (0054:231) refuses it and the route answers 409 `import_check`.
+The architect writes this as Addendum 2, the ruling's last. A later issue that adds closing a bank account designs its own state.
+Not changed: Q2 to Q5, D1 to D3, D12.
