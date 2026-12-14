@@ -149,3 +149,10 @@ Each green plant is either a test owed or an equivalent mutant, with the reason 
 - **SC12 red through a TypeError: not accepted as the red.** The plant must redden SC12's own assertion (memory: pin red for its own reason). The test asserts that `postedRows` (or the page load) on A with B's focused raw id **resolves**, to rows equal to a load with an unknown focus id, with no B row and no `bankLine`. With the plant in, the TypeError then fails that `resolves` assertion, and the red is read there.
   - A crash in the load is a 500 for the user, which fails closed. But it hides whether the B row would have shown had the summary lookup not thrown.
   - Second plant: the entity term dropped from both the focus read and the summary read. That must redden on the "no B row" assertion itself.
+
+## 10. The original's description on the trail (design check V1)
+
+**Accepted; no new condition.** Adding `description` to `TrailEntry`, `ManualTrailEntry` and `trailOf` (`list.ts:221`) shows no one anything they cannot already see:
+- The same caller can already read it. `entryTrails` reads `o.description` under `journal_entry_select`, which admits viewers (`USING entity_id = any(app.visible_entities())`, `0034:29-30`), and every row is scoped by `entity_id`. A reversed original's description is therefore readable by the same viewer or manager today. A member of another entity gets nothing, because the trail never leaves the page's entity.
+- It is no new kind of data. Each trail entry already carries the original's lines, memos included, and a description is text of the same kind: the hand-text-checked description, or the cleaned payee.
+- **Two limits.** The field carries no actor, so P18 and SC7 hold: a viewer still gets no `actorId` at any depth. The page renders it as text, never `{@html}`.
