@@ -73,3 +73,16 @@ Not yet read (log lines for these were not opened): ledger-numbering's second re
 **(2) ledger-numbering alone:** without the plant, 20/20, 12.8 s. With the pin pointed at a clone altered `SECURITY DEFINER`: 19 passed, 1 failed (the feed_start_at pin: got `[1,'t','sql','s',…]`, expected `[1,'f','sql','s',…]`), 14.3 s. The red is shown. The edit was reverted; the committed test keeps the two-sided form (the pin on the real function, and a not-equal check on the plant).
 
 **(3) whole e2e:** 401 passed, 3 failed, 5.3 min (the same as the first run, times 5.3 min both). The same three `transactions.spec.ts` tests fail with "Not posted. Primary Checking's feed changed after this page loaded…" (the in_hand_range text). The review fixture range I added at f1930aed is therefore not covering these rows, or not committed; I could not tell without a container. Owner: me. Needs one named single-spec run (`transactions`) after I read the seeded rows.
+
+## Third full run on c73bb1d6
+
+**(1) tests/db, all files:** 192 files, 4697 tests: 4 failed, 4650 passed, 43 skipped (the tenancy file failed to load), 484.8 s (first run 529 s; db shard cap 15 min). The two new H4 gap tests and the 12 re-pinned files passed. Reds, all mine, re-pinned at 3d7a99d3 (unrun):
+
+| File | Failing | Got | Fix |
+|---|---|---|---|
+| tenancy | load | 42501 permission denied for table custodial_account: poly_journal reads only three columns, my probe insert selected `id` by name | `seedPosting` takes the id from the INSERT's RETURNING |
+| adjustment-routes | 2 | `not_adjustable` 422 vs 201 (card, no range); "dated on a day its account keeps by hand" (dup-posted) | `feedRowOn` (which opens the range) in place of a bare `raw` |
+| posting-gates-db | 1 | "dated on a day its account keeps by hand" (card) | `openOrExtend` after the card's raw row |
+| posting-post | 1 | `in_hand_range` 409 vs 200 (card) | `openOrExtend` after the card's raw row |
+
+**(2) whole e2e:** 407 passed, 0 failed, 5.3 min. The three transactions reds are green (the review fixture's range landed at 4b27209c); the probe spec is not in the tree.
