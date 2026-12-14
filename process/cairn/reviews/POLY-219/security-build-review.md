@@ -77,3 +77,18 @@ No new risk, no R- entry and no change to the permission matrix's ✓/✗ cells.
 ## 6. Not reviewed here
 
 The pending web change (a truncated account path on the bank line) gets a delta read when its sha arrives.
+
+## 7. Delta read `7dca18e0..a873b387`
+
+**Verdict at `a873b387`: pass.** Nothing reopens a condition.
+
+- **Scope.**
+  - `git diff --stat` over `packages/` and `apps/web/src/routes/api/` is empty: no migration, ledger, posting or route change.
+  - The web changes are in `QuickCategory.svelte`, `CategoryPicker.svelte`, the new `shell/Toast.svelte` and `shell/place.ts`, the five toast sites, and display text (F7 `AcctPath short`, F8 "Lines 1 and 2").
+  - No `@html`, `innerHTML` or `eval` was added.
+- **SC7, the outside click and Escape (`QuickCategory.svelte:117-126`).** They only close the confirm, as Cancel does. The listener ignores a pointerdown inside the confirm, one while `busy`, and one within 600 ms of `shownAt`, so the second half of the opening double click closes nothing and posts nothing. No path here sends a request. The picker's own outside click (`CategoryPicker.svelte`) closes the list with nothing chosen. Walk 3 (e2e) asserts this with no request.
+- **SC7, `working` cleared on a 201 (`QuickCategory.svelte:82-87`).** It is cleared in the same step that sets `to = null`, so the confirm is gone. A second change needs a new pick, and that pick resets `shownAt` (`choose`), so the 600 ms guard and `detail >= 2` apply again. `busy` and `working` are still set before the request. Walk 4 shows the second change goes to R1, the live replacement, not to E. A stale E would answer 409 `already_corrected`, since the database holds one correction per entry (unique `reverses_entry_id`).
+- **Toast (`shell/Toast.svelte`).** A status toast dismisses itself after 8 s, pausing while hovered or focused. An `alert` toast never times out, so refusals, the post refusal included, stay until dismissed. The no-answer state ("cannot tell whether it posted") is a refusal inside the confirm or the dialog, not a timed toast. Toast text is unchanged, and the toasts carry no actor, amount or id beyond what they showed before.
+- **F7 and F8.** These are display only. The bank line's path is shortened on screen; the data sent and read is unchanged.
+
+No SECURITY doc change follows from this delta.
