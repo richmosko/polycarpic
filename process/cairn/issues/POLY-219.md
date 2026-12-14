@@ -1,7 +1,7 @@
 ---
 id: POLY-219
 title: Correct imported entries
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -98,3 +98,7 @@ Principal, 2026-12-14, after a second walk at a873b387: the second change on a c
 ### @team-lead — 2026-12-13
 
 PR opened: https://github.com/richmosko/polycarpic/pull/226. Awaiting Validate.
+
+### @team-lead — 2026-12-13
+
+Validate passed (qa: validate green at a21a930f, gate-run.md @ 5b2ccf3b; CI run 49233977233 green on bff3b518); merging via PR #226. Closing.
