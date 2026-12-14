@@ -92,4 +92,6 @@ SC1–SC11 hold on `45b48943`; one condition is added.
   - It uses the posted read's own `base`, with RLS and the entity filter.
   - `short` and `loaded` are bound parameters in the `sql` tag, never joined text.
   - `cutAtLimit` keeps a row only by a journal number already in the loaded set.
-  - Trap 15 adds a case: a focused id of another entity's raw row adds no row and no `bankLine`. Plant: the entity filter dropped from the extra read.
+  - **The test.** The caller is a manager of **both** entity A and entity B; with one membership, RLS alone hides B and no plant can reach the test. The page is A's, and the focus is a raw id of a grouped entry in B. Assert that the page has no B row, no B `bankLine`, and no extra-read row from B.
+  - **The plant** that reaches it: the entity term dropped from the focus read (`list.ts:228`, `${base} AND r.id = focus` read without `r.entity_id`). B's row is then loaded, its entry counts as short, and the extra read pulls in its siblings.
+  - The extra read's own entity term cannot be reached by a plant: `short` holds only entry ids of rows already loaded under A's filter. qa's doubt @ `6cc4d975` is right.
