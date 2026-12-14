@@ -65,7 +65,7 @@ describe('a cut group is read whole (A1.2, A1.3; trap 15)', () => {
 });
 
 describe('SC12: the extra read stays in this entity', () => {
-  it('a focused id of another entity\'s raw row (the user a manager of both) adds no row and no bankLine  [red if: the entity filter dropped from the extra read or the focus read]', async () => {
+  it('a focused id of another entity\'s raw row (the user a manager of both) adds no row, no bankLine and no extra-read row (SC12 @ 5c7c3067)  [red if: the entity term dropped from the focus read, list.ts:228]', async () => {
     const x = await world(db);
     const y = await world(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${y.e}', '${x.manager.id}', 'manager')`, db);
