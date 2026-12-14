@@ -19,6 +19,7 @@
   import * as api from './requests';
   import ReviewDialog from './ReviewDialog.svelte';
   import CorrectImportDialog from './CorrectImportDialog.svelte';
+  import UngroupDialog from './UngroupDialog.svelte';
   import type { CorrectionRefusal } from './correct-import';
   import type { JournalAnswer } from '../journal/requests';
   import './transactions.css';
@@ -78,6 +79,8 @@
   // Imported entries (POLY-219): the correction dialog that is open, with what Change category handed it.
   let imported = $state<{ row: PostedRow; pick: string | null; refused: CorrectionRefusal | null; markDescription: boolean } | null>(null);
   let opened = $state<string | null>(untrack(() => entry));
+  // POLY-222: the ungroup dialog that is open.
+  let ungrouping = $state<PostedRow | null>(null);
   let marked = $state<string | null>(untrack(() => entry));
   let newButton = $state<HTMLButtonElement | null>(null);
   let handOpener: HTMLElement | null = null;
@@ -328,6 +331,24 @@
     const to = r.to ? data?.accounts.find((a) => a.id === r.to) : undefined;
     note = to ? { kind: 'category', to: to.path.split(' › ').at(-1) ?? to.path, ...ids } : { kind: 'corrected', ...ids };
   }
+  function ungroup(row: PostedRow) {
+    clearNotes();
+    handOpener = root?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(row.entryId)}"] .je-link`) ?? null;
+    ungrouping = row;
+  }
+  /** After an ungroup: Posted read again with that row's record, the first new entry marked, and the toast whose View opens it. */
+  async function ungrouped(row: PostedRow, r: { kind: 'ungrouped'; answer: JournalAnswer } | { kind: 'unknown' } | { kind: 'reload' }) {
+    if (r.kind === 'unknown') return void (await reload());
+    if (r.kind === 'reload') return location.reload();
+    const made = r.answer.entries ?? [];
+    clearNotes();
+    await reload(row.rawTransactionId);
+    ungrouping = null;
+    if (!made[0] || !r.answer.reversal) return;
+    tab = 'posted';
+    marked = made[0].entryId;
+    note = { kind: 'ungrouped', original: api.journalId(row.journalNumber), reversal: api.journalId(r.answer.reversal.journalNumber), entries: made.map((e) => api.journalId(e.journalNumber)), entryId: made[0].entryId };
+  }
   const viewNote = () => {
     if (!note) return;
     opened = note.entryId;
@@ -555,6 +576,7 @@
             accounts={data.accounts}
             oncorrectimport={correctImport}
             onquickdone={(row, r) => void importCorrected(row, r)}
+            onungroup={ungroup}
           />
         {/if}
       </div>
@@ -615,6 +637,21 @@
       markDescription={imported.markDescription}
       onclose={() => (imported = null)}
       ondone={(r) => void importCorrected(imported!.row, r)}
+      returnFocus={() => handOpener}
+    />
+  {/key}
+{/if}
+
+{#if ungrouping && data}
+  {#key ungrouping.entryId}
+    <UngroupDialog
+      {entityId}
+      {entity}
+      row={ungrouping}
+      rows={data.posted.filter((r): r is PostedRow => r.kind === 'imported')}
+      accounts={data.accounts}
+      onclose={() => (ungrouping = null)}
+      ondone={(r) => void ungrouped(ungrouping!, r)}
       returnFocus={() => handOpener}
     />
   {/key}

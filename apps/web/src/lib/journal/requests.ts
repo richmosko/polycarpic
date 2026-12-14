@@ -29,6 +29,10 @@ export type JournalAnswer = {
   posted?: Posted;
   reversal?: Posted;
   replacement?: Posted;
+  /** POLY-222: the k-th group sent, on a 422 about its category. */
+  group?: number;
+  /** POLY-222: the new entries of an ungroup, in group order. */
+  entries?: Posted[];
 };
 
 const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
@@ -59,6 +63,8 @@ async function send(path: string, body: unknown, fetcher: typeof fetch): Promise
       posted: posted(data),
       reversal: posted(data.reversal),
       replacement: posted(data.replacement),
+      group: typeof data.group === 'number' ? data.group : undefined,
+      entries: Array.isArray(data.entries) ? data.entries.map(posted).filter((e): e is Posted => e !== undefined) : undefined,
     };
   } catch {
     return { status: 0, code: null };
@@ -70,6 +76,10 @@ const base = (entityId: string) => `/api/v1/entities/${encodeURIComponent(entity
 export const sendEntry = (entityId: string, body: EntryBody | OpeningBody | AdjustmentBody, fetcher: typeof fetch = fetch) => send(base(entityId), body, fetcher);
 export const sendCorrection = (entityId: string, entryId: string, body: EntryBody | CorrectOpeningBody | CorrectAdjustmentBody | ImportBody, fetcher: typeof fetch = fetch) =>
   send(`${base(entityId)}/${encodeURIComponent(entryId)}/correct`, body, fetcher);
+
+/** POLY-222 §5: ungroup an imported entry. The body names which bank transactions go together and nothing else about a bank line. */
+export const sendUngroup = (entityId: string, entryId: string, body: { groups: { rawTransactionIds: string[]; description: string; accountId: string }[] }, fetcher: typeof fetch = fetch) =>
+  send(`${base(entityId)}/${encodeURIComponent(entryId)}/ungroup`, body, fetcher);
 
 const isCandidate = (v: unknown): v is DuplicateCandidate => {
   const r = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};

@@ -13,6 +13,7 @@
   import { cents, money, signed } from '../transactions/money';
   import { journalId } from '../transactions/requests';
   import type { PostableAccount, PostedBy, PostedRow, Side } from '../transactions/types';
+  import { replacedByOf, TRANSFER_NOTE, UNMATCHED_NOTE, ungroupableOf, wasUngrouped } from '../transactions/ungroup';
 
   let {
     row,
@@ -20,6 +21,8 @@
     canPost,
     accounts = [],
     oncorrect,
+    onungroup,
+    onopenentry,
   }: {
     row: PostedRow;
     open?: boolean;
@@ -27,6 +30,10 @@
     /** For a leg's tax treatment when the row does not carry it. */
     accounts?: PostableAccount[];
     oncorrect: (row: PostedRow) => void;
+    /** POLY-222: Ungroup, from a grouped entry or a matched transfer. */
+    onungroup?: (row: PostedRow) => void;
+    /** POLY-222: Open JE-n from an ungrouped original: that entry's popover. */
+    onopenentry?: (entryId: string) => void;
   } = $props();
 
   type Leg = { side: Side; amount: string; path: string; number: string | null; taxTag: string | null; bank: boolean };
@@ -47,9 +54,30 @@
   const latest = <T extends { postedAt: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.postedAt.localeCompare(a.postedAt))[0];
   const original = $derived(latest(row.trail.filter((t) => t.role === 'original')));
   const reversal = $derived(latest(row.trail.filter((t) => t.role === 'reversal')));
-  const src = $derived(`Imported from ${sourceLine(row.source)} · ${shortDate(row.postedDate)} · ${row.payee} · ${signed(bankCents(row))}`);
+  const src = $derived(
+    `Imported from ${sourceLine(row.source)} · ${shortDate(row.postedDate)} · ${row.bankLines.length > 1 ? `${row.description} · ${row.bankLines.length} bank transactions` : row.payee} · ${signed(bankCents(row))}`,
+  );
+  /** POLY-222: the original was ungrouped (replaced by more than one entry), and the entries that replaced it beside this one. */
+  const ungrouped = $derived(wasUngrouped(original));
+  const replacedBy = $derived(original ? replacedByOf(original) : []);
+  const siblings = $derived(replacedBy.filter((s) => s.entryId !== row.entryId));
+  const ungroupable = $derived(ungroupableOf(row));
+  const transfer = $derived(row.correctable === 'transfer');
+  /** The original's bank legs, signed debit positive: its import line in place. */
+  const originalSrc = $derived.by(() => {
+    if (!original) return src;
+    const bank = original.lines.filter((l) => bankPaths.has(l.path));
+    const sum = bank.reduce((t, l) => t + (l.side === 'debit' ? cents(l.amount) : -cents(l.amount)), 0n);
+    return `Imported from ${sourceLine(row.source)} · ${shortDate(original.postingDate)} · ${bank.length > 1 ? `${row.payee} · ${bank.length} bank transactions` : row.payee} · ${signed(sum)}`;
+  });
   /** The original, shown in place from "corrects JE-n" (#original-popover). */
   let showing = $state<'live' | 'original'>('live');
+  /** From an ungrouped original: this entry in place, another in its own popover. */
+  function openEntry(entryId: string) {
+    if (entryId === row.entryId) return void (showing = 'live');
+    open = false;
+    onopenentry?.(entryId);
+  }
   $effect(() => {
     if (!open) showing = 'live';
   });
@@ -93,31 +121,55 @@
         <span class="badge badge-reversed badge-sm">Reversed</span>
       </div>
       <div class="je-popover-body">
-        <div class="ci-corrected-by">
-          Reversed by <span class="mono">{reversal ? journalId(reversal.journalNumber) : ''}</span> and replaced by {id}, {who(row.postedBy)}, {dateTime(row.postedAt)}. The bank transaction now belongs to {id}.
-        </div>
-        {@render source()}
+        {#if ungrouped}
+          <div class="ci-corrected-by">
+            Reversed by <span class="mono">{reversal ? journalId(reversal.journalNumber) : ''}</span> and ungrouped into {#each replacedBy as s, i (s.entryId)}{#if i > 0}{i === replacedBy.length - 1 ? ' and ' : ', '}{/if}{#if replacedBy.length > 2 || s.entryId === row.entryId}<button
+                  class="je-link mono link-btn"
+                  type="button"
+                  onclick={() => openEntry(s.entryId)}>{journalId(s.journalNumber)}</button
+                >{:else}<span class="mono">{journalId(s.journalNumber)}</span>{/if}{/each}, {who(row.postedBy)}, {dateTime(row.postedAt)}. Each bank transaction now belongs to one of them.
+          </div>
+          <div class="ci-pop-src"><span class="icon icon-sm"><Icon name="custodial" class="" /></span><span>{originalSrc}</span></div>
+        {:else}
+          <div class="ci-corrected-by">
+            Reversed by <span class="mono">{reversal ? journalId(reversal.journalNumber) : ''}</span> and replaced by {id}, {who(row.postedBy)}, {dateTime(row.postedAt)}. The bank transaction now belongs to {id}.
+          </div>
+          {@render source()}
+        {/if}
         <div class="correction-trail">
           <div class="trail-label">Legs</div>
           {@render legs(legsOf(original.lines), true)}
         </div>
       </div>
-      <div class="je-popover-foot">
-        <button class="btn btn-outline btn-sm" type="button" onclick={() => (showing = 'live')}>Open {id}</button>
-      </div>
+      {#if !ungrouped}
+        <div class="je-popover-foot">
+          <button class="btn btn-outline btn-sm" type="button" onclick={() => (showing = 'live')}>Open {id}</button>
+        </div>
+      {:else if replacedBy.length === 2}
+        <div class="je-popover-foot">
+          <div class="ci-pop-btns">
+            {#each replacedBy as s (s.entryId)}<button class="btn btn-outline btn-sm" type="button" onclick={() => openEntry(s.entryId)}>Open {journalId(s.journalNumber)}</button>{/each}
+          </div>
+        </div>
+      {/if}
     {:else}
       <div class="je-popover-head">
         <span class="je-id">{id}</span>
         {#if row.corrected}
           <span class="je-popover-meta">{shortDate(row.postedDate)} · logged {dateTime(row.postedAt)}</span>
-          <span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>Corrected</span>
+          <span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>{ungrouped ? 'Ungrouped' : 'Corrected'}</span>
         {:else}
           <span class="je-popover-meta">{shortDate(row.postedDate)} · {who(row.postedBy)} · logged {dateTime(row.postedAt)}</span>
           <span class="badge badge-outline badge-sm">Posted</span>
         {/if}
       </div>
       <div class="je-popover-body">
-        {#if row.corrected && original}
+        {#if row.corrected && original && ungrouped}
+          <div class="ci-corrected-by">
+            Ungrouped by {#if row.postedBy.kind === 'member'}<strong>{row.postedBy.name}</strong>{:else}{who(row.postedBy).toLowerCase()}{/if} on {dateTime(row.postedAt)} · from
+            <button class="je-link mono link-btn" type="button" onclick={() => (showing = 'original')}>{journalId(original.journalNumber)}</button>{#if siblings.length}, with {#each siblings as s, i (s.entryId)}{#if i > 0}{i === siblings.length - 1 ? ' and ' : ', '}{/if}<span class="mono">{journalId(s.journalNumber)}</span>{/each}{/if}
+          </div>
+        {:else if row.corrected && original}
           <div class="ci-corrected-by">
             Corrected by {#if row.postedBy.kind === 'member'}<strong>{row.postedBy.name}</strong>{:else}{who(row.postedBy).toLowerCase()}{/if} on {dateTime(row.postedAt)} · corrects
             <button class="je-link mono link-btn" type="button" onclick={() => (showing = 'original')}>{journalId(original.journalNumber)}</button>
@@ -137,12 +189,31 @@
             {/if}
           {/each}
         </div>
-        {#if row.correctable === 'transfer'}
-          <p class="ci-pop-note">Both lines come from bank feeds, so this entry has no line of yours to correct.</p>
+        {#if transfer}
+          <p class="ci-pop-note">{TRANSFER_NOTE}</p>
+        {/if}
+        {#if canPost && ungroupable === 'unmatched'}
+          <p class="ci-pop-note" id="ug-unm-why-{row.rawTransactionId}">{UNMATCHED_NOTE}</p>
         {/if}
       </div>
-      {#if canPost && row.correctable !== 'transfer'}
-        <div class="je-popover-foot">
+      {#if canPost}
+        {@const canUngroup = ungroupable !== 'one_line'}
+        {#snippet ungroupButton()}
+          {#if ungroupable === 'unmatched'}
+            <button class="btn btn-outline btn-sm" type="button" aria-disabled="true" aria-describedby="ug-unm-why-{row.rawTransactionId}">Ungroup</button>
+          {:else}
+            <button
+              class="btn btn-outline btn-sm"
+              type="button"
+              aria-haspopup="dialog"
+              onclick={() => {
+                open = false;
+                onungroup?.(row);
+              }}>Ungroup</button
+            >
+          {/if}
+        {/snippet}
+        {#snippet correctButton()}
           <button
             class="btn btn-outline btn-sm"
             type="button"
@@ -152,7 +223,14 @@
               oncorrect(row);
             }}>Correct entry</button
           >
-        </div>
+        {/snippet}
+        {#if transfer && canUngroup}
+          <div class="je-popover-foot">{@render ungroupButton()}</div>
+        {:else if !transfer && canUngroup}
+          <div class="je-popover-foot"><div class="ci-pop-btns">{@render ungroupButton()}{@render correctButton()}</div></div>
+        {:else if !transfer}
+          <div class="je-popover-foot">{@render correctButton()}</div>
+        {/if}
       {/if}
     {/if}
   </Popover.Content>

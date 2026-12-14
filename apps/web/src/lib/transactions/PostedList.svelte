@@ -12,6 +12,7 @@
   import { quickEligible, type CorrectionRefusal } from './correct-import';
   import type { JournalAnswer } from '../journal/requests';
   import QuickCategory from './QuickCategory.svelte';
+  import { wasUngrouped } from './ungroup';
   import type { PostableAccount, PostedBy, PostedRow } from './types';
 
   let {
@@ -26,6 +27,7 @@
     accounts = [],
     oncorrectimport,
     onquickdone,
+    onungroup,
   }: {
     rows: (PostedRow | ManualRow)[];
     total: number;
@@ -42,7 +44,11 @@
     /** Correct entry on an imported entry, from its popover or from Change category. */
     oncorrectimport?: (row: PostedRow, o?: { pick: string | null; refused: CorrectionRefusal | null; markDescription: boolean }) => void;
     onquickdone?: (row: PostedRow, r: { kind: 'corrected'; answer: JournalAnswer; to: string } | { kind: 'unknown' } | { kind: 'reload' }) => void;
+    /** POLY-222: Ungroup from an imported entry's popover. */
+    onungroup?: (row: PostedRow) => void;
   } = $props();
+  /** The badge on an imported row whose entry replaced an earlier one: Ungrouped when the original went to more than one entry. */
+  const badgeOf = (r: PostedRow) => (wasUngrouped(r.trail.find((t) => t.role === 'original')) ? 'Ungrouped' : 'Corrected');
   const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
   const ICON = { entry: 'pen-line', opening: 'flag', adjustment: 'scale' } as const;
   const isManual = (r: PostedRow | ManualRow): r is ManualRow => (r as { kind?: string }).kind === 'manual';
@@ -100,7 +106,7 @@
       <div class="posted-row" class:is-new={marked === row.entryId} class:is-same-entry={rows[i - 1]?.journalNumber === row.journalNumber} role="row" data-entry={row.entryId}>
         <span role="cell" class="posted-date">{shortDate(row.postedDate)}</span>
         <span role="cell" class="posted-payee"
-          >{row.bankLines.length === 1 ? row.description : row.payee}{#if row.corrected}{' '}<span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>Corrected</span>{/if}<span class="row-source"
+          >{row.bankLines.length === 1 ? row.description : row.payee}{#if row.corrected}{' '}<span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>{badgeOf(row)}</span>{/if}<span class="row-source"
             ><span class="icon"><Icon name="custodial" class="" /></span>{sourceLine(row.source)}</span
           >{#if row.correctable === 'transfer'}<span class="row-flag lk-shape">matched transfer — 1 entry</span>{/if}</span
         >
@@ -126,6 +132,8 @@
             {accounts}
             bind:open={() => isOpen(row), (v) => (opened = v ? row.rawTransactionId : isOpen(row) ? null : opened)}
             oncorrect={(r) => oncorrectimport?.(r)}
+            onungroup={(r) => onungroup?.(r)}
+            onopenentry={(id) => (opened = id)}
           />
         </span>
         <span role="cell" class="posted-amt draft-amount {amount > 0n ? 'positive' : 'negative'}">{signed(amount)}</span>
