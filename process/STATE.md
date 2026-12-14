@@ -20,8 +20,8 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Milestone:** POLY-M2
 - **Branch:** `feature/poly-222-regroup-posted-entries`
 - **Started:** 2026-12-14
-- **Goal:** a manager splits a posted entry that holds several bank transactions into separate entries, or combines several into one, with no bank line changed and nothing returned to For review.
-- **Status:** In Progress
+- **Goal:** a manager ungroups a posted entry that holds several bank transactions into separate entries, with no bank line changed and nothing returned to For review (combining is POLY-223).
+- **Status:** In Review — PR [#228](https://github.com/richmosko/polycarpic/pull/228)
 
 - **Before it:** POLY-219 (Correct imported entries) merged 2026-12-14 via PR [#226](https://github.com/richmosko/polycarpic/pull/226) — ARCH 1.59.0, SECURITY 1.52.0, DESIGN 0.49.0, migration 0056; follow-ups on POLY-222, POLY-218, POLY-71 and POLY-67; read back on staging 2026-12-14 (85606866, 57 migrations).
 

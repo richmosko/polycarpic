@@ -1,14 +1,14 @@
 ---
 id: POLY-222
 title: Regroup posted entries
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: []
 assignee: null
 labels: [ledger, import]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/228
 created: 2026-12-13
 updated: 2026-12-14
 ---
@@ -67,3 +67,7 @@ Principal, 2026-12-14, on the walk findings above: W2 is withdrawn (the "New ent
 ### @team-lead — 2026-12-14
 
 Principal, on the walk, 2026-12-14: every new entry in the Ungroup dialog starts in Suspense ("Can we make this the default selection when the ungroup pop-up is called?"). This replaces D5 (pre-fill the original's category when it had one) and removes D7 (inactive pre-filled category). Page, drawing, spec and tests only; the server takes the category from the request and does not change. W4 (the (i) in New journal entry) stays a follow-up for POLY-218.
+
+### @team-lead — 2026-12-14
+
+PR opened: https://github.com/richmosko/polycarpic/pull/228. Awaiting Validate. Verified code is `954e7bb0` (e2e 441, web unit 1051, tests/layers 1305; seceng delta pass; design check matches). The Principal's go-ahead of 2026-12-14 covers the merge of this PR once CI is green.
