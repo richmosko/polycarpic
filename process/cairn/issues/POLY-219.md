@@ -8,7 +8,7 @@ blocked_by: []
 assignee: null
 labels: [ledger, import]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/226
 created: 2026-12-12
 updated: 2026-12-13
 ---
@@ -94,3 +94,7 @@ Not decided: the Principal's fourth point, correcting a mismatched transfer (out
 ### @team-lead — 2026-12-13
 
 Principal, 2026-12-14, after a second walk at a873b387: the second change on a corrected row works. Decided: POLY-222 (Regroup posted entries: split first, then combine) filed in POLY-M2, and a wrong-match criterion added to POLY-71 pointing at it. The transfer popover stays in this build (unreachable until POLY-71; the Principal keeps built screens a planned issue will reach). Design check F7 and F8 were fixed in this loop (a873b387); the other five may-ship points go to POLY-218.
+
+### @team-lead — 2026-12-13
+
+PR opened: https://github.com/richmosko/polycarpic/pull/226. Awaiting Validate.
