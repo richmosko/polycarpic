@@ -1,7 +1,7 @@
 ---
 id: POLY-222
 title: Regroup posted entries
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -71,3 +71,7 @@ Principal, on the walk, 2026-12-14: every new entry in the Ungroup dialog starts
 ### @team-lead — 2026-12-14
 
 PR opened: https://github.com/richmosko/polycarpic/pull/228. Awaiting Validate. Verified code is `954e7bb0` (e2e 441, web unit 1051, tests/layers 1305; seceng delta pass; design check matches). The Principal's go-ahead of 2026-12-14 covers the merge of this PR once CI is green.
+
+### @team-lead — 2026-12-14
+
+Validate passed (qa "validate green" @ `80314216`; CI run 49413043638, 16 jobs green, 13 min 44 s); merging via PR #228 on the Principal's go-ahead of 2026-12-14. Closing.
