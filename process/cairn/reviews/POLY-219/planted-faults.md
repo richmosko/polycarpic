@@ -56,3 +56,11 @@ Notes
 | F1 (design check): 1f4ab6a4's underline rule reverted in `CorrectImportDialog.css` | e2e `-g F1` | 1 failed | F1: `text-decoration-line` expected `underline`, received `none` |
 
 Clean e2e on 46ee04d8 + 1f4ab6a4 with the SC12 wait and the F1 case, faults restored: 12 passed (54.5s).
+
+## The Principal's walk (findings @ 528b860d; expected behaviour from DESIGN d941b72b), red on the unfixed tip 528b860d
+
+| Finding | Assertion | Red on 528b860d | Why the spec missed it |
+|---|---|---|---|
+| 1. The pop-up off screen for a row at the bottom | walk 1 (1440, 390): the lowest quick row scrolled to the window's bottom; the picker and the confirm inside the viewport and above the cell (the 390 confirm is a bottom sheet) | 1440: picker bottom 850 > cell top 823.5 (inside the window but over the row); 390: picker bottom 1087.75 > 844 | every case opened its row wherever the default viewport put it, mid-page; no case placed a row at the bottom edge, and the drawing had no placement rule to test until d941b72b |
+| 2. The corrected toast cannot be dismissed and never goes | D1: hovered 9 s, still there; left, gone within 8 s. AC 4: "Dismiss notification" closes it at once | D1: the toast still there 9 s after the pointer left; AC 4: no "Dismiss notification" button | the cases read the toast's text only; nothing asserted its lifetime or a way to close it, and the spec set neither until d941b72b |
+| 3. Outside click and Escape do not dismiss | walk 3: Escape and an outside click close the picker; the confirm survives an outside click inside 600 ms with the choice kept, and closes on one after, and on Escape; no request | an outside click leaves the picker open | the cases left each pop-up only through its own buttons (Cancel, Close, an option) and SC7's guard; none tried the two common ways out |

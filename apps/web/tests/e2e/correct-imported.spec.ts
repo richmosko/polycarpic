@@ -65,6 +65,13 @@ test.describe('an owner', () => {
     await expect(rowOf(page, a.live).getByText(`JE-${R}`)).toBeVisible();
     // E's number leaves the rows; the toast names it by design
     await expect(page.locator('[data-entry]').getByText(`JE-${E}`, { exact: true })).toHaveCount(0);
+    // walk 2 (DESIGN d941b72b, Toasts): the toast goes after 8 s, and the timer pauses while the pointer is on it
+    const toast = page.getByRole('status').filter({ hasText: 'Category changed to Groceries' });
+    await toast.hover();
+    await sleep(9_000);
+    await expect(toast, 'hovered, the toast stays past 8 s').toBeVisible();
+    await page.mouse.move(1, 1);
+    await expect(toast, 'left alone, the toast goes within 8 s').toHaveCount(0, { timeout: 9_000 });
   });
 
   test('SC7: a double click on a picker option sends no request; a later single click on Change category sends one  [red if: the confirm takes the second click]', async ({ page }) => {
@@ -176,6 +183,74 @@ test.describe('an owner', () => {
     await expect(page.getByRole('link', { name: 'Adjust balance' })).toHaveCSS('text-decoration-line', 'underline');
   });
 
+  for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+    test(`walk 1 (${w}): the picker and the confirm of the lowest quick row open above its cell and inside the viewport  [red if: a pop-up covers the cell or runs past the window's edge]`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await openPosted(page);
+      const cat = page.getByRole('button', { name: /^Category: .+\. Change category$/ });
+      const row = page.locator('[data-entry]').filter({ has: cat }).last();
+      await row.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      const rb = (await row.boundingBox())!;
+      expect(rb.y + rb.height, 'the row sits at the bottom of the window (the walk\'s setup)').toBeGreaterThan(h - 120);
+      const inside = async (what: string, l: ReturnType<Page['locator']>) => {
+        const b = (await l.boundingBox())!;
+        expect(b.y, `${what}: top`).toBeGreaterThanOrEqual(0);
+        expect(b.y + b.height, `${what}: bottom`).toBeLessThanOrEqual(h);
+        expect(b.x, `${what}: left`).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width, `${what}: right`).toBeLessThanOrEqual(w);
+      };
+      const seen = corrects(page);
+      const cell = row.getByRole('button', { name: /^Category: .+\. Change category$/ });
+      const cb = (await cell.boundingBox())!;
+      // DESIGN d941b72b, Placement: with no room below, the pop-up opens above the Category cell
+      const above = async (what: string, l: ReturnType<Page['locator']>) => {
+        const b = (await l.boundingBox())!;
+        expect(b.y + b.height, `${what}: opens above the cell`).toBeLessThanOrEqual(cb.y + 1);
+      };
+      await cell.click();
+      const list = page.getByRole('listbox', { name: 'Categories and accounts' });
+      await expect(list).toBeVisible();
+      await inside('the picker', list);
+      await above('the picker', list);
+      await list.getByRole('option').first().click(); // any category: the lowest row may already be on Groceries
+      await expect(confirm(page)).toBeVisible();
+      await inside('the confirm', confirm(page));
+      if (w > 640) await above('the confirm', confirm(page)); // at 390 the confirm is a bottom sheet
+      expect(seen).toHaveLength(0);
+    });
+  }
+
+  test('walk 3: Escape and an outside click close the picker and the confirm; an outside click inside the first 600 ms leaves the confirm open  [red if: a pop-up stays open, or the guard is skipped]', async ({ page }) => {
+    const { network } = ids(); // never saved: its own case aborts the request
+    await openPosted(page);
+    const seen = corrects(page);
+    const list = page.getByRole('listbox', { name: 'Categories and accounts' });
+    const open = () => rowOf(page, network.entry).getByRole('button', { name: /^Category: .+\. Change category$/ }).click();
+    const outside = () => page.getByRole('heading', { level: 1 }).first().click();
+    await open();
+    await expect(list).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(list, 'Escape closes the picker').toHaveCount(0);
+    await open();
+    await expect(list).toBeVisible();
+    await outside();
+    await expect(list, 'an outside click closes the picker').toHaveCount(0);
+    await pick(page, network.entry, 'Groceries');
+    await expect(confirm(page)).toBeVisible();
+    await outside();
+    await sleep(CONFIRM_DELAY_MS + 100);
+    await expect(confirm(page), 'an outside click inside the delay does not close the confirm (SC7)').toBeVisible();
+    await expect(confirm(page), 'the choice is kept').toContainText('Groceries');
+    await outside();
+    await expect(confirm(page), 'an outside click after the delay closes the confirm').toHaveCount(0);
+    await pick(page, network.entry, 'Groceries');
+    await expect(confirm(page)).toBeVisible();
+    await sleep(CONFIRM_DELAY_MS + 100);
+    await page.keyboard.press('Escape');
+    await expect(confirm(page), 'Escape closes the confirm').toHaveCount(0);
+    expect(seen).toHaveLength(0);
+  });
+
   test('AC 4: a split from Correct entry posts R with the bank line and two manager lines; the row shows Corrected and the new Journal ID  [red if: the split collapsed, or R not import]', async ({ page }) => {
     const { split, groceries, restaurants } = ids();
     const E = await numberOf(split.entry);
@@ -194,6 +269,10 @@ test.describe('an owner', () => {
     await expect(d).toContainText('Balanced · $100.00');
     await d.getByRole('button', { name: 'Post correction' }).click();
     await expect(page.getByRole('status')).toContainText(new RegExp(`Corrected JE-${E}: reversed by JE-\\d{6}, replaced by JE-\\d{6}`));
+    // walk 2 (DESIGN d941b72b, Toasts): every toast has a Dismiss notification button, and it closes the toast at once
+    const toast = page.getByRole('status').filter({ hasText: `Corrected JE-${E}` });
+    await toast.getByRole('button', { name: 'Dismiss notification' }).click();
+    await expect(toast).toHaveCount(0, { timeout: 1_000 });
     const a = await afterOf(split);
     expect(a).toMatchObject({ marker: 'import', replaces: split.entry, reversed: true });
     expect(await rows(`SELECT l.account_id, l.native_amount::text FROM public.journal_line l JOIN public.ledger_account x ON x.id = l.account_id WHERE l.entry_id = '${a.live}' AND x.custodial_account_id IS NULL ORDER BY l.line_no`))
