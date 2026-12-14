@@ -112,7 +112,7 @@
       {#each bank as l, i (i)}
         <div class="ml-row is-bank" role="row">
           <span role="cell" class="ml-label"><span class="icon icon-sm"><Icon name="lock" class="" /></span>Line {i + 1}<span class="sr-only">, from the bank, locked</span></span>
-          <span role="cell" class="ml-acct"><AcctPath path={l.path} /></span>
+          <span role="cell" class="ml-acct"><AcctPath path={l.path} short /></span>
           <span role="cell" class="ml-memo">{l.memo ?? ''}</span>
           <span role="cell" class="ml-num" data-label="Debit">{l.side === 'debit' ? money(cents(l.amount)) : ''}</span>
           <span role="cell" class="ml-num" data-label="Credit">{l.side === 'credit' ? money(cents(l.amount)) : ''}</span>
