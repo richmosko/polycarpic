@@ -17,13 +17,13 @@ A manager corrects an entry that was posted from an imported bank transaction: c
 
 ## Acceptance criteria
 
-- [ ] A manager corrects a posted imported entry: the original is reversed and a replacement is posted, in one step, and the replacement stays tied to the same bank transaction.
-- [ ] The line on the linked account (amount, date, account) cannot change in a correction; only the manager's lines, memo and description can.
-- [ ] The simplest case is one action: change the category of a posted imported transaction.
-- [ ] A split works: one imported amount across two or more accounts.
-- [ ] The replacement passes every import check the original passed; the bank transaction stays posted and is never offered for review again.
-- [ ] A viewer cannot correct; a correction of a corrected or reversed entry is refused.
-- [ ] The corrected entry shows that it was corrected, by whom and when, and links to the original.
+- [x] A manager corrects a posted imported entry: the original is reversed and a replacement is posted, in one step, and the replacement stays tied to the same bank transaction. — tests/db/correct-import.test.ts: reverses E and posts R marked import, replacing E, dated as E, with the new category; the draft moves to R and the row stays posted
+- [x] The line on the linked account (amount, date, account) cannot change in a correction; only the manager's lines, memo and description can. — tests/db/correct-import.test.ts: a body carrying bank amount, account, memo and date fields (cast) changes nothing: R's bank lines equal E's byte for byte, in E's order
+- [x] The simplest case is one action: change the category of a posted imported transaction. — apps/web/tests/e2e/correct-imported.spec.ts: D1: Change category posts a correction marked import, replacing E, E reversed; the row takes the new Journal ID and E's is gone
+- [x] A split works: one imported amount across two or more accounts. — tests/db/correct-import-routes.test.ts: one imported amount across three accounts: R holds E's bank line, then the three manager lines in request order with their memos; R's description is the body's
+- [x] The replacement passes every import check the original passed; the bank transaction stays posted and is never offered for review again. — tests/db/correct-import-routes.test.ts: the chain verifies ok over E, V and R; the bank rows stay posted on a live entry; a re-import of the same bank line is refused by the de-dupe key
+- [x] A viewer cannot correct; a correction of a corrected or reversed entry is refused. — tests/db/correct-import-routes.test.ts: a viewer is 403 forbidden, on an import entry and on a hand entry alike (the role before the kind); a reversal, a hand entry and E itself after correction: not_correctable, not_correctable, already_corrected
+- [x] The corrected entry shows that it was corrected, by whom and when, and links to the original. — tests/db/correct-import-reads.test.ts: carries R's entryId and Journal ID, corrected true, the trail with E as the original and its reversal; E's number is on no row; postedBy is the corrector
 - [ ] The correction screen is designed first (ux-designer), with phone-width and refusal states.
 - [ ] seceng reviews the three guard changes this needs: a posted draft re-pointed to its own entry's replacement; "replaced only once reversed" widened to imported entries; and no draft left linked to a reversed entry.
 
