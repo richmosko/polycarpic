@@ -50,3 +50,12 @@ Principal, 2026-12-14, on the drawing @ 7c08b8e9 ("go with all recommendations")
 4. D8: an entry that cannot be ungrouped shows the action disabled up front with the reason; the Posted read computes it in memory with the same pairing function the route calls (architect: no extra query, unmeasured). When the page limit cuts a group, the action is offered and the server decides.
 5. P6 approved: in an ungroup the request names which bank transactions go together and nothing else about a bank line; the database refuses a grouping that leaves a transaction behind, crosses entities or mismatches amounts. A 1→1 correction keeps the no-choice rule of POLY-219.
 The other design points (D2, D5 to D7, D9 to D13) and the inventory's Q2-B, Q4-A, Q5-A and Q6 (transfers can be ungrouped, each leg to Suspense, tested on seeded data) stand as drawn and recommended. NOT decided: nothing is open with the Principal; refusal code names and the sibling read are the ruling's.
+
+### @team-lead — 2026-12-14
+
+Principal's walk on the seeded app, 2026-12-14 (tip `ece650f0`, code `96c522b1`), first findings:
+- W1. The main path is obvious.
+- W2. The "New entry" selects in the Ungroup dialog were not seen: choosing which bank transactions go together is not discoverable as built and drawn. Design fix owed before merge.
+- W3. The disabled Ungroup's reason (no exact match) and the zero-sum block are visible, but the wording does not explain itself. Copy fix owed with W2.
+- W4. Not this loop's page: the (i) "Debit and credit, in plain words" in New journal entry expands in place and redraws the dialog; it should open its own popover like the other (i) icons. Follow-up.
+Walk still in progress (transfer, wording, viewer).
