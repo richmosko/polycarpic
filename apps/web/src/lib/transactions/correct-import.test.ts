@@ -53,8 +53,8 @@ describe('descriptionProblem: the hand text rule on the page (Addendum 1 SC12)',
     expect(m.descriptionProblem('   ')).toBe('empty');
     expect(m.descriptionProblem('x'.repeat(501))).toBe('long');
     expect(m.descriptionProblem('😀'.repeat(500)), '500 code points, 1000 UTF-16 units').toBeNull();
-    expect(m.descriptionProblem('a\u0007b')).toBe('controls');
-    expect(m.descriptionProblem('Whole‮Foods')).toBe('controls');
+    expect(m.descriptionProblem('a\u0007b')).toBe('hidden');
+    expect(m.descriptionProblem('Whole\u202EFoods')).toBe('hidden');
     expect(m.descriptionProblem('Café')).toBeNull();
     expect(m.descriptionProblem('Whole Foods Market')).toBeNull();
   });

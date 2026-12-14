@@ -13,32 +13,37 @@ beforeAll(() => { db = cloneMigrated(); });
 const DEFINERS = `SELECT p.proname, p.prosecdef::text, coalesce(array_to_string(p.proconfig, ','), ''), p.prosrc
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proowner = 'poly_journal'::regrole AND p.prosecdef ORDER BY 1`;
 
+// The body predicates run in SQL: a multi-line prosrc does not survive psql's row split (backend's run, da98e471).
+const BODIES = `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proowner = 'poly_journal'::regrole AND p.prosecdef`;
+const MOVERS = `${BODIES} AND p.prosrc ~* 'UPDATE\\s+public\\.draft\\M' ORDER BY 1`;
+
 describe('the poly_journal definers (T15, SC3)', () => {
   it('are exactly the 25 before 0056 plus repoint_import_drafts and check_draft_entry_live (27), each search_path pinned to empty  [red if: a definer added or dropped]', () => {
     const got = rowsOf(db, DEFINERS);
     expect(got.map((r) => r[0]).sort()).toEqual([...DEFINERS_BEFORE, ...NEW_DEFINERS].sort());
     expect(got).toHaveLength(27);
-    for (const [name, , config] of got) expect(config, name).toBe('search_path=""');
+    for (const [name, , config] of got) expect(config.split(','), name).toContain('search_path=""');
   });
   it('only repoint_import_drafts has an UPDATE of public.draft in its body; none runs EXECUTE of a string or format()  [red if: a second definer that moves drafts]', () => {
-    const got = rowsOf(db, DEFINERS);
-    expect(got.filter((r) => /UPDATE\s+public\.draft\b/i.test(r[3]!)).map((r) => r[0])).toEqual(['repoint_import_drafts']);
-    expect(got.filter((r) => /\bEXECUTE\s+(format\s*\(|'|\$|[a-z_]+\s*(;|\|\||USING))/i.test(r[3]!)).map((r) => r[0])).toEqual([]);
+    expect(rowsOf(db, MOVERS).map((r) => r[0])).toEqual(['repoint_import_drafts']);
+    expect(rowsOf(db, `${BODIES} AND p.prosrc ~* '\\mEXECUTE\\s+(format\\s*\\(|''|\\$|[a-z_]+\\s*(;|\\|\\||USING))' ORDER BY 1`)).toEqual([]);
   });
   it('the planted fault: a second poly_journal definer that updates draft, created and rolled back here, is caught by the same predicate  [shows the pin can fail]', () => {
     const r = psql(`BEGIN;
       CREATE FUNCTION app.qa_planted_mover() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $f$ BEGIN UPDATE public.draft SET entry_id = entry_id WHERE false; END $f$;
       ALTER FUNCTION app.qa_planted_mover() OWNER TO poly_journal;
-      ${DEFINERS};
+      ${MOVERS};
       ROLLBACK;`, db);
     expect(r.ok, r.err).toBe(true);
-    expect(r.rows.filter((x) => /UPDATE\s+public\.draft\b/i.test(x[3] ?? '')).map((x) => x[0])).toEqual(['qa_planted_mover', 'repoint_import_drafts']);
+    expect(r.rows.map((x) => x[0])).toEqual(['qa_planted_mover', 'repoint_import_drafts']);
   });
   it('poly_journal is NOLOGIN; the one login role that is a member is poly_migrator, by SET ROLE only (INHERIT FALSE, roles.sql C-85), so no login role holds its draft grant by inheritance  [red if: a login role inherits poly_journal]', () => {
     expect(rowsOf(db, `SELECT rolcanlogin::text FROM pg_roles WHERE rolname = 'poly_journal'`)).toEqual([['false']]);
     expect(rowsOf(db, `SELECT pg_get_userbyid(am.member), am.inherit_option::text, am.set_option::text, am.admin_option::text FROM pg_auth_members am
       JOIN pg_roles r ON r.oid = am.member WHERE am.roleid = 'poly_journal'::regrole AND r.rolcanlogin ORDER BY 1`)).toEqual([['poly_migrator', 'false', 'true', 'false']]);
     expect(rowsOf(db, `SELECT rolname FROM pg_roles WHERE rolcanlogin AND NOT rolsuper AND pg_has_role(oid, 'poly_journal', 'USAGE') ORDER BY 1`), 'no login role uses its privileges without SET ROLE').toEqual([]);
+    // seceng (SC3 ruling): recursively, no other login role is a member at all, so a nested grant fails too
+    expect(rowsOf(db, `SELECT rolname FROM pg_roles WHERE rolcanlogin AND NOT rolsuper AND rolname <> 'poly_migrator' AND pg_has_role(oid, 'poly_journal', 'MEMBER') ORDER BY 1`)).toEqual([]);
   });
 });
 

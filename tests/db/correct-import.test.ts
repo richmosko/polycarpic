@@ -26,7 +26,7 @@ describe('correctImportEntry: the category change of one imported row (D1, rulin
     expect(draftsOf(db, E.entry), 'no draft is left on E').toEqual([]);
     expect(draftOf(db, E.rows[0]!.id)!.entryId).toBe(R);
     expect(statusOf(db, E.rows[0]!.id)).toBe('posted');
-    expect(managerLinesOf(db, R).map((l) => [l[0], l[2]])).toEqual([[dining, bankTotal(E.rows)]]);
+    expect(managerLinesOf(db, R).map((l) => [l[0], Number(l[2]).toFixed(2)])).toEqual([[dining, bankTotal(E.rows)]]); // numeric(20,4) reads 10.2500
   });
 });
 

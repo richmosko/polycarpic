@@ -1,10 +1,15 @@
 // POLY-219: the answers of an import correction, ledger and route (ruling §3 steps 1–6, §4's D7 table; seceng SC1, SC5, SC8, SC9;
 // preconditions T11–T14, H1–H7). Codes, statuses and bodies are the ruling's; nothing here is taken from a builder's output.
 // Titles end [red if: <wrong build>].
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
-import { clearLog, logLines, rawLog, webErrors } from './helpers/web-log';
+import { clearLog, logLines, logStream, rawLog, webErrors } from './helpers/web-log';
+
+vi.mock('../../packages/config/src/log.ts', async (orig) => {
+  const m = await orig<typeof import('../../packages/config/src/log.ts')>();
+  return { ...m, createLogger: (o: Parameters<typeof m.createLogger>[0]) => m.createLogger({ ...o, stream: logStream() }) };
+});
 import { fedWorld as world, plantRange } from './helpers/feeds';
 import { lockOnly } from './helpers/locked';
 import { must } from './helpers/pg';
@@ -148,7 +153,7 @@ describe('the refusals of §4 (D7), each writing nothing', () => {
     }
     expect((await rejection(correctImport(w, w.manager, E.entry, importBody([])))).code).toBe('too_few_lines');
     expect((await rejection(correctImport(w, w.manager, E.entry, importBody(many)))).code).toBe('too_many_lines');
-    for (const d of ['', '   ', 'a\u0007b', 'x'.repeat(501), 'a‮b']) expect((await rejection(correctImport(w, w.manager, E.entry, body1(E, w.suspense, d)))).code, JSON.stringify(d)).toBe('bad_text');
+    for (const d of ['', '   ', 'a\u0007b', 'x'.repeat(501), 'a\u202Eb']) expect((await rejection(correctImport(w, w.manager, E.entry, body1(E, w.suspense, d)))).code, JSON.stringify(d)).toBe('bad_text');
     expect(reversalOf(db, E.entry)).toBeNull();
   });
 });

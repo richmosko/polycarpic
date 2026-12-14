@@ -19,7 +19,7 @@ beforeAll(async () => { db = cloneMigrated(); connect(db); w = await world(db); 
 afterAll(async () => {
   try {
     expect(rowsOf(db, `SELECT tgname, tgenabled FROM pg_trigger WHERE tgname IN ('journal_entry_41_import_repoint', 'journal_entry_49_reversed_drafts', 'draft_49_entry_live', 'draft_90_frozen') ORDER BY 1`),
-      'the guards are armed again (ENABLE ALWAYS)').toEqual([['draft_49_entry_live', 'A'], ['draft_90_frozen', 'O'], ['journal_entry_41_import_repoint', 'A'], ['journal_entry_49_reversed_drafts', 'A']]);
+      'the guards are armed again (ENABLE ALWAYS)').toEqual([['draft_49_entry_live', 'A'], ['draft_90_frozen', 'A'], ['journal_entry_41_import_repoint', 'A'], ['journal_entry_49_reversed_drafts', 'A']]);
   } finally { await disconnect(); }
 });
 
@@ -98,6 +98,7 @@ describe('X5a / M1: an import replacement of an import entry needs a reversal wr
     try {
       await p.q(`ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_49_reversed_drafts`);
       await reverse(p.q, E.entry);
+      await p.q(`SET CONSTRAINTS ALL IMMEDIATE`); // run V's own deferred checks now: an ALTER refuses while events are pending
       await p.q(`ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_49_reversed_drafts`);
       await p.q('COMMIT');
     } finally { await p.end(); }
@@ -119,7 +120,8 @@ describe('X5 step 1 / S1: the marker is kept both ways (T8)', () => {
     const E = await postedImport(w, 1);
     const f = await refusedAt(w.manager, async (q) => {
       await q(`SET CONSTRAINTS journal_entry_45_manual IMMEDIATE`); // isolate S1 from X4, which would also refuse this commit
-      await reverse(q, E.entry); await replace(q, E.entry, { marker: 'manual' });
+      // the manual replacement's lines avoid the locked account (a hand line there on a covered day is refused first, POLY-220 H1)
+      await reverse(q, E.entry); await replace(q, E.entry, { marker: 'manual', lines: [[w.expenses, '5.00'], [w.suspense, '-5.00']] });
     });
     expect(f.code).toBe('23514');
     expect(f.message).toMatch(new RegExp(`^journal entry ${UUID} does not keep the source of the entry it replaces$`));
@@ -146,7 +148,8 @@ describe('D14: a posted draft is frozen except for the database\'s own move (T1,
     planted(async (q) => {
       await q(`ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_41_import_repoint`);
       if (o.reverse) await reverse(q, E);
-      const R = await replace(q, E, { replaces: o.replaces, marker: o.marker });
+      // a manual replacement takes no line on the locked account (POLY-220 H1 refuses a hand line there on a covered day before D14 is reached)
+      const R = await replace(q, E, { replaces: o.replaces, marker: o.marker, ...(o.marker === 'manual' ? { lines: [[w.expenses, '5.00'], [w.suspense, '-5.00']] as [string, string][] } : {}) });
       await fn(q, R);
     });
 
@@ -173,6 +176,7 @@ describe('D14: a posted draft is frozen except for the database\'s own move (T1,
     try {
       await p.q(`ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_49_reversed_drafts`);
       await reverse(p.q, E.entry);
+      await p.q(`SET CONSTRAINTS ALL IMMEDIATE`); // run V's own deferred checks now: an ALTER refuses while events are pending
       await p.q(`ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_49_reversed_drafts`);
       await p.q('COMMIT');
     } finally { await p.end(); }
