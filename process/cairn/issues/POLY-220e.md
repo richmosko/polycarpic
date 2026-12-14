@@ -1,7 +1,7 @@
 ---
 id: POLY-220e
 title: Build: feed screens
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-220
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-220/**, process/cairn/issues/POLY-220.md, pnp
 stage: execute
 estimate.cost_usd: "16.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "17.0413"
+actual.tokens: 106013170
+actual.gate_cycles: 13
+actual.wall_clock: 198
+ratio: "1.07"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-13

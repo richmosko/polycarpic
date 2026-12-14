@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Custodial accounts without a feed
-- **Issue:** POLY-220 (cairn)
-- **Milestone:** POLY-M2
-- **Branch:** `feature/poly-220-custodial-no-feed`
-- **Started:** 2026-12-13
-- **Goal:** a custodial account is locked only for the dates a feed covers: it takes hand entries with no feed and before a stored feed start, and no hand entry and bank transaction cover the same dates.
-- **Status:** In Review — PR [#224](https://github.com/richmosko/polycarpic/pull/224)
+_None. POLY-220 (Custodial accounts without a feed) merged 2026-12-14 via PR [#224](https://github.com/richmosko/polycarpic/pull/224) — ARCH 1.58.0, SECURITY 1.51.0 (C-96; R-47 closed by the Principal), DESIGN 0.48.0, migration 0055; follow-ups on POLY-221 and POLY-77; its staging read of the backfill is pending the Principal's go-ahead._
+
+- **Next:** the next POLY-M2 loop on the Principal's word (POLY-219 is queued); each open issue's tier is in `process/cairn/milestones/POLY-M2.md`.
 
 - **Before it:** POLY-216 (Hand entries on linked accounts) merged 2026-12-13 via PR [#223](https://github.com/richmosko/polycarpic/pull/223) — ARCH 1.57.0, SECURITY 1.50.0 (R-46 closed, R-47 accepted until POLY-220), DESIGN 0.47.0, migration 0054; follow-ups on POLY-220, POLY-71, POLY-218 and POLY-189.
 
@@ -42,7 +38,6 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Before that:** POLY-194 (Connection management) merged 2026-12-09 via PR [#212](https://github.com/richmosko/polycarpic/pull/212) — ARCH 1.51.1, SECURITY 1.45.0, DESIGN 0.39.0, migrations 0045 and 0046; follow-ups on POLY-204, POLY-77, POLY-189, POLY-200 and POLY-188.
 
 - **Previous:** POLY-185 (Web tidy-ups, with POLY-200's measurement) merged 2026-12-09 via PR [#211](https://github.com/richmosko/polycarpic/pull/211) — SECURITY 1.44.1; POLY-200 stays open (its measurement sits at the 1.25 limit; candidate fix noted on POLY-189).
-- **Next:** the next POLY-M2 loop on the Principal's word; each open issue's tier is in `process/cairn/milestones/POLY-M2.md` (loop tiers merged via PR [#208](https://github.com/richmosko/polycarpic/pull/208)).
 - **Before it:** POLY-110 (Export with ledger fingerprint) merged 2026-12-09 via PR [#206](https://github.com/richmosko/polycarpic/pull/206) — migration 0044; follow-ups on POLY-189, POLY-114, POLY-187 and POLY-195.
 - **Also open:** POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-07 (c005251, after the POLY-109 merge). Three findings of the Principal's staging run are on POLY-180.
 

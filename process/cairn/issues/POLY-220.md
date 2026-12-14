@@ -1,7 +1,7 @@
 ---
 id: POLY-220
 title: Custodial accounts without a feed
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -115,3 +115,7 @@ The Principal closed R-47 on 2026-12-13, on seceng's recommendation @ 801a8eec: 
 ### @team-lead — 2026-12-13
 
 PR opened: https://github.com/richmosko/polycarpic/pull/224. Awaiting Validate. Verified on 1354ed53: every tests/db file 4695 passed, whole e2e 407 passed, pre-pr green on the steps this branch touches; seceng PASS @ 7223b7eb, architect PASS @ 776eb2b6, design check passes on shots of 0d7ba63d. The Principal ruled criterion 1 (ticked with the A2 note) and closed R-47 on 2026-12-13.
+
+### @team-lead — 2026-12-13
+
+Validate passed; merging via PR #224 on the Principal's word ("merge once CI is green", 2026-12-14). CI run 49195363010 on 63783ab8: all 16 jobs success in 13.5 min (db shards 4.5, 5.4 and 7.9 min against the 15-minute cap; e2e shards under 5 min). Local on 1354ed53: every tests/db file 4695 passed in 493 s, whole e2e 407 passed in 5.3 min. Cost 187 USD at the PR against an estimate of 205. Follow-ups: POLY-221 (batched), POLY-77 (a file import of history reads the feed ranges). Owed after the merge: the staging read of the backfill counts per state (a) to (d), on the Principal's go-ahead. Closing.

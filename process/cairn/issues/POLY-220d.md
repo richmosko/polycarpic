@@ -1,7 +1,7 @@
 ---
 id: POLY-220d
 title: Build: migration, feeds and routes
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-220
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-220/**, process/cairn/issues/POLY-220.md, pnp
 stage: execute
 estimate.cost_usd: "22.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "15.1253"
+actual.tokens: 88051752
+actual.gate_cycles: 8
+actual.wall_clock: 232
+ratio: "0.69"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-13
