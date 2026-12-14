@@ -159,6 +159,29 @@ test.describe('an owner', () => {
     await expect(page.getByRole('button', { name: `Open JE-${c}` })).toBeVisible();
   });
 
+  for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 390, height: 844 }]) {
+    test(`the clamp at ${vp.width}x${vp.height}: the tallest entry popover (an ungroup's successor) keeps its whole box in the viewport, its head visible, and "from JE-n" clickable  [red if: the popover is placed off the page]`, async ({ page }) => {
+      await page.setViewportSize(vp);
+      const { done } = ids();
+      const a = await numberOf(done.entry);
+      await openPosted(page);
+      const pop = await popover(page, done.successors[0]!);
+      await expect(pop).toBeVisible();
+      const box = (await pop.boundingBox())!;
+      expect(box.y, 'top at or below the window top').toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, 'bottom at or above the window bottom').toBeLessThanOrEqual(vp.height);
+      await expect(pop.locator('.je-popover-head')).toBeInViewport();
+      // Taller content than the window holds: the body scrolls and the head stays (frontend's clamp rule).
+      const m = await pop.evaluate((el) => { const h = el.querySelector('.je-popover-head') as HTMLElement; const b = el.querySelector('.je-popover-body') as HTMLElement; return { need: h.offsetHeight + b.scrollHeight, sh: b.scrollHeight, ch: b.clientHeight }; });
+      if (m.need > vp.height - 24) expect(m.sh, 'the body scrolls').toBeGreaterThan(m.ch);
+      const from = pop.getByRole('button', { name: `JE-${a}` });
+      await from.scrollIntoViewIfNeeded();
+      await expect(from).toBeInViewport();
+      await from.click();
+      await expect(page.getByRole('dialog', { name: `Journal entry JE-${a}` })).toBeVisible();
+    });
+  }
+
   test('phone width (390 px): the dialog fits with no sideways scroll, and Ungroup and Cancel are reachable  [red if: the dialog overflows a phone]', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openPosted(page);
