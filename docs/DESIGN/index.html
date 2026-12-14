@@ -1114,8 +1114,8 @@ flowchart TD
   pick --> conf{Change category?\nFrom, To, what it posts}
   conf -- "Split or edit instead…" --> dlg
   conf -- Change category --> post
-  row -- "Journal ID popover:\nCorrect entry" --> chk{A line of yours,\nbank account open?}
-  chk -- "no: a matched transfer,\nor the account closed" --> why([The popover says why;\nno correction])
+  row -- "Journal ID popover:\nCorrect entry" --> chk{A line of yours?}
+  chk -- "no: a matched transfer" --> why([The popover says why;\nno correction])
   chk -- yes --> dlg[Correct entry: bank line locked,\nyour lines, memo, description]
   dlg --> bal{Lines add up to\nthe bank amount?}
   bal -- no --> off([Off by: Post correction disabled])
