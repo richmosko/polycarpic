@@ -14,12 +14,13 @@
   import Icon from '../shell/Icon.svelte';
   import Toast from '../shell/Toast.svelte';
 
-  let { note, onview, href, ondismiss }: { note: Note; onview?: () => void; href?: string; ondismiss: () => void } = $props();
+  // `note` is bound: the toast's own timer clears it (POLY-169 I6), as the x does through `ondismiss`.
+  let { note = $bindable(), onview, href, ondismiss }: { note: Note | null; onview?: () => void; href?: string; ondismiss: () => void } = $props();
 </script>
 
 <!-- The host class gives the toast its rules wherever the page mounts it: they are all scoped under .txn, and Transactions mounts it beside that root, not in it. -->
 <div class="txn">
-<Toast {ondismiss}>
+<Toast bind:value={note} {ondismiss}>{#if note}
   <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
   {#if note.kind === 'posted'}
     <span>Posted as <span class="mono">{note.jid}</span> · {note.text}{' '}<span class="toast-amount">{note.amount}</span></span>
@@ -36,6 +37,6 @@
     <a class="toast-action" {href}>View</a>
   {:else}
     <button class="link-btn toast-action" type="button" onclick={onview}>View</button>
-  {/if}
+  {/if}{/if}
 </Toast>
 </div>

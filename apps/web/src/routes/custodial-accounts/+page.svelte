@@ -222,11 +222,11 @@
 {/if}
 {#if moved}
   <div class="txn">
-    {#key moved}<Toast ondismiss={() => (moved = null)}>
+    {#key moved}<Toast bind:value={moved} ondismiss={() => (moved = null)}>
       <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
       <span>{moved.text}</span>
       {#if moved.waiting}<a class="toast-action" href="/transactions">Open For review</a>{/if}
     </Toast>{/key}
   </div>
 {/if}
-{#if note}{#key note}<JournalToast {note} href={entryHref(note.entryId)} ondismiss={() => (note = null)} />{/key}{/if}
+{#if note}{#key note}<JournalToast bind:note href={entryHref(note.entryId)} ondismiss={() => (note = null)} />{/key}{/if}

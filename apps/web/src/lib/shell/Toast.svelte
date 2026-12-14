@@ -2,14 +2,22 @@
   export const TOAST_MS = 8000;
 </script>
 
-<script lang="ts">
+<script lang="ts" generics="T">
   // Every toast in the app (DESIGN § Transactions workflow, Toasts): an x to dismiss it, and it goes by itself after 8 s. The timer pauses
   // while the pointer is over it or focus is inside. A refusal (role alert) never times out.
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
 
-  let { ondismiss, alert = false, class: extra = '', children }: { ondismiss: () => void; alert?: boolean; class?: string; children: Snippet } = $props();
+  // POLY-169 I6 (seceng): the timer only writes state. It clears the bound `value` (the parent's own toast state), so the parent's
+  // `{#if}` goes as it does on the x; `ondismiss` is for the x alone.
+  let {
+    value = $bindable(),
+    ondismiss,
+    alert = false,
+    class: extra = '',
+    children,
+  }: { value?: T | null; ondismiss: () => void; alert?: boolean; class?: string; children: Snippet } = $props();
 
   let hovered = $state(false);
   let focused = $state(false);
@@ -20,7 +28,7 @@
   function run() {
     if (alert || timer) return;
     started = performance.now();
-    timer = setTimeout(ondismiss, left);
+    timer = setTimeout(() => (value = null), left);
   }
   function pause() {
     if (!timer) return;

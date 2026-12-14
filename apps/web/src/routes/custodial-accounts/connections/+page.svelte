@@ -75,7 +75,7 @@
     if (unlinking(view)) reread.arm();
   });
   onDestroy(() => reread.stop());
-  let unlinkingNote = $state('');
+  let unlinkingNote = $state<string | null>('');
   async function requested(note: string) {
     unlinkingNote = note;
     slow = false;
@@ -163,7 +163,7 @@
 
   {#if unlinkingNote}
     <div class="txn">
-      {#key unlinkingNote}<Toast ondismiss={() => (unlinkingNote = '')}>
+      {#key unlinkingNote}<Toast bind:value={unlinkingNote} ondismiss={() => (unlinkingNote = '')}>
         <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
         <span>{unlinkingNote}</span>
         <a class="toast-action" href="/custodial-accounts?entity={data.entity.id}">See its card</a>

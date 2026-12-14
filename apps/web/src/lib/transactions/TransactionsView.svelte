@@ -562,7 +562,7 @@
   {/if}
 
   {#if toast}
-    {#key toast}<Toast ondismiss={() => (toast = null)}>
+    {#key toast}<Toast bind:value={toast} ondismiss={() => (toast = null)}>
       <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
       {#if toast.journalId}
         <span>Posted as <span class="mono">{toast.journalId}</span> · {toast.text}{#if toast.amount}{' '}<span class="toast-amount">{toast.amount}</span>{/if}</span>
@@ -581,7 +581,7 @@
   {/if}
 </div>
 
-{#if note}{#key note}<JournalToast {note} onview={viewNote} ondismiss={() => (note = null)} />{/key}{/if}
+{#if note}{#key note}<JournalToast bind:note onview={viewNote} ondismiss={() => (note = null)} />{/key}{/if}
 
 {#if hand?.kind === 'new'}
   <EntryDialog {entityId} {entity} accounts={entryAccounts} onclose={() => (hand = null)} ondone={handDone} returnFocus={() => handOpener} />
