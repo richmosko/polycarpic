@@ -50,3 +50,18 @@ Not decided: who moves the drafts (seceng X5), with the Principal. The inventory
 
 The Principal's decision, 2026-12-14, on seceng's P1 (seceng-preconditions.md @ b5b50e3e, X5): the stronger option. The database moves every draft of the corrected entry to its replacement by itself; the app never issues that UPDATE, and the D14 exception admits only that definer under X1 to X3.
 Not decided: the inventory's five product points (§7), which go to the Principal with the drawn screen.
+
+### @team-lead — 2026-12-13
+
+The Principal's decisions, 2026-12-14, on the screen at 585a1725 (`docs/DESIGN/styled-screens/correct-imported.html`), the inventory's §7 @ 8fc64097 and `design-open-points.md` @ 585a1725. All as drawn and recommended:
+- Q1: a correction on an entry whose bank account is inactive is refused, with "reactivate the account to correct it". No exemption for the bank line.
+- Q2: the description is pre-filled from the original and editable.
+- Q3: a correction offers no "make a rule for this payee".
+- Q4: a grouped entry is corrected whole, never ungrouped.
+- Q5: a viewer sees the correction trail with the actor hidden.
+- D1: the one-action category change on Posted ships (pencil on the Category cell, confirm in place), on the same route as the dialog.
+- D2: "Change category", "reversal" and "corrected entry", each glossed once with reclassification, reversing entry and correcting entry.
+- D3: the entry's text field is labelled "Description". The review dialog's "Memo" is renamed in this loop only if the build touches that dialog; otherwise a follow-up.
+- D12: the hand Correct entry dialog gets the same (i) popover and trimmed text in this loop's frontend build.
+The Principal's own changes, already drawn: the "Corrects JE-n" note and the bank line's "Why can't I change it?" each open from an (i) popover (2015b55b, 585a1725).
+Not decided: D5, D7 and D9 (the architect's, in the ruling); D6, D8, D10 and D11 stand as the designer's recommendations unless the ruling says otherwise.
