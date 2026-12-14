@@ -32,6 +32,19 @@ What the delta read from `6bbf0782` checked:
   - A blocked post cannot settle before the move commits: it has no `lock_timeout`. So a slow runner gives no false red.
   - The one false green needs a lock-free post that is still running 600 ms later and runs its deferred check after the move's commit. That is narrow. The deterministic lock proof is the test above, so the file need not move to SERIAL.
 
+**Closing line: PASS at `1354ed53`.**
+- **Nothing outside tests and process has changed since `cfda8a3b`** apart from what I have read: `git diff --stat cfda8a3b 1354ed53 -- packages apps infra scripts` lists three files.
+  - `permission-matrix.json` (read @ `22da09b2`).
+  - `infra/ci/changes.mjs`: the `gate-check.sql` path.
+  - `apps/web/tests/e2e/review-fixtures.ts`, a test fixture.
+
+  There is no migration, `src` or route change. `docs/SECURITY` has no commit since mine at `c1979694`.
+- **The test delta since `1b09ee51` changes no security pin**, and no assertion is loosened.
+  - Every new range plant writes through the armed guard, as `poly_journal` (`review-fixtures`, `helpers/matrix`, `posting-*`, `adjustment-routes`).
+  - `export-page` tightens: its counts are now compared by name.
+  - `feed-hand` adds two held-row cases: in the gap between ranges, and after an end. Each gives a 409 `in_hand_range` with nothing posted.
+- **Runs, as you report them:** every `tests/db` file gives 4695 passed, with 1 opt-in skip, and e2e gives 407 with none failed. That stands subject to the lead's `pnpm pre-pr` on this sha.
+
 **SECURITY doc** (v1.51.0, in this commit):
 - §4.2.1: the map row is rewritten for the definer; new rows for move, preview and held; the unlink row gains the automatic end.
 - C-96:
