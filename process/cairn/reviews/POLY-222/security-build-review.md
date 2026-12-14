@@ -55,3 +55,14 @@ These counts match qa's final run.
 - §4.2.1: the journal row gains Ungroup (manager and owner, no step-up). The "Save a draft" row names the one move.
 - The answers list gains `group`. The Logged list gains `journal.import_ungrouped` with its two counts. The feeds sentence is narrowed to "feed definers".
 - No new risk, no R- entry, no ✓/✗ cell changed.
+
+## 7. Delta read @ `954e7bb0` (decision 7: every new entry starts in Suspense)
+
+Read: `git diff 96c522b1 954e7bb0`. The only code files are `apps/web/src/lib/transactions/ungroup.ts`, `UngroupDialog.svelte` and `apps/web/tests/e2e/ungroup.spec.ts`. No server, database, migration, infra, `packages/` or `tests/db` file changed. The rest of the range is docs (ARCH, DESIGN, SECURITY 1.53.0, PDFs), the tracker (POLY-222, POLY-223) and reviews. None of it moves a control.
+
+- **SC1 to SC15 and §9: unchanged.** Every condition sits on the database, the ledger or the route. The route already takes one category per group from the request and checks it against the postability rule (C-95), so the page's starting value is not a control.
+- **What the page sends: nothing new.** `ungroupBody` is unchanged. A group's `accountId` is now 1900 Suspense, or the manager's choice, where it used to be the original's single category. The dialog's `known` list no longer holds the original's accounts. That only narrows what the page shows. If Suspense is not postable the value is `''`, which the server refuses at its body check (`import-ungroup.ts`: not a UUID). This path existed before for originals with two categories.
+- **SECURITY:** C-92 "Ungrouping an imported entry" says "one category" per group and nothing about a pre-filled value, so it stays true. No edit, and the version stays 1.53.0.
+- **Source scans, run by me at `954e7bb0`:** `pnpm --filter web test` passed 105 files and 1051 tests. `vitest run tests/layers` passed 18 files and 1305 tests. Both counts match qa's final run.
+
+Verdict: **pass** at `954e7bb0`.
