@@ -53,3 +53,6 @@ Notes
 - SC2 is the same kind of case as T9: two branches of `draft_stamp` cover each other, and only removing both turns SC2 red.
 - SC7: as first written, the test never reached the button's own guard. The double-click case now also clicks Change category inside the delay (fixture-change row 14).
 - Clean e2e after the change, faults restored (`git status` shows only the spec): 11 passed.
+| F1 (design check): 1f4ab6a4's underline rule reverted in `CorrectImportDialog.css` | e2e `-g F1` | 1 failed | F1: `text-decoration-line` expected `underline`, received `none` |
+
+Clean e2e on 46ee04d8 + 1f4ab6a4 with the SC12 wait and the F1 case, faults restored: 12 passed (54.5s).

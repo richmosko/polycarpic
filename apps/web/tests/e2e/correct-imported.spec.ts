@@ -110,6 +110,7 @@ test.describe('an owner', () => {
     await expect(confirm(page)).toContainText('Edit the description first.');
     await expect(confirm(page)).toContainText('This entry has no description, and a correction needs one.');
     await expect(confirm(page).getByRole('button', { name: 'Change category', exact: true })).toHaveCount(0);
+    await sleep(CONFIRM_DELAY_MS + 100); // SC7's guard covers every control of the confirm (architect-219)
     await confirm(page).getByRole('button', { name: 'Edit in Correct entry' }).click();
     const d = page.getByRole('dialog', { name: 'Correct entry' });
     await expect(d.getByRole('textbox', { name: 'Description' })).toHaveAttribute('aria-invalid', 'true');
@@ -162,6 +163,17 @@ test.describe('an owner', () => {
     await expect(confirm(page)).toContainText('No answer.');
     await expect(confirm(page)).toContainText(apos('The server didn’t answer, so we can’t tell whether the category was changed. Close to see the entry on Posted before you try again.'));
     await expect(confirm(page).getByRole('button', { name: 'Close' })).toBeVisible();
+  });
+
+  test('design check F1: the link in "Why the bank line can’t change" is underlined, not told by colour alone (WCAG 1.4.1)  [red if: the underline dropped]', async ({ page }) => {
+    const { grouped3 } = ids(); // opened only, never posted: the screenshot spec reads the same row
+    const E = await numberOf(grouped3.entry);
+    await openPosted(page);
+    await rowOf(page, grouped3.entry).first().getByRole('button', { name: `JE-${E}` }).click();
+    await page.getByRole('button', { name: 'Correct entry' }).click();
+    const d = page.getByRole('dialog', { name: 'Correct entry' });
+    await d.getByRole('button', { name: apos('Why the bank line can’t change') }).click();
+    await expect(page.getByRole('link', { name: 'Adjust balance' })).toHaveCSS('text-decoration-line', 'underline');
   });
 
   test('AC 4: a split from Correct entry posts R with the bank line and two manager lines; the row shows Corrected and the new Journal ID  [red if: the split collapsed, or R not import]', async ({ page }) => {
