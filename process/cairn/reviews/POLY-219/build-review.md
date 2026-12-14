@@ -78,3 +78,19 @@ It is present tense, with no history text.
 - **A1.** T9 has no single-guard isolation: `journal_entry_40_import` and `draft_40_import` cover each other. This is by design (M3); qa records it.
 - **A2.** The Posted read adds two queries per page load (`entryTrails`, `bankLinesOf`) over at most 100 entries (unmeasured). Watch it in the suite-time delta, no threshold.
 - **A3.** D3, the review dialog's "Memo" → "Description", did not ride and is owed to POLY-218, as ruled.
+
+## 7. Delta `7dca18e0..a873b387` (apps, packages, tests)
+
+**Verdict: pass.** Nothing in the delta touches the server, the migration or a ruled count. ARCH needs no line for the shared Toast: ARCH names no UI component, and toasts are DESIGN's (§ Transactions workflow, Toasts).
+
+| Change | Read | Result |
+|---|---|---|
+| Shared `shell/Toast.svelte` at five sites (Transactions ×2 plus the refusal, `JournalToast` on Transactions, Categories and Custodial accounts, the move-feed and unlink toasts) | `shell` imports only `shell/Icon`; every caller is above it, so the layering holds. A `status` toast is keyed per message (a new 8 s timer each time) and pauses on hover or focus. The refusal is `alert` and never times out, and keeps its Review action. Each site kept its icon, text and action link. `.toast-close` is under `.txn`, and every mount sits in a `.txn` host. | pass |
+| Connections' unlink toast | its own Dismiss button (label "Dismiss") gave way to the shared "Dismiss notification" | pass: no test or code reads the old label (`locked-entities.spec.ts:81` "Dismiss" is the locked-seat line, untouched). The toast now goes after 8 s, as DESIGN rules for every toast. |
+| `shell/place.ts` and `place.test.ts` (flip above, cap when neither side fits, a fixed bottom sheet left alone) | `CategoryPicker` enables it only for `flip && !inline`, so other pickers are unchanged; outside `pointerdown` closes a non-inline list without choosing | pass |
+| QuickCategory: outside click and Escape close; `working` cleared on 201 | outside click is ignored inside 600 ms and while busy, so SC7 still holds for the whole confirm. The `working` latch was the cause of "the second change did nothing": the keyed row keeps the component for R | pass |
+| F7 `AcctPath short` on the bank line; F8 "Lines 1 and 2" | display only | pass |
+
+**Tests:** db `correct-import.test.ts` (R1 → R2: import, replaces R1, R1 reversed, every draft on R2). e2e walks 1, 3 and 4 (walk 4 is the Principal's second change, red on the latch), toast lifetime and Dismiss, F1 and F7. This closes the second-correction gap named in `transfer-split-note.md` §8.
+
+**Advisory A4:** no test pins that an `alert` toast never times out. One line in a unit test would hold it.
