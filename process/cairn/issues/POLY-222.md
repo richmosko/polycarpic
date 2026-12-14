@@ -21,11 +21,11 @@ When built, this replaces the POLY-219 decision Q4 ("a grouped entry is correcte
 
 ## Acceptance criteria
 
-- [ ] A manager splits a posted entry holding more than one bank transaction into separate entries, one per bank transaction (or per chosen group), in one step.
-- [ ] After a split, the original is reversed, every bank transaction is tied to exactly one live entry, and none is left tied to a reversed entry or returned to For review.
-- [ ] No bank line's amount, account or memo changes; each account's reconciled balance is the same before and after.
-- [ ] Every resulting entry balances; a split leg with no category yet posts against Suspense.
-- [ ] The trail of each resulting entry shows what it came from, and each original shows what replaced it.
+- [x] A manager splits a posted entry holding more than one bank transaction into separate entries, one per bank transaction (or per chosen group), in one step. Proved by `ungroup-import` "3-row entry" and "chosen grouping"; `ungroup-routes` 201; e2e `ungroup.spec.ts` D3 and "a chosen grouping"; green at `96c522b1` (full db at `652350e6`, ungroup-cut at `07c645a6`).
+- [x] After a split, the original is reversed, every bank transaction is tied to exactly one live entry, and none is left tied to a reversed entry or returned to For review. Proved by `ungroup-import` "3-row entry" and trap 9; `ungroup-route-drafts` X4 rows; `correct-import-guards` X5 step 4; e2e D3 (database checked); green at `96c522b1` (full db at `652350e6`, ungroup-cut at `07c645a6`).
+- [x] No bank line's amount, account or memo changes; each account's reconciled balance is the same before and after. Proved by `ungroup-import` "bank lines byte for byte", traps 1, 7, 8 (live and book balance per account, `verify_chain`) and 9; green at `96c522b1` (full db at `652350e6`, ungroup-cut at `07c645a6`).
+- [x] Every resulting entry balances; a split leg with no category yet posts against Suspense. Proved by `ungroup-import` "Suspense … balances" and transfer (trap 14); `ungroup-routes` zero-sum 422; e2e Q6 and `#ungroup-suspense`; green at `96c522b1` (full db at `652350e6`, ungroup-cut at `07c645a6`).
+- [x] The trail of each resulting entry shows what it came from, and each original shows what replaced it. Proved by `ungroup-reads` trail both ways and 1→1 length one; viewer read (SC7); e2e "the successor's popover says where it came from" and V1; green at `96c522b1` (full db at `652350e6`, ungroup-cut at `07c645a6`).
 - [ ] seceng rules the guard changes (successor uniqueness, the draft routing, the posted-draft exception) before the build.
 - [ ] The split screens are designed first (ux-designer), with phone-width and refusal states.
 
