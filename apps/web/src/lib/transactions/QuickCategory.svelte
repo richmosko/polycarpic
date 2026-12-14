@@ -101,10 +101,10 @@
     refusal = null;
     if (reloads) ondone({ kind: 'reload' });
   }
-  /** SC7 for every button of the confirm: the second half of the double click that chose the option acts on nothing that opened under it
-   *  (Change category also waits out the delay, in `change`). */
+  /** SC7 (Addendum 1, architect): the 600 ms guard covers every control of the confirm, Cancel included, so the second half of the
+   *  double click that chose the option acts on nothing that opened under it. */
   function guard(e: MouseEvent) {
-    if (e.detail >= 2) {
+    if (e.detail >= 2 || performance.now() - shownAt < CONFIRM_DELAY_MS) {
       e.stopPropagation();
       e.preventDefault();
     }
