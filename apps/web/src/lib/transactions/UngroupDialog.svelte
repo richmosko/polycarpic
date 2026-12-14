@@ -28,6 +28,7 @@
     payeesOf,
     startCategory,
     startDescription,
+    SUSPENSE_NOTE,
     ugEntries,
     ugLines,
     ungroupBody,
@@ -67,12 +68,12 @@
 
   const lines = untrack(() => ugLines(row, rows));
   const n = lines.length;
-  const first = untrack(() => startCategory(row, accounts));
+  const suspense = untrack(() => startCategory(accounts));
   /** Line i goes to entry `to[i]`; the dialog opens with each line in its own entry (D3). */
   let to = $state<number[]>(lines.map((_, i) => i + 1));
-  /** Per entry number (1..n): the description as typed (null: still the rule's), the category, and its pre-fill. */
+  /** Per entry number (1..n): the description as typed (null: still the rule's), and the category, Suspense until chosen. */
   let typed = $state<(string | null)[]>(lines.map(() => null));
-  let category = $state<string[]>(lines.map(() => first.accountId));
+  let category = $state<string[]>(lines.map(() => suspense));
 
   const entries = $derived(ugEntries(lines, to));
   const description = (k: number) => {
@@ -103,19 +104,14 @@
     const parts = (path ?? '').split(' › ');
     return { id, number: number ?? '', name: parts.at(-1) ?? '', path: parts.slice(0, -1).join(' › ') || undefined };
   };
-  /** The original's accounts and any refused since, so an entry keeps showing a category the picker no longer lists. */
-  const known = $derived([
-    ...row.lines.filter((l) => l.accountId).map((l) => asItem(l.accountId!, l.number, l.path)),
-    ...accounts.filter((a) => stale.has(a.id)).map((a) => asItem(a.id, a.number, a.path)),
-  ]);
+  /** Accounts refused since the dialog opened, so an entry keeps showing a category the picker no longer lists. */
+  const known = $derived(accounts.filter((a) => stale.has(a.id)).map((a) => asItem(a.id, a.number, a.path)));
   const nameOf = (id: string) => {
     const k = accounts.find((a) => a.id === id);
-    if (k) return `${k.number} ${k.path.split(' › ').at(-1)}`;
-    const l = row.lines.find((x) => x.accountId === id);
-    return l ? `${l.number ?? ''} ${(l.path ?? '').split(' › ').at(-1)}`.trim() : 'That category';
+    return k ? `${k.number} ${k.path.split(' › ').at(-1)}` : 'That category';
   };
 
-  /** An entry whose category the picker no longer offers (#ungroup-inactive), with the words under it. */
+  /** An entry whose category the server refused since the dialog opened, with the words under it. */
   const categoryError = (k: number): string | null => {
     if (refusal?.entry === k && refusal.entryHelp) return refusal.entryHelp;
     const id = category[k - 1] ?? '';
@@ -203,7 +199,7 @@
   }
   const WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const countWord = (k: number) => WORDS[k - 2] ?? String(k);
-  const changedCategory = (k: number) => (category[k - 1] ?? '') !== first.accountId;
+  const changedCategory = (k: number) => (category[k - 1] ?? '') !== suspense;
   const changedDescription = (k: number) => typed[k - 1] !== null && typed[k - 1] !== undefined;
 </script>
 
@@ -343,7 +339,7 @@
                     {#if err}<div class="cap-error" id="ug-c-{e.k}-err">{err}</div>{/if}
                   </div>
                 </div>
-                {#if first.note && category[e.k - 1] === first.accountId}<p class="ug-entry-note">{first.note}</p>{/if}
+                {#if suspense !== '' && category[e.k - 1] === suspense}<p class="ug-entry-note">{SUSPENSE_NOTE}</p>{/if}
                 <div class="ug-entry-legs">
                   {#if isZero}
                     <span class="cap-error ug-zero" id="ug-z-{e.k}"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span>{zeroText(e)}</span>

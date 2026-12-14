@@ -64,15 +64,11 @@ export const entryMeta = (e: UgEntry): string =>
 /** Under the bank lines: "Lines 1 to 3 are …" (two: "Lines 1 and 2 are …"). */
 export const bankNote = (n: number): string => `Lines 1 ${n === 2 ? 'and' : 'to'} ${n} are from the bank, so their account, amount and date can’t change. Choose the new entry each one goes to.`;
 
-/** What a new entry opens with: the original's category when it had one line of the manager's, else Suspense with the reason. */
-export function startCategory(row: PostedRow, accounts: readonly PostableAccount[]): { accountId: string; note: string | null } {
-  const jid = `JE-${row.journalNumber.padStart(6, '0')}`;
-  const only = row.lines.length === 1 ? row.lines[0]!.accountId : null;
-  if (only) return { accountId: only, note: null };
-  const suspense = accounts.find((a) => a.number === '1900')?.id ?? '';
-  const why = row.lines.length === 0 ? `${jid} had no line of yours` : `${jid} used ${row.lines.length === 2 ? 'two' : row.lines.length} categories`;
-  return { accountId: suspense, note: `${why}, so this entry starts in Suspense. Choose its category now, or post and correct it later.` };
-}
+/** Under a new entry still in Suspense. */
+export const SUSPENSE_NOTE = 'Every new entry starts in Suspense. Choose its category now, or post and correct it later.';
+
+/** What every new entry opens with: 1900 Suspense, whatever the original's category (the Principal, on the walk); '' when Suspense isn't postable. */
+export const startCategory = (accounts: readonly PostableAccount[]): string => accounts.find((a) => a.number === '1900')?.id ?? '';
 
 /** The posting rule's description for one group (Q4-A), the one the server writes when it posts a group. */
 export const startDescription = entryDescription;
