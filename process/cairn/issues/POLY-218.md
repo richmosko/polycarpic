@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-12
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 Batch of small items left by POLY-211 (PR #222).
@@ -55,3 +55,7 @@ Follow-ups from POLY-222 (Ungroup), 2026-12-14:
 ### @team-lead — 2026-12-14
 
 **Decided by the Principal, 2026-12-14 ("viewer question: show it"):** a viewer sees the tax treatment in an entry's trail, as a manager does (design check F4 on POLY-222). Viewers already see it under each row's category on the Posted page, so the trail was the odd one out. Scope here: the trail read returns the treatment to viewers; seceng confirms at this issue's ruling that no other field rides along, and the permission matrix note is updated if it names the field.
+
+### @team-lead — 2026-12-15
+
+From ux-designer's POLY-223 design check (2026-12-15), pre-existing: on the Posted list a grouped entry's tag lacks its account number and repeats the category. Take it with this issue's Posted fixes.

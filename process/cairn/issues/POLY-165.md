@@ -10,7 +10,7 @@ labels: [ops, deploy, security]
 priority: null
 pr: null
 created: 2026-11-24
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 The part of POLY-160 that gates prod and real data, not staging. Split out by the Principal's decision of 2026-11-25 (`process/DECISIONS.md`), which amends the decision of 2026-11-24 that all of POLY-160 precedes the first staging deploy. The items are described where they were found: POLY-160's body and comments, `process/cairn/reviews/POLY-100/build-review.md`, `process/cairn/reviews/POLY-162/` and `process/cairn/reviews/POLY-161/`. POLY-164 (first prod deploy) is blocked by this issue. seceng reviews the ruling and the build. Add later deploy items that gate prod here.
@@ -87,3 +87,7 @@ From the Principal's use of staging on 2026-11-30: no command applies a changed 
 From POLY-130 (2026-12-06):
 - Worker hardening, the follow-up the Principal chose when accepting SECURITY R-43: set core dumps off for `worker` in both Compose files (`ulimits: core: 0`) and refuse the inspector and heap-snapshot flags at worker start, with the compose policy test and INFRA updated. R-43 is re-evaluated when this lands.
 - F13 (`init-keyring`): the keyring file format is fixed by POLY-130's ruling R3: one key per line, `<key_id> <key>`, one space, key_id `^[a-z0-9][a-z0-9-]{0,31}$`, key = the 32-byte X25519 private scalar as 43 characters of unpadded base64url in canonical form; file mode without group or other write; the tool also outputs the public key for `web`. The staging placeholder is refused by the reader as invalid until it is replaced.
+
+### @team-lead — 2026-12-15
+
+Ordering note from the architect's review of the milestone re-cut (2026-12-15): this issue holds the staging edge-allowlist apply, which touches POLY-M6's edge lane; run it in turn with that lane, not beside it.

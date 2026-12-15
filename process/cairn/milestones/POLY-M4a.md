@@ -14,7 +14,7 @@ ga: false
 
 **Definition of done:** persona 3 (buys, sells, dividends, return of capital) produces correct lots, lot matches and book value, valued at the daily EOD price. The allocation view compares holdings against targets.
 
-**Issues:** POLY-67 (securities lot sub-ledger, scoped to Option C: lots at custodial accounts, ARCH §3.6), POLY-69 (asset-allocation view).
+**Issues:** POLY-67 (securities lot sub-ledger, scoped to Option C: lots at custodial accounts, ARCH §3.6), POLY-69 (asset-allocation view), POLY-228 (position reconciliation, split from POLY-72; after POLY-67).
 
 **Lanes:** one. POLY-69 reads what POLY-67 builds. POLY-67 is the largest issue left in the major; its inventory decides whether it is split before the build.
 

@@ -14,7 +14,7 @@ ga: false
 
 **Definition of done:** every condition on opening prod to the internet and on holding real household data is met and shown on staging or a test box. The edge limits, the maintenance page and the monitoring hold under abuse and failure. A bad migration can be rolled back by copying a pre-migration backup back into prod, and the off-box bucket check runs daily. The auth gates for a second person are in. Prod is not deployed here: prod accepts only a `v1.*` tag, which is POLY-1.0's, and no real data is loaded before the restore drill (POLY-116) passes (`process/DECISIONS.md`, 2026-11-06).
 
-**Target:** ready by 2026-12-13 (lead's estimate, 2026-11-25; a readiness date, not a prod-open date). Runs after POLY-M1; it does not block POLY-M2.
+Runs after POLY-M1; it does not block POLY-M2.
 
 **Operations:** POLY-163 (edge limits at Caddy), POLY-157 (prod maintenance page), POLY-158 (rollback: copy back into prod), POLY-159 (daily off-box bucket check), POLY-103 (monitoring, heartbeat, alerts), POLY-156 (edge follow-ups 2), POLY-135 (CodeQL scanning), POLY-165 (deploy follow-ups: before prod; split from POLY-160).
 
