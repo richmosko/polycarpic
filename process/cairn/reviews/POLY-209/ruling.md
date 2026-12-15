@@ -119,3 +119,8 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    A red there is a finding sent to me, never edited.
 4. **Why bare for fixtures.** It keeps every count, free number and picker list meaning what it meant (a Corporation fixture takes 5050-5950, so an Add-account test would read 5050 as taken). It also keeps suite time: 70 guarded inserts per business fixture would otherwise be added.
 5. qa's survey file goes into `process/cairn/reviews/POLY-209/fixture-survey.md` with the edits, as the record of the 73 files.
+6. **Finding: `custodial-seed.test.ts:57`.** That test checks that the seed trigger fires in replica mode, not what a Business gets. Its INSERT names `chart_template` `'bare'` with the Addendum 1 comment, and `total(e)` stays 18. Passed over: keeping the default and expecting 88 (18 + 70). That would also make this test check the type map, which `chart-templates-rows.test.ts` already covers.
+7. **Finding: the `bad_number` limit is intended.** It covers more than 1605 and 3400: any template row outside the four groups whose contra flag in the source differs from the template's. That is 1600, 1605 and 2200, Trust 3300-3320 and 3400, and Corporation 3300-3500.
+   - A row whose parent is such a row is unmatched too. The first row refused is the one reported.
+   - The text names the row and the reason (spec @ 6bb8f313, `bad_number`), and the user can change that account back in the source.
+   - Lifting the limit means placing a 4-digit number outside the groups as poly_app, which reaches the shape guard. That decision goes with POLY-212 (renumbering) or POLY-233, not this loop.
