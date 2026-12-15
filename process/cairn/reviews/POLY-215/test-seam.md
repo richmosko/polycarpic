@@ -22,10 +22,16 @@ Lists qa edits with them: `infra/ci/changes.mjs` and `tests/ci/db-areas.test.ts`
 - `@poly/ledger`: `createAccount(tx, e, { parentId, name, taxTag?, contra? })`; `editAccount(tx, e, accountId, { name, contra })` → resolves void, refuses `LedgerInputError` with `.code` in `contra_has_entries | contra_has_children | contra_parent | not_editable` and the name codes of `renameAccount`; `chartTree` row `contra: boolean`, `contraLock: 'parent' | 'entries' | 'children' | null`, `normalSide`; `postableAccounts` row `contra`, `normalSide`; `entryAccounts` row `contra`; `postOpeningBalance` unchanged in shape.
 - Routes: `POST /api/v1/entities/{id}/accounts` body `contra?: boolean`; `PATCH …/accounts/{accountId}` body `{ name, contra }` (strict); log event `account.edited`.
 - Database objects: §2 names verbatim (`ledger_account_side_check`, `chart_template_account_side_check`, `app.ledger_account_contra()`, `ledger_account_46_contra`, `ledger_account_50_audit_account_upd`, audit kind `account.contra_changed`).
-- Web pure functions, `apps/web/src/lib/journal/model.ts` (qa's proposal; the ruling says only "take the stored side and the flag"):
-  - `effectSentence(cls, side, name, amount, acct?: { contra: boolean; normalSide: Side })` — a fifth argument; omitted or `contra: false` gives today's sentence.
-  - `openingSentence(cls, name, shown, acct?: { contra: boolean; normalSide: Side })`; `openingTail` takes the same fifth argument.
-  - `normalSide(cls)` is no longer exported (ruling §4 deletes it; the test checks it is gone).
+- Web pure functions, `apps/web/src/lib/journal/model.ts`: ruling Addendum 1 point 3, `SentenceAccount = { normalSide, contra }` as a **required** last argument of `effectSentence`, `openingSentence`, `openingTail`. `normalSide(cls)` and `OPENING_SIDES` are no longer exported (§4; Addendum 2 point 9).
+
+## Rows added by the addenda
+
+- Addendum 1 point 2: `contra.spec.ts` "the Edit item appears where Rename did" (1900 Suspense and the custodial 1100-NNN have no Edit; a category has one).
+- Addendum 2 point 5(a), (b): `contra.spec.ts` "Edit account: the toasts and the 422 note". These are Playwright cases with `page.route` mocks, not vitest dialog tests: the web unit harness renders through `svelte/server` only, and the bits-ui `Dialog.Portal` renders nothing there (measured on OpeningDialog). The request count for "nothing changed" is read from the page's requests.
+- Addendum 2 point 5(c): `contra-routes.test.ts` (422 `contra_parent` writes nothing); 5(d): `contra-audit.test.ts` (a no-op `editAccount` writes no audit row and no `write_seq` bump).
+- Addendum 2 point 6: `contra.spec.ts` "Correct an opening entry from Transactions › Posted".
+- Addendum 2 point 9: `contra.spec.ts` opening cases read the two read-only lines (`.cl-row`) in order; same harness reason as above.
+- Fixture change after the first e2e red (reason: the addenda's new rows): `contra-fixtures.ts` gains `toasts` (six unused assets), `loan` (a plain liability with an opening), `custodialNumber` (a checking account), and `cchild.number`.
 
 ## Test helpers (qa's, `tests/db/helpers/account.ts`)
 

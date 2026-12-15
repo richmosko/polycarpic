@@ -1,7 +1,7 @@
 // POLY-215d, ruling §5 and §7 A7: the line and opening sentences as a pure-function table. Texts are DESIGN design-system-spec.md § Contra accounts,
 // "The texts, to pin in tests" @ f314c57e, with the ruling's characters (’ U+2019, – U+2013, · U+00B7). The functions take the stored side and the flag
-// (ruling §3/§5; signature from test-seam.md): effectSentence(cls, side, name, cents, { contra, normalSide }) and openingSentence(cls, name, shown, { contra, normalSide }).
-// Red until the fifth argument exists and normalSide(cls) is gone.
+// as one required last argument (ruling Addendum 1 point 3, SentenceAccount = { normalSide, contra }): effectSentence(cls, side, name, cents, acct),
+// openingSentence/openingTail(cls, name, shown, acct). Red until that argument exists and normalSide(cls) and OPENING_SIDES are gone.
 import { describe, expect, it } from 'vitest';
 import * as model from './model';
 import { effectSentence, normalTail, openingSentence, openingTail, splitAmount } from './model';
@@ -44,7 +44,7 @@ describe('the ten contra line sentences (spec table rows 1-10)', () => {
   });
 });
 
-describe('the ten plain line sentences are unchanged (with and without the fifth argument)', () => {
+describe('the ten plain line sentences are unchanged (contra: false, the stored side)', () => {
   const PLAIN: [Cls, Side, string][] = [
     ['asset', 'debit', 'What you own in Boat goes up by $12.34.'], ['asset', 'credit', 'What you own in Boat goes down by $12.34.'],
     ['liability', 'debit', 'What you owe on Boat goes down by $12.34.'], ['liability', 'credit', 'What you owe on Boat goes up by $12.34.'],
@@ -54,7 +54,6 @@ describe('the ten plain line sentences are unchanged (with and without the fifth
   ];
   // Mutant: every sentence routed through the contra form, or the plain form keyed on the stored side.
   it.each(PLAIN)('plain %s, a %s line', (cls, side, text) => {
-    expect(effectSentence(cls, side, 'Boat', 1234n)).toBe(text);
     expect(effectSentence(cls, side, 'Boat', 1234n, { contra: false, normalSide: CLASS_SIDE[cls] })).toBe(text);
   });
 });
@@ -76,7 +75,7 @@ describe('the two contra opening lines (spec table rows 11-12)', () => {
     expect(openingTail('liability', 'X', null, { contra: true, normalSide: 'debit' })).toBe('');
   });
   it('the plain opening lines are unchanged', () => {
-    expect(openingSentence('asset', 'Sailboat', '$12,500.00')).toBe('What you own in Sailboat starts at $12,500.00.');
+    expect(openingSentence('asset', 'Sailboat', '$12,500.00', { contra: false, normalSide: 'debit' })).toBe('What you own in Sailboat starts at $12,500.00.');
     expect(openingSentence('liability', 'Boat loan', '$9,000.00', { contra: false, normalSide: 'credit' })).toBe('What you owe on Boat loan starts at $9,000.00.');
   });
 });
@@ -85,5 +84,9 @@ describe('ruling §4: the class-derived side is gone', () => {
   // Mutant: normalSide(cls) kept and still read by a caller (a contra account would show its class's side).
   it('model.ts no longer exports normalSide', () => {
     expect('normalSide' in model).toBe(false);
+  });
+  // Addendum 2 point 9: OPENING_SIDES worked the opening's sides out from the class.
+  it('model.ts no longer exports OPENING_SIDES', () => {
+    expect('OPENING_SIDES' in model).toBe(false);
   });
 });

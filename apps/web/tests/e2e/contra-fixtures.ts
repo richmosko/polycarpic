@@ -36,11 +36,17 @@ export type SeededContra = {
   parent: { id: string; name: string };
   /** Contra asset with a contra child: the child carries the 'parent' lock; Add account under the parent is #add-under-contra. */
   cparent: { id: string; name: string; number: string };
-  cchild: { id: string; name: string };
+  cchild: { id: string; name: string; number: string };
   /** Plain asset, unused, kept for #edit-unused (turned contra by the spec). */
   editable: { id: string; name: string };
   /** Plain asset, unused, kept for #edit-refused (the spec gives it an entry after Edit opens). */
   racer: { id: string; name: string; number: string };
+  /** Added with Addendum 2 (Edit account's toasts, point 5a): unused plain and contra assets, one per toast case. */
+  toasts: Record<'nameOnly' | 'onOnly' | 'offOnly' | 'bothOn' | 'bothOff' | 'nothing', { id: string; name: string; number: string }>;
+  /** Added with Addendum 2 point 6: a plain liability with an opening balance (Correct from Transactions › Posted). */
+  loan: { id: string; name: string };
+  /** Added with Addendum 1 point 2: a custodial checking account, whose ledger account (1100-NNN) has no Edit item. */
+  custodialNumber: string;
 };
 
 export async function seedContra(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ContraUsers; tenant: Tenant; L: Ledger }): Promise<SeededContra> {
@@ -69,5 +75,17 @@ export async function seedContra(o: { db: string; must: Must; asUserSql: (uid: s
   const cchild = await make(cparent.id, 'Truck depreciation');
   const editable = await make(key('assets'), 'Tractor');
   const racer = await make(key('assets'), 'Trailer');
-  return { entity, db, accumDep, discount, draws, returns, reimb, sailboat, fees, used, parent, cparent, cchild, editable, racer };
+  const toasts = {
+    nameOnly: await make(key('assets'), 'Barn'),
+    onOnly: await make(key('assets'), 'Silo'),
+    offOnly: await make(key('assets'), 'Kiln depreciation', { contra: true }),
+    bothOn: await make(key('assets'), 'Shed'),
+    bothOff: await make(key('assets'), 'Mill depreciation', { contra: true }),
+    nothing: await make(key('assets'), 'Barrow'),
+  };
+  const loan = await make(key('liabilities'), 'Boat loan');
+  await tenant(u.owner, (tx) => L.postOpeningBalance(tx, entity, { accountId: loan.id, postingDate: '2026-01-01', amount: '9000.00' }));
+  const cust = await tenant(u.owner, (tx) => L.createCustodialAccount(tx, { entityId: entity, name: 'Contra Checking', institution: 'Bank Y', accountType: 'checking' }));
+  const custodialNumber = one(`SELECT number FROM public.ledger_account WHERE custodial_account_id = '${cust.id}'`);
+  return { entity, db, accumDep, discount, draws, returns, reimb, sailboat, fees, used, parent, cparent, cchild, editable, racer, toasts, loan, custodialNumber };
 }

@@ -17,6 +17,8 @@ const SEL = {
   sw: (d: Locator) => d.getByRole('switch', { name: 'Contra account · offsets its class' }),
   actions: (p: Page, name: string) => p.getByRole('button', { name: new RegExp(`^Actions for .*${name}$`) }),
   toast: (p: Page) => p.getByRole('status'),
+  /** OpeningDialog's read-only lines, in order. */
+  oline: (d: Locator, i: number) => d.locator('.cl-row').nth(i),
 };
 async function open(page: Page): Promise<void> {
   await page.goto(`${base}/general-ledger?entity=${ids().entity}`);
@@ -168,6 +170,11 @@ test.describe('Set opening balance on a contra account (#opening-contra, A8)', (
     await expect(d.getByText(/^Normal balance Cr$/)).toBeVisible(); // the lead stands alone while the amount is empty
     await d.getByRole('textbox', { name: 'Balance' }).fill('6000.00');
     await expect(d.getByText(`Normal balance Cr · ${ids().accumDep.name}, which offsets Assets, starts at $6,000.00.`, { exact: true })).toBeVisible();
+    // Addendum 2 point 9: the read-only lines follow the stored side: Dr Opening Balance Equity, then Cr the account.
+    await expect(SEL.oline(d, 0)).toContainText('DR');
+    await expect(SEL.oline(d, 0)).toContainText('Opening Balance Equity');
+    await expect(SEL.oline(d, 1)).toContainText('CR');
+    await expect(SEL.oline(d, 1)).toContainText(ids().accumDep.name);
     await page.getByRole('button', { name: 'Post opening balance', exact: true }).click();
     await expect(page.getByText(/Opening balance posted as JE-\d{6}/)).toBeVisible();
     expect(await sql(`SELECT base_amount::numeric(20,2)::text FROM public.journal_line WHERE account_id = '${ids().accumDep.id}'`)).toEqual([['-6000.00']]);
@@ -180,6 +187,10 @@ test.describe('Set opening balance on a contra account (#opening-contra, A8)', (
     await expect(d.getByText('What it takes off what you owe on that date.', { exact: true })).toBeVisible();
     await d.getByRole('textbox', { name: 'Balance' }).fill('900.00');
     await expect(d.getByText(`Normal balance Dr · ${ids().discount.name}, which offsets Liabilities, starts at $900.00.`, { exact: true })).toBeVisible();
+    await expect(SEL.oline(d, 0)).toContainText('DR');
+    await expect(SEL.oline(d, 0)).toContainText(ids().discount.name);
+    await expect(SEL.oline(d, 1)).toContainText('CR');
+    await expect(SEL.oline(d, 1)).toContainText('Opening Balance Equity');
     await page.getByRole('button', { name: 'Post opening balance', exact: true }).click();
     await expect(page.getByText(/Opening balance posted as JE-\d{6}/)).toBeVisible();
     expect(await sql(`SELECT base_amount::numeric(20,2)::text FROM public.journal_line WHERE account_id = '${ids().discount.id}'`)).toEqual([['900.00']]);
@@ -291,6 +302,139 @@ test.describe('Edit account (#edit-*)', () => {
     await expect(d.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
     await expect(d.getByRole('button', { name: 'Close', exact: true }).last()).toBeVisible();
     expect(await sql(`SELECT name, contra::text FROM public.ledger_account WHERE id = '${ids().racer.id}'`)).toEqual([[ids().racer.name, 'false']]);
+  });
+});
+
+test.describe('Edit account: the toasts and the 422 note (Addendum 2 point 5a, 5b; spec table @ a94680d6)', () => {
+  test.use(state('owner'));
+  const edit = async (page: Page, name: string) => {
+    await SEL.actions(page, name).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    return page.getByRole('dialog', { name: 'Edit account' });
+  };
+  const patches = (page: Page) => {
+    const got: string[] = [];
+    page.on('request', (r) => { if (r.method() === 'PATCH' && /\/accounts\/[0-9a-f-]{36}$/.test(new URL(r.url()).pathname)) got.push(r.postData() ?? ''); });
+    return got;
+  };
+  const t = () => ids().toasts;
+  // Mutants: one toast for every case; the rename toast shown when only the switch moved; the switch toast missing its period.
+  test('only the name: "Renamed <number> to <name>", and nothing about contra  (renames Barn)', async ({ page }) => {
+    await open(page);
+    const d = await edit(page, t().nameOnly.name);
+    const NAME = `Barn renamed ${tag()}`;
+    await d.getByLabel(/^name/i).fill(NAME);
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(SEL.toast(page)).toContainText(`Renamed ${t().nameOnly.number} to ${NAME}`);
+    await expect(SEL.toast(page)).not.toContainText('contra account');
+  });
+  test('only the switch, on: "<number> <name> is now a contra account."  (Silo)', async ({ page }) => {
+    await open(page);
+    const d = await edit(page, t().onOnly.name);
+    await SEL.sw(d).click();
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(SEL.toast(page)).toContainText(`${t().onOnly.number} ${t().onOnly.name} is now a contra account.`);
+    await expect(SEL.toast(page)).not.toContainText('Renamed');
+  });
+  test('only the switch, off: "<number> <name> is no longer a contra account."  (Kiln depreciation)', async ({ page }) => {
+    await open(page);
+    const d = await edit(page, t().offOnly.name);
+    await SEL.sw(d).click();
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(SEL.toast(page)).toContainText(`${t().offOnly.number} ${t().offOnly.name} is no longer a contra account.`);
+  });
+  test('the name and the switch, on: "Renamed <number> to <name>. It is now a contra account."  (Shed)', async ({ page }) => {
+    await open(page);
+    const d = await edit(page, t().bothOn.name);
+    const NAME = `Shed depreciation ${tag()}`;
+    await d.getByLabel(/^name/i).fill(NAME);
+    await SEL.sw(d).click();
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(SEL.toast(page)).toContainText(`Renamed ${t().bothOn.number} to ${NAME}. It is now a contra account.`);
+  });
+  test('the name and the switch, off: "Renamed <number> to <name>. It is no longer a contra account."  (Mill depreciation)', async ({ page }) => {
+    await open(page);
+    const d = await edit(page, t().bothOff.name);
+    const NAME = `Mill ${tag()}`;
+    await d.getByLabel(/^name/i).fill(NAME);
+    await SEL.sw(d).click();
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(SEL.toast(page)).toContainText(`Renamed ${t().bothOff.number} to ${NAME}. It is no longer a contra account.`);
+  });
+  // Addendum 2 point 2: the dialog compares name.normalize('NFC').trim() and the switch with the row; spaces alone are no change.
+  test('nothing changed, and only surrounding spaces added: the dialog closes with no request and no toast  [red if: Save always sends]', async ({ page }) => {
+    await open(page);
+    const sentPatches = patches(page);
+    let d = await edit(page, t().nothing.name);
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(d).toHaveCount(0);
+    d = await edit(page, t().nothing.name);
+    await d.getByLabel(/^name/i).fill(`  ${t().nothing.name}  `);
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(d).toHaveCount(0);
+    await page.waitForTimeout(300); // a request would have left by now: the button's handler is synchronous up to fetch
+    expect(sentPatches).toEqual([]);
+    await expect(SEL.toast(page).filter({ hasText: t().nothing.name })).toHaveCount(0);
+  });
+  // 5b: contra_parent is reachable only by a raw call, so the 422 is mocked. Wording: <name> read as the row's name (nothing was saved); see test-seam.md.
+  test('a mocked 422 contra_parent: the note, the dialog open, the switch locked with its line, Save still enabled  (Truck depreciation, nothing written)', async ({ page }) => {
+    await open(page);
+    await page.route(`**/api/v1/entities/${ids().entity}/accounts/${ids().cchild.id}`, (r) => r.request().method() === 'PATCH'
+      ? r.fulfill({ status: 422, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify({ code: 'contra_parent' }) })
+      : r.continue());
+    const d = await edit(page, ids().cchild.name);
+    await d.getByLabel(/^name/i).fill(`Truck depreciation ${tag()}`);
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    const c = ids().cchild;
+    await expect(d.getByText(`Not saved. ${c.number} ${c.name} is under ${ids().cparent.number} ${ids().cparent.name}, a contra account, so it must be one too, and nothing was saved.`, { exact: true })).toBeVisible();
+    await expect(d).toBeVisible();
+    await expect(SEL.sw(d)).toHaveAttribute('aria-checked', 'true');
+    await expect(SEL.sw(d)).toHaveAttribute('aria-disabled', 'true');
+    await expect(d.getByText(UNDER_CONTRA(ids().cparent.number), { exact: true })).toBeVisible();
+    await expect(d.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  });
+});
+
+test.describe('the Edit item appears where Rename did (Addendum 1 point 2)', () => {
+  test.use(state('owner'));
+  const items = async (page: Page, label: RegExp) => {
+    const b = page.getByRole('button', { name: label });
+    if ((await b.count()) === 0) return [] as string[]; // no menu at all: no Edit either
+    await b.first().click();
+    const names = await page.getByRole('menuitem').allTextContents();
+    await page.keyboard.press('Escape');
+    return names.map((n) => n.trim());
+  };
+  test('1900 Suspense and the custodial 1100-NNN have no Edit; a category has one  [red if: Edit shows everywhere]', async ({ page }) => {
+    await open(page);
+    expect(await items(page, /^Actions for 1900 /)).not.toContain('Edit');
+    expect(await items(page, new RegExp(`^Actions for ${ids().custodialNumber} `))).not.toContain('Edit');
+    expect(await items(page, new RegExp(`^Actions for .*${ids().fees.name}$`))).toContain('Edit');
+  });
+});
+
+test.describe('Correct an opening entry from Transactions › Posted (Addendum 2 point 6)', () => {
+  test.use(state('owner'));
+  const correctOpening = async (page: Page, name: string) => {
+    await page.goto(`${base}/transactions?entity=${ids().entity}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('tab', { name: /^Posted/ }).click();
+    const row = page.getByRole('row').filter({ hasText: `Opening balance · ${name}` }).first();
+    await row.getByRole('button', { name: /^JE-\d{6}$/ }).click();
+    await page.getByRole('button', { name: 'Correct entry', exact: true }).click();
+    return page.getByRole('dialog', { name: 'Correct opening balance' });
+  };
+  // Mutant: the leg's class inferred from its normal side (a contra asset, Cr, opens as a liability: "What you owe on …").
+  test('the contra asset\'s opening (posted earlier in this file) reads the contra opening line, help and badge  [red if: it reads "What you owe on"]', async ({ page }) => {
+    const d = await correctOpening(page, ids().accumDep.name);
+    await expect(d.getByText('What it takes off Assets on that date: for accumulated depreciation, the depreciation taken so far.', { exact: true })).toBeVisible();
+    await expect(d.getByText(`Normal balance Cr · ${ids().accumDep.name}, which offsets Assets, starts at $6,000.00.`, { exact: true })).toBeVisible();
+    await expect(SEL.badge(d)).toHaveText('Contra · Cr');
+    await expect(d.getByText(/What you owe on/)).toHaveCount(0);
+  });
+  test('a plain liability\'s opening still reads "What you owe on <name> starts at <amount>."', async ({ page }) => {
+    const d = await correctOpening(page, ids().loan.name);
+    await expect(d.getByText(`Normal balance Cr · What you owe on ${ids().loan.name} starts at $9,000.00.`, { exact: true })).toBeVisible();
   });
 });
 
