@@ -61,6 +61,31 @@ Read against the tree at `37c190de` (main after PR #243; migrations to 0058). PO
 - Allocation: left out. `natureTotals` and `accountGroups` read nature_class NOT NULL only. The chart's counts label reads "outside allocation" (`apps/web/src/lib/accounts/view.ts:97`). This is today's behaviour for other assets.
 - Adding a child under 1600: Add account takes nature NULL from the parent and numbers it 1600-NNN (P7 fallback). Whether a user may add a contra child is POLY-215's rule.
 
+## Copy another entity's chart: what it skips and refuses
+
+It runs as `poly_app` through `createAccount` (`packages/ledger/src/chart.ts:134`), so P1-P7 and R1-R6 apply unchanged. The target is seeded `base` + `bare` (`entity.chart_template = 'bare'`), and the copy runs in the transaction that creates the entity: a refusal rolls back the whole setup.
+
+**Refuse (no copy, the entity is not created):**
+- The source is not visible to the caller, is purged, or the caller is not a manager or owner on it (`app.has_role(source, 'manager')`, read in the same transaction). All of these give one refusal, `not_found`, so the response does not reveal whether an entity exists.
+- A source row the target cannot take: any refusal `createAccount` raises (`bad_parent`, `bad_tag`, `range_full`, `duplicate`). It surfaces as is; no row is skipped silently.
+
+**Skip (not copied, no refusal):**
+- System rows (system_key set). The target already holds them from `base`. A copied row whose source parent is a system row is placed under the target's row with the same system_key.
+- Custodial sub-accounts (custodial_account_id set). Nothing sits under them (R5), so no subtree is lost. No custodial account, feed, provider map or `provider_category_map` row is copied.
+- Inactive rows. L2 means an inactive row's children are all inactive, so the skip takes whole subtrees.
+- The legacy group's subtree (`legacy_expenses`): P1 refuses any insert there.
+- Contra rows: none can exist before 0059 (R2). After 0059, a contra row is copied with its flag only if POLY-215 lets `poly_app` set contra through Add account. Otherwise it is skipped and the skip is reported on the screen.
+- Nothing from the ledger: no entries, balances or opening balances.
+
+**Carried:** name and tax tag. Parents are copied before their children (depth order), with each parent's new id mapped by source id.
+
+**Not carried, for the ruling to pin:**
+- Numbers. `createAccount` assigns the next free number (category forms under the four groups, P-NNN elsewhere). A source 1600 under Assets copies as 1000-NNN, because P7 cannot place a 4-digit number outside the groups.
+- Group labels: the target keeps base labels.
+Recommendation: accept both, since this is a copy and not a template. Alternative: carry the source's number where P7 admits it and it is free, and the source's labels through its `chart_template`.
+
+**Bound:** the source holds at most a few hundred chart rows, and each insert writes one `account.created` audit row. The ruling sets a row cap and its own refusal (unmeasured: the cap is set from a timed copy of the largest test chart).
+
 ## Open points
 
 1. **Live Trust and Business entities.** Recommend: the new templates seed new entities only; live entities keep their charts (a backfill meets user-added numbers and sibling names). Alternative: apply in 0060 with a collision refusal like 0054's 3200 seed.
