@@ -839,12 +839,18 @@ jobs:
 
   # POLY-184 B1: the backup, uploader, restore and drill container tests run in a job of their own, in parallel with `image` (they build their own images and
   # use none of the image job's). Same gate as before (the backup key), contents: read, no secret, no cache, no step-level `if:`; `app` requires it.
+  # POLY-229: three shards side by side on three runners (drill.test.ts, drill-sc7.test.ts, the other nine files; infra/ci/backup-shards.mjs); `needs.backup.result`
+  # of the matrix is red when any shard is red or cancelled, so the `app` aggregate covers all of them.
   backup:
     name: backup
     needs: changes
     if: needs.changes.outputs.backup == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25 # measured 1067 s (job 18 m 14 s) and 1172 s of tests; the split into shards follows
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     permissions:
       contents: read
     steps:
@@ -886,8 +892,18 @@ jobs:
       - name: Install age and the PostgreSQL client (the restore and drill tests decrypt and pg_restore on the runner)
         run: sudo apt-get update -y > /dev/null && sudo apt-get install -y --no-install-recommends age postgresql-client > /dev/null
 
-      - name: Backup, uploader, restore and drill container tests
-        run: pnpm exec vitest run -c tests/infra/vitest.backup.config.ts
+      - name: Preflight (every backup test file is in exactly one shard, before any container starts)
+        run: pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/backup-shards.test.ts
+
+      - name: Backup, uploader, restore and drill container tests (this shard's files)
+        env:
+          BACKUP_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          mapfile -t FILES < <(node infra/ci/backup-shards.mjs "$BACKUP_SHARD")
+          [ "${#FILES[@]}" -gt 0 ] || { echo "shard $BACKUP_SHARD: no files" >&2; exit 1; }
+          echo "shard $BACKUP_SHARD: ${#FILES[@]} files"
+          pnpm exec vitest run -c tests/infra/vitest.backup.config.ts "${FILES[@]}"
 
       - name: Record timing
         if: always()
@@ -902,7 +918,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-test-runs-backup
+          name: ci-test-runs-backup-${{ matrix.shard }}
           path: ${{ runner.temp }}/ci-test-runs.jsonl
           retention-days: 30
           if-no-files-found: warn
