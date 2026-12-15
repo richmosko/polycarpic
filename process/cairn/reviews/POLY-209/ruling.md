@@ -1,15 +1,15 @@
 # POLY-209 ruling: chart templates and chooser
 
-Revision 1: seceng's read (`seceng-209-read.md`) folded in: W1 in §1.5, W2-W7 in §7, and the copy's contra order in §2.
+Revision 2, frozen: any later change is a named addendum. Folds seceng's read (`seceng-209-read.md`: W1 in §1.5, W2-W7 in §7, the copy's contra order in §2) and the Principal's picker pick (§5).
 
-Inputs: `inventory.md` @ 45c45199; the calls on `POLY-209.md` @ 43feefb2; rows `template-rows.md` @ 09d70eaf (Trust 55, Corporation 70); drawings `docs/DESIGN/styled-screens/chart-templates.html` and `design-system-spec.md` § Chart templates @ c6af1e65; POLY-215 `ruling.md` @ b1c810a4 (0059: `ledger_account.contra`, `chart_template_account.contra` with `chart_template_account_side_check`, poly_app `INSERT (contra)`, `apply_chart_template` copies `contra`, `createAccount` takes `contra?`).
+Inputs: `inventory.md` @ 45c45199; the calls on `POLY-209.md` @ 43feefb2; rows `template-rows.md` @ f78bc359 (Trust 55, Corporation 70, approved by the Principal @ 4ace79dd); drawings `docs/DESIGN/styled-screens/chart-templates.html` and `design-system-spec.md` § Chart templates @ 9bad4f92; the picker pick on `POLY-209.md` @ ae143d57; POLY-215 `ruling.md` @ b1c810a4 (0059: `ledger_account.contra`, `chart_template_account.contra` with `chart_template_account_side_check`, poly_app `INSERT (contra)`, `apply_chart_template` copies `contra`, `createAccount` takes `contra?`).
 
 **The build starts when 0059 is on main** and this branch has merged main. No guard edit: the shape guard, `journal_line_12_postable`, `check_import_entry` and the postable predicate are untouched.
 
 ## 1. Migration 0060 (`packages/db/migrations/0060_chart_templates.sql`, snapshot, journal)
 
 1. **Tags.** INSERT into `tax_tag` every code the rows reference that it lacks: the 17 of design point 5, each in `investment_expense` except `section_1231` (`income`).
-2. **Templates.** Add `chart_template` keys `trust` and `corporation`. Map `chart_template_for_type`: `trust` → `trust`, `business` → `corporation`; `holding` stays `bare`. Insert the 125 rows exactly as `template-rows.md` @ 09d70eaf (number, name, parent_number, class, contra, tax_tag; side from class and contra, so the 0059 CHECK holds). Contra rows: Trust 3400; Corporation 1605, 3500, 4315.
+2. **Templates.** Add `chart_template` keys `trust` and `corporation`. Map `chart_template_for_type`: `trust` → `trust`, `business` → `corporation`; `holding` stays `bare`. Insert the 125 rows exactly as `template-rows.md` @ f78bc359 (number, name, parent_number, class, contra, tax_tag; side from class and contra, so the 0059 CHECK holds). Contra rows: Trust 3400; Corporation 1605, 3500, 4315.
 3. **Label rows.** Corporation also holds three rows that carry a base row's system_key and number, parent NULL, the base row's class and side: 5000 "Operating expenses" (`investment_expense`), 6000 "Deductible contributions" (`deductible_expense`), 7000 "Non-deductible expenses" (`living_expense`). They are never inserted; they only name.
 4. **Column (seceng reads this part).** `entity.chart_template text NULL`, FK → `chart_template(key)`, CHECK `chart_template_not_base` `(chart_template IS NULL OR chart_template <> 'base')`. `GRANT INSERT (chart_template) ON public.entity TO poly_app`; no role gets UPDATE on it. No backfill: NULL means "the type's template". 0050 applied the type map to every live entity, so `coalesce(chart_template, type map, 'bare')` is the template each live entity was seeded with.
 5. **Reads.** `GRANT SELECT` on `chart_template`, `chart_template_account`, `chart_template_for_type` to poly_app, each with a `FOR SELECT TO poly_app USING (true)` policy. The rows are system data and hold nothing of a tenant. The `USING (true)` policies hold only while every row of the three tables is system data written by migrations. No login role gets INSERT, UPDATE or DELETE on them. A template saved from an entity's chart (POLY-233) does not go into these tables under these policies. It needs its own ruling and a policy scoped to its owner first.
@@ -40,16 +40,16 @@ Inputs: `inventory.md` @ 45c45199; the calls on `POLY-209.md` @ 43feefb2; rows `
   6. Any refusal → `copy_row` carrying the source row's number, name and reason, and the whole transaction rolls back.
 - **The number is taken only here.** A non-exported `createAccountAt(tx, entityId, input & { number })` shares `createAccount`'s body. It checks the number against the P7 forms for the parent and refuses `bad_number`; P7 refuses in the database anyway. `CreateAccountInput` and `createAccountBody` gain no number.
 - **Reads.** `chartTemplates(tx)`: the four built-in options with their counts and the type each suggests. `templateRows(tx, key)` for Preview. `copySources(tx)`: entities where the caller is manager or owner, with copyable counts (categories = income/expense; other accounts), a zero total marked. Copy Preview reuses `chartTree` on the source, filtered to copyable rows.
-- **Picker data.** `postableAccounts` and `entryAccounts` rows gain `groupNumber`, `groupName` (the class root's row, its stored name) and `depth`. The picker's shape is open (§5).
+- **Picker data.** `postableAccounts` and `entryAccounts` rows gain `groupNumber`, `groupName` (the class root's row, its stored name) and `depth`. The picker is one searchable picker with collapsible group headers (§5).
 
 ## 3. Who builds what
 
 | Who | Paths |
 |---|---|
 | backend-lead | `packages/db/migrations/0060_chart_templates.sql`, `meta/0060_snapshot.json`, `meta/_journal.json`, `packages/db/src/schema/{ledger,tenancy}.ts`, `packages/ledger/src/{chart.ts,chart-copy.ts,chart-types.ts,reads.ts,manual-reads.ts,index.ts}`, `packages/tenancy/src/{entities.ts,index.ts}`, `apps/web/src/routes/api/v1/entities/**`, `apps/web/src/lib/api/{schemas,registry}.ts`, `apps/web/openapi/openapi.json`, `infra/postgres/gate-check.sql`, `packages/ledger/export/lists.json` |
-| frontend-lead | `apps/web/src/lib/entities/**` (field, list, notes, Preview, toasts, refusals), `apps/web/src/lib/accounts/**` (Find, disclosures, counts, tag labels and glosses in `copy.ts`), the picker components once §5 is ruled |
+| frontend-lead | `apps/web/src/lib/entities/**` (field, list, notes, Preview, toasts, refusals), `apps/web/src/lib/accounts/**` (Find, disclosures, counts, tag labels and glosses in `copy.ts`), the grouped picker (§5) |
 | qa-engineer | `tests/db/chart-templates*.test.ts`, `tests/db/chart-copy*.test.ts`, unit tests beside each module, `apps/web/tests/e2e/chart-templates.spec.ts` |
-| product-manager | the 17 tag names and glosses (design point 5), landed by frontend-lead verbatim |
+| product-manager | none left: the 17 tag names and glosses are in `template-rows.md` @ f78bc359, landed by frontend-lead verbatim |
 
 ## 4. Row cap
 
@@ -59,13 +59,13 @@ The cap is **500 copyable rows** (unmeasured). The largest built-in chart is 125
 
 If it takes longer, the cap becomes `floor(500 × 2 / measured seconds)` rounded down to a hundred, re-issued as an addendum. The cap is one exported constant that the refusal text reads.
 
-## 5. Open
+## 5. Picker
 
-The picker's shape (design point 1) is the Principal's. §2's picker data serves either shape. Nothing else waits on it.
+One searchable picker with collapsible group headers, as drawn (`#picker`, `#picker-search`): search first; with nothing typed, a sticky header per group with its count, the current value's group open; typing gives one flat list of matches with paths. It is built from §2's picker data in every picker that lists postable accounts.
 
 ## 6. Texts tests pin
 
-From `design-system-spec.md` § Chart templates @ c6af1e65, verbatim:
+From `design-system-spec.md` § Chart templates @ 9bad4f92, verbatim:
 - the field label;
 - the four option names;
 - the three help lines;
