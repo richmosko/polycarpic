@@ -17,18 +17,18 @@ PRD §4 Story 2. Depends on the entity/membership schema and on the GL existing 
 
 ## Acceptance criteria
 
-- [ ] A parent with its own accounts shows the ordinary dashboard for those accounts only; the consolidated view is POLY-118 (POLY-1.1).
-- [ ] The dashboard shows the current entity's net worth at book value (assets minus liabilities, posted entries dated today or earlier, UTC), equal to the ledger's own sum.
-- [ ] The 1-month change shows the signed amount and the percent against the same read a month earlier; the percent is omitted when the earlier figure is 0. The 1 month and 1 year tabs draw the net-worth series for that range: a point a day for 1 month, a point a month for 1 year.
-- [ ] Accounts are grouped by nature class (cash, fixed income, marketable, alternative), with credit cards as a fifth group, each with its book total and each custodial account's name, institution, type and book balance. No market value or price label appears (POLY-M4).
-- [ ] Summary lists asset groups and liability groups with totals from the same read, with segment widths in proportion.
-- [ ] Recent activity lists the latest posted transactions, newest first, with payee or description, category and signed amount, each linking to its entry on Transactions for the same entity.
-- [ ] Pending tax liability and Asset allocation render their empty-state cards.
-- [ ] Seed-less: an entity with no accounts, and an entity with accounts and no posted entries, each render without error, as the designer's frames draw them.
-- [ ] A viewer sees the same figures as a manager, no actor ids and no write control. A member of entity A asking for `?entity=<B>` sees A's dashboard and no figure of B; no route of this loop answers 403 for an entity the caller holds no seat on.
-- [ ] The per-entity dashboard renders in under 2 s of server time on Persona 1 imported and posted over 12 months, on CI hardware (PRD NFR). This is the guard for deferring the per-line running balance (ARCH §6.1); a miss reopens that row.
-- [ ] The More menu on the dashboard holds Refresh, which re-reads the page.
-- [ ] The standing guards are green: layers, the journal-SQL lint, tokens, no set-cookie, no console errors.
+- [x] A parent with its own accounts shows the ordinary dashboard for those accounts only; the consolidated view is POLY-118 (POLY-1.1).
+- [x] The dashboard shows the current entity's net worth at book value (assets minus liabilities, posted entries dated today or earlier, UTC), equal to the ledger's own sum.
+- [x] The 1-month change shows the signed amount and the percent against the same read a month earlier; the percent is omitted when the earlier figure is 0. The 1 month and 1 year tabs draw the net-worth series for that range: a point a day for 1 month, a point a month for 1 year.
+- [x] Accounts are grouped by nature class (cash, fixed income, marketable, alternative), with credit cards as a fifth group, each with its book total and each custodial account's name, institution, type and book balance. No market value or price label appears (POLY-M4).
+- [x] Summary lists asset groups and liability groups with totals from the same read, with segment widths in proportion.
+- [x] Recent activity lists the latest posted transactions, newest first, with payee or description, category and signed amount, each linking to its entry on Transactions for the same entity.
+- [x] Pending tax liability and Asset allocation render their empty-state cards.
+- [x] Seed-less: an entity with no accounts, and an entity with accounts and no posted entries, each render without error, as the designer's frames draw them.
+- [x] A viewer sees the same figures as a manager, no actor ids and no write control. A member of entity A asking for `?entity=<B>` sees A's dashboard and no figure of B; no route of this loop answers 403 for an entity the caller holds no seat on.
+- [ ] The per-entity dashboard renders in under 2 s of server time on Persona 1 imported and posted over 12 months, on CI hardware (PRD NFR). This is the guard for deferring the per-line running balance (ARCH §6.1); a miss reopens that row. — CI — CI
+- [x] The More menu on the dashboard holds Refresh, which re-reads the page.
+- [ ] The standing guards are green: layers, the journal-SQL lint, tokens, no set-cookie, no console errors. — CI
 
 ## Comments
 
@@ -86,3 +86,7 @@ Design calls the criteria do not cover (the builder follows the frames):
 ### @team-lead — 2026-12-14
 
 Two picks after the frames @ 2771ec25. (1) The 1-year series is a point a month (13 points), as the read contract pins it (`contract.md` @ def79763); DESIGN § 5.2's "a point a week" is changed by the designer to match. Month-end points are what a book-value figure has to show, and the contract was agreed first. (2) Criterion 4 now names the fifth group, Credit cards, which the designer added so that an entity with only a card still lists it. The other design calls in the designer's comment stand as drawn.
+
+### @qa-engineer — 2026-12-14
+
+QA verdict: pass on 8bd527e4 — read process/cairn/reviews/POLY-63/qa-verdict.md. Ticked C1–C9 and C11. Tests: C1 dashboard.spec (Dash Home); C2 dashboard-reads; C3 dashboard-reads, dashboard-sheet, view.test; C4 dashboard-sheet, compose.test; C5 dashboard-sheet, compose.test; C6 dashboard-recent; C7 and C8 dashboard.spec; C9 dashboard-page and the seat cases; C11 dashboard.spec. C10 (dashboard-timing) and C12 are left to CI. Whole e2e suite 467/467.
