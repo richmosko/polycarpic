@@ -11,7 +11,7 @@ import { fedWorld as world } from './helpers/feeds';
 import { must, psql } from './helpers/pg';
 import { debit, type World } from './helpers/posting';
 import { CHAIN_DIR, link, seed } from './helpers/chain-encoder';
-import { chainOf, headOf, openForVectors, plantVector, storedEntry, tamper, verifyWithFile, type Vector } from './helpers/chain';
+import { asMixedChain, chainOf, headOf, openForVectors, plantVector, storedEntry, tamper, verifyWithFile, type Vector } from './helpers/chain';
 import { grouped } from './helpers/import-ungroup';
 import { C, body, combineLedger, originalsOf, verify } from './helpers/import-combine';
 
@@ -144,6 +144,13 @@ describe('the verifier over v2 rows and link rows (§8.1, §8.4; SC4, SC5)', () 
     const c = await combined();
     landed(tamper(db, `UPDATE public.journal_chain SET alg_version = 1 WHERE entry_id = '${c.R}' RETURNING 1`, [...LINK_TABLES]));
     expect(verify(db, c.x.e).slice(0, 2)).toEqual(['downgrade', c.jn]);
+  });
+  it('the first v2 row after v1 rows relabelled 1 (hash kept): hash_mismatch at it, not downgrade (no earlier v2 link; SC5)  [red if: downgrade fires without an earlier v2 link, or the relabel passes]', async () => {
+    const c = await combined();
+    asMixedChain(db, c.x.e, c.jn - 1); // every row before R is version 1, R the first version-2 link
+    expect(verify(db, c.x.e)[0], 'the mixed chain verifies before the fault').toBe('ok');
+    landed(tamper(db, `UPDATE public.journal_chain SET alg_version = 1 WHERE entry_id = '${c.R}' RETURNING 1`, [...LINK_TABLES]));
+    expect(verify(db, c.x.e).slice(0, 2)).toEqual(['hash_mismatch', c.jn]);
   });
   it('a row relabelled 3 (CHECK dropped on this clone for the fault): unknown_alg at it', async () => {
     const c = await combined();
