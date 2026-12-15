@@ -2,7 +2,7 @@
 id: POLY-225
 title: Header search
 status: backlog
-milestone: POLY-M2a
+milestone: POLY-M2d
 parent: null
 blocked_by: []
 assignee: null

@@ -15,6 +15,8 @@ updated: 2026-12-14
 
 A manager moves a hand-added account to another parent, and account numbers can be changed. Filed from POLY-210 by the Principal's decision of 2026-12-10; until it is built a misplaced account is removed (when unused) and added again. Source: POLY-210's inventory §5.
 
+Tier: Full (changes the account shape guard and moves accounts that hold posted lines; the hash chain is rechecked). Confirmed by the Principal, 2026-12-15.
+
 ## Acceptance criteria
 
 - [ ] A hand-added, untagged account can be moved to another parent within its class; posted lines are untouched and the hash chain rechecks unchanged.

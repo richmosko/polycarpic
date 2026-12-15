@@ -4,18 +4,20 @@ title: Contra accounts
 status: backlog
 milestone: POLY-M2a
 parent: null
-blocked_by: []
+blocked_by: [POLY-232]
 assignee: null
 labels: []
 priority: null
 pr: null
 created: 2026-12-11
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 A manager can mark an account as a contra account, so its normal balance is the opposite of its class: accumulated depreciation under Assets is credit-normal, owner draws under Equity are debit-normal. Raised by the Principal on POLY-211's screens (2026-12-11), who asked for a toggle at account creation; agreed as its own issue, to run before POLY-206.
 
 Facts (architect, POLY-211 ruling, "Lead's question 1"): `ledger_account.normal_side` is stored, but the account shape guard (migration 0052) forces it to follow the class. No contra concept exists in the schema, the chart templates or Add account. Such an account takes its class's side today and runs negative; the ledger balances. POLY-211 reads the Dr/Cr badge and the opening balance's sign from `normal_side`, so both follow once this issue lets the field differ from the class.
+
+Tier: Full (rewrites the account shape guard and how balances are signed; seceng reviews the guard). Confirmed by the Principal, 2026-12-15.
 
 ## Acceptance criteria
 - [ ] Add account offers a contra toggle, with a plain explanation and the standard term.
