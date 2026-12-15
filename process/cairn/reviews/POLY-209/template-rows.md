@@ -222,6 +222,34 @@ Computed, never rows: Retained earnings (1120 Schedule L line 25; 1120-S line 24
 | 7150 | Personal expenses paid for owners | 7000 | no | not_deductible | same | D; C for 16c, U for 1120 |
 | 7200 | Expenses allocable to tax-exempt income | 7000 | no | not_deductible | same | D; C for 16c, U for 1120 |
 
+## The 17 new tax tags: display names and glosses
+
+For the "What each tax treatment means" disclosure (labels live in `apps/web/src/lib/accounts/copy.ts`). Names follow the form's own label where it has one; a name that differs from the designer's drawing is marked. Every tag but the last sits in the 5000 group (`investment_expense`); `section_1231` sits in the income group. Glosses use the wording of the 2025 form and instructions; none promises a deduction, because limits apply.
+
+| Tag | Display name | Gloss | Form label behind it |
+|---|---|---|---|
+| fiduciary_fee | Fiduciary fees | What a trust pays its trustee or other fiduciary to administer it; deductible only for the part that would not arise if an individual owned the property. | 1041 line 12 |
+| professional_fees | Professional fees | Fees to lawyers, accountants and tax preparers; for a trust, those for the trust's own tax returns and administration are the deductible ones. | 1041 line 14 "Attorney, accountant, and return preparer fees" |
+| cost_of_goods | Cost of goods sold | What it cost to buy or make the goods you sold: opening inventory, purchases, direct labor and other direct costs. | 1120 and 1120-S line 2; Form 1125-A |
+| compensation | Salaries and wages | Pay to employees other than officers, before employment credits. | 1120 line 13; 1120-S line 8 (drawn as "Salaries and wages", unchanged) |
+| officer_compensation | Compensation of officers | Pay to the corporation's officers; reported with Form 1125-E. | 1120 line 12; 1120-S line 7 (drawn "Officer compensation", changed to the form's label) |
+| repairs_expense | Repairs and maintenance | Costs of keeping business property in working order, not of improving it. | 1120 line 14; 1120-S line 9 |
+| bad_debt | Bad debts | Money owed to the business that it has written off as uncollectable. | 1120 line 15; 1120-S line 10 |
+| rent_expense | Rent | Rent paid for business property. | 1120 line 16; 1120-S line 11 |
+| taxes_licenses | Taxes and licenses | Payroll, franchise and other business taxes and license fees; not federal income tax. | 1120 line 17; 1120-S line 12 |
+| business_interest | Business interest | Interest on money the business borrowed for its operations; limits can apply (drawn as "Business interest", unchanged; the form says "Interest"). | 1120 line 18; 1120-S line 13 |
+| depreciation | Depreciation | The yearly share of the cost of equipment and buildings the business is allowed to deduct. | 1120 line 20; 1120-S line 14 |
+| amortization | Amortization | The yearly share of the cost of intangible assets, such as acquired goodwill, written off over time; entered through Form 4562. | 4562 Part VI (route not read); lands on 1120 line 26, 1120-S line 20 |
+| advertising | Advertising | Costs of promoting the business. | 1120 line 22; 1120-S line 16 |
+| employee_benefits | Employee benefit programs | Health insurance and similar programs for employees, apart from pension plans. | 1120 line 24; 1120-S line 18 (drawn "Employee benefits", changed to the form's label) |
+| pension_plan | Pension and profit-sharing plans | Contributions the business makes to employees' retirement plans. | 1120 line 23; 1120-S line 17 (drawn "Pension and profit-sharing", form adds "plans") |
+| meals_50 | Meals (50%) | Business meals, where only part of the cost is deductible (generally half). | the 50% rule was not read in the forms or instructions (unconfirmed); name unchanged |
+| section_1231 | Section 1231 gain | Gain on selling property used in the business, such as equipment or a building held over a year; reported on Form 4797. | 1120-S Schedule K line 9 "Net section 1231 gain (loss)" |
+
+## Tax-classification names (the drawing against the app)
+
+The app already shows (`apps/web/src/lib/entities/copy.ts`): `business_pass_through` "Business, pass-through" and `business_c_corp` "Business, C-corp"; for a household or other parent, "Pass-through to members". The drawing's "C corporation" and "Pass-through to owners" are not the app's names. **The app's names stand**: "Business, pass-through" and "Business, C-corp", and the drawing is corrected to them. The classification decides tax accrual, not the template; Corporation is preselected for both.
+
 ## Numbering clashes with the Person template
 
 Templates apply once at entity setup, so a clash never merges two lists in one entity. It matters when a user copies a chart between entities or changes an entity's type, and for any report that treats a number as a stable meaning. The provider-category map keys by account id, not number, so it is not affected.
