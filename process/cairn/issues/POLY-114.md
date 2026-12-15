@@ -25,6 +25,7 @@ A sole owner's whole-entity purge through app.purge_entity (poly_purge) with its
 - [ ] Owners of each such entity are notified, including owners the purging user cannot see; they may type an optional label, gated as a cap-table edit and purged only with their own entity.
 - [ ] A new row naming a former holder is refused; a pending cap_table request naming it is declined as stale.
 - [ ] No purge by a job, of a partial range, or while a second owner exists.
+- [ ] The purge deletes `journal_entry_original` link rows before `journal_entry` (POLY-223 tests this only at role level, seceng SC11, since no purge path existed).
 - [ ] Tests: ARCH §3.4 purge negatives (C-50) and §3.4b Tests.
 
 ## Comments

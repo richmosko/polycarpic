@@ -8,7 +8,7 @@ target_tag: null
 ga: false
 ---
 
-**Cut from POLY-M2 and POLY-M3 on 2026-12-15** (`process/DECISIONS.md`). Independent of POLY-M2a and POLY-M2b. POLY-M3 waits on POLY-202; POLY-77 (POLY-M10) waits on POLY-196.
+**Cut from POLY-M2 and POLY-M3 on 2026-12-15** (`process/DECISIONS.md`). No issue here waits on POLY-M2a or POLY-M2b, but all three add migrations, so their merges go in turn. POLY-M3 waits on POLY-202; POLY-77 (POLY-M10) waits on POLY-196.
 
 **Definition of done:** the ledger follow-ups of POLY-107 are built or decided, and a restore drill on a quiet or empty ledger no longer ends `DRILL FAILED: DR9`. Sync now and the per-entity import schedule work. Provider responses and files are parsed in a sandbox service with no network and no secrets. The couple persona generates two Persons and a Household with a joint account.
 

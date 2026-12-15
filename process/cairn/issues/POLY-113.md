@@ -4,14 +4,14 @@ title: Period close + tax true-up
 status: backlog
 milestone: POLY-M8
 parent: null
-blocked_by: [POLY-66, POLY-93]
+blocked_by: [POLY-66, POLY-93, POLY-217]
 assignee: null
 paths: [packages/tax/**, packages/db/migrations/**, apps/worker/**, apps/web/src/routes/**]
 labels: [tax, ledger]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 A taxpayer entity's income tax payable is brought to the current estimate at each reporting-period close, with one user-confirmed entry per jurisdiction (Principal 2026-11-06; ARCH §4.5). Cadence is per entity, monthly by default or quarterly. Between closes the balance sheet shows a computed line, never posted on read. POLY-66 keeps the estimate, safe harbor and freezes.
