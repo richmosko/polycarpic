@@ -32,3 +32,12 @@ Tier: Full (rewrites the account shape guard and how balances are signed; seceng
 ### @team-lead — 2026-12-12
 
 From POLY-216 (seceng-conditions.md §13 @ 6b2f7981): the shape guard on ledger_account runs on insert only. If this issue grants a login role UPDATE on normal_side, it must add an update-time guard that keeps an account's side consistent with its class.
+
+### @team-lead — 2026-12-15
+
+The Principal's picks from POLY-232 (2026-12-15), source `process/cairn/reviews/POLY-232/contra-wording-options.md` and drawings @ a4a700f9:
+- **Wording: option A.** Label "Contra account · offsets its class"; the explanation names the class chosen in Under; a "Normal balance Dr / Cr" line under the switch follows it.
+- **The toggle is on every class** (the Principal: "contra toggle on every class"): income and expense categories too, so one database rule with no per-class exception. The drawings cover Assets and Equity; the designer draws the category dialog's state before the build.
+- Lead's call: the list badge reads "Contra · Cr" or "Contra · Dr" (side shown).
+- Not decided here: whether an account with entries can change to or from contra (the architect's ruling in this issue).
+- Form order, the disabled state before Under is chosen, and the opening-balance drawing are in the options file's "Notes for POLY-215".
