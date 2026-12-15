@@ -236,6 +236,8 @@ test.describe('an owner', () => {
     const amount = dialog(page).locator('.je-modal-subtitle .nowrap');
     await expect(amount).toContainText(/[−-]\$222,222\.21/);
     expect(await one(amount), 'the signed amount is one line').toBe(1);
+    // POLY-218: at this width the amount fits by chance too, so the pin also reads the rule that keeps it whole (shown red with the rule removed)
+    expect(await amount.evaluate((el) => getComputedStyle(el).whiteSpace), 'the amount is held on one line by its own rule').toBe('nowrap');
     await post(page).click();
     const ids4 = page.getByRole('status').locator('span.mono');
     await expect(ids4).toHaveCount(4);
