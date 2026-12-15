@@ -1,0 +1,78 @@
+# POLY-209 ruling: chart templates and chooser
+
+Inputs: `inventory.md` @ 45c45199; the calls on `POLY-209.md` @ 43feefb2; rows `template-rows.md` @ 09d70eaf (Trust 55, Corporation 70); drawings `docs/DESIGN/styled-screens/chart-templates.html` and `design-system-spec.md` § Chart templates @ c6af1e65; POLY-215 `ruling.md` @ b1c810a4 (0059: `ledger_account.contra`, `chart_template_account.contra` with `chart_template_account_side_check`, poly_app `INSERT (contra)`, `apply_chart_template` copies `contra`, `createAccount` takes `contra?`).
+
+**The build starts when 0059 is on main** and this branch has merged main. No guard edit: the shape guard, `journal_line_12_postable`, `check_import_entry` and the postable predicate are untouched.
+
+## 1. Migration 0060 (`packages/db/migrations/0060_chart_templates.sql`, snapshot, journal)
+
+1. **Tags.** INSERT into `tax_tag` every code the rows reference that it lacks: the 17 of design point 5, each in `investment_expense` except `section_1231` (`income`).
+2. **Templates.** Add `chart_template` keys `trust` and `corporation`. Map `chart_template_for_type`: `trust` → `trust`, `business` → `corporation`; `holding` stays `bare`. Insert the 125 rows exactly as `template-rows.md` @ 09d70eaf (number, name, parent_number, class, contra, tax_tag; side from class and contra, so the 0059 CHECK holds). Contra rows: Trust 3400; Corporation 1605, 3500, 4315.
+3. **Label rows.** Corporation also holds three rows that carry a base row's system_key and number, parent NULL, the base row's class and side: 5000 "Operating expenses" (`investment_expense`), 6000 "Deductible contributions" (`deductible_expense`), 7000 "Non-deductible expenses" (`living_expense`). They are never inserted; they only name.
+4. **Column (seceng reads this part).** `entity.chart_template text NULL`, FK → `chart_template(key)`, CHECK `chart_template_not_base` `(chart_template IS NULL OR chart_template <> 'base')`. `GRANT INSERT (chart_template) ON public.entity TO poly_app`; no role gets UPDATE on it. No backfill: NULL means "the type's template". 0050 applied the type map to every live entity, so `coalesce(chart_template, type map, 'bare')` is the template each live entity was seeded with.
+5. **Reads.** `GRANT SELECT` on `chart_template`, `chart_template_account`, `chart_template_for_type` to poly_app, each with a `FOR SELECT TO poly_app USING (true)` policy. The rows are system data and hold nothing of a tenant.
+6. **Apply.** DROP `app.apply_chart_template(uuid, text)`. CREATE `app.apply_chart_template(p_entity uuid, p_template text, p_names text DEFAULT NULL)` with 0059's body and two changes:
+   - (a) When `p_template <> 'base'`, every row whose system_key is a `base` row's system_key is left out of the walk and of the INSERT. Otherwise its generated id becomes the parent of the group's children and is never inserted, and the guard refuses "parent is not visible".
+   - (b) The inserted name is `coalesce((SELECT o.name FROM chart_template_account o WHERE o.template_key = p_names AND o.system_key = x.system_key AND x.system_key IS NOT NULL), x.name)`.
+   - Owner poly_journal, definer, `SET search_path = ''`, REVOKE EXECUTE FROM PUBLIC, as 0050.
+7. **seed_chart.** `v_t := coalesce(NEW.chart_template, <type map>, 'bare')`, then `apply(NEW.id, 'base', v_t)` and `apply(NEW.id, v_t)`.
+8. **Standing lists.** Gate-check function owners: the new signature replaces the old one. Export lists: `entity.chart_template` if `entity` columns are listed there.
+
+## 2. Server
+
+- **`createEntity`** (`packages/tenancy/src/entities.ts`) takes `chart?: { template: 'person' | 'trust' | 'corporation' | 'bare' } | { copyFrom: string }`. With a template it writes `chart_template`; with none it writes NULL. Route body: `createEntityBody` gains `chartTemplate` (enum of the four) or `copyFrom` (uuid), at most one, strict.
+- **The copy** (new `copyChart` in `packages/ledger/src/chart-copy.ts`). It runs in the creating transaction, as poly_app, in this order:
+  1. Source check before the INSERT: not purged, and `app.has_role(source, 'manager')`. Anything else → `copy_source` (one refusal, 404 shape).
+  2. Count the copyable rows. Over the cap (§4) → `copy_too_large`.
+  3. Insert the entity with `chart_template` = the source's effective template (coalesce as §1.4).
+  4. Copyable source rows: active, no system_key, no custodial_account_id, not under `legacy_expenses`. Match key: (number, parent number, tax_tag).
+  5. (a) Remove every target row of the chart's own making with no match, deepest first, through `removeAccount`. (b) Walk the source rows in depth order. A matched row gets `editAccount` when its name or contra differs. An unmatched row is created under its mapped parent with the source's number, name, tag and contra. A parent maps to the target row with the same system_key (system parent) or the same number.
+  6. Any refusal → `copy_row` carrying the source row's number, name and reason, and the whole transaction rolls back.
+- **The number is taken only here.** A non-exported `createAccountAt(tx, entityId, input & { number })` shares `createAccount`'s body. It checks the number against the P7 forms for the parent and refuses `bad_number`; P7 refuses in the database anyway. `CreateAccountInput` and `createAccountBody` gain no number.
+- **Reads.** `chartTemplates(tx)`: the four built-in options with their counts and the type each suggests. `templateRows(tx, key)` for Preview. `copySources(tx)`: entities where the caller is manager or owner, with copyable counts (categories = income/expense; other accounts), a zero total marked. Copy Preview reuses `chartTree` on the source, filtered to copyable rows.
+- **Picker data.** `postableAccounts` and `entryAccounts` rows gain `groupNumber`, `groupName` (the class root's row, its stored name) and `depth`. The picker's shape is open (§5).
+
+## 3. Who builds what
+
+| Who | Paths |
+|---|---|
+| backend-lead | `packages/db/migrations/0060_chart_templates.sql`, `meta/0060_snapshot.json`, `meta/_journal.json`, `packages/db/src/schema/{ledger,tenancy}.ts`, `packages/ledger/src/{chart.ts,chart-copy.ts,chart-types.ts,reads.ts,manual-reads.ts,index.ts}`, `packages/tenancy/src/{entities.ts,index.ts}`, `apps/web/src/routes/api/v1/entities/**`, `apps/web/src/lib/api/{schemas,registry}.ts`, `apps/web/openapi/openapi.json`, `infra/postgres/gate-check.sql`, `packages/ledger/export/lists.json` |
+| frontend-lead | `apps/web/src/lib/entities/**` (field, list, notes, Preview, toasts, refusals), `apps/web/src/lib/accounts/**` (Find, disclosures, counts, tag labels and glosses in `copy.ts`), the picker components once §5 is ruled |
+| qa-engineer | `tests/db/chart-templates*.test.ts`, `tests/db/chart-copy*.test.ts`, unit tests beside each module, `apps/web/tests/e2e/chart-templates.spec.ts` |
+| product-manager | the 17 tag names and glosses (design point 5), landed by frontend-lead verbatim |
+
+## 4. Row cap
+
+The cap is **500 copyable rows** (unmeasured). The largest built-in chart is 125 template rows plus base, so 500 is 4x headroom. qa measures at the tests-red gate:
+- a 500-row source copied by `copyChart`, timed locally;
+- the gate is that it finishes in at most 2 s.
+
+If it takes longer, the cap becomes `floor(500 × 2 / measured seconds)` rounded down to a hundred, re-issued as an addendum. The cap is one exported constant that the refusal text reads.
+
+## 5. Open
+
+The picker's shape (design point 1) is the Principal's. §2's picker data serves either shape. Nothing else waits on it.
+
+## 6. Texts tests pin
+
+From `design-system-spec.md` § Chart templates @ c6af1e65, verbatim:
+- the field label;
+- the four option names;
+- the three help lines;
+- the two caution sentences;
+- the copy note;
+- both created toasts;
+- the three copy refusals, with `<cap>` = the §4 constant;
+- the Preview foot line;
+- the Find status lines.
+
+Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add account set contra, so a hand-added contra row is copied.
+
+## 7. Tests that would pass on a wrong build
+
+- T1. A Corporation created and only the 5000 name read: an apply that inserts the label rows fails the guard first. Assert entity creation succeeds and that 5150's parent is the base 5000 row (same id as `system_key = 'investment_expense'`), named "Operating expenses".
+- T2. Template seeding tested as superuser: the guard and grants are skipped. Create each type through `createEntity` as poly_app, and assert row count = base + template and each row's number, parent number, class, side, contra and tag against `template-rows.md`.
+- T3. Copy fidelity by count only: renumbering passes. Compare source and target row by row on (number, name, parent number, tag, contra, class) and the group names, after a source that has renamed, removed, inactivated and added rows and flipped one contra.
+- T4. `copy_source` tested with a missing id only: a viewer member passes a wrong check. Refuse for a viewer, a non-member, a purged source, and a missing id, each with the same body and no entity created.
+- T5. A number on `POST …/accounts` → 400 (strict body). `createAccountAt` is not exported from `@poly/ledger` (import test).
+- T6. Raw `INSERT … chart_template = 'base'` as poly_app → 23514. `UPDATE entity SET chart_template` as poly_app → 42501.
