@@ -1,7 +1,7 @@
 ---
 id: POLY-230
 title: Receiver: cache milestone windows
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -32,3 +32,7 @@ Feature started. Branch: `feature/poly-230-receiver-cache-windows`. Tier: Light.
 ### @team-lead — 2026-12-15
 
 PR opened: https://github.com/richmosko/polycarpic/pull/236. Light tier: CI is the check; the merge waits for the Principal.
+
+### @team-lead — 2026-12-15
+
+CI green on the PR's own run (49514805565, re-run of one job; the builder's measurements cleared this change of the self-stop margin failure). Merging via PR #236 on the Principal's word. Closing.
