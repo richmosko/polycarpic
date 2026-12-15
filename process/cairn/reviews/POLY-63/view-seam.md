@@ -1,39 +1,77 @@
 # POLY-63 web view seam (frontend-lead, for qa-engineer to pin)
 
-`apps/web/src/lib/dashboard/view.ts`. It is pure: no I/O, no clock, no float on money. Its inputs are the read shapes of `reads-seam.md` @ 9c877cbf.
-The display copy (arrows, "Transfer") follows ux-designer-63's frames. A copy change there is a commit here.
+`apps/web/src/lib/dashboard/view.ts` and `compose.ts`. Both are pure: no I/O, no clock, no float on money. Their inputs are the read shapes of `reads-seam.md` @ 9c877cbf.
+The display copy follows ux-designer-63's frames (DESIGN §5.2 `#dashboard-book`, `#dashboard-seedless` @ 2771ec25). A copy change there is a commit here.
+
+## view.ts (pinned by `view.test.ts` @ 3b7efaf5)
 
 ```ts
 import type { Decimal } from '@poly/ledger';
 
 export type Tone = 'positive' | 'negative' | 'neutral';
 
-/** Hero and group change line. Money via formatMoney on |change|. The percent is shown to 1 place, rounded half away from zero, from its
- *  2-place string, never through a float.
+/** Hero change line. Money via formatMoney on |change|. The percent is shown to 1 place, rounded half away from zero, from its
+ *  2-place string, never through a float; grouped at 1,000 and over.
  *  '9684.0200','2.81' -> { tone:'positive', text:'▲ $9,684.02 (2.8%)' }
  *  '-12.0000','-0.45' -> { tone:'negative', text:'▼ $12.00 (0.5%)' }
  *  '0.0000','0.00'    -> { tone:'neutral',  text:'$0.00 (0.0%)' }
  *  '50.0000', null    -> { tone:'positive', text:'▲ $50.00' }            (percent omitted when monthAgo is 0) */
 export function changeLine(change: Decimal, percent: string | null): { tone: Tone; text: string };
 
-/** Segment widths in percent, in input order, for the Summary bars. A zero or negative book gets 0. The positive ones are shown to 0.1
- *  and sum to exactly 100 by largest remainder (ties go to the earlier index). All zero or none positive -> all 0. Computed on scaled bigints.
- *  ['130000.0000','125788.8100','60816.2100','36139.7300','6900.0000'] -> numbers, each a multiple of 0.1, summing to 100 */
+/** Segment widths in percent, in input order. A zero or negative book gets 0. The positive ones are shown to 0.1
+ *  and sum to exactly 100 by largest remainder (ties go to the earlier index). All zero or none positive -> all 0. Computed on scaled bigints. */
 export function segmentWidths(books: readonly Decimal[]): number[];
 
-/** SVG paths for the net-worth area chart in a width x height box. x is spaced evenly by index, oldest at 0. y maps min..max to
- *  height..0. A flat series (min = max, all-zero included) draws at height/2. No point -> both ''. One point -> a horizontal line
- *  across the box. `area` is `line` closed down to the baseline (y = height) at both ends. Coordinates are rounded to 2 places. */
+/** SVG paths for the net-worth chart in a width x height box. x evenly by index, oldest at 0; y maps min..max to height..0; flat -> height/2;
+ *  none -> ''; one point -> a horizontal line across the box. `area` is the line's points, then (width,height), then (0,height), closed. */
 export function seriesPaths(points: readonly { date: string; netWorth: Decimal }[], width: number, height: number): { line: string; area: string };
 
-/** The account row's logo: the institution's first letter or digit, upper-cased. None -> '?'. */
+/** The account row's logo: the first letter or digit, upper-cased, skipping leading non-alphanumerics. None -> '?'. */
 export function institutionInitial(institution: string): string;
 
-/** Recent activity's second text: the last segment of each category path, joined with ', '. [] -> 'Transfer'. Path separator: ' › '. */
+/** Recent activity's second line: the last segment of each category path (' › ', the ledger's join), joined with ', '. [] -> 'Transfer'. */
 export function categoryText(categories: readonly string[]): string;
 
-/** Recent activity's link: /transactions with entity first, then posted=<id> (imported) or entry=<id> (manual), built with URLSearchParams. */
+/** Recent activity's link: /transactions with entity first, then posted=<id> (imported) or entry=<id> (manual), via URLSearchParams. */
 export function activityHref(row: { kind: 'imported' | 'manual'; id: string }, entity: string): string;
 ```
 
-The ` › ` separator is the ledger's own path join (`packages/ledger/src/reads.ts`, `tree`).
+## compose.ts (added for the frames @ 2771ec25; to pin)
+
+```ts
+import type { BalanceSheet, CustodialItem, Decimal, NatureClass, NatureGroup } from '@poly/ledger';
+
+/** Summary legend amounts: whole dollars, half away from zero, U+2212 minus, grouped. '130000.0000' -> '$130,000'; '6342.5000' -> '$6,343';
+ *  '-0.4900' -> '$0'. Never through a float. */
+export function wholeDollars(d: Decimal): string;
+
+/** The change line is drawn unless both figures are zero at cents ('0.0000' and '0.0040' are both zero). */
+export function changeVisible(current: Decimal, monthAgo: Decimal): boolean;
+
+/** Chart dates under the figure, from a series' first and last date. 'Nov 14'; with the year on both when they differ in year:
+ *  ('2025-12-14','2026-12-14') -> { first:'Dec 14, 2025', last:'Dec 14, 2026', label:'Net worth at book value, Dec 14, 2025 to Dec 14, 2026' }
+ *  ('2026-11-14','2026-12-14') -> { first:'Nov 14', last:'Dec 14', label:'Net worth at book value, Nov 14 to Dec 14' }. UTC, en-US month names. */
+export function chartDates(first: string, last: string): { first: string; last: string; label: string };
+
+export type GroupKey = NatureClass | 'credit_card';
+export interface AccountRowView { custodialId: string; name: string; subtype: string; initial: string; book: Decimal }
+export interface AccountGroupView { key: GroupKey; label: string; book: Decimal; accounts: AccountRowView[] }
+
+/** The Accounts card: the four nature groups in NATURE_CLASSES order, then Credit cards from the credit_card items of custodialSummary
+ *  (book signed as the ledger holds it: owed is negative; group book = the decimal sum of its accounts). A group with no account is left
+ *  out; an account at 0 stays. Rows keep the read's order (cards: book ascending, i.e. most owed first, then name, then id).
+ *  Labels: cash 'Cash and cash equivalents', fixed_income 'Fixed income securities', marketable 'Marketable securities',
+ *  alternative 'Alternative investment assets', credit_card 'Credit cards'.
+ *  subtype = '<Type> · <institution>', Type: Checking, Savings, Brokerage, Crypto exchange, Credit card. */
+export function accountCard(groups: readonly NatureGroup[], items: readonly CustodialItem[]): AccountGroupView[];
+
+export interface LegendRow { key: string; label: string; amount: Decimal; whole: string; to: 'custodial' | 'ledger'; color: string; width: number }
+
+/** Summary. Assets: the four nature groups' books and 'Other assets' (the decimal sum of balanceSheet assets whose nature is null).
+ *  Liabilities: each balanceSheet liability group (book = owed), labelled by its name; systemKey 'credit_cards' goes to custodial, the rest
+ *  to ledger; nature rows go to custodial, Other assets to ledger. A row zero at cents is left out. Each side sorted by amount descending,
+ *  then label. Colours by key: other -> var(--chart-3), marketable -> var(--chart-1), fixed_income -> var(--chart-2), cash -> var(--positive),
+ *  alternative -> var(--chart-4); liabilities: credit_cards -> var(--warning), the rest var(--chart-1), var(--chart-2), … var(--chart-5) in
+ *  order, cycling. width = segmentWidths over that side's amounts. Both sides empty -> the Summary empty state. */
+export function summary(groups: readonly NatureGroup[], sheet: BalanceSheet): { assets: LegendRow[]; liabilities: LegendRow[] };
+```
