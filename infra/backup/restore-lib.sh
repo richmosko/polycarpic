@@ -371,10 +371,8 @@ ledger_check() {
   case "$migs" in '' | *[!0-9]*) unread 4; linked='' ;; esac
   case "$linked" in
     t | f)
-      if [ "$linked" = t ] && [ "$migs" -lt 59 ]; then part 4 "L4 the migration record ($migs) and the schema disagree (journal_entry_original present)"; fi
-      if [ "$linked" = f ] && [ "$migs" -ge 59 ]; then part 4 "L4 the migration record ($migs) and the schema disagree (journal_entry_original absent)"; fi
       for t in $LEDGER_TRIGGERS; do
-        case "$t" in *@*) [ "${t##*@}" -le "$migs" ] || continue; t=${t%@*} ;; esac
+        case "$t" in *@*) t=${t%@*} ;; esac
         req="${req:+$req }$t"; K=$((K + 1))
       done
       for t in $req; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
