@@ -15,6 +15,8 @@ export type SeededCombine = {
   pair: Posted[];
   /** #combine-zero: a charge and its refund on Mar 4, each in Suspense. */
   zero: Posted[];
+  /** The phone run of #combine-zero: a second charge and its refund, Mar 12. */
+  zeroPhone: Posted[];
   /** #select-dates: one entry on Mar 5, one on Mar 6. */
   dates: Posted[];
   /** #select-hand: an imported entry and an entry by hand, both Mar 7. */
@@ -90,6 +92,7 @@ export async function seedCombine(o: { db: string; must: Must; asUserSql: (uid: 
   ];
   const pair = [await post([['Pair Diner', '-10.00']], '2026-03-03', 'Pair Diner', [[restaurants, '10.00']]), await post([['Pair Grocer', '-20.00']], '2026-03-03', 'Pair Grocer', [[groceries, '20.00']])];
   const zero = [await post([['Charge Out', '-6.50']], '2026-03-04', 'Charge Out', [[suspense, '6.50']]), await post([['Refund In', '6.50']], '2026-03-04', 'Refund In', [[suspense, '-6.50']])];
+  const zeroPhone = [await post([['Phone Charge', '-7.25']], '2026-03-12', 'Phone Charge', [[suspense, '7.25']]), await post([['Phone Refund', '7.25']], '2026-03-12', 'Phone Refund', [[suspense, '-7.25']])];
   const dates = [await post([['Date One', '-3.00']], '2026-03-05', 'Date One', [[groceries, '3.00']]), await post([['Date Two', '-4.00']], '2026-03-06', 'Date Two', [[groceries, '4.00']])];
   const hand = await post([['Hand Day', '-2.00']], '2026-03-07', 'Hand Day', [[groceries, '2.00']]);
   const manual = await tenant(u.owner, async (tx) =>
@@ -105,5 +108,5 @@ export async function seedCombine(o: { db: string; must: Must; asUserSql: (uid: 
     const body = { entryIds: doneO.map((p) => p.entry), description: 'Viewer pair', lines: [{ accountId: groceries, side: 'debit', amount: '27.00', memo: null }] };
     doneEntry = (await tenant(u.owner, (tx) => fn(tx, entity, body))).entry.entryId;
   }
-  return { entity, empty, db, suspense, coffee, restaurants, groceries, trio, pair, zero, dates, hand, manual, refused, cap, phone, done: { originals: doneO, entry: doneEntry } };
+  return { entity, empty, db, suspense, coffee, restaurants, groceries, trio, pair, zero, zeroPhone, dates, hand, manual, refused, cap, phone, done: { originals: doneO, entry: doneEntry } };
 }
