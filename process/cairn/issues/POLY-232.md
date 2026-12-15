@@ -8,7 +8,7 @@ blocked_by: []
 assignee: product-manager
 labels: [product, design]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/242
 created: 2026-12-15
 updated: 2026-12-15
 ---
