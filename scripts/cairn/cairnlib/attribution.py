@@ -17,6 +17,7 @@ Extracted verbatim from cairn.py (POLY-58 ruling §2 step 11).
 """
 
 import datetime
+from concurrent.futures import ThreadPoolExecutor
 import re
 import sys
 from pathlib import Path
@@ -41,6 +42,25 @@ __all__ = [
 ]
 
 _MILESTONE_REL_PATHS = ("process/cairn/milestones/", "process/cairn/archive/milestones/")
+
+
+# POLY-230: per-file lookup caches, process-lifetime. A long-running receiver calls
+# `milestone_windows` on every flush; the answer for a file only changes when the file does.
+# `_ORIGIN_CACHE` key: (repo root, relative path, mtime_ns, size); only a successful origin
+# lookup is stored (a creation date is fixed once found), so an uncommitted file is retried and
+# a window appears once its creation commit exists. `_STATUS_CACHE` values come from git
+# history, so its key also carries HEAD's sha: a commit invalidates every status lookup, and an
+# empty result is stored too (it is a valid answer for that file at that HEAD). No HEAD, no store.
+_ORIGIN_CACHE: Dict[Tuple[str, str, int, int], str] = {}
+_STATUS_CACHE: Dict[Tuple[str, str, int, int, str], List[str]] = {}
+
+
+def _file_key(repo_root: Path, rel_path: str) -> Optional[Tuple[str, str, int, int]]:
+    try:
+        st = (repo_root / rel_path).stat()
+    except OSError:
+        return None
+    return (str(repo_root), rel_path, st.st_mtime_ns, st.st_size)
 
 
 def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, str]]:
@@ -85,14 +105,20 @@ def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, 
     ISO8601 grammar, or an offset would sort as if later than it truly
     is).
 
-    Cost, measured (addendum c0affa5): 0.23 s for all 14 real milestones
-    (~16 ms each), linear in milestone count. Built ONCE per flush (the
-    receiver) or once per run (the backfill), never per datapoint or per
-    record, and never on the hook path (`--ensure-running` never calls
-    this). If milestone count ever makes this matter, the fix is caching
-    keyed on the two directories' mtimes -- not a hand-rolled rename-chain
-    parser; the per-file `--follow` is the correct derivation and should
-    stay the one that runs (confirmed against the real repo: plain
+    Cost, measured (POLY-230): a cold call runs about two git
+    subprocesses per milestone file (4.8 s serially for 24 files, linear in
+    milestone count); the lookups now run eight at a time, 1.1 s cold for
+    the same 24 files. Every later call in the same process re-reads the
+    files (glob + stat, no git) and spawns git only for a file that is new
+    or whose mtime/size changed (`_ORIGIN_CACHE`, `_STATUS_CACHE`): 24
+    files take about 7 ms warm on the real repo (one `git rev-parse HEAD` when
+    milestones tie; the test bound is 0.5 s). A milestone file added while a receiver
+    runs gets its window on the first flush after its creation commit
+    exists; flushes before that attributed to the windows then known.
+    Never per datapoint or per record, and never on the hook path
+    (`--ensure-running` never calls this). Not a hand-rolled rename-chain
+    parser; the per-file `--follow` is the correct derivation and stays
+    the one that runs (confirmed against the real repo: plain
     `--follow --diff-filter=A` reproduces all 14 milestones' true,
     distinct creation timestamps with no collapsing -- an earlier
     `-M100%` variant of this function broke that, misread at the time as
@@ -154,6 +180,7 @@ def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, 
     """
     import subprocess
 
+    entries: List[Tuple[str, str, Optional[str]]] = []
     windows: List[Tuple[str, str, str, Optional[str]]] = []  # start_iso, milestone_id, rel_path, status
     for rel in _MILESTONE_REL_PATHS:
         milestone_dir = repo_root / rel
@@ -170,24 +197,39 @@ def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, 
                 continue
             status = frontmatter.get("status")
             rel_path = path.relative_to(repo_root).as_posix()
-            try:
-                log = subprocess.run(
-                    ["git", "-C", str(repo_root), "log", "--follow", "--diff-filter=A",
-                     "--format=%aI", "--", rel_path],
-                    capture_output=True, text=True, timeout=10,
-                )
-            except (OSError, subprocess.TimeoutExpired):
-                continue
-            if log.returncode != 0:
-                continue
-            lines = [l for l in log.stdout.splitlines() if l.strip()]
-            if not lines:
-                continue
-            git_iso = lines[-1]  # git log is newest-first; the origin commit is the last line
-            start_iso = _git_iso_to_utc_z(git_iso)
-            if start_iso is None:
-                continue
-            windows.append((start_iso, str(milestone_id), rel_path, str(status) if status else None))
+            entries.append((str(milestone_id), rel_path, str(status) if status else None))
+
+    def _origin(rel_path: str) -> Optional[str]:
+        file_key = _file_key(repo_root, rel_path)
+        start_iso = _ORIGIN_CACHE.get(file_key) if file_key else None
+        if start_iso is not None:
+            return start_iso
+        try:
+            log = subprocess.run(
+                ["git", "-C", str(repo_root), "log", "--follow", "--diff-filter=A",
+                 "--format=%aI", "--", rel_path],
+                capture_output=True, text=True, timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if log.returncode != 0:
+            return None
+        lines = [l for l in log.stdout.splitlines() if l.strip()]
+        if not lines:
+            return None
+        start_iso = _git_iso_to_utc_z(lines[-1])  # git log is newest-first; the origin commit is the last line
+        if start_iso is not None and file_key:
+            _ORIGIN_CACHE[file_key] = start_iso
+        return start_iso
+
+    # POLY-230: the cold lookups are independent subprocesses; run them in parallel.
+    # Results come back in entry order, so the stable sort below is unchanged.
+    if entries:
+        with ThreadPoolExecutor(max_workers=min(8, len(entries))) as pool:
+            starts = list(pool.map(_origin, [rel_path for _id, rel_path, _st in entries]))
+        for start_iso, (milestone_id, rel_path, status) in zip(starts, entries):
+            if start_iso is not None:
+                windows.append((start_iso, milestone_id, rel_path, status))
 
     windows.sort(key=lambda w: w[0])
 
@@ -217,20 +259,44 @@ def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, 
     if tie_group_indices:
         removed: Set[int] = set()
         adjusted_start: Dict[int, str] = {}
+        try:
+            head = subprocess.run(
+                ["git", "-C", str(repo_root), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10,
+            )
+            head_sha = head.stdout.strip() if head.returncode == 0 else ""
+        except (OSError, subprocess.TimeoutExpired):
+            head_sha = ""
+
+        def _status_lines(rel_path_i: str) -> Optional[List[str]]:
+            base_key = _file_key(repo_root, rel_path_i)
+            status_key = base_key + (head_sha,) if (base_key and head_sha) else None
+            cached = _STATUS_CACHE.get(status_key) if status_key else None
+            if cached is not None:
+                return cached
+            try:
+                status_log = subprocess.run(
+                    ["git", "-C", str(repo_root), "log", "--follow", "--format=%aI",
+                     "-G", r"^status: *(in-progress|paused|done|cancelled)", "--", rel_path_i],
+                    capture_output=True, text=True, timeout=10,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                return None
+            if status_log.returncode != 0:
+                return None
+            lines = [l for l in status_log.stdout.splitlines() if l.strip()]
+            if status_key:
+                _STATUS_CACHE[status_key] = lines
+            return lines
+
+        tied = [i for idxs in tie_group_indices for i in idxs]
+        with ThreadPoolExecutor(max_workers=min(8, len(tied))) as pool:
+            looked_up = dict(zip(tied, pool.map(_status_lines, [windows[i][2] for i in tied])))
         for idxs in tie_group_indices:
             for i in idxs:
                 _start, _milestone_id, rel_path_i, status_i = windows[i]
-                try:
-                    status_log = subprocess.run(
-                        ["git", "-C", str(repo_root), "log", "--follow", "--format=%aI",
-                         "-G", r"^status: *(in-progress|paused|done|cancelled)", "--", rel_path_i],
-                        capture_output=True, text=True, timeout=10,
-                    )
-                except (OSError, subprocess.TimeoutExpired):
+                status_lines = looked_up[i]
+                if status_lines is None:
                     continue  # leave at its original (still-tied) start
-                if status_log.returncode != 0:
-                    continue  # leave at its original (still-tied) start
-                status_lines = [l for l in status_log.stdout.splitlines() if l.strip()]
                 if not status_lines:
                     if status_i == "planned":
                         removed.add(i)  # still `planned` -- no window yet, silently

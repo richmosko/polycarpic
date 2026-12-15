@@ -242,8 +242,10 @@ def _wait_until_listening(port: int, timeout: float = 5.0) -> None:
     raise AssertionError(f"nothing ever started listening on 127.0.0.1:{port} within {timeout}s ({last_exc!r})")
 
 
-# The receiver's SIGTERM handler runs a final flush, and a flush calls cairn.milestone_windows: 52 git subprocesses, measured 4.75 s with 24
-# milestone files (it grows with them). A 5 s wait lost that race and the test SIGKILLed the receiver (-9). The wait after kill() stays short.
+# The receiver's SIGTERM handler runs a final flush, and a flush calls cairn.milestone_windows. Measured POLY-230 with 24 milestone
+# files: 1.1 s cold (a fresh receiver), 0.14 s from SIGTERM to exit when warm. A wait is free on a pass, so it carries wide headroom:
+# CI has run these tests 17x slower than idle, which puts the 1.1 s cold flush near 19 s; 30 s is about 27x the cold figure.
+# The wait after kill() stays short.
 SHUTDOWN_WAIT_SECONDS = 30
 
 

@@ -109,14 +109,14 @@ REAL_SESSIONS_DIR = REAL_METRICS_DIR / ".sessions"
 # carry it too or the copy crashes at import time.
 ENGINE_FILES = ("otel_receiver.py", "backfill_tokens.py", "cairn.py", "worktree_root.py")
 
-# PT-105 (architect's ruling, PT-105.md @ e66af1e): the grace period an
-# IN-WINDOW operation must complete inside, for the two tests whose
-# margin assertion measured < 1.0s of headroom at rest. Deliberately
-# distinct from the wait-PAST-the-window deadlines (still 0.4s) --
-# growing those buys no safety, only wall cost. Documented fallback if
-# this file's cost is ever re-litigated: 1.0 (0.5s floor) still holds
-# >= 4.6x measured margin -- do not go below that floor.
-INSIDE_WINDOW_GRACE = 2.0
+# The grace period an IN-WINDOW operation must complete inside (PT-105: the
+# margin assertion needs a full second of headroom). 10 s: measured idle
+# elapsed is 0.15 s and shared CI runners have run it 10-17x slower (1.4-2.6 s),
+# so 2.0 s lost the race on slow runs. Each of the two tests that use it waits
+# out the whole grace, so this costs about 8 s of wall each over a 2.0 s grace.
+# The 1.0 s remaining assertion is unchanged. The wait-PAST-the-window
+# deadlines stay at 0.4 s.
+INSIDE_WINDOW_GRACE = 10.0
 
 
 # --------------------------------------------------------------------------
@@ -670,6 +670,12 @@ class LastSessionSelfStopTests(unittest.TestCase):
         # budget left before `grace` elapses.
         elapsed = time.monotonic() - t0
         remaining = grace - elapsed
+        margin_line = f"SELF_STOP_MARGIN elapsed={elapsed:.3f} remaining={remaining:.3f} grace={grace}"
+        print(margin_line, file=sys.stderr, flush=True)
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")  # CI: the job summary shows it on a pass too
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as summary:
+                summary.write(margin_line + "\n\n")
         self.assertGreaterEqual(
             remaining, 1.0,
             f"in-window --status margin too tight -- grace={grace}s, elapsed={elapsed:.3f}s, "
