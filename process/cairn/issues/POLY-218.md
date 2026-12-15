@@ -1,7 +1,7 @@
 ---
 id: POLY-218
 title: POLY-211 follow-ups
-status: in-review
+status: done
 milestone: POLY-M2a
 parent: null
 blocked_by: []
@@ -82,3 +82,7 @@ Owner reads on the doc changes, each read-only against the branch: architect pas
 Lead: read the 28 screenshots; the phone picker shot was retaken on 7c974890 after the label fix. `cairn gate --head 7c974890` reports the five POLY-227 files that came in with the merge of main; nothing else outside docs and tracker changed since the builder's whole e2e run, so the PR's CI is the gate for the merged tree. One e2e failure in that run, custodial-create.spec.ts:270, is on a page this loop does not touch; watched in CI.
 
 PR opened: https://github.com/richmosko/polycarpic/pull/243. Awaiting CI.
+
+### @team-lead — 2026-12-15
+
+CI green on e7077903 (run on the tree merged with main). Merging via PR #243. Closing.

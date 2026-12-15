@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-232 (M2a inputs: lists and wording) merged 2026-12-15 via PR [#242](https://github.com/richmosko/polycarpic/pull/242), no doc changes; the Principal's picks are recorded on POLY-209 and POLY-215. POLY-227 (Recent activity: hand entries) merged 2026-12-15 via PR [#241](https://github.com/richmosko/polycarpic/pull/241) — DESIGN 0.52.1, no migration._
+_None. POLY-218 (POLY-211 follow-ups) merged 2026-12-15 via PR [#243](https://github.com/richmosko/polycarpic/pull/243) — ARCH 1.61.1, SECURITY 1.55.1, DESIGN 0.52.2, no migration; follow-ups on POLY-206, POLY-189 and POLY-187. Before it the same day: POLY-232 (M2a inputs: lists and wording) via PR [#242](https://github.com/richmosko/polycarpic/pull/242), no doc changes, the Principal's picks recorded on POLY-209 and POLY-215; POLY-227 (Recent activity: hand entries) via PR [#241](https://github.com/richmosko/polycarpic/pull/241), DESIGN 0.52.1, no migration._
 
-- **Next:** milestone `POLY-M2a` continues on the Principal's grant of 2026-12-15 (merges included): POLY-218 (Light) is built and waits for its PR; then POLY-215 beside POLY-209, then POLY-212 beside POLY-206. The staging read of migration 0058 passed 2026-12-15 (c9343766, 59 migrations).
+- **Next:** milestone `POLY-M2a` continues on the Principal's grant of 2026-12-15 (merges included): POLY-215 beside POLY-209, then POLY-212 beside POLY-206. The staging read of migration 0058 passed 2026-12-15 (c9343766, 59 migrations).
 
 - **Before it:** two parallel Light loops of milestone `POLY-D` merged 2026-12-15: POLY-230 (Receiver: cache milestone windows) via PR [#236](https://github.com/richmosko/polycarpic/pull/236), no doc changes; POLY-229 (CI: split the backup job) via PR [#237](https://github.com/richmosko/polycarpic/pull/237), INFRA 1.3.65; follow-ups go on POLY-187.
 
