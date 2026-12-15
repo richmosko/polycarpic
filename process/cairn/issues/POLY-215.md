@@ -55,3 +55,15 @@ Decisions on the architect's nine open points (inventory.md §4 @ 5fcd2c3a), 202
 - Lead's calls, each the architect's recommendation: Q1 a stored `contra` flag with a table CHECK tying side to class and flag on `ledger_account` and `chart_template_account` (passed over: derive it from a side mismatch). Q3 a sub-account takes its parent's flag. Q4 sentences speak of the account's own balance; the designer writes the exact texts. Q5 custodial accounts are never contra. Q7 templates carry the flag; POLY-209 adds the rows. Q8 the API gains `contra` on create and on the chart row. Q9 the opening balance is still offered.
 - Q2 is the architect's to rule; the recommendation (a change only while the account has no lines and no sub-account) stands unless seceng's conditions say otherwise.
 - Not decided: the designer's open points, due with the drawings.
+
+### @team-lead — 2026-12-15
+
+Lead's calls on the designer's seven open points (design-open-points.md @ 7815c88b), 2026-12-15. One list for the architect and the designer.
+1. An account with entries cannot change to or from contra; the switch is locked with the reason (`#edit-locked`, `#edit-refused`). An unused account can change (`#edit-unused`). This matches the architect's recommendation on Q2 (no lines and no sub-account); the architect rules the exact condition. `#edit-editable` is not built.
+2. Rename becomes Edit / Edit account, holding Name and the switch. Passed over: separate menu items.
+3. A sub-account of a contra account is contra; switch on and locked.
+4. **Changed by the Principal's pick:** in lists that add up, a contra row reads "Less: Accumulated depreciation ($6,000.00)", parentheses and no minus sign; own side in its own register and sentences. The designer redraws `#tree` and the spec text; the recommendation as drawn (a minus sign) is not built.
+5. The switch is offered under every parent a plain account can take, 1100 to 1400 and 2100 included: one rule, as the Principal ruled. Passed over: hiding it there. Custodial accounts are never contra (architect's Q5).
+6. A contra category takes a tax treatment from its group's own list. Passed over: separate treatments per contra kind.
+7. Line sentences use plain words ("which lowers what you own"), as the existing sentence table does.
+Not decided: nothing on the design side. The ruling starts now and cites the designer's final sha.
