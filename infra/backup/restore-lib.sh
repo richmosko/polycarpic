@@ -367,33 +367,35 @@ ledger_check() {
   local migs linked req='' K=0
   migs=$(q "select count(*) from drizzle.__drizzle_migrations")
   linked=$(q "select to_regclass('public.journal_entry_original') is not null")
-  case "$migs" in '' | *[!0-9]*) res FAIL DR9 "$inst: L4 could not be read; newest entry unknown"; return ;; esac
-  case "$linked" in
-    t) if [ "$migs" -lt 59 ]; then res FAIL DR9 "$inst: the migration record ($migs) and the schema disagree (journal_entry_original present)"; return; fi ;;
-    f) if [ "$migs" -ge 59 ]; then res FAIL DR9 "$inst: the migration record ($migs) and the schema disagree (journal_entry_original absent)"; return; fi ;;
-    *) res FAIL DR9 "$inst: L4 could not be read; newest entry unknown"; return ;;
-  esac
-  for t in $LEDGER_TRIGGERS; do
-    case "$t" in *@*) [ "${t##*@}" -le "$migs" ] || continue; t=${t%@*} ;; esac
-    req="${req:+$req }$t"; K=$((K + 1))
-  done
   k=0; missing=''; n=0; m=''
-  for t in $req; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
-  local rows row
-  rows=$(q "select v.tb || ':' || v.tg || '|' || coalesce((select tgenabled::text from pg_trigger where tgrelid = to_regclass(v.tb) and tgname = v.tg and not tgisinternal), 'absent') from (values $m) v(i, tb, tg) order by v.i")
-  {
-    for t in $req; do
-      want=${t#*:}; tb=${t%%:*}
-      IFS= read -r row || row=''
-      case "$row" in "$t|"*) mode=${row#"$t|"} ;; *) mode='' ;; esac
-      case "$mode" in
-        A) k=$((k + 1)) ;;
-        D | O | R | absent) missing="${missing:+$missing, }${tb#public.}.$want (mode $mode)" ;;
-        *) unread 4 ;;
-      esac
-    done
-    if IFS= read -r row; then unread 4; fi
-  } <<< "$rows"
+  case "$migs" in '' | *[!0-9]*) unread 4; linked='' ;; esac
+  case "$linked" in
+    t | f)
+      if [ "$linked" = t ] && [ "$migs" -lt 59 ]; then part 4 "L4 the migration record ($migs) and the schema disagree (journal_entry_original present)"; fi
+      if [ "$linked" = f ] && [ "$migs" -ge 59 ]; then part 4 "L4 the migration record ($migs) and the schema disagree (journal_entry_original absent)"; fi
+      for t in $LEDGER_TRIGGERS; do
+        case "$t" in *@*) [ "${t##*@}" -le "$migs" ] || continue; t=${t%@*} ;; esac
+        req="${req:+$req }$t"; K=$((K + 1))
+      done
+      for t in $req; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
+      local rows row
+      rows=$(q "select v.tb || ':' || v.tg || '|' || coalesce((select tgenabled::text from pg_trigger where tgrelid = to_regclass(v.tb) and tgname = v.tg and not tgisinternal), 'absent') from (values $m) v(i, tb, tg) order by v.i")
+      {
+        for t in $req; do
+          want=${t#*:}; tb=${t%%:*}
+          IFS= read -r row || row=''
+          case "$row" in "$t|"*) mode=${row#"$t|"} ;; *) mode='' ;; esac
+          case "$mode" in
+            A) k=$((k + 1)) ;;
+            D | O | R | absent) missing="${missing:+$missing, }${tb#public.}.$want (mode $mode)" ;;
+            *) unread 4 ;;
+          esac
+        done
+        if IFS= read -r row; then unread 4; fi
+      } <<< "$rows"
+      ;;
+    *) unread 4 ;;
+  esac
   if [ -n "$missing" ]; then part 4 "L4 a ledger trigger is missing or not ENABLE ALWAYS: $missing"; fi
   # POLY-220 (seceng 7.3): no custodial account holds two current open feed ranges or two that overlap (a restore of a dump older than 0055 has none to read).
   local feeds ov
