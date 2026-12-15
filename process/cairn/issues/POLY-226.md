@@ -2,7 +2,7 @@
 id: POLY-226
 title: Dashboard: sparklines and last-fed
 status: backlog
-milestone: POLY-M2a
+milestone: POLY-M2d
 parent: null
 blocked_by: []
 assignee: null

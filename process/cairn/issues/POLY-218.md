@@ -15,6 +15,8 @@ updated: 2026-12-15
 
 Batch of small items left by POLY-211 (PR #222).
 
+Tier: Light (spacing, a stale drawing, one test shown red, doc cross-references). Confirmed by the Principal, 2026-12-15.
+
 ## Acceptance criteria
 - [ ] Design may-ship points from the check @ 31d029af: 7 (opening Balance field alignment and comma), 8 (info note spacing and size), 9 ("Post opening balance" wraps to three lines at 390), 12 (popover height on phone), and the dotted underline on Dr/Cr in the account picker.
 - [ ] `docs/DESIGN/styled-screens/transactions.html` no longer draws the General Ledger link or "Dismiss possible duplicate" in its popover.
