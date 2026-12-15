@@ -94,7 +94,7 @@
   {#if lines.length > 10}<span class="ml-count">{lines.length} of {MAX_LINES}</span>{/if}
 </div>
 <div class="ml-gloss">
-  <button class="ml-gloss-btn ci-info" type="button" aria-expanded={gloss} aria-controls="ml-gloss-pop" onclick={() => (gloss = !gloss)}
+  <button class="ml-gloss-btn" type="button" aria-expanded={gloss} aria-controls="ml-gloss-pop" onclick={() => (gloss = !gloss)}
     ><span class="icon icon-sm"><Icon name="info" class="" /></span>Debit and credit, in plain words</button
   >
   {#if gloss}
