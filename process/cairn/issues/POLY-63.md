@@ -1,7 +1,7 @@
 ---
 id: POLY-63
 title: Per-entity financial-health dashboard
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-62, POLY-191, POLY-107, POLY-133]
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-09-27
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 
 PRD §4 Story 2. Depends on the entity/membership schema and on the GL existing enough to show balances. Source: docs/PRD/index.html
@@ -33,3 +33,9 @@ Decomposition 2026-11-08: a parent entity holding its own accounts gets this ord
 ### @team-lead — 2026-12-01
 
 From POLY-177 and POLY-178 (PR #182, 2026-12-02). (1) Built screenshots for two drawn shell states wait for the first page that has them: the drill-down back link and the open "More actions" menu (the control shows only when a page passes actions; no page does yet). (2) From seceng's review (`process/cairn/reviews/POLY-177/security-review.md`): the not-found page renders the same for a 403 and a 404, but the status codes differ, so a page that hides another entity's data must answer 404, never 403. This issue builds the first page of an entity's data.
+
+### @team-lead — 2026-12-14
+
+Feature started. Branch: `feature/poly-63-entity-dashboard`. Tier: Standard (reviewer: seceng, since this is the first page of an entity's data), confirmed by the Principal 2026-12-14. Runs beside POLY-223 under the Principal's self-merge grant for POLY-M2 (`process/DECISIONS.md`, on POLY-223's branch until it merges).
+
+Scope set by the lead at the start: the drawn dashboard (`docs/DESIGN/styled-screens/dashboard.html`) shows securities at end-of-day prices, which do not exist until POLY-M4. This loop builds the page on ledger balances from posted entries, at book value; price-dependent figures wait for POLY-M4a. Header search (the architect's comment of 2026-10-02) stays in this loop if the inventory shows it is small, and is otherwise split into its own issue in POLY-M2a. The acceptance criteria are completed from the inventory before qa's first test.
