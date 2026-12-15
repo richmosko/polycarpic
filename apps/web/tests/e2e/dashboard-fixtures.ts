@@ -72,6 +72,9 @@ export async function seedDash(o: { db: string; must: Must; asUserSql: (uid: str
     await post(full, '2026-01-15', 'opening balance', 'opening', sub(brk, 'cash'), obe, '2000.00');
     await post(full, '2026-01-15', 'opening balance', 'opening', marketable, obe, '30000.00');
     await post(full, '2026-01-15', 'opening balance', 'opening', obe, sub(card, null), '500.00');
+    // two older payments, so seven rows could list and the card must cut at five (DESIGN §5.2)
+    await post(full, '2026-02-01', 'Corner Shop', 'manual', groceries, sub(chk, 'cash'), '10.00');
+    await post(full, '2026-02-02', 'Book Store', 'manual', groceries, sub(chk, 'cash'), '15.00');
     groceryEntry = (await post(full, recentDay(), 'Grocery Co.', 'manual', groceries, sub(chk, 'cash'), '84.20')).id;
     await post(home, '2026-01-15', 'opening balance', 'opening', sub(homeChk, 'cash'), key(home, 'opening_balance_equity'), '7000.00');
     await post(other, '2026-01-15', 'opening balance', 'opening', sub(otherChk, 'cash'), key(other, 'opening_balance_equity'), '98765.43');

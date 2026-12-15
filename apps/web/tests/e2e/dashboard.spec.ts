@@ -36,7 +36,7 @@ for (const who of ['owner', 'viewer'] as const) {
       await open(page, ids().full);
       for (const t of ['Net worth', 'Accounts', 'Summary', 'Recent activity']) await expect(main(page).getByRole('heading', { name: t, exact: true }), t).toBeVisible();
       const hero = card(page, 'Net worth');
-      await expect(hero).toContainText('$41,415.80');
+      await expect(hero).toContainText('$41,390.80');
       await expect(hero).toContainText(BASIS);
       await expect(hero).toContainText('▼ $84.20 (0.2%)');
       await expect(hero).toContainText('1 month change');
@@ -53,7 +53,7 @@ for (const who of ['owner', 'viewer'] as const) {
     test('Accounts: nature groups with book totals, rows "Type · Institution", then Credit cards owing negative  [red if: a group, total, row or sign differs]', async ({ page }) => {
       await open(page, ids().full);
       const acc = card(page, 'Accounts');
-      for (const t of ['Cash and cash equivalents', '$11,915.80', 'Primary Checking', 'Checking · Bank Y', '$9,915.80', 'Brokerage · Custodian X', '$2,000.00',
+      for (const t of ['Cash and cash equivalents', '$11,890.80', 'Primary Checking', 'Checking · Bank Y', '$9,890.80', 'Brokerage · Custodian X', '$2,000.00',
         'Marketable securities', '$30,000.00', 'Credit cards', 'Visa', 'Credit card · Bank Y', '−$500.00']) await expect(acc, t).toContainText(t);
       await expect(acc).not.toContainText('Fixed income securities');
       await expect(acc).not.toContainText('Alternative investment assets');
@@ -70,7 +70,7 @@ for (const who of ['owner', 'viewer'] as const) {
     test('Summary: assets and liabilities in whole dollars, largest first  [red if: a total differs from the same read or a zero group shows]', async ({ page }) => {
       await open(page, ids().full);
       const sum = card(page, 'Summary');
-      for (const t of ['Marketable securities', '$30,000', 'Cash and cash equivalents', '$11,916', 'Credit cards', '$500']) await expect(sum, t).toContainText(t);
+      for (const t of ['Marketable securities', '$30,000', 'Cash and cash equivalents', '$11,891', 'Credit cards', '$500']) await expect(sum, t).toContainText(t);
       await expect(sum).not.toContainText('Other assets');
       await expect(sum).not.toContainText('Fixed income securities');
     });
@@ -84,7 +84,7 @@ for (const who of ['owner', 'viewer'] as const) {
       expect(href.pathname).toBe('/transactions');
       expect([href.searchParams.get('entity'), href.searchParams.get('entry')]).toEqual([ids().full, ids().groceryEntry]);
       await expect(rec.getByTestId('activity-row').first(), 'newest first').toContainText('Grocery Co.');
-      await expect(rec.getByTestId('activity-row'), 'five rows: the grocery payment and the four openings on custodial accounts').toHaveCount(5);
+      await expect(rec.getByTestId('activity-row'), 'five rows of the seven that move custodial money (DESIGN §5.2)').toHaveCount(5);
       await expect(rec.getByRole('link', { name: /All transactions/ })).toBeVisible();
     });
     test('Pending tax liability and Asset allocation render their empty cards  [red if: the words differ]', async ({ page }) => {
@@ -105,7 +105,7 @@ for (const who of ['owner', 'viewer'] as const) {
       const reread = page.waitForRequest((r) => r.url().includes('/dashboard/__data.json'));
       await page.getByRole('menuitem', { name: 'Refresh' }).click();
       await reread;
-      await expect(card(page, 'Net worth')).toContainText('$41,415.80');
+      await expect(card(page, 'Net worth')).toContainText('$41,390.80');
     });
   });
 }

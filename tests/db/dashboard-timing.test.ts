@@ -52,19 +52,20 @@ beforeAll(async () => {
     must(`WITH ins AS (INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash) VALUES ${values} RETURNING id, entity_id)
       INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload) SELECT id, entity_id, '{"source":"qa-persona-1"}'::jsonb FROM ins`, db);
   }
-  const bank = must(`SELECT r.id, r.posted_date::text, r.amount::text, p.provider_account_ref FROM public.raw_transaction r JOIN public.provider_account p ON p.id = r.provider_account_id
+  const legByProvider = Object.fromEntries(Object.entries(providerAcct).map(([ref, id]) => [id, bankLeg[ref]!]));
+  const bank = must(`SELECT r.id, r.posted_date::text, r.amount::text, r.provider_account_id FROM public.raw_transaction r JOIN public.provider_account p ON p.id = r.provider_account_id
     WHERE r.entity_id = '${w.e}' ORDER BY r.posted_date, r.id`, db).rows;
   rows = bank.length;
   // posted in chunks, one transaction each: the draft, the entry (bank leg + income or expense), the draft linked
   for (let i = 0; i < bank.length; i += 100) {
     await asUser(w.manager, async (qq, tx) => {
-      for (const [id, date, amount, ref] of bank.slice(i, i + 100)) {
+      for (const [id, date, amount, pa] of bank.slice(i, i + 100)) {
         await qq(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2)`, [w.e, id]);
         const neg = amount!.startsWith('-');
         const e = await postEntry(tx, {
           entityId: w.e, postingDate: date!, description: 'persona', sourceRef: 'import',
           lines: [
-            { accountId: bankLeg[ref!]!, currency: 'USD', nativeAmount: amount!, baseAmount: amount! },
+            { accountId: legByProvider[pa!]!, currency: 'USD', nativeAmount: amount!, baseAmount: amount! },
             { accountId: neg ? w.expenses : w.income, currency: 'USD', nativeAmount: neg ? amount!.slice(1) : `-${amount}`, baseAmount: neg ? amount!.slice(1) : `-${amount}` },
           ],
         });

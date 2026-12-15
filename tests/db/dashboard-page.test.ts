@@ -68,8 +68,10 @@ describe('the seat rule (criterion 9; lead\'s plan item 2)', () => {
   for (const who of ['manager', 'viewer', 'owner'] as const) {
     it(`A's ${who} asking for ?entity=<B> gets A's dashboard and nothing of B, with no error`, async () => {
       const v = await visit(a[who], b.e);
-      expect(v.layout.current, 'the shell resolves to an entity the caller holds').toBe(a.e);
-      expect(v.pageWire).toMatch(A_FIGURE);
+      // the shell opens on a usable entity of the caller's (ARCH §2.4), which for a world's owner may be another entity it holds
+      expect(v.layout.current, 'never B').not.toBe(b.e);
+      expect(v.layout.switcher.map((x: any) => x.id), 'an entity the caller holds').toContain(v.layout.current);
+      if (v.layout.current === a.e) expect(v.pageWire).toMatch(A_FIGURE);
       for (const s of B_SECRETS) expect(v.wire, String(s)).not.toMatch(s);
       expect(v.wire).not.toContain(b.e);
     });
@@ -87,7 +89,11 @@ describe('a viewer (criterion 9): same figures as a manager, no actor', () => {
     const m = await visit(a.manager, a.e);
     const v = await visit(a.viewer, a.e);
     expect(Object.keys(strip(m.page)).length, 'the dashboard adds its own keys').toBeGreaterThan(0);
-    expect(strip(v.page)).toEqual(strip(m.page));
+    // canManage chooses the empty-state copy and its Go to buttons (DESIGN §5.2 seed-less table); every figure is the same
+    const noFlag = (p: any) => JSON.parse(JSON.stringify(strip(p)), (k, x) => (k === 'canManage' ? undefined : x));
+    expect(noFlag(v.page)).toEqual(noFlag(m.page));
+    expect(v.pageWire).toContain('"canManage":false');
+    expect(m.pageWire).toContain('"canManage":true');
   });
   it('the page data names no member and carries no user id', async () => {
     const v = await visit(a.viewer, a.e);

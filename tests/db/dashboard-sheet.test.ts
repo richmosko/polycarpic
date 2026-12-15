@@ -11,7 +11,7 @@
 //   2026-02-20  card             -40.00  groceries (owed 40.00)    (import)
 //   2026-03-01  Boat           +5000.00  against wages             (hand entry)
 //   2026-03-05  Boat loan      +3000.00 owed, against groceries    (hand entry)
-//   2026-03-07  "store card"     +25.00 owed, against groceries    (hand, guards off: a hand-added account under Credit cards, 2150)
+//   2026-03-07  "store card"     +25.00 owed, against groceries    (hand entry; the account made through the account route under Credit cards)
 // At 2026-03-10: assets 6800.00 (cash 1500 = 1000 + 500, marketable 300, Boat 5000), owed 3065.00 (cards 40 + 25, loan 3000), net 3735.00.
 // (The buy was first an import touching the brokerage's marketable leg; the database refuses an import entry on a custodial account its
 // bank rows do not touch, so the marketable balance is a hand line.)
@@ -22,7 +22,7 @@ import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from './helpers/hand-guards';
 import { pair, posted } from './helpers/manual';
 import { must } from './helpers/sql';
 import { asUser, custodialOf, handPost, one, providerAccountOf, raw, type World } from './helpers/posting';
-import { connect, disconnect } from './helpers/web-api';
+import { api, connect, disconnect } from './helpers/web-api';
 
 let db: string;
 let w: World;
@@ -55,8 +55,12 @@ beforeAll(async () => {
   await handPost(w, w.manager, [r4], [{ account: card.account!, amount: '-40.00' }, { account: w.expenses, amount: '40.00' }]);
   await posted(w, pair(boat, w.income, '5000.00'), { date: '2026-03-01', description: 'Boat bought' });
   await posted(w, pair(w.expenses, loan, '3000.00'), { date: '2026-03-05', description: 'Boat loan drawn' });
-  const store = mk('credit_cards', '2150', 'store card', 'liability', 'credit');
+  // the store card is made and owed the way a manager does it: the account route under Credit cards, then a hand entry with the guards on
+  const made = await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'credit_cards'`), name: 'store card' } });
+  expect(made.status, made.text).toBe(201);
+  const store: string = made.body.id;
   ids.store = store;
+  await posted(w, pair(w.expenses, store, '25.00'), { date: '2026-03-07', description: 'Store card purchase' });
   const { postEntry } = await L();
   const hand = (date: string, debitAcct: string, creditAcct: string, amount: string) =>
     asUser(w.manager, (_q, tx) => postEntry(tx, { entityId: w.e, postingDate: date, description: 'qa hand', sourceRef: 'manual', lines: [
@@ -65,7 +69,6 @@ beforeAll(async () => {
   must(HAND_GUARDS_OFF, db);
   try {
     await hand('2026-02-05', marketable, w.income, '300.00');
-    await hand('2026-03-07', w.expenses, store, '25.00');
   } finally {
     must(HAND_GUARDS_ON, db);
   }
