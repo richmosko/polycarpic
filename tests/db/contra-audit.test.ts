@@ -13,9 +13,9 @@ beforeAll(async () => { f = await ledgerFixture(); L = await import('../../packa
 afterAll(async () => { await f?.close(); });
 const O = ID.owner;
 
-/** The account's audit rows other than account.created: [kind, sorted payload keys, payload.contra or ''], sorted by kind. */
+/** The account's audit rows other than account.created: [kind, sorted payload keys, payload.contra or ''], by kind, then by time (separate transactions differ in created_at). */
 const audits = (id: string) => must(`SELECT kind, (SELECT string_agg(k, ',' ORDER BY k) FROM jsonb_object_keys(payload) k), coalesce(payload->>'contra', '')
-  FROM public.audit_event WHERE payload->>'account_id' = '${id}' AND kind <> 'account.created' ORDER BY kind`, f.db).rows;
+  FROM public.audit_event WHERE payload->>'account_id' = '${id}' AND kind <> 'account.created' ORDER BY kind, created_at`, f.db).rows;
 const ent = () => entityOfType(f, O, 'trust');
 const unused = async () => { const e = await ent(); return { e, id: plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' }) }; };
 const upd = (e: string, set: string, id: string) => f.tenant(O, (tx) => f.q(tx, `UPDATE public.ledger_account SET ${set} WHERE entity_id = $1 AND id = $2`, [e, id]));
@@ -31,7 +31,7 @@ describe('A13 / S1: one row per attribute changed', () => {
     const { e, id } = await unused();
     await upd(e, 'contra = true', id);
     await upd(e, 'contra = false', id);
-    expect(audits(id)).toEqual([['account.contra_changed', 'account_id,contra', 'false'], ['account.contra_changed', 'account_id,contra', 'true']]);
+    expect(audits(id)).toEqual([['account.contra_changed', 'account_id,contra', 'true'], ['account.contra_changed', 'account_id,contra', 'false']]);
   });
   // Mutant: a first-matching-branch function (one row per statement).
   it('raw SET name = \'x\', contra = true: account.contra_changed and account.renamed', async () => {
@@ -56,6 +56,16 @@ describe('A13 / S1: one row per attribute changed', () => {
     const name = must(`SELECT name FROM public.ledger_account WHERE id = '${id}'`, f.db).rows[0]![0]!;
     await f.tenant(O, (tx) => L.editAccount(tx, e, id, { name, contra: true }));
     expect(audits(id)).toEqual([['account.contra_changed', 'account_id,contra', 'true']]);
+  });
+  // Addendum 2 point 5(d): a build that runs an unconditional UPDATE writes an audit row (a same-value name still fires the trigger's OF list) or bumps write_seq.
+  it('editAccount with name and contra both equal to the row writes no audit_event and bumps no write_seq', async () => {
+    const { e, id } = await unused();
+    const name = must(`SELECT name FROM public.ledger_account WHERE id = '${id}'`, f.db).rows[0]![0]!;
+    const seq = () => must(`SELECT coalesce((SELECT seq::text FROM app.entity_write_seq WHERE entity_id = '${e}'), 'none')`, f.db).rows[0]![0];
+    const before = seq();
+    await f.tenant(O, (tx) => L.editAccount(tx, e, id, { name, contra: false }));
+    expect(audits(id)).toEqual([]);
+    expect(seq()).toBe(before);
   });
   // A refused flip writes nothing (the audit is AFTER and rolls back with the statement).
   it('a refused flip (C4) writes no contra_changed row', async () => {

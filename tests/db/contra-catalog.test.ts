@@ -20,7 +20,7 @@ describe('the columns and CHECKs (§2.1, §2.2, S8)', () => {
   });
   // Mutants: the CHECK missing on either table; a CHECK on class alone; a CHECK that is NOT VALID (existing rows never read).
   it.each([['ledger_account', 'ledger_account_side_check'], ['chart_template_account', 'chart_template_account_side_check']])('%s carries %s, validated, tying normal_side to class and contra', (t, name) => {
-    const r = q(`SELECT convalidated, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.${t}'::regclass AND conname = '${name}' AND contype = 'c'`);
+    const r = q(`SELECT convalidated, regexp_replace(pg_get_constraintdef(oid), '\s+', ' ', 'g') FROM pg_constraint WHERE conrelid = 'public.${t}'::regclass AND conname = '${name}' AND contype = 'c'`);
     expect(r).toHaveLength(1);
     expect(r[0]![0]).toBe('t');
     for (const part of ['normal_side', 'class', 'contra', "'asset'", "'expense'", "'debit'", "'credit'"]) expect(r[0]![1], part).toContain(part);
@@ -40,9 +40,13 @@ describe('grants (§2.3, §9 counts)', () => {
     expect(ins).toContain('contra');
     expect(ins).toHaveLength(12);
     expect(cols('poly_journal', 'SELECT')).toContain('contra');
-    for (const r of ['poly_app', 'poly_journal', 'poly_worker', 'poly_govern', 'poly_owner']) {
+    for (const r of ['poly_app', 'poly_journal', 'poly_worker', 'poly_govern']) {
       expect(q(`SELECT has_column_privilege('${r}', 'public.ledger_account', 'normal_side', 'UPDATE')`)[0]![0], r).toBe('f');
     }
+    // poly_owner owns the table, so has_column_privilege is true by ownership; what the ruling forbids is a grant. No grantee holds UPDATE on
+    // normal_side by a column grant, and table-level UPDATE is held by the owner alone.
+    expect(q(`SELECT a.grantee::regrole::text FROM pg_attribute t, aclexplode(t.attacl) a WHERE t.attrelid = 'public.ledger_account'::regclass AND t.attname = 'normal_side' AND a.privilege_type = 'UPDATE'`)).toEqual([]);
+    expect(q(`SELECT a.grantee::regrole::text FROM pg_class c, aclexplode(c.relacl) a WHERE c.oid = 'public.ledger_account'::regclass AND a.privilege_type = 'UPDATE' AND a.grantee <> c.relowner`)).toEqual([]);
   });
   // Mutant: GRANT CREATE ON SCHEMA app left behind (ruling §2.7: the migration ends with its REVOKE).
   it('poly_journal and poly_govern hold no CREATE on schema app after the migration', () => {
@@ -53,7 +57,8 @@ describe('grants (§2.3, §9 counts)', () => {
 describe('S2: the contra definer', () => {
   // Mutants: an invoker function; another owner; a search_path left open; poly_owner's EXECUTE left after the trigger was made.
   it('app.ledger_account_contra() is SECURITY DEFINER, owned by poly_journal, search_path empty', () => {
-    expect(q(`SELECT prosecdef, pg_get_userbyid(proowner), proconfig::text FROM pg_proc WHERE oid = '${FN}'::regprocedure`)).toEqual([['t', 'poly_journal', expect.stringMatching(/^\{"?search_path=(""|'')"?\}$/)]]);
+    // proconfig is exactly one setting, search_path="" (read element-wise: the array's text form escapes the quotes).
+    expect(q(`SELECT prosecdef, pg_get_userbyid(proowner), array_length(proconfig, 1)::text, proconfig[1] FROM pg_proc WHERE oid = '${FN}'::regprocedure`)).toEqual([['t', 'poly_journal', '1', 'search_path=""']]);
   });
   it.each(['poly_app', 'poly_owner', 'poly_worker', 'poly_govern'])('%s cannot EXECUTE it', (r) => {
     expect(q(`SELECT has_function_privilege('${r}', '${FN}', 'EXECUTE')`)[0]![0]).toBe('f');

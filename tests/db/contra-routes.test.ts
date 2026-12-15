@@ -149,6 +149,17 @@ describe('PATCH …/accounts/{id} with { name, contra } (§3, S11)', () => {
     expect(refusal(await send(w, w.manager, 'PATCH', `/accounts/${child}`, { name: 'Child', contra: false }))).toEqual(refused(422, 'contra_parent'));
     expect(rowsOf(db, `SELECT name, contra::text FROM public.ledger_account WHERE id IN ('${used}', '${parent}', '${child}') ORDER BY name`)).toEqual([['Child', 'true'], ['Parent', 'false'], ['Used', 'false']]);
   });
+  // Addendum 2 point 5(c): contra_parent answers only a raw call; the name sent with it is not written, nor any audit row.
+  it('a raw PATCH { name, contra: false } on a sub-account of a contra account -> 422 contra_parent; name, contra and audit unchanged', async () => {
+    const w = await world(db);
+    const cp = await made(w, 'assets', { contra: true });
+    const child = await made(w, cp, { name: 'Kid' });
+    const audits = () => count(db, `SELECT count(*) FROM public.audit_event WHERE payload->>'account_id' = '${child}'`);
+    const before = audits();
+    expect(refusal(await send(w, w.manager, 'PATCH', `/accounts/${child}`, { name: 'Kid renamed', contra: false }))).toEqual(refused(422, 'contra_parent'));
+    expect(rowsOf(db, `SELECT name, contra::text, normal_side FROM public.ledger_account WHERE id = '${child}'`)).toEqual([['Kid', 'true', 'credit']]);
+    expect(audits()).toBe(before);
+  });
   it('a system account -> 422 not_editable', async () => {
     const w = await world(db);
     expect(refusal(await send(w, w.manager, 'PATCH', `/accounts/${key(w, 'suspense')}`, { name: 'x', contra: true }))).toEqual(refused(422, 'not_editable'));
