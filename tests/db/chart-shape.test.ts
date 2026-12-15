@@ -187,8 +187,8 @@ describe('S9: column grants, pinned exactly', () => {
   const cols = (role: string, p: string) => must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
     AND has_column_privilege('${role}', 'public.ledger_account', attname, '${p}') ORDER BY 1`, f.db).rows.map((r) => r[0]);
   it('poly_app INSERT is unchanged (no system_key); UPDATE is exactly (inactive_at, name) (K3.1)', () => {
-    expect(cols('poly_app', 'INSERT')).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'tax_tag']);
-    expect(cols('poly_app', 'UPDATE')).toEqual(['inactive_at', 'name']);
+    expect(cols('poly_app', 'INSERT')).toEqual(['class', 'contra', 'currency', 'custodial_account_id', 'entity_id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'tax_tag']); // POLY-215 §2.3
+    expect(cols('poly_app', 'UPDATE')).toEqual(['contra', 'inactive_at', 'name']);
   });
   it('poly_worker has no INSERT or UPDATE on ledger_account columns, and no grant on tax_tag (P7)', () => {
     for (const p of ['INSERT', 'UPDATE']) expect(cols('poly_worker', p), p).toEqual([]);

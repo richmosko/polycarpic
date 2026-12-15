@@ -30,7 +30,7 @@ describe('the column and its grants (K3.1)', () => {
   });
   // Mutants: poly_app UPDATE wider than {name, inactive_at}; poly_worker holding any UPDATE; poly_journal unable to read the column; poly_app insert naming it.
   it('poly_app UPDATE is exactly {inactive_at, name}; poly_worker none; poly_journal reads inactive_at; nobody inserts it', () => {
-    expect(cols('poly_app', 'UPDATE')).toEqual(['inactive_at', 'name']);
+    expect(cols('poly_app', 'UPDATE')).toEqual(['contra', 'inactive_at', 'name']); // POLY-215 §2.3: contra added
     expect(cols('poly_worker', 'UPDATE')).toEqual([]);
     expect(cols('poly_journal', 'SELECT')).toContain('inactive_at');
     expect(cols('poly_app', 'INSERT')).not.toContain('inactive_at');
