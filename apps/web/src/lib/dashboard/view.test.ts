@@ -65,20 +65,27 @@ describe('seriesPaths: the net-worth area chart', () => {
     return out;
   };
   const pts = (xs: string[]) => xs.map((netWorth, i) => ({ date: `2026-01-${String(i + 1).padStart(2, '0')}`, netWorth }));
-  it('x evenly by index, oldest at 0; y maps min..max to height..0', async () => {
+  // design-check.md D1 (fbbb4e4f): the y-range is padded by 10% of its span above and below, so min..max maps to 11/12..1/12 of the
+  // height and the line never touches an edge: y = height * (max + span/10 - v) / (span * 1.2).
+  it('x evenly by index, oldest at 0; y maps the padded range to height..0, so min and max sit 1/12 of the height inside the edges (D1)', async () => {
     const { seriesPaths } = await v();
     const p = seriesPaths(pts(['0.0000', '100.0000', '50.0000']), 200, 100);
     expect(p.line.trim().startsWith('M')).toBe(true);
-    expect(pairs(p.line)).toEqual([[0, 100], [100, 0], [200, 50]]);
+    expect(pairs(p.line)).toEqual([[0, 91.67], [100, 8.33], [200, 50]]);
   });
   it('the area is the line closed down to the baseline at both ends', async () => {
     const { seriesPaths } = await v();
     const p = seriesPaths(pts(['0.0000', '100.0000', '50.0000']), 200, 100);
-    expect(pairs(p.area)).toEqual([[0, 100], [100, 0], [200, 50], [200, 100], [0, 100]]);
+    expect(pairs(p.area)).toEqual([[0, 91.67], [100, 8.33], [200, 50], [200, 100], [0, 100]]);
   });
   it('coordinates are rounded to 2 places', async () => {
     const { seriesPaths } = await v();
-    expect(pairs(seriesPaths(pts(['0.0000', '1.0000', '2.0000', '3.0000']), 100, 30).line)).toEqual([[0, 30], [33.33, 20], [66.67, 10], [100, 0]]);
+    expect(pairs(seriesPaths(pts(['0.0000', '1.0000', '2.0000', '3.0000']), 100, 30).line)).toEqual([[0, 27.5], [33.33, 19.17], [66.67, 10.83], [100, 2.5]]);
+  });
+  it('no y is ever on the top or bottom edge for a series that moves (D1: a 0.3% fall stays off the floor)', async () => {
+    const { seriesPaths } = await v();
+    const ys = pairs(seriesPaths(pts(['10000.0000', '10000.0000', '9970.0000', '10010.0000']), 300, 120).line).map((q) => q[1]!);
+    for (const y of ys) expect(y > 0 && y < 120, String(y)).toBe(true);
   });
   it('a flat series (all zero included) draws at height/2', async () => {
     const { seriesPaths } = await v();
@@ -90,9 +97,9 @@ describe('seriesPaths: the net-worth area chart', () => {
     expect(pairs(seriesPaths(pts(['42.0000']), 200, 80).line)).toEqual([[0, 40], [200, 40]]);
     expect(seriesPaths([], 200, 80)).toEqual({ line: '', area: '' });
   });
-  it('negative net worth stays in the box: min maps to the bottom', async () => {
+  it('negative net worth stays in the box, padded like any other (D1)', async () => {
     const { seriesPaths } = await v();
-    expect(pairs(seriesPaths(pts(['-200.0000', '-100.0000']), 10, 10).line)).toEqual([[0, 10], [10, 0]]);
+    expect(pairs(seriesPaths(pts(['-200.0000', '-100.0000']), 10, 10).line)).toEqual([[0, 9.17], [10, 0.83]]);
   });
 });
 
