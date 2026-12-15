@@ -149,6 +149,14 @@ test.describe('a parent with its own accounts (criterion 1)', () => {
     await expect(card(page, 'Summary')).not.toContainText('$30,000');
     for (const t of ['Grocery Co.', 'Corner Shop', 'Book Store']) await expect(card(page, 'Recent activity')).not.toContainText(t);
   });
+  // design-check.md D2 (DESIGN § Delta coloring): Home's one entry is older than a month, so its change is exactly $0.00
+  test('a change of exactly $0.00 reads in muted ink with no arrow (design check D2)  [red if: it takes the foreground, positive or negative ink]', async ({ page }) => {
+    await open(page, ids().home);
+    const change = page.getByTestId('net-worth-change');
+    await expect(change).toHaveText('$0.00 (0.0%) 1 month change');
+    await expect(change).toHaveClass(/(^|\s)text-muted-foreground(\s|$)/);
+    await expect(change).not.toHaveClass(/text-positive|text-destructive/);
+  });
 });
 
 // The seed-less states (DESIGN §5.2 "Dashboard with nothing to sum"; frames #no-accounts, #no-entries and their -viewer forms @ 2771ec25).
