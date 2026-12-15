@@ -48,6 +48,19 @@ Read against the tree at `37c190de` (main after PR #243; migrations to 0058). PO
 
 **New tax tags** (template-options.md "Tags to add") are `tax_tag` data rows inside existing groups: the guard reads the table, so no guard change; each needs a label in `apps/web/src/lib/accounts/copy.ts`.
 
+## template-rows.md checked (@ 24fdcc93)
+
+**Number clash: 3200.** Base holds 3200 Reconciliation adjustments (system_key `reconciliation_adjustments`, `0054:46`), so every entity has it. Trust 3200 "Contributions to principal" and Corporation 3200 "Capital stock" break `ledger_account_entity_id_number_key`. The rows hold no system_key, so `apply_chart_template` does not skip them. The insert inside `seed_chart` fails (23505) and the entity INSERT fails with it: a Trust or Business could not be created. Proposed (the product-manager's call): Trust 3300 Contributions to principal (children 3305-3320), 3400 Distributions to beneficiaries; Corporation 3300 Capital stock, 3400 Additional paid-in capital, 3500 Shareholder distributions. The build's test applies each template to a fresh entity of each type.
+
+**Otherwise sound.** 125 rows (Trust 54, Corporation 71). No number repeats within a template. Every parent is in its own template or is a base root (1000-7000). Children under base groups need no system_key (`apply_chart_template` resolves a base parent by number → system_key). 1600, 2200, 3300, 3400 and 3500 are free in base.
+
+**Q10: Fixed assets 1600 under 1000 with nature_class NULL, 1605 beneath it.**
+- Guard: accepted. As `poly_journal`, R1 (class asset = parent's), R2 (debit for 1600; 1605 under POLY-215's contra rule), R3/R4 (no tag outside the four groups), R5 (1000 and 1600 are neither custodial nor posted-by-key), R6 (NULL = parent 1000's NULL) all hold. The P rules bind `poly_app` only. The same shape already exists: an "other asset" 1000-NNN (`0052` P7).
+- Postable: both 1600 and 1605 (asset, system_key NULL, parent set; `reads.ts:63`), so both appear in the manual-entry and recategorize pickers. The parent is postable too, as every non-system balance-sheet parent is today.
+- Dashboard: `balanceSheet` (`packages/ledger/src/dashboard.ts:165`) makes one group per direct child of Assets, so "Fixed assets" is its own asset group. Its book is the subtree's signed sum, net of 1605 (correct net book value). Net worth counts both (class asset).
+- Allocation: left out. `natureTotals` and `accountGroups` read nature_class NOT NULL only. The chart's counts label reads "outside allocation" (`apps/web/src/lib/accounts/view.ts:97`). This is today's behaviour for other assets.
+- Adding a child under 1600: Add account takes nature NULL from the parent and numbers it 1600-NNN (P7 fallback). Whether a user may add a contra child is POLY-215's rule.
+
 ## Open points
 
 1. **Live Trust and Business entities.** Recommend: the new templates seed new entities only; live entities keep their charts (a backfill meets user-added numbers and sibling names). Alternative: apply in 0060 with a collision refusal like 0054's 3200 seed.
