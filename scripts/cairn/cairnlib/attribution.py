@@ -46,11 +46,13 @@ _MILESTONE_REL_PATHS = ("process/cairn/milestones/", "process/cairn/archive/mile
 
 # POLY-230: per-file lookup caches, process-lifetime. A long-running receiver calls
 # `milestone_windows` on every flush; the answer for a file only changes when the file does.
-# Key: (repo root, relative path, mtime_ns, size). Only a successful, non-empty origin lookup
-# is stored, so an uncommitted file is retried on the next call and a window appears once its
-# creation commit exists. A rewritten file (new mtime/size) is looked up again.
+# `_ORIGIN_CACHE` key: (repo root, relative path, mtime_ns, size); only a successful origin
+# lookup is stored (a creation date is fixed once found), so an uncommitted file is retried and
+# a window appears once its creation commit exists. `_STATUS_CACHE` values come from git
+# history, so its key also carries HEAD's sha: a commit invalidates every status lookup, and an
+# empty result is stored too (it is a valid answer for that file at that HEAD). No HEAD, no store.
 _ORIGIN_CACHE: Dict[Tuple[str, str, int, int], str] = {}
-_STATUS_CACHE: Dict[Tuple[str, str, int, int], List[str]] = {}
+_STATUS_CACHE: Dict[Tuple[str, str, int, int, str], List[str]] = {}
 
 
 def _file_key(repo_root: Path, rel_path: str) -> Optional[Tuple[str, str, int, int]]:
@@ -109,7 +111,8 @@ def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, 
     the same 24 files. Every later call in the same process re-reads the
     files (glob + stat, no git) and spawns git only for a file that is new
     or whose mtime/size changed (`_ORIGIN_CACHE`, `_STATUS_CACHE`): 24
-    files take about 3 ms warm (the test bound is 0.5 s). A milestone file added while a receiver
+    files take about 7 ms warm on the real repo (one `git rev-parse HEAD` when
+    milestones tie; the test bound is 0.5 s). A milestone file added while a receiver
     runs gets its window on the first flush after its creation commit
     exists; flushes before that attributed to the windows then known.
     Never per datapoint or per record, and never on the hook path
@@ -256,8 +259,17 @@ def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, 
     if tie_group_indices:
         removed: Set[int] = set()
         adjusted_start: Dict[int, str] = {}
+        try:
+            head = subprocess.run(
+                ["git", "-C", str(repo_root), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10,
+            )
+            head_sha = head.stdout.strip() if head.returncode == 0 else ""
+        except (OSError, subprocess.TimeoutExpired):
+            head_sha = ""
+
         def _status_lines(rel_path_i: str) -> Optional[List[str]]:
-            status_key = _file_key(repo_root, rel_path_i)
+            base_key = _file_key(repo_root, rel_path_i)
+            status_key = base_key + (head_sha,) if (base_key and head_sha) else None
             cached = _STATUS_CACHE.get(status_key) if status_key else None
             if cached is not None:
                 return cached

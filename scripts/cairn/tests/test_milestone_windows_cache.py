@@ -117,6 +117,24 @@ class MilestoneWindowsCacheTests(unittest.TestCase):
         self.assertEqual(len(calls), 1, "only the changed file is looked up again")
 
 
+class StatusCacheInvalidatedByCommitTests(unittest.TestCase):
+    def test_status_edit_then_commit_with_no_further_file_change_gives_the_new_window(self):
+        root = helpers.make_empty_tmp_dir(self)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(root), check=True)
+        for i in (0, 1):  # two planned milestones created in one commit: a tie group
+            d = root / "process" / "cairn" / "milestones"
+            d.mkdir(parents=True, exist_ok=True)
+            (d / f"POLY-T{i}.md").write_text(f"---\nid: POLY-T{i}\nname: tie {i}\nstatus: planned\n---\n\nbody\n", encoding="utf-8")
+        _commit(root, 0, "add both")
+        self.assertEqual(cairn.milestone_windows(root), [], "both still planned: no window yet")
+        path = root / "process" / "cairn" / "milestones" / "POLY-T0.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("status: planned", "status: in-progress"), encoding="utf-8")
+        cairn.milestone_windows(root)  # a flush before the commit
+        _commit(root, 30, "start T0")  # no further change to the file after this
+        # The window starts at the status commit (i=30 -> 00:00:30Z), not at the shared creation commit.
+        self.assertEqual(cairn.milestone_windows(root), [("2026-01-01T00:00:30Z", "POLY-T0")])
+
+
 def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
