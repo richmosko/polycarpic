@@ -95,7 +95,7 @@ describe('what Posted names, and what a viewer is told', () => {
     expect(postedPath(entry(line('debit', '1.00'), elsewhere))).toBeNull();
   });
   it('puts the account code before the treatment on a grouped or viewer row, as the pencil row reads (POLY-218 F5)  [red if: "Not deductible" alone]', () => {
-    const tagged = { ...line('debit', '1.00'), number: '7100', taxTag: 'not_deductible' };
+    const tagged = { ...line('debit', '1.00'), number: '7100', taxTag: 'not_deductible' } as unknown as ReturnType<typeof line>;
     expect(postedTagLine(entry(tagged, { ...tagged, amount: '2.00' }))).toBe('7100 · Not deductible');
     expect(postedTagLine(entry(line('debit', '1.00')))).toBe('7250');
     expect(postedTagLine(entry(tagged, elsewhere))).toBe('Not deductible');
@@ -134,10 +134,10 @@ describe('the dialog', () => {
 describe('a row’s own Post or save, refused because the row changed (POLY-218)', () => {
   const ctx = { entity: 'Family Trust', group: false, payee: 'Whole Foods Market', inline: true };
   it('reads the drawn toast text, which says Review and never Close  [red if: the dialog’s "Close and open it again"]', () => {
-    for (const code of ['changed', undefined]) {
+    for (const code of ['changed', 'stale']) {
       expect(refusalOf({ status: 409, code }, { ...ctx, action: 'post' })).toMatchObject({ lead: 'Not posted.', text: 'Whole Foods Market changed since you loaded the page, so nothing was posted. Review it again.' });
     }
-    expect(refusalOf({ status: 404 }, { ...ctx, action: 'save' }).text).toBe('Whole Foods Market changed since you loaded the page, so nothing was saved. Review it again.');
+    expect(refusalOf({ status: 404, code: null }, { ...ctx, action: 'save' }).text).toBe('Whole Foods Market changed since you loaded the page, so nothing was saved. Review it again.');
   });
   it('leaves the dialog’s text as it is  [red if: the dialog loses Close]', () => {
     expect(refusalOf({ status: 409, code: 'changed' }, { ...ctx, inline: false, action: 'save' }).text).toMatch(/Close and open it again/);

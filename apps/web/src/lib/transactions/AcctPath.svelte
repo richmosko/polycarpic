@@ -20,6 +20,7 @@
 
 {#snippet sep()}<span class="acct-sep" aria-hidden="true"><Icon name="chevronRight" class="" /></span><span class="sr-only"> › </span>{/snippet}
 
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (focus lands here only once the path is unfolded, so it is never lost; -1 keeps it out of the tab order) -->
 <span class="acct-path" class:is-unfolded={folds && open} title={path} bind:this={el} tabindex={folds && open ? -1 : undefined}
   >{#if folds}<span class="acct-seg">{head[0]}</span>{@render sep()}<span class="acct-mid"
       >{#each head.slice(1) as seg, i (i)}<span class="acct-seg">{seg}</span>{@render sep()}{/each}</span
