@@ -1,6 +1,6 @@
 ---
 id: POLY-M6
-name: Production readiness
+name: Edge Readiness
 kind: product
 major: POLY-V1
 status: planned
@@ -9,6 +9,8 @@ ga: false
 ---
 
 **Layers:** L0 platform, L1 identity, the edge (docs/ARCH §2.1, §11).
+
+**Re-cut 2026-12-15** (`process/DECISIONS.md`): production readiness is now three milestones that can run side by side. This one holds the edge: POLY-163, POLY-157 and POLY-156, one lane since all three change the Caddyfile; its part of the definition below is the edge limits and the maintenance page. POLY-M6a holds backup, monitoring and deploy gates (POLY-158, POLY-159, POLY-103, POLY-165); POLY-M6b holds the auth and scanning gates (POLY-155, POLY-135). The definition of done, the lists and the filing rule below cover all three.
 
 **Definition of done:** every condition on opening prod to the internet and on holding real household data is met and shown on staging or a test box. The edge limits, the maintenance page and the monitoring hold under abuse and failure. A bad migration can be rolled back by copying a pre-migration backup back into prod, and the off-box bucket check runs daily. The auth gates for a second person are in. Prod is not deployed here: prod accepts only a `v1.*` tag, which is POLY-1.0's, and no real data is loaded before the restore drill (POLY-116) passes (`process/DECISIONS.md`, 2026-11-06).
 

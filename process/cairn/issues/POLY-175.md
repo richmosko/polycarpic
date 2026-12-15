@@ -2,7 +2,7 @@
 id: POLY-175
 title: Hand over a Person entity
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M9
 parent: null
 blocked_by: []
 assignee: product-manager
@@ -10,7 +10,7 @@ labels: [story]
 priority: P3
 pr: null
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 
 Raised in POLY-129's design review (2026-12-01). The Principal decided that "New entity" may create a Person entity for someone with no account, such as a child with custodial accounts. That Person belongs to its creator. If the person it describes later signs up, sign-up makes them a fresh Person entity of their own, and nothing lets them say "this existing one is me": inviting them as an owner leaves them with two Person entities.

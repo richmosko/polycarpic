@@ -2,7 +2,7 @@
 id: POLY-218
 title: POLY-211 follow-ups
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2a
 parent: null
 blocked_by: []
 assignee: null

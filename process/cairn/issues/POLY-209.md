@@ -2,7 +2,7 @@
 id: POLY-209
 title: Chart templates and chooser
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 
 Split from POLY-65 (Principal's decision 7, 2026-12-10). POLY-65 built the template mechanism and the Person template (also used for Household); Trust, Business and Holding get the bare groups.

@@ -2,7 +2,7 @@
 id: POLY-112
 title: Co-owner approvals + founder
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M7
 parent: null
 blocked_by: [POLY-90, POLY-91, POLY-93]
 assignee: null
@@ -11,7 +11,7 @@ labels: [db, tenancy, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-07
+updated: 2026-12-14
 ---
 
 On an entity with more than one owner, inviting a member or raising a role, removing or demoting a co-owner, and any cap-table edit take effect only once every other owner approves (P5b, R-19; ARCH §3.1b; SECURITY §4.2.2, A-20, A-22, C-28). Placed in POLY-1.0, not M1 as the PM drafted (lead ruling, 2026-11-08, per ARCH §11): the M1 database gate refuses these actions on multi-owner entities until this ships. POLY-70 carries the viewer experience.

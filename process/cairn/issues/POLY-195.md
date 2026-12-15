@@ -2,7 +2,7 @@
 id: POLY-195
 title: Entry and account attachments
 status: backlog
-milestone: POLY-M3
+milestone: POLY-M3a
 parent: null
 blocked_by: [POLY-107, POLY-108, POLY-191]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-06
-updated: 2026-12-08
+updated: 2026-12-14
 ---
 
 A manager or above attaches supporting documents to an entry, draft or account and unlinks them; viewers read and download. Tables attachment, attachment_blob and entry_attachment with entity_id composite FKs. ARCH §3.5, SECURITY T-37 / C-46. Attaching to a draft needs the drafts issue; entry and account attachments need only POLY-107 and POLY-108. Split from POLY-64 on 2026-12-06.

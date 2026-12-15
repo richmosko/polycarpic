@@ -2,7 +2,7 @@
 id: POLY-115
 title: Account deletion in-flow
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M12
 parent: null
 blocked_by: [POLY-114, POLY-112]
 assignee: null
@@ -11,7 +11,7 @@ labels: [auth, tenancy, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 On a request to delete their account, the user sees every entity where they are sole owner and chooses per entity: transfer to a named existing member, purge, or abort the whole deletion (PRD §5; ARCH §3.4a; SECURITY §4.6, C-52, A-30). Choices come first, effects last. A founder of a multi-owner entity names a successor. Placed in POLY-1.0 (PM recommendation, adopted).

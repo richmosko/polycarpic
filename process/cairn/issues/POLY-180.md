@@ -2,7 +2,7 @@
 id: POLY-180
 title: Shell and offers: second polish batch
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M11
 parent: null
 blocked_by: []
 assignee: frontend-lead
@@ -10,7 +10,7 @@ labels: [polish, frontend]
 priority: P3
 pr: null
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 
 One batch of small items left by POLY-177 and POLY-178 (PR #182), none of them a fault in what shipped. Sources: `process/cairn/reviews/POLY-177/design-review.md` (the designer's five follow-ups) and `verdict.md` (F1–F5). Rows that change what a user sees go to the ux-designer before any build.

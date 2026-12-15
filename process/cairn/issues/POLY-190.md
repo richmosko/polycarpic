@@ -2,7 +2,7 @@
 id: POLY-190
 title: Restore drill follow-ups 1
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: [infra, ledger, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-14
 ---
 
 Follow-ups from the POLY-107 loop on the restore drill's ledger check (DR9, DR12). Sources: `security-review.md` "Drill review" and "Drill fix review", `security-conditions.md` R15 and R15a.

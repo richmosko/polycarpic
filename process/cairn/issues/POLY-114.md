@@ -2,7 +2,7 @@
 id: POLY-114
 title: Entity purge + former holder
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M12
 parent: null
 blocked_by: [POLY-110, POLY-93]
 assignee: backend-lead
@@ -11,7 +11,7 @@ labels: [db, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 A sole owner's whole-entity purge through app.purge_entity (poly_purge) with its guards in order (ARCH §3.4; SECURITY §4.5, OQ-4, OQ-23), and the purge of an entity that holds units on other cap tables (ARCH §3.4b, A-19, OQ-33): the id-only tombstone, the former-holder notice and label, and the split read rule.

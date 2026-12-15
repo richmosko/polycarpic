@@ -2,7 +2,7 @@
 id: POLY-70
 title: Household shared-access / viewer-role experience
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M9
 parent: null
 blocked_by: [POLY-62, POLY-112]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-09-27
-updated: 2026-11-08
+updated: 2026-12-14
 ---
 
 PRD §4 Story 8. Depends on entity/membership schema. Source: docs/PRD/index.html

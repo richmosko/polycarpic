@@ -2,7 +2,7 @@
 id: POLY-182
 title: Public home and linked pages
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M11
 parent: null
 blocked_by: []
 assignee: frontend-lead
@@ -10,7 +10,7 @@ labels: [frontend, security, design]
 priority: P2
 pr: null
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 
 From the Principal's staging review on 2026-12-01. `/` redirects a signed-out visitor to Sign in; DESIGN already draws a public landing page (`docs/DESIGN/styled-screens/home.html`) that was never built. Sign in and Sign up name Terms of Service, Privacy Policy and "Set up your own instance" as plain text because those pages do not exist (DESIGN 5.14: never a dead link). Design first; the Principal supplies or approves the Terms and Privacy text.

@@ -2,7 +2,7 @@
 id: POLY-197
 title: Rules management page
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M10
 parent: null
 blocked_by: [POLY-191, POLY-65]
 assignee: null
@@ -10,7 +10,7 @@ labels: [rules, design]
 priority: P3
 pr: null
 created: 2026-12-06
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
 A page and flow for managing an entity's import rules in one place. POLY-191 lets a manager create a rule from a transaction in the review dialog and remove it there, and nothing more (Principal's decision 7, 2026-12-06, which asked for this page to be filed for a much later feature). Categories and tax tags on rules arrive with POLY-65.

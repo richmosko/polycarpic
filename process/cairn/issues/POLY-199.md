@@ -2,7 +2,7 @@
 id: POLY-199
 title: Split entries inline
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M10
 parent: null
 blocked_by: [POLY-191]
 assignee: null
@@ -10,7 +10,7 @@ labels: [import, design]
 priority: P3
 pr: null
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 Show a saved split entry's lines inline on the For review list, so it can be posted with the same one-click flow as a one-line draft (Principal's request, 2026-12-06, filed for a much later feature).

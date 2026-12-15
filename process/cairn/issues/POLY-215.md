@@ -2,7 +2,7 @@
 id: POLY-215
 title: Contra accounts
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2a
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 A manager can mark an account as a contra account, so its normal balance is the opposite of its class: accumulated depreciation under Assets is credit-normal, owner draws under Equity are debit-normal. Raised by the Principal on POLY-211's screens (2026-12-11), who asked for a toggle at account creation; agreed as its own issue, to run before POLY-206.
