@@ -1128,7 +1128,7 @@ Drawn in `styled-screens/contra-accounts.html`, every state at desktop and at ph
 | Contra liability | Set opening balance help | What it takes off what you owe on that date. |
 | Any contra account | Adjust balance | None: Adjust balance is custodial only, and a custodial account is never contra. |
 
-**Edit account's texts, to pin in tests.** `<number>` and `<name>` are the account's number and its name after Save; `<parent number> <parent name>` is the account it sits under. Each toast is § Accounts added by hand's toast; each refusal is the `.post-refusal` note at the top of the dialog.
+**Edit account's texts, to pin in tests.** `<number>` and `<name>` are the account's number and its name after Save (in a refusal, its stored name, since nothing was saved); `<parent number> <parent name>` is the account it sits under. Each toast is § Accounts added by hand's toast; each refusal is the `.post-refusal` note at the top of the dialog.
 
 | Case | Text |
 |---|---|
