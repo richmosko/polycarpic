@@ -1,5 +1,7 @@
 # POLY-209 ruling: chart templates and chooser
 
+Revision 1: seceng's read (`seceng-209-read.md`) folded in: W1 in §1.5, W2-W7 in §7, and the copy's contra order in §2.
+
 Inputs: `inventory.md` @ 45c45199; the calls on `POLY-209.md` @ 43feefb2; rows `template-rows.md` @ 09d70eaf (Trust 55, Corporation 70); drawings `docs/DESIGN/styled-screens/chart-templates.html` and `design-system-spec.md` § Chart templates @ c6af1e65; POLY-215 `ruling.md` @ b1c810a4 (0059: `ledger_account.contra`, `chart_template_account.contra` with `chart_template_account_side_check`, poly_app `INSERT (contra)`, `apply_chart_template` copies `contra`, `createAccount` takes `contra?`).
 
 **The build starts when 0059 is on main** and this branch has merged main. No guard edit: the shape guard, `journal_line_12_postable`, `check_import_entry` and the postable predicate are untouched.
@@ -10,7 +12,7 @@ Inputs: `inventory.md` @ 45c45199; the calls on `POLY-209.md` @ 43feefb2; rows `
 2. **Templates.** Add `chart_template` keys `trust` and `corporation`. Map `chart_template_for_type`: `trust` → `trust`, `business` → `corporation`; `holding` stays `bare`. Insert the 125 rows exactly as `template-rows.md` @ 09d70eaf (number, name, parent_number, class, contra, tax_tag; side from class and contra, so the 0059 CHECK holds). Contra rows: Trust 3400; Corporation 1605, 3500, 4315.
 3. **Label rows.** Corporation also holds three rows that carry a base row's system_key and number, parent NULL, the base row's class and side: 5000 "Operating expenses" (`investment_expense`), 6000 "Deductible contributions" (`deductible_expense`), 7000 "Non-deductible expenses" (`living_expense`). They are never inserted; they only name.
 4. **Column (seceng reads this part).** `entity.chart_template text NULL`, FK → `chart_template(key)`, CHECK `chart_template_not_base` `(chart_template IS NULL OR chart_template <> 'base')`. `GRANT INSERT (chart_template) ON public.entity TO poly_app`; no role gets UPDATE on it. No backfill: NULL means "the type's template". 0050 applied the type map to every live entity, so `coalesce(chart_template, type map, 'bare')` is the template each live entity was seeded with.
-5. **Reads.** `GRANT SELECT` on `chart_template`, `chart_template_account`, `chart_template_for_type` to poly_app, each with a `FOR SELECT TO poly_app USING (true)` policy. The rows are system data and hold nothing of a tenant.
+5. **Reads.** `GRANT SELECT` on `chart_template`, `chart_template_account`, `chart_template_for_type` to poly_app, each with a `FOR SELECT TO poly_app USING (true)` policy. The rows are system data and hold nothing of a tenant. The `USING (true)` policies hold only while every row of the three tables is system data written by migrations. No login role gets INSERT, UPDATE or DELETE on them. A template saved from an entity's chart (POLY-233) does not go into these tables under these policies. It needs its own ruling and a policy scoped to its owner first.
 6. **Apply.** DROP `app.apply_chart_template(uuid, text)`. CREATE `app.apply_chart_template(p_entity uuid, p_template text, p_names text DEFAULT NULL)` with 0059's body and two changes:
    - (a) When `p_template <> 'base'`, every row whose system_key is a `base` row's system_key is left out of the walk and of the INSERT. Otherwise its generated id becomes the parent of the group's children and is never inserted, and the guard refuses "parent is not visible".
    - (b) The inserted name is `coalesce((SELECT o.name FROM chart_template_account o WHERE o.template_key = p_names AND o.system_key = x.system_key AND x.system_key IS NOT NULL), x.name)`.
@@ -25,8 +27,16 @@ Inputs: `inventory.md` @ 45c45199; the calls on `POLY-209.md` @ 43feefb2; rows `
   1. Source check before the INSERT: not purged, and `app.has_role(source, 'manager')`. Anything else → `copy_source` (one refusal, 404 shape).
   2. Count the copyable rows. Over the cap (§4) → `copy_too_large`.
   3. Insert the entity with `chart_template` = the source's effective template (coalesce as §1.4).
-  4. Copyable source rows: active, no system_key, no custodial_account_id, not under `legacy_expenses`. Match key: (number, parent number, tax_tag).
-  5. (a) Remove every target row of the chart's own making with no match, deepest first, through `removeAccount`. (b) Walk the source rows in depth order. A matched row gets `editAccount` when its name or contra differs. An unmatched row is created under its mapped parent with the source's number, name, tag and contra. A parent maps to the target row with the same system_key (system parent) or the same number.
+  4. Copyable source rows: active, no system_key, no custodial_account_id, not under `legacy_expenses`.
+     - A target row of the chart's own making *matches* a copyable source row when these are equal: number, parent number, tax_tag and **contra**.
+     - Its parent must also be a system row or itself matched, so the test is recursive from the top.
+     - An unmatched row therefore has no matched row anywhere under it.
+  5. (a) Remove every unmatched target row, deepest first, through `removeAccount`. (b) Walk the source rows in depth order:
+     - A matched row is renamed (`renameAccount`) when its name differs; nothing else about it changes.
+     - An unmatched row is created under its mapped parent with the source's number, name, tag and contra.
+     - A parent maps to the target row with the same system_key (system parent) or the same number.
+
+     The copy never changes a row's contra flag. A template row whose flag differs from the source's is removed with its whole subtree and created again in depth order, so 0059's C3 (sub-accounts) and R7 (under a contra parent) never refuse.
   6. Any refusal → `copy_row` carrying the source row's number, name and reason, and the whole transaction rolls back.
 - **The number is taken only here.** A non-exported `createAccountAt(tx, entityId, input & { number })` shares `createAccount`'s body. It checks the number against the P7 forms for the parent and refuses `bad_number`; P7 refuses in the database anyway. `CreateAccountInput` and `createAccountBody` gain no number.
 - **Reads.** `chartTemplates(tx)`: the four built-in options with their counts and the type each suggests. `templateRows(tx, key)` for Preview. `copySources(tx)`: entities where the caller is manager or owner, with copyable counts (categories = income/expense; other accounts), a zero total marked. Copy Preview reuses `chartTree` on the source, filtered to copyable rows.
@@ -72,7 +82,8 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
 
 - T1. A Corporation created and only the 5000 name read: an apply that inserts the label rows fails the guard first. Assert entity creation succeeds and that 5150's parent is the base 5000 row (same id as `system_key = 'investment_expense'`), named "Operating expenses".
 - T2. Template seeding tested as superuser: the guard and grants are skipped. Create each type through `createEntity` as poly_app, and assert row count = base + template and each row's number, parent number, class, side, contra and tag against `template-rows.md`.
-- T3. Copy fidelity by count only: renumbering passes. Compare source and target row by row on (number, name, parent number, tag, contra, class) and the group names, after a source that has renamed, removed, inactivated and added rows and flipped one contra.
+- T3. Copy fidelity by count only: renumbering passes. Compare source and target row by row on (number, name, parent number, tag, contra, class) and the group names, The source has renamed, removed, inactivated and added rows. It also has a template row flipped to contra with accounts added under it after the flip, and a template child re-added under it with its template number. Red on a build that flips contra with `editAccount` (C3 refuses and the copy rolls back) or matches without the parent and contra terms.
+- W2-W7: as `seceng-209-read.md` (this directory), each a test except W6's no-definer read and W7, which are read at the build review.
 - T4. `copy_source` tested with a missing id only: a viewer member passes a wrong check. Refuse for a viewer, a non-member, a purged source, and a missing id, each with the same body and no entity created.
 - T5. A number on `POST …/accounts` → 400 (strict body). `createAccountAt` is not exported from `@poly/ledger` (import test).
 - T6. Raw `INSERT … chart_template = 'base'` as poly_app → 23514. `UPDATE entity SET chart_template` as poly_app → 42501.
