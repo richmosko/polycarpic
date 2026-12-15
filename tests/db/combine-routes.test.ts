@@ -233,12 +233,17 @@ describe('400 invalid, 413 too_large, 429 too_many (SC13)', () => {
   it('limit(\'entry\'), shared with the hand-entry routes: the 61st request of a minute is 429 {code:"too_many"}  [red if: the route not rate-limited]', async () => {
     const u = signedIn(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, db);
+    // the windows are fixed epoch minutes; Date is frozen 1 s into the next minute, so the 62 requests share one window (CI run 49481581101 straddled a reset)
     const answers: number[] = [];
-    // each request passes the schema and is refused by the ledger without writing (422 combine_entries)
-    for (let i = 0; i < 61; i++) answers.push((await combineRoute(w.e, u, body([UNKNOWN, UNKNOWN.replace('dead', 'beef')], []))).status);
-    expect(answers.slice(0, 60).every((x) => x === 422), 'the first 60 are 422').toBe(true);
-    expect(answers[60]).toBe(429);
-    expect(refusal(await combineRoute(w.e, u, body([UNKNOWN, UNKNOWN.replace('dead', 'beef')], [])))).toEqual(refused(429, 'too_many'));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime((Math.floor(Date.now() / 60_000) + 1) * 60_000 + 1_000);
+      // each request passes the schema and is refused by the ledger without writing (422 combine_entries)
+      for (let i = 0; i < 61; i++) answers.push((await combineRoute(w.e, u, body([UNKNOWN, UNKNOWN.replace('dead', 'beef')], []))).status);
+      expect(answers.slice(0, 60).every((x) => x === 422), 'the first 60 are 422').toBe(true);
+      expect(answers[60]).toBe(429);
+      expect(refusal(await combineRoute(w.e, u, body([UNKNOWN, UNKNOWN.replace('dead', 'beef')], [])))).toEqual(refused(429, 'too_many'));
+    } finally { vi.useRealTimers(); }
   });
 });
 
