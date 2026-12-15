@@ -36,3 +36,7 @@ From POLY-211 (2026-12-12): the reserved account names "Retained earnings" and "
 ### @team-lead — 2026-12-15
 
 From POLY-218's inventory (C13, C6v), for this loop's ruling: a viewer sees tax treatment in an entry's trail, crossed-out legs included. The Principal answered "show it" on 2026-12-14. It changes what the trail read returns to a viewer, a read's role rule, so seceng rules it here; it did not fit a Light loop.
+
+### @team-lead — 2026-12-15
+
+From POLY-215 (the Principal's pick, 2026-12-15): in balances, a contra account shows under its parent as a deduction, "Less: Accumulated depreciation ($5,000)", so the column adds; in its own register its balance reads on its own side ($5,000 Cr). Passed over: positive with only the badge; a minus sign everywhere. Display only, no stored change.

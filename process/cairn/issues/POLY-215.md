@@ -47,3 +47,11 @@ The Principal's picks from POLY-232 (2026-12-15), source `process/cairn/reviews/
 ### @team-lead — 2026-12-15
 
 Feature started under the Principal's milestone grant of 2026-12-15. Branch: `feature/poly-215-contra-accounts`. Tier Full. Order: the designer draws the toggle on every class (the category dialog included) and the architect writes the inventory; then one ruling; seceng's conditions against the pushed ruling sha; qa and builders after the ruling review. Estimate $100–160.
+
+### @team-lead — 2026-12-15
+
+Decisions on the architect's nine open points (inventory.md §4 @ 5fcd2c3a), 2026-12-15.
+- **Q6, the Principal's pick ("Option 2 please"):** under its parent a contra account shows as a deduction, "Less: Accumulated depreciation ($5,000)", so the column adds as on a printed balance sheet; in its own register the balance reads on its own side, $5,000 Cr. Passed over: positive on its own side with only the badge (the architect's recommendation, one number everywhere); a minus sign everywhere. The screens are POLY-206's; this loop makes the chart read carry what that display needs (contra flag and stored side) and the designer draws the row.
+- Lead's calls, each the architect's recommendation: Q1 a stored `contra` flag with a table CHECK tying side to class and flag on `ledger_account` and `chart_template_account` (passed over: derive it from a side mismatch). Q3 a sub-account takes its parent's flag. Q4 sentences speak of the account's own balance; the designer writes the exact texts. Q5 custodial accounts are never contra. Q7 templates carry the flag; POLY-209 adds the rows. Q8 the API gains `contra` on create and on the chart row. Q9 the opening balance is still offered.
+- Q2 is the architect's to rule; the recommendation (a change only while the account has no lines and no sub-account) stands unless seceng's conditions say otherwise.
+- Not decided: the designer's open points, due with the drawings.
