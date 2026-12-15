@@ -844,7 +844,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backup == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25 # measured 1067 s (job 18 m 14 s) and 1172 s of tests; the split into shards follows
     permissions:
       contents: read
     steps:
