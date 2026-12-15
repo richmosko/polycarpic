@@ -108,10 +108,10 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    - No existing count or expected number changes. The one exception is `tests/db/chart-templates.test.ts`'s type-map and key-list pins, which move to 0060's map.
    - An existing assertion still red after this is a finding sent to me, never edited.
 
-## Addendum 2 (to qa-engineer-209; against qa's fixture survey, 2026-12-15: Addendum 1's 13 files + 14 e2e fixtures + `serve.ts` + 45 `tests/db/*.test.ts`)
+## Addendum 2 (to qa-engineer-209; against `fixture-survey.md`, the record of 13 files by Addendum 1 and 37 by this addendum)
 
 1. **No default only tests use.** The database default is the product's (§1.7), and a test-only default would run the suite on a schema production does not have. From 0060 on, every head-schema **fixture** (setup code, not the action under test) that creates a `trust` or `business` names `'bare'`, as Addendum 1 §4 does. Person, household and holding creates are unchanged; their templates do not change.
-2. **The 59 unnamed files get the same one-line edit** with the same comment, counted: 14 e2e fixtures, `serve.ts`, and 45 `tests/db` files. No shared helper in this loop: moving 59 files onto a new helper is a refactor with its own risk, and it is not needed to keep meaning. File it on POLY-187 as tooling.
+2. **37 more files get the same one-line edit** with the same comment: 13 e2e fixtures, `serve.ts`, and 23 `tests/db` files (31 sites). The survey's other 22 `tests/db` files were each checked against `fixture-survey.md`. In `entities-api` every create is the action under test (so are the refusal sites left in `identity-marker`, `second-step-challenge` and `tenancy`, files counted in the 23). `custodial-seed` gets the one edit point 6 rules. Nine plant the entity before 0060 (migration tests). In ten, the word `trust` is layout data. A pre-0060 planted entity reaches 0060 with `chart_template` NULL, as §1.4 rules. No shared helper in this loop; file it on POLY-187 as tooling.
 3. **The action under test keeps the product default.** It stays as written and takes the type's template:
    - `entities.spec.ts`'s New entity dialog flows;
    - the API posts that test the request itself (origin, content type);
