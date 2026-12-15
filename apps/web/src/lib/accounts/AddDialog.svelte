@@ -5,7 +5,8 @@
   import Icon from '../shell/Icon.svelte';
   import Frame from '../connections/Frame.svelte';
   import { createAccount, type AccountAnswer } from './api';
-  import { ACCT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
+  import { ACCT_COPY as C, CONTRA_COPY as K, GROUP_NAMES, tagGloss, tagName } from './copy';
+  import ContraField from './ContraField.svelte';
   import { COUNTS_COPY, HELD_COPY, NATURE_NAMES } from './copy-manage';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
@@ -44,7 +45,7 @@
   let held = $state<'yes' | 'no' | null>(asked ? (start?.add?.preselect === 'custodial' ? 'yes' : start?.add?.preselect === 'ledger' ? 'no' : null) : 'no');
   let under = $state<string | null>(start?.id ?? null);
   const parent = $derived(all.accounts.find((a) => a.id === under) ?? null);
-  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag }));
+  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null }));
 
   let name = $state('');
   let tag = $state<string | null>(null);
@@ -60,6 +61,13 @@
   $effect(() => {
     tag = needsTag && parent ? startingTag(parent, all.tags) : null;
   });
+  // The contra switch (POLY-215): off to start; under a contra account it is on and locked, and leaving one releases it, off.
+  let chosen = $state(false);
+  $effect(() => {
+    if (parent?.contra) chosen = false;
+  });
+  const contra = $derived(parent?.contra ? true : chosen);
+  const contraLock = $derived(parent?.contra ? { lead: K.underContraLead(parent.number), rest: K.underContraRest } : null);
   const groupLabel = $derived(parent ? (GROUP_NAMES[parent.group] ?? '') : '');
   const faults = { empty: C.nameEmpty, long: C.nameLong, chars: C.nameChars } as const;
   const counts = $derived(countsFor(parent));
@@ -93,7 +101,7 @@
       return;
     }
     busy = true;
-    const a = await createAccount(where.id, { parentId: parent.id, name: name.normalize('NFC').trim(), ...(needsTag && tag ? { taxTag: tag } : {}) });
+    const a = await createAccount(where.id, { parentId: parent.id, name: name.normalize('NFC').trim(), ...(needsTag && tag ? { taxTag: tag } : {}), contra });
     busy = false;
     if (!a.ok) return refuse(a);
     await invalidateAll();
@@ -156,6 +164,7 @@
             </p>
           {/if}
         </div>
+        <ContraField cls={parent?.class ?? null} on={contra} lock={contraLock} disabled={busy} onchange={(v) => (chosen = v)} />
         {#if needsTag}
           <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={busy}>
             <legend class="font-medium">{C.taxLabel}</legend>

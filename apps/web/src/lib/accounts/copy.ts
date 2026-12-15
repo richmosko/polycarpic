@@ -105,9 +105,7 @@ export const ACCT_COPY = {
   badTag: (group: string) => `That tax treatment doesn’t fit ${group}. Choose one from the list.`,
   forbidden: (entity: string) => `You’re no longer a manager in ${entity}, so nothing was saved. An owner can tell you why.`,
   added: (num: string, name: string, parent: string) => `Added ${num} ${name} under ${parent}`,
-  renameTitle: 'Rename account',
   renameHelp: 'The new name shows everywhere this account does, posted entries included.',
-  renameSubmit: 'Save name',
   notRenamed: 'Not renamed.',
   notEditableRename: 'This account is kept by the books or belongs to a custodial account, so it can’t be renamed here.',
   taxReadOnly: (tag: string) => `Tax treatment: ${tag} · can’t be changed`,
@@ -143,3 +141,53 @@ export const BANK_COPY = {
 } as const;
 
 export const PICKER_COPY = { search: 'Search by name', placeholder: 'Choose a category…' } as const;
+
+type Cls = 'asset' | 'liability' | 'equity' | 'income' | 'expense';
+type Side = 'debit' | 'credit';
+
+/** The class a contra account offsets, as its texts name it (POLY-215 ruling §5). */
+export const CLASS_NAMES: Record<Cls, string> = { asset: 'Assets', liability: 'Liabilities', equity: 'Equity', income: 'Income', expense: 'Expenses' };
+export const CLASS_POSSESSIVE: Record<Cls, string> = { asset: 'Assets’', liability: 'Liabilities’', equity: 'Equity’s', income: 'Income’s', expense: 'Expenses’' };
+const EXAMPLES: Record<Cls, string> = {
+  asset: 'accumulated depreciation',
+  liability: 'a discount on a loan',
+  equity: 'owner draws',
+  income: 'sales returns and discounts given',
+  expense: 'reimbursements and purchase discounts',
+};
+/** A class's own side: debit for assets and expenses, credit for the rest. Only for what the switch would make of a new account; a stored account's side is read, never derived. */
+export const classSide = (cls: Cls): Side => (cls === 'asset' || cls === 'expense' ? 'debit' : 'credit');
+const flip = (s: Side): Side => (s === 'debit' ? 'credit' : 'debit');
+
+/** Every word of the contra switch, its badge and Edit account (POLY-215 ruling §5; DESIGN § Contra accounts). */
+export const CONTRA_COPY = {
+  label: 'Contra account',
+  term: '· offsets its class',
+  help: (cls: Cls) => `Its balance reduces ${CLASS_NAMES[cls]} instead of adding to it, so its normal balance is the opposite side. For ${EXAMPLES[cls]} and the like.`,
+  /** The side the switch gives an account of this class. */
+  side: (cls: Cls, on: boolean): Side => (on ? flip(classSide(cls)) : classSide(cls)),
+  /** What follows "Normal balance Dr|Cr" under the switch. */
+  sideLine: (cls: Cls, on: boolean) =>
+    on
+      ? ` · the opposite of ${CLASS_NAMES[cls]}. A ${flip(classSide(cls))} raises it, and its balance comes off ${CLASS_POSSESSIVE[cls]} total.`
+      : ` · like every ${CLASS_NAMES[cls]} account. A ${classSide(cls)} raises it.`,
+  before: 'Choose Under first. The class it offsets comes from the account it’s under.',
+  underContraLead: (number: string) => `On, because ${number} is a contra account.`,
+  underContraRest: ' An account under a contra account offsets the same class, so it is one too.',
+  badge: (side: Side) => `Contra · ${side === 'debit' ? 'Dr' : 'Cr'}`,
+  tip: (side: Side, cls: Cls) => `Contra account: normal balance ${side}, the opposite of ${CLASS_NAMES[cls]}`,
+  glossLead: 'A ',
+  glossTerm: 'contra account',
+  glossRest: ' takes the opposite side of its class, so its balance comes off the class’s total. Its line says what happens to its own balance: “Accumulated depreciation, which offsets Assets, goes up by $500.00.”',
+  editMenu: 'Edit',
+  editTitle: 'Edit account',
+  save: 'Save',
+  saving: 'Saving…',
+  lockedEntriesLead: 'Can’t be changed: it has entries.',
+  lockedEntriesRest: ' The name can. If it’s wrong, add a new account with the right setting and move the entries to it with Correct entry.',
+  lockedChildrenLead: 'Can’t be changed: it has accounts under it.',
+  lockedChildrenRest: ' The name can.',
+  refusedLead: 'Not saved.',
+  refusedEntries: (number: string, name: string) => `${number} ${name} got its first entry after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again.`,
+  refusedChildren: (number: string, name: string) => `${number} ${name} got an account under it after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again.`,
+} as const;

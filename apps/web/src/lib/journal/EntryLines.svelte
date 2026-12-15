@@ -4,6 +4,7 @@
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
   import Icon from '../shell/Icon.svelte';
   import NormalBadge from './NormalBadge.svelte';
+  import ContraBadge from '../accounts/ContraBadge.svelte';
   import NothingFor from './NothingFor.svelte';
   import { outside } from './about';
   import { PICKER_FOOT } from './copy';
@@ -105,6 +106,7 @@
       <li><strong>Credit</strong> raises what you owe (a loan), what you earn and the owners’ stake, and lowers what you own.</li>
     </ul>
     <p class="ml-gloss-nb">Each account carries its <strong>normal balance</strong>, Dr or Cr: the side that raises it. What you own and what you spend are Dr; what you owe, what you earn and the owners’ stake are Cr.</p>
+    <p class="ml-gloss-nb">A <strong>contra account</strong> takes the opposite side of its class, so its balance comes off the class’s total. Its line says what happens to its own balance: “Accumulated depreciation, which offsets Assets, goes up by $500.00.”</p>
     <p>Each line says, under it, what it does to its account.</p>
   </div>
   {/if}
@@ -144,7 +146,7 @@
             {#snippet empty(query)}<NothingFor {query} {unlisted} />{/snippet}
             {#snippet badge(it)}
               {@const a = byId.get(it.id)}
-              {#if a}<NormalBadge side={a.normalSide} class="text-muted-foreground font-mono text-xs" title="Normal balance: {a.normalSide}" />{/if}
+              {#if a?.contra}<ContraBadge side={a.normalSide} cls={a.class} />{:else if a}<NormalBadge side={a.normalSide} class="text-muted-foreground font-mono text-xs" title="Normal balance: {a.normalSide}" />{/if}
             {/snippet}
           </CategoryPicker>
         </span>
@@ -192,7 +194,7 @@
       </div>
       {#if acct && !gone(line)}
         <div class="ml-note ml-effect" class:is-folded={fold} role="row"
-          ><span role="cell">Normal balance <NormalBadge side={acct.normalSide} />{normalTail(amount === null ? null : effectSentence(acct.class, side, acct.name, amount))}</span></div
+          ><span role="cell">Normal balance <NormalBadge side={acct.normalSide} />{normalTail(amount === null ? null : effectSentence(acct.class, side, acct.name, amount, { normalSide: acct.normalSide, contra: acct.contra }))}</span></div
         >
       {/if}
       {#if badAmount(line)}

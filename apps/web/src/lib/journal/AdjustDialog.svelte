@@ -19,6 +19,7 @@
   import { ADJUST_PICKER_FOOT } from './copy';
   import { dateOk, localToday, offered, splitAmount } from './model';
   import NormalBadge from './NormalBadge.svelte';
+  import ContraBadge from '../accounts/ContraBadge.svelte';
   import NothingFor from './NothingFor.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
   import { sendCorrection, sendDuplicates, sendEntry, type Direction, type JournalAnswer, type Summary } from './requests';
@@ -284,7 +285,7 @@
               {#snippet empty(query)}<NothingFor {query} {unlisted} />{/snippet}
               {#snippet badge(it)}
                 {@const a = listed.find((x) => x.id === it.id)}
-                {#if a}<NormalBadge side={a.normalSide} class="text-muted-foreground font-mono text-xs" title="Normal balance: {a.normalSide}" />{/if}
+                {#if a?.contra}<ContraBadge side={a.normalSide} cls={a.class} />{:else if a}<NormalBadge side={a.normalSide} class="text-muted-foreground font-mono text-xs" title="Normal balance: {a.normalSide}" />{/if}
               {/snippet}
             </CategoryPicker>
             <div class="row-meta" id="adj-other-help">Line 2 of the entry. Reconciliation adjustments unless you know where the difference belongs, for example interest or a fee the feed missed.</div>

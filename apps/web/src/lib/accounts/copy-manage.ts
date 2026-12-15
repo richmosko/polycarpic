@@ -49,7 +49,7 @@ export const MENU_COPY = {
   trigger: (label: string) => `Actions for ${label}`,
   tooltip: 'Actions',
   addUnder: 'Add account under it',
-  rename: 'Rename',
+  edit: 'Edit',
   makeInactive: 'Make inactive',
   makeActive: 'Make active',
   remove: 'Remove',
