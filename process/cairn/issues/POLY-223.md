@@ -61,3 +61,11 @@ Not decided here, for the architect's ruling with seceng: D5 (whether the exact-
 ### @architect — 2026-12-14
 
 Ruling §7 count correction (no behaviour change): the link table has 6 policies, as §2.1 and A1.7 list them: poly_app SELECT, poly_app INSERT, poly_journal SELECT, poly_verify SELECT, poly_purge SELECT, poly_purge DELETE. The '7' in §7 is a miscount. No poly_govern policy: the export reads the link table as poly_app under RLS, and poly_govern reads only journal_chain's head columns (0044:191).
+
+### @architect — 2026-12-14
+
+Pins review of seam.md and vectors-v2.json @ d5b42a58: all confirmed, and the frozen ruling does not change.
+(1) ImportCombined.draftCount is confirmed. It is a ledger return field used only for the log; the route's 201 body stays { reversals, entry }.
+(2) The CHECK name journal_entry_original_not_self is confirmed.
+(3) The 14 texts C1–C14 and their order are confirmed. C6, C8 and C14 are the three the ruling names, and they match it. None reaches a screen: the route answers a database refusal with a code (409 import_check or the generic error), never its text. So D11's table is not affected and the designer has nothing to check.
+Vectors: I recomputed all 6 with my own encoder: E1 '2', E2–E12, E13 the line count, E14 the originals count, then the original ids sorted as lowercase text, then L1–L10 in line_no order, hashed as sha256(prev ‖ canonical). Each canonical and entry_hash matches. The seed matches ENCODING. The 'equal' pair is byte-equal. The 2-original vector inserts …00a before …009, so it fails if the sort is missing (SC2). The mixed row's prev_hash is v1 vector 3's entry_hash.
