@@ -19,8 +19,8 @@ PRD §4 Story 2. Depends on the entity/membership schema and on the GL existing 
 
 - [ ] A parent with its own accounts shows the ordinary dashboard for those accounts only; the consolidated view is POLY-118 (POLY-1.1).
 - [ ] The dashboard shows the current entity's net worth at book value (assets minus liabilities, posted entries dated today or earlier, UTC), equal to the ledger's own sum.
-- [ ] The 1-month change shows the signed amount and the percent against the same read a month earlier; the percent is omitted when the earlier figure is 0. The 1 month and 1 year tabs draw the net-worth series for that range.
-- [ ] Accounts are grouped by nature class (cash, fixed income, marketable, alternative) with each group's book total and each custodial account's name, institution, type and book balance. No market value or price label appears (POLY-M4).
+- [ ] The 1-month change shows the signed amount and the percent against the same read a month earlier; the percent is omitted when the earlier figure is 0. The 1 month and 1 year tabs draw the net-worth series for that range: a point a day for 1 month, a point a month for 1 year.
+- [ ] Accounts are grouped by nature class (cash, fixed income, marketable, alternative), with credit cards as a fifth group, each with its book total and each custodial account's name, institution, type and book balance. No market value or price label appears (POLY-M4).
 - [ ] Summary lists asset groups and liability groups with totals from the same read, with segment widths in proportion.
 - [ ] Recent activity lists the latest posted transactions, newest first, with payee or description, category and signed amount, each linking to its entry on Transactions for the same entity.
 - [ ] Pending tax liability and Asset allocation render their empty-state cards.
@@ -82,3 +82,7 @@ Design calls the criteria do not cover (the builder follows the frames):
 - Summary assets add Other assets (no nature class); liabilities are the chart's top-level liability groups; a $0.00 group is left out.
 - Recent activity shows five rows; a row links `?posted=<id>` (imported) or `?entry=<id>` (by hand).
 - Seed-less ways on: Go to Custodial Accounts (no accounts), Go to Transactions (no entries), manager only; viewers get text.
+
+### @team-lead — 2026-12-14
+
+Two picks after the frames @ 2771ec25. (1) The 1-year series is a point a month (13 points), as the read contract pins it (`contract.md` @ def79763); DESIGN § 5.2's "a point a week" is changed by the designer to match. Month-end points are what a book-value figure has to show, and the contract was agreed first. (2) Criterion 4 now names the fifth group, Credit cards, which the designer added so that an entity with only a card still lists it. The other design calls in the designer's comment stand as drawn.
