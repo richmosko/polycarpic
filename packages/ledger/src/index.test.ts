@@ -80,6 +80,13 @@ test('the export list is exactly the ruled one', () => {
       // POLY-222 ruling §3.1, §3.4: the one pairing function and the ungroup writer
       'pairBankLines',
       'ungroupImportEntry',
+      // POLY-63 reads seam (reads-seam.md, adopted in contract.md): the dashboard reads; monthsBefore stays internal to dashboard.ts
+      'netWorth',
+      'netWorthSeries',
+      'balanceSheet',
+      'accountGroups',
+      'liabilityAccounts',
+      'recentHandEntries',
     ].sort(),
   );
 });
