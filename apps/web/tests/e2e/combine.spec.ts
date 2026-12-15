@@ -235,6 +235,30 @@ for (const w of WIDTHS) {
       expect(broken, 'IDs split across lines').toEqual([]);
     });
 
+    test(`#select-two dock (${w.name}): the bar docks after the list, sticky at the bottom; ticking a row low in the list moves no row and "Combine into 1 entry" is in view, its help line above it  [red if: the bar sits above the list or pushes rows down] (DESIGN combine-entries.html "Where it starts" @ 2de93c08)`, async ({ page }) => {
+      await openPosted(page);
+      const boxes = page.getByRole('table', { name: 'Posted transactions' }).getByRole('checkbox');
+      const last = boxes.last();
+      await last.scrollIntoViewIfNeeded();
+      const rows = page.locator('.posted-row[data-entry]');
+      const tops = async () => rows.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top + window.scrollY)));
+      const before = await tops();
+      await last.check();
+      await expect(bar(page)).toBeVisible();
+      expect(await tops(), 'ticking a row moves no row').toEqual(before);
+      await expect(combineButton(page)).toBeInViewport();
+      const order = await page.evaluate(() => {
+        const t = document.querySelector('[role="table"][aria-label="Posted transactions"]')!;
+        const b = document.querySelector('.bulk-bar')!;
+        return Boolean(t.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      expect(order, 'the bar comes after the list in the DOM').toBe(true);
+      const hb = await help(page).boundingBox();
+      const bb = await bar(page).boundingBox();
+      expect(hb && bb && hb.y + hb.height <= bb.y + 1, 'the help line sits above the bar').toBe(true);
+      expect(await bar(page).evaluate((e) => { for (let n: Element | null = e; n; n = n.parentElement) if (getComputedStyle(n).position === 'sticky') return true; return false; }), 'the dock is sticky').toBe(true);
+    });
+
     test(`#select-dates (${w.name}): entries of two dates give the reason and Combine opens nothing  [red if: offered live, or the reason missing]`, async ({ page }) => {
       const { dates } = ids();
       const seen = combines(page);
