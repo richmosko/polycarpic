@@ -20,7 +20,7 @@ Tier: Standard (seceng as the one reviewer: the second criterion is a seat-rule 
 ## Acceptance criteria
 - [x] Recent activity lists a posted entry when any of its lines touches an account the dashboard lists, hand-added accounts included.
 - [x] The seat rule is unchanged: an entry of an entity the caller holds no seat in never appears (tested red on a planted fault).
-- [ ] DESIGN §5.2 and the reads seam state the widened rule.
+- [x] DESIGN §5.2 and the reads seam state the widened rule. — docs/DESIGN/index.html §5.2 (0.52.1, ae9213ac); process/cairn/reviews/POLY-63/reads-seam.md (a8a44f36); read by the lead
 
 ## Comments
 
