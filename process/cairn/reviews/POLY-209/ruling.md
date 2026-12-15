@@ -87,3 +87,22 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
 - T4. `copy_source` tested with a missing id only: a viewer member passes a wrong check. Refuse for a viewer, a non-member, a purged source, and a missing id, each with the same body and no entity created.
 - T5. A number on `POST …/accounts` → 400 (strict body). `createAccountAt` is not exported from `@poly/ledger` (import test).
 - T6. Raw `INSERT … chart_template = 'base'` as poly_app → 23514. `UPDATE entity SET chart_template` as poly_app → 42501.
+
+## Addendum 1 (to qa-engineer-209; against `test-seam.md` @ ccaf151d)
+
+1. **Names.** qa's assumptions stand.
+   - `copyChart(tx, { name, type, tax, copyFrom })` → `{ id, categories, others }`. It calls `createEntity` (ledger may import tenancy) with `chart: { template: <source's effective template> }`, after the step 1-2 checks.
+   - A `copy_row` `LedgerInputError` carries `row: { number, name, reason }`.
+   - Route statuses: `copy_too_large` → 422 `{ code, cap }`; `copy_row` → 422 `{ code, number, name, reason }`.
+2. **Code.** `copy_source` (404 `{ code: "copy_source" }`), as the ruling says. `not_found` in the brief is superseded.
+3. **`reason` values** (a code; the UI maps it to the designer's words):
+   - `bad_number`: a template row outside the four groups is recreated because its contra differs, and P7 refuses its 4-digit number to poly_app.
+   - `duplicate`: a rename meets a sibling that still holds that name (two template rows' names swapped in the source).
+   - `bad_name`: a source name that today's name rule refuses.
+   - `other`: any refusal not listed.
+   No other refusal is reachable on this path (parents are mapped active rows, tags come from the same groups, the target is unused).
+4. **Existing fixtures.**
+   - Every helper or fixture on the head schema that creates a `trust` or `business` adds `chart_template = 'bare'` (raw INSERT) or `chartTemplate: 'bare'` / `chart: { template: 'bare' }` (API, `createEntity`), with the comment `POLY-209: bare keeps this fixture's chart as before 0060`. This includes `chart-fixtures.ts` (Chart Trust, Accounts Co), `tests/db/helpers/{chart,ledger,founder,invitation,job,locked,tenancy,chain,connections,export,posting}.ts` and `tests/infra/backup/ledger-seed.ts`.
+   - Fixtures that run at a migration before 0060 are unchanged.
+   - No existing count or expected number changes. The one exception is `tests/db/chart-templates.test.ts`'s type-map and key-list pins, which move to 0060's map.
+   - An existing assertion still red after this is a finding sent to me, never edited.
