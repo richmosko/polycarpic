@@ -129,6 +129,9 @@ export interface ManualLineDTO {
   number: string;
   /** The account's stored normal side. */
   normalSide: 'debit' | 'credit';
+  /** POLY-215 Addendum 2 §6: the account's class and contra flag, stored; never inferred from the side. */
+  class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
+  contra: boolean;
   /** The account is inactive at read time. */
   inactive: boolean;
 }
