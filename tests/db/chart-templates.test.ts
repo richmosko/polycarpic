@@ -63,16 +63,18 @@ describe('chart_template data (§1, §5)', () => {
     for (const r of FILE) expect(grp.get(r.tag), r.number).toBe(rootGroup[r.number[0]!]);
   });
   // Mutant: the type map wrong (a household or trust on the wrong template, a user type with no row).
-  it('chart_template_for_type maps person and household to person, trust, business and holding to bare', () => {
+  // POLY-209 (ruling §1.2): trust and business have their own templates since 0060; holding stays bare. Old pin moved, recorded in POLY-209's test-seam.md.
+  it('chart_template_for_type maps person and household to person, trust to trust, business to corporation, holding to bare', () => {
     const m = Object.fromEntries(must(`SELECT system_key, template_key FROM public.chart_template_for_type WHERE system_key IS NOT NULL`, f.db).rows.map((r) => [r[0]!, r[1]!]));
-    expect(m).toEqual({ person: 'person', household: 'person', trust: 'bare', business: 'bare', holding: 'bare' });
-    expect(must(`SELECT key FROM public.chart_template ORDER BY key`, f.db).rows.map((r) => r[0])).toEqual(['bare', 'base', 'person']);
+    expect(m).toEqual({ person: 'person', household: 'person', trust: 'trust', business: 'corporation', holding: 'bare' });
+    expect(must(`SELECT key FROM public.chart_template ORDER BY key`, f.db).rows.map((r) => r[0])).toEqual(['bare', 'base', 'corporation', 'person', 'trust']);
   });
 });
 
 describe('the seed per entity type (§10.2)', () => {
   // Mutant: a template applied to the wrong type; a base row missing for any type.
-  it.each([['person', true], ['household', true], ['trust', false], ['business', false], ['holding', false]] as const)('%s: base %s the person template', async (type, withTemplate) => {
+  // POLY-209: trust and business seed their own templates (chart-templates-rows.test.ts); here only the Person template and bare.
+  it.each([['person', true], ['household', true], ['holding', false]] as const)('%s: base %s the person template', async (type, withTemplate) => {
     const e = await entityOfType(f, ID.owner, type);
     expect(count(e)).toBe(BASE_COUNT + (withTemplate ? FILE.length : 0));
     expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND system_key IS NOT NULL`)).toBe(Object.keys(BASE_NUMBERS).length);
@@ -116,7 +118,7 @@ describe('S6: the seed works for every inserter and fails closed', () => {
   // Mutant: a multi-row insert in plan order puts a child before its parent and the shape walk finds none: the template must
   // seed regardless of the order its rows were written in.
   it('a template whose child row is listed before its parent seeds correctly, parents resolved', async () => {
-    const e = await entityOfType(f, ID.owner, 'trust');
+    const e = await entityOfType(f, ID.owner, 'holding'); // POLY-209: bare, so 6050 is free (the Trust template holds it since 0060)
     const r = runAs(f.db, null, `BEGIN;
       INSERT INTO public.chart_template (key) VALUES ('qa_reversed');
       INSERT INTO public.chart_template_account (template_key, number, name, parent_number, class, normal_side, tax_tag) VALUES
@@ -129,7 +131,7 @@ describe('S6: the seed works for every inserter and fails closed', () => {
   });
   // Mutant (S6 fail closed): a parent the walk cannot see passes the row.
   it('a template row whose tag does not belong to its parent group is refused 23514, nothing inserted', async () => {
-    const e = await entityOfType(f, ID.owner, 'trust');
+    const e = await entityOfType(f, ID.owner, 'holding'); // POLY-209: bare, so 6050 is free (the Trust template holds it since 0060)
     const before = count(e);
     const r = runAs(f.db, null, `BEGIN;
       INSERT INTO public.chart_template (key) VALUES ('qa_wrongtag');

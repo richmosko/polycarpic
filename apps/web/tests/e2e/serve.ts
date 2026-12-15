@@ -280,6 +280,14 @@ writeSecret('dashboard.json', await seedDash({ db, must, asUserSql, users: dashU
 writeSecret('custodial.json', await seedCustodial({ db, must, asUserSql, users: custUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('export.json', await seedExport({ db, must, asUserSql, users: exportUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('chart.json', await seedChart({ db, must, asUserSql, users: chartUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+// POLY-209 (chart-templates.spec.ts): its own owner and viewer and six entities nobody else lists (chart-templates-fixtures.ts).
+const { seedTplUsers, seedTpl } = await import('./chart-templates-fixtures.ts');
+const tplUsers = seedTplUsers({ db, hash, must });
+for (const key of ['owner', 'viewer'] as const) {
+  const f = await enrolTotp(`tpl-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `tpl-${key}.json`), JSON.stringify(state(f.verified)));
+}
+writeSecret('chart-templates.json', await seedTpl({ db, must, asUserSql, users: tplUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('review.json', await seedReview({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 // POLY-211 (journal-entry.spec.ts): Journal Trust, the review owner's, with the review viewer as a viewer (journal-fixtures.ts).
 const { seedJournal } = await import('./journal-fixtures.ts');
