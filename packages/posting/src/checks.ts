@@ -223,6 +223,10 @@ export interface PostableAccount {
   class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
   /** A category's tax-treatment tag; null on Suspense and other plain assets. */
   taxTag: string | null;
+  /** POLY-215 ruling §3: stored; the pickers badge a contra account from `normalSide`, never from the class. */
+  contra: boolean;
+  /** The stored `normal_side`. */
+  normalSide: 'debit' | 'credit';
 }
 
 export interface ReviewList {
