@@ -1,7 +1,7 @@
 ---
 id: POLY-230
 title: Receiver: cache milestone windows
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [process/cairn/issues/POLY-230.md, scripts/cairn/**, tests/workflow/**, .github/workflows/**, process/TRACKER.md, process/cairn/reviews/POLY-230/**]
 labels: [tooling, cairn]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/236
 created: 2026-12-15
 updated: 2026-12-15
 ---
@@ -28,3 +28,7 @@ Tier: Light (a CI and tooling follow-up with no change in behaviour on a guarded
 ### @team-lead — 2026-12-15
 
 Feature started. Branch: `feature/poly-230-receiver-cache-windows`. Tier: Light. Runs beside the other POLY-D loop of 2026-12-15; the two touch disjoint files.
+
+### @team-lead — 2026-12-15
+
+PR opened: https://github.com/richmosko/polycarpic/pull/236. Light tier: CI is the check; the merge waits for the Principal.
