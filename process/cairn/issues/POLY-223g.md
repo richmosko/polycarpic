@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-223
 blocked_by: []
 assignee: devops-engineer
-paths: [docs/INFRA/**, process/cairn/reviews/POLY-223/**]
+paths: [docs/INFRA/**, process/cairn/reviews/POLY-223/**, .github/workflows/**, infra/ci/**, tests/infra/**]
 stage: execute
 estimate.cost_usd: "8.00"
 labels: []
@@ -17,3 +17,9 @@ updated: 2026-12-14
 ---
 
 docs/INFRA text for the version-aware DR9 trigger list and the DR12 verifier pick (ruling §8.12, Addendum 2).
+
+## Comments
+
+### @team-lead — 2026-12-14
+
+Scope widened: the CI backup job's cap goes from 20 to 25 minutes in this PR as a stopgap (the job runs 18 min 14 s green and was cancelled at the cap on run 49488332160); the split of drill.test.ts across shards is a follow-up.
