@@ -88,3 +88,7 @@ The ruling starts now against the drawings @ c6af1e65; its contra part still wai
 ### @team-lead — 2026-12-15
 
 The Principal approved the two template lists on 2026-12-15 ("Approve", after a walkthrough of the groups and of every change from candidate C): template-rows.md @ f78bc359, Trust 55 rows and Corporation 70. The form lines still marked unconfirmed in that file are reference text and stay marked. Not decided: the picker's shape (design point 1), still with the Principal.
+
+### @team-lead — 2026-12-15
+
+The Principal's pick on design point 1, 2026-12-15 ("Option 1", after seeing both drawn): one searchable picker with collapsible group headers, as drawn (#picker, #picker-search). Passed over: two drop-downs, group then category, with no search. Nothing is open on the design side; the ruling closes its one open line and is then frozen.
