@@ -1,7 +1,7 @@
 ---
 id: POLY-232
 title: M2a inputs: lists and wording
-status: in-review
+status: done
 milestone: POLY-M2a
 parent: null
 blocked_by: []
@@ -32,3 +32,7 @@ Tier: Light (drafting only). Roster: product-manager for task 1, ux-designer for
 ### @team-lead — 2026-12-15
 
 Feature started. Branch: `feature/poly-232-m2a-inputs`.
+
+### @team-lead — 2026-12-15
+
+All three criteria met; the Principal's picks are on POLY-209 and POLY-215. Merging via PR #242. Closing.
