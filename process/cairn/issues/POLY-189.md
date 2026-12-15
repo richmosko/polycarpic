@@ -10,7 +10,7 @@ labels: [ledger, db, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
@@ -99,3 +99,7 @@ From POLY-211 (2026-12-12): ruling Q5, a request key so a retried post never pos
 ### @team-lead — 2026-12-13
 
 From POLY-216: (1) the provider-reported balance is not stored, so Adjust balance cannot show the difference it is closing; storing it is a follow-up. (2) At phone width the Posted row truncates the account name "Reconciliation adjustments". (3) Open with the Principal: whether correcting an adjustment should make the manager retype the reason.
+
+### @team-lead — 2026-12-15
+
+From POLY-218's inventory, both on guarded ledger paths and so not for a Light loop: C11, the Posted read's two extra queries (entryTrails, bankLinesOf) — ruled "watch in the suite-time delta, no threshold"; C15, fold the two amount parsers (import-ungroup.ts units() and pair.ts unitsOf()).
