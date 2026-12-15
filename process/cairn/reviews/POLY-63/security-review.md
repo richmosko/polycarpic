@@ -52,3 +52,13 @@ Reads return decimal strings summed in SQL or as scaled bigints. The page format
 The matrix row `read-books` already covers this read for every role, and the tables it reads are covered by that row and the Transactions row. `permission-matrix.json` is unchanged. SECURITY §4.2.1's `read-books` row now states the dashboard's rule: the shell's resolved entity only, an explicit entity filter on each read besides RLS, no actor id in the page data, and an unheld `?entity=` drawing one of the caller's own entities with 200 and no entity-scoped status. Version 1.54.0. If POLY-223 bumps SECURITY on its own branch, the second to merge takes the next version.
 
 **Verdict: b8229264 passes the security gate. Nothing blocks the merge and nothing must be fixed first; F1 and F2 are follow-ups.**
+
+## Re-read at 8bd527e4
+
+The product changes since b8229264 are display only: the chart's y-range padding (`view.ts`, SVG geometry, never a figure shown), muted ink for a $0.00 change, and the two empty-card sentences. They add no read, no data key and no control. F1 and F2 are closed by 341e7229 and 8f258852. In `tests/db/helpers/dashboard.ts`, w's members also hold X, and the e2e Home case refuses Full's groups, cards, Summary and rows. The e2e seed now arms the guards for every post but the securities line.
+
+Both mutants qa found no test for are equivalent: neither can let another entity's rows in, so neither needs a test.
+- **balanceSheet line filter** (dashboard.ts:178): without it, `s` sums lines of every visible entity by `account_id`, but it is joined only to `g.id`, which is the asked entity's own accounts. The composite foreign key `journal_line_account_fk` (`entity_id`, `account_id`) → `ledger_account` (0033:83) means a line names only an account of its own entity, so no other entity's line can join.
+- **liabilityAccounts root filter** (:271): without it, the seed of `t` takes every visible entity's credit-card children, but the recursion step filters `k.entity_id`, and the final join keeps only rows with `a.entity_id = X AND a.id = t.id`. Another entity's account ids never pass that join.
+
+**Verdict: 8bd527e4 passes the security gate unconditionally.**
