@@ -1,6 +1,6 @@
 # POLY-215 ruling: contra accounts
 
-Inputs: `inventory.md`; the decisions on `POLY-215.md` @ 6d09681e; DESIGN `styled-screens/contra-accounts.html` and `design-system-spec.md` § Contra accounts @ 7815c88b (with one exception: `#tree`, whose final drawing is POLY-206's and is cited at the designer's final sha). Counts in §9 were taken against the tree at the sha this file lands in.
+Inputs: `inventory.md`; the decisions on `POLY-215.md` @ 6d09681e; DESIGN 0.53.1, `styled-screens/contra-accounts.html` and `design-system-spec.md` § Contra accounts @ 78d24c55. Counts in §9 were taken against the tree at the sha this file lands in.
 
 ## 1. The rule
 
@@ -59,11 +59,10 @@ Characters as drawn: ’ (U+2019), – (U+2013), · (U+00B7). `<Class>` is Asset
 - Before Under: "Choose Under first. The class it offsets comes from the account it’s under."
 - Under a contra account (Add and Edit): "**On, because <parent number> is a contra account.** An account under a contra account offsets the same class, so it is one too."
 - Badge: "Contra · Cr" / "Contra · Dr"; tooltip "Contra account: normal balance <credit|debit>, the opposite of <Class>".
-- Line sentences: the ten cells of the spec's table, e.g. "Accumulated depreciation – Sailboat goes up by $500.00, which lowers what you own."
-- Opening: help "What it takes off Assets on that date: for accumulated depreciation, the depreciation taken so far." / "What it takes off what you owe on that date."; live line "<name> starts at <amount>, which lowers what you own." / "…, which lowers what you owe."
-- Gloss paragraph: "A **contra account** takes the opposite side of its class, so its balance comes off the class’s total: accumulated depreciation lowers what you own, owner draws lower the owners’ stake."
-- Edit: menu item "Edit"; title "Edit account"; footer Cancel, **Save**; locked by entries: "**Can’t be changed: it has entries.** The name can. If it’s wrong, add a new account with the right setting and move the entries to it with Correct entry."; refused (`contra_has_entries`): "**Not saved.** <number> <name> got its first entry after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again."
-- **Gap, the designer writes before the build:** the locked line and the refusal for `children` / `contra_has_children` (an account with sub-accounts). Not drawn; frontend does not invent it.
+- Line sentences, after "Normal balance <Dr|Cr> · ": on the account's normal side "<name>, which offsets <Class>, goes up by <amount>."; on the other side "<name>, which offsets <Class>, goes down by <amount>." Ten cells (five classes × two sides), the spec's "The texts, to pin in tests" table. `effectSentence` and the opening line take the stored side and the flag; a plain account's sentences are unchanged.
+- Opening: help "What it takes off Assets on that date: for accumulated depreciation, the depreciation taken so far." / "What it takes off what you owe on that date."; live line "<name>, which offsets <Assets|Liabilities>, starts at <amount>." (amount bold mono; the lead stands alone while the amount is empty or invalid).
+- Gloss paragraph: "A **contra account** takes the opposite side of its class, so its balance comes off the class’s total. Its line says what happens to its own balance: “Accumulated depreciation, which offsets Assets, goes up by $500.00.”"
+- Edit: menu item "Edit"; title "Edit account"; footer Cancel, **Save**. Locked, `contraLock = 'entries'`: "**Can’t be changed: it has entries.** The name can. If it’s wrong, add a new account with the right setting and move the entries to it with Correct entry." Locked, `'children'`: "**Can’t be changed: it has accounts under it.** The name can." Locked, `'parent'`: the Add line above. Refused, `contra_has_entries`: "**Not saved.** <number> <name> got its first entry after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again."; `contra_has_children`: the same with "got an account under it after this opened".
 
 ## 6. DESIGN states → route → data
 
@@ -80,8 +79,8 @@ Characters as drawn: ’ (U+2019), – (U+2013), · (U+00B7). `<Class>` is Asset
 | `#je-contra-asset`, `#je-contra-equity`, `#je-contra-income`, `#je-gloss` | `/general-ledger`, New journal entry | `entryAccounts` `class`, `normalSide`, `contra` |
 | `#edit-unused` | `/general-ledger`, row menu Edit | row `contra`, `contraLock = null` |
 | `#edit-locked` | same | `contraLock = 'entries'` |
-| `#edit-refused` | same, PATCH answers 409 `contra_has_entries` | — |
-| `#edit-editable` | **not built** (lead's call 1) | — |
+| `#edit-refused` | same, PATCH answers 409 `contra_has_entries` or `contra_has_children` | — |
+| Edit, `'children'` and `'parent'` locks (spec text, not drawn as states) | same | `contraLock` |
 
 Badges in Transactions' pickers (review line 2, Change category, Correct entry, Ungroup, Combine): `/transactions`, `postableAccounts` `contra`, `normalSide`. Bank categories: `/transactions/rules`, `chartTree`.
 
@@ -93,7 +92,7 @@ Badges in Transactions' pickers (review line 2, Change category, Correct entry, 
 - A4. C4 tested with lines only on a sub-account: C3 refuses first. Test an account with lines and no children, and one with children and no lines.
 - A5. The success path checks only `contra`: a trigger that refuses but never sets the side fails the CHECK and reads as "refused". Assert `normal_side` flipped (raw read) after a poly_app `UPDATE … SET contra = true`.
 - A6. "poly_app cannot set normal_side" tested by an inconsistent UPDATE: the CHECK refuses it anyway. Assert the exact UPDATE column list `[contra, inactive_at, name]` and a 42501 on a consistent `SET normal_side`.
-- A7. Sentences tested on the asset row only: test all ten contra cells and the ten existing cells as a pure-function table.
+- A7. Sentences tested on the asset row only: test the ten contra cells, the two contra opening lines and the ten existing plain cells as a pure-function table; one contra case whose class is not asset but whose stored side is credit (contra expense) catches a side derived from the class.
 - A8. Opening balance checked by "the entry balances": a class-signed build balances too. Assert the contra account's line is the credit (asset) / debit (liability).
 - A9. R7 race untested: open two sessions; session 1 `UPDATE … SET contra = true` on a childless parent, uncommitted; session 2 poly_app INSERT of a plain child under it blocks; commit 1; session 2 ends in R7's refusal. And the reverse order ends in C3's.
 - A10. Template contra tested only at apply: insert a template row with a side that does not match its class and flag → `chart_template_account_side_check` refuses at INSERT.
@@ -108,4 +107,4 @@ The `#tree` deduction row, the register and the balance sheet's contra rows (POL
 
 ## 9. Counts checked against the tree
 
-Migrations 0000–0058 = 59 files; 0059 is the 60th, so the DR9 tag is `@60`. poly_app INSERT on `ledger_account` 10 → 11; UPDATE 2 → 3. poly_journal INSERT 11 (0036's 10 plus `system_key`, 0050) → 12. DESIGN states 24: 22 built here, `#tree` to POLY-206, `#edit-editable` not built. Sentence cells 10 contra + 10 plain. Readers in the inventory 25.
+Migrations 0000–0058 = 59 files; 0059 is the 60th, so the DR9 tag is `@60`. poly_app INSERT on `ledger_account` 10 → 11; UPDATE 2 → 3. poly_journal INSERT 11 (0036's 10 plus `system_key`, 0050) → 12. DESIGN states 23 at 78d24c55: 22 built here, `#tree` to POLY-206. Sentence cells 10 contra lines + 2 contra openings + 10 plain. Readers in the inventory 25.
