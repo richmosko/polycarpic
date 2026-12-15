@@ -42,7 +42,27 @@ describe('thin slice: combine two entries (AC 1; ruling §3.2; §8.1)', () => {
     const r = chain.find((c) => c.number === Number(out.entry.journalNumber))!;
     expect(r.alg).toBe(2);
     expect(r.stored).toBe(r.expected);
-    for (const c of chain) expect(c.stored, `journal number ${c.number}`).toBe(c.expected);
+    for (const c of chain) expect(c.stored, `journal number ${c.number} v${c.alg}; R ${out.entry.entryId} originals ${originalsOf(db, out.entry.entryId).join(',')} (A ${A.entry} #${jn(A.entry)}, B ${B.entry} #${jn(B.entry)})`).toBe(c.expected);
+  });
+  it('SC2 deterministic: two originals whose id order is the reverse of their journal-number and body order; R\'s stored hash is the encoder\'s, originals ascending by id (byte order)  [red if: the writer or verifier orders the originals by journal number, insertion or anything but the uuid]', async () => {
+    // make entries until the later one (higher journal number) has the lower id; each try is a coin toss on random uuids
+    let pair: [string, string] | null = null;
+    for (let i = 0; i < 40 && !pair; i++) {
+      const a = (await grouped(w, [{ amount: '-1.00' }])).entry;
+      const b = (await grouped(w, [{ amount: '-1.00' }])).entry;
+      if (b < a) pair = [a, b];
+    }
+    expect(pair, 'found two entries whose id order is the reverse of their journal order').not.toBeNull();
+    const [first, second] = pair!;
+    expect(jn(first)).toBeLessThan(jn(second));
+    expect(second < first, 'ids descend while journal numbers ascend').toBe(true);
+    const out = await combineLedger(w, w.manager, body([first, second], [debit(w.expenses, '2.00')]));
+    const R = out.entry.entryId;
+    expect(originalsOf(db, R)).toEqual([second, first]);
+    const r = recomputed(db, w.e).find((c) => c.number === Number(out.entry.journalNumber))!;
+    expect(r.alg).toBe(2);
+    expect(r.stored, `R ${R}; originals by journal number ${first}, ${second}`).toBe(r.expected);
+    expect(verify(db, w.e)[0]).toBe('ok');
   });
 });
 
