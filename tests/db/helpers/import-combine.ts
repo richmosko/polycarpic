@@ -89,3 +89,42 @@ export const canonicalOf = (db: string, entryId: string, alg: '1' | '2'): string
   const { entry, lines } = storedEntry(db, entryId);
   return canonical(entry, lines, alg, alg === '2' ? originalsOf(db, entryId) : []).toString('hex');
 };
+
+// ------------------------------------------------------------------ raw combine writers (one statement per table, as the ledger writes)
+/** R's header: import, replacing nothing, dated `date`. */
+export const combinedHeaderRaw = async (q: Q, e: string, date: string, sourceRef: string | null = 'import'): Promise<string> =>
+  (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, $2::date, 'qa combined', $3) RETURNING id`, [e, date, sourceRef]))[0].id as string;
+/** R's lines: every original's bank lines in original order, then one balancing line on `offset`. */
+export async function combinedLinesRaw(q: Q, w: World, originals: string[], R: string, offset = w.expenses): Promise<void> {
+  let n = 0;
+  let no = 0;
+  for (const o of originals) {
+    const bank = await q(`SELECT l.account_id, l.currency, l.native_amount::text AS native, l.base_amount::text AS base, l.fx_rate, l.memo
+      FROM public.journal_line l JOIN public.ledger_account a ON a.id = l.account_id WHERE l.entry_id = $1 AND a.custodial_account_id IS NOT NULL ORDER BY l.line_no`, [o]);
+    for (const l of bank) {
+      await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate, memo) VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8, $9)`,
+        [R, w.e, ++no, l.account_id, l.currency, l.native, l.base, l.fx_rate, l.memo]);
+      n += Math.round(Number(l.native) * 100);
+    }
+  }
+  if (n !== 0) {
+    const c = -n;
+    const m = `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)}.${String(Math.abs(c) % 100).padStart(2, '0')}`;
+    await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5::numeric, $5::numeric)`, [R, w.e, ++no, offset, m]);
+  }
+}
+/** Every draft of `originals`, ordered by id. */
+export const draftsOfRaw = async (q: Q, originals: string[]): Promise<string[]> =>
+  (await q(`SELECT id FROM public.draft WHERE entry_id = ANY ($1::uuid[]) ORDER BY id`, [originals])).map((r: { id: string }) => r.id);
+/** SELECT app.route_import_drafts(R, drafts). */
+export const routeRaw = async (q: Q, R: string, drafts: string[]): Promise<number> =>
+  Number((await q(`SELECT app.route_import_drafts($1::uuid, $2::uuid[]) AS n`, [R, drafts]))[0].n);
+/** The whole combine in raw SQL as the caller: reverse each original, R with its lines, a link row each, the drafts routed. Returns R. */
+export async function combineRaw(q: Q, w: World, originals: string[], date: string, reverse: (q: Q, e: string) => Promise<string>): Promise<string> {
+  for (const o of originals) await reverse(q, o);
+  const R = await combinedHeaderRaw(q, w.e, date);
+  await combinedLinesRaw(q, w, originals, R);
+  for (const o of originals) await linkRaw(q, w.e, R, o);
+  await routeRaw(q, R, await draftsOfRaw(q, originals));
+  return R;
+}
