@@ -13,7 +13,7 @@ Plants run at a4403504 by temp/plants.py, one file filtered to the case, then `g
 | SC4 | the link read without `o.entity_id = $1` (verify.sql and both embeds) | ledger-chain-text › SC4 | red | green at a4403504 (full battery) |
 | SC5 | the downgrade finding made `WHERE false` (both embeds) | ledger-chain-v2 › SC5 1,2,1 at 3; a v2 row relabelled 1 after v2 rows | red (2) | green at a4403504 (full battery) |
 | SC6 | recheckBody `alg_version: z.literal(1)` | manual-contract › recheckBody alg_version 1 and 2 | red | green at a4403504 (full battery) |
-| SC7 | DR12 picker inverted | drill › pre-0058 PASS (verify-v1.sql); A1.3 look FAIL unknown_alg | CI (below) | CI (below) |
+| SC7 | the @59 filter and the record/schema check dropped in restore-lib.sh (P1, P2) | tests/infra/backup/drill.test.ts › the 4 rows below | red in CI run 49488332160 (00c149f2): exactly the 4 predicted, 4 of 198 | green in CI run 49485343472 (b575a0fb), backup 10 of 10 files |
 | SC8 | the originals read without the path entity filter | combine-routes › SC8 (manages A, views B) | red | green at a4403504 (full battery) |
 | SC9 | C8 (A1.5, original written in this transaction) removed | combine-guards › C8 | red | green at a4403504 (full battery) |
 | SC10 | the reversal-key race not mapped to 409 | combine-routes › two concurrent combines | red | green at a4403504 (full battery) |
@@ -41,8 +41,8 @@ Every other drill row stays green on the plant: the happy run (147 of 147, migra
 
 | Run | sha | Result |
 |---|---|---|
-| plant | pending | pending |
-| revert | pending | pending |
+| plant | 00c149f2 | run 49488332160: 4 of 198 red, the 4 predicted; every other row green. The job then hit its 20-minute cap just after vitest's summary (cancelled), so the counts are vitest's own |
+| revert | 438055b9 (tree = b575a0fb) | b575a0fb green in run 49485343472, every job; backup 18.2 min against its 20-minute cap |
 
 ## Old pins moved by 0058, each to its ruling line (commits 3cc90966, 26018e4b, 5e0bf5ed)
 
@@ -71,3 +71,5 @@ Every other drill row stays green on the plant: the happy run (147 of 147, migra
 | ledger-chain-verify › relabel fault | 2 → 3 (2 is known now) | §2.6 (known set 1, 2) |
 | export-head › head alg_version | 1 → 2 | §2.5; SC6 |
 | ledger-chain-v2 › a v2 row relabelled 1 | hash_mismatch → downgrade | §2.6 (downgrade reachable, rank 5 < 7) |
+
+A first plant run (49481581101 on 639f463a) is void as proof: the backup stack recorded no migration rows, so the happy run read "migrations: 0" and the A2.3 rows were red on that as well as on the plant. Fixed in b575a0fb (stack.ts writes each file's row as drizzle's migrator does).

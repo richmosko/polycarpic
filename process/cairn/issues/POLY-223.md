@@ -24,7 +24,7 @@ Needs a chained many-to-one link, so a new chain version: the verifier's known s
 - [x] No bank line's amount, account or memo changes; each account's reconciled balance is the same before and after. — tests/db/combine-import.test.ts, tests/db/combine-routes.test.ts
 - [x] The combined entry's trail shows every entry it came from, and each original shows what replaced it. — tests/db/combine-reads.test.ts, apps/web/tests/e2e/combine.spec.ts
 - [x] The new chain version covers every new row from the cut-over on; a chain mixing versions verifies; a row claiming the old version after the cut-over is refused. — tests/db/ledger-chain-v2.test.ts, tests/db/ledger-chain-text.test.ts, tests/db/combine-migration.test.ts
-- [ ] The verifier, the export fingerprint and a restore from backup are shown working on a chain that holds both versions. — verifier and export: tests/db/ledger-chain-v2.test.ts, tests/db/combine-export.test.ts (green at the gate); restore: CI (tests/infra/backup/drill.test.ts, mixed-chain row)
+- [x] The verifier, the export fingerprint and a restore from backup are shown working on a chain that holds both versions. — verifier and export: tests/db/ledger-chain-v2.test.ts, tests/db/combine-export.test.ts; restore: tests/infra/backup/drill.test.ts (mixed-chain row), CI runs 49485343472 (green on b575a0fb) and 49488332160 (SC7 plant)
 - [x] The screens are designed first (ux-designer), with phone-width and refusal states; seceng rules the chain change before the build. — docs/DESIGN/styled-screens/combine-entries.html @ 23b4feae and f737dba7 (22 states, phone width and refusals) and seceng-conditions.md @ f3fe7735, all ancestors of the first build commit 5dbbdeff
 
 ## Comments

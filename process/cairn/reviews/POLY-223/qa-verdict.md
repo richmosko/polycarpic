@@ -1,6 +1,6 @@
 # POLY-223 qa verdict (qa-engineer)
 
-**Verdict: pass on the local gate, except one open row.** The open row is SC7, the drill restore over a chain holding both versions, which only CI proves; it waits on run 49481581101 (plant 639f463a) and the green run after revert da6268e2.
+**Verdict: pass.** SC7, the drill restore over a chain holding both versions, is proven in CI: the tip b575a0fb is green in run 49485343472, and the plant 00c149f2 turns exactly the 4 predicted drill rows red in run 49488332160.
 
 ## Runs
 
@@ -18,8 +18,12 @@
 ## Records
 
 - Re-pin table: `planted-faults.md` § "Old pins moved by 0058", each pin to its ruling line; architect checked it @ 470962a2, adding the SC5 position pin (a4403504) and confirming poly_purge's grants.
-- Plant table: `planted-faults.md` SC1–SC14, each red on its plant and green in the battery at a4403504. SC11 is the plant built into its own case. **SC7 is open** until the CI row-by-row result is recorded under "Drill plants".
+- Plant table: `planted-faults.md` SC1–SC14, each red on its plant and green in the battery at a4403504. SC11 is the plant built into its own case. SC7 is recorded under "Drill plants" (runs 49485343472 and 49488332160).
 
 ## Acceptance criteria
 
-Criteria 1–5 are ticked on POLY-223.md, each with the files that prove it. Criterion 6 stays unticked until the CI drill run: its verifier and export halves are green locally, and only CI can show the restore. Criterion 7 is a process criterion (DESIGN first, seceng's ruling), which tests cannot prove, so it is the lead's to tick.
+Criteria 1–5 are ticked on POLY-223.md, each with the files that prove it. Criterion 6 is ticked: verifier and export locally, the restore in CI (drill.test.ts, runs 49485343472 and 49488332160).
+
+## Bubble-ups
+
+- The backup job ran 18.2 min of its 20-minute cap on the green tip, and the plant run was cut off by that cap just after vitest's summary. That was within 20% of the cap; devops raised the cap to 25 minutes in 51f52afe.
