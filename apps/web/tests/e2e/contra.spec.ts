@@ -439,11 +439,13 @@ test.describe('Correct an opening entry from Transactions › Posted (Addendum 2
     return page.getByRole('dialog', { name: 'Correct opening balance' });
   };
   // Mutant: the leg's class inferred from its normal side (a contra asset, Cr, opens as a liability: "What you owe on …").
-  test('the contra asset\'s opening (posted earlier in this file) reads the contra opening line, help and badge  [red if: it reads "What you owe on"]', async ({ page }) => {
+  // Lead's pick (2026-12-15, designer's built-screen check): no badge in the subtitle, which names no account; the contra sentence on the line carries it.
+  test('the contra asset\'s opening (posted earlier in this file) reads the contra opening line and help; the subtitle has no badge  [red if: it reads "What you owe on"]', async ({ page }) => {
     const d = await correctOpening(page, ids().accumDep.name);
     await expect(d.getByText('What it takes off Assets on that date: for accumulated depreciation, the depreciation taken so far.', { exact: true })).toBeVisible();
     await expect(d.getByText(`Normal balance Cr · ${ids().accumDep.name}, which offsets Assets, starts at $6,000.00.`, { exact: true })).toBeVisible();
-    await expect(SEL.badge(d)).toHaveText('Contra · Cr');
+    await expect(d.locator('.je-modal-subtitle .contra-badge')).toHaveCount(0);
+    await expect(d.locator('.je-modal-subtitle')).toContainText('Opening balance · ');
     await expect(d.getByText(/What you owe on/)).toHaveCount(0);
   });
   test('a plain liability\'s opening still reads "What you owe on <name> starts at <amount>."', async ({ page }) => {
