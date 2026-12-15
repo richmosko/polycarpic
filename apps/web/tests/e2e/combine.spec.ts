@@ -99,7 +99,7 @@ for (const w of WIDTHS) {
       await expect(d).toContainText(`· ${n} entries · ${n} bank transactions ·`);
       await expect(d).toContainText('The bank date. The reversals and the combined entry post on it.');
       for (const [i, id] of jids.entries()) await expect(d.locator('.ml-row.is-bank').nth(i)).toContainText(`From ${id}`);
-      await expect(d).toContainText(`Lines 1 to ${n} are from the bank, so their account, amount and date can’t change.`);
+      await expect(d).toContainText(`Lines 1 ${n === 2 ? "and" : "to"} ${n} are from the bank, so their account, amount and date can’t change.`);
       if (w.name === 'desktop') {
         await expect(d.locator('#cb-desc')).toHaveValue('Blue Bottle Coffee');
         await expect(d.getByRole('combobox', { name: 'Category, line 4' })).toContainText('Coffee shops');
