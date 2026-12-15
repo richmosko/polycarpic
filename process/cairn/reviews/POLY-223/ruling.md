@@ -183,3 +183,15 @@ All Posted data is the existing `GET` page load (`postedRows`, `list.ts`) unless
 ## 10. Size
 
 Inventory §6: about $126 (unmeasured), against POLY-222's measured $80.08. D5 (no pairing, no `PostedRow` flag) takes a little off frontend and qa.
+
+## Addendum 1 (seceng's conditions @ `f3fe7735`; the designer's fold @ `6e309e17`)
+
+- **A1.1 (SC2) Order.** Wherever the originals block is built, it is ordered by the `uuid` value (`ORDER BY original_id`) or by its text `COLLATE "C"`. Text under the database's default collation is never used. This covers the writer, `verify.sql` and the export's `orderBy`. The encoder sorts the lowercase text by code unit.
+- **A1.2 (SC4) Uncovered link rows.** `verify.sql` adds a finding `hash_mismatch` at a link row's `entry_id` journal number when that entry's chain row is not version 2, and at 1 when the entry does not exist in `$1`'s entity. No new code. Every link-table read in `verify.sql` carries `entity_id = $1`.
+- **A1.3 (SC7) Picker.** A restored instance with no link table runs `verify-v1.sql`, which reports any alg-2 row there as `unknown_alg`, so DR12 FAILs. The drill test asserts this.
+- **A1.4 (SC8) §3.2 step 3.** The originals read carries `e.entity_id = ${entityId}::uuid` explicitly, as well as RLS. Every id not found under that filter is 422 `combine_entries`. This is checked before the reversed check, so another entity's reversed entry is 422, never 409.
+- **A1.5 (SC9) §2.2 BEFORE.** The original must also have `created_txid <> pg_current_xact_id()`. An original made in this transaction is refused with 23514 `journal entry % was written in this transaction and cannot be combined`.
+- **A1.6 §5 row 7** is `#select-cap`: client, Σ `bankLines.length` of the selected entries > 200. The "over the cap" row below it is void.
+- **A1.7 (SC11) Purge.** No purge path exists in the tree. It is POLY-114's. SC11 is a role-level test: as `poly_purge`, on a tombstoned entity holding a combined entry, delete the link rows, then the lines, the chain rows and the entries. Each delete succeeds, and the entity ends with no rows. §2.1 also grants `poly_purge` `SELECT, DELETE` on the link table, beside the policies. The tombstone exemption of `refuse_journal_row` applies to the link table's `_90` trigger, as it does to `journal_line`'s.
+
+The ruling is frozen after this addendum.
