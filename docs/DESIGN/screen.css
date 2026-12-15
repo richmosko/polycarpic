@@ -3566,3 +3566,8 @@ ol.backup-codes { margin-top: 0; }
 @media (max-width: 760px) {
   .contra-field .ob-side { margin-left: 0; }
 }
+.contra-less { color: var(--muted-foreground); }
+.contra-reg-note { margin-top: 16px; padding: 12px 16px; }
+.contra-reg-row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-top: 6px; font-size: 14px; }
+.contra-reg-row abbr { text-decoration: none; }
+.contra-reg-row > .mono { white-space: nowrap; }
