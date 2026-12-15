@@ -244,6 +244,13 @@ for (const key of ['owner', 'viewer'] as const) {
   const f = await enrolTotp(`chart-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `chart-${key}.json`), JSON.stringify(state(f.verified)));
 }
+// POLY-215 (contra.spec.ts): its own owner and viewer (contra-fixtures.ts), enrolled and signed in here; Contra Co nobody else lists.
+const { seedContraUsers, seedContra } = await import('./contra-fixtures.ts');
+const contraUsers = seedContraUsers({ db, hash, must });
+for (const key of ['owner', 'viewer'] as const) {
+  const f = await enrolTotp(`contra-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `contra-${key}.json`), JSON.stringify(state(f.verified)));
+}
 // POLY-191 (transactions.spec.ts): its own owner and viewer and three entities nobody else lists (review-fixtures.ts).
 const { seedReviewUsers, seedReview } = await import('./review-fixtures.ts');
 const reviewUsers = seedReviewUsers({ db, hash, must });
@@ -296,6 +303,8 @@ writeSecret('ungroup.json', await seedUngroup({ db, must, asUserSql, users: revi
 // POLY-223 (combine.spec.ts): Combine Trust and Combine Empty Trust, the review owner's, with the review viewer as a viewer (combine-fixtures.ts).
 const { seedCombine } = await import('./combine-fixtures.ts');
 writeSecret('combine.json', await seedCombine({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+// POLY-215 (contra.spec.ts): Contra Co's accounts, through the ledger package in its owner's session.
+writeSecret('contra.json', await seedContra({ db, must, asUserSql, users: contraUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 await dbStart.close();
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));
