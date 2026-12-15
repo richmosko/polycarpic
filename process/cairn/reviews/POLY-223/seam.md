@@ -50,23 +50,23 @@ Table `public.journal_entry_original (entity_id, entry_id, original_id)`; PK `jo
 
 Triggers, functions: as ruling §2.2 and §2.5 (`journal_entry_original_05_refuse`, `_15_check`, `_49_count`, `_90_append_only`, `_91_no_truncate`, `_95_write_seq_ins`, `_upd`, `_del`; `journal_chain_10_version`; `app.check_entry_original()`, `app.chain_version_guard()`).
 
-**qa pin: the refusal texts of `app.check_entry_original()`**, checked in this order, `%` the id named (R is `NEW.entry_id`, O is `NEW.original_id`). Each test asserts SQLSTATE and the text with the id filled in.
+**qa pin: the refusal texts of `app.check_entry_original()`**, checked in this order (a reversal is not `import`, and a replaced original is reversed in an earlier transaction, so each check is reached alone only in this order), `%` the id named (R is `NEW.entry_id`, O is `NEW.original_id`). Each test asserts SQLSTATE and the text with the id filled in.
 
 | # | Refused when | SQLSTATE | Text |
 |---|---|---|---|
 | C1 | R not an entry of `NEW.entity_id` | 23514 | `journal entry % is not an entry of this entity` (R) |
-| C2 | R not `import` | 23514 | `journal entry % is not an import entry and cannot combine entries` |
-| C3 | R a reversal | 23514 | `journal entry % is a reversal and cannot combine entries` |
+| C2 | R a reversal | 23514 | `journal entry % is a reversal and cannot combine entries` |
+| C3 | R not `import` | 23514 | `journal entry % is not an import entry and cannot combine entries` |
 | C4 | R has `replaces_entry_id` | 23514 | `journal entry % replaces an entry and cannot combine entries` |
 | C5 | R not written in this transaction | 23514 | `journal entry % was not written in this transaction and cannot combine entries` |
 | C6 | R has a chain row | 42501 | `journal entry % is chained` (the 0042 `journal_line_chain_guard` text) |
 | C7 | O not an entry of `NEW.entity_id` | 23514 | `journal entry % is not an entry of this entity` (O) |
 | C8 | O written in this transaction (A1.5) | 23514 | `journal entry % was written in this transaction and cannot be combined` |
-| C9 | O not `import` | 23514 | `journal entry % is not an import entry and cannot be combined` |
-| C10 | O a reversal | 23514 | `journal entry % is a reversal and cannot be combined` |
+| C9 | O a reversal | 23514 | `journal entry % is a reversal and cannot be combined` |
+| C10 | O not `import` | 23514 | `journal entry % is not an import entry and cannot be combined` |
 | C11 | O dated otherwise than R | 23514 | `journal entry % is not dated as the entry that combines it` |
-| C12 | O has no reversal written in this transaction | 23514 | `journal entry % is not reversed in this transaction` |
-| C13 | O is some entry's `replaces_entry_id` | 23514 | `journal entry % is replaced by another entry and cannot be combined` |
+| C12 | O is some entry's `replaces_entry_id` | 23514 | `journal entry % is replaced by another entry and cannot be combined` |
+| C13 | O has no reversal written in this transaction | 23514 | `journal entry % is not reversed in this transaction` |
 | C14 | at commit, R has fewer than 2 link rows | 23514 | `journal entry % combines fewer than two entries` (R) |
 
 Others: an original combined twice in one transaction → 23505 on `journal_entry_original_original_id_key`; a non-manager insert → 42501 `new row violates row-level security policy for table "journal_entry_original"`; any UPDATE/DELETE as `poly_app` → refused by `_05_refuse`; version guard → 23514 `journal chain rows are written at version 2`; CHECK → 23514 on `journal_chain_alg_version_check`. The mover for a combine → 42501 `a draft named is not a draft of an entry journal entry % combines` (R).
