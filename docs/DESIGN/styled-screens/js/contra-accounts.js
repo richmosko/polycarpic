@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ['chart', 'picker-under', 'picker-je', 'add-no-under', 'add-asset-off', 'add-asset-on', 'add-liability-on', 'add-equity-off', 'add-equity-on', 'add-under-contra', 'cat-off', 'cat-on', 'cat-expense-on', 'opening-contra', 'opening-contra-liability', 'je-contra-asset', 'je-contra-equity', 'je-contra-income', 'je-gloss', 'edit-unused', 'edit-editable', 'edit-locked', 'edit-refused', 'tree'];
+  var states = ['chart', 'picker-under', 'picker-je', 'add-no-under', 'add-asset-off', 'add-asset-on', 'add-liability-on', 'add-equity-off', 'add-equity-on', 'add-under-contra', 'cat-off', 'cat-on', 'cat-expense-on', 'opening-contra', 'opening-contra-liability', 'je-contra-asset', 'je-contra-equity', 'je-contra-income', 'je-gloss', 'edit-unused', 'edit-locked', 'edit-refused', 'tree'];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'chart';

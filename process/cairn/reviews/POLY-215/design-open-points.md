@@ -1,19 +1,8 @@
 # POLY-215 design: open points
 
-Drawings: `docs/DESIGN/styled-screens/contra-accounts.html`; words and the text table for tests: `docs/DESIGN/design-system-spec.md` § Contra accounts; flow: `docs/DESIGN/index.html` 5.28. Points already decided in the lead's decisions comment on POLY-215 (Q3 sub-accounts, Q4 sentences, Q5 custodial, Q6 "Less:" row) are drawn and are not repeated here. Each open point gives a recommendation and the alternative.
+Drawings: `docs/DESIGN/styled-screens/contra-accounts.html`. Words and the text table for tests are in `docs/DESIGN/design-system-spec.md` § Contra accounts; the flow is `docs/DESIGN/index.html` 5.28. Every design point is decided in the lead's two comments on POLY-215 and drawn as decided, except one, where those two comments cross.
 
-1. **An account with entries: can it change to or from contra?** (the architect's Q2)
-   - **Recommended: no.** It is allowed only while the account has no entries and no sub-account, as the inventory recommends. Otherwise the switch is locked and the reason is shown (`#edit-locked`; the refusal is `#edit-refused`). The remedy reads the same as the tax treatment's: add a new account and move the entries with Correct entry.
-   - Alternative: allowed, with a note on what changes (`#edit-editable`). The drawing not chosen is deleted when the ruling lands.
-
-2. **Rename becomes Edit.** With a second editable field, the menu item and the dialog become **Edit** / **Edit account**, holding Name and the switch.
-   - Recommended: Edit account, as drawn. qa's selectors on "Rename" change with it.
-   - Alternative: keep Rename for the name, and add menu items "Make it a contra account" / "Make it a plain account" with a short confirm.
-
-3. **Where the switch is offered.** It is on every class, as ruled. That includes two places that may surprise: under 2100 Credit cards on the No path (a plain liability), and under the nature parents 1100 to 1400. There the account counts in Allocation and on the Dashboard as a deduction.
-   - Recommended: offer it there too (one rule); the badge and the "Less:" row show it wherever it appears.
-   - Alternative: hide the switch under 1100 to 1400 and 2100.
-
-4. **A contra category's tax treatment.**
-   - Recommended: it takes a treatment from the same list as any category in its group: the one it offsets (sales returns: Ordinary income; insurance reimbursements: Medical and dental expenses). The tax calculation nets it against that treatment.
-   - Alternative: a separate treatment for each kind of contra account, which grows the fixed list.
+1. **The form of a contra account's line and opening sentence.** The decisions comment (Q4, "sentences speak of the account's own balance") gives "Accumulated depreciation, which offsets Assets, goes up by $X". The calls on the design points (point 7, "plain words, as the existing sentence table does") give "… goes up by $X, which lowers what you own". The two forms are:
+   - **A (drawn now):** "Accumulated depreciation – Sailboat, which offsets Assets, goes up by $500.00." It names the class, in the switch's own words ("offsets its class").
+   - **B:** "Accumulated depreciation – Sailboat goes up by $500.00, which lowers what you own." It uses the plain words of the existing table, for the class's total.
+   - Both speak of the account's own balance. The spec's text table is written in A; switching to B changes the table, three journal states and the two opening states. Recommended: A. The lead's message with the Q4 decision asked for it, and it names the account and the class in the switch's own words. The lead picks.
