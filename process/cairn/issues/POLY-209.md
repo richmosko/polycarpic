@@ -1,11 +1,12 @@
 ---
 id: POLY-209
 title: Chart templates and chooser
-status: backlog
+status: in-progress
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65, POLY-232]
 assignee: null
+estimate.cost_usd: "40.00"
 labels: []
 priority: P2
 pr: null
@@ -40,3 +41,7 @@ The Principal's picks from POLY-232 (2026-12-15), source `process/cairn/reviews/
 ### @team-lead — 2026-12-15
 
 The Principal's pick, 2026-12-15, on the last open question: the 5000 group carries a per-type label, and a Corporation's reads "Operating expenses". Passed over: leaving today's label, and one neutral label for every entity type. If a per-type label needs a schema change or reaches the account shape guard, the tier rises and it comes back to the Principal.
+
+### @team-lead — 2026-12-15
+
+Feature started under the Principal's milestone grant of 2026-12-15, beside POLY-215. Branch: `feature/poly-209-chart-templates`. Tier Standard, architect the one reviewer. Order: the product-manager checks every form line against the current IRS instructions and writes the final lists; the designer draws the chooser; the architect writes the inventory (how templates are stored, whether a per-type group label or balance-sheet rows need a schema change, whether a user can remove unused template categories). The contra rows wait for POLY-215 to merge. If anything reaches the account shape guard the tier rises and it goes to the Principal. Estimate $30–50. STATE's pointer for this loop rides the POLY-215 branch.
