@@ -17,7 +17,8 @@ qa and backend-lead and is a commit here.
 5. **Oracle for net worth.** The db test compares `netWorth().current.netWorth` with `sum(base_amount)` over asset and liability lines
    dated on or before asOf, read by direct SQL in the test, and with the sum of `balanceSheet()` groups (assets minus liabilities).
 6. **Oracle for recent activity.** Item by item against `reviewList(tx, e).posted` for the same entity, as manager and as viewer, after
-   collapsing the Posted list to one row per `id`. The keys of each row are exactly the nine of `RecentRow`; no key carries an actor.
+   collapsing the Posted list to one row per `id`. The keys of each row are the nine of `RecentRow` plus `total` (lead's word; its value and `liabilityAccounts` stay unpinned
+   until ux-designer rules); no key carries an actor.
 7. **Seat.** Every read on an entity the caller holds no seat on returns zeros and empty lists (four zero groups from `accountGroups`, empty
    `assets` and `liabilities` from `balanceSheet` because RLS hides the chart, all-zero `netWorth` and series, `[]` from `recentActivity`) and never throws.
 8. **No migration.** A read that needs an index to meet the 2-second criterion stops the loop (lead's plan, item 5).
