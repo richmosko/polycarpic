@@ -1128,6 +1128,18 @@ Drawn in `styled-screens/contra-accounts.html`, every state at desktop and at ph
 | Contra liability | Set opening balance help | What it takes off what you owe on that date. |
 | Any contra account | Adjust balance | None: Adjust balance is custodial only, and a custodial account is never contra. |
 
+**Edit account's texts, to pin in tests.** `<number>` and `<name>` are the account's number and its name after Save; `<parent number> <parent name>` is the account it sits under. Each toast is § Accounts added by hand's toast; each refusal is the `.post-refusal` note at the top of the dialog.
+
+| Case | Text |
+|---|---|
+| Save, only the name changed | Toast: Renamed <number> to <name> |
+| Save, only the switch changed, turned on | Toast: <number> <name> is now a contra account. |
+| Save, only the switch changed, turned off | Toast: <number> <name> is no longer a contra account. |
+| Save, the name and the switch changed, turned on | Toast: Renamed <number> to <name>. It is now a contra account. |
+| Save, the name and the switch changed, turned off | Toast: Renamed <number> to <name>. It is no longer a contra account. |
+| Save, nothing changed | The dialog closes, with no toast and no request. |
+| Refused, 422 `contra_parent` | Note: "**Not saved.** <number> <name> is under <parent number> <parent name>, a contra account, so it must be one too, and nothing was saved." The dialog stays open with its fields; the switch shows on and locked with the line "**On, because <parent number> is a contra account.** An account under a contra account offsets the same class, so it is one too."; Save stays enabled, so the name can be saved again. |
+
 In full: "Normal balance Cr · Accumulated depreciation – Sailboat, which offsets Assets, goes up by $500.00."; "Normal balance Dr · Owner draws, which offsets Equity, goes up by $2,000.00."; "Normal balance Dr · Sales returns and allowances, which offsets Income, goes up by $80.00."; "Normal balance Cr · Accumulated depreciation – Sailboat, which offsets Assets, starts at **$6,000.00**." In the opening line the amount is bold mono, as for any account; while the amount is empty or invalid the lead stands alone.
 
 **Its opening balance** (`#opening-contra`, `#opening-contra-liability`). Offered on a contra asset or a contra liability, as on any asset or liability. The amount is typed as a positive figure; the side follows the account's normal balance, so the two read-only lines swap: a contra asset (Cr) posts Dr Opening Balance Equity, Cr the account; a contra liability (Dr) posts Dr the account, Cr Opening Balance Equity. Help and the live line are in the table above. The subtitle carries the badge.
