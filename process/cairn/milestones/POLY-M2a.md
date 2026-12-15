@@ -16,6 +16,6 @@ ga: false
 
 **Lanes:** POLY-232 runs first: POLY-215 and POLY-209 wait on the Principal's picks from it. The account guard lane is POLY-215 then POLY-212 (both change the account shape guard, so they run in turn). POLY-209 runs beside it. POLY-206 starts once POLY-215 has merged. POLY-218 and POLY-227 wait on nothing and fit anywhere.
 
-**Tiers (the Principal, 2026-12-15):** POLY-215 Full, POLY-212 Full, POLY-209 Standard, POLY-218 Light; POLY-232 is Light (drafting).
+**Tiers (the Principal, 2026-12-15):** POLY-215 Full, POLY-212 Full, POLY-209 Standard, POLY-218 Light, POLY-206 Standard (seceng), POLY-227 Standard (seceng); POLY-232 is Light (drafting).
 
-**Before the run (the Principal):** a tier for POLY-206 (proposed on the issue: Standard, seceng as reviewer) and for POLY-227 (the lead's proposal: Standard, seceng as reviewer, since its second criterion is a seat-rule test). During the run: the pick from each set of options in POLY-232.
+**Before the run (the Principal):** none open. During the run: the pick from each set of options in POLY-232.
