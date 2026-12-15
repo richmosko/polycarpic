@@ -2,7 +2,7 @@
 id: POLY-155
 title: Auth follow-ups 2
 status: backlog
-milestone: POLY-M6
+milestone: POLY-M6b
 parent: null
 blocked_by: []
 assignee: backend-lead
@@ -10,7 +10,7 @@ labels: [auth, security]
 priority: null
 pr: null
 created: 2026-11-21
-updated: 2026-11-29
+updated: 2026-12-14
 ---
 
 The second auth loop: what POLY-137 deferred by the Principal's scope decision of 2026-11-21 (`process/DECISIONS.md`), plus the follow-ups that loop's ruling, reviews and verdict recorded (`process/cairn/reviews/POLY-137/`). Not a condition of the first deploy. Add later auth nits here.

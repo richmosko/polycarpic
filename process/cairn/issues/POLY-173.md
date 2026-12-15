@@ -2,7 +2,7 @@
 id: POLY-173
 title: Instance administration
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M11
 parent: null
 blocked_by: []
 assignee: product-manager
@@ -10,7 +10,7 @@ labels: [story, infra, security]
 priority: P2
 pr: null
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 
 Raised by the Principal on 2026-11-30, during POLY-129's design review. The person who creates a Polycarpic instance is its de-facto administrator: they hold the SSH keys, supply every other key and token, and pay for the infrastructure. They need a way to see and change that instance's settings without SSH and shell scripts, and a person deploying an instance other than the Principal cannot check anything in to `github.com/richmosko/polycarpic`. The Principal: "option 3 is something that I think we will need to address sometime soon."

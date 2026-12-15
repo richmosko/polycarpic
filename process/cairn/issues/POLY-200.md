@@ -2,7 +2,7 @@
 id: POLY-200
 title: MFA lock follow-ups 1
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: [auth, security]
 priority: P3
 pr: null
 created: 2026-12-07
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 
 Follow-ups from POLY-166 (the per-entity MFA lock), grouped so that they cost one loop. Sources: `process/cairn/reviews/POLY-166/` (ruling.md with addenda 1 to 6, seceng-conditions.md A1 and L8, ruling-review.md, hot-path.md).

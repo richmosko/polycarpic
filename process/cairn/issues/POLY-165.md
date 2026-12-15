@@ -2,7 +2,7 @@
 id: POLY-165
 title: Deploy follow-ups: before prod
 status: backlog
-milestone: POLY-M6
+milestone: POLY-M6a
 parent: null
 blocked_by: [POLY-160]
 assignee: devops-engineer
@@ -10,7 +10,7 @@ labels: [ops, deploy, security]
 priority: null
 pr: null
 created: 2026-11-24
-updated: 2026-12-05
+updated: 2026-12-14
 ---
 
 The part of POLY-160 that gates prod and real data, not staging. Split out by the Principal's decision of 2026-11-25 (`process/DECISIONS.md`), which amends the decision of 2026-11-24 that all of POLY-160 precedes the first staging deploy. The items are described where they were found: POLY-160's body and comments, `process/cairn/reviews/POLY-100/build-review.md`, `process/cairn/reviews/POLY-162/` and `process/cairn/reviews/POLY-161/`. POLY-164 (first prod deploy) is blocked by this issue. seceng reviews the ruling and the build. Add later deploy items that gate prod here.

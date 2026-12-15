@@ -2,7 +2,7 @@
 id: POLY-217
 title: Period close
 status: backlog
-milestone: POLY-M4
+milestone: POLY-M5
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 Period close: locking, period balances, fiscal year start. Filed on the Principal's word, 2026-12-12. To be designed by the architect and seceng together and built before the reports milestone (POLY-M5), so reports are built on it.

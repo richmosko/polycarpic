@@ -2,7 +2,7 @@
 id: POLY-93
 title: Cap table
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M7
 parent: null
 blocked_by: [POLY-90]
 assignee: null
@@ -11,7 +11,7 @@ labels: [db, tenancy, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-24
+updated: 2026-12-14
 ---
 
 Every entity carries a total unit count and effective-dated, append-only holder rows (ARCH §3.1a; Principal 2026-11-07; SECURITY A-18, C-27). Holders are Persons, Trusts or Businesses, never users; units sum to at most the total and the remainder reads as outside owners. Equity is independent of access. Placed in M1 with the membership schema (PM recommendation, adopted). On a multi-owner entity the M1 gate refuses edits until co-owner approvals ship in POLY-1.0. Former-holder behaviour is in POLY-114.

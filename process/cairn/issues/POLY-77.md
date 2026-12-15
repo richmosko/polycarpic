@@ -2,7 +2,7 @@
 id: POLY-77
 title: Real-data import adapter for GA (SimpleFIN and/or CSV/OFX file import)
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M10
 parent: null
 blocked_by: [POLY-64, POLY-130, POLY-193, POLY-196]
 assignee: null
@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).

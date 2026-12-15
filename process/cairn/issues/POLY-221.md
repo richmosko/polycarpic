@@ -2,7 +2,7 @@
 id: POLY-221
 title: Feeds follow-ups
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 From POLY-220 (PR #224). Batched, none blocks.

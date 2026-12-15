@@ -2,7 +2,7 @@
 id: POLY-202
 title: Couple persona
 status: backlog
-milestone: POLY-M3
+milestone: POLY-M2c
 parent: null
 blocked_by: [POLY-201]
 assignee: null
@@ -10,7 +10,7 @@ labels: [import]
 priority: P2
 pr: null
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 
 Persona 2 of kickoff §2.11: a couple, as two Person entities plus a Household with a joint account. POLY-M3's definition of done ("the couple persona's transfers match; Cash in Transit nets to zero") rests on this data, and nothing was filed to build it. It exercises transfer matching (POLY-71), cross-entity transfer treatment (POLY-111) and the roll-up schema. Source: docs/project_kickoff.md §2.11; process/cairn/milestones/POLY-M3.md.

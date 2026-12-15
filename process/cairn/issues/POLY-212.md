@@ -2,7 +2,7 @@
 id: POLY-212
 title: Account move and renumber
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-210]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: P3
 pr: null
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
 A manager moves a hand-added account to another parent, and account numbers can be changed. Filed from POLY-210 by the Principal's decision of 2026-12-10; until it is built a misplaced account is removed (when unused) and added again. Source: POLY-210's inventory §5.

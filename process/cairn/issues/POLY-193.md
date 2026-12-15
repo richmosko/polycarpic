@@ -2,7 +2,7 @@
 id: POLY-193
 title: Link health and notifications
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2b
 parent: null
 blocked_by: [POLY-64]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-06
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 When a provider link breaks (principal_invalid, token_expired, stale) or an import batch fails, the entity's people are told, and an audit event is written; it never fails silently. The avatar popover opens the notification list, with an unread badge on the avatar (ARCH §2.4). Email follows the user's notification preferences. This is the second half of SECURITY C-60 (POLY-64 carries the 0-rows half). Whether viewers see link-health notices is settled at this issue's ruling with seceng; the lead's default is owners and managers only. Split from POLY-64 on 2026-12-06.

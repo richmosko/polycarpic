@@ -2,7 +2,7 @@
 id: POLY-207
 title: Tax wrapper and taxable events
 status: backlog
-milestone: POLY-1.0
+milestone: POLY-M8
 parent: null
 blocked_by: [POLY-65]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 
 Split from POLY-65 (Principal, 2026-12-10). Raised by the Principal on 2026-12-08 ("will we be able to tag the transfer as ordinary income?", asked of a Roth IRA conversion). POLY-66 is the reader. The architect's options and recommendations are in POLY-65's inventory §3 (D-1, D-2), summarised here.

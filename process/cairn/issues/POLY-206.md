@@ -2,7 +2,7 @@
 id: POLY-206
 title: General Ledger screens
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-09
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 Split from POLY-65 (Principal, 2026-12-10). The General Ledger page beyond what POLY-65 built: balances and register links on the Chart of accounts tab, the account register page, the Balance sheet map tab, the Journal entries tab and the Journal ID entry popover. Read-only for all roles. Source: ARCH §2.4; DESIGN `styled-screens/general-ledger.html` and `account-register.html`; POLY-65's comment of 2026-10-02. Tier proposed: Standard (seceng), reads behind guards already built.

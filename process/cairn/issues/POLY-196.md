@@ -2,7 +2,7 @@
 id: POLY-196
 title: Import parser sandbox
 status: backlog
-milestone: POLY-M3
+milestone: POLY-M2c
 parent: null
 blocked_by: [POLY-64]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 Provider responses and uploaded files are parsed in a separate compose service with no network and no secrets that returns plain typed rows; a small writer in the worker validates every row before it touches the database. POLY-145 option e3 (see the 2026-11-13 comment on POLY-64). Blocks POLY-77 and any file parser. Split from POLY-64 on 2026-12-06.

@@ -2,7 +2,7 @@
 id: POLY-189
 title: Ledger follow-ups 1
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: [ledger, db, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.

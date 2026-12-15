@@ -2,7 +2,7 @@
 id: POLY-72
 title: Custodial-account reconciliation
 status: backlog
-milestone: POLY-M3
+milestone: POLY-M3a
 parent: null
 blocked_by: [POLY-191]
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-09-27
-updated: 2026-11-08
+updated: 2026-12-14
 ---
 
 PRD §5 FR. Kickoff §2.6, first initiative. Source: docs/PRD/index.html

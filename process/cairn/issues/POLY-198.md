@@ -2,7 +2,7 @@
 id: POLY-198
 title: Members list for every member
 status: backlog
-milestone: POLY-M2
+milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: [tenancy, security]
 priority: P2
 pr: null
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 Every seated member of an entity, viewers included, sees who the other members are: name and role. The Principal, 2026-12-06 (during POLY-191): knowing who is added to or removed from an entity is important information to each member, a different matter from the data-privacy limits on a viewer. Today owners and managers see every member and a viewer sees only their own row (POLY-129 criterion, `app.my_entity_members` in migration 0029, SECURITY §4.2.1 and C-15, ARCH §2.4); this issue reverses that for the list of names and roles only. On POLY-191's Posted tab a viewer sees "A manager" as the poster until this lands.
