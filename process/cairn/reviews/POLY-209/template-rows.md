@@ -17,7 +17,7 @@ Trust:
 Corporation:
 - One list for Form 1120 and 1120-S; no separate S template (Principal).
 - 4315 "Sales returns and allowances" is a contra income row (Principal).
-- Add balance-sheet rows 1600, 1605 (contra), 2200, 3200, 3300, 3400 (contra) (Principal). Retained earnings and Net income are computed lines, never rows.
+- Add balance-sheet rows 1600, 1605 (contra), 2200, 3300, 3400, 3500 (contra) (Principal). Retained earnings and Net income are computed lines, never rows.
 - 5000 group label reads "Operating expenses" (Principal). The 6000 label reads "Deductible contributions" and the 7000 label "Non-deductible expenses", by the same per-type mechanism (lead): the base labels ("Deductible personal and itemized expenses", "Non-deductible living expenses") describe a person, not charitable gifts, fines and owner expenses.
 - Drop 6055 "Contributions over the 10% limit carried forward": a carryforward is a computation, not a transaction (lead).
 - Keep 7150 "Personal expenses paid for owners" as C has it (lead). 4415 stays non-contra in all three templates (lead). Loans to shareholders are not seeded; 2200 is loans from shareholders only (lead).
@@ -229,8 +229,8 @@ Templates apply once at entity setup, so a clash never merges two lists in one e
 Same number, different meaning (Person first):
 - Trust: 5200 Self-employment business expenses vs Fiduciary fees; 7050 Auto & Transport vs Trust-held personal property upkeep; 7055 Fuel, 7060 Auto insurance, 7065 Service and parts, 7070 Rideshare, transit and parking vs Maintenance and repairs, Insurance, Utilities, Property tax; 7100 Bills & Utilities vs Expenses allocable to tax-exempt income; 7150 Cash & ATM vs Fines and penalties.
 - Corporation: 4300 Wages and salary vs Gross receipts or sales; 4560 Federal income tax refund vs Gain on sale of business assets; 5150 Rental property vs Cost of goods sold, and the rental children 5155 to 5180 vs cost-of-goods children 5155 to 5175; 5200 Self-employment business expenses vs Officer compensation; 7050 Auto & Transport vs Fines and penalties; 7100 Bills & Utilities vs Political contributions; 7150 Cash & ATM vs Personal expenses paid for owners; 7200 Entertainment vs Expenses allocable to tax-exempt income.
-- Same number, same sense (name differs, no clash): 4250, 4400 to 4455, 4500, 4550, 5100, 5050, 6050, 6150 and Trust 4560.
-- No Person number in these ranges: 1600, 1605, 2200, 3300 to 3500, Trust 4350's number is Person's "Self-employment income" (same sense), and Corporation 5250 to 5950 except 5150 to 5200 above.
+- Same number, same sense (name differs, no clash): 4350 Business income vs Self-employment income, 4250, 4400 to 4455, 4500, 4550, 5100, 5050, 6050, 6150 and Trust 4560.
+- No Person number in these ranges: 1600, 1605, 2200, 3300 to 3500, and Corporation 5250 to 5950 except 5150 to 5200 above.
 
 ## Bare groups (how POLY-65 seeded them)
 
@@ -245,6 +245,6 @@ Inputs for the architect's inventory (observations, not rulings):
 
 ## Still unconfirmed
 
-- Trust: 3215 (Form 8949 route); 4250 (Form 6781 route); 4410 and 4415 (discount and premium treated as line 1 interest).
+- Trust: 3315 (Form 8949 route); 4250 (Form 6781 route); 4410 and 4415 (discount and premium treated as line 1 interest).
 - Corporation: 5160 (Form 1125-A line 2 label did not extract from the PDF; the line number is confirmed by sequence); 5170 (whether freight-in is "other costs"); 5600 (Form 4562 Part VI route); 5930 (the 50% meals rule); 4250 (Form 6781 route); 4410 and 4415; 4565 for Form 1120 (Form 4797 Part I treatment); 7050 to 7200 for Form 1120 (Schedule M-1 does not name them).
 - Not read at all: Form 1125-E, Form 4562, Form 4797, Form 6781, Form 8949.
