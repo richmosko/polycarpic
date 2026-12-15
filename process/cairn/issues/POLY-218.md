@@ -1,7 +1,7 @@
 ---
 id: POLY-218
 title: POLY-211 follow-ups
-status: backlog
+status: in-progress
 milestone: POLY-M2a
 parent: null
 blocked_by: []
@@ -61,3 +61,7 @@ Follow-ups from POLY-222 (Ungroup), 2026-12-14:
 ### @team-lead — 2026-12-15
 
 From ux-designer's POLY-223 design check (2026-12-15), pre-existing: on the Posted list a grouped entry's tag lacks its account number and repeats the category. Take it with this issue's Posted fixes.
+
+### @team-lead — 2026-12-15
+
+Feature started. Branch: `feature/poly-218-poly-211-follow-ups`. Tier: Light. First step is the builder's inventory of every item here against the tree (met / build now / needs a decision / stays filed) in `process/cairn/reviews/POLY-218/inventory.md`; the lead sizes the loop from it. The viewer's tax treatment in a trail is the Principal's decision and is not built until answered.
