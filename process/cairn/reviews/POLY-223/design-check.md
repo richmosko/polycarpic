@@ -46,4 +46,10 @@ No ID or signed amount breaks across lines in any shot (subtitle, toast, trail).
 - The toast in combine-done names the wrong originals (JE-000014 and JE-000015 into JE-000022). The mocked 201 causes this (README), not the build.
 - On Posted, a grouped or combined entry's category tag reads "Not deductible" with no account number, while a single entry's reads "7150 · Not deductible". Each row of such an entry also repeats the category. This looks like existing Posted behaviour, not new in this build. The lead decides whether it is a follow-up.
 
-**Verdict: the built screens match the design** (frontend local 2a09f235, 50 shots). Nothing is open.
+## The lead's walk at 1456 px
+
+- **W1 (must fix, DESIGN changed).** The first tick inserts the bar above the table and pushes every row down about 87 px, so the next click misses its row.
+- **W2 (must fix, DESIGN changed).** The bar is not sticky, so after ticking a row low in the list, Combine into 1 entry is off screen.
+- Both follow from the drawing as it stood, which put the bar above the list and made it sticky only at 760 px and below. The design now docks the bar and its help line after the list, sticky 12 px from the bottom of the screen at every width (`.cb-dock`; spec § Combining entries, "Where it starts"; `combine-entries.html` #select-two). Ticking moves no row, and the bar stays in reach. The help line sits above the bar, inside the dock.
+
+**Verdict:** the built screens match the design (frontend local 2a09f235, 50 shots), except W1 and W2, which a build of the docked bar closes. A re-shot is needed: #select-two and #select-dates at 1280 and 390, with the ticked row low enough in the list that the bar must stick.

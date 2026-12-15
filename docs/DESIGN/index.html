@@ -1195,7 +1195,7 @@ flowchart TD
   <p class="section-hint"><strong>Story:</strong> a manager or owner combines two or more entries posted from bank transactions on the same date into one entry holding all their bank transactions; the originals are reversed, no bank line changes and nothing returns to For review. Screens: <a href="styled-screens/combine-entries.html">combine-entries.html</a>; spec: <code>design-system-spec.md</code> § Combining entries.</p>
   <pre class="mermaid">
 flowchart TD
-  row([Posted: tick an entry's first row]) --> bar[Selection bar:\nCombine into 1 entry]
+  row([Posted: tick an entry's first row]) --> bar[Selection bar, docked at the bottom:\nCombine into 1 entry]
   bar --> ok{Two or more entries,\none date, all from\nbank transactions?}
   ok -- no --> why([Combine disabled;\nthe reason under the bar])
   ok -- yes --> dlg[Combine entries: every bank line locked,\nthe originals' lines netted per category]
@@ -1207,7 +1207,8 @@ flowchart TD
   </pre>
   <ul>
     <li><strong>Combine starts from a selection on Posted,</strong> a tick box on each entry's first row and For review's selection bar, with <strong>Combine into 1 entry</strong>. Why: combining needs two or more entries chosen side by side, which a single entry's popover cannot show; it is the same gesture as For review's Group into 1 entry, so a manager who groups before posting knows it after.</li>
-    <li><strong>A selection that can't be combined says why under the bar</strong> before Combine is pressed: one entry, two dates, an entry by hand. Why: the manager learns it before the dialog, from the rows already on the page.</li>
+    <li><strong>The bar docks at the bottom of the screen,</strong> after the list, so ticking a row moves no row and Combine stays in reach for a row far down the list.</li>
+    <li><strong>A selection that can't be combined says why above the bar</strong> before Combine is pressed: one entry, two dates, an entry by hand. Why: the manager learns it before the dialog, from the rows already on the page.</li>
     <li><strong>The dialog is Correct entry's line editor,</strong> the bank lines locked and each naming the entry it came from, the originals' own lines carried over and netted per category. Why: nothing the originals said is lost, a manager can divide or join categories in the same step, and the editor is the one Correct entry already uses. One category for the whole entry, divided afterwards with Correct entry, is the other form (as Ungroup does); it was not drawn because combining many into one loses the originals' categories, where ungrouping one into many has none to keep.</li>
     <li><strong>Entries that add up to $0.00 combine,</strong> a charge with its refund: the bank lines balance each other and no line of the manager's is needed. Why: Ungroup refuses an entry of $0.00, and combining is where such a pair goes.</li>
     <li><strong>The combined entry's trail names every original,</strong> each struck with its reversal, and each original names the entry that replaced it. Why: combining changes how the books read, so both ends must show it.</li>
