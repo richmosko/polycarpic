@@ -1,7 +1,7 @@
 ---
 id: POLY-223
 title: Combine posted entries
-status: todo
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-222]
@@ -32,3 +32,7 @@ Needs a chained many-to-one link, so a new chain version: the verifier's known s
 ### @team-lead — 2026-12-14
 
 From the Principal's POLY-222 walk, 2026-12-14: (1) a grouping whose bank transactions add up to $0.00 is blocked in POLY-222; today's route is to ungroup to Suspense and combine later, so combine must accept that case. (2) Asked: could a new entry in the Ungroup dialog take added or removed lines, like the hand-entry form? Today each new entry takes one category and is divided afterwards with Correct entry (POLY-222 D4). Decide here whether the regroup dialogs get the line editor.
+
+### @team-lead — 2026-12-14
+
+Feature started. Branch: `feature/poly-223-combine-posted-entries`. Tier: Full (architect, seceng), confirmed by the Principal 2026-12-14. Runs beside POLY-63 under the Principal's self-merge grant for POLY-M2.

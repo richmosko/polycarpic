@@ -1520,3 +1520,9 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** POLY-M1 and POLY-M2 each ran for weeks with a gate at every merge. A milestone small enough to be understood whole, with its decisions taken up front, is the unit the Principal can hand over to run unattended. Parallel lanes are limited by database migrations and shared guards, so each milestone names which issues run in turn.
 **Alternatives considered:** keeping the 6 milestones and granting self-merge on them as they stand (too large and too mixed to grant whole); renumbering every milestone in run order (breaks the ids the design docs cite).
 **Approved by:** the Principal, 2026-12-14 ("yes please. And while you are at it, please do the same trimming/scoping exercise for the other already defined Milestones"), on the lead's six-milestone cut of POLY-M2 and POLY-M3. The cut of POLY-M4 through POLY-1.0 is the lead's, put to the Principal in this PR.
+
+### 2026-12-15 — Self-merge granted for POLY-M2
+**Decision:** The lead drives POLY-M2 (POLY-223 at the Full tier, POLY-63 at the Standard tier) to its close and merges each PR once its verdict and CI are green, with the two loops run side by side. The standing setting stays `stop-at-merge`; the grant ends when POLY-M2 closes.
+**Why:** The first run of the smaller milestones cut the same day, on the two issues that close POLY-M2's definition of done.
+**Alternatives considered:** a grant per loop, as before.
+**Approved by:** the Principal, 2026-12-14 ("grant self-merge for POLY-M2 at those tiers"). The stops are the lead's and were put to the Principal in the plan: a new or accepted security risk, a loop past twice its estimate, a scope cut after a second review round, a main build that stays red.
