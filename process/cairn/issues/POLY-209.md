@@ -56,3 +56,15 @@ Lead's calls on the product-manager's questions (template-rows.md @ 24fdcc93), e
 ### @team-lead — 2026-12-15
 
 The Principal's pick on criterion 3's scope, 2026-12-15 ("Option 2 with option 3 filed as its own issue post Poly-1.0"): this loop adds "start from another of my entities' charts" to the chooser at setup, copying that entity's active, non-system, non-custodial accounts through the existing Add-account path, so the placement rules apply unchanged and no schema or guard changes. The full version (user-owned templates with an editor) is filed as POLY-233 in milestone POLY-1.1. Passed over: leaving reuse out of this loop; building user-owned templates now (Full tier, reaches the shape guard). Criterion 3 is ticked against the copy feature, with the editor marked deferred to POLY-233. Estimate for this loop rises to $45–75.
+
+### @team-lead — 2026-12-15
+
+Lead's calls on the architect's six inventory points (inventory.md @ aa1cbfb6), 2026-12-15, each the architect's recommendation unless said:
+1. New entities only; no backfill of live Trust or Business entities (passed over: a backfill in the migration).
+2. `business` preselects Corporation for every classification; `holding` stays bare; the chooser lets any type pick any template.
+3. The choice reaches `seed_chart` through an insert-only `entity.chart_template` column. It is a schema change on `entity`, so seceng reads that part of the ruling before the build (passed over: a transaction-local setting, which leaves no record of what was chosen).
+4. Per-type group labels (5000, 6000, 7000) come from a template row carrying the base row's `system_key`; apply takes the name from it. Passed over: a label map in the app only.
+5. `chart_template_account` takes POLY-215's contra column and rule; the contra rows and that part of the ruling wait for migration 0059 on main. This loop's migration is 0060.
+6. The Principal's pick (previous comment): copy another of my entities' charts at setup; the editor is POLY-233.
+Rows: template-rows.md @ 09d70eaf (Trust 55, Corporation 70), which the Principal approves before the build.
+Not decided: the designer's open points, due with the drawings; the ruling starts after them.
