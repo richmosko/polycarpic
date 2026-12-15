@@ -37,6 +37,12 @@ export function accountGroups(tx: Tx, entityId: string, asOf: string): Promise<N
 ```
 - Always four groups in `NATURE_CLASSES` order. `book` = `natureTotals()` for that class (every account carrying the class, custodial or not). `accounts`: each custodial (tax authorities and credit cards excluded: no nature) whose ledger account of that class has a non-zero book; a custodial with every nature book zero is listed once, in its first nature in `NATURE_CLASSES` order where it holds an account. A brokerage with cash and marketable books is listed in both groups with each book. Within a group: book descending, then name, then id. No `market`, no price.
 
+```ts
+export interface LiabilityAccount { custodialId: string; name: string; institution: string; accountType: AccountType; owed: Decimal }
+export function liabilityAccounts(tx: Tx, entityId: string, asOf: string): Promise<LiabilityAccount[]>;
+```
+- Added on the lead's word (2026-12-14) so the designer's ruling on where credit cards show stays open: each custodial holding a liability ledger account (a credit card), `owed` = that account's signed sum negated, zero ones included; order owed descending, then name, then id. Not pinned in a test until ux-designer rules.
+
 ## `@poly/posting` — `packages/posting/src/recent.ts`
 
 ```ts
@@ -51,6 +57,8 @@ export interface RecentRow {
   categories: string[];     // paths of the entry's non-custodial lines, in line order; [] for a transfer
   amount: Decimal | null;   // imported: the bank row's signed amount; manual: the signed line on the custodial account (debit positive), null when it has none
   currency: string;
+  /** Manual: the entry's total (sum of its debits, 2 places). Imported: null. Added on the lead's word; not pinned until ux-designer rules. */
+  total: string | null;
 }
 export function recentActivity(tx: Tx, entityId: string, limit?: number): Promise<RecentRow[]>;
 ```
