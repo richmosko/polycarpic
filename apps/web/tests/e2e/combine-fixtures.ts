@@ -109,8 +109,9 @@ export async function seedCombine(o: { db: string; must: Must; asUserSql: (uid: 
   );
   const refused = [await post([['Race One', '-1.00']], '2026-03-08', 'Race One', [[groceries, '1.00']]), await post([['Race Two', '-2.00']], '2026-03-08', 'Race Two', [[groceries, '2.00']])];
   const capBooks = await books(capEntity);
-  // Posted shows the newest journal number first within a date: Cap One on top, then Cap Many's first row, both ticked in view.
-  const cap = [await capBooks.post([['Cap Many', '-1.00', 200]], '2026-03-11', 'Cap Many', [[capBooks.groceries, '200.00']]), await capBooks.post([['Cap One', '-1.00']], '2026-03-11', 'Cap One', [[capBooks.groceries, '1.00']])];
+  // Posted's SQL keeps 100 rows by date, then the entry's least payee, so the single is named to sort first ("Cap Alone" < "Cap Many"): it is kept,
+  // and the page then shows it on top (newest journal number first within a date), with Cap Many's first row under it.
+  const cap = [await capBooks.post([['Cap Many', '-1.00', 200]], '2026-03-11', 'Cap Many', [[capBooks.groceries, '200.00']]), await capBooks.post([['Cap Alone', '-1.00']], '2026-03-11', 'Cap Alone', [[capBooks.groceries, '1.00']])];
   const phone = [await post([['Phone One', '-11.00']], '2026-03-10', 'Phone One', [[groceries, '11.00']]), await post([['Phone Two', '-12.00']], '2026-03-10', 'Phone Two', [[groceries, '12.00']])];
   const doneO = [await post([['Viewer One', '-13.00']], '2026-03-09', 'Viewer One', [[groceries, '13.00']]), await post([['Viewer Two', '-14.00']], '2026-03-09', 'Viewer Two', [[groceries, '14.00']])];
   let doneEntry: string | null = null;
