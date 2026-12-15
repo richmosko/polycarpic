@@ -246,8 +246,8 @@ async function linesFor(tx: Tx, entityId: string, ids: readonly string[]): Promi
 }
 
 /**
- * The trail behind each live entry given (POLY-211 §2.2; POLY-219 §5; POLY-223 §3.3): every original, walked up through replaces_entry_id and the
- * link rows of a combined entry (journal_entry_original), each with the reversal that points at it. Sorted by depth, then the journal number of the
+ * The trail behind each live entry given (POLY-211 §2.2; POLY-219 §5; POLY-223 §3.3, A3.2): every original, walked up through replaces_entry_id
+ * and the link rows of a combined entry (journal_entry_original), once per head at its least depth, each with the reversal that points at it. Sorted by depth, then the journal number of the
  * original a row belongs to (a reversal belongs to the entry it reverses), the reversal first. An entry never corrected maps to an empty list.
  * Read as the caller under row-level security; every read is on the path's entity.
  */
@@ -262,9 +262,13 @@ export async function entryTrails(tx: Tx, entityId: string, liveIds: readonly st
     WITH RECURSIVE up(head, id, depth) AS (
       SELECT e.id, p.parent, 1 FROM public.journal_entry e CROSS JOIN LATERAL (${parents(sql`e.id`)}) AS p
        WHERE e.entity_id = ${entityId}::uuid AND e.id IN (${list(liveIds)})
-      UNION ALL
+      UNION
       SELECT up.head, p.parent, up.depth + 1 FROM up CROSS JOIN LATERAL (${parents(sql`up.id`)}) AS p
        WHERE up.depth < 100
+    ),
+    -- A3.2: the walk is over a DAG (an ungroup then a combine reaches one ancestor by two paths); each ancestor once per head, at its least depth.
+    kept AS (
+      SELECT DISTINCT ON (up.head, up.id) up.head, up.id, up.depth FROM up ORDER BY up.head, up.id, up.depth
     )
     SELECT up.head, up.depth, 'original' AS role, o.journal_number::text AS owner_number, o.id, o.journal_number::text, o.posting_date::text, o.description,
            o.source_ref, o.actor_id, ${ISO('o.created_at')} AS posted_at, o.replaces_entry_id,
@@ -275,11 +279,11 @@ export async function entryTrails(tx: Tx, entityId: string, liveIds: readonly st
              WHERE s.entity_id = ${entityId}::uuid
                AND (s.replaces_entry_id = o.id
                     OR EXISTS (SELECT 1 FROM public.journal_entry_original o2 WHERE o2.entity_id = ${entityId}::uuid AND o2.entry_id = s.id AND o2.original_id = o.id))) AS successors
-      FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
+      FROM kept up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
     UNION ALL
     SELECT up.head, up.depth, 'reversal', o.journal_number::text, r.id, r.journal_number::text, r.posting_date::text, r.description, r.source_ref, r.actor_id,
            ${ISO('r.created_at')}, r.replaces_entry_id, NULL
-      FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
+      FROM kept up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
       JOIN public.journal_entry r ON r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = up.id`);
   if (chain.rows.length === 0) return out;
   const byEntry = await linesFor(tx, entityId, [...new Set(chain.rows.map((r) => r.id))]);
