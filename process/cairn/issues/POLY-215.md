@@ -71,3 +71,7 @@ Not decided: nothing on the design side. The ruling starts now and cites the des
 ### @team-lead — 2026-12-15
 
 Crossing settled, once (2026-12-15): my call 7 on the design points (plain words, "which lowers what you own") crossed my call on the architect's Q4. The sentence form is Q4's, as drawn at f314c57e: "<name>, which offsets <class>, goes up / goes down by $X", matching the switch's own label. Call 7 is withdrawn. The text table in design-system-spec.md § Contra accounts @ f314c57e is what tests pin. The design is final at f314c57e (DESIGN 0.53.x); the ruling cites it.
+
+### @team-lead — 2026-12-15
+
+Ruling frozen at 4292edf9 (revision two); seceng: conditions met, conditions file @ f48c8a16. Any later change is a named addendum, pushed before it is built or tested. qa (POLY-215d), backend (POLY-215e) and frontend (POLY-215f) start now; no builder pushes a row before qa's red sha for it.
