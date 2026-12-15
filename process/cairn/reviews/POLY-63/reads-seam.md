@@ -11,6 +11,7 @@ export interface NetWorthPair {
   monthAgo: NetWorthAt;      // asOf minus one calendar month, clamped to month end (2026-03-31 -> 2026-02-28)
   change: Decimal;           // current.netWorth - monthAgo.netWorth
   percent: string | null;    // change / |monthAgo.netWorth| * 100, 2 places, half away from zero ("-3.25"); null when monthAgo.netWorth is 0
+  firstPostingDate: string | null; // earliest posting date of a live entry (not a reversal, not reversed), any date, even after asOf; null when none (frontend's ask: DESIGN §5.2 hides the chart)
 }
 export function netWorth(tx: Tx, entityId: string, asOf: string): Promise<NetWorthPair>;
 ```

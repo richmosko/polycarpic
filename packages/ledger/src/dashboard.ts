@@ -63,6 +63,8 @@ export interface NetWorthPair {
   change: Decimal;
   /** change / |monthAgo.netWorth| × 100, two places, half away from zero; null when the earlier figure is 0. */
   percent: string | null;
+  /** The earliest posting date of a live entry (not a reversal, not reversed) of the entity; null when it has none (DESIGN §5.2 hides the chart). */
+  firstPostingDate: string | null;
 }
 
 async function classSums(tx: Tx, entityId: string, dates: readonly string[]): Promise<{ assets: bigint; liabilities: bigint }[]> {
@@ -101,7 +103,11 @@ export async function netWorth(tx: Tx, entityId: string, asOf: string): Promise<
     const r = (abs(p) * 2n + q) / (2n * q);
     percent = fromScaled(p < 0n ? -r : r, 2);
   }
-  return { current: at(asOf, now!), monthAgo: at(earlier, then!), change: fromScaled(change), percent };
+  const first = await tx.execute<{ d: string | null }>(sql`
+    SELECT min(e.posting_date)::text AS d FROM public.journal_entry e
+     WHERE e.entity_id = ${entityId}::uuid AND e.reverses_entry_id IS NULL
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)`);
+  return { current: at(asOf, now!), monthAgo: at(earlier, then!), change: fromScaled(change), percent, firstPostingDate: first.rows[0]?.d ?? null };
 }
 
 // ---- series ------------------------------------------------------------------------------------------------------------------------------------
