@@ -602,20 +602,6 @@
             <p class="empty-sub">{canPost ? 'Entries appear here once they are posted from For review or by hand. Entries of one date that came from bank transactions can then be combined into one.' : 'Entries appear here once a manager posts them.'}</p>
           </div>
         {:else}
-          {#if canPost && picks.length}
-            <div class="bulk-bar cb-bar">
-              <span>{picks.length} selected</span>
-              <span class="bulk-actions">
-                <button class="btn btn-secondary" type="button" aria-haspopup="dialog" aria-describedby="cb-help" aria-disabled={blocked ? 'true' : undefined} onclick={combine}>Combine into 1 entry</button>
-                <button class="btn btn-outline" type="button" onclick={() => (chosen = [])}>Clear</button>
-              </span>
-            </div>
-            {#if blocked}
-              <p class="bulk-help cb-help is-blocked" id="cb-help"><span class="icon icon-sm cb-why-icon"><Icon name="circle-alert" class="" /></span><span>{blocked.text}</span></p>
-            {:else}
-              <p class="bulk-help cb-help" id="cb-help"><strong>Combine into 1 entry:</strong> {combineHelp(picks)}</p>
-            {/if}
-          {/if}
           <PostedList
             rows={data.posted}
             total={data.counts.posted}
@@ -633,6 +619,22 @@
             {chosen}
             ontoggle={toggleEntry}
           />
+          {#if canPost && picks.length}
+            <div class="cb-dock">
+              {#if blocked}
+                <p class="bulk-help cb-help is-blocked" id="cb-help"><span class="icon icon-sm cb-why-icon"><Icon name="circle-alert" class="" /></span><span>{blocked.text}</span></p>
+              {:else}
+                <p class="bulk-help cb-help" id="cb-help"><strong>Combine into 1 entry:</strong> {combineHelp(picks)}</p>
+              {/if}
+              <div class="bulk-bar cb-bar">
+                <span>{picks.length} selected</span>
+                <span class="bulk-actions">
+                  <button class="btn btn-secondary" type="button" aria-haspopup="dialog" aria-describedby="cb-help" aria-disabled={blocked ? 'true' : undefined} onclick={combine}>Combine into 1 entry</button>
+                  <button class="btn btn-outline" type="button" onclick={() => (chosen = [])}>Clear</button>
+                </span>
+              </div>
+            </div>
+          {/if}
         {/if}
       </div>
     </div>

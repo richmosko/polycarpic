@@ -4,7 +4,10 @@
 .txn .posted-check { display: flex; align-items: center; }
 .txn .posted-check .pending-checkbox { margin: 0; width: 16px; height: 16px; accent-color: var(--primary); }
 .txn .posted-row.is-selected { background: color-mix(in srgb, var(--primary) 6%, transparent); }
-.txn .txn-body > .cb-bar { margin-top: 4px; }
+/* DESIGN screen.css .cb-dock: after the list, sticky at the bottom at every width, so ticking a row moves no row. */
+.txn .cb-dock { position: sticky; bottom: 12px; z-index: 5; margin-top: 12px; }
+.txn .cb-dock .cb-help { margin: 0 0 6px; padding: 6px 10px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.txn .cb-dock .bulk-bar { margin-bottom: 0; position: static; }
 .txn .cb-help.is-blocked { display: flex; align-items: flex-start; gap: 6px; color: var(--foreground); }
 .txn .cb-why-icon { flex: none; margin-top: 1px; color: var(--muted-foreground); }
 .txn .cb-from { display: block; font-size: 11px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; }
