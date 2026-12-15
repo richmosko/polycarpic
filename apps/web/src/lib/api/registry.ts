@@ -139,10 +139,10 @@ const postingRefusals = {
 /** The category and bank-category routes (POLY-65 ruling §8, S22): a viewer, a non-member and an unknown id all answer 404 not_found. */
 const categoryRefusals = {
   400: refusal('invalid'),
-  422: refusal('bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance'),
+  422: refusal('bad_parent, bad_tag, bad_name, range_full, not_editable, has_balance or contra_parent'),
   ...changing,
   404: refusal('not_found: no such entity, parent or account, or the caller may not write here'),
-  409: refusal('duplicate, stale, has_children or in_use'),
+  409: refusal('duplicate, stale, has_children, in_use, contra_has_entries or contra_has_children'),
   415: notJson,
   429: refusal('too_many'),
 };
@@ -238,7 +238,7 @@ export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'PATCH',
     path: '/api/v1/entities/{id}/accounts/{accountId}',
-    summary: 'Rename an account, or make it inactive or active again; exactly one of name or inactive (managers and owners)',
+    summary: 'Rename an account, make it inactive or active again, or edit its name and contra flag together; exactly one of name, inactive, or name with contra (managers and owners)',
     request: { params: accountParams, body: patchAccountBody },
     responses: { 200: ok('Changed', accountChanged), ...categoryRefusals },
   },

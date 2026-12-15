@@ -1,6 +1,9 @@
 // `@poly/ledger/chart` (POLY-65 ruling Addendum 7, S32): the chart's wire shapes and the pure constants the screen and the server share. It
 // imports NOTHING, so a browser may load it; tests/layers pins that. The reads that fill these shapes live in chart.ts, which a browser never loads.
 
+/** POLY-215 ruling §3: the reason the contra flag cannot change, in the order checked. */
+export type ContraLock = 'parent' | 'entries' | 'children';
+
 export const GROUP_KEYS = ['income', 'investment_expense', 'deductible_expense', 'living_expense'] as const;
 export type GroupKey = (typeof GROUP_KEYS)[number];
 
@@ -40,6 +43,10 @@ export interface ChartRow {
   canRemove: boolean;
   /** The stored `normal_side` (POLY-211 Addendum 2): the side that raises the account. Never computed from the class. */
   normalSide: EntrySide;
+  /** POLY-215: stored; its normal side is the opposite of its class's. */
+  contra: boolean;
+  /** POLY-215: why Edit cannot change `contra`, first that applies (a contra parent, a journal line, a sub-account); null when it can, or the row is not editable. */
+  contraLock: ContraLock | null;
   /** POLY-211: a manager, and the account is on the hand predicate (New journal entry may name it). */
   canEnter: boolean;
   /** POLY-211: the live opening entry with a line on this account, or null. */
@@ -77,6 +84,8 @@ export interface EntryAccount {
   path: string;
   class: AccountClass;
   normalSide: EntrySide;
+  /** POLY-215: stored; the picker badges it "Contra · Cr|Dr" from `normalSide`. */
+  contra: boolean;
   takes: EntryTakes;
   /** POLY-220: the current feed ranges of a locked, active account (`takes` is `yes`); the dialog marks the days they cover. Empty otherwise. */
   feedRanges: { start: string; end: string | null }[];
@@ -154,8 +163,9 @@ export interface AccountMade {
   number: string;
 }
 
-/** The refusal codes of the account routes, as the body's `code` (invalid 400, not_found 404, duplicate, has_children and in_use 409, the rest 422). */
-export const ACCOUNT_REFUSALS = ['invalid', 'not_found', 'duplicate', 'bad_parent', 'bad_tag', 'bad_name', 'range_full', 'not_editable', 'has_children', 'has_balance', 'in_use'] as const;
+/** The refusal codes of the account routes, as the body's `code` (invalid 400, not_found 404, duplicate, has_children, in_use, contra_has_entries and contra_has_children 409, the rest 422). */
+export const ACCOUNT_REFUSALS = ['invalid', 'not_found', 'duplicate', 'bad_parent', 'bad_tag', 'bad_name', 'range_full', 'not_editable', 'has_children', 'has_balance', 'in_use',
+  'contra_has_entries', 'contra_has_children', 'contra_parent'] as const;
 export type AccountRefusal = (typeof ACCOUNT_REFUSALS)[number];
 
 export interface ProviderCategoryAccount {

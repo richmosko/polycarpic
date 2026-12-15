@@ -175,6 +175,8 @@ export interface EntryAccountDTO {
   path: string;
   class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
   normalSide: 'debit' | 'credit';
+  /** POLY-215: stored; its normal side is the opposite of its class's. */
+  contra: boolean;
   takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
   systemKey: string | null;
 }

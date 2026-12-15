@@ -1,8 +1,8 @@
-// Change or remove one account (POLY-210 ruling §8). PATCH takes exactly one of a name or an inactive state; DELETE removes an account nothing has
-// used. A viewer, a non-member and an unknown entity or account answer `not_found` (S22).
+// Change or remove one account (POLY-210 ruling §8). PATCH takes exactly one of a name, an inactive state, or (POLY-215 ruling §3) Edit's name
+// and contra flag together; DELETE removes an account nothing has used. A viewer, a non-member and an unknown entity or account answer `not_found` (S22).
 import { createLogger } from '@poly/config/log';
 import { withSession } from '@poly/db';
-import { LedgerInputError, LedgerRefused, removeAccount, renameAccount, setAccountInactive } from '@poly/ledger';
+import { editAccount, LedgerInputError, LedgerRefused, removeAccount, renameAccount, setAccountInactive } from '@poly/ledger';
 import { readBody, refuse, reply, withHandle } from '../../../../../../../lib/api/respond.ts';
 import { accountParams, patchAccountBody } from '../../../../../../../lib/api/schemas.ts';
 import { limit } from '../../../../../../../lib/server/rate-limit.ts';
@@ -24,6 +24,8 @@ function answer(e: unknown, removing: boolean): Response {
     if (e.code === 'has_children') return refuse(removing ? 409 : 422, 'has_children');
     if (e.code === 'duplicate') return refuse(409, 'duplicate');
     if (e.code === 'in_use') return refuse(409, 'in_use');
+    if (e.code === 'contra_has_entries' || e.code === 'contra_has_children') return refuse(409, e.code);
+    if (e.code === 'contra_parent') return refuse(422, 'contra_parent');
     if (e.code === 'bad_id') return refuse(404, 'not_found');
   }
   throw e;
@@ -36,6 +38,11 @@ export const PATCH: RequestHandler = ({ locals, params, request }) =>
     const ids = idsOf(params);
     if (!ids) return refuse(404, 'not_found');
     try {
+      if ('contra' in body) {
+        await withSession(handle, (tx) => editAccount(tx, ids.id, ids.accountId, { name: body.name, contra: body.contra }));
+        log.info('account.edited', { outcome: 'ok', entity_id: ids.id });
+        return reply(200, { id: ids.accountId });
+      }
       await withSession(handle, (tx) => ('name' in body ? renameAccount(tx, ids.id, ids.accountId, body.name) : setAccountInactive(tx, ids.id, ids.accountId, body.inactive)));
       log.info('name' in body ? 'account.renamed' : body.inactive ? 'account.inactivated' : 'account.reactivated', { outcome: 'ok', entity_id: ids.id });
       return reply(200, { id: ids.accountId });
