@@ -92,3 +92,7 @@ The Principal approved the two template lists on 2026-12-15 ("Approve", after a 
 ### @team-lead — 2026-12-15
 
 The Principal's pick on design point 1, 2026-12-15 ("Option 1", after seeing both drawn): one searchable picker with collapsible group headers, as drawn (#picker, #picker-search). Passed over: two drop-downs, group then category, with no search. Nothing is open on the design side; the ruling closes its one open line and is then frozen.
+
+### @team-lead — 2026-12-15
+
+Ruling frozen at b1d51b94 (revision two); seceng's read is folded in (seceng-209-read.md). qa (POLY-209d) starts writing the reds now; they cannot run, and no builder starts, until POLY-215's migration 0059 is on main.
