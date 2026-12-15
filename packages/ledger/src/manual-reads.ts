@@ -116,12 +116,14 @@ export interface TrailSuccessor {
 export interface TrailEntry {
   journalNumber: string;
   role: 'original' | 'reversal';
+  /** 1 for an immediate original of the live entry or its reversal; one more per step up (POLY-223 §3.3). */
+  depth: number;
   postingDate: string;
   actorId: string;
   /** ISO 8601, UTC. */
   postedAt: string;
   lines: ManualEntryLine[];
-  /** On an `original`: every entry that replaces it, by journal number (two or more after an ungroup). Empty on a reversal. */
+  /** On an `original`: every entry that replaces or combines it, by journal number (two or more after an ungroup). Empty on a reversal. */
   replacedBy: TrailSuccessor[];
 }
 export interface LinkedCustodial {
@@ -244,39 +246,56 @@ async function linesFor(tx: Tx, entityId: string, ids: readonly string[]): Promi
 }
 
 /**
- * The trail behind each live entry given (POLY-211 §2.2; POLY-219 §5): every replaced original, walked up through replaces_entry_id, each with the reversal
- * that points at it, newest correction first. An entry never corrected maps to an empty list. Read as the caller under row-level security.
+ * The trail behind each live entry given (POLY-211 §2.2; POLY-219 §5; POLY-223 §3.3): every original, walked up through replaces_entry_id and the
+ * link rows of a combined entry (journal_entry_original), each with the reversal that points at it. Sorted by depth, then the journal number of the
+ * original a row belongs to (a reversal belongs to the entry it reverses), the reversal first. An entry never corrected maps to an empty list.
+ * Read as the caller under row-level security; every read is on the path's entity.
  */
 export async function entryTrails(tx: Tx, entityId: string, liveIds: readonly string[]): Promise<Map<string, TrailEntry[]>> {
   const out = new Map<string, TrailEntry[]>(liveIds.map((id) => [id, []]));
   if (liveIds.length === 0) return out;
-  const chain = await tx.execute<EntryCols & { head: string; depth: number; role: 'original' | 'reversal'; successors: TrailSuccessor[] | null }>(sql`
+  const parents = (child: ReturnType<typeof sql>) => sql`
+    SELECT p.replaces_entry_id AS parent FROM public.journal_entry p WHERE p.entity_id = ${entityId}::uuid AND p.id = ${child} AND p.replaces_entry_id IS NOT NULL
+    UNION ALL
+    SELECT x.original_id FROM public.journal_entry_original x WHERE x.entity_id = ${entityId}::uuid AND x.entry_id = ${child}`;
+  const chain = await tx.execute<EntryCols & { head: string; depth: number; role: 'original' | 'reversal'; owner_number: string; successors: TrailSuccessor[] | null }>(sql`
     WITH RECURSIVE up(head, id, depth) AS (
-      SELECT e.id, e.replaces_entry_id, 1 FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id IN (${list(liveIds)}) AND e.replaces_entry_id IS NOT NULL
+      SELECT e.id, p.parent, 1 FROM public.journal_entry e CROSS JOIN LATERAL (${parents(sql`e.id`)}) AS p
+       WHERE e.entity_id = ${entityId}::uuid AND e.id IN (${list(liveIds)})
       UNION ALL
-      SELECT up.head, o.replaces_entry_id, up.depth + 1 FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
-       WHERE o.replaces_entry_id IS NOT NULL AND up.depth < 100
+      SELECT up.head, p.parent, up.depth + 1 FROM up CROSS JOIN LATERAL (${parents(sql`up.id`)}) AS p
+       WHERE up.depth < 100
     )
-    SELECT up.head, up.depth, 'original' AS role, o.id, o.journal_number::text, o.posting_date::text, o.description, o.source_ref, o.actor_id,
-           ${ISO('o.created_at')} AS posted_at, o.replaces_entry_id,
+    SELECT up.head, up.depth, 'original' AS role, o.journal_number::text AS owner_number, o.id, o.journal_number::text, o.posting_date::text, o.description,
+           o.source_ref, o.actor_id, ${ISO('o.created_at')} AS posted_at, o.replaces_entry_id,
            (SELECT json_agg(json_build_object('entryId', s.id, 'journalNumber', s.journal_number::text,
                      'rawTransactionId', (SELECT min(d.raw_transaction_id::text) FROM public.draft d WHERE d.entity_id = s.entity_id AND d.entry_id = s.id))
                      ORDER BY s.journal_number)
-              FROM public.journal_entry s WHERE s.entity_id = ${entityId}::uuid AND s.replaces_entry_id = o.id) AS successors
+              FROM public.journal_entry s
+             WHERE s.entity_id = ${entityId}::uuid
+               AND (s.replaces_entry_id = o.id
+                    OR EXISTS (SELECT 1 FROM public.journal_entry_original o2 WHERE o2.entity_id = ${entityId}::uuid AND o2.entry_id = s.id AND o2.original_id = o.id))) AS successors
       FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
     UNION ALL
-    SELECT up.head, up.depth, 'reversal', r.id, r.journal_number::text, r.posting_date::text, r.description, r.source_ref, r.actor_id,
+    SELECT up.head, up.depth, 'reversal', o.journal_number::text, r.id, r.journal_number::text, r.posting_date::text, r.description, r.source_ref, r.actor_id,
            ${ISO('r.created_at')}, r.replaces_entry_id, NULL
-      FROM up JOIN public.journal_entry r ON r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = up.id`);
+      FROM up JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = up.id
+      JOIN public.journal_entry r ON r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = up.id`);
   if (chain.rows.length === 0) return out;
   const byEntry = await linesFor(tx, entityId, [...new Set(chain.rows.map((r) => r.id))]);
+  const num = (n: string): bigint => BigInt(n);
   for (const id of liveIds) {
     out.set(
       id,
       chain.rows
         .filter((c) => c.head === id)
-        .sort((a, b) => a.depth - b.depth || (a.role === b.role ? 0 : a.role === 'reversal' ? -1 : 1))
-        .map((c): TrailEntry => ({ journalNumber: c.journal_number, role: c.role, postingDate: c.posting_date, actorId: c.actor_id, postedAt: c.posted_at, lines: byEntry.get(c.id)?.lines ?? [], replacedBy: c.role === 'original' ? (c.successors ?? []) : [] })),
+        .sort((a, b) => {
+          if (a.depth !== b.depth) return a.depth - b.depth;
+          const owner = num(a.owner_number) - num(b.owner_number);
+          if (owner !== 0n) return owner < 0n ? -1 : 1;
+          return a.role === b.role ? 0 : a.role === 'reversal' ? -1 : 1;
+        })
+        .map((c): TrailEntry => ({ journalNumber: c.journal_number, role: c.role, depth: c.depth, postingDate: c.posting_date, actorId: c.actor_id, postedAt: c.posted_at, lines: byEntry.get(c.id)?.lines ?? [], replacedBy: c.role === 'original' ? (c.successors ?? []) : [] })),
     );
   }
   return out;

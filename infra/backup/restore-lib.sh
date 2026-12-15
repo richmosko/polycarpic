@@ -266,6 +266,7 @@ scratch_report() {
 #   ledger_exists <container>                       prints 1 when any of the four ledger tables is in public, else 0
 #   ledger_check <dump|base> <container> <T> [why]  one DR9 line; <T> is the drill start or the --before cutoff (UTC ISO), <why> its name in the L5 text
 #   chain_check <dump|base> <container>             one DR12 line: the hash chain, recomputed by the verifier SQL of THIS checkout
+#                                                   (verify.sql when the instance has the link table, verify-v1.sql when it predates it)
 
 # ---- the ledger checks (POLY-107, security-conditions R15/R15a): DR9 on each restored instance as postgres (RLS does not hide rows), DR12 the hash chain.
 LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
@@ -323,7 +324,12 @@ public.custodial_feed_range:custodial_feed_range_10_guard public.custodial_feed_
 public.custodial_feed_range:custodial_feed_range_95_write_seq_ins public.custodial_feed_range:custodial_feed_range_95_write_seq_upd public.custodial_feed_range:custodial_feed_range_95_write_seq_del
 public.provider_connection:provider_connection_46_feed_end public.journal_entry:journal_entry_48_import_feed public.draft:draft_48_import_feed
 public.draft_line:draft_line_95_write_seq_ins public.draft_line:draft_line_95_write_seq_upd public.draft_line:draft_line_95_write_seq_del
-public.rule:rule_95_write_seq_ins public.rule:rule_95_write_seq_upd public.rule:rule_95_write_seq_del'
+public.rule:rule_95_write_seq_ins public.rule:rule_95_write_seq_upd public.rule:rule_95_write_seq_del
+public.journal_entry_original:journal_entry_original_05_refuse public.journal_entry_original:journal_entry_original_15_check
+public.journal_entry_original:journal_entry_original_49_count public.journal_entry_original:journal_entry_original_90_append_only
+public.journal_entry_original:journal_entry_original_91_no_truncate public.journal_entry_original:journal_entry_original_95_write_seq_ins
+public.journal_entry_original:journal_entry_original_95_write_seq_upd public.journal_entry_original:journal_entry_original_95_write_seq_del
+public.journal_chain:journal_chain_10_version'
 # ledger_exists <container>: 1 when any ledger table is in the catalog
 ledger_exists() { # an unreadable catalog counts as "a ledger is there", so a broken instance never reads as an empty one
   local out
@@ -409,12 +415,21 @@ ledger_check() {
 
 # DR12 (POLY-109 §7): the SQL comes from this checkout and runs as postgres, never the restored database's app.verify_chain, which a tampered dump
 # would carry. search_path is empty, so nothing the restored database holds can stand in for a built-in. Counts and break codes only: no entity id,
-# number or ledger content is printed.
-CHAIN_SQL=$HERE/../packages/ledger/chain/verify-v1.sql
+# number or ledger content is printed. POLY-223 §6: the file is picked per instance by the link table of chain version 2. An instance without it
+# predates version 2 and runs the frozen verify-v1.sql, which reports any version-2 row there as unknown_alg (A1.3); the PASS line names the file.
+CHAIN_SQL_V2=$HERE/../packages/ledger/chain/verify.sql
+CHAIN_SQL_V1=$HERE/../packages/ledger/chain/verify-v1.sql
 chain_check() {
-  local inst=$1 c=$2 sql='' ids id out n=0 rows=0 broken=0 entries=0 codes='' verdict count unread="$1: the chain could not be read"
-  # before any psql call, and never a shell error (R9)
-  if [ -f "$CHAIN_SQL" ] && [ -r "$CHAIN_SQL" ]; then sql=$(cat "$CHAIN_SQL" 2> /dev/null) || sql=''; fi
+  local inst=$1 c=$2 sql='' ids id out n=0 rows=0 broken=0 entries=0 codes='' verdict count unread="$1: the chain could not be read" linked file chain_sql
+  linked=$(docker exec -i "$c" psql -U postgres -X -tA -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -c "select to_regclass('public.journal_entry_original') is not null") || { res FAIL DR12 "$unread"; return; }
+  case $linked in
+    t) chain_sql=$CHAIN_SQL_V2 ;;
+    f) chain_sql=$CHAIN_SQL_V1 ;;
+    *) res FAIL DR12 "$unread"; return ;;
+  esac
+  file=${chain_sql##*/}
+  # before the chain is read, and never a shell error (R9)
+  if [ -f "$chain_sql" ] && [ -r "$chain_sql" ]; then sql=$(cat "$chain_sql" 2> /dev/null) || sql=''; fi
   if [ -z "$sql" ]; then res FAIL DR12 "$unread (verifier file missing)"; return; fi
   ids=$(docker exec -i "$c" psql -U postgres -X -tA -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -c "select id from public.entity where purged_at is null order by id") || { res FAIL DR12 "$unread"; return; }
   for id in $ids; do
@@ -434,7 +449,7 @@ chain_check() {
     if [ "$verdict" != ok ]; then broken=$((broken + 1)); codes="$codes$verdict"$'\n'; fi
   done <<< "$out"
   if [ "$rows" != "$n" ]; then res FAIL DR12 "$unread"; return; fi
-  if [ "$broken" = 0 ]; then res PASS DR12 "$inst: $n entities, $entries entries chained and verified"; return; fi
+  if [ "$broken" = 0 ]; then res PASS DR12 "$inst: $n entities, $entries entries chained and verified ($file)"; return; fi
   codes=$(printf '%s' "$codes" | sort | uniq -c | awk '{ printf "%s%s x%d", sep, $2, $1; sep = ", " }')
   res FAIL DR12 "$inst: $broken of $n entities break ($codes)"
 }

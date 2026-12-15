@@ -37,6 +37,9 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
       return reply(422, e.group === undefined ? { code: e.code } : { code: e.code, group: e.group });
     case 'ungroup_unmatched':
       return refuse(409, e.code);
+    // POLY-223 §4, P7: one body for every id that is not this entity's live imported entry, two dates, no bank line, or too many drafts.
+    case 'combine_entries':
+      return refuse(422, e.code);
     case 'not_adjustable':
       return refuse(422, e.code);
     case 'before_feed':
@@ -57,14 +60,17 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
     case 'opening_exists':
       return reply(409, { code: 'opening_exists', journalNumber: e.journalNumber });
     case 'already_corrected': {
-      if (entryId === undefined) return refuse(409, 'already_corrected');
+      // A combine names the original it found reversed (POLY-223 §4): its Journal ID, and who reversed it and when, read for that original.
+      const target = entryId ?? e.entryId;
+      const named = e.journalNumber === undefined ? {} : { journalNumber: e.journalNumber };
+      if (target === undefined) return reply(409, { code: 'already_corrected', ...named });
       const by = await withSession(handle, async (tx) => {
-        const c = await correctionOf(tx, entityId, entryId);
+        const c = await correctionOf(tx, entityId, target);
         if (!c) return null;
         const name = (await memberNames(tx, entityId)).get(c.actorId);
         return { by: name === undefined ? { kind: 'former' as const } : { kind: 'member' as const, name }, at: c.postedAt };
       });
-      return reply(409, by ? { code: 'already_corrected', by: by.by, at: by.at } : { code: 'already_corrected' });
+      return reply(409, by ? { code: 'already_corrected', ...named, by: by.by, at: by.at } : { code: 'already_corrected', ...named });
     }
     default:
       return null;

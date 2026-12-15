@@ -135,6 +135,8 @@ export interface ManualLineDTO {
 export interface ManualTrailEntry {
   journalNumber: string;
   role: 'original' | 'reversal';
+  /** 1 for an immediate original or its reversal (POLY-223 §3.3). Two or more depth-1 originals read "Combined". */
+  depth: number;
   postingDate: string;
   postedBy: PostedBy;
   /** ISO 8601. */

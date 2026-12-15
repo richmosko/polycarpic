@@ -241,6 +241,8 @@ export const ERROR_CODES = [
   // POLY-222 ruling §5: ungroup a posted imported entry
   'ungroup_groups',
   'ungroup_unmatched',
+  // POLY-223 ruling §4: combine posted imported entries
+  'combine_entries',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -256,7 +258,7 @@ export const recheckBody = z.strictObject({
   entity: z.strictObject({ id: z.uuid(), type: z.string().max(40), name: z.string().max(1024).optional() }),
   exported_at: z.string().max(40),
   marker: z.string().regex(/^[0-9]{1,19}$/),
-  head: z.strictObject({ journal_number: z.string().regex(/^[1-9][0-9]{0,18}$/), entry_hash: exportHash, alg_version: z.literal(1) }).nullable(),
+  head: z.strictObject({ journal_number: z.string().regex(/^[1-9][0-9]{0,18}$/), entry_hash: exportHash, alg_version: z.union([z.literal(1), z.literal(2)]) }).nullable(),
   head_reason: z.literal('no_posted_entries').nullable(),
   tables: z.array(exportTableName).max(64),
   counts: z.record(exportTableName, z.int().min(0)),
@@ -442,6 +444,13 @@ export const journalUngroupBody = z.strictObject({
   groups: z.array(z.strictObject({ rawTransactionIds: z.array(z.uuid()).min(1).max(MAX_GROUP_ROWS), description: handText.refine((t) => t.trim().length > 0), accountId: z.uuid() })).min(2).max(MAX_GROUP_ROWS),
 });
 export const journalUngrouped = z.strictObject({ reversal: handPosted, entries: z.array(handPosted).min(2) });
+/** `POST …/journal-entries/combine` (POLY-223 ruling §4): 2 to 200 entries of one date, a description and 0 to 50 manager lines (O8). */
+export const journalCombineBody = z.strictObject({
+  entryIds: z.array(z.uuid()).min(2).max(MAX_GROUP_ROWS),
+  description: handText,
+  lines: z.array(handLine).min(0).max(MANUAL_MAX_LINES),
+});
+export const journalCombined = z.strictObject({ reversals: z.array(handPosted).min(2), entry: handPosted });
 /** A refusal of the two journal routes: the code, and only these additions (`line`, `journalNumber`, `by` with `at`). */
 export const journalError = z.strictObject({
   code: z.enum(ERROR_CODES),

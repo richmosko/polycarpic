@@ -34,6 +34,8 @@ import {
   journalCorrected,
   journalUngroupBody,
   journalUngrouped,
+  journalCombineBody,
+  journalCombined,
   journalCorrectBody,
   journalCorrectParams,
   journalError,
@@ -191,6 +193,18 @@ export const ROUTES: readonly ApiRoute[] = [
       ...journalRefusals,
       409: { description: 'already_corrected (with who corrected it and when, when visible), ungroup_unmatched (the bank lines do not pair exactly with the transactions), or import_check', schema: journalError },
       422: { description: 'ungroup_groups (not a split of the entry\'s transactions, or the 1-based group adds up to zero), inactive_account or not_postable (with the 1-based group), or not_correctable', schema: journalError },
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/journal-entries/combine',
+    summary: 'Combine imported entries of one date: a reversal of each and one entry holding all their bank transactions and the manager\'s lines (never an edit)',
+    request: { params: entityParams, body: journalCombineBody },
+    responses: {
+      201: ok('Combined', journalCombined),
+      ...journalRefusals,
+      409: { description: 'already_corrected (with the Journal ID of the original found corrected, and who corrected it and when, when visible), or import_check', schema: journalError },
+      422: { description: 'combine_entries (an id that is not a live imported entry of this entity, two dates, an entry with no bank line, or more than 200 bank transactions), unbalanced, or inactive_account or not_postable (with the 1-based line)', schema: journalError },
     },
   },
   {

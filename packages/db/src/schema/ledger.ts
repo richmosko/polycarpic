@@ -1,7 +1,7 @@
 // The ledger tables (ARCH §3.1, §3.2; POLY-107 ruling §1, §2.1). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY,
 // policies, grants, functions and triggers are hand-written in 0034_ledger_rules.sql, because the functions need these tables first.
 import { sql } from 'drizzle-orm';
-import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { entity, entityType } from './tenancy.ts';
 
@@ -222,6 +222,25 @@ export const journalChain = pgTable(
     check('journal_chain_journal_number_check', sql`${t.journalNumber} >= 1`),
     check('journal_chain_prev_hash_check', sql`octet_length(${t.prevHash}) = 32`),
     check('journal_chain_entry_hash_check', sql`octet_length(${t.entryHash}) = 32`),
-    check('journal_chain_alg_version_check', sql`${t.algVersion} >= 1`),
+    // POLY-223 §2.5 (migration 0058): version 2 from the cut-over on; a row claiming 1 is refused by journal_chain_10_version.
+    check('journal_chain_alg_version_check', sql`${t.algVersion} IN (1, 2)`),
+  ],
+).enableRLS();
+
+// POLY-223 §2.1 (migration 0058): the entries a combined `import` entry was made from. Append-only; an original is combined once; written by
+// poly_app under app.check_entry_original() and covered by the combined entry's chain row from alg_version 2.
+export const journalEntryOriginal = pgTable(
+  'journal_entry_original',
+  {
+    entityId: uuid('entity_id').notNull(),
+    entryId: uuid('entry_id').notNull(),
+    originalId: uuid('original_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'journal_entry_original_pkey', columns: [t.entryId, t.originalId] }),
+    unique('journal_entry_original_original_id_key').on(t.originalId),
+    foreignKey({ name: 'journal_entry_original_entry_fk', columns: [t.entityId, t.entryId], foreignColumns: [journalEntry.entityId, journalEntry.id] }),
+    foreignKey({ name: 'journal_entry_original_original_fk', columns: [t.entityId, t.originalId], foreignColumns: [journalEntry.entityId, journalEntry.id] }),
+    check('journal_entry_original_not_self_check', sql`${t.entryId} <> ${t.originalId}`),
   ],
 ).enableRLS();

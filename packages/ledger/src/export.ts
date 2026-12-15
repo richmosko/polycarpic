@@ -89,6 +89,8 @@ function emitColumns(t: ExportTable): string[] {
 function orderBy(t: ExportTable): ReturnType<typeof sql> {
   if (t.name === 'public.journal_entry') return sql`t.journal_number, t.id`;
   if (t.name === 'public.journal_line') return sql`(SELECT e.journal_number FROM public.journal_entry e WHERE e.id = t.entry_id), t.line_no, t.id`;
+  // POLY-223 §6, A1.1: by the combined entry's journal number, then the original's id as a uuid (byte order), never text under a collation.
+  if (t.name === 'public.journal_entry_original') return sql`(SELECT e.journal_number FROM public.journal_entry e WHERE e.entity_id = t.entity_id AND e.id = t.entry_id), t.original_id`;
   const key = t.key.length ? t.key : t.columns.slice(0, 1);
   return sql.join(key.map((k) => sql`t.${sql.identifier(k)}`), sql`, `);
 }
