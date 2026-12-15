@@ -85,7 +85,7 @@ CREATE OR REPLACE FUNCTION app.ledger_account_shape() RETURNS trigger
         RAISE EXCEPTION 'ledger account % is under a contra account and must be contra too', NEW.id USING ERRCODE = '23514';
       END IF;
     END IF;
-    IF NEW.normal_side <> CASE WHEN (NEW.class IN ('asset', 'expense')) <> NEW.contra THEN 'debit' ELSE 'credit' END THEN
+    IF NEW.normal_side <> (CASE WHEN (NEW.class IN ('asset', 'expense')) <> NEW.contra THEN 'debit' ELSE 'credit' END) THEN
       RAISE EXCEPTION 'ledger account % normal side does not follow its class', NEW.id USING ERRCODE = '23514';
     END IF;
 
