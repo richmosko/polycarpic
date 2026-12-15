@@ -55,16 +55,18 @@ export function changeVisible(current: Decimal, monthAgo: Decimal): boolean;
 export function chartDates(first: string, last: string): { first: string; last: string; label: string };
 
 export type GroupKey = NatureClass | 'credit_card';
-export interface AccountRowView { custodialId: string; name: string; subtype: string; initial: string; book: Decimal }
+export interface AccountRowView { key: string; name: string; subtype: string; initial: string; book: Decimal; to: 'custodial' | 'ledger' }
 export interface AccountGroupView { key: GroupKey; label: string; book: Decimal; accounts: AccountRowView[] }
 
-/** The Accounts card: the four nature groups in NATURE_CLASSES order, then Credit cards from `liabilityAccounts` (contract pin 9), in that
- *  read's order (owed descending, then name, then id; web never re-sorts). Each card's book on screen is its `owed` negated ('1204.3700' ->
- *  '-1204.3700'; '0.0000' stays '0.0000'); the group's book is balanceSheet's `systemKey === 'credit_cards'` liability group negated, never a
- *  sum in web. A group with no account is left out; an account at 0 stays.
+/** The Accounts card: the four nature groups in NATURE_CLASSES order, then Credit cards from `liabilityAccounts` (contract pin 9): every leaf
+ *  account under 2100, in that read's order (owed descending, then name, then accountId; web never re-sorts). Each row's book on screen is
+ *  its `owed` negated ('1204.3700' -> '-1204.3700'; '0.0000' stays '0.0000'); the group's book is balanceSheet's
+ *  `systemKey === 'credit_cards'` liability group negated, never a sum in web. A group with no account is left out; an account at 0 stays.
+ *  Rows: key = custodialId (nature groups) or accountId (Credit cards). A custodial row: subtype '<Type> · <institution>', initial from the
+ *  institution, to 'custodial'. A hand-added row (custodialId null; DESIGN §5.2 @ be1c0a3d): subtype 'Added by hand', initial from its own
+ *  name, to 'ledger'.
  *  Labels: cash 'Cash and cash equivalents', fixed_income 'Fixed income securities', marketable 'Marketable securities',
- *  alternative 'Alternative investment assets', credit_card 'Credit cards'.
- *  subtype = '<Type> · <institution>', Type: Checking, Savings, Brokerage, Crypto exchange, Credit card. */
+ *  alternative 'Alternative investment assets', credit_card 'Credit cards'. Type: Checking, Savings, Brokerage, Crypto exchange, Credit card. */
 export function accountCard(groups: readonly NatureGroup[], cards: readonly LiabilityAccount[], sheet: BalanceSheet): AccountGroupView[];
 
 export interface LegendRow { key: string; label: string; amount: Decimal; whole: string; to: 'custodial' | 'ledger'; color: string; width: number }
