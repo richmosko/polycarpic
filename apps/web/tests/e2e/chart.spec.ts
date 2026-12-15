@@ -63,16 +63,17 @@ test.describe('an owner reads and edits the chart', () => {
     await expect(d).toBeVisible();
     await expect(d.getByRole('alert')).toContainText('is already under 7000');
   });
-  test('Rename an account: the PATCH …/accounts answers 200 and the row shows the new name  [red if: the name is not re-read]', async ({ page }) => {
+  // POLY-215 (ruling §5, DESIGN § Contra accounts): Rename became Edit, titled Edit account, footer Cancel and Save.
+  test('Edit an account\'s name: the PATCH …/accounts answers 200 and the row shows the new name  [red if: the name is not re-read]', async ({ page }) => {
     const { person } = ids();
     await open(page, person);
     const patches = sent(page, person, 'PATCH', 'accounts');
     const NAME = `Renamed ${tag()}`;
     await page.getByRole('button', { name: /^Actions for 7265 / }).click();
-    await page.getByRole('menuitem', { name: /^rename$/i }).click();
-    const d = SEL.dialog(page);
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    const d = page.getByRole('dialog', { name: 'Edit account' });
     await d.getByLabel(/^name/i).fill(NAME);
-    await d.getByRole('button', { name: /^save name$/i }).click();
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(() => patches).toEqual([200]);
     await expect(SEL.table(page).getByText(NAME, { exact: true })).toBeVisible();
   });

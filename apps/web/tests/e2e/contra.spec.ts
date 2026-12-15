@@ -11,7 +11,8 @@ const ids = () => seed<SeededContra>('contra.json');
 const tag = () => String(Date.now()).replace(/\d/g, (d) => 'abcdefghij'[+d]!); // letters only
 const SEL = {
   table: (p: Page) => p.getByRole('table', { name: /chart of accounts, by number$/i }),
-  row: (p: Page, name: string) => SEL.table(p).getByRole('row').filter({ has: p.getByText(name, { exact: true }) }),
+  /** The chart row whose name is exactly `name` (its accessible name is "<number> <name>[ badge][ Actions for …]"). */
+  row: (p: Page, name: string) => SEL.table(p).getByRole('row', { name: new RegExp(`^\\S+ ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`) }),
   badge: (scope: Locator) => scope.locator('.contra-badge'),
   dialog: (p: Page) => p.getByRole('dialog'),
   sw: (d: Locator) => d.getByRole('switch', { name: 'Contra account · offsets its class' }),
@@ -22,6 +23,11 @@ const SEL = {
 };
 async function open(page: Page): Promise<void> {
   await page.goto(`${base}/general-ledger?entity=${ids().entity}`);
+  await page.waitForLoadState('networkidle');
+}
+/** New journal entry is the page button of Transactions (on the General Ledger it is a row's menu item, which presets line 1). */
+async function openTx(page: Page): Promise<void> {
+  await page.goto(`${base}/transactions?entity=${ids().entity}`);
   await page.waitForLoadState('networkidle');
 }
 const addUnder = (page: Page, number: string) => page.getByRole('button', { name: new RegExp(`^Add an account under ${number} `) });
@@ -111,8 +117,7 @@ test.describe('Add account: the switch (#add-*)', () => {
   test('#add-equity-off and #add-equity-on under 3000', async ({ page }) => {
     await open(page);
     await addUnder(page, '3000').click();
-    const d = SEL.dialog(page);
-    await d.getByRole('radio', { name: /^No/ }).check();
+    const d = SEL.dialog(page); // Equity asks no held-at question (drawn so)
     await expect(d.getByText(EXPLAIN.Equity, { exact: true })).toBeVisible();
     await expect(d.getByText(SIDE_OFF.Equity, { exact: true })).toBeVisible();
     await SEL.sw(d).click();
@@ -204,14 +209,14 @@ test.describe('New journal entry (#picker-je, #je-contra-*, #je-gloss)', () => {
     await page.getByRole('option', { name: option }).click();
   };
   test('#picker-je: a contra option ends in its badge in place of the Dr/Cr marker  [red if: the plain marker shows the class side]', async ({ page }) => {
-    await open(page);
+    await openTx(page);
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     await SEL.dialog(page).getByRole('combobox', { name: 'Account, line 1' }).click();
     await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().draws.name) }))).toHaveText('Contra · Dr');
     await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().reimb.name) }))).toHaveText('Contra · Cr');
   });
   test('#je-contra-equity and #je-contra-income: the lines read "<name>, which offsets <Class>, goes up by …"  [red if: the plain sentence or the class side is used]', async ({ page }) => {
-    await open(page);
+    await openTx(page);
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     const d = SEL.dialog(page);
     await chooseAccount(page, 1, new RegExp(ids().draws.name));
@@ -222,7 +227,7 @@ test.describe('New journal entry (#picker-je, #je-contra-*, #je-gloss)', () => {
     await expect(d.getByText(`Normal balance Dr · ${ids().returns.name}, which offsets Income, goes up by $80.00.`, { exact: true })).toBeVisible();
   });
   test('#je-contra-asset: a credit on the contra asset goes up', async ({ page }) => {
-    await open(page);
+    await openTx(page);
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     const d = SEL.dialog(page);
     await chooseAccount(page, 1, new RegExp(ids().accumDep.name));
@@ -230,7 +235,7 @@ test.describe('New journal entry (#picker-je, #je-contra-*, #je-gloss)', () => {
     await expect(d.getByText(`Normal balance Cr · ${ids().accumDep.name}, which offsets Assets, goes up by $500.00.`, { exact: true })).toBeVisible();
   });
   test('#je-gloss: the plain-words popover has the contra paragraph', async ({ page }) => {
-    await open(page);
+    await openTx(page);
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     await SEL.dialog(page).getByRole('button', { name: 'Debit and credit, in plain words' }).click();
     const pop = page.getByRole('dialog', { name: 'Debit and credit, in plain words' });
