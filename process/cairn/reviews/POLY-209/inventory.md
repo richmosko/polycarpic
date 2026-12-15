@@ -63,7 +63,7 @@ Read against the tree at `37c190de` (main after PR #243; migrations to 0058). PO
 
 ## Copy another entity's chart: what it skips and refuses
 
-It runs as `poly_app` through `createAccount` (`packages/ledger/src/chart.ts:134`), so P1-P7 and R1-R6 apply unchanged. The target is seeded `base` + `bare` (`entity.chart_template = 'bare'`), and the copy runs in the transaction that creates the entity: a refusal rolls back the whole setup.
+It runs as `poly_app` through `createAccount` (`packages/ledger/src/chart.ts:134`), so P1-P7 and R1-R6 apply unchanged. The target is seeded `base` + the source's template (below), and the copy runs in the transaction that creates the entity: a refusal rolls back the whole setup.
 
 **Refuse (no copy, the entity is not created):**
 - The source is not visible to the caller, is purged, or the caller is not a manager or owner on it (`app.has_role(source, 'manager')`, read in the same transaction). All of these give one refusal, `not_found`, so the response does not reveal whether an entity exists.
@@ -79,10 +79,32 @@ It runs as `poly_app` through `createAccount` (`packages/ledger/src/chart.ts:134
 
 **Carried:** name and tax tag. Parents are copied before their children (depth order), with each parent's new id mapped by source id.
 
-**Not carried, for the ruling to pin:**
-- Numbers. `createAccount` assigns the next free number (category forms under the four groups, P-NNN elsewhere). A source 1600 under Assets copies as 1000-NNN, because P7 cannot place a 4-digit number outside the groups.
-- Group labels: the target keeps base labels.
-Recommendation: accept both, since this is a copy and not a template. Alternative: carry the source's number where P7 admits it and it is free, and the source's labels through its `chart_template`.
+**Numbers and labels: template, then copy on top (recommended).**
+
+*Why the plain path renumbers.* `createAccount` takes no number. It picks one in `nextCategoryNumber`/`nextChildNumber` (`chart.ts:103`):
+- under a group root, the first free N050-N950 by 50;
+- under a level-1 category, P+1 to P+49;
+- otherwise the next free P-NNN.
+
+The guard's P7 admits any number in those forms, not only the next one. So most source numbers would pass if passed in. The exception is template rows outside the four groups (1600, 1605, 2200, Trust/Corporation equity 33xx-35xx). `poly_journal` seeded them, and P7 refuses a 4-digit number there to `poly_app`. Carrying them as `poly_app` would need a guard change, and the tier rises.
+
+*The shape that keeps every number with no guard change:*
+1. The target is seeded `base` + the source's template (`entity.chart_template` := the source's). The `seed_chart` path is unchanged. The target gets the source's template rows with their numbers, contra flags and group labels.
+2. Walk the source rows (skip rules above) in depth order:
+   - Same number already in the target (a template row): rename it to the source's name if they differ (`renameAccount`).
+   - Otherwise: `createAccount` with a new optional `number` input. The app checks it against the P7 forms for that parent and refuses `bad_number` (P7 refuses it in the database anyway).
+3. Template rows the source no longer has, or holds inactive, are removed from the target (`removeAccount`; nothing has used them yet).
+
+The copy then matches the source's active chart, numbers and labels included.
+
+*Needs:*
+- An optional `number` on `CreateAccountInput`, validated by the same rules.
+- 0060 backfills `entity.chart_template` for live entities from `chart_template_for_type`. That map is what 0050 applied to every live entity, so the value is true. It is an owner UPDATE on `entity`, under the NO FORCE / FORCE bracket 0054 uses.
+- No other schema change and no guard change.
+
+*Cost* (unmeasured): about +$10-15 over the renumbering copy (the number input and its refusal tests, the rename-and-remove pass, one fidelity test that copies a chart and compares number, name, tag and parent row by row).
+
+*Alternative:* copy with new numbers and base labels. Cheaper, but the Principal's expectation is the same chart.
 
 **Bound:** the source holds at most a few hundred chart rows, and each insert writes one `account.created` audit row. The ruling sets a row cap and its own refusal (unmeasured: the cap is set from a timed copy of the largest test chart).
 
