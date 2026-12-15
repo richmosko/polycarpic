@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["posted", "select-two", "select-three", "select-one", "select-dates", "select-hand", "select-unmatched", "viewer", "posted-empty", "combine", "combine-about", "combine-lines", "combine-off", "combine-zero", "combine-posting", "combine-done", "combine-done-popover", "original-popover", "viewer-combine-popover", "refused-changed", "refused-generic", "refused-network"];
+  var states = ["posted", "select-two", "select-three", "select-one", "select-dates", "select-hand", "select-cap", "viewer", "posted-empty", "combine", "combine-about", "combine-lines", "combine-off", "combine-zero", "combine-posting", "combine-done", "combine-done-popover", "original-popover", "viewer-combine-popover", "refused-changed", "refused-generic", "refused-network"];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'posted';
