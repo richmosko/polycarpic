@@ -1,7 +1,7 @@
 ---
 id: POLY-227
 title: Dashboard: hand entries in Recent activity
-status: backlog
+status: in-progress
 milestone: POLY-M2a
 parent: null
 blocked_by: []
@@ -21,3 +21,16 @@ Tier: Standard (seceng as the one reviewer: the second criterion is a seat-rule 
 - [ ] Recent activity lists a posted entry when any of its lines touches an account the dashboard lists, hand-added accounts included.
 - [ ] The seat rule is unchanged: an entry of an entity the caller holds no seat in never appears (tested red on a planted fault).
 - [ ] DESIGN §5.2 and the reads seam state the widened rule.
+
+## Comments
+
+### @team-lead — 2026-12-15
+
+Feature started. Branch: `feature/poly-227-recent-activity-hand-entries`. Tier: Standard, seceng as the one reviewer.
+
+Lead's plan (stands in for the ruling):
+- The Recent activity read (`recentActivity`, ledger `recentHandEntries`) keeps a hand entry when any of its lines is on an account the dashboard lists. "Listed" is taken from the dashboard's own account reads in `packages/ledger/src/dashboard.ts` (one shared predicate, never a second copy of the rule), so hand-added listed accounts count beside custodial ones.
+- A listed hand-added line takes the role a custodial line has today for `amount`, `categories` and `total`: one listed line gives the signed amount, two or more give null and the unsigned total. The builder confirms this against the tree in one note before building; a point it does not cover comes to the lead.
+- Seat rule untouched: the read stays inside the caller's entity seat. qa shows the cross-entity test red on a planted fault.
+- No migration expected. If the fix needs one, or touches a grant or policy, stop and tell the lead (the tier would rise).
+- Docs: DESIGN §5.2 (ux-designer) and `process/cairn/reviews/POLY-63/reads-seam.md` line 66 (backend-lead) state the widened rule.
