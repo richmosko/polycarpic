@@ -1,0 +1,111 @@
+# POLY-215 ruling: contra accounts
+
+Inputs: `inventory.md`; the decisions on `POLY-215.md` @ 6d09681e; DESIGN `styled-screens/contra-accounts.html` and `design-system-spec.md` § Contra accounts @ 7815c88b (with one exception: `#tree`, whose final drawing is POLY-206's and is cited at the designer's final sha). Counts in §9 were taken against the tree at the sha this file lands in.
+
+## 1. The rule
+
+An account has a stored flag `contra`. Its normal side is its class's side when `contra` is false and the opposite when it is true. A sub-account of a contra account is contra. A custodial account is never contra. The flag can change only while the account has no journal line, no sub-account and a parent that is not contra. Nothing else about an account depends on the flag: posted amounts stay signed debit-positive, and every rollup by class (dashboard, balance sheet) already nets a contra account.
+
+## 2. Migration 0059 (`packages/db/migrations/0059_contra_accounts.sql` + `meta/0059_snapshot.json`, `_journal.json`)
+
+1. **Columns.** `ledger_account.contra boolean NOT NULL DEFAULT false`; `chart_template_account.contra boolean NOT NULL DEFAULT false`. Drizzle: `packages/db/src/schema/ledger.ts`.
+2. **CHECKs**, on both tables, named `ledger_account_side_check` and `chart_template_account_side_check`:
+   `normal_side = CASE WHEN (class IN ('asset','expense')) <> contra THEN 'debit' ELSE 'credit' END`.
+   A CHECK runs on INSERT and UPDATE for every role, so this is the update-time consistency guard of POLY-216 §13. Validation of existing rows is not under RLS; a failing row aborts the migration.
+3. **Grants.** poly_app: `INSERT (contra)`, `UPDATE (contra)`. poly_journal: `INSERT (contra)`, `SELECT (contra)` on `ledger_account` (the template writer inserts it; the shape guard, run as poly_journal on apply, and the contra trigger read the parent's flag). No role gets `UPDATE (normal_side)`.
+4. **Shape guard** `app.ledger_account_shape()`: 0054 §4's body, SECURITY INVOKER kept, with exactly these changes:
+   - The parent SELECT also reads `a.contra` into `v_pcontra`. The poly_app-only number read becomes `SELECT a.number, a.contra INTO v_pnum, v_pcontra … FOR SHARE` (it re-reads the flag under a lock that waits on a concurrent contra change; poly_app holds `UPDATE (name)`, which `FOR SHARE` needs).
+   - **R2** becomes `NEW.normal_side <> CASE WHEN (NEW.class IN ('asset','expense')) <> NEW.contra THEN 'debit' ELSE 'credit' END`, **text unchanged**: `ledger account % normal side does not follow its class`.
+   - **R7** (new, after R1, inside the parent branch): `v_pcontra AND NOT NEW.contra` → 23514 `ledger account % is under a contra account and must be contra too`.
+   - **R8** (new, before the poly_app branch, every inserter): `NEW.contra AND NEW.custodial_account_id IS NOT NULL` → 23514 `ledger account % is a custodial account and cannot be contra`.
+   - P5 unchanged.
+5. **Contra trigger.** `app.ledger_account_contra()`, plpgsql, SECURITY DEFINER, owned by poly_journal, `SET search_path = ''`, `REVOKE EXECUTE … FROM PUBLIC`; trigger `ledger_account_46_contra BEFORE UPDATE OF contra ON public.ledger_account FOR EACH ROW`, `ENABLE ALWAYS`. Body, in order, each refusal 23514:
+   - C0: `NEW.contra IS NOT DISTINCT FROM OLD.contra` → `RETURN NEW`.
+   - C1: `OLD.system_key IS NOT NULL OR OLD.custodial_account_id IS NOT NULL` → `ledger account % is a system or custodial account; it cannot change to or from contra`.
+   - C2: the parent's `contra` is true → `ledger account % is under a contra account; it cannot change to or from contra`.
+   - C3: any row with `parent_id = OLD.id` (inactive included) → `ledger account % has sub-accounts; it cannot change to or from contra`.
+   - C4: `PERFORM 1 FROM public.entity_journal_counter c WHERE c.entity_id = OLD.entity_id FOR UPDATE;` then, as a separate statement, any `journal_line` with `account_id = OLD.id` (reversals and reversed lines included) → `ledger account % has entries; it cannot change to or from contra`. Same serialisation as `ledger_account_lifecycle` L3.
+   - C5: `NEW.normal_side := CASE WHEN (OLD.class IN ('asset','expense')) <> NEW.contra THEN 'debit' ELSE 'credit' END; RETURN NEW;`
+   Column privilege is checked on the statement's SET list, not on what a BEFORE trigger assigns, so poly_app needs no grant on `normal_side` (unmeasured; qa test A5 measures it).
+6. **Audit.** Under `SET ROLE poly_govern`, `CREATE OR REPLACE app.audit_account_change()`: a branch after the inactive one, `NEW.contra IS DISTINCT FROM OLD.contra` → kind `account.contra_changed`, payload `{account_id, contra}`; `account.created` payload gains `contra` (keys `account_id, class, contra, number, parent_id, tax_tag`). Drop and recreate `ledger_account_50_audit_account_upd` as `AFTER UPDATE OF name, inactive_at, contra`, `ENABLE ALWAYS`. Owners and grants as 0052 §7.
+7. **Templates.** `CREATE OR REPLACE app.apply_chart_template(uuid, text)`: 0050's body with `contra` added to the INSERT column list and copied from `x.contra`. Owner poly_journal as before. No template row changes here (POLY-209 adds the four).
+8. **Standing lists.** `infra/backup/restore-lib.sh`: add `public.ledger_account:ledger_account_46_contra@60` (60 = the migration count with 0059). `infra/postgres/gate-check.sql`: `('app.ledger_account_contra()', 'poly_journal')` in the function-owner list. `packages/ledger/export/lists.json`: `contra` under `public.ledger_account` (format_version stays 1, as when `inactive_at` was added).
+
+## 3. Ledger and API (`packages/ledger`, `apps/web/src/routes/api`)
+
+- **`createAccount`** (`chart.ts`): input gains `contra?: boolean`. `lockParent` also reads the parent's `contra`. Stored flag = `parent.contra || (i.contra ?? false)`: under a contra account the server makes it contra whatever was sent. Side = class side flipped when contra. A custodial parent is already `bad_parent`.
+- **`editAccount(tx, entityId, accountId, { name, contra })`** (new, `chart.ts`): locks the row as `renameAccount` does; `not_editable` as today; one transaction, two statements: `UPDATE … SET name` only if the cleaned name differs, then `UPDATE … SET contra` only if it differs. Trigger messages map to codes: `has entries` → `contra_has_entries`, `has sub-accounts` → `contra_has_children`, `under a contra account` → `contra_parent`; the name's codes as `renameAccount`. Any refusal rolls back the name too. `renameAccount` stays for the `{ name }` body.
+- **Routes.** `POST …/accounts`: `createAccountBody` gains `contra: z.boolean().optional()`. `PATCH …/accounts/[accountId]`: `patchAccountBody` gains a third member `z.strictObject({ name: z.string().max(400), contra: z.boolean() })` → `editAccount`; `contra_has_entries` and `contra_has_children` answer 409, `contra_parent` 422; log `account.edited`. `apps/web/openapi/openapi.json` regenerates.
+- **Reads.** `chartTree` row gains `contra: boolean` and `contraLock: 'parent' | 'entries' | 'children' | null` (first that applies, in that order; null on a row that is not editable). `postableAccounts` (`reads.ts`) gains `contra` and `normalSide`. `entryAccounts` (`manual-reads.ts`) gains `contra`. Types: `chart-types.ts`, `reads.ts`, `posting/src/checks.ts` `ManualTrailEntry`, `apps/web/src/lib/journal/types.ts` `EntryAccount`, `schemas.ts` `chartRow`.
+- **Dashboard:** no change (inventory row 22). A contra group directly under 1000 or 2000 nets into its summary row by its signed sum; how it is shown as its own row is POLY-206's.
+
+## 4. Who builds what
+
+| Builder | Paths |
+|---|---|
+| backend-lead | `packages/db/migrations/0059_contra_accounts.sql`, `packages/db/migrations/meta/0059_snapshot.json`, `packages/db/migrations/meta/_journal.json`, `packages/db/src/schema/ledger.ts`, `packages/ledger/src/{chart.ts,chart-types.ts,reads.ts,manual-reads.ts,index.ts}`, `packages/ledger/export/lists.json`, `packages/posting/src/checks.ts`, `apps/web/src/routes/api/v1/entities/[id]/accounts/**`, `apps/web/src/lib/api/schemas.ts`, `apps/web/openapi/openapi.json`, `infra/backup/restore-lib.sh`, `infra/postgres/gate-check.sql` |
+| frontend-lead | `apps/web/src/lib/accounts/{AddDialog,EditDialog (new, replaces RenameDialog),ActionsMenu,CategoriesView,CategoryPicker,ContraBadge (new),BankView}.svelte`, `apps/web/src/lib/accounts/{copy.ts,copy-manage.ts,types.ts,api.ts}`, `apps/web/src/lib/journal/{model.ts,copy.ts,types.ts,EntryLines.svelte,OpeningDialog.svelte,AdjustDialog.svelte}`, `apps/web/src/lib/transactions/*.svelte` (picker items only), `apps/web/src/routes/general-ledger/**`, `apps/web/src/routes/transactions/rules/+page.svelte` |
+| qa-engineer | `tests/db/**` (new `contra-*.test.ts`; edits to the guards of inventory §3), `apps/web/src/lib/**/*.test.ts`, `apps/web/tests/e2e/{chart,journal-entry}.spec.ts` and a new `contra.spec.ts` |
+
+Delete `model.ts` `normalSide(cls)` and `CategoriesView.svelte`'s class fallback (inventory rows 16, 18). The inverse readers (rows 14, 15) stay: they see custodial accounts only, which are never contra.
+
+## 5. Texts tests pin
+
+Characters as drawn: ’ (U+2019), – (U+2013), · (U+00B7). `<Class>` is Assets, Liabilities, Equity, Income or Expenses (an expense group); possessive "Assets’", "Liabilities’", "Expenses’", "Equity’s", "Income’s".
+
+- Switch label: **Contra account** · offsets its class.
+- Explanation: "Its balance reduces <Class> instead of adding to it, so its normal balance is the opposite side. For <example> and the like." Examples: Assets "accumulated depreciation"; Liabilities "a discount on a loan"; Equity "owner draws"; Income "sales returns and discounts given"; Expenses "reimbursements and purchase discounts".
+- Dr/Cr line off: "Normal balance <Dr|Cr> · like every <Class> account. A <debit|credit> raises it." On: "Normal balance <Cr|Dr> · the opposite of <Class>. A <credit|debit> raises it, and its balance comes off <Class possessive> total."
+- Before Under: "Choose Under first. The class it offsets comes from the account it’s under."
+- Under a contra account (Add and Edit): "**On, because <parent number> is a contra account.** An account under a contra account offsets the same class, so it is one too."
+- Badge: "Contra · Cr" / "Contra · Dr"; tooltip "Contra account: normal balance <credit|debit>, the opposite of <Class>".
+- Line sentences: the ten cells of the spec's table, e.g. "Accumulated depreciation – Sailboat goes up by $500.00, which lowers what you own."
+- Opening: help "What it takes off Assets on that date: for accumulated depreciation, the depreciation taken so far." / "What it takes off what you owe on that date."; live line "<name> starts at <amount>, which lowers what you own." / "…, which lowers what you owe."
+- Gloss paragraph: "A **contra account** takes the opposite side of its class, so its balance comes off the class’s total: accumulated depreciation lowers what you own, owner draws lower the owners’ stake."
+- Edit: menu item "Edit"; title "Edit account"; footer Cancel, **Save**; locked by entries: "**Can’t be changed: it has entries.** The name can. If it’s wrong, add a new account with the right setting and move the entries to it with Correct entry."; refused (`contra_has_entries`): "**Not saved.** <number> <name> got its first entry after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again."
+- **Gap, the designer writes before the build:** the locked line and the refusal for `children` / `contra_has_children` (an account with sub-accounts). Not drawn; frontend does not invent it.
+
+## 6. DESIGN states → route → data
+
+| State | Route | Data source |
+|---|---|---|
+| `#chart` | `/general-ledger` (Chart of accounts) | `chartTree` row `contra`, `normalSide`, `class` |
+| `#picker-under` | `/general-ledger`, Add account, Under | `chartTree` rows |
+| `#picker-je` | `/general-ledger` and `/custodial-accounts`, New journal entry | `entryAccounts` `contra`, `normalSide` |
+| `#tree` | not built here: POLY-206's General Ledger tree | `chartTree` `contra`, `normalSide` (this loop) |
+| `#add-no-under`, `#add-asset-off`, `#add-asset-on`, `#add-liability-on`, `#add-equity-off`, `#add-equity-on` | `/general-ledger`, Add account (No) | Under's `chartTree` row: `class`, `contra` |
+| `#add-under-contra` | `/general-ledger`, row menu "Add account under it" on a contra row | parent row `contra` |
+| `#cat-off`, `#cat-on`, `#cat-expense-on` | `/general-ledger`, Add account under a group or category | Under's row; tax tags as today |
+| `#opening-contra`, `#opening-contra-liability` | `/general-ledger`, row menu Set opening balance | row `normalSide`, `contra`; `setOpening` signs from the stored side |
+| `#je-contra-asset`, `#je-contra-equity`, `#je-contra-income`, `#je-gloss` | `/general-ledger`, New journal entry | `entryAccounts` `class`, `normalSide`, `contra` |
+| `#edit-unused` | `/general-ledger`, row menu Edit | row `contra`, `contraLock = null` |
+| `#edit-locked` | same | `contraLock = 'entries'` |
+| `#edit-refused` | same, PATCH answers 409 `contra_has_entries` | — |
+| `#edit-editable` | **not built** (lead's call 1) | — |
+
+Badges in Transactions' pickers (review line 2, Change category, Correct entry, Ungroup, Combine): `/transactions`, `postableAccounts` `contra`, `normalSide`. Bank categories: `/transactions/rules`, `chartTree`.
+
+## 7. Assertions that would pass a wrong build
+
+- A1. Contra inserts tested as superuser or poly_journal only: the CHECK passes while R2/R7/R8 or the poly_app grant are wrong. Test as poly_app, by `createAccount` and by raw INSERT.
+- A2. Badge asserted as containing "Contra": a side derived from the class passes. Pin "Contra · Cr" on a contra asset **and** "Contra · Dr" on a contra equity account, from the stored side.
+- A3. Contra change refused only through `editAccount`: a TS-only check passes. Run raw `UPDATE … SET contra` as poly_app on an account with one line → 23514 C4 text.
+- A4. C4 tested with lines only on a sub-account: C3 refuses first. Test an account with lines and no children, and one with children and no lines.
+- A5. The success path checks only `contra`: a trigger that refuses but never sets the side fails the CHECK and reads as "refused". Assert `normal_side` flipped (raw read) after a poly_app `UPDATE … SET contra = true`.
+- A6. "poly_app cannot set normal_side" tested by an inconsistent UPDATE: the CHECK refuses it anyway. Assert the exact UPDATE column list `[contra, inactive_at, name]` and a 42501 on a consistent `SET normal_side`.
+- A7. Sentences tested on the asset row only: test all ten contra cells and the ten existing cells as a pure-function table.
+- A8. Opening balance checked by "the entry balances": a class-signed build balances too. Assert the contra account's line is the credit (asset) / debit (liability).
+- A9. R7 race untested: open two sessions; session 1 `UPDATE … SET contra = true` on a childless parent, uncommitted; session 2 poly_app INSERT of a plain child under it blocks; commit 1; session 2 ends in R7's refusal. And the reverse order ends in C3's.
+- A10. Template contra tested only at apply: insert a template row with a side that does not match its class and flag → `chart_template_account_side_check` refuses at INSERT.
+- A11. Inheritance through the API only: `createAccount` with `contra: false` under a contra parent stores `contra = true`; raw poly_app INSERT of the same → R7 text.
+- A12. R8 tested only as poly_app: P5 refuses first there. Test as poly_journal, which only R8 stops.
+- A13. Audit: a contra change writes `account.contra_changed` with keys exactly `[account_id, contra]`; Save with the name unchanged writes no `account.renamed`; a name-and-contra Save writes both.
+- A14. `contraLock` tested from the UI only: a read that always returns null passes. Test all three values and null on `chartTree`.
+
+## 8. What this loop does not build
+
+The `#tree` deduction row, the register and the balance sheet's contra rows (POLY-206). Contra template rows (POLY-209). Contra custodial accounts (never).
+
+## 9. Counts checked against the tree
+
+Migrations 0000–0058 = 59 files; 0059 is the 60th, so the DR9 tag is `@60`. poly_app INSERT on `ledger_account` 10 → 11; UPDATE 2 → 3. poly_journal INSERT 11 (0036's 10 plus `system_key`, 0050) → 12. DESIGN states 24: 22 built here, `#tree` to POLY-206, `#edit-editable` not built. Sentence cells 10 contra + 10 plain. Readers in the inventory 25.
