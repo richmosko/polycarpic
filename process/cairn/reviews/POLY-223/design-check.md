@@ -21,7 +21,7 @@ Built shots: frontend-lead-223 `temp/poly-223-built/`. Build: frontend local 2a0
 | combine-off | ✓ (line 4 lowered rather than line 5 removed; same difference, hint and disabled Combine) | ✓ |
 | combine-zero | ✓ ("Lines 1 and 2", the $0.00 note, "holding both bank transactions. It adds up to $0.00, and that is allowed.", "neither returns") | ✓ |
 | combine-posting | ✓ ("Combining…", Cancel and fields disabled) | ✓ |
-| combine-done | F1 | F1 |
+| combine-done | ✓ (F1 closed) | ✓ |
 | combine-done-popover | ✓ (Combined badge, "Combined by … · from" with links, each original struck under "— reversed by", footer Ungroup and Correct entry) | ✓ |
 | original-popover | ✓ (Reversed, "combined into … with …", payee kept for one bank transaction, Open JE-000022) | ✓ |
 | viewer-combine-popover | ✓ ("Combined by a manager", no footer) | ✓ |
@@ -37,11 +37,13 @@ No ID or signed amount breaks across lines in any shot (subtitle, toast, trail).
 - **F1. The combined entry's rows keep a tint after posting.** In combine-done, and in the popover shots taken over it, both rows of JE-000022 have the selection tint while their tick box is clear. The spec says the selection clears after posting. If the tint is the selection's, remove it. If it is a deliberate "just changed" highlight shared with Ungroup and Correct entry, say so and it stands.
 - **G1 (closed).** The 22:32 re-shots add combine-adds at both widths, and Posting adds for three entries matches. The re-shot combine-about, combine-lines and combine-off were read again and still match.
 
-**Must fix:** F1, if the tint is the selection's. **May ship:** none. **Not checked:** none.
+- **F1 (closed: stands).** The tint is the `is-new` mark that Correct entry and Ungroup set on the rows they just changed (TransactionsView `marked`). The selection is cleared, so this matches.
+
+**Must fix:** none. **May ship:** none. **Not checked:** none.
 
 ## Notes (not findings)
 
 - The toast in combine-done names the wrong originals (JE-000014 and JE-000015 into JE-000022). The mocked 201 causes this (README), not the build.
 - On Posted, a grouped or combined entry's category tag reads "Not deductible" with no account number, while a single entry's reads "7150 · Not deductible". Each row of such an entry also repeats the category. This looks like existing Posted behaviour, not new in this build. The lead decides whether it is a follow-up.
 
-**Verdict: the built screens match the design except F1.** F1 is must-fix unless frontend shows it is a deliberate highlight shared with Ungroup and Correct entry; that is the only open item.
+**Verdict: the built screens match the design** (frontend local 2a09f235, 50 shots). Nothing is open.
