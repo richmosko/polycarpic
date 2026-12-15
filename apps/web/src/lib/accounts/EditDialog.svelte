@@ -42,15 +42,16 @@
   let busy = $state(false);
   let box = $state<HTMLElement | null>(null);
   const faults = { empty: C.nameEmpty, long: C.nameLong, chars: C.nameChars } as const;
-  const lock =
+  const parentLock = { lead: K.underContraLead(up?.number ?? ''), rest: K.underContraRest };
+  let lock = $state(
     acct.contraLock === 'entries'
       ? { lead: K.lockedEntriesLead, rest: K.lockedEntriesRest }
       : acct.contraLock === 'children'
         ? { lead: K.lockedChildrenLead, rest: K.lockedChildrenRest }
         : acct.contraLock === 'parent'
-          ? { lead: K.underContraLead(up?.number ?? ''), rest: K.underContraRest }
-          : null;
-  const parentLock = { lead: K.underContraLead(up?.number ?? ''), rest: K.underContraRest };
+          ? parentLock
+          : null,
+  );
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -70,14 +71,19 @@
     busy = false;
     if (a.ok) {
       await invalidateAll();
-      onsaved(renamed ? `Renamed ${acct.number} to ${clean}` : `Saved ${acct.number} ${clean}`, acct.id);
+      onsaved(K.saved(acct.number, clean, renamed, flipped ? on : null), acct.id);
       return onclose();
     }
     if (a.code === 'sign_in') return location.assign('/sign-in');
     if (a.code === 'contra_has_entries' || a.code === 'contra_has_children') {
       refused = true;
       notSaved = { lead: K.refusedLead, text: a.code === 'contra_has_entries' ? K.refusedEntries(acct.number, acct.name) : K.refusedChildren(acct.number, acct.name) };
-    } else if (a.code === 'contra_parent') notSaved = { lead: K.refusedLead, text: `${parentLock.lead}${parentLock.rest}` };
+    } else if (a.code === 'contra_parent') {
+      // Only a raw call can meet this (Addendum 2 §3); the switch shows what the server holds, on and locked, and Save stays offered for the name.
+      notSaved = { lead: K.refusedLead, text: K.refusedParent(acct.number, acct.name, up?.number ?? '', up?.name ?? '') };
+      on = true;
+      lock = parentLock;
+    }
     else if (a.code === 'duplicate') nameError = C.nameTaken(acct.number, clean, up?.number ?? '', up?.name ?? '');
     else if (a.code === 'bad_name') nameError = C.nameChars;
     else if (a.code === 'not_editable') notSaved = { lead: C.notRenamed, text: C.notEditableRename };

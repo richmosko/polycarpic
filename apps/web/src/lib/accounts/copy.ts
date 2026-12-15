@@ -188,6 +188,13 @@ export const CONTRA_COPY = {
   lockedChildrenLead: 'Can’t be changed: it has accounts under it.',
   lockedChildrenRest: ' The name can.',
   refusedLead: 'Not saved.',
+  /** The toast after Save (DESIGN § Contra accounts, Edit account's texts). `name` is the name after Save; `contra` is set when the switch changed. */
+  saved: (number: string, name: string, renamed: boolean, contra: boolean | null) =>
+    renamed
+      ? `Renamed ${number} to ${name}${contra === null ? '' : contra ? '. It is now a contra account.' : '. It is no longer a contra account.'}`
+      : `${number} ${name} ${contra ? 'is now a contra account.' : 'is no longer a contra account.'}`,
+  refusedParent: (number: string, name: string, parentNumber: string, parentName: string) =>
+    `${number} ${name} is under ${parentNumber} ${parentName}, a contra account, so it must be one too, and nothing was saved.`,
   refusedEntries: (number: string, name: string) => `${number} ${name} got its first entry after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again.`,
   refusedChildren: (number: string, name: string) => `${number} ${name} got an account under it after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again.`,
 } as const;
