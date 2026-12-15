@@ -243,6 +243,36 @@ export async function accountGroups(tx: Tx, entityId: string, asOf: string): Pro
   }));
 }
 
+// ---- custodial liabilities ---------------------------------------------------------------------------------------------------------------------
+export interface LiabilityAccount {
+  custodialId: string;
+  name: string;
+  institution: string;
+  accountType: AccountType;
+  /** The liability account's signed sum, negated: a card owing 100 reads 100.0000. */
+  owed: Decimal;
+}
+
+/** Each custodial holding a liability ledger account (a credit card), zero ones included; owed descending, then name, then id. */
+export async function liabilityAccounts(tx: Tx, entityId: string, asOf: string): Promise<LiabilityAccount[]> {
+  checkEntity(entityId);
+  checkAsOf(asOf);
+  const res = await tx.execute<{ id: string; name: string; institution: string; account_type: AccountType; owed: string }>(sql`
+    SELECT c.id, c.name, c.institution, c.account_type, (-coalesce(sum(x.base_amount), 0))::numeric(24,4)::text AS owed
+      FROM public.ledger_account a
+      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+      LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
+                  WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+     WHERE a.entity_id = ${entityId}::uuid AND a.class = 'liability'
+     GROUP BY c.id`);
+  return res.rows
+    .map((r) => ({ custodialId: r.id, name: r.name, institution: r.institution, accountType: r.account_type, owed: r.owed }))
+    .sort((a, b) => {
+      const d = toScaled(b.owed) - toScaled(a.owed);
+      return d > 0n ? 1 : d < 0n ? -1 : cmp(a.name, b.name) || cmp(a.custodialId, b.custodialId);
+    });
+}
+
 // ---- hand entries for Recent activity ------------------------------------------------------------------------------------------------------
 export interface RecentHandEntry {
   entryId: string;
