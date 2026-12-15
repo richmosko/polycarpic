@@ -45,7 +45,7 @@ describe('the backup job (S17, S20, S23)', () => {
     expect(backup!.if).toBe("needs.changes.outputs.backup == 'true'");
     expect(backup!.permissions).toEqual({ contents: 'read' });
     expect(backup!['timeout-minutes']).toBeGreaterThan(0);
-    expect(backup!['timeout-minutes']).toBeLessThanOrEqual(25);
+    expect(backup!['timeout-minutes']).toBeLessThanOrEqual(15);
   });
   it('checkout keeps no credentials; no step has an `if:`; no secret is read  [red if: the new runner holds a token it does not need]', () => {
     expect(backup).toBeDefined();
