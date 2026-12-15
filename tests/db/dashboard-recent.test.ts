@@ -150,7 +150,7 @@ describe('F1 (seceng): a member of two entities reads only the one asked for', (
     for (const who of ['owner', 'manager', 'viewer'] as const) {
       const rows = await recent(who, 50);
       const text = JSON.stringify(rows);
-      for (const leak of ['XOTHER', o.checkingRaw, o.cardRaw, o.handEntry]) expect(text, `${who} ${leak}`).not.toContain(leak);
+      for (const leak of ['XOTHER', o.checkingRaw, o.cardRaw, o.handEntry, ...o.accounts]) expect(text, `${who} ${leak}`).not.toContain(leak);
       expect(rows[0].id, `${who}: w's newest row first`).toBe(made.move);
     }
   });

@@ -10,7 +10,7 @@ import { line, posted } from './manual';
 import { custodialOf, handPost, providerAccountOf, raw, type World } from './posting';
 import { must } from './sql';
 
-export type Other = { x: World; card: string; savings: string; checkingRaw: string; cardRaw: string; handEntry: string };
+export type Other = { x: World; accounts: string[]; card: string; savings: string; checkingRaw: string; cardRaw: string; handEntry: string };
 
 export async function otherEntityOf(db: string, w: World): Promise<Other> {
   const x = await fedWorld(db);
@@ -24,5 +24,7 @@ export async function otherEntityOf(db: string, w: World): Promise<Other> {
   await handPost(x, x.manager, [crd], [{ account: card.account!, amount: '-77.77' }, { account: x.expenses, amount: '77.77' }]);
   const sav = await custodialOf(db, x.e, x.owner.handle, 'savings', 'XOTHER Bank'); // no feed: hand lines admitted
   const hand = await posted(x, [line(sav.account!, 'debit', '12.34'), line(x.income, 'credit', '12.34')], { date: '2026-02-16', description: 'XOTHER hand' });
-  return { x, card: card.custodial, savings: sav.custodial, checkingRaw: chk.id, cardRaw: crd.id, handEntry: hand.entryId };
+  // every ledger account of X, roots and groups included: no read of w may name one
+  const accounts = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${x.e}'`, db).rows.map((r) => r[0]!);
+  return { x, accounts, card: card.custodial, savings: sav.custodial, checkingRaw: chk.id, cardRaw: crd.id, handEntry: hand.entryId };
 }

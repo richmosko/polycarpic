@@ -245,7 +245,7 @@ describe('F1 (seceng): a member of two entities reads only the one asked for', (
   it('no read of w carries an X account, figure or name, for any member (the exact pins above hold the figures)', async () => {
     for (const who of ['owner', 'manager', 'viewer'] as const) for (const [fn, args] of READS) {
       const text = JSON.stringify(await call(who, fn, ...args));
-      for (const leak of ['XOTHER', o.card, o.savings, '5555.55', '77.77']) expect(text, `${who} ${fn} ${leak}`).not.toContain(leak);
+      for (const leak of ['XOTHER', o.card, o.savings, '5555.55', '77.77', ...o.accounts]) expect(text, `${who} ${fn} ${leak}`).not.toContain(leak);
     }
     expect((await call('manager', 'netWorthSeries', '2026-03-10', '1y'))[9].netWorth, 'w at 2025-12-10 is 1000.00, not 6555.55').toBe('1000.0000');
   });
