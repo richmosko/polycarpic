@@ -6,6 +6,7 @@
 
   let { entity, groups, hasAccounts, canManage }: { entity: string; groups: AccountGroupView[]; hasAccounts: boolean; canManage: boolean } = $props();
   const to = $derived(withEntity('/custodial-accounts', entity));
+  const gl = $derived(withEntity('/general-ledger', entity));
   const link = 'focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none';
 </script>
 
@@ -26,9 +27,9 @@
           <a href={to} class="{link} ml-auto font-mono tabular-nums hover:underline hover:underline-offset-3 focus-visible:underline">{formatMoney(g.book)}</a>
         </h3>
         <ul>
-          {#each g.accounts as a (a.custodialId)}
+          {#each g.accounts as a (a.key)}
             <li>
-              <a href={to} class="{link} group border-border grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 border-b py-3" data-testid="account-row">
+              <a href={a.to === 'custodial' ? to : gl} class="{link} group border-border grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 border-b py-3" data-testid="account-row">
                 <span aria-hidden="true" class="bg-secondary text-secondary-foreground grid size-8 place-items-center rounded-full text-[13px] font-semibold">{a.initial}</span>
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-medium group-hover:underline group-hover:underline-offset-3 group-focus-visible:underline">{a.name}</span>

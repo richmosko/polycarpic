@@ -11,7 +11,7 @@ export interface NatureGroupIn {
   book: Decimal;
   accounts: readonly { custodialId: string; name: string; institution: string; accountType: AccountType; book: Decimal }[];
 }
-export interface LiabilityAccountIn { custodialId: string; name: string; institution: string; accountType: AccountType; owed: Decimal }
+export interface LiabilityAccountIn { accountId: string; custodialId: string | null; name: string; institution: string | null; accountType: AccountType | null; owed: Decimal }
 export interface SheetGroupIn { accountId: string; name: string; systemKey: string | null; nature: NatureClass | null; book: Decimal }
 export interface BalanceSheetIn { assets: readonly SheetGroupIn[]; liabilities: readonly SheetGroupIn[] }
 
@@ -82,16 +82,23 @@ export function chartDates(first: string, last: string): { first: string; last: 
 }
 
 export type GroupKey = NatureClass | 'credit_card';
-export interface AccountRowView { custodialId: string; name: string; subtype: string; initial: string; book: Decimal }
+export interface AccountRowView { key: string; name: string; subtype: string; initial: string; book: Decimal; to: 'custodial' | 'ledger' }
 export interface AccountGroupView { key: GroupKey; label: string; book: Decimal; accounts: AccountRowView[] }
 
 const row = (a: { custodialId: string; name: string; institution: string; accountType: AccountType; book: Decimal }): AccountRowView => ({
-  custodialId: a.custodialId,
+  key: a.custodialId,
   name: a.name,
   subtype: `${TYPE_LABEL[a.accountType]} · ${a.institution}`,
   initial: institutionInitial(a.institution),
   book: a.book,
+  to: 'custodial',
 });
+
+/** A row under Credit cards: a card account as any custodial row; one added by hand carries its own name's initial and goes to General Ledger. */
+const cardRow = (c: LiabilityAccountIn): AccountRowView =>
+  c.custodialId !== null && c.institution !== null && c.accountType !== null
+    ? { ...row({ custodialId: c.custodialId, name: c.name, institution: c.institution, accountType: c.accountType, book: negate(c.owed) }), key: c.accountId }
+    : { key: c.accountId, name: c.name, subtype: 'Added by hand', initial: institutionInitial(c.name), book: negate(c.owed), to: 'ledger' };
 
 /** Owed (positive) as the ledger's sign for a liability on screen: negative. */
 const negate = (d: Decimal): Decimal => (d.startsWith('-') ? d.slice(1) : s4(d) === 0n ? d : `-${d}`);
@@ -107,7 +114,7 @@ export function accountCard(groups: readonly NatureGroupIn[], cards: readonly Li
   }
   if (cards.length > 0) {
     const owed = sheet.liabilities.find((l) => l.systemKey === 'credit_cards')?.book ?? '0.0000';
-    out.push({ key: 'credit_card', label: GROUP_LABEL.credit_card, book: negate(owed), accounts: cards.map((c) => row({ ...c, book: negate(c.owed) })) });
+    out.push({ key: 'credit_card', label: GROUP_LABEL.credit_card, book: negate(owed), accounts: cards.map(cardRow) });
   }
   return out;
 }
