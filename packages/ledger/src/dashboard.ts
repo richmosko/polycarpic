@@ -1,8 +1,9 @@
-// The dashboard's reads (POLY-63): net worth at book value and its 1-month pair.
+// The dashboard's reads (POLY-63): net worth at book value, its series, the balance-sheet groups and the custodial accounts by nature class.
 // Every read runs on the caller's transaction (withSession), so row-level security filters it; none returns an actor id. Amounts are decimal
 // strings with four places, summed in SQL or as scaled bigints, never as floats.
 import { sql, type Tx } from '@poly/db';
 import { LedgerInputError, type Decimal } from './errors.ts';
+import { NATURE_CLASSES, natureTotals, type AccountType, type NatureClass } from './custodial.ts';
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -40,6 +41,11 @@ export function monthsBefore(d: string, months: number): string {
   const nm = idx - ny * 12;
   const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
   return new Date(Date.UTC(ny, nm, Math.min(day, last))).toISOString().slice(0, 10);
+}
+function nextDay(d: string): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + 1);
+  return t.toISOString().slice(0, 10);
 }
 
 // ---- net worth ---------------------------------------------------------------------------------------------------------------------------------
@@ -95,4 +101,167 @@ export async function netWorth(tx: Tx, entityId: string, asOf: string): Promise<
     percent = fromScaled(p < 0n ? -r : r, 2);
   }
   return { current: at(asOf, now!), monthAgo: at(earlier, then!), change: fromScaled(change), percent };
+}
+
+// ---- series ------------------------------------------------------------------------------------------------------------------------------------
+export type SeriesRange = '1m' | '1y';
+export interface SeriesPoint {
+  date: string;
+  netWorth: Decimal;
+}
+
+/** `1m`: every day from one month before `asOf` to `asOf`; `1y`: `asOf` minus 12..0 months. Oldest first; each point is netWorth on that date. */
+export async function netWorthSeries(tx: Tx, entityId: string, asOf: string, range: SeriesRange): Promise<SeriesPoint[]> {
+  checkEntity(entityId);
+  checkAsOf(asOf);
+  if (range !== '1m' && range !== '1y') throw new LedgerInputError('bad_range', 'range is 1m or 1y');
+  const dates: string[] = [];
+  if (range === '1m') {
+    for (let d = monthsBefore(asOf, 1); d <= asOf; d = nextDay(d)) dates.push(d);
+  } else {
+    for (let k = 12; k >= 0; k--) dates.push(monthsBefore(asOf, k));
+  }
+  // One pass over the entity's asset and liability lines up to asOf, summed per posting date; the points are running sums at each date.
+  const res = await tx.execute<{ d: string; s: string }>(sql`
+    SELECT e.posting_date::text AS d, sum(l.base_amount)::numeric(24,4)::text AS s
+      FROM public.journal_line l
+      JOIN public.journal_entry e ON e.id = l.entry_id
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+     WHERE l.entity_id = ${entityId}::uuid AND a.class IN ('asset', 'liability') AND e.posting_date <= ${asOf}::date
+     GROUP BY e.posting_date ORDER BY e.posting_date`);
+  const out: SeriesPoint[] = [];
+  let i = 0;
+  let run = 0n;
+  for (const date of dates) {
+    while (i < res.rows.length && res.rows[i]!.d <= date) run += toScaled(res.rows[i++]!.s);
+    out.push({ date, netWorth: fromScaled(run) });
+  }
+  return out;
+}
+
+// ---- balance-sheet groups ----------------------------------------------------------------------------------------------------------------------
+export interface SheetGroup {
+  accountId: string;
+  number: string;
+  name: string;
+  systemKey: string | null;
+  nature: NatureClass | null;
+  /** Assets: the subtree's signed sum. Liabilities: the owed amount (the signed sum negated). */
+  book: Decimal;
+}
+export interface BalanceSheet {
+  assets: SheetGroup[];
+  liabilities: SheetGroup[];
+}
+
+/** One group per account directly under the Assets and Liabilities roots, its whole subtree summed into it, in number order, zero groups kept. */
+export async function balanceSheet(tx: Tx, entityId: string, asOf: string): Promise<BalanceSheet> {
+  checkEntity(entityId);
+  checkAsOf(asOf);
+  const res = await tx.execute<{ id: string; number: string; name: string; system_key: string | null; nature_class: NatureClass | null; class: 'asset' | 'liability'; book: string }>(sql`
+    WITH RECURSIVE g(gid, id) AS (
+      SELECT c.id, c.id FROM public.ledger_account r
+        JOIN public.ledger_account c ON c.entity_id = r.entity_id AND c.parent_id = r.id
+       WHERE r.entity_id = ${entityId}::uuid AND r.parent_id IS NULL AND r.system_key IN ('assets', 'liabilities')
+      UNION ALL
+      SELECT g.gid, k.id FROM g JOIN public.ledger_account k ON k.entity_id = ${entityId}::uuid AND k.parent_id = g.id),
+    s AS (
+      SELECT l.account_id, sum(l.base_amount) AS s
+        FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
+       WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date
+       GROUP BY l.account_id)
+    SELECT a.id, a.number, a.name, a.system_key, a.nature_class, a.class,
+           (CASE WHEN a.class = 'liability' THEN -1 ELSE 1 END * coalesce(sum(s.s), 0))::numeric(24,4)::text AS book
+      FROM g JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.id = g.gid
+      LEFT JOIN s ON s.account_id = g.id
+     GROUP BY a.id
+     ORDER BY a.number COLLATE "C"`);
+  const out: BalanceSheet = { assets: [], liabilities: [] };
+  for (const r of res.rows) {
+    const row: SheetGroup = { accountId: r.id, number: r.number, name: r.name, systemKey: r.system_key, nature: r.nature_class, book: r.book };
+    (r.class === 'liability' ? out.liabilities : out.assets).push(row);
+  }
+  return out;
+}
+
+// ---- custodial accounts by nature class --------------------------------------------------------------------------------------------------------
+export interface GroupAccount {
+  custodialId: string;
+  name: string;
+  institution: string;
+  accountType: AccountType;
+  book: Decimal;
+}
+export interface NatureGroup {
+  nature: NatureClass;
+  book: Decimal;
+  accounts: GroupAccount[];
+}
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The four nature classes in order, each with natureTotals' book and the custodial accounts holding a non-zero book in it. A custodial whose
+ * every nature book is zero is listed once, under its first nature in order. No market value and no price: book only.
+ */
+export async function accountGroups(tx: Tx, entityId: string, asOf: string): Promise<NatureGroup[]> {
+  checkEntity(entityId);
+  checkAsOf(asOf);
+  const totals = await natureTotals(tx, entityId, asOf);
+  const res = await tx.execute<{ nature: NatureClass; id: string; name: string; institution: string; account_type: AccountType; book: string }>(sql`
+    SELECT a.nature_class AS nature, c.id, c.name, c.institution, c.account_type, coalesce(sum(x.base_amount), 0)::numeric(24,4)::text AS book
+      FROM public.ledger_account a
+      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+      LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
+                  WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+     WHERE a.entity_id = ${entityId}::uuid AND a.nature_class IS NOT NULL AND c.account_type <> 'tax_authority'
+     GROUP BY a.id, c.id`);
+  const byCustodial = new Map<string, typeof res.rows>();
+  for (const r of res.rows) byCustodial.set(r.id, [...(byCustodial.get(r.id) ?? []), r]);
+  const groups = new Map<NatureClass, GroupAccount[]>(NATURE_CLASSES.map((n) => [n, []]));
+  const order = (n: NatureClass) => NATURE_CLASSES.indexOf(n);
+  for (const rows of byCustodial.values()) {
+    const held = rows.filter((r) => toScaled(r.book) !== 0n);
+    const placed = held.length > 0 ? held : [[...rows].sort((p, q) => order(p.nature) - order(q.nature))[0]!];
+    for (const r of placed) groups.get(r.nature)!.push({ custodialId: r.id, name: r.name, institution: r.institution, accountType: r.account_type, book: r.book });
+  }
+  const book = new Map(totals.map((t) => [t.nature, t.book]));
+  return NATURE_CLASSES.map((nature) => ({
+    nature,
+    book: book.get(nature) ?? '0.0000',
+    accounts: groups.get(nature)!.sort((a, b) => {
+      const d = toScaled(b.book) - toScaled(a.book);
+      return d > 0n ? 1 : d < 0n ? -1 : cmp(a.name, b.name) || cmp(a.custodialId, b.custodialId);
+    }),
+  }));
+}
+
+// ---- custodial liabilities ---------------------------------------------------------------------------------------------------------------------
+export interface LiabilityAccount {
+  custodialId: string;
+  name: string;
+  institution: string;
+  accountType: AccountType;
+  /** The liability account's signed sum, negated: a card owing 100 reads 100.0000. */
+  owed: Decimal;
+}
+
+/** Each custodial holding a liability ledger account (a credit card), zero ones included; owed descending, then name, then id. */
+export async function liabilityAccounts(tx: Tx, entityId: string, asOf: string): Promise<LiabilityAccount[]> {
+  checkEntity(entityId);
+  checkAsOf(asOf);
+  const res = await tx.execute<{ id: string; name: string; institution: string; account_type: AccountType; owed: string }>(sql`
+    SELECT c.id, c.name, c.institution, c.account_type, (-coalesce(sum(x.base_amount), 0))::numeric(24,4)::text AS owed
+      FROM public.ledger_account a
+      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+      LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
+                  WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+     WHERE a.entity_id = ${entityId}::uuid AND a.class = 'liability'
+     GROUP BY c.id`);
+  return res.rows
+    .map((r) => ({ custodialId: r.id, name: r.name, institution: r.institution, accountType: r.account_type, owed: r.owed }))
+    .sort((a, b) => {
+      const d = toScaled(b.owed) - toScaled(a.owed);
+      return d > 0n ? 1 : d < 0n ? -1 : cmp(a.name, b.name) || cmp(a.custodialId, b.custodialId);
+    });
 }
