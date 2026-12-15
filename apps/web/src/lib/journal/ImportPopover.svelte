@@ -237,7 +237,7 @@
           {@render legs(live)}
           {#if combined}
             {#each originals as o (o.original.journalNumber)}
-              <div class="trail-label">Original entry {journalId(o.original.journalNumber)} ({shortDate(o.original.postingDate)}) — reversed by {o.reversal ? journalId(o.reversal.journalNumber) : ''}</div>
+              <div class="trail-label">Original entry <span class="nowrap">{journalId(o.original.journalNumber)}</span> ({shortDate(o.original.postingDate)}) — reversed by <span class="nowrap">{o.reversal ? journalId(o.reversal.journalNumber) : ''}</span></div>
               {@render legs(legsOf(o.original.lines), true)}
             {/each}
           {:else}{#each [...row.trail].sort((x, y) => x.postedAt.localeCompare(y.postedAt) || (x.role === 'original' ? -1 : 1)) as t (t.journalNumber)}

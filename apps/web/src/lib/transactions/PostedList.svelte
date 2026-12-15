@@ -127,7 +127,7 @@
         {@render check(row)}
         <span role="cell" class="posted-date">{shortDate(row.postedDate)}</span>
         <span role="cell" class="posted-payee"
-          >{row.bankLines.length === 1 ? row.description : row.payee}{#if row.corrected}{' '}<span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>{badgeOf(row)}</span>{/if}<span class="row-source"
+          >{row.bankLines.length === 1 ? row.description : row.payee}{#if row.corrected && (firstOf(row) || !wasCombined(row.trail))}{' '}<span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>{badgeOf(row)}</span>{/if}<span class="row-source"
             ><span class="icon"><Icon name="custodial" class="" /></span>{sourceLine(row.source)}</span
           >{#if row.correctable === 'transfer'}<span class="row-flag lk-shape">matched transfer — 1 entry</span>{/if}</span
         >
