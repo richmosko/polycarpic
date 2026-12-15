@@ -284,11 +284,11 @@
             </div>
             <div class="field">
               {#if canPost}
-                <label for="f-memo">Memo</label>
+                <label for="f-memo">Description</label>
                 <input class="input" id="f-memo" bind:value={memo} disabled={locked} aria-invalid={memoProblem(memo) ? 'true' : undefined} aria-describedby={memoProblem(memo) ? 'f-memo-error' : undefined} />
-                {#if memoProblem(memo)}<div class="row-meta" id="f-memo-error">A memo can be up to 500 characters with no hidden formatting characters.</div>{/if}
+                {#if memoProblem(memo)}<div class="row-meta" id="f-memo-error">A description can be up to 500 characters with no hidden formatting characters.</div>{/if}
               {:else}
-                <span class="field-label">Memo</span>
+                <span class="field-label">Description</span>
                 <div class="input input-readonly">{memo}</div>
               {/if}
             </div>

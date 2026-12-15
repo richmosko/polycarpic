@@ -26,6 +26,13 @@
 .txn .acct-sep { display: inline-block; margin: 0 2px; }
 .txn .acct-sep svg { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; }
 .txn .acct-more { display: none; }
+/* The folded "…" is a button that unfolds the path in place (POLY-218); a coarse pointer gets a larger hit area without moving the text. */
+.txn button.acct-more { padding: 2px 1px; margin: -2px 0; border: 0; border-radius: var(--radius-sm); background: none; font: inherit; line-height: inherit; cursor: pointer; }
+.txn button.acct-more:hover { color: var(--foreground); }
+.txn button.acct-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+@media (pointer: coarse) { .txn button.acct-more { padding: 12px 8px; margin: -12px -7px; } }
+.txn .ml-acct .acct-path.is-unfolded, .txn .ug-acct .acct-path.is-unfolded { white-space: normal; overflow: visible; outline: 0; }
+.txn .acct-path.is-unfolded .acct-mid { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
 .txn .leg-side { flex: none; display: inline-block; width: 2.5ch; font-family: var(--font-mono); font-size: 11px; font-weight: 500; color: var(--muted-foreground); text-decoration: none; }
 .txn .txn-body { padding: 8px 24px 20px; }
 .txn .bulk-bar { display: flex; justify-content: space-between; align-items: center; background: var(--foreground); color: var(--background); border-radius: 999px; padding: 10px 20px; margin-bottom: 12px; font-size: 13px; }

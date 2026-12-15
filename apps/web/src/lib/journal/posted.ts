@@ -31,3 +31,10 @@ export function manualView(r: ManualRow): ManualView {
   }
   return { ...base, name: r.description, why: null, sourceText: 'Manual journal entry' };
 }
+
+type TrailOriginal = Pick<ManualRow['trail'][number], 'role' | 'journalNumber' | 'replacedBy'>;
+
+/** A struck original's heading noun: "Corrected entry" when another original in the trail was replaced by it (the middle of a row corrected twice), else "Original entry". */
+export function originalNoun(trail: TrailOriginal[], t: TrailOriginal): 'Corrected entry' | 'Original entry' {
+  return trail.some((o) => o.role === 'original' && o.journalNumber !== t.journalNumber && o.replacedBy.some((r) => r.journalNumber === t.journalNumber)) ? 'Corrected entry' : 'Original entry';
+}

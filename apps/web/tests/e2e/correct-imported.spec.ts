@@ -109,13 +109,14 @@ test.describe('an owner', () => {
     await expect.poll(() => seen.length).toBe(1);
   });
 
-  test('SC12: a row whose description is only spaces offers no quick Post; Edit in Correct entry opens the dialog with Description marked  [red if: the page posts and the server\'s 400 reaches the generic error]', async ({ page }) => {
+  test('SC12: a row whose description is only spaces offers no quick Post; Edit in Correct entry opens the dialog with Description marked; neither line leaves an empty slot for the blank description  [red if: the page posts and the server\'s 400 reaches the generic error, or "· ·" shows]', async ({ page }) => {
     const { blank } = ids();
     await openPosted(page);
     const seen = corrects(page);
     await pick(page, blank.entry, 'Groceries');
     await expect(confirm(page)).toContainText('Edit the description first.');
     await expect(confirm(page)).toContainText('This entry has no description, and a correction needs one.');
+    expect(await confirm(page).locator('.je-popover-meta').textContent(), 'POLY-218 F3: no empty slot for the blank description').not.toMatch(/^\s*·|·\s+·/);
     await expect(confirm(page).getByRole('button', { name: 'Change category', exact: true })).toHaveCount(0);
     await sleep(CONFIRM_DELAY_MS + 100); // SC7's guard covers every control of the confirm (architect-219)
     await confirm(page).getByRole('button', { name: 'Edit in Correct entry' }).click();
@@ -123,6 +124,7 @@ test.describe('an owner', () => {
     await expect(d.getByRole('textbox', { name: 'Description' })).toHaveAttribute('aria-invalid', 'true');
     await expect(d).toContainText('Enter a description.');
     await expect(d).toContainText('Fix the description to post.');
+    expect(await d.locator('.je-modal-subtitle').textContent(), 'POLY-218 F3: no empty slot between separators').not.toMatch(/·\s+·/);
     expect(seen).toHaveLength(0);
   });
 
@@ -251,7 +253,7 @@ test.describe('an owner', () => {
     expect(seen).toHaveLength(0);
   });
 
-  test('walk 4: a row changed once by the quick path changes again: one request for the replacement, 201, the new category and a trail back through both corrections  [red if: the second Change category does nothing]', async ({ page }) => {
+  test('walk 4: a row changed once by the quick path changes again: one request for the replacement, 201, the new category and a trail back through both corrections, the middle one headed Corrected entry  [red if: the second Change category does nothing, or both read Original entry]', async ({ page }) => {
     const { twice } = ids();
     await openPosted(page);
     await pick(page, twice.entry, 'Groceries');
@@ -279,6 +281,9 @@ test.describe('an owner', () => {
     // the trail: R2 corrects R1, which corrected E
     await rowOf(page, R2).getByRole('button', { name: `JE-${await numberOf(R2)}` }).click();
     await expect(page.getByText(`corrects JE-${n1}`)).toBeVisible();
+    // POLY-218: the middle entry was itself a correction, so its heading says so; the first stays "Original entry"
+    await expect(page.getByText(new RegExp(`^Corrected entry JE-${n1} \\(`))).toBeVisible();
+    await expect(page.getByText(new RegExp(`^Original entry JE-${await numberOf(twice.entry)} \\(`))).toBeVisible();
     expect((await rows(`SELECT replaces_entry_id::text FROM public.journal_entry WHERE id = '${R1}'`))[0]![0]).toBe(twice.entry);
   });
 
@@ -316,6 +321,27 @@ test.describe('an owner', () => {
     expect(clipped).toBe('');
   });
 
+  test.describe('POLY-218: the folded path\'s "…" unfolds it in place', () => {
+    test.use({ hasTouch: true });
+    test('1440, touch: a tap on Show full path shows the middle segments at the row\'s size, and the button goes  [red if: the "…" is text, or a tap does nothing]', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const { grouped3 } = ids(); // opened only
+      const E = await numberOf(grouped3.entry);
+      await openPosted(page);
+      await rowOf(page, grouped3.entry).first().getByRole('button', { name: `JE-${E}` }).click();
+      await page.getByRole('button', { name: 'Correct entry' }).click();
+      const line = page.getByRole('dialog', { name: 'Correct entry' }).getByRole('row', { name: /^Line 1\s*, from the bank, locked/ });
+      const more = line.getByRole('button', { name: 'Show full path' });
+      const mid = line.locator('.acct-mid');
+      expect(await mid.evaluate((m) => m.getBoundingClientRect().width), 'folded before the tap').toBeLessThanOrEqual(1);
+      await more.tap();
+      await expect(more).toHaveCount(0);
+      expect(await mid.evaluate((m) => m.getBoundingClientRect().width), 'the middle shows after the tap').toBeGreaterThan(20);
+      const size = await line.evaluate((r) => [getComputedStyle(r.querySelector('.acct-mid .acct-seg')!).fontSize, getComputedStyle(r.querySelector('.acct-leaf')!).fontSize]);
+      expect(size[0], 'at the row\'s text size').toBe(size[1]);
+    });
+  });
+
   test('A4 (architect build review §7): a refusal toast (role alert) does not time out; it stays past 8 s until dismissed  [red if: the alert is given the 8 s timer]', async ({ page }) => {
     await page.goto(`${base}/transactions?entity=${ids().entity}`);
     await page.waitForLoadState('networkidle');
@@ -324,6 +350,9 @@ test.describe('an owner', () => {
     await page.getByRole('button', { name: /^Post .*Refused Shop/ }).click();
     const alert = page.locator('.toast').filter({ has: page.getByRole('button', { name: 'Dismiss notification' }) }).and(page.getByRole('alert'));
     await expect(alert).toBeVisible();
+    // POLY-218: the toast's action is Review, so its text never says Close (import-review.html#row-post-changed)
+    await expect(alert).toContainText('changed since you loaded the page, so nothing was posted. Review it again.');
+    await expect(alert).not.toContainText('Close');
     await page.mouse.move(1, 1);
     await sleep(9_000);
     await expect(alert, 'the refusal is still there after 8 s').toBeVisible();

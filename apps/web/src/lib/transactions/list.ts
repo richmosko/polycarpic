@@ -89,6 +89,12 @@ export function postedTags(row: PostedRow): string[] {
   return [...new Set(names)];
 }
 
+/** The line under a Posted row's category: "7100 · Not deductible" when every line uses one account (as the pencil row reads), else a split's treatments. */
+export function postedTagLine(row: PostedRow): string {
+  const number = postedPath(row) !== null ? row.lines[0]!.number : null;
+  return [...(number ? [number] : []), ...postedTags(row)].join(' · ');
+}
+
 /** The line under a split, or under a saved line that doesn't balance. A viewer is told the fact, never what to do about it. */
 export function rowNote(row: ReviewRow, canPost = true): string | null {
   switch (notReady(row)) {

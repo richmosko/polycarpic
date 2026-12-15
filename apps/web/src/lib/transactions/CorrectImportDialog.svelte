@@ -246,7 +246,7 @@
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={cancel}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            Imported · {shortDate(row.postedDate)} · {row.description} ·{#if row.bankLines.length > 1}{' '}{row.bankLines.length} bank transactions grouped ·{/if}
+            Imported · {shortDate(row.postedDate)} · {#if row.description.trim()}{row.description} ·{/if}{#if row.bankLines.length > 1}{' '}{row.bankLines.length} bank transactions grouped ·{/if}
             <span class="nowrap">{signed(bankCents(row))}</span> · {custodial} · posted by {who(row.postedBy)} ·
             <span class="cl-jid"
               >Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => ((about = !about), (why = false))}

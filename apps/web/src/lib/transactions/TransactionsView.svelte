@@ -132,7 +132,7 @@
 
   const signIn = () => location.assign('/sign-in?next=%2Ftransactions');
 
-  async function refused(answer: api.Answer, action: Action, rows: ReviewRow[], lines: ManagerLine[] | null): Promise<Refusal> {
+  async function refused(answer: api.Answer, action: Action, rows: ReviewRow[], lines: ManagerLine[] | null, inline = false): Promise<Refusal> {
     const group = rows.length > 1;
     const stale = answer.status === 409 || answer.status === 404;
     const badAccount = answer.code === 'invalid_account';
@@ -152,6 +152,7 @@
       blockedRow: rows.map((r) => now.get(r.rawTransactionId)).find((r) => r?.blocked) ?? null,
       payee: rows[0]!.payee,
       account: rows[0]!.source.accountName,
+      inline,
     });
   }
 
@@ -243,7 +244,7 @@
       posted(answer.journalNumber, [row]);
       await focusNext(index);
     } else {
-      rowRefusal = { refusal: await refused(answer, 'post', [row], null), row };
+      rowRefusal = { refusal: await refused(answer, 'post', [row], null, true), row };
     }
     working = false;
   }
@@ -273,7 +274,7 @@
     const answer = await api.saveDraft(entityId, row, { lines: null, memo: row.memo ?? '', createRule: false });
     if (answer.status === 401) return signIn();
     if (answer.status === 200) await reload();
-    else rowRefusal = { refusal: await refused(answer, 'save', [row], null), row };
+    else rowRefusal = { refusal: await refused(answer, 'save', [row], null, true), row };
     working = false;
   }
 

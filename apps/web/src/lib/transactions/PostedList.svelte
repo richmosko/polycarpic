@@ -7,7 +7,7 @@
   import type { ManualRow } from '../journal/types';
   import AcctPath from './AcctPath.svelte';
   import { shortDate, sourceLine } from './format';
-  import { postedPath, postedTags } from './list';
+  import { postedPath, postedTagLine } from './list';
   import { cents, money, signed } from './money';
   import { quickEligible, type CorrectionRefusal } from './correct-import';
   import type { JournalAnswer } from '../journal/requests';
@@ -142,7 +142,7 @@
             {:else}
               <span class="acct-path"><span class="acct-leaf">Split · {row.lines.length} lines</span></span>
             {/if}
-            {#if postedTags(row).length}<span class="row-meta acct-tag-line">{postedTags(row).join(' · ')}</span>{/if}
+            {#if postedTagLine(row)}<span class="row-meta acct-tag-line">{postedTagLine(row)}</span>{/if}
           </span>
         {/if}
         <span role="cell" class="posted-who">{who(row.postedBy)}</span>

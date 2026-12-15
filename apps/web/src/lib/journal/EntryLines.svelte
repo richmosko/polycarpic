@@ -5,6 +5,7 @@
   import Icon from '../shell/Icon.svelte';
   import NormalBadge from './NormalBadge.svelte';
   import NothingFor from './NothingFor.svelte';
+  import { outside } from './about';
   import { PICKER_FOOT } from './copy';
   import { daysNote, lineInFeedHelp } from './feed-days';
   import { badAmount, editLine, lineCents, sideOf, type EditLine } from '../transactions/edit';
@@ -50,6 +51,8 @@
   const items = $derived<PickerItem[]>(accounts.map((a) => ({ ...asItem(a), note: a.lockedAccount ? daysNote(a.feedRanges) : undefined })));
 
   let box = $state<HTMLElement | null>(null);
+  /** "Debit and credit, in plain words" opens its own popover, as the other (i) icons do, so the dialog does not redraw (the Principal, POLY-222 walk). */
+  let gloss = $state(false);
   let editing = $state<number[]>([]);
 
   const same = (a: EditLine, b: EditLine | undefined) => !!b && a.account === b.account && sideOf(a) === sideOf(b) && lineCents(a) === lineCents(b);
@@ -90,9 +93,12 @@
   <span class="eyebrow cl-eyebrow" id="ml-title">Lines</span>
   {#if lines.length > 10}<span class="ml-count">{lines.length} of {MAX_LINES}</span>{/if}
 </div>
-<details class="ml-gloss">
-  <summary><span class="icon icon-sm"><Icon name="info" class="" /></span>Debit and credit, in plain words</summary>
-  <div class="ml-gloss-body">
+<div class="ml-gloss">
+  <button class="ml-gloss-btn" type="button" aria-expanded={gloss} aria-controls="ml-gloss-pop" onclick={() => (gloss = !gloss)}
+    ><span class="icon icon-sm"><Icon name="info" class="" /></span>Debit and credit, in plain words</button
+  >
+  {#if gloss}
+  <div class="ml-gloss-body" id="ml-gloss-pop" role="dialog" aria-label="Debit and credit, in plain words" use:outside={() => (gloss = false)}>
     <p>Every entry moves an amount between accounts, so each line is a <strong>debit</strong> or a <strong>credit</strong>, and the two sides must add up to the same total.</p>
     <ul>
       <li><strong>Debit</strong> raises what you own (cash, a boat) and what you spend, and lowers what you owe.</li>
@@ -101,7 +107,8 @@
     <p class="ml-gloss-nb">Each account carries its <strong>normal balance</strong>, Dr or Cr: the side that raises it. What you own and what you spend are Dr; what you owe, what you earn and the owners’ stake are Cr.</p>
     <p>Each line says, under it, what it does to its account.</p>
   </div>
-</details>
+  {/if}
+</div>
 
 <div class="ml-box" bind:this={box}>
   <div class="ml-table" role="table" aria-labelledby="ml-title">

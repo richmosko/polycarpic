@@ -99,8 +99,32 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await dialog(page).getByRole('combobox', { name: 'Account, line 1' }).click();
     await expect(page.getByRole('option', { name: /Sailboat/ })).toContainText('Dr');
     await expect(page.getByRole('option', { name: /Boat loan/ })).toContainText('Cr');
+    // POLY-218: the picker's Dr/Cr is plain mono text with its meaning in the title, never the browser's dotted abbr underline
+    expect(await page.getByRole('option', { name: /Sailboat/ }).locator('abbr').evaluate((a) => getComputedStyle(a).textDecorationLine), 'no underline on the picker tag').toBe('none');
     await page.getByRole('option', { name: /Sailboat/ }).click();
     await expect(dialog(page).getByText('Normal balance Dr')).toBeVisible();
+  });
+
+  test('POLY-218: "Debit and credit, in plain words" opens its own popover over the lines; the dialog does not move, and a press outside closes it; its label is one line  [red if: it expands in place and pushes the lines down, or the label wraps]', async ({ page }) => {
+    await transactions(page);
+    await button(page, 'New journal entry').click();
+    const d = page.getByRole('dialog', { name: 'New journal entry' });
+    const table = d.getByRole('table');
+    const before = (await table.boundingBox())!.y;
+    const open = d.getByRole('button', { name: 'Debit and credit, in plain words' });
+    // its label is one line at desktop and at 390 (it once took the 24px icon-button size and wrapped a word per line)
+    const oneLine = () => open.evaluate((b) => { const tops = new Set<number>(); const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 0) tops.add(Math.round(x.top)); } return tops.size; });
+    expect(await oneLine(), 'the label is one line at desktop').toBe(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await oneLine(), 'the label is one line at 390').toBe(1);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await open.click();
+    await expect(open).toHaveAttribute('aria-expanded', 'true');
+    const pop = page.getByRole('dialog', { name: 'Debit and credit, in plain words' });
+    await expect(pop).toContainText('Each account carries its normal balance, Dr or Cr');
+    expect((await table.boundingBox())!.y, 'the lines stay where they were').toBe(before);
+    await d.getByText('Lines', { exact: true }).click();
+    await expect(pop).toHaveCount(0);
   });
 
   test('the Journal ID popover lists the legs and offers Correct entry; correcting rolls into one Corrected row with the original and its reversal in the trail', async ({ page }) => {

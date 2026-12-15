@@ -11,7 +11,7 @@ export const aboutText = (jid: string, what: Corrected) =>
 export function outside(node: HTMLElement, close: () => void) {
   const press = (e: PointerEvent) => {
     const t = e.target;
-    if (t instanceof Node && !node.contains(t) && !(t instanceof Element && t.closest('.ci-info'))) close();
+    if (t instanceof Node && !node.contains(t) && !(t instanceof Element && t.closest('.ci-info, .ml-gloss-btn'))) close();
   };
   document.addEventListener('pointerdown', press, true);
   return { destroy: () => document.removeEventListener('pointerdown', press, true) };

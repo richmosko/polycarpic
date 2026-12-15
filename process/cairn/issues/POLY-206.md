@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-09
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 Split from POLY-65 (Principal, 2026-12-10). The General Ledger page beyond what POLY-65 built: balances and register links on the Chart of accounts tab, the account register page, the Balance sheet map tab, the Journal entries tab and the Journal ID entry popover. Read-only for all roles. Source: ARCH §2.4; DESIGN `styled-screens/general-ledger.html` and `account-register.html`; POLY-65's comment of 2026-10-02. Tier: Standard (seceng as the one reviewer), reads behind guards already built. Confirmed by the Principal, 2026-12-15.
@@ -32,3 +32,7 @@ From POLY-210 (ruling §7 and build review B2, 2026-12-10): the Balance sheet's 
 ### @team-lead — 2026-12-12
 
 From POLY-211 (2026-12-12): the reserved account names "Retained earnings" and "Net income", the Journal ID popover on imported rows, and the "Open in General Ledger" link from the popover belong to this issue.
+
+### @team-lead — 2026-12-15
+
+From POLY-218's inventory (C13, C6v), for this loop's ruling: a viewer sees tax treatment in an entry's trail, crossed-out legs included. The Principal answered "show it" on 2026-12-14. It changes what the trail read returns to a viewer, a read's role rule, so seceng rules it here; it did not fit a Light loop.
