@@ -20,7 +20,7 @@ SELECT is((SELECT array_agg(c.relname || '.' || t.tgname || ':' || t.tgenabled::
   WHERE NOT t.tgisinternal AND (c.relname = 'journal_chain' OR t.tgname IN ('journal_entry_50_chain', 'journal_line_15_chain_guard'))),
   ARRAY['journal_chain.journal_chain_05_refuse:A', 'journal_chain.journal_chain_90_append_only:A', 'journal_chain.journal_chain_91_no_truncate:A',
     'journal_entry.journal_entry_50_chain:A', 'journal_line.journal_line_15_chain_guard:A',
-    'journal_chain.journal_chain_95_write_seq_ins:A', 'journal_chain.journal_chain_95_write_seq_upd:A', 'journal_chain.journal_chain_95_write_seq_del:A'], 'the five triggers of this loop and the three write-sequence triggers (POLY-110 J4), ENABLE ALWAYS');
+    'journal_chain.journal_chain_95_write_seq_ins:A', 'journal_chain.journal_chain_95_write_seq_upd:A', 'journal_chain.journal_chain_95_write_seq_del:A', 'journal_chain.journal_chain_10_version:A'], 'the five triggers of this loop, the three write-sequence triggers (POLY-110 J4) and the version guard (POLY-223 §2.5), ENABLE ALWAYS');
 SELECT ok((SELECT tgdeferrable AND tginitdeferred FROM pg_trigger WHERE tgrelid = 'public.journal_entry'::regclass AND tgname = 'journal_entry_50_chain'),
   'journal_entry_50_chain is DEFERRABLE INITIALLY DEFERRED');
 

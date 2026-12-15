@@ -1,6 +1,6 @@
 // POLY-223: the answers of a combine, ledger and route (ruling §3.2, §4's table, A1.4; §8.5, §8.14; seceng SC8, SC10, SC13, SC14; O8, O9).
 // Codes, statuses and bodies are the ruling's and seam.md's; nothing here is taken from a builder's output. Titles end [red if: <wrong build>].
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
 import { clearLog, logLines, logStream, rawLog, webErrors } from './helpers/web-log';
@@ -12,6 +12,7 @@ vi.mock('../../packages/config/src/log.ts', async (orig) => {
 import { fedWorld as world } from './helpers/feeds';
 import { lockOnly } from './helpers/locked';
 import { must } from './helpers/pg';
+import { tamper } from './helpers/chain';
 import { asUser, one, type World } from './helpers/posting';
 import { postEntry } from '../../packages/ledger/src/index.ts';
 import { line, pair, posted } from './helpers/manual';
@@ -132,9 +133,12 @@ describe('422 combine_entries: one body for every id that is not this entity\'s 
   });
   it('an original with no bank line (an import entry of manager lines only) is 422 combine_entries', async () => {
     const [A] = await two();
-    const bare = (await asUser(w.manager, (_q, tx) => postEntry(tx, { entityId: w.e, postingDate: '2026-01-12', description: 'qa import, no bank line', sourceRef: 'import', lines: [
-      { accountId: w.expenses, currency: 'USD', nativeAmount: '1.00', baseAmount: '1.00' }, { accountId: w.suspense, currency: 'USD', nativeAmount: '-1.00', baseAmount: '-1.00' }] }))) as { id: string };
-    const bareE = { entry: bare.id };
+    // an import entry must hold a draft to commit, so the fixture is a grouped entry whose bank line is moved to Suspense behind the triggers
+    const bareE = { entry: (await grouped(w, [{ amount: '-1.00' }])).entry };
+    const bankAcct = must(`SELECT l.account_id FROM public.journal_line l JOIN public.ledger_account a ON a.id = l.account_id WHERE l.entry_id = '${bareE.entry}' AND a.custodial_account_id IS NOT NULL`, db).rows[0]![0]!;
+    tamper(db, `UPDATE public.journal_line SET account_id = '${w.suspense}' WHERE entry_id = '${bareE.entry}' AND account_id = '${bankAcct}'`, ['public.journal_line']);
+    // the line goes back after the case, so this world's chain verifies again for the cases below
+    onTestFinished(() => { tamper(db, `UPDATE public.journal_line SET account_id = '${bankAcct}' WHERE entry_id = '${bareE.entry}' AND account_id = '${w.suspense}'`, ['public.journal_line']); });
     expect(bankOf(db, bareE.entry), 'the fixture has no custodial line').toEqual([]);
     expect(refusal(await combineRoute(w.e, w.manager, body([A.entry, bareE.entry], [line(w.expenses, 'debit', '10.00')])))).toEqual(refused(422, 'combine_entries'));
   });
@@ -150,7 +154,7 @@ describe('409 already_corrected (ruling §3.2 step 3, D11)', () => {
     const before = counterOf(db, w.e);
     const a = await combineRoute(w.e, w.manager, body([C.entry, A.entry, B.entry], [line(w.expenses, 'debit', '31.00')]));
     expect(a.status, a.text).toBe(409);
-    expect(a.body).toEqual({ code: 'already_corrected', journalNumber: jnB, by: expect.any(String), at: expect.any(String) });
+    expect(a.body).toEqual({ code: 'already_corrected', journalNumber: jnB, by: expect.objectContaining({ kind: expect.any(String) }), at: expect.any(String) });
     expect(counterOf(db, w.e)).toBe(before);
     expect(reversed(A.entry)).toBe(0);
   });

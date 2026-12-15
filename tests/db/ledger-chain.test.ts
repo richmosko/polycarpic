@@ -209,7 +209,7 @@ describe('app.chain_entry(): order, one link, and nothing left by a refused post
     const { e, a } = await fresh();
     const { c, id } = await openEntry(e, a);
     try {
-      await c.q(`INSERT INTO public.journal_chain (entity_id, journal_number, entry_id, prev_hash, entry_hash, alg_version) VALUES ($1, 99, $2, decode(repeat('00', 32), 'hex'), decode(repeat('11', 32), 'hex'), 1)`, [e, id]);
+      await c.q(`INSERT INTO public.journal_chain (entity_id, journal_number, entry_id, prev_hash, entry_hash, alg_version) VALUES ($1, 99, $2, decode(repeat('00', 32), 'hex'), decode(repeat('11', 32), 'hex'), 2)`, [e, id]);
       expect(await c.q(`SELECT journal_number FROM public.journal_chain WHERE entry_id = $1`, [id])).toHaveLength(1);
       const r = await failOf(c.commit());
       expect([r?.code, r?.message]).toEqual(['23505', `journal entry ${id} is already chained`]);
@@ -224,7 +224,7 @@ describe('app.chain_entry(): order, one link, and nothing left by a refused post
     const before = chainOf(f.db, e);
     expect(before).toHaveLength(2);
     const row = (entry: string, n: number) => `INSERT INTO public.journal_chain (entity_id, journal_number, entry_id, prev_hash, entry_hash, alg_version)
-      VALUES ('${e}', ${n}, '${entry}', decode(repeat('00', 32), 'hex'), decode(repeat('11', 32), 'hex'), 1)`;
+      VALUES ('${e}', ${n}, '${entry}', decode(repeat('00', 32), 'hex'), decode(repeat('11', 32), 'hex'), 2)`;
     // second's own link removed, behind the guards and rolled back, so the number is the only thing left to collide on
     const freed = (sql: string) => `BEGIN; ALTER TABLE public.journal_chain DISABLE TRIGGER USER; DELETE FROM public.journal_chain WHERE entry_id = '${second}'; ${sql}; ROLLBACK;`;
     expectRefused(runAs(f.db, null, row(first, 99)), '23505', 'duplicate key value violates unique constraint "journal_chain_pkey"', 'one entry, a second number');

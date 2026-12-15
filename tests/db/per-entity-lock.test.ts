@@ -113,7 +113,7 @@ describe('T1: a locked viewer, manager or owner reads nothing of the shared enti
 
   it('every table with a visible_entities policy (from pg_policies): rows for the enrolled twin, none for each locked role [red if: visible_entities does not read the lock (R3 reverted), per table]', async () => {
     const tables = visibleTables(db);
-    expect(tables.length, tables.map((t) => t.table).join()).toBe(16); // 15 + custodial_feed_range (POLY-220 ruling §3.1)
+    expect(tables.length, tables.map((t) => t.table).join()).toBe(17); // 15 + custodial_feed_range (POLY-220 ruling §3.1) + journal_entry_original (POLY-223 §2.1)
     for (const { table, column } of tables) {
       for (const role of ROLE_NAMES) {
         expect.soft(await count(s.twin[role].id, table, column, s.entity), `${table}: the enrolled ${role} reads rows`).toBeGreaterThan(0);

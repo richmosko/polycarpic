@@ -324,6 +324,7 @@ describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real r
   // and a chain holding both versions are made inside the restored copies: every chain row with journal_number <= k is re-hashed at version 1 and every
   // later row at version 2 (each from its own rows, written here in SQL from ENCODING.md), the heads moved; for "before 0058" the link table is dropped.
   const rehash = (k: number) => `SET TimeZone = 'UTC';
+CREATE TEMP TABLE qa_was AS SELECT tgrelid::regclass::text AS rel, tgname FROM pg_trigger WHERE NOT tgisinternal AND tgenabled = 'A' AND tgrelid IN ('public.journal_chain'::regclass, 'public.entity_journal_counter'::regclass);
 ALTER TABLE public.journal_chain DISABLE TRIGGER USER; ALTER TABLE public.entity_journal_counter DISABLE TRIGGER USER;
 DO $qa$
 DECLARE e uuid; r public.journal_entry; prev bytea; hf bytea; ob bytea; lf bytea; n bigint; v text;
@@ -354,7 +355,7 @@ BEGIN
     UPDATE public.entity_journal_counter SET head_hash = prev WHERE entity_id = e;
   END LOOP;
 END $qa$;
-ALTER TABLE public.journal_chain ENABLE ALWAYS TRIGGER USER; ALTER TABLE public.entity_journal_counter ENABLE ALWAYS TRIGGER USER;
+DO $on$ DECLARE t record; BEGIN FOR t IN SELECT rel, tgname FROM qa_was LOOP EXECUTE format('ALTER TABLE %s ENABLE ALWAYS TRIGGER %I', t.rel, t.tgname); END LOOP; END $on$;
 `;
   /** Run a SQL file in a restored copy (the file sits in the laptop checkout; psql reads it on stdin, so no shell quoting touches it). */
   const fileIn = (which: 'dump' | 'base', sql: string) => {

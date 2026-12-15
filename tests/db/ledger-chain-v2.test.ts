@@ -140,10 +140,10 @@ describe('the verifier over v2 rows and link rows (§8.1, §8.4; SC4, SC5)', () 
     landed(tamper(db, `UPDATE public.journal_entry_original SET original_id = '${other}' WHERE entry_id = '${c.R}' AND original_id = '${c.originals[0]}' RETURNING 1`, LINK_TABLES));
     expect(verify(db, c.x.e).slice(0, 2)).toEqual(['hash_mismatch', c.jn]);
   });
-  it('a v2 row relabelled 1 (hash kept): hash_mismatch at it', async () => {
+  it('a v2 row relabelled 1 after v2 rows (hash kept): downgrade at it, which ranks before its hash_mismatch  [red if: a relabelled row passes]', async () => {
     const c = await combined();
     landed(tamper(db, `UPDATE public.journal_chain SET alg_version = 1 WHERE entry_id = '${c.R}' RETURNING 1`, [...LINK_TABLES]));
-    expect(verify(db, c.x.e).slice(0, 2)).toEqual(['hash_mismatch', c.jn]);
+    expect(verify(db, c.x.e).slice(0, 2)).toEqual(['downgrade', c.jn]);
   });
   it('a row relabelled 3 (CHECK dropped on this clone for the fault): unknown_alg at it', async () => {
     const c = await combined();

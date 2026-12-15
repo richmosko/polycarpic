@@ -103,6 +103,9 @@ export function openForVectors(db: string): void {
   must(`ALTER TABLE public.journal_line DROP CONSTRAINT journal_line_memo_text_check;
     ALTER TABLE public.journal_entry DROP CONSTRAINT IF EXISTS journal_entry_marked;
     ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_10_stamp;
+    -- the vectors' entries are synthetic: no draft, no feed, no raw row, so the import and manual checks are off on this clone
+    ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_40_import, DISABLE TRIGGER journal_entry_41_import_repoint, DISABLE TRIGGER journal_entry_45_manual,
+      DISABLE TRIGGER journal_entry_47_import_opening, DISABLE TRIGGER journal_entry_48_import_feed, DISABLE TRIGGER journal_entry_49_reversed_drafts;
     ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_10_open_entry, DISABLE TRIGGER journal_line_15_chain_guard;
     ALTER TABLE public.entity_journal_counter DISABLE TRIGGER USER;
     ALTER TABLE public.journal_entry_original DISABLE TRIGGER USER;`, db);
@@ -127,8 +130,9 @@ export function plantVector(db: string, v: Vector, chain: 'writer' | 'planted'):
       VALUES ('${entity}', ${e.journal_number}, ${lit(e.id)}, decode('${v.prev_hash}', 'hex'), decode('${v.entry_hash}', 'hex'), 1);
     UPDATE public.entity_journal_counter SET head_number = ${e.journal_number}, head_hash = decode('${v.entry_hash}', 'hex') WHERE entity_id = '${entity}';` : '';
   const links = (v.originals ?? []).map((o) => `INSERT INTO public.journal_entry_original (entity_id, entry_id, original_id) VALUES ('${entity}', ${lit(e.id)}, ${lit(o)});`).join('\n');
-  must(`BEGIN; SET LOCAL session_replication_role = replica;
-    ${off}
+  // the chain writer and the version guard go off before the transaction and on after it: ALTER TABLE refuses a table with pending trigger events
+  must(`${off}
+    BEGIN; SET LOCAL session_replication_role = replica;
     ${make}
     UPDATE public.entity_journal_counter SET last_number = ${e.journal_number} WHERE entity_id = '${entity}';
     INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, reverses_entry_id, replaces_entry_id, source_ref, created_at, created_txid)
@@ -138,8 +142,8 @@ export function plantVector(db: string, v: Vector, chain: 'writer' | 'planted'):
       ${v.lines.map((l) => `(${lit(l.id)}, ${lit(l.entry_id)}, ${lit(l.entity_id)}, ${l.line_no}, ${lit(l.account_id)}, ${lit(l.currency)}, ${l.native_amount}, ${l.base_amount}, ${l.fx_rate ?? 'NULL'}, ${lit(l.memo)})`).join(',\n      ')};
     ${links}
     ${planted}
-    ${on}
-    COMMIT;`, db);
+    COMMIT;
+    ${on}`, db);
 }
 /** verify-v1.sql (or any verifier file) run on its own, prepared from the checkout as the drill prepares it: [verdict, journal number, entries]. */
 export function verifyWithFile(db: string, file: string, entity: string): string[] {

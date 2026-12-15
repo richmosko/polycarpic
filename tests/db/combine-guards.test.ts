@@ -52,7 +52,7 @@ describe('R must be this entity\'s import entry, new in this transaction and not
   it('C1: R an unknown id, and R another entity\'s entry: "not an entry of this entity" for R  [red if: the R read drops entity_id = NEW.entity_id]', async () => {
     const [A, B] = await two();
     expect(await refusedAs([A.entry], (q) => linkRaw(q, w.e, UNKNOWN, A.entry))).toEqual(C.R_ENTITY(UNKNOWN));
-    const xEntry = await handEntry(x, 'import');
+    const xEntry = await handEntry(x, 'manual'); // C1 is read first, so any entry of x answers it (an import entry needs a draft to commit)
     expect(await refusedAs([A.entry], (q) => linkRaw(q, w.e, xEntry, A.entry))).toEqual(C.R_ENTITY(xEntry));
     unmoved(A, B);
   });
@@ -89,7 +89,7 @@ describe('each original must be this entity\'s live import entry of R\'s date, r
   it('C7: an unknown original, and another entity\'s entry  [red if: the original read drops entity_id = NEW.entity_id]', async () => {
     const [A, B] = await two();
     expect(await withR(A, B, (q, R) => linkRaw(q, w.e, R, UNKNOWN))).toEqual(C.O_ENTITY(UNKNOWN));
-    const xEntry = await handEntry(x, 'import');
+    const xEntry = await handEntry(x, 'manual'); // C7 is read before C10
     expect(await withR(A, B, (q, R) => linkRaw(q, w.e, R, xEntry))).toEqual(C.O_ENTITY(xEntry));
   });
   it('C8 (A1.5): an original written in this transaction; and R as its own original  [red if: the original created_txid check removed (two R\'s could then combine each other)]', async () => {
@@ -196,7 +196,8 @@ describe('drafts move only from R\'s own originals, and only after the link row 
     const [A, B] = await two();
     expect(await withR(A, B, async (q, R) => { await linkRaw(q, w.e, R, B.entry); await q(`UPDATE public.draft SET entry_id = $1 WHERE id = $2`, [R, A.drafts[0]]); }))
       .toEqual({ code: '42501', message: 'a posted draft is frozen' });
-    expect(await withR(A, B, async (q, R) => { await linkRaw(q, w.e, R, A.entry); await linkRaw(q, w.e, R, B.entry); await q(`UPDATE public.draft SET entry_id = $1 WHERE id = $2`, [R, A.drafts[0]]); throw new Error('admitted'); }))
+    // the positive case goes through the mover: X2 admits a move only as poly_journal (0056), so poly_app's own UPDATE is always frozen
+    expect(await withR(A, B, async (q, R) => { await linkRaw(q, w.e, R, A.entry); await linkRaw(q, w.e, R, B.entry); await routeRaw(q, R, A.drafts); throw new Error('admitted'); }))
       .toEqual({ code: '', message: 'admitted' });
   });
   it('X2 direct before the link row: a draft of A set to R is "a posted draft is frozen"  [red if: X2 reads link rows of any R]', async () => {

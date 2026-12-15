@@ -17,7 +17,7 @@ describe('the link table (ruling §2.1)', () => {
       .toEqual([['entity_id', 'uuid', 'NO'], ['entry_id', 'uuid', 'NO'], ['original_id', 'uuid', 'NO']]);
   });
   it('PK (entry_id, original_id), UNIQUE (original_id), CHECK journal_entry_original_not_self, two FKs to journal_entry (entity_id, id)  [red if: UNIQUE (original_id) missing (an original combined twice), or an FK on id alone]', () => {
-    const cons = rowsOf(db, `SELECT conname, contype::text, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = '${T}'::regclass ORDER BY conname`);
+    const cons = rowsOf(db, `SELECT conname, contype::text, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = '${T}'::regclass AND contype IN ('c', 'f', 'p', 'u') ORDER BY conname`); // 't' is the deferred _49_count trigger's constraint, read with the triggers
     expect(cons.map((c) => [c[1], c[2]]).sort()).toEqual([
       ['c', 'CHECK ((entry_id <> original_id))'],
       ['f', 'FOREIGN KEY (entity_id, entry_id) REFERENCES journal_entry(entity_id, id)'],
@@ -40,7 +40,7 @@ describe('the link table (ruling §2.1)', () => {
     const p = rowsOf(db, `SELECT array_to_string(roles, ','), cmd, coalesce(qual, ''), coalesce(with_check, '') FROM pg_policies WHERE schemaname = 'public' AND tablename = 'journal_entry_original' ORDER BY 1, 2`);
     expect(p.map((r) => `${r[0]} ${r[1]}`)).toEqual(['poly_app INSERT', 'poly_app SELECT', 'poly_journal SELECT', 'poly_purge DELETE', 'poly_purge SELECT', 'poly_verify SELECT']);
     const by = (role: string, cmd: string) => p.filter((r) => r[0] === role && r[1] === cmd);
-    expect(by('poly_app', 'SELECT')[0]?.[2]).toMatch(/entity_id = ANY \(app\.visible_entities\(\)\)/);
+    expect(by('poly_app', 'SELECT')[0]?.[2]).toMatch(/entity_id = ANY \(\(?\s*(SELECT )?app\.visible_entities\(\)/);
     expect(by('poly_app', 'INSERT')[0]?.[3]).toMatch(/app\.has_role\(entity_id, 'manager'/);
     for (const r of ['poly_journal', 'poly_verify', 'poly_purge']) expect(by(r, 'SELECT')[0]?.[2], r).toBe('true');
     expect(by('poly_purge', 'DELETE')[0]?.[2]).toBe('true');
@@ -73,8 +73,8 @@ describe('the link table\'s triggers and check function (ruling §2.2; A1.5; SC9
 
 describe('X2 and the mover widened (ruling §2.3, §2.4)', () => {
   it('refuse_posted_draft: 0056\'s body with only the replaces clause widened to the link row  [red if: X2 widened to any import entry]', () => {
-    const src = one(db, `SELECT prosrc FROM pg_proc WHERE oid = 'app.refuse_posted_draft()'::regprocedure`);
-    expect(src).toMatch(/r\.replaces_entry_id = OLD\.entry_id OR EXISTS \(SELECT 1 FROM public\.journal_entry_original o WHERE o\.entity_id = OLD\.entity_id AND o\.entry_id = r\.id AND o\.original_id = OLD\.entry_id\)/);
+    const src = one(db, `SELECT prosrc FROM pg_proc WHERE oid = 'app.refuse_posted_draft()'::regprocedure`).replace(/\s+/g, ' ');
+    expect(src).toMatch(/r\.replaces_entry_id = OLD\.entry_id ?OR EXISTS \(SELECT 1 FROM public\.journal_entry_original o WHERE o\.entity_id = OLD\.entity_id AND o\.entry_id = r\.id AND o\.original_id = OLD\.entry_id\)/);
     expect(src).toContain('a posted draft is frozen');
   });
   it('exactly one poly_journal definer holds UPDATE on public.draft, and it is route_import_drafts (0057, kept)', () => {

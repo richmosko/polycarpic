@@ -166,6 +166,19 @@ export async function seedBooks(db: string, entity: string, owner: string): Prom
       await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [id, entity, ++n, acct, amount]);
     return id;
   });
+  // POLY-223: journal_entry_original has a visible_entities policy, so it needs a row to read. A second entry, and one link row planted behind the
+  // link table's triggers (a read probe only: the chain of this entity is not verified here)
+  const second = await commit(db, owner, async (q) => {
+    const id = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, DATE '2026-01-15', 'qa 2', 'manual') RETURNING id`, [entity])).rows[0].id as string;
+    let n = 0;
+    for (const [acct, amount] of [[cash, '1.00'], [income, '-1.00']] as const)
+      await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [id, entity, ++n, acct, amount]);
+    return id;
+  });
+  // written inline, not through helpers/chain (this file imports nothing that reaches packages/tenancy, the line below the imports)
+  must(`BEGIN; ALTER TABLE public.journal_entry_original DISABLE TRIGGER USER; SET LOCAL session_replication_role = replica;
+    INSERT INTO public.journal_entry_original (entity_id, entry_id, original_id) VALUES ('${entity}', '${second}', '${entry}');
+    ${['05_refuse', '15_check', '49_count', '90_append_only', '91_no_truncate', '95_write_seq_ins', '95_write_seq_upd', '95_write_seq_del'].map((t) => `ALTER TABLE public.journal_entry_original ENABLE ALWAYS TRIGGER journal_entry_original_${t};`).join(' ')} COMMIT;`, db);
   const draft = await commit(db, owner, async (q) => {
     const id = (await q(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [entity, raw])).rows[0].id as string;
     await q(`INSERT INTO public.draft_line (entity_id, draft_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 10)`, [entity, id, income]);

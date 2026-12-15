@@ -92,7 +92,7 @@ describe('route_import_drafts in the catalog (ruling §2.4; SC3)', () => {
     const upd = src.match(/UPDATE\s+public\.draft[\s\S]*?;/i)?.[0] ?? '';
     expect(upd).toMatch(/SET\s+entry_id\s*=\s*p_successor/i);
     expect(upd).toMatch(/entity_id\s*=\s*v_entity/i);
-    expect(upd).toMatch(/entry_id\s*=\s*v_original/i);
+    expect(upd).toMatch(/entry_id\s*=\s*(v_original\b|ANY\s*\(\s*v_originals\s*\))/i); // POLY-223 §2.4 widens it to the link rows' originals
     expect(upd).toMatch(/id\s*=\s*ANY\s*\(\s*p_drafts\s*\)/i);
   });
 });

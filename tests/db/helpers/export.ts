@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { expect } from 'vitest';
 import { clientOf } from '../../../packages/db/src/auth.ts';
 import { withSession } from '../../../packages/db/src/index.ts';
-import { postEntry } from '../../../packages/ledger/src/index.ts';
+import { combineImportEntries, postEntry } from '../../../packages/ledger/src/index.ts';
 import { link, seed, type Row } from './chain-encoder';
 import { sessionWithHandle } from './handle';
 import { acct as acctByKey } from './chart';
@@ -137,6 +137,11 @@ export async function exportWorld(db: string): Promise<ExportWorld> {
   const w = await world(db);
   const tag = w.e.slice(0, 8);
   await fill(w, `A${tag}`);
+  // POLY-223 (SC6, S26): the two postings of A are combined, so the seventeenth table (journal_entry_original) holds rows for the file to carry
+  await asUser(w.owner, async (_qq, tx) => {
+    const ids = must(`SELECT id FROM public.journal_entry WHERE entity_id = '${w.e}' AND source_ref = 'import' ORDER BY journal_number`, db).rows.map((r) => r[0]!);
+    await combineImportEntries(tx, w.e, { entryIds: ids, description: `Combined A${tag}`, lines: [{ accountId: w.expenses, side: 'debit', amount: '104.20', memo: null }] });
+  });
   const coOwner = signedIn(db, { name: `Cleo CoOwner-${tag}` });
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${coOwner.id}', 'owner')`, db);
   // entity B: same owner, own custodial account / connection / account / batch
