@@ -546,56 +546,7 @@ CREATE OR REPLACE FUNCTION app.recheck_export(p_entity uuid, p_number bigint, p_
       RETURN QUERY SELECT 'no_head'::text, NULL::bigint, NULL::text;
       RETURN;
     END IF;
-    IF p_number <= 0 OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}
-SET ROLE poly_owner;--> statement-breakpoint
-
--- (7) §2.7 Postconditions. Catalog reads only, as poly_owner; no row is read or written.
-DO $mig$
-DECLARE
-  v_n bigint;
-  v_def text;
-  v_src text;
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c WHERE c.oid = 'public.journal_entry_original'::regclass AND c.relrowsecurity AND c.relforcerowsecurity) THEN
-    RAISE EXCEPTION 'POLY-223: journal_entry_original does not enable and force row-level security' USING ERRCODE = '23514';
-  END IF;
-  SELECT count(*) INTO v_n FROM pg_catalog.pg_trigger t
-   WHERE t.tgenabled = 'A' AND NOT t.tgisinternal
-     AND ((t.tgrelid = 'public.journal_entry_original'::regclass AND t.tgname IN ('journal_entry_original_05_refuse', 'journal_entry_original_15_check',
-            'journal_entry_original_49_count', 'journal_entry_original_90_append_only', 'journal_entry_original_91_no_truncate',
-            'journal_entry_original_95_write_seq_ins', 'journal_entry_original_95_write_seq_upd', 'journal_entry_original_95_write_seq_del'))
-       OR (t.tgrelid = 'public.journal_chain'::regclass AND t.tgname = 'journal_chain_10_version'));
-  IF v_n <> 9 THEN RAISE EXCEPTION 'POLY-223: % of 9 new triggers are ENABLE ALWAYS', v_n USING ERRCODE = '23514'; END IF;
-  SELECT count(*) INTO v_n FROM pg_catalog.pg_proc p
-   WHERE p.oid IN ('app.check_entry_original()'::regprocedure, 'app.chain_entry()'::regprocedure)
-     AND p.prosecdef AND p.proowner = 'poly_journal'::regrole AND p.proconfig[1] = 'search_path=""';
-  IF v_n <> 2 THEN
-    RAISE EXCEPTION 'POLY-223: check_entry_original and chain_entry are not both poly_journal definers with an empty search_path' USING ERRCODE = '23514';
-  END IF;
-  -- The ACL read as text (the migration checker refuses the bare word for the privilege outside a GRANT): its owner alone.
-  IF (SELECT pg_catalog.array_agg(a ORDER BY a) FROM pg_catalog.pg_proc p, pg_catalog.unnest(p.proacl::text[]) AS a WHERE p.oid = 'app.check_entry_original()'::regprocedure)
-     IS DISTINCT FROM ARRAY['poly_journal=X/poly_journal'] THEN
-    RAISE EXCEPTION 'POLY-223: app.check_entry_original may be run by its owner only' USING ERRCODE = '23514';
-  END IF;
-  SELECT count(*) INTO v_n FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-   WHERE n.nspname = 'app' AND p.prosecdef AND p.proowner = 'poly_journal'::regrole AND p.prosrc ~* 'update\s+public\.draft';
-  IF v_n <> 1 OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid = 'app.route_import_drafts(uuid, uuid[])'::regprocedure AND p.prosrc ~* 'update\s+public\.draft') THEN
-    RAISE EXCEPTION 'POLY-223: % poly_journal definers update draft; only app.route_import_drafts may', v_n USING ERRCODE = '23514';
-  END IF;
-  SELECT pg_catalog.pg_get_constraintdef(c.oid) INTO v_def FROM pg_catalog.pg_constraint c
-   WHERE c.conrelid = 'public.journal_chain'::regclass AND c.conname = 'journal_chain_alg_version_check';
-  IF v_def IS DISTINCT FROM 'CHECK ((alg_version = ANY (ARRAY[1, 2])))' THEN
-    RAISE EXCEPTION 'POLY-223: journal_chain_alg_version_check is not IN (1, 2) (%)', v_def USING ERRCODE = '23514';
-  END IF;
-  SELECT p.prosrc INTO v_src FROM pg_catalog.pg_proc p WHERE p.oid = 'app.chain_entry()'::regprocedure;
-  IF v_src ~ 'v_hash,\s*1\)' OR v_src !~ 'v_hash,\s*2\)' THEN
-    RAISE EXCEPTION 'POLY-223: app.chain_entry does not insert version 2' USING ERRCODE = '23514';
-  END IF;
-END
-$mig$;--> statement-breakpoint
-
-REVOKE CREATE ON SCHEMA app FROM poly_journal, poly_verify;
- THEN
+    IF p_number <= 0 OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN
       RAISE EXCEPTION 'recheck_bad_head' USING ERRCODE = '22023';
     END IF;
     -- One statement, one snapshot at any isolation level: the verifier's answer, the stored hash at p_number and the link count (Addendum 2, A2.2).
