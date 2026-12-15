@@ -43,7 +43,7 @@ export function accountGroups(tx: Tx, entityId: string, asOf: string): Promise<N
 ## `@poly/posting` — `packages/posting/src/recent.ts`
 
 ```ts
-export const RECENT_DEFAULT = 5;  // DESIGN §5.2: the page shows 5 rows export const RECENT_MAX = 50;
+export const RECENT_DEFAULT = 10; // the page passes 5 (DESIGN §5.2) export const RECENT_MAX = 50;
 export interface RecentRow {
   kind: 'imported' | 'manual';
   id: string;               // rawTransactionId (imported) or entryId (manual): the Transactions link key (?posted= / ?entry=)

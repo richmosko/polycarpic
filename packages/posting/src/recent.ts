@@ -7,8 +7,8 @@ import { decimalOf, scaled } from './checks.ts';
 import { payeeOf } from './list.ts';
 import { UUID } from './reads.ts';
 
-/** DESIGN §5.2: the page shows five rows. */
-export const RECENT_DEFAULT = 5;
+/** qa's pin; the page passes 5 (DESIGN §5.2) itself. */
+export const RECENT_DEFAULT = 10;
 export const RECENT_MAX = 50;
 
 export interface RecentRow {
