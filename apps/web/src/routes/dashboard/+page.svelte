@@ -52,11 +52,11 @@
       <div class="grid gap-6">
         <section class="bg-card text-card-foreground border-border rounded-lg border p-6 shadow-xs" data-testid="pending-tax">
           <h2><a href={withEntity('/tax', d.entityId)} class="{eyebrowLink}">Pending tax liability <span aria-hidden="true">→</span></a></h2>
-          <p class="text-muted-foreground py-2 text-[13px]">Not set up yet. This card will show your pending liability, safe-harbor gap, and next due date once tax tracking ships.</p>
+          <p class="text-muted-foreground py-2 text-[13px]">Not set up yet. This card will show your pending tax liability, safe-harbor gap and next due date.</p>
         </section>
         <section class="bg-card text-card-foreground border-border rounded-lg border p-6 shadow-xs" data-testid="asset-allocation">
           <h2><a href={withEntity('/allocation', d.entityId)} class="{eyebrowLink}">Asset allocation <span aria-hidden="true">→</span></a></h2>
-          <p class="text-muted-foreground py-2 text-[13px]">Not set up yet. This card will compare your actual allocation to your target once securities/lot tracking ships.</p>
+          <p class="text-muted-foreground py-2 text-[13px]">Not set up yet. This card will compare your actual asset allocation with your target.</p>
         </section>
       </div>
     </div>
