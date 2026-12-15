@@ -238,7 +238,7 @@ test.describe('New journal entry (#picker-je, #je-contra-*, #je-gloss)', () => {
   test('#je-contra-asset from /general-ledger: the row menu presets the contra asset on line 1 and its credit reads the contra sentence  [red if: the menu passes the class side or no account]', async ({ page }) => {
     await open(page);
     await SEL.actions(page, ids().accumDep.name).click();
-    await page.getByRole('menuitem', { name: 'New journal entry', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'New journal entry on this account', exact: true }).click();
     const d = SEL.dialog(page);
     await d.getByRole('textbox', { name: 'Credit, line 1' }).fill('500.00');
     await expect(d.getByText(`Normal balance Cr · ${ids().accumDep.name}, which offsets Assets, goes up by $500.00.`, { exact: true })).toBeVisible();
