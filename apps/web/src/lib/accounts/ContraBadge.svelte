@@ -6,7 +6,7 @@
   let { side, cls }: { side: 'debit' | 'credit'; cls: Cls } = $props();
 </script>
 
-<span class="contra-badge border-border text-foreground inline-flex items-center rounded-full border px-2 py-px align-middle text-[11px] leading-4 font-medium" title={K.tip(side, cls)}
+<span class="contra-badge border-border text-foreground inline-block rounded-full border px-2 py-px align-middle text-[11px] leading-4 font-medium" title={K.tip(side, cls)}
   >Contra · <abbr title={side}>{side === 'debit' ? 'Dr' : 'Cr'}</abbr></span
 >
 
