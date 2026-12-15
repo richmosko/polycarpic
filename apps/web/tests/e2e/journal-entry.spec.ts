@@ -105,13 +105,19 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(dialog(page).getByText('Normal balance Dr')).toBeVisible();
   });
 
-  test('POLY-218: "Debit and credit, in plain words" opens its own popover over the lines; the dialog does not move, and a press outside closes it  [red if: it expands in place and pushes the lines down]', async ({ page }) => {
+  test('POLY-218: "Debit and credit, in plain words" opens its own popover over the lines; the dialog does not move, and a press outside closes it; its label is one line  [red if: it expands in place and pushes the lines down, or the label wraps]', async ({ page }) => {
     await transactions(page);
     await button(page, 'New journal entry').click();
     const d = page.getByRole('dialog', { name: 'New journal entry' });
     const table = d.getByRole('table');
     const before = (await table.boundingBox())!.y;
     const open = d.getByRole('button', { name: 'Debit and credit, in plain words' });
+    // its label is one line at desktop and at 390 (it once took the 24px icon-button size and wrapped a word per line)
+    const oneLine = () => open.evaluate((b) => { const tops = new Set<number>(); const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 0) tops.add(Math.round(x.top)); } return tops.size; });
+    expect(await oneLine(), 'the label is one line at desktop').toBe(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await oneLine(), 'the label is one line at 390').toBe(1);
+    await page.setViewportSize({ width: 1280, height: 720 });
     await open.click();
     await expect(open).toHaveAttribute('aria-expanded', 'true');
     const pop = page.getByRole('dialog', { name: 'Debit and credit, in plain words' });
