@@ -75,10 +75,11 @@ export function institutionInitial(institution: string): string {
   return m ? m[0].toLocaleUpperCase('en-US') : '?';
 }
 
-/** Recent activity's category text: the last segment of each path, joined; a transfer has none. */
+/** Recent activity's category text: one category's last path segment, 'Split' for more than one, 'Transfer' for none. */
 export function categoryText(categories: readonly string[]): string {
   if (categories.length === 0) return 'Transfer';
-  return categories.map((c) => c.split(' › ').at(-1)!).join(', ');
+  if (categories.length > 1) return 'Split';
+  return categories[0]!.split(' › ').at(-1)!;
 }
 
 /** Recent activity's link to the row on Transactions, for the same entity. */
