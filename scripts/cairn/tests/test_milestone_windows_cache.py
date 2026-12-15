@@ -124,7 +124,17 @@ def _free_port() -> int:
 
 
 class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
+    """The 0.1 s `git` shim stands for the measured real per-call cost: 4.75 s / 52 calls = 91 ms per
+    `git log --follow` in this repo (POLY-230 issue). The 5 s bound is the acceptance criterion, not
+    tuned to the shim: 50 files x 2 calls x 0.1 s = 10 s serial."""
+
     def test_receiver_exits_within_5s_of_sigterm_with_50_milestone_files(self):
+        self._run(prior_flush=True)
+
+    def test_sigterm_with_no_prior_flush_still_exits_within_5s(self):
+        self._run(prior_flush=False)
+
+    def _run(self, prior_flush: bool):
         root = _make_repo(self, 50)
         shim_dir = helpers.make_empty_tmp_dir(self)
         real_git = shutil.which("git")
@@ -170,13 +180,13 @@ class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
                                          headers={"Content-Type": "application/json"}, method="POST")
             urllib.request.urlopen(req, timeout=5).close()
 
-        # First flush pays the full cost of 50 files x 2 calls x the shim delay (~10 s); wait for it.
-        post()
-        os.kill(proc.pid, signal.SIGUSR1)
-        deadline = time.time() + 90
-        while time.time() < deadline and not (out_path.is_file() and out_path.stat().st_size):
-            time.sleep(0.1)
-        self.assertTrue(out_path.is_file() and out_path.stat().st_size, "the first flush never landed a row")
+        if prior_flush:
+            post()
+            os.kill(proc.pid, signal.SIGUSR1)
+            deadline = time.time() + 90
+            while time.time() < deadline and not (out_path.is_file() and out_path.stat().st_size):
+                time.sleep(0.1)
+            self.assertTrue(out_path.is_file() and out_path.stat().st_size, "the first flush never landed a row")
 
         post()  # something to flush at shutdown
         t0 = time.monotonic()
