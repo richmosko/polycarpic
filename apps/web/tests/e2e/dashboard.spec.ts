@@ -15,8 +15,9 @@ const NO_ACCOUNTS_VIEWER = 'A manager or owner of this entity adds them, and the
 const NO_POSTED = 'No posted transactions yet.';
 const NO_ENTRIES_OWNER = 'Imported transactions show here once you post them on Transactions; journal entries made by hand show once saved.';
 const NO_ENTRIES_VIEWER = 'They show here once a manager or owner posts them.';
-const TAX_EMPTY = 'Not set up yet. This card will show your pending liability, safe-harbor gap, and next due date once tax tracking ships.';
-const ALLOC_EMPTY = 'Not set up yet. This card will compare your actual allocation to your target once securities/lot tracking ships.';
+// DESIGN §5.2 @ 2081a74c (the empty-card words)
+const TAX_EMPTY = 'Not set up yet. This card will show your pending tax liability, safe-harbor gap and next due date.';
+const ALLOC_EMPTY = 'Not set up yet. This card will compare your actual asset allocation with your target.';
 
 async function open(page: Page, entity: string): Promise<void> {
   await page.goto(`${base}/dashboard?entity=${entity}`);
