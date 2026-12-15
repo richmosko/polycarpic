@@ -87,7 +87,7 @@
     height: 16px;
     border-radius: 50%;
     background: var(--card);
-    box-shadow: 0 1px 2px oklch(0 0 0 / 20%);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 20%, transparent);
     transition: transform 120ms ease;
   }
   .contra-switch[aria-checked='true'] {
