@@ -9,7 +9,7 @@ import { fedWorld as world } from './helpers/feeds';
 import { entry, type Raw, type User, type World } from './helpers/posting';
 import { line } from './helpers/manual';
 import { eachAlone, grouped, ungroupRoute } from './helpers/import-ungroup';
-import { body, combineRoute } from './helpers/import-combine';
+import { body, combineRoute, verify } from './helpers/import-combine';
 
 let db: string;
 let w: World;
@@ -80,6 +80,38 @@ describe('the trail after a combine (AC 4; ruling §3.3)', () => {
     expect(at(2)).toEqual([c1.body.entry.journalNumber]);
     expect(at(3)).toEqual([jn(A.entry), jn(B.entry)]);
   });
+  it('A3.3 cost guard: a 10-round chain (combine, ungroup, combine, … 10 combines, 9 ungroups): each of the 29 ancestors appears once in the head\'s trail, at its smallest depth, with one reversal each  [red if: the walk is UNION ALL (2^10 path rows) or the reduction is dropped]', async () => {
+    const x = await world(db);
+    const A = await grouped(x, [{ amount: '-3.00', payee: 'Round A' }]);
+    const B = await grouped(x, [{ amount: '-4.00', payee: 'Round B' }]);
+    const rows = [...A.rows, ...B.rows];
+    const ancestors: string[] = [A.entry, B.entry];
+    let set = [A.entry, B.entry];
+    let head = '';
+    for (let round = 1; round <= 10; round++) {
+      const c = await combineRoute(x.e, x.manager, body(set, [line(x.expenses, 'debit', '7.00')]));
+      expect(c.status, `combine ${round}: ${c.text}`).toBe(201);
+      head = c.body.entry.entryId;
+      if (round === 10) break;
+      ancestors.push(head);
+      const u = await ungroupRoute(x, x.manager, head, eachAlone(rows, x.suspense));
+      expect(u.status, `ungroup ${round}: ${u.text}`).toBe(201);
+      set = u.body.entries.map((e: { entryId: string }) => e.entryId);
+      ancestors.push(...set);
+    }
+    expect(ancestors).toHaveLength(29);
+    const t = postedOf(await load(x, 'manager'), A.rows[0]!).trail as any[];
+    const originals = t.filter((e) => e.role === 'original').map((e) => e.journalNumber as string);
+    expect(new Set(originals).size, 'no ancestor listed twice').toBe(originals.length);
+    expect([...originals].sort(), 'exactly the ancestors').toEqual(ancestors.map(jn).sort());
+    expect(t.filter((e) => e.role === 'reversal'), 'one reversal per ancestor').toHaveLength(29);
+    // smallest depth: the last combine's originals at 1, the ungroup before it at 2 (its head R9), then 3, … A and B at the bottom
+    const depthOf = (id: string) => t.find((e) => e.role === 'original' && e.journalNumber === jn(id))!.depth;
+    for (const id of set) expect(depthOf(id)).toBe(1);
+    expect(depthOf(A.entry)).toBe(depthOf(B.entry));
+    expect(depthOf(A.entry)).toBe(19);
+    expect(verify(db, x.e)[0]).toBe('ok');
+  }, 180_000);
 });
 
 describe('a viewer\'s Posted data after a combine (SC12; P18)', () => {
