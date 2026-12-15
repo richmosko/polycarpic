@@ -20,6 +20,9 @@
   import ReviewDialog from './ReviewDialog.svelte';
   import CorrectImportDialog from './CorrectImportDialog.svelte';
   import UngroupDialog from './UngroupDialog.svelte';
+  import CombineDialog from './CombineDialog.svelte';
+  import { blockedReason, combineHelp, firstRows, pickOf } from './combine';
+  import './CombineDialog.css';
   import type { CorrectionRefusal } from './correct-import';
   import type { JournalAnswer } from '../journal/requests';
   import './transactions.css';
@@ -81,6 +84,14 @@
   let opened = $state<string | null>(untrack(() => entry));
   // POLY-222: the ungroup dialog that is open.
   let ungrouping = $state<PostedRow | null>(null);
+  // POLY-223: the entries ticked on Posted, by entry id, and the combine dialog that is open (every row of the ticked entries).
+  let chosen = $state<string[]>([]);
+  let combining = $state<PostedRow[] | null>(null);
+  const postedRows = $derived(data?.posted ?? []);
+  /** Ticked entries still on the list, one pick each, in list order: a reload drops an entry that was reversed. */
+  const picks = $derived(firstRows(postedRows).filter((r) => chosen.includes(r.entryId)).map(pickOf));
+  const blocked = $derived(blockedReason(picks));
+  const toggleEntry = (id: string) => (chosen = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   let marked = $state<string | null>(untrack(() => entry));
   let newButton = $state<HTMLButtonElement | null>(null);
   let handOpener: HTMLElement | null = null;
@@ -349,6 +360,28 @@
     marked = made[0].entryId;
     note = { kind: 'ungrouped', original: api.journalId(row.journalNumber), reversal: api.journalId(r.answer.reversal.journalNumber), entries: made.map((e) => api.journalId(e.journalNumber)), entryId: made[0].entryId };
   }
+  let combineOpener: HTMLElement | null = null;
+  function combine(e: MouseEvent) {
+    if (blocked || working) return;
+    clearNotes();
+    combineOpener = e.currentTarget as HTMLElement;
+    combining = postedRows.filter((r): r is PostedRow => r.kind === 'imported' && chosen.includes(r.entryId));
+  }
+  /** After a combine: Posted read again with the combined entry's rows, the selection cleared, that entry marked, and the toast whose View opens it. */
+  async function combined(rows: PostedRow[], r: { kind: 'combined'; answer: JournalAnswer } | { kind: 'unknown' } | { kind: 'reload' }) {
+    if (r.kind === 'unknown') return void (await reload());
+    if (r.kind === 'reload') return location.reload();
+    const made = r.answer.entry;
+    clearNotes();
+    await reload(rows[0]?.rawTransactionId);
+    combining = null;
+    chosen = [];
+    if (!made) return;
+    tab = 'posted';
+    marked = made.entryId;
+    const originals = [...new Map(rows.map((x) => [x.entryId, x.journalNumber])).values()].sort((a, b) => Number(a) - Number(b));
+    note = { kind: 'combined', originals: originals.map(api.journalId), entry: api.journalId(made.journalNumber), entryId: made.entryId };
+  }
   const viewNote = () => {
     if (!note) return;
     opened = note.entryId;
@@ -549,7 +582,7 @@
     <div class="card" id="posted-panel" role="tabpanel" tabindex="-1" aria-labelledby="tab-posted" aria-busy={loading ? 'true' : undefined} style="padding:0">
       <div class="card-head card-head-inset">
         <span class="card-sub"
-          >Posted transactions, newest bank date first. Rows that share a Journal ID were grouped into one entry.{canPost ? '' : ' Viewers see “A manager” as the poster.'}</span
+          >Posted transactions, newest bank date first. Rows that share a Journal ID were grouped into one entry.{canPost ? ' Change a category here, open a Journal ID to correct or ungroup the entry, or select entries of one date to combine them.' : ''}</span
         >
       </div>
       <div class="txn-body">
@@ -563,7 +596,26 @@
               <span class="skeleton sk-line" style="width:50%"></span><span class="skeleton sk-line" style="width:72px"></span><span class="skeleton sk-line" style="width:64px;justify-self:end"></span>
             </div>
           {/each}
+        {:else if data.posted.length === 0}
+          <div class="empty-state cb-empty">
+            <div class="empty-title">Nothing posted yet</div>
+            <p class="empty-sub">{canPost ? 'Entries appear here once they are posted from For review or by hand. Entries of one date that came from bank transactions can then be combined into one.' : 'Entries appear here once a manager posts them.'}</p>
+          </div>
         {:else}
+          {#if canPost && picks.length}
+            <div class="bulk-bar cb-bar">
+              <span>{picks.length} selected</span>
+              <span class="bulk-actions">
+                <button class="btn btn-secondary" type="button" aria-haspopup="dialog" aria-describedby="cb-help" aria-disabled={blocked ? 'true' : undefined} onclick={combine}>Combine into 1 entry</button>
+                <button class="btn btn-outline" type="button" onclick={() => (chosen = [])}>Clear</button>
+              </span>
+            </div>
+            {#if blocked}
+              <p class="bulk-help cb-help is-blocked" id="cb-help"><span class="icon icon-sm cb-why-icon"><Icon name="circle-alert" class="" /></span><span>{blocked.text}</span></p>
+            {:else}
+              <p class="bulk-help cb-help" id="cb-help"><strong>Combine into 1 entry:</strong> {combineHelp(picks)}</p>
+            {/if}
+          {/if}
           <PostedList
             rows={data.posted}
             total={data.counts.posted}
@@ -577,6 +629,9 @@
             oncorrectimport={correctImport}
             onquickdone={(row, r) => void importCorrected(row, r)}
             onungroup={ungroup}
+            selectable={canPost}
+            {chosen}
+            ontoggle={toggleEntry}
           />
         {/if}
       </div>
@@ -655,6 +710,18 @@
       returnFocus={() => handOpener}
     />
   {/key}
+{/if}
+
+{#if combining && data}
+  <CombineDialog
+    {entityId}
+    {entity}
+    selected={combining}
+    accounts={data.accounts}
+    onclose={() => (combining = null)}
+    ondone={(r) => void combined(combining!, r)}
+    returnFocus={() => combineOpener}
+  />
 {/if}
 
 {#if open && data}

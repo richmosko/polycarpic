@@ -8,8 +8,8 @@
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
   import type { PostableAccount, ReviewRow, Side } from './types';
 
-  /** A locked line read from a posted entry (POLY-219 §5 `bankLines`). */
-  type BankLine = { path: string; side: Side; amount: string; memo: string | null };
+  /** A locked line read from a posted entry (POLY-219 §5 `bankLines`); `from` names the entry it came from when several are combined (POLY-223). */
+  type BankLine = { path: string; side: Side; amount: string; memo: string | null; from?: string };
 
   let {
     rows,
@@ -21,6 +21,7 @@
     invalid = [],
     fixId,
     note,
+    noteClass = '',
     after,
     bank,
     bankNote,
@@ -32,6 +33,7 @@
     pickerEmpty,
     pickerFoot,
     diffText,
+    minLines = 1,
   }: {
     rows: ReviewRow[];
     lines: EditLine[];
@@ -46,6 +48,8 @@
     fixId?: string;
     /** Under the manager's one line. */
     note?: Snippet;
+    /** A class on the note's row (Combine's zero-sum note). */
+    noteClass?: string;
     /** Under the lines. */
     after?: Snippet;
     /** Correcting a posted entry: its locked lines, shown instead of `rows`. */
@@ -65,6 +69,8 @@
     pickerFoot?: string;
     /** The difference line when the lines do not balance. */
     diffText?: (diff: bigint) => string;
+    /** The fewest of the manager's lines a remove leaves: 0 when the bank lines balance each other (Combine's $0.00). */
+    minLines?: number;
   } = $props();
 
   const bankSigned = (l: BankLine) => (l.side === 'debit' ? cents(l.amount) : -cents(l.amount));
@@ -113,7 +119,7 @@
         <div class="ml-row is-bank" role="row">
           <span role="cell" class="ml-label"><span class="icon icon-sm"><Icon name="lock" class="" /></span>Line {i + 1}<span class="sr-only">, from the bank, locked</span></span>
           <span role="cell" class="ml-acct"><AcctPath path={l.path} short /></span>
-          <span role="cell" class="ml-memo">{l.memo ?? ''}</span>
+          <span role="cell" class="ml-memo">{l.memo ?? ''}{#if l.from}<span class="cb-from">From <span class="mono">{l.from}</span></span>{/if}</span>
           <span role="cell" class="ml-num" data-label="Debit">{l.side === 'debit' ? money(cents(l.amount)) : ''}</span>
           <span role="cell" class="ml-num" data-label="Credit">{l.side === 'credit' ? money(cents(l.amount)) : ''}</span>
           <span role="cell" class="ml-rm"></span>
@@ -182,7 +188,7 @@
             />
           </span>
           <span role="cell" class="ml-rm">
-            {#if lines.length > 1 && !locked}
+            {#if lines.length > minLines && !locked}
               <button class="icon-btn" type="button" aria-label="Remove line {n}" onclick={() => remove(i)}><span class="icon"><Icon name="x" class="" /></span></button>
             {/if}
           </span>
@@ -201,7 +207,7 @@
         <div class="ml-note" role="row"><span role="cell">Enter an amount above $0.00, in dollars and cents.</span></div>
       {/if}
     {/each}
-    {#if note}<div class="ml-note" role="row"><span role="cell">{@render note()}</span></div>{/if}
+    {#if note}<div class="ml-note {noteClass}" role="row"><span role="cell">{@render note()}</span></div>{/if}
   </div>
   {#if editable}
     <div class="ml-add-row">
