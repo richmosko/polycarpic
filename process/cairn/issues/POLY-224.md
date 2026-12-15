@@ -19,20 +19,21 @@ A worktree confines a teammate's file tools only. Its shell can write anywhere t
 
 ## What the trial showed (2026-12-14, Claude Code 2.1.347)
 
-With the sandbox on in `.claude/settings.local.json` and Claude Code restarted: a tmux teammate is sandboxed in its own pane; its shell writes to the main checkout and to the home folder are refused; an unlisted network host is refused. Git over HTTPS, Docker, the npm registry, local ports and a unit test file work. Five things break:
+With the sandbox on in `.claude/settings.local.json` and Claude Code restarted: a tmux teammate is sandboxed in its own pane; its shell writes to the main checkout and to the home folder are refused; an unlisted network host is refused. Git over HTTPS, Docker, the npm registry, local ports and a unit test file work. Six things break:
 
 1. A teammate's `git config --worktree user.name / user.email` fails (`.git/worktrees/<name>/config.worktree` is not writable), so its commits would carry the Principal's name.
 2. `pnpm install` fails on a lock folder beside the store (`ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK`).
 3. `gh` fails its certificate check (`x509: OSStatus -26276`).
 4. `ssh` and the key agent are blocked (staging reads).
 5. `ps` and `git worktree remove` are refused (teardown).
+6. `git push -u` cannot record the upstream (`error: unable to write upstream branch configuration`); the push itself goes through.
 
 Not run under the sandbox: `tests/db`, the e2e suite, `scripts/export-pdf.sh`.
 
 ## Acceptance criteria
 
 - [ ] A teammate's commits carry its role name with the sandbox on (for example identity through `GIT_AUTHOR_*` / `GIT_COMMITTER_*` in the worktree protocol), pinned by `tests/workflow/test_agent_git_identity.py`.
-- [ ] `pnpm install`, `gh`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception.
+- [ ] `pnpm install`, `gh`, `git push -u`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception.
 - [ ] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on.
 - [ ] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not.
 - [ ] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test).
