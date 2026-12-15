@@ -36,11 +36,11 @@ describe('poly_app grants on ledger_account (S0.5, S3)', () => {
     AND has_column_privilege('poly_app', 'public.ledger_account', attname, '${p}') ORDER BY 1`).rows.map((r) => r[0]);
   // Mutant: a grant that lists more or fewer than the three new columns.
   it('INSERT gains exactly nature_class, custodial_account_id and tax_tag', () => {
-    expect(cols('INSERT')).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'tax_tag']);
+    expect(cols('INSERT')).toEqual(['class', 'contra', 'currency', 'custodial_account_id', 'entity_id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'tax_tag']);
   });
   // Mutant: UPDATE widened (the whole freeze story rests on this staying (name, parent_id)).
   it('UPDATE is exactly (inactive_at, name) (POLY-210 K3.1)', () => {
-    expect(cols('UPDATE')).toEqual(['inactive_at', 'name']); // POLY-210 K3.1
+    expect(cols('UPDATE')).toEqual(['contra', 'inactive_at', 'name']); // POLY-210 K3.1; POLY-215 §2.6 adds contra (its own trigger guards it)
   });
 });
 
