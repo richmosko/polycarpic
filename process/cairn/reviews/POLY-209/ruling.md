@@ -107,3 +107,15 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    - Fixtures that run at a migration before 0060 are unchanged.
    - No existing count or expected number changes. The one exception is `tests/db/chart-templates.test.ts`'s type-map and key-list pins, which move to 0060's map.
    - An existing assertion still red after this is a finding sent to me, never edited.
+
+## Addendum 2 (to qa-engineer-209; against qa's fixture survey, 2026-12-15: Addendum 1's 13 files + 14 e2e fixtures + `serve.ts` + 45 `tests/db/*.test.ts`)
+
+1. **No default only tests use.** The database default is the product's (§1.7), and a test-only default would run the suite on a schema production does not have. From 0060 on, every head-schema **fixture** (setup code, not the action under test) that creates a `trust` or `business` names `'bare'`, as Addendum 1 §4 does. Person, household and holding creates are unchanged; their templates do not change.
+2. **The 59 unnamed files get the same one-line edit** with the same comment, counted: 14 e2e fixtures, `serve.ts`, and 45 `tests/db` files. No shared helper in this loop: moving 59 files onto a new helper is a refactor with its own risk, and it is not needed to keep meaning. File it on POLY-187 as tooling.
+3. **The action under test keeps the product default.** It stays as written and takes the type's template:
+   - `entities.spec.ts`'s New entity dialog flows;
+   - the API posts that test the request itself (origin, content type);
+   - any create whose result an assertion reads as "what a new Trust/Business gets".
+   A red there is a finding sent to me, never edited.
+4. **Why bare for fixtures.** It keeps every count, free number and picker list meaning what it meant (a Corporation fixture takes 5050-5950, so an Add-account test would read 5050 as taken). It also keeps suite time: 70 guarded inserts per business fixture would otherwise be added.
+5. qa's survey file goes into `process/cairn/reviews/POLY-209/fixture-survey.md` with the edits, as the record of the 73 files.
