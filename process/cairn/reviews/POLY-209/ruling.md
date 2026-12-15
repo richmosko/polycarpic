@@ -101,6 +101,7 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    - `bad_name`: a source name that today's name rule refuses.
    - `other`: any refusal not listed.
    No other refusal is reachable on this path (parents are mapped active rows, tags come from the same groups, the target is unused).
+   The four texts tests pin: `design-system-spec.md` § Chart templates @ 6bb8f313.
 4. **Existing fixtures.**
    - Every helper or fixture on the head schema that creates a `trust` or `business` adds `chart_template = 'bare'` (raw INSERT) or `chartTemplate: 'bare'` / `chart: { template: 'bare' }` (API, `createEntity`), with the comment `POLY-209: bare keeps this fixture's chart as before 0060`. This includes `chart-fixtures.ts` (Chart Trust, Accounts Co), `tests/db/helpers/{chart,ledger,founder,invitation,job,locked,tenancy,chain,connections,export,posting}.ts` and `tests/infra/backup/ledger-seed.ts`.
    - Fixtures that run at a migration before 0060 are unchanged.
