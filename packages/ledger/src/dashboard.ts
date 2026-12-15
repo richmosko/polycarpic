@@ -243,33 +243,47 @@ export async function accountGroups(tx: Tx, entityId: string, asOf: string): Pro
   }));
 }
 
-// ---- custodial liabilities ---------------------------------------------------------------------------------------------------------------------
+// ---- the Credit cards group ------------------------------------------------------------------------------------------------------------------
 export interface LiabilityAccount {
-  custodialId: string;
+  /** The ledger account. */
+  accountId: string;
+  /** The card it stands for; null on an account added by hand under Credit cards. */
+  custodialId: string | null;
+  /** The card's name, or the hand-added account's name. */
   name: string;
-  institution: string;
-  accountType: AccountType;
-  /** The liability account's signed sum, negated: a card owing 100 reads 100.0000. */
+  institution: string | null;
+  accountType: AccountType | null;
+  /** Its own lines' signed sum, negated: a card owing 100 reads 100.0000. */
   owed: Decimal;
 }
 
-/** Each custodial holding a liability ledger account (a credit card), zero ones included; owed descending, then name, then id. */
+/**
+ * Every leaf account under Credit cards (system_key `credit_cards`), cards and hand-added accounts alike, a zero one included; owed descending,
+ * then name, then account id. The owed amounts sum to balanceSheet's credit_cards group by construction.
+ */
 export async function liabilityAccounts(tx: Tx, entityId: string, asOf: string): Promise<LiabilityAccount[]> {
   checkEntity(entityId);
   checkAsOf(asOf);
-  const res = await tx.execute<{ id: string; name: string; institution: string; account_type: AccountType; owed: string }>(sql`
-    SELECT c.id, c.name, c.institution, c.account_type, (-coalesce(sum(x.base_amount), 0))::numeric(24,4)::text AS owed
-      FROM public.ledger_account a
-      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+  const res = await tx.execute<{ id: string; cid: string | null; name: string; institution: string | null; account_type: AccountType | null; owed: string }>(sql`
+    WITH RECURSIVE t(id) AS (
+      SELECT c.id FROM public.ledger_account r
+        JOIN public.ledger_account c ON c.entity_id = r.entity_id AND c.parent_id = r.id
+       WHERE r.entity_id = ${entityId}::uuid AND r.system_key = 'credit_cards'
+      UNION ALL
+      SELECT k.id FROM t JOIN public.ledger_account k ON k.entity_id = ${entityId}::uuid AND k.parent_id = t.id)
+    SELECT a.id, c.id AS cid, coalesce(c.name, a.name) AS name, c.institution, c.account_type,
+           (-coalesce(sum(x.base_amount), 0))::numeric(24,4)::text AS owed
+      FROM t JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.id = t.id
+      LEFT JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
       LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
                   WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
-     WHERE a.entity_id = ${entityId}::uuid AND a.class = 'liability'
-     GROUP BY c.id`);
+     WHERE NOT EXISTS (SELECT 1 FROM public.ledger_account k WHERE k.entity_id = a.entity_id AND k.parent_id = a.id)
+     GROUP BY a.id, c.id`);
   return res.rows
-    .map((r) => ({ custodialId: r.id, name: r.name, institution: r.institution, accountType: r.account_type, owed: r.owed }))
+    .map((r) => ({ accountId: r.id, custodialId: r.cid, name: r.name, institution: r.institution, accountType: r.account_type, owed: r.owed }))
     .sort((a, b) => {
       const d = toScaled(b.owed) - toScaled(a.owed);
-      return d > 0n ? 1 : d < 0n ? -1 : cmp(a.name, b.name) || cmp(a.custodialId, b.custodialId);
+      return d > 0n ? 1 : d < 0n ? -1 : cmp(a.name, b.name) || cmp(a.accountId, b.accountId);
     });
 }
 
