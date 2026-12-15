@@ -72,3 +72,15 @@ Not decided: the designer's open points, due with the drawings; the ruling start
 ### @team-lead — 2026-12-15
 
 Lead's call on the copy's shape (inventory.md @ 45c45199), 2026-12-15: template, then copy on top, as the architect recommends. The target is seeded with the source's template, then the copy renames matches, adds the source's own rows with their numbers, and removes template rows the source no longer holds or holds inactive. Passed over: plain Add account per row, which renumbers every account. Condition: the account number is taken only on the copy's own server path; the public Add-account request body does not gain a number field in this loop (numbering by the user is POLY-212's to rule). If the architect finds that cannot hold, it comes back to me before the ruling. Cost about +$10–15, unmeasured. Not decided: the copy's row cap, to be measured.
+
+### @team-lead — 2026-12-15
+
+Lead's calls on the designer's seven points (design-open-points.md @ c6af1e65), 2026-12-15:
+- 2. The chart gets Find plus disclosures: classes and groups open, accounts with accounts under them closed with a count, Expand all / Collapse all. Passed over: groups closed to start; Find only.
+- 3. Group names follow the template (call 4 on the inventory points).
+- 4. The field label is "Chart of accounts template", with a plain help line. Passed over: "Starting categories".
+- 5. The product-manager writes the display name and a plain gloss for each of the 17 new tax tags, from the IRS wording.
+- 6. The tax-classification names are the ones the app already shows; the product-manager checks the drawing against them.
+- 7. The architect measures the copy's row cap; the refusal text takes the measured number.
+- **1 is the Principal's** (they said the long list "should be fixed with drop downs"; the designer recommends one searchable picker with collapsible group headers over two drop-downs). Not decided; the ruling leaves the picker's shape open until then, and nothing else waits on it.
+The ruling starts now against the drawings @ c6af1e65; its contra part still waits for migration 0059 on main.
