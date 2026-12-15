@@ -6,7 +6,7 @@ milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65, POLY-232]
 assignee: null
-estimate.cost_usd: "40.00"
+estimate.cost_usd: "60.00"
 labels: []
 priority: P2
 pr: null
@@ -52,3 +52,7 @@ Lead's calls on the product-manager's questions (template-rows.md @ 24fdcc93), e
 - Q1 add Trust 4350 "Business income". Q2 `business` preselects Corporation; `holding` stays bare; any type may choose any template. Q3 no automatic seeding of existing entities. Q4 per-type labels for the 6000 and 7000 groups by the same mechanism as 5000. Q5 drop Corporation 6055 (a carryforward is a computation, not a transaction). Q6 keep 7150 as candidate C has it. Q7 4415 stays non-contra in all three templates. Q8 rename Trust 4560 "Federal income tax refund". Q9 loans to shareholders are not seeded. Q10 (an asset parent with no nature class) is the architect's.
 - Unconfirmed form lines: the product-manager reads the form PDFs themselves (1041, 1120, 1120-S, 1125-A) and confirms or corrects each; what stays unconfirmed stays marked.
 - Not decided: the architect's six inventory points (@ 8646673c), which wait for the designer's drawings; criterion 3's scope (edit a template, save a chart as a template) is the Principal's.
+
+### @team-lead — 2026-12-15
+
+The Principal's pick on criterion 3's scope, 2026-12-15 ("Option 2 with option 3 filed as its own issue post Poly-1.0"): this loop adds "start from another of my entities' charts" to the chooser at setup, copying that entity's active, non-system, non-custodial accounts through the existing Add-account path, so the placement rules apply unchanged and no schema or guard changes. The full version (user-owned templates with an editor) is filed as POLY-233 in milestone POLY-1.1. Passed over: leaving reuse out of this loop; building user-owned templates now (Full tier, reaches the shape guard). Criterion 3 is ticked against the copy feature, with the editor marked deferred to POLY-233. Estimate for this loop rises to $45–75.
