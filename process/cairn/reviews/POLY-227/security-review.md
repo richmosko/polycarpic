@@ -10,7 +10,11 @@ Build reviewed: `a8a44f36` (diff `2e3c4a17..a8a44f36`, red tests `c3277eeb`). Fi
 - `CARD_LEAVES` (dashboard.ts:204): the root, every recursive step and the leaf test each bind `entity_id = $entityId`.
 - `RECENT_COUNTED` (dashboard.ts:214): its own arm binds `a.entity_id = $entityId`, and the other two arms are the bound fragments above. Every id in `counted` is a ledger account of the caller's entity.
 - `recentHandEntries` (dashboard.ts:331–339): `LIVE(entityId)` (manual-reads.ts:156) binds `e.entity_id`, and `l` joins on `(entity_id, entry_id)`, so every line belongs to the caller's entity.
-- **`LEFT JOIN counted k ON k.id = l.account_id` (dashboard.ts:339) needs no entity predicate of its own.** Both sides are already bound to the entity: `counted` holds only this entity's account ids, and `l` holds only this entity's lines. `journal_line_account_fk` (0033, `(entity_id, account_id) → ledger_account(entity_id, id)`) also makes `l.account_id` an account of `l.entity_id`. A match can only be an account of this entity. Even with a fragment's bound removed, foreign ids in `counted` could never match a line of this entity. The fragment bounds are therefore defence in depth, and the binding bound is `LIVE`.
+- **`LEFT JOIN counted k ON k.id = l.account_id` (dashboard.ts:339) needs no entity predicate of its own.** Both sides are already bound to the entity: `counted` holds only this entity's account ids, and `l` holds only this entity's lines. `journal_line_account_fk` (0033, `(entity_id, account_id) → ledger_account(entity_id, id)`) also makes `l.account_id` an account of `l.entity_id`. A match can only be an account of this entity. The read carries two entity bounds, and each one alone holds the seat rule:
+  - Without the `counted` bound, foreign ids in `counted` cannot match a line `LIVE` admits.
+  - Without `LIVE`'s bound, another entity's entries are admitted, but none of their lines is on a counted account of this entity, so `HAVING` drops them.
+
+  A leak needs both bounds gone.
 - `counted_ids` is aggregated only from `k.id`, so it holds ids of this entity's accounts only. RLS on every table still applies under the caller's role; the build adds no definer and no grant.
 - Removing the old inner `JOIN ledger_account a` removes no filter, because the composite FK guarantees the account row.
 
@@ -27,11 +31,17 @@ Its only reader is `recent.ts:83`, where it is the skip list for `paths()`. `Rec
 
 The test is built correctly. X is held by w's members (line 16), so RLS admits X's rows, and only the read's own entity bound keeps them out. X's rows are newer, so a leak would surface at the top. The test checks owner, manager and viewer, includes a control that reads X directly, and covers an outsider who must read `[]`.
 
-**The right plant:** drop `e.entity_id = ${entityId}::uuid` from `LIVE` (manual-reads.ts:157), or bind `LIVE` to no entity in `recentHandEntries`. That is the one place where foreign rows can enter, and X's hand-added card entry (`made.xStoreBuy`) must turn the first test red for that reason: a leak string, or `rows[0]` not being `c2c`.
+**The right plant drops both bounds:** remove `LIVE`'s `e.entity_id` and make the counted set every account RLS admits. Each bound alone holds the rule (§1), so a single-bound plant stays green by design. That green is not a weak test.
 
-**A plant that does not count:** dropping the entity bound inside `NATURE_LISTED`, `CARD_LEAVES` or `RECENT_COUNTED` stays green. This is correct behaviour, not a weak test (§1): foreign ids in `counted` cannot match this entity's lines. If qa's record shows only a fragment plant, the test has not been shown to fail.
+**qa's record** (`planted-fault.md`, build `a8a44f36`):
+- The green control ran first: 88/88.
+- Plant A (`LIVE` only) stayed green.
+- Plant B (counted set only) left the leak test green, and criterion 1 went red.
+- Plant C (both bounds) turned the leak test red on the `XOTHER` leak string, so the red comes from the leak, not from setup.
 
-**Record status:** `process/cairn/reviews/POLY-227/` holds no qa record at the time of this review. It is to be checked against the paragraphs above when it lands, read against a green control run at the same sha.
+Plant C is acceptable proof that the criterion-2 test can fail. The record also shows each bound holding the rule alone.
+
+A test that fails on one bound alone is not required. It would need another entity's entry carrying a line on one of this entity's accounts. `journal_line`'s composite FKs make that row impossible to write, so the test could not be built.
 
 ## Findings
 
