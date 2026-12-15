@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -106,3 +106,7 @@ The db job split (the "same-day median" item under Left open and the comment of 
     writeSecret(`rev-${key}-mfa.json`, { secret: f.secret, backupCodes: f.backupCodes });
 
 Run as `E2E_PORT=<port> node tests/e2e/serve.ts` from `apps/web` (needs the container slot; the sign-in service listens on port + 1000; password for the review users is the e2e fixture's). Done twice, so it should become a tracked option (an env flag on `serve.ts`, or a `/walk-app` skill) instead of a hand edit that has to be discarded from a worktree afterwards. seceng confirms the flag cannot be set in CI or on a deployed stack.
+
+### @team-lead — 2026-12-15
+
+From POLY-218: (1) custodial-create.spec.ts:270 failed once in a whole local e2e run at 7c974890 and passed in CI on e7077903; suspected hydration race, unproven. (2) Lesson for e2e layout asserts: assert an element's position against its neighbours, not its width; the width assert passed while a label wrapped onto six lines. (3) The push build on main for ea4098d5 failed in the siblings job on a ghcr.io blob upload (400 Bad Request), a docs-only commit; one occurrence.
