@@ -198,6 +198,43 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('dialog', { name: `Journal entry ${R}` })).toBeVisible();
     });
 
+    test(`#combine-done (${w.name}): the Combined badge sits on the entry\'s first row only  [red if: every row of the entry carries it] (DESIGN combine-entries.html #combine-done: of the entry\'s rows only the first is badged)`, async ({ page }) => {
+      const { done } = ids();
+      expect(done.entry, 'the fixture combined its pair').not.toBeNull();
+      await openPosted(page);
+      const rows = rowOf(page, done.entry!);
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toContainText('Viewer One');
+      await expect(rows.nth(0).locator('.badge')).toContainText('Combined');
+      await expect(rows.nth(1)).toContainText('Viewer Two');
+      await expect(rows.nth(1).getByText('Combined', { exact: true }), 'the second row is not badged').toHaveCount(0);
+    });
+
+    test(`#combine-done-popover (${w.name}): no Journal ID in the trail labels breaks across lines  [red if: "JE-" and its digits land on two lines] (DESIGN combine-entries.html #combine-done-popover draws each ID whole)`, async ({ page }) => {
+      const { done } = ids();
+      const R = await jid(done.entry!);
+      await openPosted(page);
+      await rowOf(page, done.entry!).first().getByRole('button', { name: R }).click();
+      const labels = page.getByRole('dialog', { name: `Journal entry ${R}` }).locator('.trail-label');
+      await expect(labels.filter({ hasText: 'Original entry' })).toHaveCount(2);
+      const broken = await labels.evaluateAll((els) => {
+        const out: string[] = [];
+        for (const el of els) {
+          const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            for (const m of (n.textContent ?? '').matchAll(/JE-\d{6}/g)) {
+              const r = document.createRange();
+              r.setStart(n, m.index!); r.setEnd(n, m.index! + m[0].length);
+              const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
+              if (tops.size > 1) out.push(m[0]);
+            }
+          }
+        }
+        return out;
+      });
+      expect(broken, 'IDs split across lines').toEqual([]);
+    });
+
     test(`#select-dates (${w.name}): entries of two dates give the reason and Combine opens nothing  [red if: offered live, or the reason missing]`, async ({ page }) => {
       const { dates } = ids();
       const seen = combines(page);
