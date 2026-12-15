@@ -28,8 +28,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.50.0</span>
-    <span><strong>Last updated:</strong> 2026-12-14</span>
+    <span><strong>Version:</strong> 0.51.0</span>
+    <span><strong>Last updated:</strong> 2026-12-15</span>
   </div>
 </header>
 
@@ -1157,6 +1157,28 @@ flowchart TD
     <li><strong>Each new entry's trail leads back to the original,</strong> and the original names every entry that replaced it. Why: ungrouping changes how the books read, so both ends must show it.</li>
     <li><strong>A viewer sees no Ungroup;</strong> the trail reads "Ungrouped by a manager".</li>
   </ul>
+  <h3 id="flow-combine-entries">5.27 Combining entries</h3>
+  <p class="section-hint"><strong>Story:</strong> a manager or owner combines two or more entries posted from bank transactions on the same date into one entry holding all their bank transactions; the originals are reversed, no bank line changes and nothing returns to For review. Screens: <a href="styled-screens/combine-entries.html">combine-entries.html</a>; spec: <code>design-system-spec.md</code> § Combining entries.</p>
+  <pre class="mermaid">
+flowchart TD
+  row([Posted: tick an entry's first row]) --> bar[Selection bar:\nCombine into 1 entry]
+  bar --> ok{Two or more entries,\none date, all from\nbank transactions?}
+  ok -- no --> why([Combine disabled;\nthe reason under the bar])
+  ok -- yes --> dlg[Combine entries: every bank line locked,\nthe originals' lines netted per category]
+  dlg --> bal{Debits equal\ncredits?}
+  bal -- no --> off([Combine disabled:\nthe lines must add up to the bank's total])
+  bal -- yes --> post[Post: a reversal of each original\nand one combined entry, on the bank date]
+  post -- refused --> ref([Not saved: why, and what to do])
+  post -- done --> done([Rows: one Journal ID, Combined;\neach bank transaction stays posted])
+  </pre>
+  <ul>
+    <li><strong>Combine starts from a selection on Posted,</strong> a tick box on each entry's first row and For review's selection bar, with <strong>Combine into 1 entry</strong>. Why: combining needs two or more entries chosen side by side, which a single entry's popover cannot show; it is the same gesture as For review's Group into 1 entry, so a manager who groups before posting knows it after.</li>
+    <li><strong>A selection that can't be combined says why under the bar</strong> before Combine is pressed: one entry, two dates, an entry by hand. Why: the manager learns it before the dialog, from the rows already on the page.</li>
+    <li><strong>The dialog is Correct entry's line editor,</strong> the bank lines locked and each naming the entry it came from, the originals' own lines carried over and netted per category. Why: nothing the originals said is lost, a manager can divide or join categories in the same step, and the editor is the one Correct entry already uses. One category for the whole entry, divided afterwards with Correct entry, is the other form (as Ungroup does); it was not drawn because combining many into one loses the originals' categories, where ungrouping one into many has none to keep.</li>
+    <li><strong>Entries that add up to $0.00 combine,</strong> a charge with its refund: the bank lines balance each other and no line of the manager's is needed. Why: Ungroup refuses an entry of $0.00, and combining is where such a pair goes.</li>
+    <li><strong>The combined entry's trail names every original,</strong> each struck with its reversal, and each original names the entry that replaced it. Why: combining changes how the books read, so both ends must show it.</li>
+    <li><strong>A viewer sees no tick boxes;</strong> the trail reads "Combined by a manager".</li>
+  </ul>
 </section>
 
 <section id="screens" data-section="screens">
@@ -1174,6 +1196,7 @@ flowchart TD
     <figure class="screen-card"><a href="styled-screens/linked-entries.html"><img src="styled-screens/thumbs/linked-entries.png" alt="Entries on linked accounts"></a><figcaption><a href="styled-screens/linked-entries.html">Entries on linked accounts</a><span><a href="styled-screens/linked-entries.html#adjust">Adjust balance</a> from a Custodial Accounts break, with the <a href="styled-screens/linked-entries.html#adjust-dup">possible-duplicate warning</a>; the adjustment <a href="styled-screens/linked-entries.html#posted">on Posted</a>; an <a href="styled-screens/linked-entries.html#opening">opening balance before the feed</a>; <a href="styled-screens/linked-entries.html#picker-transit">why an account isn’t listed</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/correct-imported.html"><img src="styled-screens/thumbs/correct-imported.png" alt="Correct an imported entry"></a><figcaption><a href="styled-screens/correct-imported.html">Correct an imported entry</a><span><a href="styled-screens/correct-imported.html#quick-confirm">Change a category</a> from Posted in one action; <a href="styled-screens/correct-imported.html#correct">Correct entry</a> on an imported entry with its <a href="styled-screens/correct-imported.html#correct-why">locked bank line</a>; a <a href="styled-screens/correct-imported.html#split-off">split</a>; the <a href="styled-screens/correct-imported.html#corrected-popover">corrected entry</a> and <a href="styled-screens/correct-imported.html#original-popover">its original</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/ungroup-entry.html"><img src="styled-screens/thumbs/ungroup-entry.png" alt="Ungroup an entry"></a><figcaption><a href="styled-screens/ungroup-entry.html">Ungroup an entry</a><span><a href="styled-screens/ungroup-entry.html#popover">Ungroup</a> from a grouped entry’s popover, <a href="styled-screens/ungroup-entry.html#popover-unmatched">disabled with its reason</a> when a bank line has no exact match; <a href="styled-screens/ungroup-entry.html#ungroup-two">choose which bank transactions go together</a>; <a href="styled-screens/ungroup-entry.html#ungroup-suspense">each new entry starting in Suspense</a>; <a href="styled-screens/ungroup-entry.html#ungroup-transfer">a matched transfer</a>; <a href="styled-screens/ungroup-entry.html#ungroup-done-popover">a new entry’s trail</a> and <a href="styled-screens/ungroup-entry.html#original-popover">its original</a>; <a href="styled-screens/ungroup-entry.html#refused-corrected">refusals</a>.</span></figcaption></figure>
+    <figure class="screen-card"><a href="styled-screens/combine-entries.html"><img src="styled-screens/thumbs/combine-entries.png" alt="Combine entries"></a><figcaption><a href="styled-screens/combine-entries.html">Combine entries</a><span><a href="styled-screens/combine-entries.html#select-two">Select entries of one date</a> on Posted and combine them, <a href="styled-screens/combine-entries.html#select-dates">disabled with its reason</a> otherwise; <a href="styled-screens/combine-entries.html#combine">the dialog</a> with the originals’ lines carried over; <a href="styled-screens/combine-entries.html#combine-zero">a charge and its refund</a> adding up to $0.00; <a href="styled-screens/combine-entries.html#combine-done-popover">the combined entry’s trail</a> and <a href="styled-screens/combine-entries.html#original-popover">an original</a>; <a href="styled-screens/combine-entries.html#refused-changed">refusals</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/custodial-feeds.html"><img src="styled-screens/thumbs/custodial-feeds.png" alt="Custodial accounts and their feeds"></a><figcaption><a href="styled-screens/custodial-feeds.html">Custodial accounts and their feeds</a><span>Each card says where its entries come from; <a href="styled-screens/custodial-feeds.html#link-map">the feed start picked at linking</a>, after the latest entry by hand; <a href="styled-screens/custodial-feeds.html#move-earlier">Move feed start</a> with a reason; <a href="styled-screens/custodial-feeds.html#je-fed">entries by hand before the feed start</a>; <a href="styled-screens/custodial-feeds.html#unlink-confirm">unlinking</a> and <a href="styled-screens/custodial-feeds.html#card-after-unlink">the card after</a>; <a href="styled-screens/custodial-feeds.html#fr-held">bank transactions not offered</a>; <a href="styled-screens/custodial-feeds.html#added-custodial">an account added by hand, usable at once</a>.</span></figcaption></figure>
 
     <figure class="screen-card"><a href="styled-screens/account-register.html"><img src="styled-screens/thumbs/account-register.png" alt="Account register screen"></a><figcaption><a href="styled-screens/account-register.html">Account register</a><span>Drill-down from the GL: multi-crumb breadcrumb, Journal ID plus Dr/Cr/running-balance table, each line expanding to its full entry; Corrected and rule-posted rows.</span></figcaption></figure>
