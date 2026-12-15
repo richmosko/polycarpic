@@ -234,6 +234,15 @@ test.describe('New journal entry (#picker-je, #je-contra-*, #je-gloss)', () => {
     await d.getByRole('textbox', { name: 'Credit, line 1' }).fill('500.00');
     await expect(d.getByText(`Normal balance Cr · ${ids().accumDep.name}, which offsets Assets, goes up by $500.00.`, { exact: true })).toBeVisible();
   });
+  // The ruling's table names /general-ledger: there New journal entry is the row's menu item, which presets line 1 with that account (lead, 2026-12-15).
+  test('#je-contra-asset from /general-ledger: the row menu presets the contra asset on line 1 and its credit reads the contra sentence  [red if: the menu passes the class side or no account]', async ({ page }) => {
+    await open(page);
+    await SEL.actions(page, ids().accumDep.name).click();
+    await page.getByRole('menuitem', { name: 'New journal entry', exact: true }).click();
+    const d = SEL.dialog(page);
+    await d.getByRole('textbox', { name: 'Credit, line 1' }).fill('500.00');
+    await expect(d.getByText(`Normal balance Cr · ${ids().accumDep.name}, which offsets Assets, goes up by $500.00.`, { exact: true })).toBeVisible();
+  });
   test('#je-gloss: the plain-words popover has the contra paragraph', async ({ page }) => {
     await openTx(page);
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
