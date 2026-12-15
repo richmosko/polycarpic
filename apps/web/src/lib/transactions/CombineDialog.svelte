@@ -74,7 +74,8 @@
 
   const listed = $derived(accounts.filter((a) => !stale.has(a.id)));
   const listedIds = $derived(new Set(listed.map((a) => a.id)));
-  /** A contra account's badge facts, from the accounts read; null where the account is plain or not in it. */
+  /** A contra account's badge facts, from the accounts read; null where the account is plain or not in it. An original line's account that left the
+   * read (made inactive) gets null: LineDTO carries no flag, and that is unreachable on screen while a closed picker's trigger shows no badge. */
   const contraOf = (id: string): PickerItem['contra'] => {
     const a = accounts.find((x) => x.id === id);
     return a?.contra ? { side: a.normalSide, cls: a.class } : null;
