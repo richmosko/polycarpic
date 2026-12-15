@@ -36,3 +36,24 @@ From the Principal's POLY-222 walk, 2026-12-14: (1) a grouping whose bank transa
 ### @team-lead — 2026-12-14
 
 Feature started. Branch: `feature/poly-223-combine-posted-entries`. Tier: Full (architect, seceng), confirmed by the Principal 2026-12-14. Runs beside POLY-63 under the Principal's self-merge grant for POLY-M2.
+
+### @team-lead — 2026-12-14
+
+The lead's picks on the open points, once, for the ruling. Sources: `process/cairn/reviews/POLY-223/inventory.md` §4 @ fae3dc70 (O1 to O10) and `design-open-points.md` @ 23b4feae (D1 to D12). Taken under the Principal's grant for POLY-M2; each follows its owner's recommendation.
+
+- O1: A. The combined entry's `replaces_entry_id` is NULL and every original is in the link table.
+- O2: A. The v2 canonical form is the v1 fields, then the originals count, then each original id ascending, then the lines.
+- O3 and D1: B. Combine uses Correct entry's line editor, pre-filled with the originals' lines netted per category. Ungroup stays as built.
+- O4: A. One `verify.sql` for both versions; DR12 picks the frozen `verify-v1.sql` when the restored instance has no link table, and prints which it used.
+- O5: C. A row claiming the old version after the cut-over is refused by an insert guard and a CHECK, and the verifier reports a downgrade.
+- O6 and D2: A. The manager ticks entries on Posted and presses "Combine into 1 entry"; the server re-checks.
+- O7: A. A new log event `journal.import_combined`.
+- O8 and D6: a $0.00 combine is accepted, with no manager line (the Principal, 2026-12-14).
+- O9 and D8: the cap is 200 bank transactions.
+- O10: combining a combined entry and ungrouping one are allowed; one round trip is tested for a chain that verifies.
+- D3: the name is "Combine" (badge "Combined"), as drawn. The designer marks this as the Principal's; the lead takes it and reports it, and it is a change of words only if reversed.
+- D4, D9, D10, D11, D12: as drawn.
+
+O1, O2 and O5 are the chain's security design: they stand unless seceng's conditions on the pushed ruling say otherwise.
+
+Not decided here, for the architect's ruling with seceng: D5 (whether the exact-match rule of Ungroup applies to Combine) and D7 (whether a matched transfer can be combined).
