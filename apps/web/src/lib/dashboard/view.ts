@@ -61,7 +61,9 @@ export function seriesPaths(points: readonly { date: string; netWorth: string }[
   const ys = points.map((p) => Number(p.netWorth));
   const min = Math.min(...ys);
   const max = Math.max(...ys);
-  const y = (v: number): number => (max === min ? height / 2 : height - ((v - min) / (max - min)) * height);
+  // The y-range is padded by a tenth of the span on each side (design check D1), so the line never sits on the plot's edge.
+  const span = max - min;
+  const y = (v: number): number => (span === 0 ? height / 2 : (height * (max + span / 10 - v)) / (1.2 * span));
   const xy: [number, number][] =
     points.length === 1 ? [[0, y(ys[0]!)], [width, y(ys[0]!)]] : ys.map((v, i) => [(i / (ys.length - 1)) * width, y(v)]);
   const line = xy.map(([px, py], i) => `${i === 0 ? 'M' : 'L'}${r2(px)},${r2(py)}`).join(' ');
