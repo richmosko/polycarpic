@@ -270,7 +270,9 @@ scratch_report() {
 
 # ---- the ledger checks (POLY-107, security-conditions R15/R15a): DR9 on each restored instance as postgres (RLS does not hide rows), DR12 the hash chain.
 LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
-# every ENABLE ALWAYS trigger in the catalog (POLY-109 §7), <schema>.<table>:<trigger>; tests/db/drill-trigger-list.test.ts holds it equal to pg_trigger
+# every ENABLE ALWAYS trigger in the catalog (POLY-109 §7), <schema>.<table>:<trigger>; tests/db/drill-trigger-list.test.ts holds it equal to pg_trigger.
+# A trigger added after these carries @<n>, the migration count that adds it (POLY-223 A2.2): DR9 requires it only of an instance whose migration
+# record holds at least n migrations; an untagged entry is always required. A later loop that adds a ledger trigger tags it the same way.
 LEDGER_TRIGGERS='public.journal_entry:journal_entry_05_refuse public.journal_entry:journal_entry_90_append_only public.journal_entry:journal_entry_91_no_truncate
 public.journal_entry:journal_entry_10_stamp public.journal_entry:journal_entry_20_lines public.journal_entry:journal_entry_30_mirror
 public.journal_entry:journal_entry_40_import public.journal_entry:journal_entry_50_chain
@@ -325,11 +327,11 @@ public.custodial_feed_range:custodial_feed_range_95_write_seq_ins public.custodi
 public.provider_connection:provider_connection_46_feed_end public.journal_entry:journal_entry_48_import_feed public.draft:draft_48_import_feed
 public.draft_line:draft_line_95_write_seq_ins public.draft_line:draft_line_95_write_seq_upd public.draft_line:draft_line_95_write_seq_del
 public.rule:rule_95_write_seq_ins public.rule:rule_95_write_seq_upd public.rule:rule_95_write_seq_del
-public.journal_entry_original:journal_entry_original_05_refuse public.journal_entry_original:journal_entry_original_15_check
-public.journal_entry_original:journal_entry_original_49_count public.journal_entry_original:journal_entry_original_90_append_only
-public.journal_entry_original:journal_entry_original_91_no_truncate public.journal_entry_original:journal_entry_original_95_write_seq_ins
-public.journal_entry_original:journal_entry_original_95_write_seq_upd public.journal_entry_original:journal_entry_original_95_write_seq_del
-public.journal_chain:journal_chain_10_version'
+public.journal_entry_original:journal_entry_original_05_refuse@59 public.journal_entry_original:journal_entry_original_15_check@59
+public.journal_entry_original:journal_entry_original_49_count@59 public.journal_entry_original:journal_entry_original_90_append_only@59
+public.journal_entry_original:journal_entry_original_91_no_truncate@59 public.journal_entry_original:journal_entry_original_95_write_seq_ins@59
+public.journal_entry_original:journal_entry_original_95_write_seq_upd@59 public.journal_entry_original:journal_entry_original_95_write_seq_del@59
+public.journal_chain:journal_chain_10_version@59'
 # ledger_exists <container>: 1 when any ledger table is in the catalog
 ledger_exists() { # an unreadable catalog counts as "a ledger is there", so a broken instance never reads as an empty one
   local out
@@ -361,12 +363,26 @@ ledger_check() {
   # L4: ONE query for the whole list (one `docker exec` a trigger cost seconds a check). to_regclass: a missing table reads `absent`, not an
   # unreadable L4. The answer must be exactly one `<schema.table:trigger>|<mode>` line a listed trigger, in the list's order, each mode a known one:
   # anything else, a line short or a line over, is "could not be read".
+  # A2.2, A2.3: the instance's migration count picks the required entries, and it must agree with the schema of chain version 2 (migration 59).
+  local migs linked req='' K=0
+  migs=$(q "select count(*) from drizzle.__drizzle_migrations")
+  linked=$(q "select to_regclass('public.journal_entry_original') is not null")
+  case "$migs" in '' | *[!0-9]*) res FAIL DR9 "$inst: L4 could not be read; newest entry unknown"; return ;; esac
+  case "$linked" in
+    t) if [ "$migs" -lt 59 ]; then res FAIL DR9 "$inst: the migration record ($migs) and the schema disagree (journal_entry_original present)"; return; fi ;;
+    f) if [ "$migs" -ge 59 ]; then res FAIL DR9 "$inst: the migration record ($migs) and the schema disagree (journal_entry_original absent)"; return; fi ;;
+    *) res FAIL DR9 "$inst: L4 could not be read; newest entry unknown"; return ;;
+  esac
+  for t in $LEDGER_TRIGGERS; do
+    case "$t" in *@*) [ "${t##*@}" -le "$migs" ] || continue; t=${t%@*} ;; esac
+    req="${req:+$req }$t"; K=$((K + 1))
+  done
   k=0; missing=''; n=0; m=''
-  for t in $LEDGER_TRIGGERS; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
+  for t in $req; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
   local rows row
   rows=$(q "select v.tb || ':' || v.tg || '|' || coalesce((select tgenabled::text from pg_trigger where tgrelid = to_regclass(v.tb) and tgname = v.tg and not tgisinternal), 'absent') from (values $m) v(i, tb, tg) order by v.i")
   {
-    for t in $LEDGER_TRIGGERS; do
+    for t in $req; do
       want=${t#*:}; tb=${t%%:*}
       IFS= read -r row || row=''
       case "$row" in "$t|"*) mode=${row#"$t|"} ;; *) mode='' ;; esac
@@ -410,7 +426,7 @@ ledger_check() {
     if [ -n "$n" ]; then bad="${bad:+$bad; }$n"; fi
   done
   if [ -n "$bad" ]; then res FAIL DR9 "$inst: $bad; newest entry $newest"
-  else res PASS DR9 "$inst: $e entities, $entries entries, $lines lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, $k ledger triggers armed; newest entry $newest$m"; fi
+  else res PASS DR9 "$inst: $e entities, $entries entries, $lines lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, $k of $K ledger triggers armed (migrations: $migs); newest entry $newest$m"; fi
 }
 
 # DR12 (POLY-109 §7): the SQL comes from this checkout and runs as postgres, never the restored database's app.verify_chain, which a tampered dump
