@@ -6,9 +6,9 @@ Source lists: `process/cairn/reviews/POLY-232/template-options.md` (candidate C 
 
 Trust:
 - Drop 5215 and 5220: they overlap the trustee-fee children (Principal).
-- Principal-receipts rows 4600 to 4620 become Equity 3200 to 3220, "Contributions to principal" (Principal).
-- Drop 4555 "Contributions to the trust" (in A and B): 3205 "Gifts to the trust" replaces it, and the receipt is not income.
-- Add Equity 3300 "Distributions to beneficiaries" (contra) (Principal).
+- Principal-receipts rows 4600 to 4620 become Equity 3300 to 3320, "Contributions to principal" (Principal).
+- Drop 4555 "Contributions to the trust" (in A and B): 3305 "Gifts to the trust" replaces it, and the receipt is not income.
+- Add Equity 3400 "Distributions to beneficiaries" (contra) (Principal).
 - Add 4350 "Business income": C has trade-or-business expenses (5300) but no row for the receipts; 1041 line 3 needs both.
 - Rename 4560 to "Federal income tax refund" and keep it `not_taxable`: a refund of a tax deducted earlier is income, so the generic name made the tag untrue.
 - No category for federal tax paid by a trust: it sits in Prepaid tax (lead).
@@ -24,6 +24,8 @@ Corporation:
 - Renumber the 5000 group to parents at step 50 and children at step 5: C's 5205, 5215, 5460, 5575 and 5680 sat off the scheme, and 5075 became 5100.
 - "Workers' compensation" and "Contract labor" were tagged `compensation` (line 13 wages); neither is wages, so they sit under Other deductions (5945) and as 5950, tagged `business_expense`.
 - "Retirement plan contributions" (B's child of benefits) is dropped: 5750 Pension and profit-sharing replaces it. Employee benefits keeps one child, Health insurance.
+
+Equity rows start at 3300, not 3200: base holds 3200 "Reconciliation adjustments", so a template row numbered 3200 would break entity creation (architect). Trust: 3300 to 3320 and 3400; Corporation: 3300, 3400, 3500.
 
 Holding stays on the bare template; `business` preselects Corporation; any type may choose any template; existing entities are not seeded (lead).
 
@@ -41,12 +43,12 @@ Holding stays on the bare template; `business` preselects Corporation; any type 
 
 | # | Name | Parent | Contra | Tag | Form line | Check |
 |---|---|---|---|---|---|---|
-| 3200 | Contributions to principal | 3000 | no | — | none: no 1041 line takes gifts or bequests to the trust | — |
-| 3205 | Gifts to the trust | 3200 | no | — | none | — |
-| 3210 | Inheritance and estate distributions | 3200 | no | — | none (a K-1 from an estate puts the trust's income share on the matching 1041 line, not here) | — |
-| 3215 | Return of capital | 3200 | no | — | none; reduces basis of the holding (the Form 8949 route was not read) | U |
-| 3220 | Life insurance proceeds | 3200 | no | — | none | — |
-| 3300 | Distributions to beneficiaries | 3000 | **yes (debit)** | — | 1041 line 18 "Income distribution deduction (from Schedule B, line 15)", K-1 per beneficiary; the category does not compute it (DNI is not tag-driven) | C |
+| 3300 | Contributions to principal | 3000 | no | — | none: no 1041 line takes gifts or bequests to the trust | — |
+| 3305 | Gifts to the trust | 3300 | no | — | none | — |
+| 3310 | Inheritance and estate distributions | 3300 | no | — | none (a K-1 from an estate puts the trust's income share on the matching 1041 line, not here) | — |
+| 3315 | Return of capital | 3300 | no | — | none; reduces basis of the holding (the Form 8949 route was not read) | U |
+| 3320 | Life insurance proceeds | 3300 | no | — | none | — |
+| 3400 | Distributions to beneficiaries | 3000 | **yes (debit)** | — | 1041 line 18 "Income distribution deduction (from Schedule B, line 15)", K-1 per beneficiary; the category does not compute it (DNI is not tag-driven) | C |
 
 ### Income (class income, credit; parent `base` 4000)
 
@@ -130,9 +132,9 @@ Group labels: 5000 "Operating expenses"; 6000 "Deductible contributions"; 7000 "
 | 1600 | Fixed assets | 1000 (base) | asset (debit) | no | — | Schedule L line 10a "Buildings and other depreciable assets" (both) | C |
 | 1605 | Accumulated depreciation | 1600 | asset | **yes (credit)** | — | Schedule L line 10b "Less accumulated depreciation" (both) | C |
 | 2200 | Shareholder loans | 2000 (base) | liability (credit) | no | — | Schedule L line 19 "Loans from shareholders" (both) | C |
-| 3200 | Capital stock | 3000 (base) | equity (credit) | no | — | 1120: Schedule L line 22 "Capital stock" (a preferred, b common) / 1120-S: line 22 | D, C |
-| 3300 | Additional paid-in capital | 3000 | equity | no | — | Schedule L line 23 (both) | C |
-| 3400 | Shareholder distributions | 3000 | equity | **yes (debit)** | — | 1120: Schedule M-2 line 5 "Distributions" (cash, stock, property) / 1120-S: Schedule K line 16d "Distributions" and Schedule M-2 | D, C |
+| 3300 | Capital stock | 3000 (base) | equity (credit) | no | — | 1120: Schedule L line 22 "Capital stock" (a preferred, b common) / 1120-S: line 22 | D, C |
+| 3400 | Additional paid-in capital | 3000 | equity | no | — | Schedule L line 23 (both) | C |
+| 3500 | Shareholder distributions | 3000 | equity | **yes (debit)** | — | 1120: Schedule M-2 line 5 "Distributions" (cash, stock, property) / 1120-S: Schedule K line 16d "Distributions" and Schedule M-2 | D, C |
 
 Computed, never rows: Retained earnings (1120 Schedule L line 25; 1120-S line 24) and Net income.
 
@@ -228,7 +230,7 @@ Same number, different meaning (Person first):
 - Trust: 5200 Self-employment business expenses vs Fiduciary fees; 7050 Auto & Transport vs Trust-held personal property upkeep; 7055 Fuel, 7060 Auto insurance, 7065 Service and parts, 7070 Rideshare, transit and parking vs Maintenance and repairs, Insurance, Utilities, Property tax; 7100 Bills & Utilities vs Expenses allocable to tax-exempt income; 7150 Cash & ATM vs Fines and penalties.
 - Corporation: 4300 Wages and salary vs Gross receipts or sales; 4560 Federal income tax refund vs Gain on sale of business assets; 5150 Rental property vs Cost of goods sold, and the rental children 5155 to 5180 vs cost-of-goods children 5155 to 5175; 5200 Self-employment business expenses vs Officer compensation; 7050 Auto & Transport vs Fines and penalties; 7100 Bills & Utilities vs Political contributions; 7150 Cash & ATM vs Personal expenses paid for owners; 7200 Entertainment vs Expenses allocable to tax-exempt income.
 - Same number, same sense (name differs, no clash): 4250, 4400 to 4455, 4500, 4550, 5100, 5050, 6050, 6150 and Trust 4560.
-- No Person number in these ranges: 1600, 1605, 2200, 3200 to 3400, Trust 4350's number is Person's "Self-employment income" (same sense), and Corporation 5250 to 5950 except 5150 to 5200 above.
+- No Person number in these ranges: 1600, 1605, 2200, 3300 to 3500, Trust 4350's number is Person's "Self-employment income" (same sense), and Corporation 5250 to 5950 except 5150 to 5200 above.
 
 ## Bare groups (how POLY-65 seeded them)
 
