@@ -11,7 +11,7 @@ export interface NatureGroupIn {
   book: Decimal;
   accounts: readonly { custodialId: string; name: string; institution: string; accountType: AccountType; book: Decimal }[];
 }
-export interface CustodialItemIn { id: string; name: string; institution: string; accountType: AccountType; book: Decimal }
+export interface LiabilityAccountIn { custodialId: string; name: string; institution: string; accountType: AccountType; owed: Decimal }
 export interface SheetGroupIn { accountId: string; name: string; systemKey: string | null; nature: NatureClass | null; book: Decimal }
 export interface BalanceSheetIn { assets: readonly SheetGroupIn[]; liabilities: readonly SheetGroupIn[] }
 
@@ -93,22 +93,22 @@ const row = (a: { custodialId: string; name: string; institution: string; accoun
   book: a.book,
 });
 
-/** The Accounts card: four nature groups in order, then Credit cards; a group with no account is left out. */
-export function accountCard(groups: readonly NatureGroupIn[], items: readonly CustodialItemIn[]): AccountGroupView[] {
+/** Owed (positive) as the ledger's sign for a liability on screen: negative. */
+const negate = (d: Decimal): Decimal => (d.startsWith('-') ? d.slice(1) : s4(d) === 0n ? d : `-${d}`);
+
+/** The Accounts card: four nature groups in order, then Credit cards from liabilityAccounts in its own order (owed descending, then name),
+ *  each shown owed as a negative, the header total being balanceSheet's credit_cards group negated. A group with no account is left out. */
+export function accountCard(groups: readonly NatureGroupIn[], cards: readonly LiabilityAccountIn[], sheet: BalanceSheetIn): AccountGroupView[] {
   const out: AccountGroupView[] = [];
   for (const n of NATURES) {
     const g = groups.find((x) => x.nature === n);
     if (!g || g.accounts.length === 0) continue;
     out.push({ key: n, label: GROUP_LABEL[n], book: g.book, accounts: g.accounts.map(row) });
   }
-  const cards = items
-    .filter((i) => i.accountType === 'credit_card')
-    .map((i) => ({ custodialId: i.id, name: i.name, institution: i.institution, accountType: i.accountType, book: i.book }))
-    .sort((a, b) => {
-      const d = s4(a.book) - s4(b.book);
-      return d < 0n ? -1 : d > 0n ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : a.custodialId < b.custodialId ? -1 : a.custodialId > b.custodialId ? 1 : 0;
-    });
-  if (cards.length > 0) out.push({ key: 'credit_card', label: GROUP_LABEL.credit_card, book: sum(cards.map((c) => c.book)), accounts: cards.map(row) });
+  if (cards.length > 0) {
+    const owed = sheet.liabilities.find((l) => l.systemKey === 'credit_cards')?.book ?? '0.0000';
+    out.push({ key: 'credit_card', label: GROUP_LABEL.credit_card, book: negate(owed), accounts: cards.map((c) => row({ ...c, book: negate(c.owed) })) });
+  }
   return out;
 }
 

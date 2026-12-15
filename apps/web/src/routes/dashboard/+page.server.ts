@@ -1,6 +1,6 @@
 import { listMyEntities, listMyOffers, mySecondStep } from '@poly/auth/web';
 import { withSession } from '@poly/db';
-import { accountGroups, balanceSheet, custodialSummary, netWorth, netWorthSeries } from '@poly/ledger';
+import { accountGroups, balanceSheet, liabilityAccounts, netWorth, netWorthSeries } from '@poly/ledger';
 import { recentActivity } from '@poly/posting';
 import { error } from '@sveltejs/kit';
 import { accountCard, changeVisible, summary } from '../../lib/dashboard/compose';
@@ -38,7 +38,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
     year: await netWorthSeries(tx, current, asOf, '1y'),
     sheet: await balanceSheet(tx, current, asOf),
     groups: await accountGroups(tx, current, asOf),
-    items: await custodialSummary(tx, current, asOf),
+    cards: await liabilityAccounts(tx, current, asOf),
     recent: await recentActivity(tx, current, RECENT_ROWS),
   }));
   const sum = summary(r.groups, r.sheet);
@@ -52,8 +52,9 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
       // The chart starts with the first posted entry: no live entry, no chart and no range tabs (DESIGN §5.2).
       hasEntries: r.worth.firstPostingDate !== null,
       series: { '1m': r.month, '1y': r.year },
-      accounts: accountCard(r.groups, r.items),
-      hasAccounts: r.items.length > 0,
+      accounts: accountCard(r.groups, r.cards, r.sheet),
+      // accountGroups lists every custodial with a nature at least once and liabilityAccounts every card, so together they are every account shown.
+      hasAccounts: r.cards.length > 0 || r.groups.some((g) => g.accounts.length > 0),
       summary: sum,
       recent: r.recent.map((row) => activityView(row, current)),
     },
