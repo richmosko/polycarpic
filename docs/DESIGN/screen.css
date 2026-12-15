@@ -3545,3 +3545,24 @@ ol.backup-codes { margin-top: 0; }
   .posted-list.is-selectable .posted-check { grid-area: check; align-self: start; padding-top: 1px; }
 }
 .cb-dialog .je-modal-subtitle .mono, .cb-nw, .combine-entries .toast .mono, .combine-entries .ci-corrected-by .mono { white-space: nowrap; }
+
+/* Contra accounts (design-system-spec.md § Contra accounts): the switch in Add an account and Edit account, and the list badge. */
+.contra-field { margin-bottom: 16px; }
+.contra-row { display: flex; align-items: flex-start; gap: 12px; }
+.contra-row .switch { margin-top: 1px; }
+.contra-text { min-width: 0; }
+.contra-label { display: block; font-size: 14px; font-weight: 500; }
+.contra-term { font-weight: 400; color: var(--muted-foreground); }
+.contra-help { margin: 2px 0 0; font-size: 12px; color: var(--muted-foreground); }
+.contra-lock { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: 12px; color: var(--muted-foreground); }
+.contra-lock .icon { flex: none; margin-top: 1px; }
+.contra-lock strong { color: var(--foreground); font-weight: 600; }
+.contra-field .ob-side { margin: 8px 0 0 48px; }
+.switch[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.cat-dialog .contra-change-note { margin: 0 0 16px; }
+.contra-badge { white-space: nowrap; }
+.contra-badge abbr { text-decoration: none; font-family: var(--font-mono); }
+.combo-opt-name .contra-badge { margin-left: 6px; vertical-align: 1px; }
+@media (max-width: 760px) {
+  .contra-field .ob-side { margin-left: 0; }
+}
