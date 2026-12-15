@@ -22,7 +22,7 @@ export interface RecentRow {
   label: string;
   /** Paths of the entry's lines on non-custodial accounts, in line order; empty for a transfer. */
   categories: string[];
-  /** Imported: the bank row's signed amount. Manual: the signed sum of its custodial lines (debit positive); null for a hand transfer (no category line), shown unsigned from `total`. */
+  /** Imported: the bank row's signed amount. Manual: its one custodial line, signed (debit positive); null with two or more (a transfer), shown unsigned from `total`. */
   amount: string | null;
   currency: string;
   /** Manual: the entry's total (sum of its debits, 2 places). Imported: null. */

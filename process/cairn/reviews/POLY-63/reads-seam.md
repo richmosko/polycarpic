@@ -56,7 +56,7 @@ export interface RecentRow {
   journalNumber: string;
   label: string;            // cleaned payee (imported) or the entry's description (manual)
   categories: string[];     // paths of the entry's non-custodial lines, in line order; [] for a transfer
-  amount: Decimal | null;   // imported: the bank row's signed amount; manual: the signed sum of its custodial lines (debit positive); null for a hand transfer (no category line)
+  amount: Decimal | null;   // imported: the bank row's signed amount; manual: its one custodial line, signed (debit positive); null with two or more custodial lines (qa's pin c)
   currency: string;
   /** Manual: the entry's total (sum of its debits, 2 places); a hand transfer shows it unsigned. Imported: null. */
   total: string | null;
