@@ -18,7 +18,17 @@ PRD §4 Story 2. Depends on the entity/membership schema and on the GL existing 
 ## Acceptance criteria
 
 - [ ] A parent with its own accounts shows the ordinary dashboard for those accounts only; the consolidated view is POLY-118 (POLY-1.1).
-- [ ] The per-entity dashboard renders in under 2 s for the fake persona's data (PRD NFR). This is the guard for deferring the per-line running balance (ARCH §6.1); a miss reopens that row.
+- [ ] The dashboard shows the current entity's net worth at book value (assets minus liabilities, posted entries dated today or earlier, UTC), equal to the ledger's own sum.
+- [ ] The 1-month change shows the signed amount and the percent against the same read a month earlier; the percent is omitted when the earlier figure is 0. The 1 month and 1 year tabs draw the net-worth series for that range.
+- [ ] Accounts are grouped by nature class (cash, fixed income, marketable, alternative) with each group's book total and each custodial account's name, institution, type and book balance. No market value or price label appears (POLY-M4).
+- [ ] Summary lists asset groups and liability groups with totals from the same read, with segment widths in proportion.
+- [ ] Recent activity lists the latest posted transactions, newest first, with payee or description, category and signed amount, each linking to its entry on Transactions for the same entity.
+- [ ] Pending tax liability and Asset allocation render their empty-state cards.
+- [ ] Seed-less: an entity with no accounts, and an entity with accounts and no posted entries, each render without error, as the designer's frames draw them.
+- [ ] A viewer sees the same figures as a manager, no actor ids and no write control. A member of entity A asking for `?entity=<B>` sees A's dashboard and no figure of B; no route of this loop answers 403 for an entity the caller holds no seat on.
+- [ ] The per-entity dashboard renders in under 2 s of server time on Persona 1 imported and posted over 12 months, on CI hardware (PRD NFR). This is the guard for deferring the per-line running balance (ARCH §6.1); a miss reopens that row.
+- [ ] The More menu on the dashboard holds Refresh, which re-reads the page.
+- [ ] The standing guards are green: layers, the journal-SQL lint, tokens, no set-cookie, no console errors.
 
 ## Comments
 
@@ -39,3 +49,18 @@ From POLY-177 and POLY-178 (PR #182, 2026-12-02). (1) Built screenshots for two 
 Feature started. Branch: `feature/poly-63-entity-dashboard`. Tier: Standard (reviewer: seceng, since this is the first page of an entity's data), confirmed by the Principal 2026-12-14. Runs beside POLY-223 under the Principal's self-merge grant for POLY-M2 (`process/DECISIONS.md`, on POLY-223's branch until it merges).
 
 Scope set by the lead at the start: the drawn dashboard (`docs/DESIGN/styled-screens/dashboard.html`) shows securities at end-of-day prices, which do not exist until POLY-M4. This loop builds the page on ledger balances from posted entries, at book value; price-dependent figures wait for POLY-M4a. Header search (the architect's comment of 2026-10-02) stays in this loop if the inventory shows it is small, and is otherwise split into its own issue in POLY-M2a. The acceptance criteria are completed from the inventory before qa's first test.
+
+### @team-lead — 2026-12-14
+
+The lead's plan, which stands in for the ruling (Standard tier). It rests on the builder's inventory, `process/cairn/reviews/POLY-63/inventory.md` @ c9fa6d61; the acceptance criteria above are completed from its §5.
+
+Decided by the lead under the Principal's grant:
+1. Header search is split out of this loop. It has no drawn surface, needs a migration (no full-text index exists) and ARCH's sentence on what a viewer sees disagrees with the comment of 2026-10-02. It is filed as its own issue in POLY-M2a after this loop merges.
+2. No dashboard API route is built. The page cannot answer 404 for another entity because the shell resolves an unheld `?entity=` to one of the caller's own (ARCH §2.4), so the seat rule is tested as: entity A's member asking for B sees A and no figure of B.
+3. Cut from this loop and filed as follow-ups: the per-account sparklines and the per-account "last fed" time. The account logo is the institution's initial. No skeleton, since one server load renders the first paint; the designer confirms this in the frames.
+4. The 2-second test runs on Persona 1 over 12 months.
+5. If the 2-second test misses, the index fix is a migration and waits for POLY-223's migration to merge first.
+
+Not decided here: what a viewer sees in search (the split issue); anything that needs security prices (POLY-M4a).
+
+Who builds what is the inventory's §6: the reads in `packages/ledger/src/dashboard.ts` and `packages/posting/src/recent.ts` (backend-lead, POLY-63b); the page, cards, chart and More menu in web (frontend-lead, POLY-63a); the two seed-less frames and the book-value frame first (ux-designer, POLY-63e).
