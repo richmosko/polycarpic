@@ -321,6 +321,27 @@ test.describe('an owner', () => {
     expect(clipped).toBe('');
   });
 
+  test.describe('POLY-218: the folded path\'s "…" unfolds it in place', () => {
+    test.use({ hasTouch: true });
+    test('1440, touch: a tap on Show full path shows the middle segments at the row\'s size, and the button goes  [red if: the "…" is text, or a tap does nothing]', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const { grouped3 } = ids(); // opened only
+      const E = await numberOf(grouped3.entry);
+      await openPosted(page);
+      await rowOf(page, grouped3.entry).first().getByRole('button', { name: `JE-${E}` }).click();
+      await page.getByRole('button', { name: 'Correct entry' }).click();
+      const line = page.getByRole('dialog', { name: 'Correct entry' }).getByRole('row', { name: /^Line 1\s*, from the bank, locked/ });
+      const more = line.getByRole('button', { name: 'Show full path' });
+      const mid = line.locator('.acct-mid');
+      expect(await mid.evaluate((m) => m.getBoundingClientRect().width), 'folded before the tap').toBeLessThanOrEqual(1);
+      await more.tap();
+      await expect(more).toHaveCount(0);
+      expect(await mid.evaluate((m) => m.getBoundingClientRect().width), 'the middle shows after the tap').toBeGreaterThan(20);
+      const size = await line.evaluate((r) => [getComputedStyle(r.querySelector('.acct-mid .acct-seg')!).fontSize, getComputedStyle(r.querySelector('.acct-leaf')!).fontSize]);
+      expect(size[0], 'at the row\'s text size').toBe(size[1]);
+    });
+  });
+
   test('A4 (architect build review §7): a refusal toast (role alert) does not time out; it stays past 8 s until dismissed  [red if: the alert is given the 8 s timer]', async ({ page }) => {
     await page.goto(`${base}/transactions?entity=${ids().entity}`);
     await page.waitForLoadState('networkidle');
@@ -329,6 +350,9 @@ test.describe('an owner', () => {
     await page.getByRole('button', { name: /^Post .*Refused Shop/ }).click();
     const alert = page.locator('.toast').filter({ has: page.getByRole('button', { name: 'Dismiss notification' }) }).and(page.getByRole('alert'));
     await expect(alert).toBeVisible();
+    // POLY-218: the toast's action is Review, so its text never says Close (import-review.html#row-post-changed)
+    await expect(alert).toContainText('changed since you loaded the page, so nothing was posted. Review it again.');
+    await expect(alert).not.toContainText('Close');
     await page.mouse.move(1, 1);
     await sleep(9_000);
     await expect(alert, 'the refusal is still there after 8 s').toBeVisible();
