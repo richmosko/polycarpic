@@ -24,6 +24,7 @@ export const EXPORT_TABLES = [
   'public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter', 'public.ledger_account',
   'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account',
   'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule', 'public.provider_category_map', 'public.custodial_feed_range',
+  'public.journal_entry_original', // POLY-223 §6
 ] as const;
 export const EXCLUDED_TABLES = ['public.audit_event', 'public.membership', 'public.invitation', 'public.notification', 'app.job_grant', 'app.entity_write_seq', 'app.connection_request'] as const;
 /** The file's order of `tables` is the builder's; what is pinned is the set. */
@@ -79,10 +80,14 @@ export const rowsOfFile = (f: ParsedFile, table: string): Row[] => {
 export function headFromRows(f: ParsedFile): { journal_number: string; entry_hash: string; links: number } | null {
   const entries = rowsOfFile(f, 'public.journal_entry').sort((a, b) => Number(a.journal_number) - Number(b.journal_number));
   const lines = rowsOfFile(f, 'public.journal_line');
+  // POLY-223 §6: each row at its own chain row's version, a v2 row with its link rows from the file (the file alone rebuilds the head).
+  const alg = new Map(rowsOfFile(f, 'public.journal_chain').map((c) => [c.entry_id!, String(c.alg_version)]));
+  const links = f.tables.has('public.journal_entry_original') ? rowsOfFile(f, 'public.journal_entry_original') : [];
   let prev = seed(f.header.entity.id);
   let last: string | null = null;
   for (const e of entries) {
-    prev = link(prev, e, lines.filter((l) => l.entry_id === e.id));
+    const v = alg.get(e.id!) ?? '1';
+    prev = link(prev, e, lines.filter((l) => l.entry_id === e.id), v, v === '2' ? links.filter((o) => o.entry_id === e.id).map((o) => o.original_id!) : []);
     last = e.journal_number!;
   }
   return last === null ? null : { journal_number: last, entry_hash: prev.toString('hex'), links: entries.length };

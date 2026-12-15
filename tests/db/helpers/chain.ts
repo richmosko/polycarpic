@@ -150,3 +150,24 @@ export function verifyWithFile(db: string, file: string, entity: string): string
   if (!r) throw new Error(`${file}: no row for ${entity}`);
   return [r[1]!, r[2] ?? '', r[3]!];
 }
+
+/**
+ * Rewrite the entity's chain so rows 1..k are version 1 (as an instance from before POLY-223's cut-over holds them) and the rest keep their stored
+ * version, every hash recomputed for its version and place and the head moved with it: a clean mixed chain, built behind every guard.
+ */
+export function asMixedChain(db: string, entity: string, k: number): void {
+  const rows = chainOf(db, entity);
+  let prev = seed(entity);
+  const sets = rows.map((r) => {
+    const alg = r.number <= k ? 1 : r.algVersion;
+    const { entry, lines } = storedEntry(db, r.entryId);
+    const h = link(prev, entry, lines, String(alg), alg === 2 ? originalsOf(db, r.entryId) : []);
+    const s = `UPDATE public.journal_chain SET alg_version = ${alg}, prev_hash = decode('${prev.toString('hex')}', 'hex'), entry_hash = decode('${h.toString('hex')}', 'hex') WHERE entry_id = '${r.entryId}'`;
+    prev = h;
+    return s;
+  });
+  tamper(db, `${sets.join(';\n')};
+    UPDATE public.entity_journal_counter SET head_hash = decode('${prev.toString('hex')}', 'hex') WHERE entity_id = '${entity}'`);
+  const got = chainOf(db, entity).map((r) => r.algVersion);
+  if (got.slice(0, k).some((a) => a !== 1)) throw new Error(`asMixedChain: rows 1..${k} not version 1: ${got.join(',')}`);
+}

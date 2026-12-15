@@ -163,7 +163,7 @@ describe('head(tx, entityId)', () => {
     await post(e, a, 'second');
     const last = chainOf(f.db, e).at(-1)!;
     const got = await headFor(O, e);
-    expect(got).toEqual({ journalNumber: '2', entryHash: last.entryHash, algVersion: 1 });
+    expect(got).toEqual({ journalNumber: '2', entryHash: last.entryHash, algVersion: 2 }); // POLY-223: every row from the cut-over on is version 2
     expect(got.entryHash).toMatch(/^[0-9a-f]{64}$/);
     expect(headOf(f.db, e).headHash).toBe(got.entryHash);
     expect(must(`SELECT verdict FROM app.verify_chain('${e}')`, f.db).rows).toEqual([['ok']]);

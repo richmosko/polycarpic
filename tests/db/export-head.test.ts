@@ -23,13 +23,13 @@ const verifier = (e: string): { verdict: string; entries: number } => {
 };
 
 describe('R9 the file\'s rows recompute the file\'s head  [red: no chained fields in the file, a head read in another snapshot, the head hand-copied]', () => {
-  it('the journal rows of the file, through the reference encoder from the seed, give the header\'s journal_number and entry_hash; alg_version is 1', async () => {
+  it('the journal rows of the file, through the reference encoder from the seed, give the header\'s journal_number and entry_hash; alg_version is 2 (POLY-223 cut-over)', async () => {
     const { file } = await exportBytes(x.w.e, freshOwner(x.w));
     const h = file.header.head!;
     expect(h, 'the fixture has posted entries').not.toBeNull();
     const got = headFromRows(file)!;
     expect({ journal_number: got.journal_number, entry_hash: got.entry_hash }).toEqual({ journal_number: h.journal_number, entry_hash: h.entry_hash });
-    expect(h.alg_version).toBe(1);
+    expect(h.alg_version).toBe(2);
     expect(got.links, 'every entry is in the file, numbered 1..n').toBe(Number(h.journal_number));
     expect(rowsOfFile(file, 'public.journal_entry').map((r) => Number(r.journal_number)).sort((a, b) => a - b)).toEqual(Array.from({ length: got.links }, (_, i) => i + 1));
   });

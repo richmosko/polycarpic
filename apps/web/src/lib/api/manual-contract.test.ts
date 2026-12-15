@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { EntryAccount } from '@poly/ledger';
 import { ROUTES } from './registry.ts';
-import { ERROR_CODES } from './schemas.ts';
+import { ERROR_CODES, recheckBody } from './schemas.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const find = (path: string) => ROUTES.find((r) => r.method === 'POST' && r.path === path);
@@ -57,15 +57,58 @@ describe('the rate limit', () => {
     expect(CHECK_CODES).toHaveLength(15);
   });
   // POLY-219 ruling §2.6 and §8.10, as Addendum 2 re-counts them: 54 -> 55, import_check in, bank_account_closed never added (Q1 withdrawn).
-  it('ERROR_CODES is 57 (POLY-222) with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
+  it('ERROR_CODES is 58 (POLY-223) with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
     expect(ERROR_CODES as readonly string[]).toContain('import_check');
     expect(ERROR_CODES as readonly string[]).not.toContain('bank_account_closed');
-    expect(ERROR_CODES).toHaveLength(57);
+    expect(ERROR_CODES).toHaveLength(58);
   });
   // POLY-222 ruling §5, §7 (trap 16): 55 -> 57, the two ungroup codes by name, not only the count.
   it('ERROR_CODES holds ungroup_groups and ungroup_unmatched (57)  [red if: either name is missing, misspelt, or a third code added]', () => {
     expect(ERROR_CODES as readonly string[]).toContain('ungroup_groups');
     expect(ERROR_CODES as readonly string[]).toContain('ungroup_unmatched');
+  });
+  // POLY-223 ruling §4, §8.14: 57 -> 58, the combine code by name.
+  it('ERROR_CODES holds combine_entries (58)  [red if: the name is missing or misspelt]', () => {
+    expect(ERROR_CODES as readonly string[]).toContain('combine_entries');
+  });
+});
+
+// POLY-223 ruling §4: the combine route, its strict body, its 201 and the recheck head's version.
+describe('the combine route (POLY-223 §4)', () => {
+  const COMBINE = '/api/v1/entities/{id}/journal-entries/combine';
+  const u = (n: number) => `22222222-2222-4222-8222-${String(n).padStart(12, '0')}`;
+  const L = { accountId: u(900), side: 'debit', amount: '1.00', memo: null };
+  it('is registered with 201 and 400, 403, 404, 409, 413, 422, 429  [red if: no entry, or a status dropped]', () => {
+    const r = find(COMBINE);
+    expect(r, COMBINE).toBeDefined();
+    expect(Object.keys(r!.responses).map(Number)).toEqual(expect.arrayContaining([201, 400, 401, 403, 404, 409, 413, 415, 422, 429]));
+  });
+  it('the body is strict: 2 to 200 UUIDs, a description, 0 to 50 hand lines; nothing else  [red if: a bound or strictness missing, or lines required]', () => {
+    const body = find(COMBINE)!.request!.body as { safeParse: (v: unknown) => { success: boolean } };
+    const ok = { entryIds: [u(1), u(2)], description: 'Combined', lines: [L] };
+    expect(body.safeParse(ok).success).toBe(true);
+    expect(body.safeParse({ ...ok, lines: [] }).success, 'zero lines (O8)').toBe(true);
+    expect(body.safeParse({ ...ok, entryIds: [u(1)] }).success, 'one id').toBe(false);
+    expect(body.safeParse({ ...ok, entryIds: Array.from({ length: 200 }, (_, i) => u(i + 1)) }).success, '200 ids').toBe(true);
+    expect(body.safeParse({ ...ok, entryIds: Array.from({ length: 201 }, (_, i) => u(i + 1)) }).success, '201 ids').toBe(false);
+    expect(body.safeParse({ ...ok, entryIds: [u(1), 'nope'] }).success, 'a malformed id').toBe(false);
+    expect(body.safeParse({ ...ok, lines: Array.from({ length: 51 }, () => L) }).success, '51 lines').toBe(false);
+    expect(body.safeParse({ ...ok, lines: [{ ...L, accountId: 'nope' }] }).success, 'a malformed account').toBe(false);
+    expect(body.safeParse({ ...ok, extra: 1 }).success, 'an unknown top key').toBe(false);
+    expect(body.safeParse({ ...ok, lines: [{ ...L, bankLine: 0 }] }).success, 'an unknown line key').toBe(false);
+    expect(body.safeParse({ entryIds: ok.entryIds, description: 'x' }).success, 'lines missing').toBe(false);
+  });
+  it('recheckBody.head.alg_version takes 1 and 2, nothing else (SC6: every post-cut-over export head is 2)  [red if: still z.literal(1)]', () => {
+    const alg = (recheckBody.shape.head as unknown as { unwrap: () => { shape: { alg_version: { safeParse: (v: unknown) => { success: boolean } } } } }).unwrap().shape.alg_version;
+    expect([1, 2, 3, 0, '2'].map((v) => alg.safeParse(v).success)).toEqual([true, true, false, false, false]);
+  });
+  it('the 201 body is exactly {reversals (2 or more), entry}; a draftCount key is refused  [red if: the ledger\'s draftCount reaches the wire]', () => {
+    const r = find(COMBINE)!;
+    const ok = (r.responses as Record<number, { schema?: { safeParse: (v: unknown) => { success: boolean } } }>)[201]!.schema!;
+    const p = (n: number) => ({ entryId: u(n), journalNumber: String(n) });
+    expect(ok.safeParse({ reversals: [p(1), p(2)], entry: p(3) }).success).toBe(true);
+    expect(ok.safeParse({ reversals: [p(1)], entry: p(3) }).success, 'one reversal').toBe(false);
+    expect(ok.safeParse({ reversals: [p(1), p(2)], entry: p(3), draftCount: 2 }).success, 'draftCount').toBe(false);
   });
 });
 

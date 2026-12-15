@@ -59,6 +59,8 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'insert:public.raw_transaction_payload.raw_transaction_id', 'insert:public.raw_transaction_payload.entity_id', 'insert:public.raw_transaction_payload.payload',
     -- POLY-191 (ruling §3, addendum 5): exactly the drafts' and rules' write columns; poly_worker holds none (D2), no UPDATE on draft_line or rule
     'insert:public.draft.entity_id', 'insert:public.draft.raw_transaction_id', 'insert:public.draft.memo', 'update:public.draft.memo', 'update:public.draft.entry_id',
+    -- POLY-223 (ruling §2.1; seceng to review this diff): poly_app inserts link rows (the INSERT policy is has_role manager; app.check_entry_original checks each row); no UPDATE
+    'insert:public.journal_entry_original.entity_id', 'insert:public.journal_entry_original.entry_id', 'insert:public.journal_entry_original.original_id',
     'insert:public.draft_line.entity_id', 'insert:public.draft_line.draft_id', 'insert:public.draft_line.line_no', 'insert:public.draft_line.account_id', 'insert:public.draft_line.side', 'insert:public.draft_line.amount', 'insert:public.draft_line.memo',
     'insert:public.rule.entity_id', 'insert:public.rule.match_kind', 'insert:public.rule.pattern', 'insert:public.rule.offset_account_id', 'insert:public.rule.source_raw_transaction_id',
     -- POLY-65 (S19): the bank-category map's write columns; version, created_by and the timestamps are set by trigger
