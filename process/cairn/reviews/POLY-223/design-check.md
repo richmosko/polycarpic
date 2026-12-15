@@ -1,6 +1,6 @@
 # POLY-223: design check of the built Combine screens (ux-designer)
 
-Built shots: frontend-lead-223 `temp/poly-223-built/`. Build: frontend local 2a09f235 (branch 2ec5709d plus one unpushed fix). There are 48 PNGs, all read. Reference: `docs/DESIGN/styled-screens/combine-entries.html` and spec § Combining entries @ 9e2fbe24. ✓ means the shot matches; Fn is a finding and Gn a gap below.
+Built shots: frontend-lead-223 `temp/poly-223-built/`. Build: frontend local 2a09f235 (branch 2ec5709d plus one unpushed fix). There are 50 PNGs, all read, including the 22:32 re-shots. Reference: `docs/DESIGN/styled-screens/combine-entries.html` and spec § Combining entries @ 9e2fbe24. ✓ means the shot matches; Fn is a finding and Gn a gap below.
 
 | State | 1280 | 390 |
 |---|---|---|
@@ -14,7 +14,8 @@ Built shots: frontend-lead-223 `temp/poly-223-built/`. Build: frontend local 2a0
 | viewer | ✓ (no tick boxes, no bar, short card line) | ✓ |
 | posted-empty | ✓ | ✓ |
 | posted-empty-viewer (extra) | ✓ "Entries appear here once a manager posts them." | ✓ |
-| combine | ✓; G1 | ✓; G1 |
+| combine | ✓ | ✓ |
+| combine-adds (scrolled #combine) | ✓ "holding the three bank transactions", "none returns" | ✓ |
 | combine-about | ✓ | ✓ (in place) |
 | combine-lines | ✓ (a different edit from the drawing: a memo, plus a new line with no category, Combine disabled with "Choose a category for line 6 to post."; changed dots shown) | ✓ |
 | combine-off | ✓ (line 4 lowered rather than line 5 removed; same difference, hint and disabled Combine) | ✓ |
@@ -34,11 +35,13 @@ No ID or signed amount breaks across lines in any shot (subtitle, toast, trail).
 ## Findings
 
 - **F1. The combined entry's rows keep a tint after posting.** In combine-done, and in the popover shots taken over it, both rows of JE-000022 have the selection tint while their tick box is clear. The spec says the selection clears after posting. If the tint is the selection's, remove it. If it is a deliberate "just changed" highlight shared with Ungroup and Correct entry, say so and it stands.
-- **G1. Posting adds for three entries is not in any shot.** The #combine dialog scrolls at 800 px and at 844 px, so its line 2 ("holding the three bank transactions") is never in view. The two-entry and $0.00 forms are in view and match. Needed: one shot of #combine scrolled to Posting adds, at either width.
+- **G1 (closed).** The 22:32 re-shots add combine-adds at both widths, and Posting adds for three entries matches. The re-shot combine-about, combine-lines and combine-off were read again and still match.
+
+**Must fix:** F1, if the tint is the selection's. **May ship:** none. **Not checked:** none.
 
 ## Notes (not findings)
 
 - The toast in combine-done names the wrong originals (JE-000014 and JE-000015 into JE-000022). The mocked 201 causes this (README), not the build.
 - On Posted, a grouped or combined entry's category tag reads "Not deductible" with no account number, while a single entry's reads "7150 · Not deductible". Each row of such an entry also repeats the category. This looks like existing Posted behaviour, not new in this build. The lead decides whether it is a follow-up.
 
-**Verdict: the built screens match the design except F1, with G1 not checked.** The final line follows the F1 answer and the G1 shot.
+**Verdict: the built screens match the design except F1.** F1 is must-fix unless frontend shows it is a deliberate highlight shared with Ungroup and Correct entry; that is the only open item.
