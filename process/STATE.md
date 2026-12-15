@@ -15,11 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. Two parallel Light loops of milestone `POLY-D` merged 2026-12-15: POLY-230 (Receiver: cache milestone windows) via PR [#236](https://github.com/richmosko/polycarpic/pull/236), no doc changes; POLY-229 (CI: split the backup job) via PR [#237](https://github.com/richmosko/polycarpic/pull/237), INFRA 1.3.65; follow-ups go on POLY-187._
+**POLY-232 — M2a inputs: lists and wording** (cairn), milestone `POLY-M2a`, branch `feature/poly-232-m2a-inputs`, started 2026-12-15, status In Progress. Goal: options for the Principal to pick from (Trust and Corporation category lists; contra toggle wording) before POLY-215 and POLY-209 build. The Principal granted the whole of `POLY-M2a` with merges on 2026-12-15; the staging read of migration 0058 is folded into the read at the milestone's close.
+
+- **Before it:** two parallel Light loops of milestone `POLY-D` merged 2026-12-15: POLY-230 (Receiver: cache milestone windows) via PR [#236](https://github.com/richmosko/polycarpic/pull/236), no doc changes; POLY-229 (CI: split the backup job) via PR [#237](https://github.com/richmosko/polycarpic/pull/237), INFRA 1.3.65; follow-ups go on POLY-187.
 
 - **Before them:** POLY-223 (Combine posted entries) merged 2026-12-15 via PR [#234](https://github.com/richmosko/polycarpic/pull/234) — ARCH 1.61.0, SECURITY 1.55.0, DESIGN 0.52.0, INFRA 1.3.64, migration 0058; it closed milestone `POLY-M2`; follow-ups filed via PR [#235](https://github.com/richmosko/polycarpic/pull/235).
-
-- **Next:** milestone `POLY-M2a`, on the Principal's grant in a fresh session; it starts with POLY-232 (options for the Principal to pick from) and every tier is set. The staging read of migration 0058 waits for the Principal's go-ahead.
 
 - **Before it:** POLY-63 (Per-entity dashboard) merged 2026-12-15 via PR [#233](https://github.com/richmosko/polycarpic/pull/233) — DESIGN 0.51.0, SECURITY 1.54.0, no migration.
 
