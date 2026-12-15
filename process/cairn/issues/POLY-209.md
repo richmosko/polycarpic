@@ -45,3 +45,10 @@ The Principal's pick, 2026-12-15, on the last open question: the 5000 group carr
 ### @team-lead — 2026-12-15
 
 Feature started under the Principal's milestone grant of 2026-12-15, beside POLY-215. Branch: `feature/poly-209-chart-templates`. Tier Standard, architect the one reviewer. Order: the product-manager checks every form line against the current IRS instructions and writes the final lists; the designer draws the chooser; the architect writes the inventory (how templates are stored, whether a per-type group label or balance-sheet rows need a schema change, whether a user can remove unused template categories). The contra rows wait for POLY-215 to merge. If anything reaches the account shape guard the tier rises and it goes to the Principal. Estimate $30–50. STATE's pointer for this loop rides the POLY-215 branch.
+
+### @team-lead — 2026-12-15
+
+Lead's calls on the product-manager's questions (template-rows.md @ 24fdcc93), each shown to the Principal as a change from candidate C when the list goes for approval before the build:
+- Q1 add Trust 4350 "Business income". Q2 `business` preselects Corporation; `holding` stays bare; any type may choose any template. Q3 no automatic seeding of existing entities. Q4 per-type labels for the 6000 and 7000 groups by the same mechanism as 5000. Q5 drop Corporation 6055 (a carryforward is a computation, not a transaction). Q6 keep 7150 as candidate C has it. Q7 4415 stays non-contra in all three templates. Q8 rename Trust 4560 "Federal income tax refund". Q9 loans to shareholders are not seeded. Q10 (an asset parent with no nature class) is the architect's.
+- Unconfirmed form lines: the product-manager reads the form PDFs themselves (1041, 1120, 1120-S, 1125-A) and confirms or corrects each; what stays unconfirmed stays marked.
+- Not decided: the architect's six inventory points (@ 8646673c), which wait for the designer's drawings; criterion 3's scope (edit a template, save a chart as a template) is the Principal's.
