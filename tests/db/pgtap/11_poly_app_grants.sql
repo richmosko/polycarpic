@@ -15,6 +15,7 @@ INSERT INTO want_tbl VALUES ('app.tx_identity','SELECT'), ('drizzle.__drizzle_mi
   -- POLY-107 (seceng P1): the ledger reads. journal_entry has no table-level row: its SELECT is column-exact (created_txid is not readable).
   ('public.entity_journal_counter','SELECT'), ('public.journal_line','SELECT'), ('public.ledger_account','SELECT'),
   ('public.journal_chain','SELECT'), -- POLY-109: head()
+  ('public.journal_entry_original','SELECT'), ('public.journal_entry_original','INSERT'), -- POLY-223 §2.1: the link rows (INSERT policy has_role manager; app.check_entry_original checks each)
   -- POLY-108 (seceng S0.5): custodial_account is readable by poly_app.
   ('public.custodial_account','SELECT'),
   -- POLY-205 (ruling 5.2, KP11): the published credential keys, which web reads before sealing. SELECT only; the worker's definer writes it.
@@ -59,6 +60,9 @@ INSERT INTO want_col VALUES
   ('public.custodial_account','account_type','INSERT'), ('public.custodial_account','number_mask','INSERT'), ('public.custodial_account','name','UPDATE'),
   -- POLY-64 (seceng second batch row 1 and 4): 0038's poly_app column grants, exactly. provider_connection has no table-level SELECT, so its seven readable columns are listed
   -- (the four sealed ones are not); no linked_by_user_id on INSERT (RC1), no UPDATE on provider_connection (RC2); neither role gets status on raw_transaction.
+  -- POLY-223 §2.1: the link table's table-level SELECT and INSERT, read as its three columns
+  ('public.journal_entry_original','entity_id','SELECT'), ('public.journal_entry_original','entry_id','SELECT'), ('public.journal_entry_original','original_id','SELECT'),
+  ('public.journal_entry_original','entity_id','INSERT'), ('public.journal_entry_original','entry_id','INSERT'), ('public.journal_entry_original','original_id','INSERT'),
   ('public.provider_connection','id','SELECT'),
   ('public.provider_connection','entity_id','SELECT'),
   ('public.provider_connection','created_at','SELECT'),
@@ -163,10 +167,10 @@ SELECT is(to_regprocedure('app.enter_asserted_user(uuid, uuid)')::text, NULL, 'a
 
 -- Granted to the role itself (the second reading).
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_table_grants WHERE grantee='poly_app'),
-  ARRAY['app.credential_public_key','app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.custodial_feed_current','public.custodial_feed_range','public.draft','public.draft_line','public.entity','public.entity_journal_counter','public.import_batch','public.journal_chain','public.journal_line','public.ledger_account','public.membership','public.notification','public.provider_account','public.provider_category_map','public.raw_transaction','public.raw_transaction_payload','public.rule','public.tax_tag'],
+  ARRAY['app.credential_public_key','app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.custodial_feed_current','public.custodial_feed_range','public.draft','public.draft_line','public.entity','public.entity_journal_counter','public.import_batch','public.journal_chain','public.journal_entry_original','public.journal_line','public.ledger_account','public.membership','public.notification','public.provider_account','public.provider_category_map','public.raw_transaction','public.raw_transaction_payload','public.rule','public.tax_tag'],
   'granted: table grants name only the tenant tables, the ledger reads, tx_identity and __drizzle_migrations');
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('app.credential_public_key','public.audit_event','public.custodial_account','public.custodial_feed_current','public.custodial_feed_range','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations','public.import_batch','public.provider_account','public.raw_transaction','public.raw_transaction_payload','public.tax_tag')),
-  ARRAY['public.draft','public.draft_line','public.entity_type','public.invitation','public.journal_chain','public.journal_entry','public.provider_category_map','public.provider_connection','public.rule'], 'granted: column grants beyond the table-level ones are on entity_type, invitation, journal_entry and provider_connection (POLY-64) only (no BetterAuth table, no email_challenge)');
+  ARRAY['public.draft','public.draft_line','public.entity_type','public.invitation','public.journal_chain','public.journal_entry','public.journal_entry_original','public.provider_category_map','public.provider_connection','public.rule'], 'granted: column grants beyond the table-level ones are on entity_type, invitation, journal_entry and provider_connection (POLY-64) only (no BetterAuth table, no email_challenge)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_app'),
   ARRAY['app.accept_offer','app.begin_export','app.complete_export','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.feed_start_at','app.has_role','app.issue_invitation','app.issue_offer','app.map_provider_account','app.mint_job_grant','app.move_feed_start','app.my_entity_members','app.my_locked_count','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.own_person_present','app.owner_count','app.recent_auth_ok','app.recheck_export','app.remove_ledger_account','app.revoke_my_session','app.role_entities','app.route_import_drafts','app.seat_locked_self','app.second_step_required','app.unlink_connection','app.visible_entities','app.withdraw_invitation'],
   'granted: routine_privileges lists exactly these functions (POLY-174 adds nine; POLY-222 route_import_drafts)');

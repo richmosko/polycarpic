@@ -94,7 +94,7 @@ describe('a populated ledger is chained by the migration', () => {
   it('the run succeeds', () => { expect(m.code, m.text).toBe(0); });
   it('every entry is linked in number order from the seed, with the reference hashes; the head is the last link', () => {
     for (const e of [L1, L2]) {
-      const want = expectedChain(m.db, e, LEDGER.filter((x) => x.entity === e).map((x) => x.id));
+      const want = expectedChain(m.db, e, LEDGER.filter((x) => x.entity === e).map((x) => x.id), 1); // 0042's backfill writes version 1; 0058 rewrites nothing
       expect(chainOf(m.db, e), e).toEqual(want);
       expect(headOf(m.db, e)).toEqual({ lastNumber: want.length, headNumber: want.length, headHash: want.at(-1)!.entryHash });
     }
@@ -123,7 +123,7 @@ describe('a populated ledger is chained by the migration', () => {
       await c.commit();
     } finally { await c.end(); }
     expect(chainOf(m.db, L1).map((x) => x.entryId)).toEqual([id(1), id(2), id(3), id(4), next]);
-    expect(chainOf(m.db, L1)).toEqual(expectedChain(m.db, L1, [id(1), id(2), id(3), id(4), next]));
+    expect(chainOf(m.db, L1)).toEqual(expectedChain(m.db, L1, [id(1), id(2), id(3), id(4), next], [1, 1, 1, 1, 2])); // POLY-223: the next posting is version 2
   });
 });
 

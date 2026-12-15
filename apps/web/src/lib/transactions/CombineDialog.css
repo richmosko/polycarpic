@@ -1,0 +1,22 @@
+/* Combining entries (POLY-223): DESIGN screen.css § combine-entries.html, under .txn like transactions.css. Tokens only.
+   The tick box on each entry's first row on Posted, the selection bar's reason, and the dialog's "From JE-n" under each bank memo. */
+.txn .posted-list.is-selectable .posted-row { grid-template-columns: 16px 64px minmax(0, 1.4fr) minmax(0, 1fr) 120px 96px 112px; }
+.txn .posted-check { display: flex; align-items: center; }
+.txn .posted-check .pending-checkbox { margin: 0; width: 16px; height: 16px; accent-color: var(--primary); }
+.txn .posted-row.is-selected { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+/* DESIGN screen.css .cb-dock: after the list, sticky at the bottom at every width, so ticking a row moves no row. */
+.txn .cb-dock { position: sticky; bottom: 12px; z-index: 5; margin-top: 12px; }
+.txn .cb-dock .cb-help { margin: 0 0 6px; padding: 6px 10px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.txn .cb-dock .bulk-bar { margin-bottom: 0; position: static; }
+.txn .cb-help.is-blocked { display: flex; align-items: flex-start; gap: 6px; color: var(--foreground); }
+.txn .cb-why-icon { flex: none; margin-top: 1px; color: var(--muted-foreground); }
+.txn .cb-from { display: block; font-size: 11px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; }
+.txn .ml-note.cb-zero-note { padding-top: 8px; color: var(--foreground); }
+.txn .cb-empty { padding: 32px 0 24px; text-align: center; }
+.txn .cb-empty .empty-title { font-size: 14px; font-weight: 600; color: var(--foreground); margin-bottom: 4px; }
+.txn .cb-empty .empty-sub { margin: 0 auto; max-width: 440px; line-height: 1.5; color: var(--muted-foreground); font-size: 13px; }
+.txn .cb-dialog .je-modal-subtitle .mono, .txn .cb-nw, .txn .ci-corrected-by .mono { white-space: nowrap; }
+@media (max-width: 760px) {
+  .txn .posted-list.is-selectable .posted-row { grid-template-columns: 16px minmax(0, 1fr) auto; grid-template-areas: "check date jid" ". payee amt" ". acct acct" ". who who"; }
+  .txn .posted-list.is-selectable .posted-check { grid-area: check; align-self: start; padding-top: 1px; }
+}

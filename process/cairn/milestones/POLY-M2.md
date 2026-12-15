@@ -3,7 +3,7 @@ id: POLY-M2
 name: Ledger, Import & Dashboard
 kind: product
 major: POLY-V1
-status: in-progress
+status: done
 target_tag: null
 ga: false
 ---

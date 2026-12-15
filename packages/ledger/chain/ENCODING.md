@@ -1,6 +1,8 @@
-# Ledger hash chain: canonical encoding, `alg_version` 1
+# Ledger hash chain: canonical encoding, `alg_version` 1 and 2
 
-This file is the specification. Three things implement it and share no code: `app.chain_entry()` (writes the chain), `verify-v1.sql` (judges it, in the database and in the restore drill) and the test-only TypeScript reference encoder (`tests/db/helpers/chain-encoder.ts`), which produces the expected values in `vectors.json`.
+This file is the specification. Three things implement it and share no code: `app.chain_entry()` (writes the chain), the verifiers (`verify.sql` judges versions 1 and 2, in the database and in the restore drill; `verify-v1.sql` is version 1 frozen, for a restored instance that predates version 2) and the test-only TypeScript reference encoder (`tests/db/helpers/chain-encoder.ts`), which produces the expected values in `vectors.json` (version 1) and `vectors-v2.json` (version 2).
+
+Version 1 is specified first, as written; [Version 2](#version-2) adds one block to it.
 
 The encoded columns and their order are in [`fields-v1.json`](fields-v1.json), the one machine-readable list. Its array order is the encoding order: E2 to E12 for the entry, L1 to L10 for each line.
 
@@ -84,3 +86,17 @@ The first vector of `vectors.json`, "plain two-line entry". Each row is one fiel
 `prev_hash` (this entity's seed): `4affd9213b35d893105b3302e4ac9f0a431c1a98119b8c618924a2bf81f37ea5`
 
 `entry_hash = sha256(prev_hash ‖ the rows above, concatenated)`: `5ac1bdf73af78313d4aac0e7e65f38fff01110d2804177e20561e8e26ecb163f`
+
+## Version 2
+
+Every chain row written from migration `0058` on is version 2; a row claiming any other version is refused at insert (`journal_chain_10_version`). Rows written before it stay version 1 and are never re-hashed. A verifier builds each entry's canonical form at the version of that entry's own chain row.
+
+**Canonical(entry)** at version 2 is, in order:
+
+- E1, `alg_version` (the text `2`);
+- E2 to E13, as version 1;
+- **E14, the originals count**: the number of rows of `journal_entry_original` whose `entry_id` is this entry, in this entry's entity (the text `0` for an entry that combines nothing);
+- **E15 onward, each original's id**: `original_id` as `uuid::text`, one field each, ascending by uuid. The uuid order is byte order, which equals the code-unit order of the lowercase text; a text sort under a locale collation is never used;
+- then, for each line in `line_no` ascending, L1 to L10, as version 1.
+
+Every field is encoded as in [Bytes](#bytes); the seed and the link rule are unchanged. The encoded originals are exactly the table's rows for the entry: a link row is accepted only for an entry not yet chained, so a row added, removed or changed afterwards is a `hash_mismatch` at that entry. A link row whose `entry_id` has no version-2 chain row, or names no entry of the entity, is covered by no hash, and a verifier reports it as `hash_mismatch` at that entry's journal number, or at 1 when the entry does not exist.

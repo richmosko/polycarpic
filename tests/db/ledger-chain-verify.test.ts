@@ -153,9 +153,10 @@ describe('each break has its code and its journal number (H22, H26)', () => {
     drop(c, 1, { link: true });
     expect(verdict(c.e)).toEqual(['number_gap', 1]);
   });
-  it('a link relabelled to another version: unknown_alg at 2, never skipped', async () => {
+  it('a link relabelled to another version: unknown_alg at 2, never skipped (POLY-223: 2 is known now, so the fault is 3, the CHECK dropped for it)', async () => {
     const c = await chained();
-    fault(`UPDATE public.journal_chain SET alg_version = 2 WHERE entry_id = '${c.ids[1]}'`);
+    must(`ALTER TABLE public.journal_chain DROP CONSTRAINT IF EXISTS journal_chain_alg_version_check`, f.db);
+    fault(`UPDATE public.journal_chain SET alg_version = 3 WHERE entry_id = '${c.ids[1]}'`);
     expect(verdict(c.e)).toEqual(['unknown_alg', 2]);
   });
   // The link is consistent with its own (wrong) prev_hash, so only the comparison with the link before can see it.
@@ -163,7 +164,7 @@ describe('each break has its code and its journal number (H22, H26)', () => {
     const c = await chained();
     const forged = Buffer.alloc(32, 7);
     const { entry, lines } = storedEntry(f.db, c.ids[1]!);
-    const hash = link(forged, entry, lines).toString('hex');
+    const hash = link(forged, entry, lines, '2').toString('hex'); // POLY-223: the rows are version 2
     fault(`UPDATE public.journal_chain SET prev_hash = decode('${forged.toString('hex')}', 'hex'), entry_hash = decode('${hash}', 'hex') WHERE entry_id = '${c.ids[1]}'`);
     expect(verdict(c.e)).toEqual(['prev_mismatch', 2]);
   });
@@ -171,7 +172,7 @@ describe('each break has its code and its journal number (H22, H26)', () => {
     const c = await chained(1);
     const forged = Buffer.alloc(32, 9);
     const { entry, lines } = storedEntry(f.db, c.ids[0]!);
-    const hash = link(forged, entry, lines).toString('hex');
+    const hash = link(forged, entry, lines, '2').toString('hex'); // POLY-223: the rows are version 2
     fault(`UPDATE public.journal_chain SET prev_hash = decode('${forged.toString('hex')}', 'hex'), entry_hash = decode('${hash}', 'hex') WHERE entry_id = '${c.ids[0]}'`);
     fault(`UPDATE public.entity_journal_counter SET head_hash = decode('${hash}', 'hex') WHERE entity_id = '${c.e}'`);
     expect(verdict(c.e)).toEqual(['prev_mismatch', 1]);

@@ -12,7 +12,12 @@ function listed(): string[] {
   const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
   const all = [...sh.matchAll(/^LEDGER_TRIGGERS='([^']*)'/gm)];
   expect(all, 'one LEDGER_TRIGGERS assignment').toHaveLength(1);
-  return all[0]![1]!.split(/\s+/).filter(Boolean);
+  return entries().map((e) => e.replace(/@\d+$/, ''));
+}
+/** The raw entries, `@n` tags kept (POLY-223 Addendum 2, A2.2). */
+function entries(): string[] {
+  const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
+  return [...sh.matchAll(/^LEDGER_TRIGGERS='([^']*)'/gm)][0]![1]!.split(/\s+/).filter(Boolean);
 }
 
 let db: string;
@@ -54,7 +59,20 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
     expect(listed().filter((n) => n.startsWith('app.credential_public_key:')), 'the replace-audit trigger and the no-truncate guard are on the list').toHaveLength(2);
     // POLY-219 (ruling §2.6, seceng SC11): 135 -> 138, the X5 trigger and X4's two, each ENABLE ALWAYS. [red if: one is left off the list or set ENABLE]
     expect(listed()).toEqual(expect.arrayContaining(['public.journal_entry:journal_entry_41_import_repoint', 'public.journal_entry:journal_entry_49_reversed_drafts', 'public.draft:draft_49_entry_live']));
-    expect(listed()).toHaveLength(138);
+    // POLY-223 (ruling §2.2, §2.5, §6): 138 -> 147, the link table's eight and the chain's version guard, each ENABLE ALWAYS. [red if: one is left off the list]
+    expect(listed()).toEqual(expect.arrayContaining([
+      ...['05_refuse', '15_check', '49_count', '90_append_only', '91_no_truncate', '95_write_seq_ins', '95_write_seq_upd', '95_write_seq_del'].map((t) => `public.journal_entry_original:journal_entry_original_${t}`),
+      'public.journal_chain:journal_chain_10_version',
+    ]));
+    expect(listed()).toHaveLength(147);
+  });
+  it('A2.2: the 9 entries 0058 adds carry @59, and no other entry carries a tag  [red if: a new trigger is untagged (a pre-0058 restore FAILs DR9), or an old one is tagged (a restore skips it)]', () => {
+    const tagged = entries().filter((e) => e.includes('@'));
+    expect(tagged.sort()).toEqual([
+      ...['05_refuse', '15_check', '49_count', '90_append_only', '91_no_truncate', '95_write_seq_ins', '95_write_seq_upd', '95_write_seq_del'].map((t) => `public.journal_entry_original:journal_entry_original_${t}@59`),
+      'public.journal_chain:journal_chain_10_version@59',
+    ].sort());
+    expect(entries().filter((e) => /@/.test(e) && !/^[a-z_.]+:[a-z_0-9]+@\d+$/.test(e)), 'the tag form is <entry>@<n>').toEqual([]);
   });
   it('a trigger added without a list entry is reported, and so is a listed trigger that is gone or no longer ALWAYS', () => {
     expect(gaps(`CREATE TRIGGER qa_extra BEFORE TRUNCATE ON public.journal_chain FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();

@@ -11,4 +11,5 @@ export { postSelected, BUDGET_MS, type RowResult, type RowStatus, type Run, type
 export { cleanBankText, rulePattern } from './text.ts';
 export { confirm, confirmRow, removeRule, save, type Basis, type DialogEntry, type Posted, type RowRef, type SaveInput, type SelectedRow } from './write.ts';
 export { ungroupEntry } from './ungroup.ts';
+export { combineEntries } from './combine.ts';
 export { recentActivity, RECENT_DEFAULT, RECENT_MAX, type RecentRow } from './recent.ts';

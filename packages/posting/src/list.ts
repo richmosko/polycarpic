@@ -220,7 +220,7 @@ function byOf(manager: boolean, names: Map<string, string>): (actorId: string) =
 }
 
 const trailOf = (trail: readonly TrailEntry[], by: (actorId: string) => PostedBy): ManualTrailEntry[] =>
-  trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines, replacedBy: t.replacedBy }));
+  trail.map((t) => ({ journalNumber: t.journalNumber, role: t.role, depth: t.depth, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt, lines: t.lines, replacedBy: t.replacedBy }));
 
 /** `one_line` under two bank lines; otherwise the exact pairing of the entry's rows, all loaded (Addendum 1 A1.2), decides, and gives each row its line. */
 function pairedOf(bank: readonly BankLine[], rows: readonly RawRead[]): { ungroupable: PostedRow['ungroupable']; lines: Map<string, number> | null } {

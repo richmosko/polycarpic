@@ -123,7 +123,9 @@ describe('who reaches the tables', () => {
       'entity_type:entity_type_journal_select',
       'entity_write_seq:entity_write_seq_journal_insert', 'entity_write_seq:entity_write_seq_journal_select', 'entity_write_seq:entity_write_seq_journal_update',
       'journal_chain:journal_chain_journal_insert', 'journal_chain:journal_chain_journal_select', // POLY-109: chain_entry writes the link
-      'journal_entry:journal_entry_journal_select','journal_line:journal_line_journal_select',
+      'journal_entry:journal_entry_journal_select',
+      'journal_entry_original:journal_entry_original_journal_select', // POLY-223 §2.1: chain_entry and the mover read the link rows
+      'journal_line:journal_line_journal_select',
       'ledger_account:ledger_account_journal_delete', 'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert', // POLY-210 §4: the remove definer's delete
       'provider_account:provider_account_journal_select', 'provider_account:provider_account_journal_update', // POLY-220 §3.5: app.map_provider_account is the one writer of the mapping
       'provider_connection:provider_connection_journal_select', // POLY-220 B2
@@ -160,6 +162,7 @@ describe('who reaches the tables', () => {
       'public.journal_chain INSERT', // POLY-109
       'public.journal_chain SELECT', // POLY-109
       'public.journal_entry SELECT',
+      'public.journal_entry_original SELECT', // POLY-223 §2.1
       'public.journal_line SELECT',
       'public.ledger_account DELETE', // POLY-210 §4 (remove_ledger_account)
       'public.ledger_account INSERT(class,currency,entity_id,id,name,nature_class,normal_side,number,parent_id,system_key,tax_tag)',

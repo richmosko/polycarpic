@@ -120,6 +120,11 @@
       "source_ref",
       "created_at"
     ],
+    "public.journal_entry_original": [
+      "entity_id",
+      "entry_id",
+      "original_id"
+    ],
     "public.journal_line": [
       "id",
       "entry_id",

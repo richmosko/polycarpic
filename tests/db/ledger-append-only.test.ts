@@ -69,7 +69,7 @@ describe('R1: refusal with a SQLSTATE, never zero rows, for every role', () => {
   });
   it('with the referencing tables named, and with CASCADE: 42501 "TRUNCATE on journal_entry is not permitted" (the first table\'s trigger fires first); no row goes', async () => {
     await seed();
-    refusedKeepingRows('TRUNCATE public.journal_entry, public.journal_line, public.draft, public.draft_line, public.journal_chain', '42501', notPermitted('journal_entry')); // POLY-109: journal_chain references journal_entry
+    refusedKeepingRows('TRUNCATE public.journal_entry, public.journal_line, public.draft, public.draft_line, public.journal_chain, public.journal_entry_original', '42501', notPermitted('journal_entry')); // POLY-109: journal_chain references journal_entry; POLY-223: so does the link table
     refusedKeepingRows('TRUNCATE public.journal_entry CASCADE', '42501', notPermitted('journal_entry'));
   });
   // Mutant: journal_line's trigger dropped -> the plain TRUNCATE succeeds.

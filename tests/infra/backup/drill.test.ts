@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Files, fixtures, msToTs, plantObject, plantVersion, tsToMs } from './artifacts.ts';
 import { type Laptop, laptop } from './laptop.ts';
-import { TRIGGER_COUNT } from './ledger-triggers.ts';
+import { MIGRATIONS, TRIGGER_COUNT, UNTAGGED_COUNT } from './ledger-triggers.ts';
 import { APP_KEY, INSTANCE, KEY_ID, PROJECT, type Stack, attach, sh } from './stack.ts';
 import { type Fake, attachFake } from './uploader.ts';
 
@@ -82,11 +82,11 @@ describe('drill.sh on the real set (R8: DR1-DR12, the last line, --report): two 
     // R15: one DR9 line per instance, each PASS with its counts (2 entities, 7 entries, 16 lines: a correction and a tombstoned entity in the seed), every sub-check named in the PASS text, the newest entry's time
     const dr9 = lines(r.out, 'DR9');
     expect(dr9.map((l) => l.kind)).toEqual(['PASS', 'PASS']);
-    const COUNTS = '2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, ' + TRIGGER_COUNT + ' ledger triggers armed; newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ';
+    const COUNTS = '2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, ' + TRIGGER_COUNT + ' of ' + TRIGGER_COUNT + ' ledger triggers armed \\(migrations: ' + MIGRATIONS + '\\); newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ';
     expect(dr9.find((l) => /^"?dump: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?dump: ${COUNTS}"?$`));
     expect(dr9.find((l) => /^"?base: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?base: ${COUNTS} \\(\\d+ min before ${before[1]}, --before\\)$`)); // L5 on the base only, T and its source named (R15 result texts, exact)
     // POLY-109 ruling §7: one DR12 line per instance, counts only (H27)
-    expect(lines(r.out, 'DR12').map((l) => `${l.kind} ${l.text}`).sort()).toEqual(['PASS base: 2 entities, 7 entries chained and verified', 'PASS dump: 2 entities, 7 entries chained and verified']);
+    expect(lines(r.out, 'DR12').map((l) => `${l.kind} ${l.text}`).sort()).toEqual(['PASS base: 2 entities, 7 entries chained and verified (verify.sql)', 'PASS dump: 2 entities, 7 entries chained and verified (verify.sql)']);
     expect(c.DR8?.text, 'DR8 counts the one session the stack planted').toMatch(/\b1 sessions? counted/);
     expect(existsSync(report)).toBe(true);
     const md = readFileSync(report, 'utf8');
@@ -282,7 +282,7 @@ describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real r
   };
   const dr12 = (out: string) => lines(out, 'DR12').map((l) => `${l.kind} ${l.text}`).sort();
   const B_ID = `(SELECT id FROM public.entity WHERE name = 'seed-B')`;
-  const PASSES = (i: string) => `PASS ${i}: 2 entities, 7 entries chained and verified`;
+  const PASSES = (i: string) => `PASS ${i}: 2 entities, 7 entries chained and verified (verify.sql)`;
 
   it('DR12 judges each instance on its own rows: a chain row deleted in the restored dump only -> FAIL on dump (entry_unchained), PASS on base, both DR9 PASS; DR7 fails too, since the two copies now hold different row counts; `DRILL FAILED: DR12, DR7`, exit 1', () => {
     plant();
@@ -310,13 +310,135 @@ describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real r
 
   it('the verifier file missing from the checkout -> FAIL `(verifier file missing)` on each instance and no shell error (R9)', () => {
     plant();
-    const file = join(lap.dir, 'packages', 'ledger', 'chain', 'verify-v1.sql');
+    const file = join(lap.dir, 'packages', 'ledger', 'chain', 'verify.sql'); // POLY-223: the file a post-0058 copy is judged by
     renameSync(file, `${file}.away`);
     try {
       const r = lap.run('drill.sh', DRILL(beforeOf(SET)));
       expect(dr12(r.out), r.out.slice(-1800)).toEqual(['base', 'dump'].map((i) => `FAIL ${i}: the chain could not be read (verifier file missing)`));
       expect(r.err).not.toMatch(/No such file|unbound variable|syntax error/);
       expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: 'DRILL FAILED: DR12' });
+    } finally { renameSync(`${file}.away`, file); }
+  }, 600_000);
+
+  // POLY-223 ruling §6, §8.12, A1.3 (seceng SC7). The seeded stack is migrated past 0058, so its rows are version 2. A restore from before the cut-over
+  // and a chain holding both versions are made inside the restored copies: every chain row with journal_number <= k is re-hashed at version 1 and every
+  // later row at version 2 (each from its own rows, written here in SQL from ENCODING.md), the heads moved; for "before 0058" the link table is dropped.
+  const rehash = (k: number) => `SET TimeZone = 'UTC';
+CREATE TEMP TABLE qa_was AS SELECT tgrelid::regclass::text AS rel, tgname FROM pg_trigger WHERE NOT tgisinternal AND tgenabled = 'A' AND tgrelid IN ('public.journal_chain'::regclass, 'public.entity_journal_counter'::regclass);
+ALTER TABLE public.journal_chain DISABLE TRIGGER USER; ALTER TABLE public.entity_journal_counter DISABLE TRIGGER USER;
+DO $qa$
+DECLARE e uuid; r public.journal_entry; prev bytea; hf bytea; ob bytea; lf bytea; n bigint; v text;
+BEGIN
+  FOR e IN SELECT DISTINCT entity_id FROM public.journal_chain LOOP
+    prev := sha256(convert_to('polycarpic.ledger.chain.seed.v1', 'UTF8') || uuid_send(e));
+    FOR r IN SELECT j.* FROM public.journal_entry j JOIN public.journal_chain c ON c.entry_id = j.id WHERE j.entity_id = e ORDER BY j.journal_number LOOP
+      v := CASE WHEN r.journal_number <= ${k} THEN '1' ELSE '2' END;
+      SELECT count(*) INTO n FROM public.journal_line l WHERE l.entry_id = r.id;
+      SELECT string_agg(coalesce(int4send(octet_length(convert_to(f.value, 'UTF8'))) || convert_to(f.value, 'UTF8'), int4send(-1)), ''::bytea ORDER BY f.position) INTO hf
+        FROM unnest(ARRAY[v, r.entity_id::text, r.journal_number::text, r.id::text,
+          CASE WHEN isfinite(r.posting_date) THEN extract(year FROM r.posting_date)::int::text || to_char(r.posting_date::timestamp, '-MM-DD') ELSE r.posting_date::text END,
+          r.description, r.actor_kind, r.actor_id::text, r.reverses_entry_id::text, r.replaces_entry_id::text, r.source_ref,
+          CASE WHEN isfinite(r.created_at) THEN extract(year FROM r.created_at AT TIME ZONE 'UTC')::int::text || to_char(r.created_at AT TIME ZONE 'UTC', '-MM-DD"T"HH24:MI:SS.US"Z"') ELSE r.created_at::text END,
+          n::text]) WITH ORDINALITY AS f(value, position);
+      ob := ''::bytea;
+      IF v = '2' THEN
+        SELECT int4send(octet_length(convert_to(count(*)::text, 'UTF8'))) || convert_to(count(*)::text, 'UTF8')
+               || coalesce(string_agg(int4send(36) || convert_to(o.original_id::text, 'UTF8'), ''::bytea ORDER BY o.original_id), ''::bytea)
+          INTO ob FROM public.journal_entry_original o WHERE o.entity_id = e AND o.entry_id = r.id;
+      END IF;
+      SELECT string_agg(coalesce(int4send(octet_length(convert_to(f.value, 'UTF8'))) || convert_to(f.value, 'UTF8'), int4send(-1)), ''::bytea ORDER BY l.line_no, l.id, f.position) INTO lf
+        FROM public.journal_line l CROSS JOIN LATERAL unnest(ARRAY[l.line_no::text, l.id::text, l.entry_id::text, l.entity_id::text, l.account_id::text, l.currency,
+          l.native_amount::text, l.base_amount::text, l.fx_rate::text, l.memo]) WITH ORDINALITY AS f(value, position) WHERE l.entry_id = r.id;
+      UPDATE public.journal_chain SET alg_version = v::smallint, prev_hash = prev, entry_hash = sha256(prev || hf || ob || coalesce(lf, ''::bytea)) WHERE entry_id = r.id
+        RETURNING entry_hash INTO prev;
+    END LOOP;
+    UPDATE public.entity_journal_counter SET head_hash = prev WHERE entity_id = e;
+  END LOOP;
+END $qa$;
+DO $on$ DECLARE t record; BEGIN FOR t IN SELECT rel, tgname FROM qa_was LOOP EXECUTE format('ALTER TABLE %s ENABLE ALWAYS TRIGGER %I', t.rel, t.tgname); END LOOP; END $on$;
+`;
+  /** Run a SQL file in a restored copy (the file sits in the laptop checkout; psql reads it on stdin, so no shell quoting touches it). */
+  const fileIn = (which: 'dump' | 'base', sql: string) => {
+    const f = join(lap.dir, `qa-223-${which}-${Math.random().toString(36).slice(2, 8)}.sql`);
+    writeFileSync(f, `\\set ON_ERROR_STOP on\n${sql}`);
+    return `docker exec -i "$SC_${which.toUpperCase()}" psql -U postgres -X -q -d polycarpic < '${f}' > /dev/null`;
+  };
+  const tamperedFile = (o: { dump?: string; base?: string }) => {
+    let m = '';
+    const put = (line: RegExp, to: string) => { m = m ? lap.mutantInfraFrom(m, 'drill.sh', line, to) : lap.mutantInfra('drill.sh', line, to); };
+    if (o.dump) put(DUMP_LINE, `$1if restore_dump; then SC_DUMP=$SC; else SC_DUMP=''; fi; [ -z "$SC_DUMP" ] || ${fileIn('dump', o.dump).replace(/\$/g, '$$$$')}`);
+    if (o.base) put(BASE_LINE, `$1if restore_base; then SC_BASE=$SC; else SC_BASE=''; fi; [ -z "$SC_BASE" ] || ${fileIn('base', o.base).replace(/\$/g, '$$$$')}`);
+    return m;
+  };
+  const LOOK_BEFORE_0058 = `DROP TABLE public.journal_entry_original CASCADE; DROP TRIGGER journal_chain_10_version ON public.journal_chain;
+DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations);`;
+  const BEFORE_0058 = `${rehash(1_000_000)} ${LOOK_BEFORE_0058}`;
+  const dr9Of = (out: string, inst: string) => lines(out, 'DR9').find((l) => new RegExp(`^"?${inst}: `).test(l.text));
+
+  it('SC7, §8.12: the happy run on the seeded (post-0058) stack names verify.sql on both instances', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)));
+    expect(dr12(r.out), r.out.slice(-1800)).toEqual(['base', 'dump'].map((i) => `PASS ${i}: 2 entities, 7 entries chained and verified (verify.sql)`));
+  }, 600_000);
+  it('SC7, §8.12, A2.5: a restore from before 0058 (58 migrations, every row version 1, no link table, no version guard): PASS DR9 with 138 of 138 armed (migrations: 58) and PASS DR12 (verify-v1.sql) on both  [red if: the picker inverted, verify.sql picked for a link-less copy, or the tag filter inverted]', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: BEFORE_0058, base: BEFORE_0058 }) });
+    expect(dr12(r.out), r.out.slice(-1800)).toEqual(['base', 'dump'].map((i) => `PASS ${i}: 2 entities, 7 entries chained and verified (verify-v1.sql)`));
+    expect(lines(r.out, 'DR9').map((l) => l.kind), r.out.slice(-1800)).toEqual(['PASS', 'PASS']);
+    expect(UNTAGGED_COUNT).toBe(138);
+    for (const i of ['dump', 'base']) expect(dr9Of(r.out, i)?.text).toContain(`, ${UNTAGGED_COUNT} of ${UNTAGGED_COUNT} ledger triggers armed (migrations: ${MIGRATIONS - 1}); newest entry `);
+  }, 600_000);
+  it('SC7, AC 6: a chain holding both versions (rows 1–2 at version 1, the rest at 2) reads PASS (verify.sql) on both instances', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: rehash(2), base: rehash(2) }) });
+    expect(dr12(r.out), r.out.slice(-1800)).toEqual(['base', 'dump'].map((i) => `PASS ${i}: 2 entities, 7 entries chained and verified (verify.sql)`));
+  }, 600_000);
+  it('SC7, A1.3, A2.6: a dump rewritten to look pre-0058 (row 59 deleted, link table and version guard dropped) that keeps its version-2 rows: DR9 PASSes it (138 of 138), DR12 FAILs it (verify-v1.sql reports unknown_alg); the other copy PASSes  [red if: the picker hides a v2 row]', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: LOOK_BEFORE_0058 }) });
+    expect(dr9Of(r.out, 'dump')?.text, r.out.slice(-1800)).toContain(`${UNTAGGED_COUNT} of ${UNTAGGED_COUNT} ledger triggers armed (migrations: ${MIGRATIONS - 1})`);
+    const got = dr12(r.out);
+    expect(got.find((l) => l.startsWith('FAIL dump:')), r.out.slice(-1800)).toMatch(/^FAIL dump: 2 of 2 entities break \(unknown_alg x2\)/);
+    expect(got).toContain('PASS base: 2 entities, 7 entries chained and verified (verify.sql)');
+    expect(last(r.out)).toMatch(/^DRILL FAILED: .*\bDR12\b/);
+  }, 600_000);
+  it('A2.5: a post-0058 dump with journal_chain_10_version dropped: FAIL DR9 on dump naming it, without its @59 tag; base PASSes  [red if: the tag hides a required trigger]', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: 'DROP TRIGGER journal_chain_10_version ON public.journal_chain;' }) });
+    const d = lines(r.out, 'DR9');
+    expect(d.find((l) => /^"?dump: /.test(l.text)), r.out.slice(-1800)).toMatchObject({ kind: 'FAIL' });
+    expect(dr9Of(r.out, 'dump')!.text).toContain('L4 a ledger trigger is missing or not ENABLE ALWAYS: journal_chain.journal_chain_10_version (mode absent)');
+    expect(dr9Of(r.out, 'dump')!.text).not.toContain('@59');
+    expect(d.find((l) => /^"?base: /.test(l.text))?.kind).toBe('PASS');
+    expect(last(r.out)).toMatch(/^DRILL FAILED: .*\bDR9\b/);
+  }, 600_000);
+  it('A2.3: the link table dropped while the record says 59: FAIL DR9 "the migration record (59) and the schema disagree (journal_entry_original absent)"  [red if: a schema missing its table passes on the record alone]', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: 'DROP TABLE public.journal_entry_original CASCADE;' }) });
+    expect(dr9Of(r.out, 'dump'), r.out.slice(-1800)).toMatchObject({ kind: 'FAIL' });
+    expect(dr9Of(r.out, 'dump')!.text).toContain(`L4 the migration record (${MIGRATIONS}) and the schema disagree (journal_entry_original absent)`);
+    expect(last(r.out)).toMatch(/^DRILL FAILED: .*\bDR9\b/);
+  }, 600_000);
+  it('A2.3: the record says 58 while the link table is present: FAIL DR9 "the migration record (58) and the schema disagree (journal_entry_original present)"  [red if: a record lowered to skip the 9 triggers passes]', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: 'DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations);' }) });
+    expect(dr9Of(r.out, 'dump'), r.out.slice(-1800)).toMatchObject({ kind: 'FAIL' });
+    expect(dr9Of(r.out, 'dump')!.text).toContain(`L4 the migration record (${MIGRATIONS - 1}) and the schema disagree (journal_entry_original present)`);
+  }, 600_000);
+  it('A2.2: the migration count unreadable (the record table dropped): FAIL DR9 "<inst>: L4 could not be read; newest entry …", not an early return  [red if: the count is assumed, or the line stops before newest entry]', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: 'DROP TABLE drizzle.__drizzle_migrations;' }) });
+    expect(dr9Of(r.out, 'dump'), r.out.slice(-1800)).toMatchObject({ kind: 'FAIL' });
+    expect(dr9Of(r.out, 'dump')!.text).toMatch(/^"?dump: L4 could not be read; newest entry \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"?$/);
+  }, 600_000);
+  it('SC7, §8.12: verify.sql missing from the checkout: FAIL (verifier file missing) on the instance that needs it; a link-less instance still PASSes on verify-v1.sql', () => {
+    plant();
+    const file = join(lap.dir, 'packages', 'ledger', 'chain', 'verify.sql');
+    renameSync(file, `${file}.away`);
+    try {
+      const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ base: BEFORE_0058 }) });
+      expect(dr12(r.out), r.out.slice(-1800)).toEqual(['FAIL dump: the chain could not be read (verifier file missing)', 'PASS base: 2 entities, 7 entries chained and verified (verify-v1.sql)']);
+      expect(r.err).not.toMatch(/No such file|unbound variable|syntax error/);
     } finally { renameSync(`${file}.away`, file); }
   }, 600_000);
 

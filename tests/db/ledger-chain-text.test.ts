@@ -1,69 +1,42 @@
-// POLY-109c: the canonical encoding in the database (architect-ruling.md §3, §5.1; seceng H14, H16–H18, H20, H24, R3). The golden vectors are
-// loaded as rows and must be hashed by the chain trigger and accepted by the verifier; the column catalog is judged against fields-v1.json;
-// the verifier's SQL in the database is the repository's file, byte for byte.
+// POLY-109c: the canonical encoding in the database (architect-ruling.md §3, §5.1; seceng H14, H16–H18, H20, H24, R3). Split by POLY-223 (ruling §9):
+// the version-1 golden vectors are planted as chain rows, as an instance from before the cut-over holds them, and judged by both verifiers
+// (verify.sql in app.verify_chain, and verify-v1.sql prepared from the checkout); the version-2 vectors, produced by the writer, are
+// ledger-chain-v2.test.ts. The column catalog is judged against fields-v1.json; the verifiers in the database are the repository's files.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must, psql } from './helpers/pg';
 import { ID, expectGuardsArmed, ledgerFixture, postEntry, scratchEntity, seedAccounts, withLineGuardOff, type LedgerFx } from './helpers/ledger';
-import { CHAIN_DIR, fields, type Row } from './helpers/chain-encoder';
-import { chainOf, expectedChain, headOf } from './helpers/chain';
+import { CHAIN_DIR, fields } from './helpers/chain-encoder';
+import { chainOf, expectedChain, headOf, openForVectors, plantVector, verifyWithFile, type Vector } from './helpers/chain';
 
-type Vector = { name: string; entry: Row; lines: Row[]; prev_hash: string; canonical: string; entry_hash: string; db?: Row };
 const VECTORS = (JSON.parse(readFileSync(join(CHAIN_DIR, 'vectors.json'), 'utf8')) as { vectors: Vector[] }).vectors;
 const verify = (db: string, e: string) => must(`SELECT verdict, coalesce(journal_number::text, ''), entries FROM app.verify_chain('${e}')`, db).rows[0];
 
-/** A SQL string literal carrying exactly these code points, written as ASCII escapes so no transport can change them. */
-const lit = (v: string | null | undefined): string => {
-  if (v === null || v === undefined) return 'NULL';
-  let out = '';
-  for (const c of v) {
-    const n = c.codePointAt(0)!;
-    out += n >= 32 && n < 127 && c !== '\\' && c !== "'" ? c : `\\+${n.toString(16).padStart(6, '0')}`;
-  }
-  return `U&'${out}'`;
-};
-
-describe('the golden vectors, stored as rows', () => {
+describe('the version-1 golden vectors, planted as chain rows (an instance before the cut-over)', () => {
   let db: string;
   beforeAll(() => {
     db = cloneMigrated();
-    // The rows are written exactly as the vector gives them: no stamp, no write-time normalisation, no bidi CHECK (the right-to-left vector).
-    // POLY-216 (qa-fixture-changes.md): the vectors carry their own source_ref text, which the hash covers and which is no marker; the marker CHECK is dropped on this throwaway clone only.
-    must(`ALTER TABLE public.journal_line DROP CONSTRAINT journal_line_memo_text_check;
-      ALTER TABLE public.journal_entry DROP CONSTRAINT IF EXISTS journal_entry_marked;
-      ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_10_stamp;
-      ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_10_open_entry, DISABLE TRIGGER journal_line_15_chain_guard;
-      ALTER TABLE public.entity_journal_counter DISABLE TRIGGER USER;`, db);
-    const entities = new Set<string>();
-    for (const v of VECTORS) {
-      const e = v.entry;
-      const entity = e.entity_id!;
-      const make = entities.has(entity) ? '' : `INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id)
-        VALUES ('${entity}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'vector ${entities.size}', 'business_c_corp', '${ID.owner}');`;
-      entities.add(entity);
-      must(`BEGIN; SET LOCAL session_replication_role = replica;
-        ${make}
-        UPDATE public.entity_journal_counter SET last_number = ${e.journal_number} WHERE entity_id = '${entity}';
-        INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, reverses_entry_id, replaces_entry_id, source_ref, created_at, created_txid)
-          VALUES (${lit(e.id)}, ${lit(entity)}, ${e.journal_number}, ${lit(v.db?.posting_date ?? e.posting_date)}, ${lit(e.description)}, ${lit(e.actor_kind)}, ${lit(e.actor_id)},
-            ${lit(e.reverses_entry_id)}, ${lit(e.replaces_entry_id)}, ${lit(e.source_ref)}, ${lit(v.db?.created_at ?? e.created_at)}, pg_current_xact_id());
-        INSERT INTO public.journal_line (id, entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate, memo) VALUES
-          ${v.lines.map((l) => `(${lit(l.id)}, ${lit(l.entry_id)}, ${lit(l.entity_id)}, ${l.line_no}, ${lit(l.account_id)}, ${lit(l.currency)}, ${l.native_amount}, ${l.base_amount}, ${l.fx_rate ?? 'NULL'}, ${lit(l.memo)})`).join(',\n          ')};
-        COMMIT;`, db);
-    }
+    openForVectors(db);
+    for (const v of VECTORS) plantVector(db, v, 'planted');
   });
   for (const v of VECTORS) {
-    it(`${v.name}: app.chain_entry() stores the vector's link`, () => {
+    it(`${v.name}: the planted row is the vector's link at version 1`, () => {
       const row = chainOf(db, v.entry.entity_id!).find((x) => x.entryId === v.entry.id);
       expect(row).toEqual({ number: Number(v.entry.journal_number), entryId: v.entry.id, prevHash: v.prev_hash, entryHash: v.entry_hash, algVersion: 1 });
     });
   }
-  it('the verifier accepts every one of these chains', () => {
+  it('verify.sql (app.verify_chain) accepts every one of these version-1 chains  [red if: verify.sql builds a v1 row\'s canonical with E1 2 or an originals block]', () => {
     for (const entity of new Set(VECTORS.map((v) => v.entry.entity_id!))) {
       const n = VECTORS.filter((v) => v.entry.entity_id === entity).length;
       expect(verify(db, entity), entity).toEqual(['ok', '', String(n)]);
+    }
+  });
+  it('verify-v1.sql, prepared from the checkout, accepts every one of them too', () => {
+    for (const entity of new Set(VECTORS.map((v) => v.entry.entity_id!))) {
+      const n = VECTORS.filter((v) => v.entry.entity_id === entity).length;
+      expect(verifyWithFile(db, 'verify-v1.sql', entity), entity).toEqual(['ok', '', String(n)]);
     }
   });
 });
@@ -158,39 +131,56 @@ describe('the column catalog against fields-v1.json', () => {
   });
 });
 
-// §5.1, §5.2, H24 (§14.9): the verifier in the database is the repository's SQL, and that SQL stands on its own.
-describe('verify-v1.sql', () => {
-  const FILE = () => readFileSync(join(CHAIN_DIR, 'verify-v1.sql'), 'utf8');
-  const BEGIN = '-- BEGIN packages/ledger/chain/verify-v1.sql\n';
-  const END = '-- END packages/ledger/chain/verify-v1.sql';
+// §5.1, §5.2, H24 (§14.9); POLY-223 §2.6: the verifier in the database is the repository's verify.sql; verify-v1.sql stays for instances with
+// no link table. Each stands on its own.
+describe('verify.sql in the database, and both files on their own', () => {
+  const FILE = (f: string) => readFileSync(join(CHAIN_DIR, f), 'utf8');
+  const BEGIN = '-- BEGIN packages/ledger/chain/verify.sql\n';
+  const END = '-- END packages/ledger/chain/verify.sql';
   let db: string;
   beforeAll(() => { db = cloneMigrated(); });
-  it('app.verify_chain embeds the file byte for byte between its two markers', () => {
-    const def = must(`SELECT replace(encode(convert_to(pg_get_functiondef('app.verify_chain(uuid)'::regprocedure), 'UTF8'), 'base64'), E'\\n', '')`, db).rows[0]![0]!;
+  const embedded = (fn: string): string => {
+    const def = must(`SELECT replace(encode(convert_to(pg_get_functiondef('${fn}'::regprocedure), 'UTF8'), 'base64'), E'\\n', '')`, db).rows[0]![0]!;
     const body = Buffer.from(def, 'base64').toString('utf8');
-    expect(body.split(BEGIN)).toHaveLength(2);
-    expect(body.split(END)).toHaveLength(2);
-    const embedded = body.slice(body.indexOf(BEGIN) + BEGIN.length, body.indexOf(END));
-    const file = FILE();
-    expect([file, `${file}\n`]).toContain(embedded);
+    expect(body.split(BEGIN), `${fn}: one BEGIN marker`).toHaveLength(2);
+    expect(body.split(END), `${fn}: one END marker`).toHaveLength(2);
+    expect(body, `${fn} no longer embeds verify-v1.sql`).not.toContain('-- BEGIN packages/ledger/chain/verify-v1.sql');
+    return body.slice(body.indexOf(BEGIN) + BEGIN.length, body.indexOf(END));
+  };
+  it('app.verify_chain embeds verify.sql byte for byte between its two markers  [red if: it still embeds verify-v1.sql]', () => {
+    expect([FILE('verify.sql'), `${FILE('verify.sql')}\n`]).toContain(embedded('app.verify_chain(uuid)'));
   });
-  it('app.recheck_export embeds the same file byte for byte between its two markers (V1)  [red: one space added in the 0044 copy]', () => {
-    const def = must(`SELECT replace(encode(convert_to(pg_get_functiondef('app.recheck_export(uuid,bigint,text)'::regprocedure), 'UTF8'), 'base64'), E'\\n', '')`, db).rows[0]![0]!;
-    const body = Buffer.from(def, 'base64').toString('utf8');
-    expect(body.split(BEGIN)).toHaveLength(2);
-    expect(body.split(END)).toHaveLength(2);
-    const embedded = body.slice(body.indexOf(BEGIN) + BEGIN.length, body.indexOf(END));
-    const file = FILE();
-    expect([file, `${file}\n`]).toContain(embedded);
+  it('app.recheck_export embeds the same file byte for byte (V1)  [red: one space added in the 0058 copy]', () => {
+    expect([FILE('verify.sql'), `${FILE('verify.sql')}\n`]).toContain(embedded('app.recheck_export(uuid,bigint,text)'));
   });
-  it('it is one SELECT with one parameter, no semicolon, no app. function, and reads the five ruled tables only', () => {
-    const code = FILE().replace(/--[^\n]*/g, '').trim();
-    expect(code).not.toContain(';');
-    expect(code).toMatch(/\$1/);
-    expect(code).not.toMatch(/\$[2-9]/);
-    expect(code).not.toMatch(/\bapp\./i);
-    const tables = [...new Set([...code.matchAll(/\b(?:public)\.("?)([a-z_]+)\1/gi)].map((m) => m[2]!.toLowerCase()))].sort();
-    expect(tables).toEqual(['entity', 'entity_journal_counter', 'journal_chain', 'journal_entry', 'journal_line']);
-    expect(code, 'H23: no recursion').not.toMatch(/\bRECURSIVE\b/i);
+  const shape = (f: string, tables: string[]) => {
+    const code = FILE(f).replace(/--[^\n]*/g, '').trim();
+    expect(code, f).not.toContain(';');
+    expect(code, f).toMatch(/\$1/);
+    expect(code, f).not.toMatch(/\$[2-9]/);
+    expect(code, f).not.toMatch(/\bapp\./i);
+    expect([...new Set([...code.matchAll(/\b(?:public)\.("?)([a-z_]+)\1/gi)].map((m) => m[2]!.toLowerCase()))].sort(), f).toEqual(tables);
+    expect(code, `${f}: H23, no recursion`).not.toMatch(/\bRECURSIVE\b/i);
+  };
+  it('verify-v1.sql is one SELECT with one parameter, no semicolon, no app. function, and reads the five ruled tables only', () => {
+    shape('verify-v1.sql', ['entity', 'entity_journal_counter', 'journal_chain', 'journal_entry', 'journal_line']);
+  });
+  it('verify.sql is the same shape and reads those five and the link table', () => {
+    shape('verify.sql', ['entity', 'entity_journal_counter', 'journal_chain', 'journal_entry', 'journal_entry_original', 'journal_line']);
+  });
+  it('SC4, A1.2: every read of the link table in verify.sql carries entity_id = $1  [red if: a link-table read without the entity filter]', () => {
+    const code = FILE('verify.sql').replace(/--[^\n]*/g, '');
+    const reads = [...code.matchAll(/public\.journal_entry_original\s+(?:AS\s+)?([a-z_0-9]+)/gi)];
+    expect(reads.length, 'verify.sql reads the link table').toBeGreaterThanOrEqual(1);
+    for (const m of reads) {
+      const tail = code.slice(m.index!, m.index! + 600);
+      expect(tail, `the read at ${m.index} filters ${m[1]}.entity_id = $1`).toMatch(new RegExp(`\\b${m[1]}\\.entity_id\\s*=\\s*\\$1\\b`));
+    }
+  });
+  it('SC2, A1.1: verify.sql orders the originals block by the uuid or by text COLLATE "C", never by text under the default collation', () => {
+    const code = FILE('verify.sql').replace(/--[^\n]*/g, '');
+    const orders = [...code.matchAll(/ORDER BY\s+([^,)\n]*original_id[^,)\n]*)/gi)].map((m) => m[1]!.trim());
+    expect(orders.length, 'an ORDER BY over original_id').toBeGreaterThanOrEqual(1);
+    for (const o of orders) expect(o, o).toMatch(/^[a-z_0-9]+\.original_id(\s+ASC)?$|COLLATE\s+"C"/i);
   });
 });

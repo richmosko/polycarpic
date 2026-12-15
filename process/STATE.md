@@ -6,7 +6,7 @@
 
 ## Current Phase
 
-**Phase:** Implement — milestone `POLY-M1` Foundations closed 2026-12-02 by POLY-106 (PR [#190](https://github.com/richmosko/polycarpic/pull/190)); `POLY-M2` (Ledger, Import & Dashboard) started 2026-12-04 with POLY-107. POLY-M1 was (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; current versions are in each doc's header. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
+**Phase:** Implement — milestone `POLY-M1` Foundations closed 2026-12-02 by POLY-106 (PR [#190](https://github.com/richmosko/polycarpic/pull/190)); `POLY-M2` (Ledger, Import & Dashboard) started 2026-12-04 with POLY-107 and closed 2026-12-15 by POLY-223 (PR [#234](https://github.com/richmosko/polycarpic/pull/234)). POLY-M1 was (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; current versions are in each doc's header. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
 **Started:** 2026-11-09  
 **Driver agent:** backend-lead (qa-engineer drives Validate)  
 **Gate criteria:** _see [`WORKFLOW.md`](WORKFLOW.md)_
@@ -15,9 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-63 (Per-entity dashboard) merged 2026-12-15 via PR [#233](https://github.com/richmosko/polycarpic/pull/233) — DESIGN 0.51.0, SECURITY 1.54.0, no migration; follow-ups go in one docs PR after POLY-223._
+_None. POLY-223 (Combine posted entries) merged 2026-12-15 via PR [#234](https://github.com/richmosko/polycarpic/pull/234) — ARCH 1.61.0, SECURITY 1.55.0, DESIGN 0.52.0, INFRA 1.3.64, migration 0058; it closed milestone `POLY-M2`; follow-ups go in one docs PR._
 
-- **Next:** POLY-223 (Combine posted entries), in progress on `feature/poly-223-combine-posted-entries` under the self-merge grant for POLY-M2; it closes the milestone.
+- **Next:** milestone `POLY-M2a`, on the Principal's grant; the staging read of migration 0058 waits for the Principal's go-ahead.
+
+- **Before it:** POLY-63 (Per-entity dashboard) merged 2026-12-15 via PR [#233](https://github.com/richmosko/polycarpic/pull/233) — DESIGN 0.51.0, SECURITY 1.54.0, no migration.
 
 - **Before it:** POLY-222 (Regroup posted entries: Ungroup) merged 2026-12-14 via PR [#228](https://github.com/richmosko/polycarpic/pull/228) — ARCH 1.60.0, SECURITY 1.53.0, DESIGN 0.50.0, migration 0057; follow-ups on POLY-223 and POLY-218.
 

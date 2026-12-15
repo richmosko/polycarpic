@@ -163,6 +163,8 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
       'POST /journal-entries': { kind: 'entry', postingDate: '2026-01-15', description: 'Locked probe', lines: [{ accountId: books.cash, side: 'debit', amount: '1.00', memo: null }, { accountId: books.income, side: 'credit', amount: '1.00', memo: null }] },
       'POST /journal-entries/[entryId]/correct': { kind: 'entry', postingDate: '2026-01-15', description: 'Locked probe', lines: [{ accountId: books.cash, side: 'debit', amount: '1.00', memo: null }, { accountId: books.income, side: 'credit', amount: '1.00', memo: null }] },
       // POLY-222 §5: a well-formed ungroup body (two groups, so the shape check passes and the lock answers first)
+      // POLY-223 §4: a well-formed combine body (two ids, no lines), so the shape check passes and the lock answers first
+      'POST /journal-entries/combine': { entryIds: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'], description: 'Locked probe', lines: [] },
       'POST /journal-entries/[entryId]/ungroup': { groups: [{ rawTransactionIds: ['00000000-0000-4000-8000-000000000001'], description: 'Locked probe', accountId: books.income }, { rawTransactionIds: ['00000000-0000-4000-8000-000000000002'], description: 'Locked probe', accountId: books.income }] },
       // POLY-220: a valid move body, so the answer under test is the lock's and not the body check's
       'POST /custodial-accounts/[ca]/feed-start': { date: '2026-01-10', reason: 'Locked probe' },

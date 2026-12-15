@@ -15,7 +15,8 @@
         "public.ledger_account",
         "public.custodial_account",
         "public.lot",
-        "public.draft"
+        "public.draft",
+        "public.journal_entry_original"
       ],
       "cells": {
         "viewer": "allow",
@@ -489,7 +490,7 @@
     },
     {
       "id": "post-split-group-correct",
-      "action": "Post, Split, Group, + New journal entry, Adjust balance, Correct entry, Ungroup",
+      "action": "Post, Split, Group, + New journal entry, Adjust balance, Correct entry, Ungroup, Combine",
       "tables": [
         "public.journal_entry",
         "public.journal_line"
@@ -511,7 +512,7 @@
           "sql": "with a as (select id from public.ledger_account where entity_id = :entity and system_key = 'suspense'), e as (insert into public.journal_entry (entity_id, posting_date, description, source_ref) values (:entity, current_date, 'probe', 'manual') returning id) insert into public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) select e.id, :entity, 1, a.id, 'USD', 1, 1 from a, e"
         }
       ],
-      "note": "enforced by: G6: WITH CHECK app.has_role(entity_id,'manager') on journal_entry/journal_line, with the actor forced by trigger (C-23). Correct entry is a reversal plus a new entry and never an edit (C-21). The database re-checks G1, G2, G4 and G5 at commit for an import, and G1, G2 and journal_entry_45_manual for + New journal entry, Set opening balance, Adjust balance and Correct entry; journal_entry_marked refuses any entry with no marker. Ungroup is a reversal plus two or more import replacements; a posted draft moves only through app.route_import_drafts (session identity, then manager and unlocked seat, then only drafts of the reversed original onto its replacement made in this transaction), and app.check_draft_entry_live refuses at commit any draft left on a reversed entry."
+      "note": "enforced by: G6: WITH CHECK app.has_role(entity_id,'manager') on journal_entry/journal_line, with the actor forced by trigger (C-23). Correct entry is a reversal plus a new entry and never an edit (C-21). The database re-checks G1, G2, G4 and G5 at commit for an import, and G1, G2 and journal_entry_45_manual for + New journal entry, Set opening balance, Adjust balance and Correct entry; journal_entry_marked refuses any entry with no marker. Ungroup is a reversal plus two or more import replacements; a posted draft moves only through app.route_import_drafts (session identity, then manager and unlocked seat, then only drafts of the reversed original onto its replacement made in this transaction), and app.check_draft_entry_live refuses at commit any draft left on a reversed entry. Combine is a reversal of each of two or more imported originals plus one import entry holding all their drafts and bank lines; its link rows (journal_entry_original) are inserted only under WITH CHECK app.has_role(entity_id,'manager'), and app.check_entry_original refuses any link row unless the entry and every original meet the combine rules in this transaction."
     },
     {
       "id": "adjust-duplicates-read",

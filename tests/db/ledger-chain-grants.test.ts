@@ -87,7 +87,7 @@ describe('journal_chain: the exact privileges and policies (H1)', () => {
 });
 
 describe('no login role writes the chain (H2), and the refusal behind each grant', () => {
-  const ROW = () => `('${f.S.entity}', 999, gen_random_uuid(), decode(repeat('00', 32), 'hex'), decode(repeat('11', 32), 'hex'), 1)`;
+  const ROW = () => `('${f.S.entity}', 999, gen_random_uuid(), decode(repeat('00', 32), 'hex'), decode(repeat('11', 32), 'hex'), 2)`; // POLY-223: version 2, so the version guard admits it and the policy answers
   const WRITES: [string, string, () => string, string][] = [
     ['INSERT', 'INSERT', () => `INSERT INTO public.journal_chain VALUES ${ROW()}`, rls('journal_chain')],
     ['UPDATE', 'UPDATE', () => `UPDATE public.journal_chain SET entry_hash = prev_hash`, APPEND],
@@ -121,10 +121,11 @@ describe('append-only for every role (H3)', () => {
       expect(chainOf(f.db, f.S.entity)).toEqual(before);
     });
   }
-  it('the three triggers are ENABLE ALWAYS and use the ledger\'s functions', () => {
+  it('the triggers are ENABLE ALWAYS and use the ledger\'s functions', () => {
     const got = must(`SELECT tgname, tgfoid::regproc::text, tgenabled FROM pg_trigger WHERE tgrelid = 'public.journal_chain'::regclass AND NOT tgisinternal ORDER BY 1`, f.db).rows;
     expect(got).toEqual([
       ['journal_chain_05_refuse', 'app.refuse_journal_statement', 'A'],
+      ['journal_chain_10_version', 'app.chain_version_guard', 'A'], // POLY-223 §2.5
       ['journal_chain_90_append_only', 'app.refuse_journal_row', 'A'],
       ['journal_chain_91_no_truncate', 'app.refuse_truncate', 'A'],
       // POLY-110 Addendum G3 (D1): the three write-sequence triggers
@@ -222,7 +223,7 @@ describe('poly_verify holds exactly its ruled grants', () => {
   const sel = (o: string) => `poly_verify column ${o} [SELECT]`;
   const ins = (o: string) => `poly_verify column ${o} [INSERT]`;
   const WANT = [
-    ...['journal_entry', 'journal_line', 'journal_chain', 'entity_journal_counter'].map((t) => `poly_verify table public.${t} [SELECT]`),
+    ...['journal_entry', 'journal_line', 'journal_chain', 'entity_journal_counter', 'journal_entry_original'].map((t) => `poly_verify table public.${t} [SELECT]`), // POLY-223: + the link table
     'poly_verify table app.tx_identity [SELECT]', // POLY-110 J1: recheck_export reads its own transaction's marker (the policy's own-xid predicate is pinned in 07_identity_marker)
     ...['id', 'name', 'purged_at'].map((c) => sel(`public.entity.${c}`)),
     ...['entity_id', 'user_id', 'role'].map((c) => sel(`public.membership.${c}`)),

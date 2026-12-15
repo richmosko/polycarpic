@@ -5,7 +5,8 @@
     | { kind: 'opening'; jid: string; text: string; amount: string; entryId: string }
     | { kind: 'corrected'; original: string; reversal: string; replacement: string; entryId: string }
     | { kind: 'category'; to: string; original: string; reversal: string; replacement: string; entryId: string }
-    | { kind: 'ungrouped'; original: string; reversal: string; entries: string[]; entryId: string };
+    | { kind: 'ungrouped'; original: string; reversal: string; entries: string[]; entryId: string }
+    | { kind: 'combined'; originals: string[]; entry: string; entryId: string };
 </script>
 
 <script lang="ts">
@@ -33,6 +34,8 @@
     <span>Category changed to <strong>{note.to}</strong>. <span class="mono">{note.original}</span> reversed by <span class="mono">{note.reversal}</span>, replaced by <span class="mono">{note.replacement}</span></span>
   {:else if note.kind === 'ungrouped'}
     <span>Ungrouped <span class="mono">{note.original}</span> into {#each note.entries as e, i (e)}{#if i > 0}{i === note.entries.length - 1 ? ' and ' : ', '}{/if}<span class="mono">{e}</span>{/each}; reversed by <span class="mono">{note.reversal}</span></span>
+  {:else if note.kind === 'combined'}
+    <span>Combined {#each note.originals as e, i (e)}{#if i > 0}{i === note.originals.length - 1 ? ' and ' : ', '}{/if}<span class="mono">{e}</span>{/each} into <span class="mono">{note.entry}</span>; each reversed</span>
   {:else}
     <span>Corrected <span class="mono">{note.original}</span>: reversed by <span class="mono">{note.reversal}</span>, replaced by <span class="mono">{note.replacement}</span></span>
   {/if}
