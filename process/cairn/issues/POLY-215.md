@@ -1,11 +1,13 @@
 ---
 id: POLY-215
 title: Contra accounts
-status: backlog
+status: in-progress
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-232]
 assignee: null
+stage: null
+estimate.cost_usd: "130.00"
 labels: []
 priority: null
 pr: null
@@ -41,3 +43,7 @@ The Principal's picks from POLY-232 (2026-12-15), source `process/cairn/reviews/
 - Lead's call: the list badge reads "Contra · Cr" or "Contra · Dr" (side shown).
 - Not decided here: whether an account with entries can change to or from contra (the architect's ruling in this issue).
 - Form order, the disabled state before Under is chosen, and the opening-balance drawing are in the options file's "Notes for POLY-215".
+
+### @team-lead — 2026-12-15
+
+Feature started under the Principal's milestone grant of 2026-12-15. Branch: `feature/poly-215-contra-accounts`. Tier Full. Order: the designer draws the toggle on every class (the category dialog included) and the architect writes the inventory; then one ruling; seceng's conditions against the pushed ruling sha; qa and builders after the ruling review. Estimate $100–160.
