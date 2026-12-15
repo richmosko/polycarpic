@@ -1,7 +1,7 @@
 ---
 id: POLY-229
 title: CI: split the backup job
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -35,3 +35,7 @@ Feature started. Branch: `feature/poly-229-ci-split-backup-job`. Tier: Light. Ru
 ### @team-lead — 2026-12-15
 
 PR opened: https://github.com/richmosko/polycarpic/pull/237. Light tier: CI is the check; the merge waits for the Principal.
+
+### @team-lead — 2026-12-15
+
+CI green on the PR's own full run (49516529592). Merging via PR #237 on the Principal's word. Closing. Follow-ups for POLY-187: the lint job's 10-minute cap, no fault-injection test for the docker build retry.
