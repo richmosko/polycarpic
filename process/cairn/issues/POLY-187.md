@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -90,3 +90,11 @@ From POLY-210 (2026-12-10): the CI `db` job hit its 15-minute cap on PR #218 (ca
 ### @team-lead — 2026-12-11
 
 The db job split (the "same-day median" item under Left open and the comment of 2026-12-10) moved to its own issue, POLY-214, on the Principal's word (2026-12-11). The rest of this umbrella stays here.
+
+### @team-lead — 2026-12-14
+
+**Follow-up from the POLY-219 and POLY-222 walks (placed at the 2026-12-15 temp sweep):** the Principal's seeded walk app has now been started twice by hand from an uncommitted variant of `apps/web/tests/e2e/serve.ts`. The variant is one added line after the review users are made, which writes each review user's throwaway TOTP secret and backup codes to a secrets file so a person can pass the MFA step:
+
+    writeSecret(`rev-${key}-mfa.json`, { secret: f.secret, backupCodes: f.backupCodes });
+
+Run as `E2E_PORT=<port> node tests/e2e/serve.ts` from `apps/web` (needs the container slot; the sign-in service listens on port + 1000; password for the review users is the e2e fixture's). Done twice, so it should become a tracked option (an env flag on `serve.ts`, or a `/walk-app` skill) instead of a hand edit that has to be discarded from a worktree afterwards. seceng confirms the flag cannot be set in CI or on a deployed stack.
