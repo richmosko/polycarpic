@@ -15,14 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**Two loops run side by side** under the Principal's self-merge grant for `POLY-M2` (2026-12-14; `process/DECISIONS.md`).
+_None. POLY-63 (Per-entity dashboard) merged 2026-12-15 via PR [#233](https://github.com/richmosko/polycarpic/pull/233) — DESIGN 0.51.0, SECURITY 1.54.0, no migration; follow-ups go in one docs PR after POLY-223._
 
-- **Feature:** Combine posted entries · **Issue:** POLY-223 (cairn) · **Milestone:** POLY-M2 · **Branch:** `feature/poly-223-combine-posted-entries` · **Started:** 2026-12-15 · **Tier:** Full · **Goal:** a manager combines posted bank entries into one, on the ledger chain's second version · **Status:** In Progress
-- **Feature:** Per-entity financial-health dashboard · **Issue:** POLY-63 (cairn) · **Milestone:** POLY-M2 · **Tier:** Standard · **Goal:** the first page of an entity's data, with header search · **Status:** starts beside POLY-223 on its own branch
+- **Next:** POLY-223 (Combine posted entries), in progress on `feature/poly-223-combine-posted-entries` under the self-merge grant for POLY-M2; it closes the milestone.
 
-- **Open:** the staging read of migration 0057 waits for the Principal's `ssh-add`.
-
-- **Before them:** POLY-222 (Regroup posted entries: Ungroup) merged 2026-12-14 via PR [#228](https://github.com/richmosko/polycarpic/pull/228) — ARCH 1.60.0, SECURITY 1.53.0, DESIGN 0.50.0, migration 0057; follow-ups on POLY-223 and POLY-218.
+- **Before it:** POLY-222 (Regroup posted entries: Ungroup) merged 2026-12-14 via PR [#228](https://github.com/richmosko/polycarpic/pull/228) — ARCH 1.60.0, SECURITY 1.53.0, DESIGN 0.50.0, migration 0057; follow-ups on POLY-223 and POLY-218.
 
 - **Before it:** POLY-219 (Correct imported entries) merged 2026-12-14 via PR [#226](https://github.com/richmosko/polycarpic/pull/226) — ARCH 1.59.0, SECURITY 1.52.0, DESIGN 0.49.0, migration 0056; follow-ups on POLY-222, POLY-218, POLY-71 and POLY-67; read back on staging 2026-12-14 (85606866, 57 migrations).
 

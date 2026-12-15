@@ -230,6 +230,13 @@ for (const key of ['owner', 'viewer'] as const) {
   const f = await enrolTotp(`cus-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `cus-${key}.json`), JSON.stringify(state(f.verified)));
 }
+// POLY-63 (dashboard.spec.ts): its own owner and viewer (dashboard-fixtures.ts), enrolled and signed in here; its five entities nobody else lists.
+const { seedDashUsers, seedDash } = await import('./dashboard-fixtures.ts');
+const dashUsers = seedDashUsers({ db, hash, must });
+for (const key of ['owner', 'viewer'] as const) {
+  const f = await enrolTotp(`dash-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `dash-${key}.json`), JSON.stringify(state(f.verified)));
+}
 // POLY-65 (chart.spec.ts, bank-categories.spec.ts): their own owner and viewer (chart-fixtures.ts), enrolled and signed in here.
 const { seedChartUsers, seedChart } = await import('./chart-fixtures.ts');
 const chartUsers = seedChartUsers({ db, hash, must });
@@ -269,6 +276,7 @@ const ledger = await import('@poly/ledger');
 // POLY-192: Conn Co holds one custodial account (the map-step specs choose among accounts); Bare Co holds none and nothing creates one (the no-custodial-account states).
 await tenantBy(dbIndex as never, db)(connUsers.owner, (tx: any) => ledger.createCustodialAccount(tx, { entityId: connSeed.entity, name: 'Conn Checking', institution: 'Conn Bank', accountType: 'checking' }));
 writeSecret('connections.json', connSeed);
+writeSecret('dashboard.json', await seedDash({ db, must, asUserSql, users: dashUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('custodial.json', await seedCustodial({ db, must, asUserSql, users: custUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('export.json', await seedExport({ db, must, asUserSql, users: exportUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('chart.json', await seedChart({ db, must, asUserSql, users: chartUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));

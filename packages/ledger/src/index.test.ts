@@ -82,6 +82,13 @@ test('the export list is exactly the ruled one', () => {
       'ungroupImportEntry',
       // POLY-223 ruling §3.2: the combine writer
       'combineImportEntries',
+      // POLY-63 reads seam (reads-seam.md, adopted in contract.md): the dashboard reads; monthsBefore stays internal to dashboard.ts
+      'netWorth',
+      'netWorthSeries',
+      'balanceSheet',
+      'accountGroups',
+      'liabilityAccounts',
+      'recentHandEntries',
     ].sort(),
   );
 });

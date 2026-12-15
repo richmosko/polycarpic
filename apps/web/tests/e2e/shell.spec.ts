@@ -224,8 +224,9 @@ test.describe('the desktop account menu, as drawn', () => {
     await expect(page.locator('html')).toHaveClass(/(^|\s)dark(\s|$)/);
     expect((await context.cookies(base)).find((c) => c.name === 'poly-theme')?.value).toBe('dark');
   });
-  test('1280: no "More actions" control while no page passes actions (178-4, R4)  [red if: the control renders empty]', async ({ page }) => {
-    await page.goto(`${base}/dashboard`);
+  // /reports passes no actions; /dashboard passes Refresh since POLY-63 (DESIGN §5.2 #book-more-open)
+  test('1280: no "More actions" control on a page that passes no actions (178-4, R4)  [red if: the control renders empty]', async ({ page }) => {
+    await page.goto(`${base}/reports`);
     await page.waitForLoadState('networkidle');
     await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(0);
   });

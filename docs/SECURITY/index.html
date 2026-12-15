@@ -26,8 +26,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.53.0</span>
-    <span><strong>Last updated:</strong> 2026-12-14</span>
+    <span><strong>Version:</strong> 1.54.0</span>
+    <span><strong>Last updated:</strong> 2026-12-15</span>
   </div>
 </header>
 
@@ -513,7 +513,7 @@ flowchart TB
   <table>
     <thead><tr><th>Action</th><th>viewer</th><th>manager</th><th>owner</th><th>Enforced by</th></tr></thead>
     <tbody>
-      <tr><td>Read dashboard, balances, posted entries, lots, reports, drafts</td><td>✓</td><td>✓</td><td>✓</td><td>SELECT policy: <code>entity_id = any ((select app.visible_entities()))</code>, on <code>custodial_account</code> as on the ledger tables</td></tr>
+      <tr><td>Read dashboard, balances, posted entries, lots, reports, drafts</td><td>✓</td><td>✓</td><td>✓</td><td>SELECT policy: <code>entity_id = any ((select app.visible_entities()))</code>, on <code>custodial_account</code> as on the ledger tables. The dashboard reads only the shell's current entity, which is always one the caller holds on an unlocked seat. Each of its reads also filters by that entity id, besides RLS. Its page data carries figures, names and ids of that entity's own rows, and never an actor id or a member's name; a viewer gets what a manager gets, apart from the flag that chooses empty-state copy. An unheld <code>?entity=</code> draws one of the caller's own entities with 200 and never looks the asked id up, so the page answers the same for an entity that exists and one that does not. No dashboard route answers an entity-scoped 403 or 404.</td></tr>
       <tr><td>Read linked-account name and last-4</td><td>✓</td><td>✓</td><td>✓</td><td>Full numbers are never stored (C-34), so there is nothing to mask per role.</td></tr>
       <tr><td>Read the raw provider payload (<code>raw_transaction.payload</code>)</td><td>✗</td><td>✓</td><td>✓</td><td>Policy or column grant through a manager+ view. The payload is the least-curated, most PII-dense field we hold. No page, load function or API route selects it, for any role (C-92).</td></tr>
       <tr><td>Read imported drafts, their saved lines, the entity's rules and a row's bank details (Transactions)</td><td>✓</td><td>✓</td><td>✓</td><td>SELECT policies <code>draft_select</code>, <code>draft_line_select</code> and <code>rule_select</code>: <code>entity_id = any ((select app.visible_entities()))</code>. Bank details come only from columns a viewer already reads: the cleaned payee, the provider's reference (cleaned) and the import time. A viewer gets no account picker on Transactions, and posted rows name no poster ("A manager"); a manager sees the names of current members only (C-92).</td></tr>
