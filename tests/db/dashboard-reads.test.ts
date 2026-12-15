@@ -12,10 +12,12 @@ import { cloneMigrated } from './helpers/api';
 import { fedWorld, plantRange } from './helpers/feeds';
 import { custodialOf, handPost, one, providerAccountOf, raw, asUser, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
+import { otherEntityOf, type Other } from './helpers/dashboard';
 
 let db: string;
 let w: World;
 let card: string;
+let o: Other;
 beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
@@ -32,6 +34,8 @@ beforeAll(async () => {
   await handPost(w, w.manager, [groceries], [{ account: w.cash, amount: '-84.20' }, { account: w.expenses, amount: '84.20' }]);
   const later = raw(w, { amount: '50.00', date: '2026-03-20', payee: 'Payroll' });
   await handPost(w, w.manager, [later], [{ account: w.cash, amount: '50.00' }, { account: w.income, amount: '-50.00' }]);
+  // seceng F1: w's members also hold X (helpers/dashboard.ts), so only the read's own entity filter keeps X off w's figures.
+  o = await otherEntityOf(db, w);
 });
 afterAll(() => disconnect());
 
@@ -110,6 +114,21 @@ describe('seats (criterion 9)', () => {
     expect(r.change).toBe('0.0000');
     expect(r.percent).toBeNull();
     expect(r.firstPostingDate).toBeNull();
+  });
+});
+
+describe('F1 (seceng): a member of two entities reads only the one asked for', () => {
+  it('w\'s figures and first posting date are w\'s alone, for every member, though each also holds X', async () => {
+    for (const who of ['owner', 'manager', 'viewer'] as const) {
+      const r = await read(who, '2026-03-10');
+      expect(r.current, who).toEqual({ asOf: '2026-03-10', assets: '915.8000', liabilities: '12.0000', netWorth: '903.8000' });
+      expect(r.firstPostingDate, `${who}: X's entry of 2025-12-01 is not w's`).toBe('2026-01-05');
+    }
+  });
+  it('the control: the same member reading X gets X\'s figures (the seat is live, so the case above can fail)', async () => {
+    const r = await read('manager', '2026-03-10', o.x.e);
+    expect(r.current).toEqual({ asOf: '2026-03-10', assets: '5567.8900', liabilities: '77.7700', netWorth: '5490.1200' });
+    expect(r.firstPostingDate).toBe('2025-12-01');
   });
 });
 

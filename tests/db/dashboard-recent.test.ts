@@ -18,11 +18,13 @@ import { fedWorld, plantRange } from './helpers/feeds';
 import { line, posted } from './helpers/manual';
 import { asUser, categoryOf, custodialOf, handPost, providerAccountOf, raw, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
+import { otherEntityOf, type Other } from './helpers/dashboard';
 
 let db: string;
 let w: World;
 let fuel: string;
 const made: Record<string, string> = {};
+let o: Other;
 beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
@@ -48,6 +50,8 @@ beforeAll(async () => {
   const gift = await posted(w, [line(r.account!, 'debit', '200.00'), line(w.income, 'credit', '200.00')], { date: '2026-01-27', description: 'Cash gift' });
   const move = await posted(w, [line(s.account!, 'debit', '50.00'), line(r.account!, 'credit', '50.00')], { date: '2026-01-28', description: 'Move to cash box' });
   Object.assign(made, { pay: pay.id, split: split.id, out: out.id, into: into.id, hand: hand.entryId, gift: gift.entryId, move: move.entryId });
+  // seceng F1: w's members also hold X (helpers/dashboard.ts), so only the read's own entity filter keeps X off w's figures. X's rows (2026-02-01..16) are newer than all of w's.
+  o = await otherEntityOf(db, w);
 });
 afterAll(() => disconnect());
 
@@ -138,6 +142,22 @@ describe('recentActivity (criterion 6): the latest posted transactions, newest f
     const err = await recent('manager', n).then(() => null, (x: unknown) => x);
     expect(err).toBeInstanceOf(LedgerInputError);
     expect((err as any).code).toBe('bad_limit');
+  });
+});
+
+describe('F1 (seceng): a member of two entities reads only the one asked for', () => {
+  it('w\'s recent activity lists none of X\'s imported rows or hand entries, for any member, though they are newer than all of w\'s', async () => {
+    for (const who of ['owner', 'manager', 'viewer'] as const) {
+      const rows = await recent(who, 50);
+      const text = JSON.stringify(rows);
+      for (const leak of ['XOTHER', o.checkingRaw, o.cardRaw, o.handEntry]) expect(text, `${who} ${leak}`).not.toContain(leak);
+      expect(rows[0].id, `${who}: w's newest row first`).toBe(made.move);
+    }
+  });
+  it('the control: the same member reading X gets X\'s three rows, newest first', async () => {
+    const { recentActivity } = await P();
+    const rows = await asUser(w.manager, (_q, tx) => recentActivity(tx, o.x.e, 50));
+    expect(rows.map((r: any) => r.id)).toEqual([o.handEntry, o.cardRaw, o.checkingRaw]);
   });
 });
 

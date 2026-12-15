@@ -23,10 +23,12 @@ import { pair, posted } from './helpers/manual';
 import { must } from './helpers/sql';
 import { asUser, custodialOf, handPost, one, providerAccountOf, raw, type World } from './helpers/posting';
 import { api, connect, disconnect } from './helpers/web-api';
+import { otherEntityOf, type Other } from './helpers/dashboard';
 
 let db: string;
 let w: World;
 const ids: Record<string, string> = {};
+let o: Other;
 beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
@@ -72,6 +74,8 @@ beforeAll(async () => {
   } finally {
     must(HAND_GUARDS_ON, db);
   }
+  // seceng F1: w's members also hold X (helpers/dashboard.ts), so only the read's own entity filter keeps X off w's figures.
+  o = await otherEntityOf(db, w);
 });
 afterAll(() => disconnect());
 
@@ -233,6 +237,25 @@ describe('liabilityAccounts (contract pin 9; DESIGN §5.2 @ be1c0a3d, Credit car
   it('no other liability is listed: the Boat loan (2450) is not under Credit cards', async () => {
     const l = await call('manager', 'liabilityAccounts', '2026-03-10');
     expect(l.some((a: any) => a.name === 'Boat loan')).toBe(false);
+  });
+});
+
+describe('F1 (seceng): a member of two entities reads only the one asked for', () => {
+  const READS = [['netWorthSeries', ['2026-03-10', '1y']], ['netWorthSeries', ['2026-03-10', '1m']], ['balanceSheet', ['2026-03-10']], ['accountGroups', ['2026-03-10']], ['liabilityAccounts', ['2026-03-10']]] as const;
+  it('no read of w carries an X account, figure or name, for any member (the exact pins above hold the figures)', async () => {
+    for (const who of ['owner', 'manager', 'viewer'] as const) for (const [fn, args] of READS) {
+      const text = JSON.stringify(await call(who, fn, ...args));
+      for (const leak of ['XOTHER', o.card, o.savings, '5555.55', '77.77']) expect(text, `${who} ${fn} ${leak}`).not.toContain(leak);
+    }
+    expect((await call('manager', 'netWorthSeries', '2026-03-10', '1y'))[9].netWorth, 'w at 2025-12-10 is 1000.00, not 6555.55').toBe('1000.0000');
+  });
+  it('the control: the same member reading X sees X\'s card, checking and sums (the seat is live)', async () => {
+    const l = await asUser(w.manager, async (_q, tx) => (await L()).liabilityAccounts(tx, o.x.e, '2026-03-10'));
+    expect(l.map((a: any) => [a.custodialId, a.owed])).toEqual([[o.card, '77.7700']]);
+    const g = await asUser(w.manager, async (_q, tx) => (await L()).accountGroups(tx, o.x.e, '2026-03-10'));
+    expect(g[0].book, 'checking 5555.55 + savings 12.34').toBe('5567.8900');
+    const b = await asUser(w.manager, async (_q, tx) => (await L()).balanceSheet(tx, o.x.e, '2026-03-10'));
+    expect(b.liabilities.find((x: any) => x.systemKey === 'credit_cards').book).toBe('77.7700');
   });
 });
 

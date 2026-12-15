@@ -1,7 +1,7 @@
 // POLY-63: the people and entities dashboard.spec.ts drives. Its own owner and viewer (no other spec uses them); entities are the owner's
 // inserts as poly_app under the identity marker; accounts and entries go through @poly/ledger in the owner's session, as the app writes them.
-// The opening balances sit on a securities sub-account no hand marker admits, so the hand-entry guards are off while this one-shot seed runs
-// (a throwaway e2e database), then armed again, as custodial-fixtures.ts does. No journal SQL here (the U5 lint rule).
+// One opening balance sits on a securities sub-account no hand marker admits, so the hand-entry guards are off for that one post only
+// (seceng F2); every other post runs with them armed. No journal SQL here (the U5 lint rule).
 //
 // Entities (letters-only names): Dash Full (every card has figures), Dash Empty (no account), Dash Zero (accounts, no entry), Dash Home
 // (a Household holding its own account: criterion 1), Dash Other (the owner's; the viewer holds no seat: criterion 9's foreign entity).
@@ -64,22 +64,23 @@ export async function seedDash(o: { db: string; must: Must; asUserSql: (uid: str
   const homeChk = await make(home, 'Home Checking', 'Bank H', 'checking');
   const otherChk = await make(other, 'XCANARY Checking', 'Bank Q', 'checking');
 
-  let groceryEntry = '';
+  // seceng F2: every post runs with the hand-entry guards armed, except the securities line (no hand marker admits one, POLY-216)
+  const obe = key(full, 'opening_balance_equity');
   must(HAND_GUARDS_OFF, db);
   try {
-    const obe = key(full, 'opening_balance_equity');
-    await post(full, '2026-01-15', 'opening balance', 'opening', sub(chk, 'cash'), obe, '10000.00');
-    await post(full, '2026-01-15', 'opening balance', 'opening', sub(brk, 'cash'), obe, '2000.00');
     await post(full, '2026-01-15', 'opening balance', 'opening', marketable, obe, '30000.00');
-    await post(full, '2026-01-15', 'opening balance', 'opening', obe, sub(card, null), '500.00');
-    // two older payments, so seven rows could list and the card must cut at five (DESIGN §5.2)
-    await post(full, '2026-02-01', 'Corner Shop', 'manual', groceries, sub(chk, 'cash'), '10.00');
-    await post(full, '2026-02-02', 'Book Store', 'manual', groceries, sub(chk, 'cash'), '15.00');
-    groceryEntry = (await post(full, recentDay(), 'Grocery Co.', 'manual', groceries, sub(chk, 'cash'), '84.20')).id;
-    await post(home, '2026-01-15', 'opening balance', 'opening', sub(homeChk, 'cash'), key(home, 'opening_balance_equity'), '7000.00');
-    await post(other, '2026-01-15', 'opening balance', 'opening', sub(otherChk, 'cash'), key(other, 'opening_balance_equity'), '98765.43');
   } finally {
     must(HAND_GUARDS_ON, db);
   }
+  let groceryEntry = '';
+  await post(full, '2026-01-15', 'opening balance', 'opening', sub(chk, 'cash'), obe, '10000.00');
+  await post(full, '2026-01-15', 'opening balance', 'opening', sub(brk, 'cash'), obe, '2000.00');
+  await post(full, '2026-01-15', 'opening balance', 'opening', obe, sub(card, null), '500.00');
+  // two older payments, so seven rows could list and the card must cut at five (DESIGN §5.2)
+  await post(full, '2026-02-01', 'Corner Shop', 'manual', groceries, sub(chk, 'cash'), '10.00');
+  await post(full, '2026-02-02', 'Book Store', 'manual', groceries, sub(chk, 'cash'), '15.00');
+  groceryEntry = (await post(full, recentDay(), 'Grocery Co.', 'manual', groceries, sub(chk, 'cash'), '84.20')).id;
+  await post(home, '2026-01-15', 'opening balance', 'opening', sub(homeChk, 'cash'), key(home, 'opening_balance_equity'), '7000.00');
+  await post(other, '2026-01-15', 'opening balance', 'opening', sub(otherChk, 'cash'), key(other, 'opening_balance_equity'), '98765.43');
   return { full, empty, zero, home, other, groceryEntry };
 }

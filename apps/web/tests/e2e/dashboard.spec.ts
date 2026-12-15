@@ -136,12 +136,17 @@ test.describe('the seat rule (criterion 9)', () => {
 
 test.describe('a parent with its own accounts (criterion 1)', () => {
   test.use(state('owner'));
-  test('Dash Home, a Household, shows the ordinary dashboard of its own account only  [red if: another entity\'s accounts are summed in]', async ({ page }) => {
+  test('Dash Home, a Household, shows the ordinary dashboard of its own account only, though its owner also holds Dash Full (seceng F1)  [red if: another entity\'s accounts, totals or rows reach it]', async ({ page }) => {
     await open(page, ids().home);
     await expect(card(page, 'Net worth')).toContainText('$7,000.00');
     const acc = card(page, 'Accounts');
     await expect(acc).toContainText('Home Checking');
     for (const t of ['Primary Checking', 'XCANARY', 'Zero Checking']) await expect(acc).not.toContainText(t);
+    // seceng F1: the owner holds Dash Full and Dash Home; nothing of Full's may reach Home's cards
+    await expect(card(page, 'Accounts')).not.toContainText('Marketable securities');
+    await expect(card(page, 'Accounts')).not.toContainText('Credit cards');
+    await expect(card(page, 'Summary')).not.toContainText('$30,000');
+    for (const t of ['Grocery Co.', 'Corner Shop', 'Book Store']) await expect(card(page, 'Recent activity')).not.toContainText(t);
   });
 });
 
