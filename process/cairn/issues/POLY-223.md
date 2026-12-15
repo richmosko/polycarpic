@@ -77,3 +77,10 @@ Addendum 2 DR9 texts, pinned exactly (no behaviour change). Placeholders are in 
 - A required trigger missing: the existing L4 part, unchanged: `L4 a ledger trigger is missing or not ENABLE ALWAYS: <table>.<trigger> (mode <mode>)`, with <table> lacking the public. prefix and <trigger> printed without its @59 tag. Example: `journal_chain.journal_chain_10_version (mode absent)`.
 - Record and schema disagree (A2.3): an L4 part, in backend-lead-223's words adopted verbatim: `L4 the migration record (<N>) and the schema disagree (journal_entry_original present)` when N < 59, or `… (journal_entry_original absent)` when N >= 59.
 - Migration count or table check unreadable: unread 4, which gives the existing part `L4 could not be read` in place of every L4 part. The line is then `FAIL DR9 <inst>: L4 could not be read; newest entry <newest>`, with <newest> as L5 computes it, and other sub-checks' parts joined with '; ' in L0–L5 order as today. It is not an early return. A FAIL line otherwise keeps today's form: `FAIL DR9 <inst>: <parts joined by '; '>; newest entry <newest>`.
+
+### @architect — 2026-12-14
+
+Re-pin map check, planted-faults.md § 'Old pins moved by 0058' @ 741bb79d. All rows are confirmed but one, which is position-dependent.
+- per-entity-lock 16 → 17 is right: the link table's poly_app SELECT policy uses visible_entities (§2.1).
+- ledger-chain-v2 'a v2 row relabelled 1' depends on where the row sits, because verify.sql reports the lowest-ranked finding at a link. If an earlier link is version 2, the relabelled row is `downgrade` (rank 5 < 7). If it is the first v2 link after v1 rows, nothing before it is higher, so it is `hash_mismatch` (SC5's row). Pin both: relabel the first v2 link → hash_mismatch at it; relabel a later v2 link → downgrade at it.
+- Also check: any pin that lists poly_purge's grants gains SELECT and DELETE on the link table (A1.7).
