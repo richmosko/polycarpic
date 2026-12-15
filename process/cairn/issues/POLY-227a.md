@@ -1,7 +1,7 @@
 ---
 id: POLY-227a
 title: Tests: reds and the gate
-status: in-progress
+status: done
 milestone: POLY-M2a
 parent: POLY-227
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [packages/**, apps/web/**, tests/**, infra/ci/**, .github/workflows/**, s
 stage: execute
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 3
+actual.cost_usd: "3.3957"
+actual.tokens: 8132837
+actual.gate_cycles: 1
+actual.wall_clock: 9
+ratio: "0.42"
 labels: []
 priority: null
 pr: null

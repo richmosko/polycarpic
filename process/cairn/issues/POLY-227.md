@@ -1,14 +1,14 @@
 ---
 id: POLY-227
 title: Dashboard: hand entries in Recent activity
-status: in-progress
+status: in-review
 milestone: POLY-M2a
 parent: null
 blocked_by: []
 assignee: null
 labels: [dashboard, bug]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/241
 created: 2026-12-15
 updated: 2026-12-15
 ---
@@ -41,3 +41,7 @@ Lead's decision on the builder's predicate note (2026-12-15), replacing the plan
 - Kept when any line is on a custodial account OR on an account the dashboard lists (accountGroups ∪ liabilityAccounts in `packages/ledger/src/dashboard.ts`, hand-added leaves under credit_cards included). Pure widening: an entry touching only a tax_authority custodial still shows. Passed over: strict "listed" (one rule, but it would drop entries shown today, a behaviour change outside a fix).
 - One shared SQL fragment for "listed", used by the dashboard reads and by the Recent activity rule.
 - `amount` and `total`: any counted line takes the custodial role. `categories` leave out the paths of counted lines (recentHandEntries returns their account ids; `entrySummaries` is untouched).
+
+### @team-lead — 2026-12-15
+
+PR opened: https://github.com/richmosko/polycarpic/pull/241. qa verdict pass @ dccc7c9e, seceng pass unconditional @ c27bf92a. Awaiting the PR's CI run.
