@@ -670,7 +670,12 @@ class LastSessionSelfStopTests(unittest.TestCase):
         # budget left before `grace` elapses.
         elapsed = time.monotonic() - t0
         remaining = grace - elapsed
-        print(f"SELF_STOP_MARGIN elapsed={elapsed:.3f} remaining={remaining:.3f} grace={grace}", file=sys.stderr, flush=True)
+        margin_line = f"SELF_STOP_MARGIN elapsed={elapsed:.3f} remaining={remaining:.3f} grace={grace}"
+        print(margin_line, file=sys.stderr, flush=True)
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")  # CI: the job summary shows it on a pass too
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as summary:
+                summary.write(margin_line + "\n\n")
         self.assertGreaterEqual(
             remaining, 1.0,
             f"in-window --status margin too tight -- grace={grace}s, elapsed={elapsed:.3f}s, "

@@ -1932,15 +1932,6 @@ def serve(
     state = ReceiverState()
     sessions_dir = sessions_dir if sessions_dir is not None else _sessions_dir(pidfile)
     my_pid = os.getpid()
-    # POLY-230: warm cairn.milestone_windows' per-file cache off the request path, so neither the
-    # first flush nor the SIGTERM final flush pays the cold cost. Best effort; a failure only means
-    # the first flush computes the windows itself.
-    def _warm_milestone_windows() -> None:
-        try:
-            cairn.milestone_windows(branch_repo_root)
-        except Exception:  # noqa: BLE001
-            pass
-    threading.Thread(target=_warm_milestone_windows, daemon=True).start()
     # POLY-61 ruling R1: the "boot" engine fingerprint -- computed ONCE
     # here, at entry, and held on this closure. Every later `--status`/
     # `ensure_running` call (a separate CLI invocation) compares against
