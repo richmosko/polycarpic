@@ -75,7 +75,7 @@ export function verify(db: string, e: string): [string, number | null, number] {
 
 /** The whole chain of `e` recomputed from the stored rows by the reference encoder, each row at its stored version with its stored link rows. */
 export function recomputed(db: string, e: string): { number: number; stored: string; expected: string; alg: number }[] {
-  const rows = rowsOf(db, `SELECT journal_number::text, entry_id::text, encode(entry_hash, 'hex'), alg_version::text FROM public.journal_chain WHERE entity_id = '${e}' ORDER BY journal_number`);
+  const rows = rowsOf(db, `SELECT journal_number::text, entry_id::text, encode(entry_hash, 'hex'), alg_version::text FROM public.journal_chain WHERE entity_id = '${e}' ORDER BY public.journal_chain.journal_number`);
   let prev = seed(e);
   return rows.map(([n, id, stored, alg]) => {
     const { entry, lines } = storedEntry(db, id!);
