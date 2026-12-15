@@ -41,12 +41,12 @@ export function accountGroups(tx: Tx, entityId: string, asOf: string): Promise<N
 export interface LiabilityAccount { custodialId: string; name: string; institution: string; accountType: AccountType; owed: Decimal }
 export function liabilityAccounts(tx: Tx, entityId: string, asOf: string): Promise<LiabilityAccount[]>;
 ```
-- Added on the lead's word (2026-12-14) so the designer's ruling on where credit cards show stays open: each custodial holding a liability ledger account (a credit card), `owed` = that account's signed sum negated, zero ones included; order owed descending, then name, then id. Not pinned in a test until ux-designer rules.
+- The fifth group, Credit cards (DESIGN §5.2 #dashboard-book @ feea001b): each custodial holding a liability ledger account, `owed` = that account's signed sum negated (positive; the page shows it negative), a card at 0 included; order owed descending, then name, then id. `accountGroups` keeps its four-group shape; the page reads both.
 
 ## `@poly/posting` — `packages/posting/src/recent.ts`
 
 ```ts
-export const RECENT_DEFAULT = 10; export const RECENT_MAX = 50;
+export const RECENT_DEFAULT = 5;  // DESIGN §5.2: the page shows 5 rows export const RECENT_MAX = 50;
 export interface RecentRow {
   kind: 'imported' | 'manual';
   id: string;               // rawTransactionId (imported) or entryId (manual): the Transactions link key (?posted= / ?entry=)
@@ -55,11 +55,11 @@ export interface RecentRow {
   journalNumber: string;
   label: string;            // cleaned payee (imported) or the entry's description (manual)
   categories: string[];     // paths of the entry's non-custodial lines, in line order; [] for a transfer
-  amount: Decimal | null;   // imported: the bank row's signed amount; manual: the signed line on the custodial account (debit positive), null when it has none
+  amount: Decimal | null;   // imported: the bank row's signed amount; manual: the signed sum of its custodial lines (debit positive); null for a hand transfer (no category line)
   currency: string;
-  /** Manual: the entry's total (sum of its debits, 2 places). Imported: null. Added on the lead's word; not pinned until ux-designer rules. */
+  /** Manual: the entry's total (sum of its debits, 2 places); a hand transfer shows it unsigned. Imported: null. */
   total: string | null;
 }
 export function recentActivity(tx: Tx, entityId: string, limit?: number): Promise<RecentRow[]>;
 ```
-- Live posted rows only (a replaced original is gone; its live entry stands), union of imported posted rows and live hand entries, newest first by the Posted list's own order (date, journal number as an integer, label, id), cut at `limit` (1..`RECENT_MAX`, else `LedgerInputError`-style `bad_limit`). Amounts here are 2 places, as the Transactions list shows them.
+- Live posted rows only (a replaced original is gone; its live entry stands), union of imported posted rows and live hand entries with at least one line on a custodial account (a hand entry with none is left out, DESIGN §5.2 @ feea001b; ledger `recentHandEntries` filters before the cut), newest first by the Posted list's own order (date, journal number as an integer, label, amount — a hand entry's `total` — then id), cut at `limit` (1..`RECENT_MAX`, else `LedgerInputError`-style `bad_limit`). Amounts here are 2 places, as the Transactions list shows them.

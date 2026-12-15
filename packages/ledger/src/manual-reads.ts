@@ -150,7 +150,8 @@ export interface ManualEntry {
   trail: TrailEntry[];
 }
 
-const LIVE = (entityId: string) => sql`
+/** A live hand entry: marked manual, opening or adjustment, not a reversal and not reversed. dashboard.ts shares it. */
+export const LIVE = (entityId: string) => sql`
   e.entity_id = ${entityId}::uuid AND e.source_ref IN ('manual', 'opening', 'adjustment') AND e.reverses_entry_id IS NULL
   AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)`;
 

@@ -2,12 +2,13 @@
 // and nothing else, under the caller's session and row-level security; it names no raw payload and returns no actor id (a viewer sees what a
 // manager sees). Journal text comes from the ledger package's reads (journal SQL stays there).
 import { sql, type Tx } from '@poly/db';
-import { entrySummaries, LedgerInputError, manualEntries } from '@poly/ledger';
+import { entrySummaries, LedgerInputError, recentHandEntries } from '@poly/ledger';
 import { decimalOf, scaled } from './checks.ts';
 import { payeeOf } from './list.ts';
 import { UUID } from './reads.ts';
 
-export const RECENT_DEFAULT = 10;
+/** DESIGN §5.2: the page shows five rows. */
+export const RECENT_DEFAULT = 5;
 export const RECENT_MAX = 50;
 
 export interface RecentRow {
@@ -21,7 +22,7 @@ export interface RecentRow {
   label: string;
   /** Paths of the entry's lines on non-custodial accounts, in line order; empty for a transfer. */
   categories: string[];
-  /** Imported: the bank row's signed amount. Manual: the signed line on its custodial account (debit positive), or null when it has none. */
+  /** Imported: the bank row's signed amount. Manual: the signed sum of its custodial lines (debit positive); null for a hand transfer (no category line), shown unsigned from `total`. */
   amount: string | null;
   currency: string;
   /** Manual: the entry's total (sum of its debits, 2 places). Imported: null. */
@@ -53,7 +54,8 @@ export async function recentActivity(tx: Tx, entityId: string, limit: number = R
        -- every row of the boundary date is kept, so the cut below is taken in the final order
        WHERE rk <= ${limit}`)
   ).rows;
-  const hand = await manualEntries(tx, entityId, { limit });
+  // DESIGN §5.2: a hand entry with no line on a custodial account is not activity; the ledger leaves it out before the cut.
+  const hand = await recentHandEntries(tx, entityId, limit);
   const entryIds = [...new Set([...raws.map((r) => r.entry_id), ...hand.map((e) => e.entryId)])];
   const summaries = new Map((await entrySummaries(tx, entityId, entryIds)).map((e) => [e.id, e]));
   const paths = (entryId: string) => (summaries.get(entryId)?.lines ?? []).map((l) => l.path);
@@ -70,7 +72,7 @@ export async function recentActivity(tx: Tx, entityId: string, limit: number = R
       currency: r.currency,
       total: null,
     } })),
-    ...hand.map((e): Keyed => ({ sortAmount: scaled(e.amount)!, row: {
+    ...hand.map((e): Keyed => ({ sortAmount: scaled(e.total)!, row: {
       kind: 'manual',
       id: e.entryId,
       entryId: e.entryId,
@@ -80,7 +82,7 @@ export async function recentActivity(tx: Tx, entityId: string, limit: number = R
       categories: paths(e.entryId),
       amount: e.signedAmount === null ? null : money(e.signedAmount),
       currency: e.currency,
-      total: money(e.amount),
+      total: money(e.total),
     } })),
   ];
   return rows.sort(order).slice(0, limit).map((k) => k.row);

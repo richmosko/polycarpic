@@ -4,6 +4,7 @@
 import { sql, type Tx } from '@poly/db';
 import { LedgerInputError, type Decimal } from './errors.ts';
 import { NATURE_CLASSES, natureTotals, type AccountType, type NatureClass } from './custodial.ts';
+import { LIVE } from './manual-reads.ts';
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -264,4 +265,48 @@ export async function liabilityAccounts(tx: Tx, entityId: string, asOf: string):
       const d = toScaled(b.owed) - toScaled(a.owed);
       return d > 0n ? 1 : d < 0n ? -1 : cmp(a.name, b.name) || cmp(a.custodialId, b.custodialId);
     });
+}
+
+// ---- hand entries for Recent activity ------------------------------------------------------------------------------------------------------
+export interface RecentHandEntry {
+  entryId: string;
+  journalNumber: string;
+  postingDate: string;
+  description: string;
+  currency: string;
+  /** The signed sum of its lines on custodial accounts (debit positive), 2 places; null for a transfer (no line off a custodial account). */
+  signedAmount: Decimal | null;
+  /** The sum of its debits, 2 places. */
+  total: Decimal;
+}
+
+/**
+ * The live hand entries with at least one line on a custodial account (DESIGN §5.2: an entry with none is not activity), newest posting date
+ * first, then highest journal number, at most `limit`. No actor id.
+ */
+export async function recentHandEntries(tx: Tx, entityId: string, limit: number): Promise<RecentHandEntry[]> {
+  checkEntity(entityId);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new LedgerInputError('bad_limit', 'limit is an integer from 1 to 500');
+  const res = await tx.execute<{ id: string; journal_number: string; posting_date: string; description: string; currency: string; signed: string; cat_lines: number; total: string }>(sql`
+    SELECT e.id, e.journal_number::text, e.posting_date::text, e.description, min(l.currency) AS currency,
+           round(coalesce(sum(l.native_amount) FILTER (WHERE a.custodial_account_id IS NOT NULL), 0), 2)::text AS signed,
+           (count(*) FILTER (WHERE a.custodial_account_id IS NULL))::int AS cat_lines,
+           round(coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0), 2)::text AS total
+      FROM public.journal_entry e
+      JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+     WHERE ${LIVE(entityId)}
+     GROUP BY e.id
+    HAVING count(*) FILTER (WHERE a.custodial_account_id IS NOT NULL) > 0
+     ORDER BY e.posting_date DESC, e.journal_number DESC
+     LIMIT ${limit}`);
+  return res.rows.map((r) => ({
+    entryId: r.id,
+    journalNumber: r.journal_number,
+    postingDate: r.posting_date,
+    description: r.description,
+    currency: r.currency,
+    signedAmount: r.cat_lines === 0 ? null : r.signed,
+    total: r.total,
+  }));
 }

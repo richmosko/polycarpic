@@ -16,7 +16,7 @@ export { adjustmentMatches, openingsBefore, heldInfo, type AdjustmentMatch, type
 export { mapProviderAccount, type MappedProviderAccount, moveFeedStart, feedPreview, heldRows, type HeldRow } from './feeds.ts';
 export * from './chart.ts';
 export * from './reads.ts';
-export { netWorth, netWorthSeries, balanceSheet, accountGroups, liabilityAccounts, monthsBefore, type LiabilityAccount, type NetWorthAt, type NetWorthPair, type SeriesRange, type SeriesPoint, type SheetGroup, type BalanceSheet, type GroupAccount, type NatureGroup } from './dashboard.ts';
+export { netWorth, netWorthSeries, balanceSheet, accountGroups, liabilityAccounts, recentHandEntries, monthsBefore, type RecentHandEntry, type LiabilityAccount, type NetWorthAt, type NetWorthPair, type SeriesRange, type SeriesPoint, type SheetGroup, type BalanceSheet, type GroupAccount, type NatureGroup } from './dashboard.ts';
 
 export type { Decimal } from './errors.ts';
 export { formatJournalId, type EntryInput, type EntryMarker, type LineInput, type PostedEntry } from './entry-sql.ts';
