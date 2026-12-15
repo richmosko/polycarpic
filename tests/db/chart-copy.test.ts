@@ -95,21 +95,6 @@ describe('copies across templates and balance-sheet contra', () => {
     for (const [key, [, name]] of Object.entries(CORP_LABELS)) expect(acct(f.db, t.id, key).name, key).toBe(name);
     expect([t.categories, t.others]).toEqual([64, 6]);
   });
-  // The ruling (§2 step 5) says a template row whose contra flag differs is removed and created again, "so C3 and R7 never refuse". A
-  // balance-sheet template row (1605 under 1600, 3400 under 3000) has a number P7 does not admit for poly_app, so its re-creation is the case.
-  it('a Corporation source with 1605 made non-contra copies: 1605 non-contra under 1600 in the target [red if: the re-creation is refused (P7, copy_row) or the flag is not carried]', async () => {
-    const s = await createAs(f, O, 'business');
-    await as((tx) => L.editAccount(tx, s, idOf(s, '1605'), { name: 'Accumulated depreciation', contra: false }));
-    const t = await copyAs(f, O, 'business', s);
-    expect(ownRows(t.id)).toEqual(copyable(s));
-    expect(rows(`SELECT contra::text, normal_side FROM public.ledger_account WHERE entity_id = '${t.id}' AND number = '1605'`)).toEqual([['false', 'debit']]);
-  });
-  it('a Trust source with 3400 made non-contra copies: 3400 non-contra under 3000 in the target [red if: the re-creation is refused or the flag is not carried]', async () => {
-    const s = await createAs(f, O, 'trust');
-    await as((tx) => L.editAccount(tx, s, idOf(s, '3400'), { name: 'Distributions to beneficiaries', contra: false }));
-    const t = await copyAs(f, O, 'trust', s);
-    expect(ownRows(t.id)).toEqual(copyable(s));
-  });
   it('a hand-added contra account is copied as contra (the skipped-contra toast is not built, ruling §6) [red if: a contra row is skipped]', async () => {
     const s = await createAs(f, O, 'business');
     const a = await as((tx) => L.createAccount(tx, s, { parentId: idOf(s, '1600'), name: 'Accumulated depreciation vehicles', contra: true }));
@@ -118,21 +103,43 @@ describe('copies across templates and balance-sheet contra', () => {
   });
 });
 
-describe('copy_row: a row the copy cannot place rolls the whole creation back', () => {
-  // Superuser plant: a row under 5200 numbered 5300-001, which the superuser branch admits and P7 refuses for poly_app.
-  it('copy_row names the source row (number, name) with a reason; no entity, no membership, no account written [red if: a partial chart is committed, or the refusal names another row]', async () => {
-    const s = await createAs(f, O, 'trust');
-    const planted = runAs(f.db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
-      VALUES ('${s}', '5300-001', 'Misplaced fee', 'expense', 'debit', 'USD', '${idOf(s, '5200')}', 'fiduciary_fee');`);
-    expect(planted.ok, `fixture: the superuser plant: ${planted.err}`).toBe(true);
-    const before = [entities(), Number(val(`SELECT count(*) FROM public.membership`)), Number(val(`SELECT count(*) FROM public.ledger_account`))];
+describe('copy_row (Addendum 1 §3): each ruled reason names the source row, and the whole creation rolls back', () => {
+  const totals = () => [entities(), Number(val(`SELECT count(*) FROM public.membership`)), Number(val(`SELECT count(*) FROM public.ledger_account`))];
+  /** Copy `s` as a `type`; expect copy_row with exactly this row and reason, and nothing written. */
+  async function refusedRow(s: string, type: string, row: { number: string; name: string; reason: string }): Promise<void> {
+    const before = totals();
     const name = tplName('qa-copy-row');
-    const r = await ledgerRefusal(copyAs(f, O, 'trust', s, name));
-    expect(r?.code).toBe('copy_row');
-    expect([r?.row?.number, r?.row?.name]).toEqual(['5300-001', 'Misplaced fee']);
-    expect(typeof r?.row?.reason === 'string' && r.row.reason.length > 0, 'a reason').toBe(true);
-    expect([entities(), Number(val(`SELECT count(*) FROM public.membership`)), Number(val(`SELECT count(*) FROM public.ledger_account`))]).toEqual(before);
+    expect(await ledgerRefusal(copyAs(f, O, type, s, name))).toEqual({ code: 'copy_row', row });
+    expect(totals(), 'no entity, membership or account written').toEqual(before);
     expect(val(`SELECT count(*) FROM public.entity WHERE name = '${name}'`)).toBe('0');
+  }
+  // bad_number: a template row outside the four groups re-created because its contra differs; P7 refuses its 4-digit number to poly_app.
+  // (Inside a group the re-creation passes: T3's 5150.)
+  it('bad_number: a Corporation source with 1605 made non-contra [red if: the re-creation passes silently renumbered, or another reason or row is named]', async () => {
+    const s = await createAs(f, O, 'business');
+    await as((tx) => L.editAccount(tx, s, idOf(s, '1605'), { name: 'Accumulated depreciation', contra: false }));
+    await refusedRow(s, 'business', { number: '1605', name: 'Accumulated depreciation', reason: 'bad_number' });
+  });
+  it('bad_number: a Trust source with 3400 made non-contra [red if: as above]', async () => {
+    const s = await createAs(f, O, 'trust');
+    await as((tx) => L.editAccount(tx, s, idOf(s, '3400'), { name: 'Distributions to beneficiaries', contra: false }));
+    await refusedRow(s, 'trust', { number: '3400', name: 'Distributions to beneficiaries', reason: 'bad_number' });
+  });
+  // duplicate: two template rows' names swapped in the source; renaming 5205 meets 5210, which still holds that name.
+  it('duplicate: 5205 and 5210\'s names swapped in the source [red if: the rename passes by a temporary name, or another row or reason is named]', async () => {
+    const s = await createAs(f, O, 'trust');
+    await as((tx) => L.renameAccount(tx, s, idOf(s, '5205'), 'Swap holder'));
+    await as((tx) => L.renameAccount(tx, s, idOf(s, '5210'), 'Trustee fees'));
+    await as((tx) => L.renameAccount(tx, s, idOf(s, '5205'), 'Co-trustee and special trustee fees'));
+    await refusedRow(s, 'trust', { number: '5205', name: 'Co-trustee and special trustee fees', reason: 'duplicate' });
+  });
+  // bad_name: a source name today's rule refuses. Superuser fixture (the product refuses to write it): a zero-width space in 5205's name.
+  it('bad_name: a source row whose name holds a hidden character [red if: the name is copied, or another reason is named]', async () => {
+    const s = await createAs(f, O, 'trust');
+    const hidden = `Trustee${String.fromCodePoint(0x200b)}fees`;
+    const r = runAs(f.db, null, `UPDATE public.ledger_account SET name = 'Trustee' || chr(8203) || 'fees' WHERE entity_id = '${s}' AND number = '5205';`);
+    expect(r.ok, `fixture: the superuser rename: ${r.err}`).toBe(true);
+    await refusedRow(s, 'trust', { number: '5205', name: hidden, reason: 'bad_name' });
   });
 });
 

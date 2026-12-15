@@ -73,8 +73,7 @@ describe('chart_template data (§1, §5)', () => {
 
 describe('the seed per entity type (§10.2)', () => {
   // Mutant: a template applied to the wrong type; a base row missing for any type.
-  // POLY-209: trust and business seed their own templates (chart-templates-rows.test.ts); here only the Person template and bare.
-  it.each([['person', true], ['household', true], ['holding', false]] as const)('%s: base %s the person template', async (type, withTemplate) => {
+  it.each([['person', true], ['household', true], ['trust', false], ['business', false], ['holding', false]] as const)('%s: base %s the person template', async (type, withTemplate) => {
     const e = await entityOfType(f, ID.owner, type);
     expect(count(e)).toBe(BASE_COUNT + (withTemplate ? FILE.length : 0));
     expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND system_key IS NOT NULL`)).toBe(Object.keys(BASE_NUMBERS).length);
@@ -118,7 +117,7 @@ describe('S6: the seed works for every inserter and fails closed', () => {
   // Mutant: a multi-row insert in plan order puts a child before its parent and the shape walk finds none: the template must
   // seed regardless of the order its rows were written in.
   it('a template whose child row is listed before its parent seeds correctly, parents resolved', async () => {
-    const e = await entityOfType(f, ID.owner, 'holding'); // POLY-209: bare, so 6050 is free (the Trust template holds it since 0060)
+    const e = await entityOfType(f, ID.owner, 'trust');
     const r = runAs(f.db, null, `BEGIN;
       INSERT INTO public.chart_template (key) VALUES ('qa_reversed');
       INSERT INTO public.chart_template_account (template_key, number, name, parent_number, class, normal_side, tax_tag) VALUES
@@ -131,7 +130,7 @@ describe('S6: the seed works for every inserter and fails closed', () => {
   });
   // Mutant (S6 fail closed): a parent the walk cannot see passes the row.
   it('a template row whose tag does not belong to its parent group is refused 23514, nothing inserted', async () => {
-    const e = await entityOfType(f, ID.owner, 'holding'); // POLY-209: bare, so 6050 is free (the Trust template holds it since 0060)
+    const e = await entityOfType(f, ID.owner, 'trust');
     const before = count(e);
     const r = runAs(f.db, null, `BEGIN;
       INSERT INTO public.chart_template (key) VALUES ('qa_wrongtag');

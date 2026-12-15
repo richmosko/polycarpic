@@ -167,14 +167,13 @@ test.describe('the owner, New entity', () => {
     expect(await entitiesNamed(name)).toBe(0);
   });
 
-  test('copy refused, one account cannot be placed: the sentence names the source row and the source entity, Not created  [red if: the frame of the text differs, or an entity is made]', async ({ page }) => {
+  test('copy refused, one account cannot be placed (bad_number): the reason\'s text names the source row and the source entity, Not created  [red if: the text differs, or an entity is made]', async ({ page }) => {
     const name = `Broken ${tag()}`;
-    const d = await openNew(page, name, 'Trust');
+    const d = await openNew(page, name, 'Business');
     await choose(page, new RegExp(`^${TPL_NAMES.broken}`));
     await create(page);
     await expect(d).toContainText('Not created');
-    // The <reason> has no wording in the spec (test-seam.md open point 3): the sentence around it is pinned.
-    await expect(d.getByText(/^5300-001 Misplaced fee couldn’t be copied: .+\. Nothing was created\. Choose another template, or move that account in Tpl Broken Trust first\.$/)).toBeVisible();
+    await expect(d).toContainText(`1605 Accumulated depreciation couldn’t be copied: it differs from the template’s own account at that number, whether it is a contra account or not, so the number can’t be reused. Nothing was created. Choose another template, or change that account in ${TPL_NAMES.broken} first.`);
     expect(await entitiesNamed(name)).toBe(0);
   });
 });

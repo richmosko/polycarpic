@@ -121,8 +121,8 @@ export function plantVector(db: string, v: Vector, chain: 'writer' | 'planted'):
   const entity = e.entity_id!;
   const seen = made.get(db) ?? new Set<string>();
   made.set(db, seen);
-  const make = seen.has(entity) ? '' : `INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id)
-    VALUES ('${entity}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'vector ${seen.size}', 'business_c_corp', '${ID.owner}');`;
+  const make = seen.has(entity) ? '' : `INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id, chart_template) -- POLY-209: bare keeps this fixture's chart as before 0060
+    VALUES ('${entity}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'vector ${seen.size}', 'business_c_corp', '${ID.owner}', 'bare');`;
   seen.add(entity);
   const off = chain === 'planted' ? `ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_50_chain; ALTER TABLE public.journal_chain DISABLE TRIGGER journal_chain_10_version;` : '';
   const on = chain === 'planted' ? `ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_50_chain; ALTER TABLE public.journal_chain ENABLE ALWAYS TRIGGER journal_chain_10_version;` : '';

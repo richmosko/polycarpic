@@ -145,7 +145,8 @@ export async function exportWorld(db: string): Promise<ExportWorld> {
   const coOwner = signedIn(db, { name: `Cleo CoOwner-${tag}` });
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${coOwner.id}', 'owner')`, db);
   // entity B: same owner, own custodial account / connection / account / batch
-  const made = await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Trust B ${tag}`, type: 'trust', taxClassification: 'trust_grantor' } });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  const made = await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Trust B ${tag}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
   expect(made.status, made.text).toBe(201);
   const e2: string = made.body.id;
   const chk = await api('POST', `/api/v1/entities/${e2}/custodial-accounts`, { handle: w.owner.handle, body: { name: 'checking B', institution: 'Bank B', accountType: 'checking' } });

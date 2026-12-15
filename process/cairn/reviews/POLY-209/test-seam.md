@@ -46,7 +46,7 @@ Against `ruling.md` @ b1d51b94, `seceng-209-read.md`, `template-rows.md` @ f78bc
 ## Fixture identities (one per spec, letters-only names)
 
 - db files: each builds its own entities through `ledgerFixture` / `cloneMigrated`; no shared rows between files.
-- e2e: users `tpl-owner` (Tess Template) and `tpl-viewer` (Vic Viewer), used by no other spec. Entities: `Tpl Source Trust` (rows added, renamed, inactive, a contra), `Tpl Empty Holding` (nothing to copy), `Tpl Viewed Co` (Tess is viewer: absent from the list), `Tpl Gone Trust` (purged by the spec before Create), `Tpl Big Co` (501 copyable rows), `Tpl Broken Trust` (one row the copy cannot place).
+- e2e: users `tpl-owner` (Tess Template) and `tpl-viewer` (Vic Viewer), used by no other spec. Entities: `Tpl Source Trust` (rows added, renamed, inactive, a contra), `Tpl Empty Holding` (nothing to copy), `Tpl Viewed Co` (Tess is viewer: absent from the list), `Tpl Gone Trust` (purged by the spec before Create), `Tpl Big Holding` (501 copyable rows), `Tpl Broken Co` (1605 made non-contra: `copy_row` `bad_number`).
 
 ## Existing tests that redden when 0060 lands (trust and business are no longer bare)
 
@@ -55,6 +55,9 @@ Against `ruling.md` @ b1d51b94, `seceng-209-read.md`, `template-rows.md` @ f78bc
 - Any `tests/db` file that counts a trust's or business's rows: the whole `tests/db` battery runs at the gate.
 
 ## Open with the lead
+
+All three ruled by `ruling.md` Addendum 1 @ ac952b9c: the assumptions above stand, the code is `copy_source`, and `reason` is one of `bad_number`, `duplicate`, `bad_name`, `other` with the spec's texts @ 6bb8f313.
+
 
 1. The brief says `not_found`; the ruling says `copy_source`. The reds pin `copy_source` (the ruling).
 2. Status codes for `copy_too_large` and `copy_row`, and the `copy_row` body fields (above).

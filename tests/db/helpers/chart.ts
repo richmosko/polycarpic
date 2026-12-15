@@ -45,8 +45,9 @@ export async function entityOfType(f: LedgerFx, owner: string, systemKey: string
   if (systemKey === 'business') return scratchEntity(f, owner);
   const name = `qa-chart-${systemKey}-${++typedN}`;
   return f.tenant(owner, async (tx) => {
-    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = $1), $2, $3)`,
-      [systemKey, name, CLASSIFICATION[systemKey] ?? null]);
+    // POLY-209: bare keeps this fixture's chart as before 0060 (trust; business goes through scratchEntity)
+    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = $1), $2, $3, $4)`,
+      [systemKey, name, CLASSIFICATION[systemKey] ?? null, systemKey === 'trust' ? 'bare' : null]);
     return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
   });
 }

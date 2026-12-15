@@ -97,7 +97,8 @@ export async function world(db: string): Promise<World> {
   const manager = signedIn(db, { name: `Mara Manager-${tag}` });
   const viewer = signedIn(db, { name: `Vic Viewer-${tag}` });
   const outsider = signedIn(db, { name: `Otto Outsider-${tag}` });
-  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${tag}`, type: 'trust', taxClassification: 'trust_grantor' } });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${tag}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
   expect(made.status, made.text).toBe(201);
   const e: string = made.body.id;
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${manager.id}', 'manager'), ('${e}', '${viewer.id}', 'viewer')`, db);

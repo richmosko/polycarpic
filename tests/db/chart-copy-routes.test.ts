@@ -140,7 +140,7 @@ describe('W6: the copy\'s log line', () => {
   });
 });
 
-describe('the other two copy refusals at the route (test-seam.md: 422, qa\'s assumption until the lead rules)', () => {
+describe('the other two copy refusals at the route (Addendum 1 §1: 422)', () => {
   it('copy_too_large: 422 {code, cap: 500}, nothing written [red if: another status or body, or a partial entity]', async () => {
     const owner = signedIn(db);
     const id = await source(owner);
@@ -153,16 +153,15 @@ describe('the other two copy refusals at the route (test-seam.md: 422, qa\'s ass
     expect([r.status, r.body, r.headers.get('cache-control')]).toEqual([422, { code: 'copy_too_large', cap: 500 }, 'no-store']);
     expect(counts()).toEqual(before);
   });
-  it('copy_row: 422 {code, number, name, reason} naming the source row, nothing written [red if: another status or body, or a partial entity]', async () => {
+  it('copy_row: 422 {code, number, name, reason} naming the source row (Addendum 1: 1605 made non-contra → bad_number), nothing written [red if: another status or body, or a partial entity]', async () => {
     const owner = signedIn(db);
-    const id = await source(owner);
-    const parent = val(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND number = '5200'`);
-    must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
-      VALUES ('${id}', '5300-001', 'Misplaced fee', 'expense', 'debit', 'USD', '${parent}', 'fiduciary_fee')`, db);
+    const made = await create(owner.handle, { chartTemplate: 'corporation' }, tplName('Route Corp'), 'business', 'business_c_corp');
+    expect(made.status, made.text).toBe(201);
+    // Superuser fixture standing for editAccount's flip (POLY-215; tested at the ledger in chart-copy.test.ts): the same row state.
+    must(`UPDATE public.ledger_account SET contra = false, normal_side = 'debit' WHERE entity_id = '${made.body.id}' AND number = '1605'`, db);
     const before = counts();
-    const r = await create(owner.handle, { copyFrom: id });
-    expect([r.status, r.body?.code, r.body?.number, r.body?.name, typeof r.body?.reason]).toEqual([422, 'copy_row', '5300-001', 'Misplaced fee', 'string']);
-    expect(Object.keys(r.body).sort()).toEqual(['code', 'name', 'number', 'reason']);
+    const r = await create(owner.handle, { copyFrom: made.body.id });
+    expect([r.status, r.body, r.headers.get('cache-control')]).toEqual([422, { code: 'copy_row', number: '1605', name: 'Accumulated depreciation', reason: 'bad_number' }, 'no-store']);
     expect(counts()).toEqual(before);
   });
 });

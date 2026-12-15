@@ -129,7 +129,8 @@ let scratchN = 0;
 export async function scratchEntity(f: LedgerFx, owner: string): Promise<string> {
   const name = `qa-ledger-scratch-${++scratchN}`;
   return f.tenant(owner, async (tx) => {
-    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_c_corp')`, [name]);
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_c_corp', 'bare')`, [name]);
     return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
   });
 }

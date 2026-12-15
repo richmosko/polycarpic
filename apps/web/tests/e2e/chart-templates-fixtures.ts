@@ -1,8 +1,8 @@
 // POLY-209d: the people and books chart-templates.spec.ts drives (test-seam.md "Fixture identities"). Its own owner (Tess Template) and viewer
 // (Vic Viewer), used by no other spec; letters-only entity names. Users are superuser inserts; the entities are their owner's inserts as poly_app
 // under the identity marker, so the entity trigger seeds each type's template (0060); added accounts go through @poly/ledger in the owner's
-// session. Two rows the product cannot make are superuser plants, each named where it is made: Tpl Big Holding's 501 assets (the cap) and
-// Tpl Broken Trust's misplaced 5300-001 (the copy_row refusal).
+// session. Tpl Big Holding's 501 assets are a superuser plant (the cap); Tpl Broken Co's 1605 is made non-contra by editAccount, which the copy
+// cannot re-create (Addendum 1 §3, `bad_number`).
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 export type TplUsers = Record<'owner' | 'viewer', string>;
 const PEOPLE: [key: keyof TplUsers, name: string][] = [['owner', 'Tess Template'], ['viewer', 'Vic Viewer']];
@@ -27,11 +27,11 @@ export type SeededTpl = {
   gone: string;
   /** A Holding with 501 copyable accounts (superuser plant). */
   big: string;
-  /** A Trust whose 5300-001 Misplaced fee sits under 5200, which the copy cannot place (superuser plant). */
+  /** A Business (Corporation template) whose 1605 Accumulated depreciation was made non-contra: copy_row bad_number. */
   broken: string;
 };
 export const TPL_NAMES = {
-  source: 'Tpl Source Trust', empty: 'Tpl Empty Holding', viewed: 'Tpl Viewed Co', gone: 'Tpl Gone Trust', big: 'Tpl Big Holding', broken: 'Tpl Broken Trust',
+  source: 'Tpl Source Trust', empty: 'Tpl Empty Holding', viewed: 'Tpl Viewed Co', gone: 'Tpl Gone Trust', big: 'Tpl Big Holding', broken: 'Tpl Broken Co',
 } as const;
 
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
@@ -62,9 +62,8 @@ export async function seedTpl(o: { db: string; must: Must; asUserSql: (uid: stri
     SELECT '${big}', '1000-' || lpad(i::text, 3, '0'), 'Big asset ' || translate(lpad(i::text, 3, '0'), '0123456789', 'abcdefghij'), 'asset', 'debit', 'USD', '${idOf(big, `system_key = 'assets'`)}'
     FROM generate_series(1, 501) i`, db);
 
-  const broken = create(u.owner, TPL_NAMES.broken, 'trust', 'trust_grantor');
-  must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
-    VALUES ('${broken}', '5300-001', 'Misplaced fee', 'expense', 'debit', 'USD', '${idOf(broken, `number = '5200'`)}', 'fiduciary_fee')`, db);
+  const broken = create(u.owner, TPL_NAMES.broken, 'business', 'business_c_corp');
+  await tenant(u.owner, (tx) => L.editAccount(tx, broken, idOf(broken, `number = '1605'`), { name: 'Accumulated depreciation', contra: false }));
 
   return { db, source, empty, viewed, gone, big, broken };
 }
