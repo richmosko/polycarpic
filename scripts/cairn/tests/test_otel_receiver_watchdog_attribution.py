@@ -243,8 +243,10 @@ def _wait_until_listening(port: int, timeout: float = 5.0) -> None:
 
 
 # The receiver's SIGTERM handler runs a final flush, and a flush calls cairn.milestone_windows. Measured POLY-230 with 24 milestone
-# files: 1.1 s cold (a fresh receiver), 0.14 s from SIGTERM to exit when warm. 10 s is about 8x the cold figure. The wait after kill() stays short.
-SHUTDOWN_WAIT_SECONDS = 10
+# files: 1.1 s cold (a fresh receiver), 0.14 s from SIGTERM to exit when warm. A wait is free on a pass, so it carries wide headroom:
+# CI has run these tests 17x slower than idle, which puts the 1.1 s cold flush near 19 s; 30 s is about 27x the cold figure.
+# The wait after kill() stays short.
+SHUTDOWN_WAIT_SECONDS = 30
 
 
 def _kill_if_alive(proc: subprocess.Popen) -> None:

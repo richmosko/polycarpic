@@ -28,7 +28,11 @@ import cairn
 SCRIPT_PATH = helpers.CAIRN_DIR / "otel_receiver.py"
 FIXTURES = helpers.FIXTURES_DIR / "otlp"
 
-# Measured on the dev machine with 24 files: cold call ~0.2-0.4 s, cached call a few ms.
+# The warm call is proved by count (no git subprocess); the time bound is a second check:
+# measured 1 ms against 0.5 s, 500x. SIGTERM with a prior flush: measured 0.15 s against 5 s, 33x.
+# SIGTERM with NO prior flush (cold, 50 files, 0.1 s per git call): measured 1.05 s against the
+# acceptance criterion's 5 s, 4.8x -- the one bound under 10x. It is not widened: the uncached
+# code takes 10 s on it, so a wider bound would stop the row from being red on the parent.
 FLUSH_BOUND_SECONDS = 0.5
 SIGTERM_BOUND_SECONDS = 5.0
 SHIM_DELAY_SECONDS = 0.1

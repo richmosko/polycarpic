@@ -109,14 +109,14 @@ REAL_SESSIONS_DIR = REAL_METRICS_DIR / ".sessions"
 # carry it too or the copy crashes at import time.
 ENGINE_FILES = ("otel_receiver.py", "backfill_tokens.py", "cairn.py", "worktree_root.py")
 
-# PT-105 (architect's ruling, PT-105.md @ e66af1e): the grace period an
-# IN-WINDOW operation must complete inside, for the two tests whose
-# margin assertion measured < 1.0s of headroom at rest. Deliberately
-# distinct from the wait-PAST-the-window deadlines (still 0.4s) --
-# growing those buys no safety, only wall cost. Documented fallback if
-# this file's cost is ever re-litigated: 1.0 (0.5s floor) still holds
-# >= 4.6x measured margin -- do not go below that floor.
-INSIDE_WINDOW_GRACE = 2.0
+# The grace period an IN-WINDOW operation must complete inside (PT-105: the
+# margin assertion needs a full second of headroom). 10 s: measured idle
+# elapsed is 0.15 s and shared CI runners have run it 10-17x slower (1.4-2.6 s),
+# so 2.0 s lost the race on slow runs. Each of the two tests that use it waits
+# out the whole grace, so this costs about 8 s of wall each over a 2.0 s grace.
+# The 1.0 s remaining assertion is unchanged. The wait-PAST-the-window
+# deadlines stay at 0.4 s.
+INSIDE_WINDOW_GRACE = 10.0
 
 
 # --------------------------------------------------------------------------
