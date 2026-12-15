@@ -146,7 +146,7 @@ for (const w of WIDTHS) {
       await expect(dialog(page)).toContainText('Off by $4.25');
       await expect(dialog(page)).toContainText('The lines must add up to the bank’s $30.00. Change an amount or add a line.');
       await expect(post(page)).toHaveAttribute('aria-disabled', 'true');
-      await post(page).click();
+      await post(page).click({ force: true }); // aria-disabled keeps it pressable: the press must send nothing
       expect(seen).toHaveLength(0);
     });
 
@@ -205,7 +205,7 @@ for (const w of WIDTHS) {
       for (const p of dates) await tick(page, p);
       await expect(help(page)).toContainText('Only entries of the same date can be combined. These are from Mar 5 and Mar 6: clear the ones from the other date.');
       await expect(combineButton(page)).toHaveAttribute('aria-disabled', 'true');
-      await combineButton(page).click();
+      await combineButton(page).click({ force: true });
       await expect(dialog(page)).toHaveCount(0);
       expect(seen).toHaveLength(0);
     });
@@ -220,8 +220,8 @@ for (const w of WIDTHS) {
     });
 
     test(`#select-cap (${w.name}): 201 bank transactions in all give the reason  [red if: the cap not checked before the dialog]`, async ({ page }) => {
-      const { cap } = ids();
-      await openPosted(page);
+      const { cap, capEntity } = ids();
+      await openPosted(page, capEntity);
       for (const p of cap) await tick(page, p);
       await expect(help(page)).toContainText('These hold 201 bank transactions; up to 200 combine at once. Clear some entries.');
       await expect(combineButton(page)).toHaveAttribute('aria-disabled', 'true');
