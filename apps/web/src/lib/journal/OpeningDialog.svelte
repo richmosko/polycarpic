@@ -10,7 +10,7 @@
   import AcctPath from '../transactions/AcctPath.svelte';
   import { longDate, shortDate } from '../transactions/format';
   import { maskOf } from '../custodial/display';
-  import { fieldText, decimal, money, typedCents } from '../transactions/money';
+  import { cents as centsOf, decimal, money, typedCents } from '../transactions/money';
   import { journalId } from '../transactions/requests';
   import { dayBefore, dateOk, localToday, openingSentence, splitAmount } from './model';
   import NormalBadge from './NormalBadge.svelte';
@@ -54,7 +54,7 @@
   const jid = $derived(original ? journalId(original.journalNumber) : '');
   const asset = $derived(account.class === 'asset');
 
-  const start = untrack(() => ({ amount: original ? fieldText(original.amount) : '', date: original ? original.postedDate : linked?.feedStart ? dayBefore(linked.feedStart) : today }));
+  const start = untrack(() => ({ amount: original ? decimal(centsOf(original.amount)) : '', date: original ? original.postedDate : linked?.feedStart ? dayBefore(linked.feedStart) : today }));
   let amount = $state(start.amount);
   let date = $state(start.date);
   let busy = $state(false);
@@ -180,7 +180,7 @@
           <div class="field">
             <label for="ob-amt">Balance</label>
             <input
-              class="input ob-amt"
+              class="input ml-money ob-amt"
               id="ob-amt"
               inputmode="decimal"
               bind:value={amount}
