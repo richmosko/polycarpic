@@ -20,7 +20,7 @@ describe('the columns and CHECKs (§2.1, §2.2, S8)', () => {
   });
   // Mutants: the CHECK missing on either table; a CHECK on class alone; a CHECK that is NOT VALID (existing rows never read).
   it.each([['ledger_account', 'ledger_account_side_check'], ['chart_template_account', 'chart_template_account_side_check']])('%s carries %s, validated, tying normal_side to class and contra', (t, name) => {
-    const r = q(`SELECT convalidated, regexp_replace(pg_get_constraintdef(oid), '\s+', ' ', 'g') FROM pg_constraint WHERE conrelid = 'public.${t}'::regclass AND conname = '${name}' AND contype = 'c'`);
+    const r = q(`SELECT convalidated, regexp_replace(pg_get_constraintdef(oid), '[[:space:]]+', ' ', 'g') FROM pg_constraint WHERE conrelid = 'public.${t}'::regclass AND conname = '${name}' AND contype = 'c'`);
     expect(r).toHaveLength(1);
     expect(r[0]![0]).toBe('t');
     for (const part of ['normal_side', 'class', 'contra', "'asset'", "'expense'", "'debit'", "'credit'"]) expect(r[0]![1], part).toContain(part);
