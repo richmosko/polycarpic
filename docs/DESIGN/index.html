@@ -28,8 +28,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.50.0</span>
-    <span><strong>Last updated:</strong> 2026-12-14</span>
+    <span><strong>Version:</strong> 0.51.0</span>
+    <span><strong>Last updated:</strong> 2026-12-15</span>
   </div>
 </header>
 
@@ -237,24 +237,57 @@ flowchart TD
   <pre class="mermaid">
 flowchart TD
   start([User logs in]) --> default[Land on default entity:\nlast-viewed, else the user's\nown Person entity]
-  default --> render[Render dashboard:\nbalances, cash flow, recent activity,\npending tax liability, allocation snapshot]
-  render --> loading{Data cached?}
-  loading -- no --> skeleton[Skeleton matches real layout\nno spinner]
-  skeleton --> render
+  default --> render[Render dashboard in one server load:\nnet worth, accounts, summary, recent activity,\npending tax liability, allocation]
   render --> switch{Switch entity?}
   switch -- yes --> picker[Entity switcher\nPerson / Trust / Business / Household]
   picker --> filtered[Re-render scoped to\nuser's membership on that entity]
   filtered --> render
   switch -- no --> drill{Drill into a number?}
-  drill -- yes --> source[Navigate to source:\nledger line, lot, or liability detail]
+  drill -- yes --> source[Navigate to source:\nsee Where each figure goes]
   drill -- no --> idle([Glance complete])
   </pre>
   <ul>
     <li>Every number on this screen is clickable through to its source (Overview principle: "every number earns trust").</li>
     <li>Filtered strictly by membership (owner / manager / viewer) — no transitive access via a parent entity (PRD §5 permission model).</li>
     <li>Viewer-role household members see the household's shared accounts and their own entity, never another member's entity (PRD §4.9).</li>
-    <li><strong>"Skeleton matches real layout, no spinner":</strong> while dashboard data is loading, the screen shows placeholder blocks already shaped like the real cards (same card chrome, same approximate text-line widths) instead of a spinner, so nothing jumps or re-flows when the real numbers arrive; they fade in where the placeholders were. A spinner says "wait"; a layout-shaped skeleton also says what is coming. See design-system-spec.md § Component inventory → Skeleton.</li>
+    <li><strong>One server load, no skeleton.</strong> The page renders every figure in its first paint from one server load, so it draws no skeleton and no spinner. A skeleton belongs where a part of a page arrives after the first paint, as Transactions' list does (design-system-spec.md § Component inventory → Skeleton). Refresh in the More menu reads the page again; viewers have it too.</li>
+    <li><strong>Two forms of one screen.</strong> With a price source, holdings show at market value, each account row carries a sparkline and a freshness line ("16 hours ago", "EOD price"), and each group carries its 1-month change (<a href="styled-screens/dashboard.html">dashboard.html</a>, no hash). On ledger balances alone the page is the book-value form (<a href="styled-screens/dashboard.html#book">#book</a>): the same cards, with no price word, no sparkline, no freshness line and no group change. The rest of this section describes the book-value form.</li>
   </ul>
+
+  <h4 id="dashboard-book">Dashboard at book value</h4>
+  <ul>
+    <li><strong>Book value is named on the figure.</strong> Under the net worth, one line: "At book value: the ledger’s cost basis from posted entries, not market value." Book value and cost basis are the accounting terms, and Custodial Accounts uses the same pair. No "market value", "price" or "EOD price" label appears anywhere in this form.</li>
+    <li><strong>Net worth</strong> is assets minus liabilities over posted entries dated today or earlier (UTC), as the ledger sums them. Beside it, the 1-month change: "▲ $4,812.40 (1.5%) 1 month change", signed and coloured per § Delta coloring, against the same read a month earlier. The percent is left out when the earlier figure is $0.00 ("▲ $4,812.40 1 month change"); the whole line is left out when both figures are $0.00.</li>
+    <li><strong>Chart.</strong> Tabs 1 month (a point a day) and 1 year (a point a week) draw the book net worth over that range as a line on a <code>--chart-1</code> area fill, with the first and last dates under it. Its accessible name reads "Net worth at book value, Nov 14 to Dec 14". With no posted entry the tabs are not shown and a dashed box reads "The chart starts with the first posted entry."</li>
+    <li><strong>Accounts card.</strong> Groups in nature-class order: Cash and cash equivalents, Fixed income securities, Marketable securities, Alternative investment assets, then Credit cards. A group header carries its name and book total. A custodial account sits in every group where it holds a ledger sub-account, with that part's book balance: a brokerage holding cash and bonds is listed under both. A row carries the institution's initial in the logo circle (<code>--secondary</code> fill), the account name, "Type · Institution" and the book balance; a credit card's balance is what is owed, as a negative. A group with no account is not shown; an account at $0.00 is. Tax authorities are not listed, and accounts with no custodian (a house) count in Summary as Other assets, not here.</li>
+    <li><strong>Summary.</strong> Assets: the four nature classes and Other assets (asset accounts with no nature class). Liabilities: each top-level liability group of the chart of accounts (Credit cards, Income tax payable, …). Totals come from the same read as net worth, segment widths are in proportion, legend amounts round to whole dollars, and a group at $0.00 is left out.</li>
+    <li><strong>Recent activity.</strong> The five latest posted transactions, newest first: the payee (imported) or the description (by hand) on the first line, the category under it, the signed amount on the account's side. "All transactions →" closes the card.</li>
+    <li><strong>Pending tax liability and Asset allocation</strong> are empty-state cards with the words drawn; each title links to its page.</li>
+    <li><strong>Phone (760px and below):</strong> cards stack hero, Accounts, Summary, Recent activity, Pending tax liability, Asset allocation; the range tabs sit under the figure; buttons are 44px tall. Long names end in an ellipsis; amounts never wrap.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Figure</th><th>Goes to</th></tr></thead>
+    <tbody>
+      <tr><td>Net worth</td><td>General Ledger</td></tr>
+      <tr><td>Group total, account row</td><td>Custodial Accounts</td></tr>
+      <tr><td>Summary: a nature class, Credit cards</td><td>Custodial Accounts</td></tr>
+      <tr><td>Summary: Other assets, any other liability group</td><td>General Ledger</td></tr>
+      <tr><td>Recent activity row</td><td>Transactions, that entry: <code>?posted=&lt;id&gt;</code> for an imported transaction, <code>?entry=&lt;id&gt;</code> for one made by hand</td></tr>
+      <tr><td>All transactions</td><td>Transactions</td></tr>
+      <tr><td>Card titles</td><td>Tax, Allocation</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="dashboard-seedless">Dashboard with nothing to sum</h4>
+  <p>Both states keep every card in place, so the page keeps its shape as data arrives. Net worth reads $0.00 with the book-value line, no change line and no tabs; the chart is the dashed box; Summary reads "Assets and liabilities show here once an account holds a posted entry."</p>
+  <table>
+    <thead><tr><th>State</th><th>Manager or owner</th><th>Viewer (text only)</th></tr></thead>
+    <tbody>
+      <tr><td><a href="styled-screens/dashboard.html#no-accounts">No accounts</a> (<a href="styled-screens/dashboard.html#no-accounts-viewer">viewer</a>)</td><td>Accounts: "<strong>No accounts yet.</strong> Add the bank, brokerage and credit card accounts this entity holds, and their balances show here." Button Go to Custodial Accounts. Recent activity: "<strong>No posted transactions yet.</strong>"</td><td>Accounts: "<strong>No accounts yet.</strong> A manager or owner of this entity adds them, and their balances show here." Recent activity as for a manager.</td></tr>
+      <tr><td><a href="styled-screens/dashboard.html#no-entries">Accounts, no posted entries</a> (<a href="styled-screens/dashboard.html#no-entries-viewer">viewer</a>)</td><td>Accounts: every group and row at $0.00. Recent activity: "<strong>No posted transactions yet.</strong> Imported transactions show here once you post them on Transactions; journal entries made by hand show once saved." Button Go to Transactions (outline).</td><td>Accounts as for a manager. Recent activity: "<strong>No posted transactions yet.</strong> They show here once a manager or owner posts them."</td></tr>
+    </tbody>
+  </table>
+  <p>A viewer sees the same figures as a manager and no write control; the page shows no person's name or id.</p>
 
   <h3 id="flow-import-confirm">5.3 Transactions — review, match &amp; correct</h3>
   <p class="section-hint"><strong>Story (PRD §4.3):</strong> staged for review → matched / split / grouped → posted → correctable. The review mechanics follow a Plaid bank-feed workflow: every imported transaction is reviewed, matched, split or grouped, then posted. Source: <a href="flows/import-confirm-flow.md">flows/import-confirm-flow.md</a>.</p>
@@ -1164,7 +1197,7 @@ flowchart TD
   <p class="section-hint">Every page, rendered with the real design system: <code>tokens.css</code> + <code>screen.css</code>, the sidebar-07 shell, and Lucide icons. These are the visual-regression reference and the head start for <code>frontend-lead</code>. There is one fidelity tier: every page is a styled screen. Each screen supports light and dark (<code>.dark</code> on <code>&lt;html&gt;</code>) and is checked at 960px and 1280px. Click a screen to open it; the sidebar nav links between them.</p>
   <h3>App screens</h3>
   <div class="screen-gallery">
-    <figure class="screen-card"><a href="styled-screens/dashboard.html"><img src="styled-screens/thumbs/dashboard.png" alt="Dashboard screen"></a><figcaption><a href="styled-screens/dashboard.html">Dashboard</a><span>Per-entity financial health: net worth, accounts, summary, empty tax/allocation cards. Banners: <a href="styled-screens/dashboard.html#invitation-open">an invitation</a>, <a href="styled-screens/dashboard.html#offer-open">a role offer</a>, <a href="styled-screens/dashboard.html#invitation-waiting">accepted, waiting for set-up</a>, <a href="styled-screens/dashboard.html#joined">joined</a>, <a href="styled-screens/dashboard.html#role-now">new role</a>.</span></figcaption></figure>
+    <figure class="screen-card"><a href="styled-screens/dashboard.html"><img src="styled-screens/thumbs/dashboard.png" alt="Dashboard screen"></a><figcaption><a href="styled-screens/dashboard.html">Dashboard</a><span>Per-entity financial health: net worth, accounts, summary, empty tax/allocation cards. At book value: <a href="styled-screens/dashboard.html#book">#book</a>, <a href="styled-screens/dashboard.html#no-accounts">no accounts</a>, <a href="styled-screens/dashboard.html#no-entries">no posted entries</a> (each with a <code>-viewer</code> form). Banners: <a href="styled-screens/dashboard.html#invitation-open">an invitation</a>, <a href="styled-screens/dashboard.html#offer-open">a role offer</a>, <a href="styled-screens/dashboard.html#invitation-waiting">accepted, waiting for set-up</a>, <a href="styled-screens/dashboard.html#joined">joined</a>, <a href="styled-screens/dashboard.html#role-now">new role</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/transactions.html"><img src="styled-screens/thumbs/transactions.png" alt="Transactions screen"></a><figcaption><a href="styled-screens/transactions.html">Transactions</a><span>The full feed: Exceptions / For review / Posted tabs with count badges and the account filter; For review rows with Review and Post; the review dialog for a duplicate match, a split, a cross-entity transfer and trade drafts; Posted rows led by Journal ID, journal entry popover, Correct entry, New journal entry and its duplicate warning.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/import-review.html"><img src="styled-screens/thumbs/import-review.png" alt="Transactions: review and post imported drafts"></a><figcaption><a href="styled-screens/import-review.html">Transactions: review and post imported drafts</a><span>For review rows with Review and Post, select all and the bulk bar, the review dialog with its lines grid and live checks, splits, saved drafts and rules made from a transaction, and the read-only Posted tab. States: <a href="styled-screens/import-review.html#loading">loading</a>, <a href="styled-screens/import-review.html#empty-new">no imports yet</a>, <a href="styled-screens/import-review.html#caught-up">all caught up</a>, <a href="styled-screens/import-review.html#selected">selected</a>, <a href="styled-screens/import-review.html#selected-mixed">mixed selection</a>, <a href="styled-screens/import-review.html#group-over-cap">group over 200</a>, <a href="styled-screens/import-review.html#post-many">posting 140</a>, <a href="styled-screens/import-review.html#post-many-stopped">stopped part-way</a>, <a href="styled-screens/import-review.html#bulk-result">result summary</a>, <a href="styled-screens/import-review.html#review-pass">checks pass</a>, <a href="styled-screens/import-review.html#bank-details">bank details</a>, <a href="styled-screens/import-review.html#rule-override">account changed</a>, <a href="styled-screens/import-review.html#rule-remove">remove a rule</a>, <a href="styled-screens/import-review.html#gate-fail">a check fails</a>, <a href="styled-screens/import-review.html#create-rule">create a rule</a>, <a href="styled-screens/import-review.html#split">split</a>, <a href="styled-screens/import-review.html#out-of-balance">out of balance</a>, <a href="styled-screens/import-review.html#mixed-sides">mixed sides</a>, <a href="styled-screens/import-review.html#group">group</a>, <a href="styled-screens/import-review.html#posting">posting</a>, <a href="styled-screens/import-review.html#posted">posted</a>, <a href="styled-screens/import-review.html#refused">refused</a>, <a href="styled-screens/import-review.html#viewer">viewer</a>, <a href="styled-screens/import-review.html#viewer-dialog">viewer's draft</a>, <a href="styled-screens/import-review.html#posted-tab">Posted tab</a>, <a href="styled-screens/import-review.html#posted-tab-viewer">Posted, viewer</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/general-ledger.html"><img src="styled-screens/thumbs/general-ledger.png" alt="General Ledger screen"></a><figcaption><a href="styled-screens/general-ledger.html">General Ledger</a><span>Three tabs: Chart of accounts (default) with custodial cross-reference badges, each account opening its register; Balance sheet map (prototype treemap); Journal entries with page size, date range and sort.</span></figcaption></figure>

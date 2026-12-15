@@ -97,6 +97,10 @@
     <div class="link-health-banner second-step-banner" data-banner="joined" role="status" style="display:none"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span><strong>You’ve joined Family Trust as a viewer.</strong> Viewers see balances, activity and reports.</span><button class="btn btn-ghost btn-sm" type="button" aria-label="Dismiss">Dismiss</button></div>
     <div class="link-health-banner second-step-banner" data-banner="role-now" role="status" style="display:none"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span><strong>You’re now a manager of Family Trust.</strong> You can record and edit transactions and accounts.</span><button class="btn btn-ghost btn-sm" type="button" aria-label="Dismiss">Dismiss</button></div>
     <script src="js/dashboard.js"></script>
+    <!-- Page forms, picked by URL hash. No hash: the page with a price source, figures at market value (and the banners above, by their own hashes).
+         #book: the page on ledger balances at book value. #no-accounts and #no-entries: the two seed-less states, for a manager;
+         add -viewer (#no-accounts-viewer, #no-entries-viewer) for the viewer's text-only form. DESIGN § 5.2 holds the rules. -->
+    <div data-page="full">
     <!-- Pass 9: page-specific global actions (was a .header-row button
          here) moved into the top row's "more" menu, above — no
          duplicate action button in the content column now. -->
@@ -282,6 +286,233 @@
         <div class="kv-row"><span class="kv-label">Sam Mosko (Person)<span class="kv-help">Another Person's own entity</span></span><span class="kv-value"><span class="badge badge-outline badge-sm">0%</span><span class="mono">$0.00</span></span></div>
       </div>
       <p class="tm-note">Each figure is the gross figure times your weight: your units in the entity, plus your share through an entity that holds it. Only the entities this parent rolls up are counted.</p>
+    </div>
+    </div>
+    <div data-page="book" hidden>
+      <div class="card networth-hero dash-hero">
+        <div class="header-row" style="align-items:flex-start;">
+          <div>
+            <span class="eyebrow">Net worth</span>
+            <div class="value-row">
+              <a class="value figure-link" href="general-ledger.html">$320,454.86</a>
+              <span class="delta positive">▲ $4,812.40 (1.5%) 1 month change</span>
+            </div>
+            <p class="basis">At book value: the ledger’s cost basis from posted entries, not market value.</p>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Chart range"><button class="tab active" role="tab" aria-selected="true">1 month</button><button class="tab" role="tab" aria-selected="false">1 year</button></div>
+        </div>
+        <figure class="book-chart" aria-label="Net worth at book value, Nov 14 to Dec 14">
+          <svg viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="nw-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--chart-1);stop-opacity:.25"/><stop offset="1" style="stop-color:var(--chart-1);stop-opacity:0"/></linearGradient></defs>
+            <polygon points="0,160 0.0,119.8 20.0,122.4 40.0,124.9 60.0,107.2 80.0,121.9 100.0,105.3 120.0,107.7 140.0,114.3 160.0,98.1 180.0,109.5 200.0,94.9 220.0,103.2 240.0,99.9 260.0,87.1 280.0,72.3 300.0,90.8 320.0,85.2 340.0,70.3 360.0,58.0 380.0,66.4 400.0,69.2 420.0,49.1 440.0,74.4 460.0,47.2 480.0,61.7 500.0,63.4 520.0,61.5 540.0,53.1 560.0,35.1 580.0,51.5 600.0,39.2 600,160" fill="url(#nw-fill)"/>
+            <polyline points="0.0,119.8 20.0,122.4 40.0,124.9 60.0,107.2 80.0,121.9 100.0,105.3 120.0,107.7 140.0,114.3 160.0,98.1 180.0,109.5 200.0,94.9 220.0,103.2 240.0,99.9 260.0,87.1 280.0,72.3 300.0,90.8 320.0,85.2 340.0,70.3 360.0,58.0 380.0,66.4 400.0,69.2 420.0,49.1 440.0,74.4 460.0,47.2 480.0,61.7 500.0,63.4 520.0,61.5 540.0,53.1 560.0,35.1 580.0,51.5 600.0,39.2" fill="none" style="stroke:var(--chart-1)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <figcaption><span>Nov 14</span><span>Dec 14</span></figcaption>
+        </figure>
+      </div>
+      <div class="dash-main">
+        <div class="card">
+          <span class="card-title">Accounts</span>
+        <div class="account-group">
+          <div class="account-group-header"><span>Cash and cash equivalents</span><a class="group-total figure-link" href="custodial-accounts.html">$36,139.73</a></div>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">B</span>
+            <div><div class="name">Bank Y checking</div><div class="subtype">Checking · Bank Y</div></div>
+            <span class="balance">$17,634.75</span>
+          </a>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">C</span>
+            <div><div class="name">Custodian X brokerage</div><div class="subtype">Brokerage · Custodian X</div></div>
+            <span class="balance">$18,504.98</span>
+          </a>
+        </div>
+        <div class="account-group">
+          <div class="account-group-header"><span>Fixed income securities</span><a class="group-total figure-link" href="custodial-accounts.html">$58,200.00</a></div>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">C</span>
+            <div><div class="name">Custodian X brokerage</div><div class="subtype">Brokerage · Custodian X</div></div>
+            <span class="balance">$58,200.00</span>
+          </a>
+        </div>
+        <div class="account-group">
+          <div class="account-group-header"><span>Marketable securities</span><a class="group-total figure-link" href="custodial-accounts.html">$98,412.50</a></div>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">C</span>
+            <div><div class="name">Custodian X brokerage</div><div class="subtype">Brokerage · Custodian X</div></div>
+            <span class="balance">$98,412.50</span>
+          </a>
+        </div>
+        <div class="account-group">
+          <div class="account-group-header"><span>Alternative investment assets</span><a class="group-total figure-link" href="custodial-accounts.html">$5,250.00</a></div>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">C</span>
+            <div><div class="name">Coinbase crypto exchange</div><div class="subtype">Crypto exchange · Coinbase</div></div>
+            <span class="balance">$5,250.00</span>
+          </a>
+        </div>
+        <div class="account-group">
+          <div class="account-group-header"><span>Credit cards</span><a class="group-total figure-link" href="custodial-accounts.html">−$1,204.37</a></div>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">B</span>
+            <div><div class="name">Bank Y Visa</div><div class="subtype">Credit card · Bank Y</div></div>
+            <span class="balance">−$1,204.37</span>
+          </a>
+        </div>
+        </div>
+        <div class="card">
+          <span class="card-title">Summary</span>
+          <div style="margin-top:12px;">
+            <span class="eyebrow">Assets</span>
+            <div class="segmented-bar" style="margin-top:8px;">
+              <div style="width:39.6%; background:var(--chart-3);"></div>
+              <div style="width:30.0%; background:var(--chart-1);"></div>
+              <div style="width:17.7%; background:var(--chart-2);"></div>
+              <div style="width:11.0%; background:var(--positive);"></div>
+              <div style="width:1.7%; background:var(--chart-4);"></div>
+            </div>
+            <div class="segmented-legend"><a class="row" href="general-ledger.html"><span class="dot" style="background:var(--chart-3);"></span><span class="label">Other assets</span><span class="amount">$130,000</span></a><a class="row" href="custodial-accounts.html"><span class="dot" style="background:var(--chart-1);"></span><span class="label">Marketable securities</span><span class="amount">$98,413</span></a><a class="row" href="custodial-accounts.html"><span class="dot" style="background:var(--chart-2);"></span><span class="label">Fixed income securities</span><span class="amount">$58,200</span></a><a class="row" href="custodial-accounts.html"><span class="dot" style="background:var(--positive);"></span><span class="label">Cash and cash equivalents</span><span class="amount">$36,140</span></a><a class="row" href="custodial-accounts.html"><span class="dot" style="background:var(--chart-4);"></span><span class="label">Alternative investment assets</span><span class="amount">$5,250</span></a></div>
+          </div>
+          <div style="margin-top:20px;">
+            <span class="eyebrow">Liabilities</span>
+            <div class="segmented-bar" style="margin-top:8px;">
+              <div style="width:84.0%; background:var(--chart-1);"></div>
+              <div style="width:16.0%; background:var(--warning);"></div>
+            </div>
+            <div class="segmented-legend"><a class="row" href="general-ledger.html"><span class="dot" style="background:var(--chart-1);"></span><span class="label">Income tax payable</span><span class="amount">$6,343</span></a><a class="row" href="custodial-accounts.html"><span class="dot" style="background:var(--warning);"></span><span class="label">Credit cards</span><span class="amount">$1,204</span></a></div>
+          </div>
+        </div>
+      </div>
+      <div class="dash-lower">
+        <div class="card">
+          <span class="card-title">Recent activity</span>
+          <div class="activity-list">
+            <a class="activity-row" href="transactions.html?posted=r-1"><div><div class="name">Grocery Co.</div><div class="subtype">Groceries</div></div><span class="amount negative">−$84.20</span></a>
+            <a class="activity-row" href="transactions.html?posted=r-2"><div><div class="name">Employer</div><div class="subtype">Salary</div></div><span class="amount positive">+$2,400.00</span></a>
+            <a class="activity-row" href="transactions.html?posted=r-3"><div><div class="name">Streaming Svc</div><div class="subtype">Subscriptions</div></div><span class="amount negative">−$12.99</span></a>
+            <a class="activity-row" href="transactions.html?entry=e-4"><div><div class="name">Opening balance, Bank Y checking</div><div class="subtype">Opening balances</div></div><span class="amount positive">+$15,331.94</span></a>
+            <a class="activity-row" href="transactions.html?posted=r-5"><div><div class="name">Utility Co.</div><div class="subtype">Utilities</div></div><span class="amount negative">−$142.18</span></a>
+          </div>
+          <a class="card-foot-link" href="transactions.html">All transactions <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="dash-side">
+        <div class="card">
+          <a class="eyebrow card-link" href="tax.html">Pending tax liability <span aria-hidden="true">→</span></a>
+          <p class="empty-state">Not set up yet. This card will show your pending liability, safe-harbor gap, and next due date once tax tracking ships.</p>
+        </div>
+        <div class="card">
+          <a class="eyebrow card-link" href="allocation.html">Asset allocation <span aria-hidden="true">→</span></a>
+          <p class="empty-state">Not set up yet. This card will compare your actual allocation to your target once securities/lot tracking ships.</p>
+        </div>
+        </div>
+      </div>
+    </div>
+    <div data-page="no-accounts" hidden>
+      <div class="card networth-hero dash-hero">
+        <div class="header-row" style="align-items:flex-start;">
+          <div>
+            <span class="eyebrow">Net worth</span>
+            <div class="value-row">
+              <a class="value figure-link" href="general-ledger.html">$0.00</a>
+              
+            </div>
+            <p class="basis">At book value: the ledger’s cost basis from posted entries, not market value.</p>
+          </div>
+          
+        </div>
+        <p class="chart-empty">The chart starts with the first posted entry.</p>
+      </div>
+      <div class="dash-main">
+        <div class="card">
+          <span class="card-title">Accounts</span>
+          <p class="empty-state" data-role="manager"><strong>No accounts yet.</strong> Add the bank, brokerage and credit card accounts this entity holds, and their balances show here.</p>
+          <p class="empty-state" data-role="viewer"><strong>No accounts yet.</strong> A manager or owner of this entity adds them, and their balances show here.</p>
+          <a class="btn btn-default btn-sm" data-role="manager" href="custodial-accounts.html">Go to Custodial Accounts</a>
+        </div>
+        <div class="card">
+          <span class="card-title">Summary</span>
+          <p class="empty-state">Assets and liabilities show here once an account holds a posted entry.</p>
+        </div>
+      </div>
+      <div class="dash-lower">
+        <div class="card">
+          <span class="card-title">Recent activity</span>
+          <p class="empty-state"><strong>No posted transactions yet.</strong></p>
+        </div>
+        <div class="dash-side">
+        <div class="card">
+          <a class="eyebrow card-link" href="tax.html">Pending tax liability <span aria-hidden="true">→</span></a>
+          <p class="empty-state">Not set up yet. This card will show your pending liability, safe-harbor gap, and next due date once tax tracking ships.</p>
+        </div>
+        <div class="card">
+          <a class="eyebrow card-link" href="allocation.html">Asset allocation <span aria-hidden="true">→</span></a>
+          <p class="empty-state">Not set up yet. This card will compare your actual allocation to your target once securities/lot tracking ships.</p>
+        </div>
+        </div>
+      </div>
+    </div>
+    <div data-page="no-entries" hidden>
+      <div class="card networth-hero dash-hero">
+        <div class="header-row" style="align-items:flex-start;">
+          <div>
+            <span class="eyebrow">Net worth</span>
+            <div class="value-row">
+              <a class="value figure-link" href="general-ledger.html">$0.00</a>
+              
+            </div>
+            <p class="basis">At book value: the ledger’s cost basis from posted entries, not market value.</p>
+          </div>
+          
+        </div>
+        <p class="chart-empty">The chart starts with the first posted entry.</p>
+      </div>
+      <div class="dash-main">
+        <div class="card">
+          <span class="card-title">Accounts</span>
+        <div class="account-group">
+          <div class="account-group-header"><span>Cash and cash equivalents</span><a class="group-total figure-link" href="custodial-accounts.html">$0.00</a></div>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">B</span>
+            <div><div class="name">Bank Y checking</div><div class="subtype">Checking · Bank Y</div></div>
+            <span class="balance">$0.00</span>
+          </a>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">C</span>
+            <div><div class="name">Custodian X brokerage</div><div class="subtype">Brokerage · Custodian X</div></div>
+            <span class="balance">$0.00</span>
+          </a>
+        </div>
+        <div class="account-group">
+          <div class="account-group-header"><span>Credit cards</span><a class="group-total figure-link" href="custodial-accounts.html">$0.00</a></div>
+          <a class="account-row book-row" href="custodial-accounts.html">
+            <span class="logo" aria-hidden="true">B</span>
+            <div><div class="name">Bank Y Visa</div><div class="subtype">Credit card · Bank Y</div></div>
+            <span class="balance">$0.00</span>
+          </a>
+        </div>
+        </div>
+        <div class="card">
+          <span class="card-title">Summary</span>
+          <p class="empty-state">Assets and liabilities show here once an account holds a posted entry.</p>
+        </div>
+      </div>
+      <div class="dash-lower">
+        <div class="card">
+          <span class="card-title">Recent activity</span>
+          <p class="empty-state" data-role="manager"><strong>No posted transactions yet.</strong> Imported transactions show here once you post them on Transactions; journal entries made by hand show once saved.</p>
+          <p class="empty-state" data-role="viewer"><strong>No posted transactions yet.</strong> They show here once a manager or owner posts them.</p>
+          <a class="btn btn-outline btn-sm" data-role="manager" href="transactions.html">Go to Transactions</a>
+        </div>
+        <div class="dash-side">
+        <div class="card">
+          <a class="eyebrow card-link" href="tax.html">Pending tax liability <span aria-hidden="true">→</span></a>
+          <p class="empty-state">Not set up yet. This card will show your pending liability, safe-harbor gap, and next due date once tax tracking ships.</p>
+        </div>
+        <div class="card">
+          <a class="eyebrow card-link" href="allocation.html">Asset allocation <span aria-hidden="true">→</span></a>
+          <p class="empty-state">Not set up yet. This card will compare your actual allocation to your target once securities/lot tracking ships.</p>
+        </div>
+        </div>
+      </div>
     </div>
   </main>
   </div>

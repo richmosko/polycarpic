@@ -64,3 +64,21 @@ Decided by the lead under the Principal's grant:
 Not decided here: what a viewer sees in search (the split issue); anything that needs security prices (POLY-M4a).
 
 Who builds what is the inventory's §6: the reads in `packages/ledger/src/dashboard.ts` and `packages/posting/src/recent.ts` (backend-lead, POLY-63b); the page, cards, chart and More menu in web (frontend-lead, POLY-63a); the two seed-less frames and the book-value frame first (ux-designer, POLY-63e).
+
+### @ux-designer — 2026-12-14
+
+Frames for the build: `docs/DESIGN/styled-screens/dashboard.html` #book, #no-accounts, #no-entries (each with -viewer); rules and exact words in DESIGN § 5.2 (`#dashboard-book`, `#dashboard-seedless`), DESIGN 0.51.0.
+
+On the lead's four points, all upheld:
+1. Per-account sparklines left out: the hero chart already carries the trend, and a series per account adds a read per account against the 2 s budget.
+2. Per-account "last fed" left out: Custodial Accounts carries feed state; a freshness line beside a book balance would read as a price date.
+3. Logo is the institution's initial in the `--secondary` circle.
+4. No skeleton: one server load renders every figure in the first paint; § 5.2 now says so and keeps skeletons for parts that arrive after it.
+
+Design calls the criteria do not cover (the builder follows the frames):
+- A fifth group, Credit cards, closes the Accounts card, so a card-only entity still lists its account (criterion 4 names four classes).
+- Group 1-month change is not drawn (not in the criteria).
+- The 1-month change line is hidden when both figures are $0.00; 1 year draws a point a week.
+- Summary assets add Other assets (no nature class); liabilities are the chart's top-level liability groups; a $0.00 group is left out.
+- Recent activity shows five rows; a row links `?posted=<id>` (imported) or `?entry=<id>` (by hand).
+- Seed-less ways on: Go to Custodial Accounts (no accounts), Go to Transactions (no entries), manager only; viewers get text.
