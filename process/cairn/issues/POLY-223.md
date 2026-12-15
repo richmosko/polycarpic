@@ -57,3 +57,7 @@ The lead's picks on the open points, once, for the ruling. Sources: `process/cai
 O1, O2 and O5 are the chain's security design: they stand unless seceng's conditions on the pushed ruling say otherwise.
 
 Not decided here, for the architect's ruling with seceng: D5 (whether the exact-match rule of Ungroup applies to Combine) and D7 (whether a matched transfer can be combined).
+
+### @architect — 2026-12-14
+
+Ruling §7 count correction (no behaviour change): the link table has 6 policies, as §2.1 and A1.7 list them: poly_app SELECT, poly_app INSERT, poly_journal SELECT, poly_verify SELECT, poly_purge SELECT, poly_purge DELETE. The '7' in §7 is a miscount. No poly_govern policy: the export reads the link table as poly_app under RLS, and poly_govern reads only journal_chain's head columns (0044:191).
