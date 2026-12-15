@@ -68,3 +68,7 @@ Lead's calls on the architect's six inventory points (inventory.md @ aa1cbfb6), 
 6. The Principal's pick (previous comment): copy another of my entities' charts at setup; the editor is POLY-233.
 Rows: template-rows.md @ 09d70eaf (Trust 55, Corporation 70), which the Principal approves before the build.
 Not decided: the designer's open points, due with the drawings; the ruling starts after them.
+
+### @team-lead — 2026-12-15
+
+Lead's call on the copy's shape (inventory.md @ 45c45199), 2026-12-15: template, then copy on top, as the architect recommends. The target is seeded with the source's template, then the copy renames matches, adds the source's own rows with their numbers, and removes template rows the source no longer holds or holds inactive. Passed over: plain Add account per row, which renumbers every account. Condition: the account number is taken only on the copy's own server path; the public Add-account request body does not gain a number field in this loop (numbering by the user is POLY-212's to rule). If the architect finds that cannot hold, it comes back to me before the ruling. Cost about +$10–15, unmeasured. Not decided: the copy's row cap, to be measured.
