@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { banner, postMany } from './bulk';
 import { emptyLine, openingLines } from './edit';
 import { gatesFor, postHint } from './gates';
-import { cannotPost, groupProblem, notReady, postedPath, rowNote, ruleTag, skippedSentence } from './list';
+import { cannotPost, groupProblem, notReady, postedPath, postedTagLine, rowNote, ruleTag, skippedSentence } from './list';
 import { typedCents } from './money';
 import { refusalOf } from './refusals';
 import { postInline, type Answer } from './requests';
@@ -94,6 +94,12 @@ describe('what Posted names, and what a viewer is told', () => {
     expect(postedPath(entry(line('debit', '1.00'), line('debit', '2.00')))).toBe('Expenses');
     expect(postedPath(entry(line('debit', '1.00'), elsewhere))).toBeNull();
   });
+  it('puts the account code before the treatment on a grouped or viewer row, as the pencil row reads (POLY-218 F5)  [red if: "Not deductible" alone]', () => {
+    const tagged = { ...line('debit', '1.00'), number: '7100', taxTag: 'not_deductible' };
+    expect(postedTagLine(entry(tagged, { ...tagged, amount: '2.00' }))).toBe('7100 · Not deductible');
+    expect(postedTagLine(entry(line('debit', '1.00')))).toBe('7250');
+    expect(postedTagLine(entry(tagged, elsewhere))).toBe('Not deductible');
+  });
   it('tells a manager, and not a viewer, that a split posts from Review  [red if: a viewer is sent to post]', () => {
     const split = row(saved(line('debit', '80.00'), line('debit', '4.20')));
     expect(rowNote(split, true)).toBe('A split posts from Review.');
@@ -122,6 +128,19 @@ describe('the dialog', () => {
     expect(typedCents('1,500.00')).toBe(150000n);
     expect(typedCents('0.01')).toBe(1n);
     for (const bad of ['0', '-1', '0.001', '1e3', 'NaN', '1,50', '100000000000000']) expect(typedCents(bad), bad).toBeNull();
+  });
+});
+
+describe('a row’s own Post or save, refused because the row changed (POLY-218)', () => {
+  const ctx = { entity: 'Family Trust', group: false, payee: 'Whole Foods Market', inline: true };
+  it('reads the drawn toast text, which says Review and never Close  [red if: the dialog’s "Close and open it again"]', () => {
+    for (const code of ['changed', undefined]) {
+      expect(refusalOf({ status: 409, code }, { ...ctx, action: 'post' })).toMatchObject({ lead: 'Not posted.', text: 'Whole Foods Market changed since you loaded the page, so nothing was posted. Review it again.' });
+    }
+    expect(refusalOf({ status: 404 }, { ...ctx, action: 'save' }).text).toBe('Whole Foods Market changed since you loaded the page, so nothing was saved. Review it again.');
+  });
+  it('leaves the dialog’s text as it is  [red if: the dialog loses Close]', () => {
+    expect(refusalOf({ status: 409, code: 'changed' }, { ...ctx, inline: false, action: 'save' }).text).toMatch(/Close and open it again/);
   });
 });
 

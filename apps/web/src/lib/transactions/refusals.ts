@@ -39,6 +39,8 @@ export type Context = {
   blockedRow?: ReviewRow | null;
   /** The custodial account's name, for before_opening. */
   account?: string;
+  /** A row's own Post or quick save: the answer shows in a toast, whose action is Review, never Close. */
+  inline?: boolean;
 };
 
 const NO_ANSWER = 'The server didn’t answer, so nothing was saved. Try again.';
@@ -84,6 +86,11 @@ export function refusalOf(answer: Answer, c: Context): Refusal {
     const gateFix = `${who} posted it${at}.`;
     if (c.action === 'save') return dead(`${who} posted this transaction${at}.`, { gate: 'G4', gateFix });
     return dead(`${who} posted this transaction${at}, so it is no longer waiting for review. Nothing from this dialog was saved.`, { gate: 'G4', gateFix });
+  }
+  if ((status === 409 || status === 404) && c.inline) {
+    // DESIGN import-review.html#row-post-changed: the toast's action is Review, so the text never says Close.
+    const who = c.payee ?? 'This transaction';
+    return dead(`${who} changed since you loaded the page, so nothing was ${c.action === 'save' ? 'saved' : 'posted'}. Review it again.`);
   }
   if (status === 409 || status === 404) {
     return dead('This transaction was changed since you opened it, so your changes weren’t kept. Close and open it again to see the latest.');

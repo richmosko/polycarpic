@@ -109,13 +109,14 @@ test.describe('an owner', () => {
     await expect.poll(() => seen.length).toBe(1);
   });
 
-  test('SC12: a row whose description is only spaces offers no quick Post; Edit in Correct entry opens the dialog with Description marked  [red if: the page posts and the server\'s 400 reaches the generic error]', async ({ page }) => {
+  test('SC12: a row whose description is only spaces offers no quick Post; Edit in Correct entry opens the dialog with Description marked; neither line leaves an empty slot for the blank description  [red if: the page posts and the server\'s 400 reaches the generic error, or "· ·" shows]', async ({ page }) => {
     const { blank } = ids();
     await openPosted(page);
     const seen = corrects(page);
     await pick(page, blank.entry, 'Groceries');
     await expect(confirm(page)).toContainText('Edit the description first.');
     await expect(confirm(page)).toContainText('This entry has no description, and a correction needs one.');
+    expect(await confirm(page).locator('.je-popover-meta').textContent(), 'POLY-218 F3: no empty slot for the blank description').not.toMatch(/^\s*·|·\s+·/);
     await expect(confirm(page).getByRole('button', { name: 'Change category', exact: true })).toHaveCount(0);
     await sleep(CONFIRM_DELAY_MS + 100); // SC7's guard covers every control of the confirm (architect-219)
     await confirm(page).getByRole('button', { name: 'Edit in Correct entry' }).click();
@@ -123,6 +124,7 @@ test.describe('an owner', () => {
     await expect(d.getByRole('textbox', { name: 'Description' })).toHaveAttribute('aria-invalid', 'true');
     await expect(d).toContainText('Enter a description.');
     await expect(d).toContainText('Fix the description to post.');
+    expect(await d.locator('.je-modal-subtitle').textContent(), 'POLY-218 F3: no empty slot between separators').not.toMatch(/·\s+·/);
     expect(seen).toHaveLength(0);
   });
 

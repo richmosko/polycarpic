@@ -158,7 +158,7 @@
     <div class="je-popover posted-pop ci-quick" role="dialog" aria-labelledby="qc-t-{row.rawTransactionId}" tabindex="-1" bind:this={confirmEl} {onkeydown} onclickcapture={guard} use:place={{ gap: 6 }}>
       <div class="je-popover-head">
         <span class="je-id" id="qc-t-{row.rawTransactionId}">Change category?</span>
-        <span class="je-popover-meta">{row.description} · {shortDate(row.postedDate)} · {signed(bankCents(row))}</span>
+        <span class="je-popover-meta">{#if row.description.trim()}{row.description} · {/if}{shortDate(row.postedDate)} · {signed(bankCents(row))}</span>
       </div>
       <div class="je-popover-body">
         <div class="ci-from-to">

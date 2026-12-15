@@ -74,7 +74,7 @@
   }
   const bankCountOf = (o: (typeof originals)[number]['original']) => o.lines.filter((l) => bankPaths.has(l.path)).length;
   const src = $derived(
-    `Imported from ${sourceLine(row.source)} · ${shortDate(row.postedDate)} · ${row.bankLines.length > 1 ? `${row.description} · ${row.bankLines.length} bank transactions` : row.payee} · ${signed(bankCents(row))}`,
+    `Imported from ${sourceLine(row.source)} · ${shortDate(row.postedDate)} · ${row.bankLines.length > 1 ? `${row.description.trim() ? `${row.description} · ` : ''}${row.bankLines.length} bank transactions` : row.payee} · ${signed(bankCents(row))}`,
   );
   /** POLY-222: the original was ungrouped (replaced by more than one entry), and the entries that replaced it beside this one. */
   const ungrouped = $derived(wasUngrouped(original));
