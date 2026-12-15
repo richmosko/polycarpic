@@ -90,7 +90,8 @@ for (const w of WIDTHS) {
         await expect(bar(page)).toContainText('3 selected');
         await expect(help(page)).toContainText(`${a}, ${b} and ${c} become one entry dated`);
       }
-      if (w.name === 'phone') expect(await bar(page).evaluate((e) => getComputedStyle(e).position), 'the bar sticks to the bottom').toMatch(/^(sticky|fixed)$/);
+      // DESIGN 2de93c08: the dock holding the bar is sticky at every width, so the bar or an ancestor sticks
+      expect(await bar(page).evaluate((e) => { for (let n: Element | null = e; n; n = n.parentElement) if (/^(sticky|fixed)$/.test(getComputedStyle(n).position)) return true; return false; }), 'the bar sticks to the bottom').toBe(true);
       await combineButton(page).click();
       const d = dialog(page);
       const n = three.length;
