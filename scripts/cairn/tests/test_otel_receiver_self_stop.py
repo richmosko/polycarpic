@@ -670,6 +670,7 @@ class LastSessionSelfStopTests(unittest.TestCase):
         # budget left before `grace` elapses.
         elapsed = time.monotonic() - t0
         remaining = grace - elapsed
+        print(f"SELF_STOP_MARGIN elapsed={elapsed:.3f} remaining={remaining:.3f} grace={grace}", file=sys.stderr, flush=True)
         self.assertGreaterEqual(
             remaining, 1.0,
             f"in-window --status margin too tight -- grace={grace}s, elapsed={elapsed:.3f}s, "
