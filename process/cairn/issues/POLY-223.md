@@ -1,14 +1,14 @@
 ---
 id: POLY-223
 title: Combine posted entries
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-222]
 assignee: null
 labels: [ledger, import]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/234
 created: 2026-12-14
 updated: 2026-12-14
 ---
@@ -88,3 +88,7 @@ Re-pin map check, planted-faults.md § 'Old pins moved by 0058' @ 741bb79d. All 
 ### @team-lead — 2026-12-14
 
 The Principal confirmed on 2026-12-15: the line editor sits in Combine (O3/D1, "that works") and the name "Combine" stands for now (D3, "That's fine for now"). Decisions recorded in process/DECISIONS.md.
+
+### @team-lead — 2026-12-14
+
+PR opened: https://github.com/richmosko/polycarpic/pull/234. qa verdict, both build reviews and the design check are in; SC7 and criterion 6's restore half wait on CI.
