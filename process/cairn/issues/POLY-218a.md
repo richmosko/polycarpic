@@ -1,7 +1,7 @@
 ---
 id: POLY-218a
 title: Build: follow-ups
-status: in-progress
+status: done
 milestone: POLY-M2a
 parent: POLY-218
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [apps/web/**, packages/**, tests/**, docs/DESIGN/**, docs/ARCH/**, docs/*
 stage: execute
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "0.6416"
+actual.tokens: 2728484
+actual.gate_cycles: 2
+actual.wall_clock: 181
+ratio: "0.04"
 labels: []
 priority: null
 pr: null

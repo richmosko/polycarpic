@@ -1,14 +1,14 @@
 ---
 id: POLY-218
 title: POLY-211 follow-ups
-status: in-progress
+status: in-review
 milestone: POLY-M2a
 parent: null
 blocked_by: []
 assignee: null
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/243
 created: 2026-12-12
 updated: 2026-12-15
 ---
@@ -74,3 +74,11 @@ Lead's decisions on the inventory @ 7bf943b9 (2026-12-15):
 - C19 repeat: keep the category on each row; the account number is built with C6.
 - B8: the one SECURITY reference (§3.2.9) is fixed here too; seceng reads that line's diff, the architect reads ARCH's.
 - Stays filed, to move at the close: C13 with C6v (viewer's tax treatment in the trail; the Principal answered "show it" on 2026-12-14) goes to POLY-206, which has seceng as reviewer; C11 and C15 go to POLY-189; C12 is a note only.
+
+### @team-lead — 2026-12-15
+
+Owner reads on the doc changes, each read-only against the branch: architect pass (counted the 17 items of ARCH §3.2; every changed and untouched §3.2.n reference is right, G2 and G6 included; only section numbers changed); seceng pass (A-23 → §3.2.13 is the hash chain and is SECURITY's only such reference); ux-designer pass on the two ruled drawing fixes, with two notes the builder then fixed (Correct entry footer on the corrected and manual entries' popovers; a stale placeholder) and one more stale General Ledger footer the builder found and removed (d87dc686).
+
+Lead: read the 28 screenshots; the phone picker shot was retaken on 7c974890 after the label fix. `cairn gate --head 7c974890` reports the five POLY-227 files that came in with the merge of main; nothing else outside docs and tracker changed since the builder's whole e2e run, so the PR's CI is the gate for the merged tree. One e2e failure in that run, custodial-create.spec.ts:270, is on a page this loop does not touch; watched in CI.
+
+PR opened: https://github.com/richmosko/polycarpic/pull/243. Awaiting CI.
