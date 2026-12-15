@@ -1,5 +1,7 @@
 # POLY-63 — QA verdict
 
+**The verdict covers `981d966c`** (8bd527e4 plus docs, tracker, the export pin 8e3c4e89 and its fix). The whole CI `lint` and `unit` commands, run locally on it: lint all green (auth 12, layers 1305, eslint clean, migrations, freshness, typecheck 20/20, audit, tests/ci 8 + 1328, tests/infra 739 + 3 skipped); unit turbo 19/19 tasks, 2609 passed, 0 failed, tests/config 108 + 15 skipped. compose-policy fails locally only for unset POLY_* env vars and passes in CI's lint job. CI run 49472808453 is green apart from deploy-real; criteria 10 and 12 are ticked from it.
+
 **Verdict: pass on `8bd527e4`.** Every criterion my runs prove is green and was shown red first. Criterion 10 (2 s on CI hardware) and criterion 12 (standing guards) are CI's to prove; both stay unticked until the PR's run.
 
 ## Runs on 8bd527e4 (pushed, tree clean, container slot held alone)

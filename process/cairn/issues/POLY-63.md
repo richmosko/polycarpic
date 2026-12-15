@@ -26,9 +26,9 @@ PRD §4 Story 2. Depends on the entity/membership schema and on the GL existing 
 - [x] Pending tax liability and Asset allocation render their empty-state cards.
 - [x] Seed-less: an entity with no accounts, and an entity with accounts and no posted entries, each render without error, as the designer's frames draw them.
 - [x] A viewer sees the same figures as a manager, no actor ids and no write control. A member of entity A asking for `?entity=<B>` sees A's dashboard and no figure of B; no route of this loop answers 403 for an entity the caller holds no seat on.
-- [ ] The per-entity dashboard renders in under 2 s of server time on Persona 1 imported and posted over 12 months, on CI hardware (PRD NFR). This is the guard for deferring the per-line running balance (ARCH §6.1); a miss reopens that row. — CI — CI
+- [x] The per-entity dashboard renders in under 2 s of server time on Persona 1 imported and posted over 12 months, on CI hardware (PRD NFR). This is the guard for deferring the per-line running balance (ARCH §6.1); a miss reopens that row. — CI — CI db (1), run 49472808453 on 981d966c: `[POLY-63 criterion 10] rows=650 warm=167ms runs=136,139,137,133,134ms median=136ms max=139ms limit=2000ms`.
 - [x] The More menu on the dashboard holds Refresh, which re-reads the page.
-- [ ] The standing guards are green: layers, the journal-SQL lint, tokens, no set-cookie, no console errors. — CI
+- [x] The standing guards are green: layers, the journal-SQL lint, tokens, no set-cookie, no console errors. — CI run 49472808453 on 981d966c: lint (tests/layers 1305 passed; eslint packages apps scripts/layers clean), unit (src/tokens.test.ts 8 passed), db (web-server.test.ts 34 and session-handle-signin.test.ts 13 passed, set-cookie), e2e (shell-signed-in console errors, both chromium shards pass), guard pass.
 
 ## Comments
 
