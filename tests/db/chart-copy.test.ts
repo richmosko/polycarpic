@@ -125,6 +125,11 @@ describe('copy_row (Addendum 1 §3): each ruled reason names the source row, and
     await as((tx) => L.editAccount(tx, s, idOf(s, '3400'), { name: 'Distributions to beneficiaries', contra: false }));
     await refusedRow(s, 'trust', { number: '3400', name: 'Distributions to beneficiaries', reason: 'bad_number' });
   });
+  it('bad_number (Addendum 2 point 7): a Corporation source with 2200 Shareholder loans made contra, a liability outside the groups [red if: as above]', async () => {
+    const s = await createAs(f, O, 'business');
+    await as((tx) => L.editAccount(tx, s, idOf(s, '2200'), { name: 'Shareholder loans', contra: true }));
+    await refusedRow(s, 'business', { number: '2200', name: 'Shareholder loans', reason: 'bad_number' });
+  });
   // duplicate: two template rows' names swapped in the source; renaming 5205 meets 5210, which still holds that name.
   it('duplicate: 5205 and 5210\'s names swapped in the source [red if: the rename passes by a temporary name, or another row or reason is named]', async () => {
     const s = await createAs(f, O, 'trust');
