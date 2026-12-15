@@ -39,10 +39,10 @@ export function accountGroups(tx: Tx, entityId: string, asOf: string): Promise<N
 - Always four groups in `NATURE_CLASSES` order. `book` = `natureTotals()` for that class (every account carrying the class, custodial or not). `accounts`: each custodial (tax authorities and credit cards excluded: no nature) whose ledger account of that class has a non-zero book; a custodial with every nature book zero is listed once, in its first nature in `NATURE_CLASSES` order where it holds an account. A brokerage with cash and marketable books is listed in both groups with each book. Within a group: book descending, then name, then id. No `market`, no price.
 
 ```ts
-export interface LiabilityAccount { custodialId: string; name: string; institution: string; accountType: AccountType; owed: Decimal }
+export interface LiabilityAccount { accountId: string; custodialId: string | null; name: string; institution: string | null; accountType: AccountType | null; owed: Decimal }
 export function liabilityAccounts(tx: Tx, entityId: string, asOf: string): Promise<LiabilityAccount[]>;
 ```
-- The fifth group, Credit cards (DESIGN §5.2 #dashboard-book @ feea001b): each custodial holding a liability ledger account, `owed` = that account's signed sum negated (positive; the page shows it negative), a card at 0 included; order owed descending, then name, then id. `accountGroups` keeps its four-group shape; the page reads both.
+- The Credit cards group (DESIGN §5.2; lead's pick): every leaf account under Credit cards (`credit_cards`), cards and hand-added accounts alike, a zero one included. `owed` = its own lines' signed sum negated. A card's row carries its custodial name, institution and type; a hand-added row the ledger account's name and null custodialId, institution and type. Order owed descending, then name, then accountId. The owed amounts sum to `balanceSheet`'s credit_cards group by construction.
 
 ## `@poly/posting` — `packages/posting/src/recent.ts`
 
