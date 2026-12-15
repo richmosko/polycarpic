@@ -1,0 +1,194 @@
+"""POLY-230: `milestone_windows` is cached per milestone file, so the receiver's flush (and its
+SIGTERM final flush) no longer re-runs two `git log --follow` subprocesses per milestone file.
+
+Pins: (1) a second call over 24 unchanged milestone files spawns no subprocess and takes under 0.5 s;
+(2) a changed or newly committed milestone file is picked up by the next call; (3) the receiver exits
+within 5 s of SIGTERM with 50 milestone files even when every `git` call costs 0.1 s (a PATH shim),
+which the uncached code cannot do (50 files x 2 calls x 0.1 s = 10 s per flush).
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import time
+import unittest
+import urllib.request
+from pathlib import Path
+from unittest import mock
+
+import helpers  # noqa: F401
+import cairn
+
+SCRIPT_PATH = helpers.CAIRN_DIR / "otel_receiver.py"
+FIXTURES = helpers.FIXTURES_DIR / "otlp"
+
+# Measured on the dev machine with 24 files: cold call ~0.2-0.4 s, cached call a few ms.
+FLUSH_BOUND_SECONDS = 0.5
+SIGTERM_BOUND_SECONDS = 5.0
+SHIM_DELAY_SECONDS = 0.1
+
+
+def _genv(i: int = 0) -> dict:
+    date = f"2026-01-01T00:{i // 60:02d}:{i % 60:02d}+00:00"
+    env = dict(os.environ)
+    env.update({
+        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+        "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date,
+    })
+    return env
+
+
+def _write_milestone(root: Path, i: int) -> None:
+    d = root / "process" / "cairn" / "milestones"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"POLY-M{i}.md").write_text(
+        f"---\nid: POLY-M{i}\nname: milestone number {i} {'x' * i}\nstatus: in-progress\n---\n\nbody {i}\n",
+        encoding="utf-8",
+    )
+
+
+def _commit(root: Path, i: int, msg: str) -> None:
+    subprocess.run(["git", "add", "-A"], cwd=str(root), check=True, env=_genv(i))
+    subprocess.run(["git", "commit", "-q", "-m", msg], cwd=str(root), check=True, env=_genv(i))
+
+
+def _make_repo(testcase, count: int) -> Path:
+    root = helpers.make_empty_tmp_dir(testcase)
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(root), check=True)
+    for i in range(count):
+        _write_milestone(root, i)
+        _commit(root, i, f"add {i}")
+    return root
+
+
+class MilestoneWindowsCacheTests(unittest.TestCase):
+    def test_second_call_with_24_files_spawns_nothing_and_is_fast(self):
+        root = _make_repo(self, 24)
+        first = cairn.milestone_windows(root)
+        self.assertEqual(len(first), 24)
+
+        real_run = subprocess.run
+        calls = []
+
+        def counting(*a, **kw):
+            calls.append(a)
+            return real_run(*a, **kw)
+
+        with mock.patch("subprocess.run", counting):
+            t0 = time.monotonic()
+            second = cairn.milestone_windows(root)
+            elapsed = time.monotonic() - t0
+        self.assertEqual(second, first)
+        self.assertEqual(calls, [], "an unchanged milestone set must not spawn git again")
+        self.assertLess(elapsed, FLUSH_BOUND_SECONDS, f"cached call took {elapsed:.3f}s")
+
+    def test_a_new_milestone_file_after_the_first_call_is_picked_up(self):
+        root = _make_repo(self, 3)
+        before = cairn.milestone_windows(root)
+        self.assertEqual(len(before), 3)
+        # Uncommitted: no origin commit yet, so no window, and nothing negative is cached.
+        _write_milestone(root, 3)
+        self.assertEqual(len(cairn.milestone_windows(root)), 3)
+        _commit(root, 10, "add 3")
+        after = cairn.milestone_windows(root)
+        self.assertEqual([m for _s, m in after], ["POLY-M0", "POLY-M1", "POLY-M2", "POLY-M3"])
+
+    def test_a_rewritten_milestone_file_is_looked_up_again(self):
+        root = _make_repo(self, 2)
+        cairn.milestone_windows(root)
+        real_run = subprocess.run
+        calls = []
+
+        def counting(*a, **kw):
+            calls.append(a)
+            return real_run(*a, **kw)
+
+        path = root / "process" / "cairn" / "milestones" / "POLY-M1.md"
+        path.write_text(path.read_text(encoding="utf-8") + "\nmore body text\n", encoding="utf-8")
+        with mock.patch("subprocess.run", counting):
+            cairn.milestone_windows(root)
+        self.assertEqual(len(calls), 1, "only the changed file is looked up again")
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
+    def test_receiver_exits_within_5s_of_sigterm_with_50_milestone_files(self):
+        root = _make_repo(self, 50)
+        shim_dir = helpers.make_empty_tmp_dir(self)
+        real_git = shutil.which("git")
+        shim = shim_dir / "git"
+        shim.write_text(f'#!/bin/sh\nsleep {SHIM_DELAY_SECONDS}\nexec "{real_git}" "$@"\n', encoding="utf-8")
+        shim.chmod(shim.stat().st_mode | stat.S_IXUSR)
+
+        out_dir = helpers.make_empty_tmp_dir(self)
+        out_path = out_dir / "token-usage.jsonl"
+        transcripts_dir = helpers.make_empty_tmp_dir(self)
+        (transcripts_dir / "fake-session-abc123.jsonl").write_text(  # basic.json's session.id; no transcript = dropped
+            json.dumps({"type": "agent-setting", "agentSetting": "qa-engineer"}) + "\n", encoding="utf-8")
+        claude_cfg = helpers.make_empty_tmp_dir(self)
+        env = {"PATH": f"{shim_dir}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}",
+               "CLAUDE_CONFIG_DIR": str(claude_cfg), "CLAUDE_CODE_ENABLE_TELEMETRY": "1"}
+        if "HOME" in os.environ:
+            env["HOME"] = os.environ["HOME"]
+        port = _free_port()
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT_PATH), "--port", str(port), "--out-file", str(out_path),
+             "--pidfile", str(out_dir / ".receiver.pid"), "--transcripts-dir", str(transcripts_dir),
+             "--repo-root", str(root)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True, env=env,
+        )
+
+        def cleanup():
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+        self.addCleanup(cleanup)
+
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        body = (FIXTURES / "basic.json").read_bytes()
+
+        def post():
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/metrics", data=body,
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(req, timeout=5).close()
+
+        # First flush pays the full cost of 50 files x 2 calls x the shim delay (~10 s); wait for it.
+        post()
+        os.kill(proc.pid, signal.SIGUSR1)
+        deadline = time.time() + 90
+        while time.time() < deadline and not (out_path.is_file() and out_path.stat().st_size):
+            time.sleep(0.1)
+        self.assertTrue(out_path.is_file() and out_path.stat().st_size, "the first flush never landed a row")
+
+        post()  # something to flush at shutdown
+        t0 = time.monotonic()
+        os.kill(proc.pid, signal.SIGTERM)
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.fail("receiver did not exit within 30 s of SIGTERM")
+        elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, SIGTERM_BOUND_SECONDS, f"SIGTERM to exit took {elapsed:.2f}s")
+        self.assertEqual(proc.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
