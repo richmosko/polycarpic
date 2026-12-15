@@ -1,14 +1,14 @@
 ---
 id: POLY-63
 title: Per-entity financial-health dashboard
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-62, POLY-191, POLY-107, POLY-133]
 assignee: null
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/233
 created: 2026-09-27
 updated: 2026-12-14
 ---
@@ -90,3 +90,7 @@ Two picks after the frames @ 2771ec25. (1) The 1-year series is a point a month 
 ### @qa-engineer — 2026-12-14
 
 QA verdict: pass on 8bd527e4 — read process/cairn/reviews/POLY-63/qa-verdict.md. Ticked C1–C9 and C11. Tests: C1 dashboard.spec (Dash Home); C2 dashboard-reads; C3 dashboard-reads, dashboard-sheet, view.test; C4 dashboard-sheet, compose.test; C5 dashboard-sheet, compose.test; C6 dashboard-recent; C7 and C8 dashboard.spec; C9 dashboard-page and the seat cases; C11 dashboard.spec. C10 (dashboard-timing) and C12 are left to CI. Whole e2e suite 467/467.
+
+### @team-lead — 2026-12-14
+
+PR opened: https://github.com/richmosko/polycarpic/pull/233. qa verdict pass and seceng unconditional on 8bd527e4; criteria 10 and 12 are proven by the PR's CI run; the lead's browser walk comes before merge.
