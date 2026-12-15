@@ -49,7 +49,7 @@ const D4 = /^-?\d+\.\d{4}$/;
 describe('netWorth (criterion 2): book value of posted entries dated on or before asOf, equal to the ledger sum', () => {
   it('has the exact shape and keys, every amount at 4 places', async () => {
     const r = await read('manager', '2026-03-10');
-    expect(Object.keys(r).sort()).toEqual(['change', 'current', 'monthAgo', 'percent']);
+    expect(Object.keys(r).sort()).toEqual(['change', 'current', 'firstPostingDate', 'monthAgo', 'percent']);
     for (const at of [r.current, r.monthAgo]) {
       expect(Object.keys(at).sort()).toEqual(['asOf', 'assets', 'liabilities', 'netWorth']);
       for (const k of ['assets', 'liabilities', 'netWorth']) expect(at[k], k).toMatch(D4);
@@ -89,6 +89,15 @@ describe('the 1-month pair (criterion 3)', () => {
   });
 });
 
+describe('firstPostingDate (reads-seam @ e34fa86a; DESIGN §5.2 hides the chart before the first posted entry)', () => {
+  it('is the earliest posting date, whatever asOf: before it, on it, and after every entry', async () => {
+    for (const asOf of ['2025-12-20', '2026-01-05', '2026-03-10', '2026-12-31']) expect((await read('manager', asOf)).firstPostingDate, asOf).toBe('2026-01-05');
+  });
+  it('is null for a user with no seat (no entry is visible)', async () => {
+    expect((await read('outsider', '2026-03-10')).firstPostingDate).toBeNull();
+  });
+});
+
 describe('seats (criterion 9)', () => {
   it('owner, manager and viewer read the same figures', async () => {
     const m = await read('manager', '2026-03-10');
@@ -100,6 +109,7 @@ describe('seats (criterion 9)', () => {
     expect(r.current).toEqual({ asOf: '2026-03-10', assets: '0.0000', liabilities: '0.0000', netWorth: '0.0000' });
     expect(r.change).toBe('0.0000');
     expect(r.percent).toBeNull();
+    expect(r.firstPostingDate).toBeNull();
   });
 });
 

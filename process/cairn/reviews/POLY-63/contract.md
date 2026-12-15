@@ -1,6 +1,7 @@
 # POLY-63 read contract (qa-engineer, agreed with backend-lead)
 
-**The contract is `reads-seam.md` in this folder (backend-lead's seam), as written at 9c877cbf.** The tests are written against its names
+**The contract is `reads-seam.md` in this folder (backend-lead's seam), from 9c877cbf as amended in that file since; each amendment is
+pinned here by the test that covers it (netWorth's `firstPostingDate` @ e34fa86a).** The tests are written against its names
 and shapes: `netWorth`, `netWorthSeries`, `balanceSheet`, `accountGroups` in `@poly/ledger` (`packages/ledger/src/dashboard.ts`), and
 `recentActivity`, `RECENT_DEFAULT`, `RECENT_MAX` in `@poly/posting` (`packages/posting/src/recent.ts`). A change to either file goes through
 qa and backend-lead and is a commit here.
