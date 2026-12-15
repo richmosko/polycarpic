@@ -48,7 +48,7 @@
         {#if line}
           <span
             data-testid="net-worth-change"
-            class={['inline-flex items-center gap-1 text-sm font-medium', line.tone === 'positive' && 'text-positive', line.tone === 'negative' && 'text-destructive']}
+            class={['inline-flex items-center gap-1 text-sm font-medium', line.tone === 'positive' && 'text-positive', line.tone === 'negative' && 'text-destructive', line.tone === 'neutral' && 'text-muted-foreground']}
             >{line.text} 1 month change</span
           >
         {/if}
