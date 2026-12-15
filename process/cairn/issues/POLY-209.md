@@ -36,3 +36,7 @@ The Principal's picks from POLY-232 (2026-12-15), source `process/cairn/reviews/
 - Lead's calls: no category for federal tax paid by a trust (it sits in Prepaid tax). The product-manager's form lines were written from memory; they are checked against the current IRS instructions before the build.
 - Open with the Principal: whether the 5000 group's label reads "Operating expenses" for a Corporation.
 - Contra rows rely on POLY-215, which merges first.
+
+### @team-lead — 2026-12-15
+
+The Principal's pick, 2026-12-15, on the last open question: the 5000 group carries a per-type label, and a Corporation's reads "Operating expenses". Passed over: leaving today's label, and one neutral label for every entity type. If a per-type label needs a schema change or reaches the account shape guard, the tier rises and it comes back to the Principal.
