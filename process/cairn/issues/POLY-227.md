@@ -34,3 +34,10 @@ Lead's plan (stands in for the ruling):
 - Seat rule untouched: the read stays inside the caller's entity seat. qa shows the cross-entity test red on a planted fault.
 - No migration expected. If the fix needs one, or touches a grant or policy, stop and tell the lead (the tier would rise).
 - Docs: DESIGN §5.2 (ux-designer) and `process/cairn/reviews/POLY-63/reads-seam.md` line 66 (backend-lead) state the widened rule.
+
+### @team-lead — 2026-12-15
+
+Lead's decision on the builder's predicate note (2026-12-15), replacing the plan's first two bullets where they differ:
+- Kept when any line is on a custodial account OR on an account the dashboard lists (accountGroups ∪ liabilityAccounts in `packages/ledger/src/dashboard.ts`, hand-added leaves under credit_cards included). Pure widening: an entry touching only a tax_authority custodial still shows. Passed over: strict "listed" (one rule, but it would drop entries shown today, a behaviour change outside a fix).
+- One shared SQL fragment for "listed", used by the dashboard reads and by the Recent activity rule.
+- `amount` and `total`: any counted line takes the custodial role. `categories` leave out the paths of counted lines (recentHandEntries returns their account ids; `entrySummaries` is untouched).
