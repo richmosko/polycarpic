@@ -1,6 +1,6 @@
 # POLY-215 ruling: contra accounts
 
-Inputs: `inventory.md`; the decisions on `POLY-215.md` @ 6d09681e; DESIGN 0.53.1, `styled-screens/contra-accounts.html` and `design-system-spec.md` § Contra accounts @ 78d24c55. Counts in §9 were taken against the tree at the sha this file lands in.
+Inputs: `inventory.md`; the decisions on `POLY-215.md` @ 6d09681e; DESIGN, `styled-screens/contra-accounts.html` and `design-system-spec.md` § Contra accounts @ f314c57e; the sentence form as settled on the issue @ d5929cf0 (the spec's text table is what tests pin). Counts in §9 were taken against the tree at the sha this file lands in.
 
 ## 1. The rule
 
@@ -107,4 +107,4 @@ The `#tree` deduction row, the register and the balance sheet's contra rows (POL
 
 ## 9. Counts checked against the tree
 
-Migrations 0000–0058 = 59 files; 0059 is the 60th, so the DR9 tag is `@60`. poly_app INSERT on `ledger_account` 10 → 11; UPDATE 2 → 3. poly_journal INSERT 11 (0036's 10 plus `system_key`, 0050) → 12. DESIGN states 23 at 78d24c55: 22 built here, `#tree` to POLY-206. Sentence cells 10 contra lines + 2 contra openings + 10 plain. Readers in the inventory 25.
+Migrations 0000–0058 = 59 files; 0059 is the 60th, so the DR9 tag is `@60`. poly_app INSERT on `ledger_account` 10 → 11; UPDATE 2 → 3. poly_journal INSERT 11 (0036's 10 plus `system_key`, 0050) → 12. DESIGN states 23 at f314c57e: 22 built here, `#tree` to POLY-206. Sentence cells 10 contra lines + 2 contra openings + 10 plain. Readers in the inventory 25.
