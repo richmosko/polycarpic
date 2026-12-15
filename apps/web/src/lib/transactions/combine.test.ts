@@ -182,11 +182,12 @@ describe('combineRefusal: DESIGN § Combining entries, Refusals (@ f737dba7)', (
 });
 
 describe('the trail (ruling §3.3)', () => {
-  const t = (jn: string, depth: number | undefined, kind = 'original') => ({ entryId: `e${jn}`, journalNumber: jn, depth, kind }) as never;
+  const t = (jn: string, depth: number | undefined, role = 'original') => ({ entryId: `e${jn}`, journalNumber: jn, depth, role }) as never; // ManualTrailEntry.role
   it('depthOne keeps depth 1 and a depth-less entry; wasCombined needs two or more depth-1 originals  [red if: depth 2 shown as an original, or a correction read as a combine]', () => {
     const trail = [t('240', 1), t('230', 2), t('241', undefined)];
     expect(m.depthOne(trail).map((e: { journalNumber: string }) => e.journalNumber)).toEqual(['240', '241']);
     expect(m.wasCombined(trail)).toBe(true);
     expect(m.wasCombined([t('240', 1), t('230', 2)])).toBe(false);
+    expect(m.wasCombined([t('240', 1), t('250', 1, 'reversal')]), 'a reversal is not a second original').toBe(false);
   });
 });
