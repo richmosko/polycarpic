@@ -15,7 +15,12 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-223 (Combine posted entries) merged 2026-12-15 via PR [#234](https://github.com/richmosko/polycarpic/pull/234) — ARCH 1.61.0, SECURITY 1.55.0, DESIGN 0.52.0, INFRA 1.3.64, migration 0058; it closed milestone `POLY-M2`; follow-ups go in one docs PR._
+**In progress, two parallel Light loops started 2026-12-15 (milestone `POLY-D`), each driven to an open PR; the merges wait for the Principal:**
+
+- **POLY-230** (Receiver: cache milestone windows) — branch `feature/poly-230-receiver-cache-windows`; goal: a flush under 0.5 s and the receiver tests' shutdown wait back down from 30 s.
+- **POLY-229** (CI: split the backup job) — merged 2026-12-15 via PR [#237](https://github.com/richmosko/polycarpic/pull/237); INFRA 1.3.65.
+
+- **Before them:** POLY-223 (Combine posted entries) merged 2026-12-15 via PR [#234](https://github.com/richmosko/polycarpic/pull/234) — ARCH 1.61.0, SECURITY 1.55.0, DESIGN 0.52.0, INFRA 1.3.64, migration 0058; it closed milestone `POLY-M2`; follow-ups filed via PR [#235](https://github.com/richmosko/polycarpic/pull/235).
 
 - **Next:** milestone `POLY-M2a`, on the Principal's grant; the staging read of migration 0058 waits for the Principal's go-ahead.
 
