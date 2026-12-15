@@ -18,10 +18,10 @@ Batch of small items left by POLY-211 (PR #222).
 Tier: Light (spacing, a stale drawing, one test shown red, doc cross-references). Confirmed by the Principal, 2026-12-15.
 
 ## Acceptance criteria
-- [ ] Design may-ship points from the check @ 31d029af: 7 (opening Balance field alignment and comma), 8 (info note spacing and size), 9 ("Post opening balance" wraps to three lines at 390), 12 (popover height on phone), and the dotted underline on Dr/Cr in the account picker.
-- [ ] `docs/DESIGN/styled-screens/transactions.html` no longer draws the General Ledger link or "Dismiss possible duplicate" in its popover.
-- [ ] The Corrected badge border assert in `journal-entry.spec.ts` is shown red on a planted fault (it was never reached on the pre-fix build).
-- [ ] ARCH §3.2 cross-references that drifted are corrected.
+- [x] Design may-ship points from the check @ 31d029af: 7 (opening Balance field alignment and comma), 8 (info note spacing and size), 9 ("Post opening balance" wraps to three lines at 390), 12 (popover height on phone), and the dotted underline on Dr/Cr in the account picker. (proved: the underline by `journal-entry.spec.ts` "the picker options read Dr…", `no underline on the picker tag`; 7 by the `ml-money` field and a pre-fill without the comma (`OpeningDialog.svelte`); 8 met, the drawing's `.ob-gloss` matches the build; 9 and 12 by the 390 shots `390-13-opening-balance-footer` and `390-02-popover-twice-corrected`; no test pins 7, 9 or 12)
+- [x] `docs/DESIGN/styled-screens/transactions.html` no longer draws the General Ledger link or "Dismiss possible duplicate" in its popover. (proved: both footers removed; the review dialog's "Memo" label and the possible-duplicate badge corrected as well)
+- [x] The Corrected badge border assert in `journal-entry.spec.ts` is shown red on a planted fault (it was never reached on the pre-fix build). (proved: `reviews/POLY-218/planted-faults.md`: `border-color: transparent` turned `the Corrected badge has a border` red, 1 failed / 29 passed)
+- [x] ARCH §3.2 cross-references that drifted are corrected. (proved: the 19 `§3.2.5`–`§3.2.9` references in ARCH renumbered to `§3.2.9`–`§3.2.13`, the current item order, and SECURITY A-23's one reference to `§3.2.13`)
 
 ## Comments
 
