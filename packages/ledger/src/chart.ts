@@ -133,7 +133,7 @@ export interface CreateAccountInput {
 }
 
 /** The side that raises an account of this class: the class's side, the opposite when contra (POLY-215 ruling §1). */
-export function sideOf(cls: ChartRow['class'], contra: boolean): 'debit' | 'credit' {
+function sideOf(cls: ChartRow['class'], contra: boolean): 'debit' | 'credit' {
   return (cls === 'asset' || cls === 'expense') !== contra ? 'debit' : 'credit';
 }
 
