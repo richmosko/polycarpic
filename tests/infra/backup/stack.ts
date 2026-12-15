@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { stringify } from 'yaml';
 
 export const ROOT = join(dirname(new URL(import.meta.url).pathname), '..', '..', '..');
@@ -179,10 +179,14 @@ export function up(opts: UpOpts = {}): Stack {
   // tracking table exist. DR7 (real FORCE-RLS tables), DR8 (public.session and app.session_handle) and INFRA's F4 then run on real tables.
   superSql('CREATE SCHEMA IF NOT EXISTS drizzle AUTHORIZATION poly_owner; CREATE TABLE IF NOT EXISTS drizzle.__drizzle_migrations (id serial PRIMARY KEY, hash text NOT NULL, created_at bigint); ALTER TABLE drizzle.__drizzle_migrations OWNER TO poly_owner');
   const mig = join(ROOT, 'packages', 'db', 'migrations');
-  const journal = JSON.parse(readFileSync(join(mig, 'meta', '_journal.json'), 'utf8')) as { entries: Array<{ tag: string }> };
+  const journal = JSON.parse(readFileSync(join(mig, 'meta', '_journal.json'), 'utf8')) as { entries: Array<{ tag: string; when: number }> };
   for (const e of journal.entries) {
+    // each file records its row as drizzle's migrator does (packages/db/src/migrate.ts:136): sha256 of the file, the journal's `when`, in the file's transaction.
+    // So the record holds one row per journal entry, as a migrated database and its dump (infra/backup/backup.sh:71) do (POLY-223 Addendum 2 A2.2).
+    const file = readFileSync(join(mig, `${e.tag}.sql`), 'utf8');
+    const hash = createHash('sha256').update(file).digest('hex');
     const r = sh('docker', ['compose', '-p', PROJECT, '-f', base, '-f', ovFile, 'exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'polycarpic', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-1', '-f', '-'],
-      { env, input: `SET ROLE poly_owner;\n${readFileSync(join(mig, `${e.tag}.sql`), 'utf8')}\n` });
+      { env, input: `SET ROLE poly_owner;\n${file}\n;\nINSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('${hash}', ${Number(e.when)});\n` });
     if (r.code !== 0) throw new Error(`migration ${e.tag} failed: ${r.err.slice(-500)}`);
   }
   const pw = 'qa-db_password_backup__backup-fixture'; // the fixture value written above (the file is root:10004 0440 by now)
