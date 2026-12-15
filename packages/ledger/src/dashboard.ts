@@ -191,6 +191,30 @@ export async function balanceSheet(tx: Tx, entityId: string, asOf: string): Prom
   return out;
 }
 
+// ---- the accounts the dashboard lists ----------------------------------------------------------------------------------------------------------
+// One home for the rule (POLY-227): accountGroups lists NATURE_LISTED, liabilityAccounts lists CARD_LEAVES, Recent activity counts a line on
+// any of them or on a custodial account. Each fragment is a parenthesised SELECT of ledger account ids, for `IN (...)` or a UNION.
+
+/** A custodial's ledger account with a nature class, tax authorities left out. */
+const NATURE_LISTED = (entityId: string) => sql`(SELECT a.id FROM public.ledger_account a
+      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+     WHERE a.entity_id = ${entityId}::uuid AND a.nature_class IS NOT NULL AND c.account_type <> 'tax_authority')`;
+
+/** Every leaf account under Credit cards (system_key `credit_cards`), cards and hand-added accounts alike. */
+const CARD_LEAVES = (entityId: string) => sql`(WITH RECURSIVE t(id) AS (
+      SELECT c.id FROM public.ledger_account r
+        JOIN public.ledger_account c ON c.entity_id = r.entity_id AND c.parent_id = r.id
+       WHERE r.entity_id = ${entityId}::uuid AND r.system_key = 'credit_cards'
+      UNION ALL
+      SELECT k.id FROM t JOIN public.ledger_account k ON k.entity_id = ${entityId}::uuid AND k.parent_id = t.id)
+    SELECT t.id FROM t
+     WHERE NOT EXISTS (SELECT 1 FROM public.ledger_account k WHERE k.entity_id = ${entityId}::uuid AND k.parent_id = t.id))`;
+
+/** The accounts Recent activity counts a hand entry's line on: a custodial account, or any account the dashboard lists. */
+const RECENT_COUNTED = (entityId: string) => sql`(SELECT a.id FROM public.ledger_account a
+     WHERE a.entity_id = ${entityId}::uuid AND a.custodial_account_id IS NOT NULL)
+    UNION ${NATURE_LISTED(entityId)} UNION ${CARD_LEAVES(entityId)}`;
+
 // ---- custodial accounts by nature class --------------------------------------------------------------------------------------------------------
 export interface GroupAccount {
   custodialId: string;
@@ -221,7 +245,7 @@ export async function accountGroups(tx: Tx, entityId: string, asOf: string): Pro
       JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
       LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
                   WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
-     WHERE a.entity_id = ${entityId}::uuid AND a.nature_class IS NOT NULL AND c.account_type <> 'tax_authority'
+     WHERE a.entity_id = ${entityId}::uuid AND a.id IN ${NATURE_LISTED(entityId)}
      GROUP BY a.id, c.id`);
   const byCustodial = new Map<string, typeof res.rows>();
   for (const r of res.rows) byCustodial.set(r.id, [...(byCustodial.get(r.id) ?? []), r]);
@@ -265,19 +289,13 @@ export async function liabilityAccounts(tx: Tx, entityId: string, asOf: string):
   checkEntity(entityId);
   checkAsOf(asOf);
   const res = await tx.execute<{ id: string; cid: string | null; name: string; institution: string | null; account_type: AccountType | null; owed: string }>(sql`
-    WITH RECURSIVE t(id) AS (
-      SELECT c.id FROM public.ledger_account r
-        JOIN public.ledger_account c ON c.entity_id = r.entity_id AND c.parent_id = r.id
-       WHERE r.entity_id = ${entityId}::uuid AND r.system_key = 'credit_cards'
-      UNION ALL
-      SELECT k.id FROM t JOIN public.ledger_account k ON k.entity_id = ${entityId}::uuid AND k.parent_id = t.id)
     SELECT a.id, c.id AS cid, coalesce(c.name, a.name) AS name, c.institution, c.account_type,
            (-coalesce(sum(x.base_amount), 0))::numeric(24,4)::text AS owed
-      FROM t JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.id = t.id
+      FROM public.ledger_account a
       LEFT JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
       LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
                   WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
-     WHERE NOT EXISTS (SELECT 1 FROM public.ledger_account k WHERE k.entity_id = a.entity_id AND k.parent_id = a.id)
+     WHERE a.entity_id = ${entityId}::uuid AND a.id IN ${CARD_LEAVES(entityId)}
      GROUP BY a.id, c.id`);
   return res.rows
     .map((r) => ({ accountId: r.id, custodialId: r.cid, name: r.name, institution: r.institution, accountType: r.account_type, owed: r.owed }))
@@ -294,30 +312,34 @@ export interface RecentHandEntry {
   postingDate: string;
   description: string;
   currency: string;
-  /** Its one line on a custodial account, signed (debit positive), 2 places; null when it has two or more (a transfer, shown unsigned from `total`). */
+  /** Its one counted line (on a custodial or listed account), signed (debit positive), 2 places; null with two or more (a transfer, shown unsigned from `total`). */
   signedAmount: Decimal | null;
   /** The sum of its debits, 2 places. */
   total: Decimal;
+  /** The ledger accounts of its counted lines, distinct: their paths are not categories. */
+  countedAccountIds: string[];
 }
 
 /**
- * The live hand entries with at least one line on a custodial account (DESIGN §5.2: an entry with none is not activity), newest posting date
- * first, then highest journal number, at most `limit`. No actor id.
+ * The live hand entries with at least one line on a counted account — a custodial account or one the dashboard lists (RECENT_COUNTED; DESIGN
+ * §5.2: an entry with none is not activity), newest posting date first, then highest journal number, at most `limit`. No actor id.
  */
 export async function recentHandEntries(tx: Tx, entityId: string, limit: number): Promise<RecentHandEntry[]> {
   checkEntity(entityId);
   if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new LedgerInputError('bad_limit', 'limit is an integer from 1 to 500');
-  const res = await tx.execute<{ id: string; journal_number: string; posting_date: string; description: string; currency: string; signed: string; cust_lines: number; total: string }>(sql`
+  const res = await tx.execute<{ id: string; journal_number: string; posting_date: string; description: string; currency: string; signed: string; counted_lines: number; total: string; counted_ids: string[] }>(sql`
+    WITH counted(id) AS (${RECENT_COUNTED(entityId)})
     SELECT e.id, e.journal_number::text, e.posting_date::text, e.description, min(l.currency) AS currency,
-           round(coalesce(sum(l.native_amount) FILTER (WHERE a.custodial_account_id IS NOT NULL), 0), 2)::text AS signed,
-           (count(*) FILTER (WHERE a.custodial_account_id IS NOT NULL))::int AS cust_lines,
-           round(coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0), 2)::text AS total
+           round(coalesce(sum(l.native_amount) FILTER (WHERE k.id IS NOT NULL), 0), 2)::text AS signed,
+           (count(*) FILTER (WHERE k.id IS NOT NULL))::int AS counted_lines,
+           round(coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0), 2)::text AS total,
+           array_agg(DISTINCT k.id::text) FILTER (WHERE k.id IS NOT NULL) AS counted_ids
       FROM public.journal_entry e
       JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
-      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+      LEFT JOIN counted k ON k.id = l.account_id
      WHERE ${LIVE(entityId)}
      GROUP BY e.id
-    HAVING count(*) FILTER (WHERE a.custodial_account_id IS NOT NULL) > 0
+    HAVING count(*) FILTER (WHERE k.id IS NOT NULL) > 0
      ORDER BY e.posting_date DESC, e.journal_number DESC
      LIMIT ${limit}`);
   return res.rows.map((r) => ({
@@ -326,7 +348,8 @@ export async function recentHandEntries(tx: Tx, entityId: string, limit: number)
     postingDate: r.posting_date,
     description: r.description,
     currency: r.currency,
-    signedAmount: r.cust_lines === 1 ? r.signed : null,
+    signedAmount: r.counted_lines === 1 ? r.signed : null,
     total: r.total,
+    countedAccountIds: r.counted_ids,
   }));
 }
