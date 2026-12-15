@@ -1508,3 +1508,9 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** Viewers already see the treatment under each row's category on the Posted page; the trail hid it only because the read sent viewers less data, not by decision.
 **Alternatives considered:** leaving the trail as built (inconsistent with the rest of the page).
 **Approved by:** the Principal, 2026-12-14 ("viewer question: show it"). The Why wording is the lead's.
+
+### 2026-12-14 — Sandbox for teammate shells: tracked as POLY-224, off until its fixes land
+**Decision:** The OS sandbox for shell commands is the chosen way to stop a teammate's shell writing outside its worktree. It stays off until POLY-224 fixes what it breaks: teammate git identity, `pnpm install`, `gh`, SSH and teardown.
+**Why:** A one-session trial showed it confines a teammate's shell as wanted, and that with those five broken each would need a retry outside the sandbox, which wears the wall down by habit.
+**Alternatives considered:** leaving it on with per-command retries outside it; a hook that reads each shell command (best-effort, kept as the fallback).
+**Approved by:** the Principal, 2026-12-14 (asked "Shall I go ahead with option A as a trial", answered "1. yes"; on the recommendation to turn it off and file the fixes, "let's go with your rec"). The Why wording is the lead's.

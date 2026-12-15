@@ -1,0 +1,45 @@
+---
+id: POLY-224
+title: Sandbox for teammate shells
+status: backlog
+milestone: POLY-D
+parent: null
+blocked_by: []
+assignee: devops-engineer
+labels: []
+priority: P2
+pr: null
+created: 2026-12-14
+updated: 2026-12-14
+---
+
+## Why
+
+A worktree confines a teammate's file tools only. Its shell can write anywhere the Principal's account can: the main checkout the lead commits from, hooks, settings, other projects. On POLY-222 a teammate wrote to the main checkout with a shell command after its Write tool refused. The OS sandbox (Claude Code `sandbox` settings, macOS Seatbelt) closes the plain-shell route.
+
+## What the trial showed (2026-12-14, Claude Code 2.1.347)
+
+With the sandbox on in `.claude/settings.local.json` and Claude Code restarted: a tmux teammate is sandboxed in its own pane; its shell writes to the main checkout and to the home folder are refused; an unlisted network host is refused. Git over HTTPS, Docker, the npm registry, local ports and a unit test file work. Six things break:
+
+1. A teammate's `git config --worktree user.name / user.email` fails (`.git/worktrees/<name>/config.worktree` is not writable), so its commits would carry the Principal's name.
+2. `pnpm install` fails on a lock folder beside the store (`ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK`).
+3. `gh` fails its certificate check (`x509: OSStatus -26276`).
+4. `ssh` and the key agent are blocked (staging reads).
+5. `ps` and `git worktree remove` are refused (teardown).
+6. `git push -u` cannot record the upstream (`error: unable to write upstream branch configuration`); the push itself goes through.
+
+Not run under the sandbox: `tests/db`, the e2e suite, `scripts/export-pdf.sh`.
+
+## Acceptance criteria
+
+- [ ] A teammate's commits carry its role name with the sandbox on (for example identity through `GIT_AUTHOR_*` / `GIT_COMMITTER_*` in the worktree protocol), pinned by `tests/workflow/test_agent_git_identity.py`.
+- [ ] `pnpm install`, `gh`, `git push -u`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception.
+- [ ] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on.
+- [ ] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not.
+- [ ] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test).
+- [ ] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit.
+- [ ] seceng records the residual risk in SECURITY: Colima mounts the home folder, so Docker access is a write route the sandbox does not close.
+
+## Notes
+
+Fallback if the sandbox cannot be made usable: a `PreToolUse` hook on `Bash` that refuses writes outside the worktree (best-effort; catches mistakes, not intent). Trial record: `temp/sandbox-trial/README.md` on the Principal's Mac (untracked).
