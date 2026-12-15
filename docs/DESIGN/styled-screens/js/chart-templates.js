@@ -1,10 +1,10 @@
 // Chart templates: states by URL hash; no hash = #new-trust. ?dark renders the dark theme.
-// Each state names its page (entities, ledger, settings), which sets the breadcrumb, the active nav item and the entity selector.
+// Each state names its page (entities or ledger), which sets the breadcrumb, the active nav item and the entity selector.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["new-person", "new-household", "new-trust", "new-business", "new-holding", "chooser-open", "chooser-no-saved", "chooser-other", "chooser-saved", "creating", "template-gone", "preview-trust", "preview-corp", "created", "chart-trust", "chart-viewer", "chart-search", "chart-search-none", "chart-corp", "picker", "picker-search", "picker-none", "save-as", "save-as-duplicate", "save-as-refused", "saved", "templates", "templates-empty", "template-menu", "template-view", "template-view-saved", "template-edit", "template-rename", "template-delete", "template-deleted"];
-  var crumbs = { entities: 'Entities', ledger: 'General Ledger', settings: 'Settings \u203a Chart templates' };
-  var nav = { entities: 'entities.html', ledger: 'general-ledger.html', settings: '' };
+  var states = ["new-person", "new-household", "new-trust", "new-business", "new-holding", "chooser-open", "chooser-own-only", "chooser-other", "chooser-copy", "creating", "copy-refused", "preview-trust", "preview-corp", "preview-copy", "created", "chart-trust", "chart-viewer", "chart-search", "chart-search-none", "chart-corp", "picker", "picker-search", "picker-none"];
+  var crumbs = { entities: 'Entities', ledger: 'General Ledger' };
+  var nav = { entities: 'entities.html', ledger: 'general-ledger.html' };
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'new-trust';
