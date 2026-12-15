@@ -109,7 +109,8 @@ export function accountCard(groups: readonly NatureGroupIn[], cards: readonly Li
   const out: AccountGroupView[] = [];
   for (const n of NATURES) {
     const g = groups.find((x) => x.nature === n);
-    if (!g || g.accounts.length === 0) continue;
+    // Left out only with no row and a $0.00 total (DESIGN §5.2): a class held outside custodial accounts still shows its book.
+    if (!g || (g.accounts.length === 0 && zeroAtCents(g.book))) continue;
     out.push({ key: n, label: GROUP_LABEL[n], book: g.book, accounts: g.accounts.map(row) });
   }
   if (cards.length > 0) {

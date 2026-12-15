@@ -61,7 +61,7 @@ export interface AccountGroupView { key: GroupKey; label: string; book: Decimal;
 /** The Accounts card: the four nature groups in NATURE_CLASSES order, then Credit cards from `liabilityAccounts` (contract pin 9): every leaf
  *  account under 2100, in that read's order (owed descending, then name, then accountId; web never re-sorts). Each row's book on screen is
  *  its `owed` negated ('1204.3700' -> '-1204.3700'; '0.0000' stays '0.0000'); the group's book is balanceSheet's
- *  `systemKey === 'credit_cards'` liability group negated, never a sum in web. A group with no account is left out; an account at 0 stays.
+ *  `systemKey === 'credit_cards'` liability group negated, never a sum in web. A group is left out only when it has no row and its book is $0.00 at cents (DESIGN; compose.test @ c012c883); an account at 0 stays.
  *  Rows: key = custodialId (nature groups) or accountId (Credit cards). A custodial row: subtype '<Type> · <institution>', initial from the
  *  institution, to 'custodial'. A hand-added row (custodialId null; DESIGN §5.2 @ be1c0a3d): subtype 'Added by hand', initial from its own
  *  name, to 'ledger'.
