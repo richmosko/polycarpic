@@ -18,18 +18,18 @@ describe('backup shards: a partition of tests/infra/backup', () => {
     expect([...all].sort()).toEqual(DISK);
     expect(new Set(all).size).toBe(all.length);
   });
-  it('the three shards are drill, drill-sc7 and the rest, so no shard carries both halves of the drill  [red if: the drill files share a shard]', async () => {
+  it('the drill is in three files and no shard carries more than two of them  [red if: the drill files pile into one shard]', async () => {
     const { filesOf, SHARD_COUNT } = await mod();
-    expect(SHARD_COUNT).toBe(3);
-    expect(filesOf(1)).toEqual(['tests/infra/backup/drill.test.ts']);
-    expect(filesOf(2)).toEqual(['tests/infra/backup/drill-sc7.test.ts']);
+    const per: number[] = Array.from({ length: SHARD_COUNT }, (_, i) => filesOf(i + 1).filter((f: string) => /\/drill[^/]*\.test\.ts$/.test(f)).length);
+    expect(per.reduce((x, y) => x + y, 0)).toBe(3);
+    expect(Math.max(...per)).toBeLessThanOrEqual(2);
   });
   it('the command line fails on a shard number out of range, and prints one shard\'s files otherwise', async () => {
-    const { filesOf } = await mod();
+    const { filesOf, SHARD_COUNT } = await mod();
     const ok = node('backup-shards.mjs', { args: ['1'] });
     expect(ok.code).toBe(0);
     expect(ok.stdout.trim().split('\n')).toEqual(filesOf(1));
-    for (const n of ['0', '4', 'x']) expect(node('backup-shards.mjs', { args: [n] }).code, n).toBe(1);
+    for (const n of ['0', String(SHARD_COUNT + 1), 'x']) expect(node('backup-shards.mjs', { args: [n] }).code, n).toBe(1);
   });
 });
 

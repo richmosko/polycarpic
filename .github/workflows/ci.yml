@@ -839,7 +839,7 @@ jobs:
 
   # POLY-184 B1: the backup, uploader, restore and drill container tests run in a job of their own, in parallel with `image` (they build their own images and
   # use none of the image job's). Same gate as before (the backup key), contents: read, no secret, no cache, no step-level `if:`; `app` requires it.
-  # POLY-229: three shards side by side on three runners (drill.test.ts, drill-sc7.test.ts, the other nine files; infra/ci/backup-shards.mjs); `needs.backup.result`
+  # POLY-229: four shards side by side on four runners (infra/ci/backup-shards.mjs, balanced from measured per-file times); `needs.backup.result`
   # of the matrix is red when any shard is red or cancelled, so the `app` aggregate covers all of them.
   backup:
     name: backup
@@ -850,7 +850,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
     steps:
