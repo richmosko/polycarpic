@@ -84,3 +84,7 @@ Lead's calls on the designer's seven points (design-open-points.md @ c6af1e65), 
 - 7. The architect measures the copy's row cap; the refusal text takes the measured number.
 - **1 is the Principal's** (they said the long list "should be fixed with drop downs"; the designer recommends one searchable picker with collapsible group headers over two drop-downs). Not decided; the ruling leaves the picker's shape open until then, and nothing else waits on it.
 The ruling starts now against the drawings @ c6af1e65; its contra part still waits for migration 0059 on main.
+
+### @team-lead — 2026-12-15
+
+The Principal approved the two template lists on 2026-12-15 ("Approve", after a walkthrough of the groups and of every change from candidate C): template-rows.md @ f78bc359, Trust 55 rows and Corporation 70. The form lines still marked unconfirmed in that file are reference text and stay marked. Not decided: the picker's shape (design point 1), still with the Principal.
