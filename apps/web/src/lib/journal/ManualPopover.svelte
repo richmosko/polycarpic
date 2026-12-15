@@ -11,6 +11,7 @@
   import type { PostedBy } from '../transactions/types';
   import type { ManualLeg, ManualRow } from './types';
   import { SOURCE_LABEL } from './copy';
+  import { originalNoun } from './posted';
 
   let {
     row,
@@ -56,7 +57,7 @@
         {/if}
         {#each [...row.trail].sort((x, y) => (x.role === 'original' ? 0 : 1) - (y.role === 'original' ? 0 : 1)) as t (t.journalNumber)}
           {#if t.role === 'original'}
-            <div class="trail-label">Original entry {journalId(t.journalNumber)} ({shortDate(t.postingDate)}) — reversed</div>
+            <div class="trail-label">{originalNoun(row.trail, t)} {journalId(t.journalNumber)} ({shortDate(t.postingDate)}) — reversed</div>
             {@render legs(t.lines, true)}
           {:else}
             <div class="trail-label">Reversal of {journalId(row.trail.find((o) => o.role === 'original')?.journalNumber ?? t.journalNumber)}: {journalId(t.journalNumber)} ({shortDate(t.postingDate)})</div>

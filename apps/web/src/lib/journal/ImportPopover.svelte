@@ -16,6 +16,7 @@
   import type { PostableAccount, PostedBy, PostedRow, Side } from '../transactions/types';
   import { TRANSFER_NOTE, UNMATCHED_NOTE, wasUngrouped } from '../transactions/ungroup';
   import { depthOne, originalsWithReversals, wasCombined } from '../transactions/combine';
+  import { originalNoun } from './posted';
 
   let {
     row,
@@ -242,7 +243,7 @@
             {/each}
           {:else}{#each [...row.trail].sort((x, y) => x.postedAt.localeCompare(y.postedAt) || (x.role === 'original' ? -1 : 1)) as t (t.journalNumber)}
             {#if t.role === 'original'}
-              <div class="trail-label">Original entry {journalId(t.journalNumber)} ({shortDate(t.postingDate)}) — reversed</div>
+              <div class="trail-label">{originalNoun(row.trail, t)} {journalId(t.journalNumber)} ({shortDate(t.postingDate)}) — reversed</div>
               {@render legs(legsOf(t.lines), true)}
             {:else}
               <div class="trail-label">Reversal of {original ? journalId(original.journalNumber) : ''}: {journalId(t.journalNumber)} ({shortDate(t.postingDate)})</div>

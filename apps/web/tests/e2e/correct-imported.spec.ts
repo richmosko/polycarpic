@@ -253,7 +253,7 @@ test.describe('an owner', () => {
     expect(seen).toHaveLength(0);
   });
 
-  test('walk 4: a row changed once by the quick path changes again: one request for the replacement, 201, the new category and a trail back through both corrections  [red if: the second Change category does nothing]', async ({ page }) => {
+  test('walk 4: a row changed once by the quick path changes again: one request for the replacement, 201, the new category and a trail back through both corrections, the middle one headed Corrected entry  [red if: the second Change category does nothing, or both read Original entry]', async ({ page }) => {
     const { twice } = ids();
     await openPosted(page);
     await pick(page, twice.entry, 'Groceries');
@@ -281,6 +281,9 @@ test.describe('an owner', () => {
     // the trail: R2 corrects R1, which corrected E
     await rowOf(page, R2).getByRole('button', { name: `JE-${await numberOf(R2)}` }).click();
     await expect(page.getByText(`corrects JE-${n1}`)).toBeVisible();
+    // POLY-218: the middle entry was itself a correction, so its heading says so; the first stays "Original entry"
+    await expect(page.getByText(new RegExp(`^Corrected entry JE-${n1} \\(`))).toBeVisible();
+    await expect(page.getByText(new RegExp(`^Original entry JE-${await numberOf(twice.entry)} \\(`))).toBeVisible();
     expect((await rows(`SELECT replaces_entry_id::text FROM public.journal_entry WHERE id = '${R1}'`))[0]![0]).toBe(twice.entry);
   });
 

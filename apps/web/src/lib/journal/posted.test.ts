@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { manualView } from './posted';
+import { manualView, originalNoun } from './posted';
 import type { ManualRow } from './types';
 
 const leg = (side: 'debit' | 'credit', path: string) => ({ accountId: path, side, amount: '37.18', memo: null, path, number: '1', normalSide: side, inactive: false });
@@ -25,5 +25,14 @@ describe('manualView', () => {
   });
   it('names the custodial account on an opening balance on a linked account', () => {
     expect(manualView(row({ source: 'opening', description: 'Opening balance · Bank Y checking', signedAmount: '12480.00' })).sourceText).toBe('Opening balance · Primary Checking');
+  });
+});
+
+describe('originalNoun (POLY-218)', () => {
+  const o = (jn: string, replacedBy: string[] = []) => ({ role: 'original' as const, journalNumber: jn, replacedBy: replacedBy.map((r) => ({ entryId: `e${r}`, journalNumber: r, rawTransactionId: null })) });
+  it('heads the middle of a row corrected twice "Corrected entry", the first "Original entry"  [red if: both read "Original entry"]', () => {
+    const trail = [o('10', ['17']), o('17', ['20']), { role: 'reversal' as const, journalNumber: '18', replacedBy: [] }];
+    expect(originalNoun(trail, trail[0]!)).toBe('Original entry');
+    expect(originalNoun(trail, trail[1]!)).toBe('Corrected entry');
   });
 });
