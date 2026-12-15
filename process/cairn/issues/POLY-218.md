@@ -65,3 +65,12 @@ From ux-designer's POLY-223 design check (2026-12-15), pre-existing: on the Post
 ### @team-lead — 2026-12-15
 
 Feature started. Branch: `feature/poly-218-poly-211-follow-ups`. Tier: Light. First step is the builder's inventory of every item here against the tree (met / build now / needs a decision / stays filed) in `process/cairn/reviews/POLY-218/inventory.md`; the lead sizes the loop from it. The viewer's tax treatment in a trail is the Principal's decision and is not built until answered.
+
+### @team-lead — 2026-12-15
+
+Lead's decisions on the inventory @ 7bf943b9 (2026-12-15):
+- C7 (toast over the last row at 1440): closed, no change; the designer marked it acceptable while transient.
+- C17 (grouped original's "Imported from"): keep today's form (count and signed total).
+- C19 repeat: keep the category on each row; the account number is built with C6.
+- B8: the one SECURITY reference (§3.2.9) is fixed here too; seceng reads that line's diff, the architect reads ARCH's.
+- Stays filed, to move at the close: C13 with C6v (viewer's tax treatment in the trail; the Principal answered "show it" on 2026-12-14) goes to POLY-206, which has seceng as reviewer; C11 and C15 go to POLY-189; C12 is a note only.
