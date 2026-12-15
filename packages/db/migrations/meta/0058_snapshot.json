@@ -2678,8 +2678,8 @@
       },
       "policies": {},
       "checkConstraints": {
-        "journal_entry_original_not_self_check": {
-          "name": "journal_entry_original_not_self_check",
+        "journal_entry_original_not_self": {
+          "name": "journal_entry_original_not_self",
           "value": "\"journal_entry_original\".\"entry_id\" <> \"journal_entry_original\".\"original_id\""
         }
       },

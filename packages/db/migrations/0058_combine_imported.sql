@@ -17,7 +17,7 @@ CREATE TABLE public.journal_entry_original (
   original_id uuid NOT NULL,
   CONSTRAINT journal_entry_original_pkey PRIMARY KEY (entry_id, original_id),
   CONSTRAINT journal_entry_original_original_id_key UNIQUE (original_id),
-  CONSTRAINT journal_entry_original_not_self_check CHECK (entry_id <> original_id),
+  CONSTRAINT journal_entry_original_not_self CHECK (entry_id <> original_id),
   CONSTRAINT journal_entry_original_entry_fk FOREIGN KEY (entity_id, entry_id) REFERENCES public.journal_entry (entity_id, id),
   CONSTRAINT journal_entry_original_original_fk FOREIGN KEY (entity_id, original_id) REFERENCES public.journal_entry (entity_id, id)
 );--> statement-breakpoint
@@ -44,8 +44,8 @@ GRANT CREATE ON SCHEMA app TO poly_journal, poly_verify;--> statement-breakpoint
 SET ROLE poly_journal;--> statement-breakpoint
 
 -- BEFORE INSERT (each row): R is an `import` entry written in this transaction that reverses and replaces nothing and is not yet chained; the
--- original is an older `import` entry of R's date, reversed in this transaction and replaced by no entry. AFTER INSERT, deferred to commit: R
--- combines at least two entries. Each refusal has its own text.
+-- original is an older `import` entry of R's date, replaced by no entry and reversed in this transaction. AFTER INSERT, deferred to commit: R
+-- combines at least two entries. Each refusal has its own text (seam.md §5).
 CREATE FUNCTION app.check_entry_original() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = ''
@@ -62,35 +62,48 @@ CREATE FUNCTION app.check_entry_original() RETURNS trigger
       END IF;
       RETURN NULL;
     END IF;
-    IF NEW.entry_id = NEW.original_id THEN
-      RAISE EXCEPTION 'journal entry % cannot combine itself', NEW.entry_id USING ERRCODE = '23514';
-    END IF;
+    -- R, then the original, in the seam's order (seam.md §5, C1 to C13): each check is reached alone only in this order.
     SELECT * INTO r FROM public.journal_entry e WHERE e.entity_id = NEW.entity_id AND e.id = NEW.entry_id;
-    IF NOT FOUND OR r.source_ref IS DISTINCT FROM 'import' OR r.reverses_entry_id IS NOT NULL OR r.replaces_entry_id IS NOT NULL THEN
-      RAISE EXCEPTION 'journal entry % is not an imported entry that can combine entries', NEW.entry_id USING ERRCODE = '23514';
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'journal entry % is not an entry of this entity', NEW.entry_id USING ERRCODE = '23514';
+    END IF;
+    IF r.reverses_entry_id IS NOT NULL THEN
+      RAISE EXCEPTION 'journal entry % is a reversal and cannot combine entries', NEW.entry_id USING ERRCODE = '23514';
+    END IF;
+    IF r.source_ref IS DISTINCT FROM 'import' THEN
+      RAISE EXCEPTION 'journal entry % is not an import entry and cannot combine entries', NEW.entry_id USING ERRCODE = '23514';
+    END IF;
+    IF r.replaces_entry_id IS NOT NULL THEN
+      RAISE EXCEPTION 'journal entry % replaces an entry and cannot combine entries', NEW.entry_id USING ERRCODE = '23514';
     END IF;
     IF r.created_txid <> pg_catalog.pg_current_xact_id() THEN
-      RAISE EXCEPTION 'journal entry % was not written in this transaction', NEW.entry_id USING ERRCODE = '23514';
+      RAISE EXCEPTION 'journal entry % was not written in this transaction and cannot combine entries', NEW.entry_id USING ERRCODE = '23514';
     END IF;
     IF EXISTS (SELECT 1 FROM public.journal_chain c WHERE c.entity_id = NEW.entity_id AND c.entry_id = NEW.entry_id) THEN
       RAISE EXCEPTION 'journal entry % is chained', NEW.entry_id USING ERRCODE = '42501';
     END IF;
     SELECT * INTO o FROM public.journal_entry e WHERE e.entity_id = NEW.entity_id AND e.id = NEW.original_id;
-    IF NOT FOUND OR o.source_ref IS DISTINCT FROM 'import' OR o.reverses_entry_id IS NOT NULL THEN
-      RAISE EXCEPTION 'journal entry % is not an imported entry of this entity', NEW.original_id USING ERRCODE = '23514';
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'journal entry % is not an entry of this entity', NEW.original_id USING ERRCODE = '23514';
     END IF;
     IF o.created_txid = pg_catalog.pg_current_xact_id() THEN
       RAISE EXCEPTION 'journal entry % was written in this transaction and cannot be combined', NEW.original_id USING ERRCODE = '23514';
     END IF;
+    IF o.reverses_entry_id IS NOT NULL THEN
+      RAISE EXCEPTION 'journal entry % is a reversal and cannot be combined', NEW.original_id USING ERRCODE = '23514';
+    END IF;
+    IF o.source_ref IS DISTINCT FROM 'import' THEN
+      RAISE EXCEPTION 'journal entry % is not an import entry and cannot be combined', NEW.original_id USING ERRCODE = '23514';
+    END IF;
     IF o.posting_date IS DISTINCT FROM r.posting_date THEN
-      RAISE EXCEPTION 'journal entry % is not dated as journal entry %', NEW.original_id, NEW.entry_id USING ERRCODE = '23514';
+      RAISE EXCEPTION 'journal entry % is not dated as the entry that combines it', NEW.original_id USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.journal_entry s WHERE s.entity_id = NEW.entity_id AND s.replaces_entry_id = NEW.original_id) THEN
+      RAISE EXCEPTION 'journal entry % is replaced by another entry and cannot be combined', NEW.original_id USING ERRCODE = '23514';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.journal_entry v WHERE v.entity_id = NEW.entity_id AND v.reverses_entry_id = NEW.original_id
                      AND v.created_txid = pg_catalog.pg_current_xact_id()) THEN
       RAISE EXCEPTION 'journal entry % is not reversed in this transaction', NEW.original_id USING ERRCODE = '23514';
-    END IF;
-    IF EXISTS (SELECT 1 FROM public.journal_entry s WHERE s.entity_id = NEW.entity_id AND s.replaces_entry_id = NEW.original_id) THEN
-      RAISE EXCEPTION 'journal entry % has been replaced', NEW.original_id USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
   END

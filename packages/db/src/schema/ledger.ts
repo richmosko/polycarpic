@@ -241,6 +241,6 @@ export const journalEntryOriginal = pgTable(
     unique('journal_entry_original_original_id_key').on(t.originalId),
     foreignKey({ name: 'journal_entry_original_entry_fk', columns: [t.entityId, t.entryId], foreignColumns: [journalEntry.entityId, journalEntry.id] }),
     foreignKey({ name: 'journal_entry_original_original_fk', columns: [t.entityId, t.originalId], foreignColumns: [journalEntry.entityId, journalEntry.id] }),
-    check('journal_entry_original_not_self_check', sql`${t.entryId} <> ${t.originalId}`),
+    check('journal_entry_original_not_self', sql`${t.entryId} <> ${t.originalId}`),
   ],
 ).enableRLS();
