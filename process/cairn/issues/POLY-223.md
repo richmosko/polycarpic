@@ -19,12 +19,12 @@ Needs a chained many-to-one link, so a new chain version: the verifier's known s
 
 ## Acceptance criteria
 
-- [ ] A manager combines two or more posted imported entries of the same date into one entry holding all their bank transactions, in one step.
-- [ ] Every original is reversed, every bank transaction is tied to exactly one live entry, and none is left on a reversed entry or returned to For review.
-- [ ] No bank line's amount, account or memo changes; each account's reconciled balance is the same before and after.
-- [ ] The combined entry's trail shows every entry it came from, and each original shows what replaced it.
-- [ ] The new chain version covers every new row from the cut-over on; a chain mixing versions verifies; a row claiming the old version after the cut-over is refused.
-- [ ] The verifier, the export fingerprint and a restore from backup are shown working on a chain that holds both versions.
+- [x] A manager combines two or more posted imported entries of the same date into one entry holding all their bank transactions, in one step. — tests/db/combine-import.test.ts, tests/db/combine-routes.test.ts, apps/web/tests/e2e/combine.spec.ts
+- [x] Every original is reversed, every bank transaction is tied to exactly one live entry, and none is left on a reversed entry or returned to For review. — tests/db/combine-import.test.ts, tests/db/combine-routes.test.ts, tests/db/combine-guards.test.ts
+- [x] No bank line's amount, account or memo changes; each account's reconciled balance is the same before and after. — tests/db/combine-import.test.ts, tests/db/combine-routes.test.ts
+- [x] The combined entry's trail shows every entry it came from, and each original shows what replaced it. — tests/db/combine-reads.test.ts, apps/web/tests/e2e/combine.spec.ts
+- [x] The new chain version covers every new row from the cut-over on; a chain mixing versions verifies; a row claiming the old version after the cut-over is refused. — tests/db/ledger-chain-v2.test.ts, tests/db/ledger-chain-text.test.ts, tests/db/combine-migration.test.ts
+- [ ] The verifier, the export fingerprint and a restore from backup are shown working on a chain that holds both versions. — verifier and export: tests/db/ledger-chain-v2.test.ts, tests/db/combine-export.test.ts (green at the gate); restore: CI (tests/infra/backup/drill.test.ts, mixed-chain row)
 - [ ] The screens are designed first (ux-designer), with phone-width and refusal states; seceng rules the chain change before the build.
 
 ## Comments
