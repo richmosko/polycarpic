@@ -1,7 +1,7 @@
 ---
 id: POLY-63
 title: Per-entity financial-health dashboard
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-62, POLY-191, POLY-107, POLY-133]
@@ -94,3 +94,7 @@ QA verdict: pass on 8bd527e4 — read process/cairn/reviews/POLY-63/qa-verdict.m
 ### @team-lead — 2026-12-14
 
 PR opened: https://github.com/richmosko/polycarpic/pull/233. qa verdict pass and seceng unconditional on 8bd527e4; criteria 10 and 12 are proven by the PR's CI run; the lead's browser walk comes before merge.
+
+### @team-lead — 2026-12-14
+
+Validate passed (qa verdict and seceng on 981d966c, CI green on ff8b3a07, lead's browser walk as viewer on ff8b3a07); merging via PR #233. Closing. Follow-up held for the post-merge docs PR: Recent activity leaves out a hand entry on a hand-added account.

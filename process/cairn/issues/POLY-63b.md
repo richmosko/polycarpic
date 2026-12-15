@@ -1,7 +1,7 @@
 ---
 id: POLY-63b
 title: Build: dashboard reads and search
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-63
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [packages/**, apps/web/src/routes/api/**, apps/web/src/lib/api/**, apps/w
 stage: execute
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "18.6593"
+actual.tokens: 50955401
+actual.gate_cycles: 5
+actual.wall_clock: 246
+ratio: "1.24"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-14

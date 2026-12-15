@@ -1,7 +1,7 @@
 ---
 id: POLY-63c
 title: Tests: dashboard reds and the gate
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-63
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [apps/web/**, packages/**, tests/**, layers.json, eslint.config.js, apps/
 stage: execute
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 8
+actual.cost_usd: "47.3613"
+actual.tokens: 139737727
+actual.gate_cycles: 6
+actual.wall_clock: 260
+ratio: "2.37"
 labels: []
 priority: null
 pr: null

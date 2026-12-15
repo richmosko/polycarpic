@@ -1,7 +1,7 @@
 ---
 id: POLY-63e
 title: Design: book-value and seed-less frames
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-63
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-63/**, process/cairn/issues/POLY-63.md, docs/
 stage: plan
 estimate.cost_usd: "12.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "6.9110"
+actual.tokens: 11946909
+actual.gate_cycles: 6
+actual.wall_clock: 196
+ratio: "0.58"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-14

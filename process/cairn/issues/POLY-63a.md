@@ -1,7 +1,7 @@
 ---
 id: POLY-63a
 title: Build: dashboard page and search UI
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-63
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [apps/web/**, apps/web/tests/e2e/**, tests/**, layers.json, eslint.config
 stage: execute
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 8
+actual.cost_usd: "21.6931"
+actual.tokens: 58585750
+actual.gate_cycles: 7
+actual.wall_clock: 198
+ratio: "0.72"
 labels: []
 priority: null
 pr: null
