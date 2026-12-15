@@ -60,11 +60,24 @@ def _commit(root: Path, i: int, msg: str) -> None:
 
 
 def _make_repo(testcase, count: int) -> Path:
+    """One `git fast-import` process builds the whole history (one commit per file, a distinct
+    author date each), instead of 3 git processes per file: this suite runs beside timing-sensitive
+    files on a small runner, so process count matters."""
     root = helpers.make_empty_tmp_dir(testcase)
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(root), check=True)
+    stream = []
     for i in range(count):
-        _write_milestone(root, i)
-        _commit(root, i, f"add {i}")
+        body = (f"---\nid: POLY-M{i}\nname: milestone number {i} {'x' * i}\nstatus: in-progress\n---\n\nbody {i}\n").encode()
+        date = f"{1767225600 + i} +0000"
+        msg = f"add {i}".encode()
+        stream.append(
+            b"commit refs/heads/main\n"
+            + f"author t <t@example.invalid> {date}\ncommitter t <t@example.invalid> {date}\n".encode()
+            + f"data {len(msg)}\n".encode() + msg + b"\n"
+            + f"M 100644 inline process/cairn/milestones/POLY-M{i}.md\ndata {len(body)}\n".encode() + body + b"\n"
+        )
+    subprocess.run(["git", "fast-import", "--quiet"], cwd=str(root), input=b"".join(stream), check=True, stderr=None)
+    subprocess.run(["git", "reset", "-q", "--hard"], cwd=str(root), check=True)
     return root
 
 
