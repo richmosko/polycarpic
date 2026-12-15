@@ -1526,3 +1526,15 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** The first run of the smaller milestones cut the same day, on the two issues that close POLY-M2's definition of done.
 **Alternatives considered:** a grant per loop, as before.
 **Approved by:** the Principal, 2026-12-14 ("grant self-merge for POLY-M2 at those tiers"). The stops are the lead's and were put to the Principal in the plan: a new or accepted security risk, a loop past twice its estimate, a scope cut after a second review round, a main build that stays red.
+
+### 2026-12-15 — Combine posted entries: how it works
+**Decision:** A manager combines two or more posted imported entries of one date into one entry (POLY-223). Each original is reversed, every bank transaction moves to the combined entry, and a link table (`journal_entry_original`, many to one) records where it came from. New ledger rows carry chain version 2, whose hashed form adds the count and ids of the originals; version 1 rows stay valid, and a row claiming version 1 after the cut-over is refused. The dialog carries the line editor; Ungroup is unchanged. A combine may net to $0.00, holds at most 200 bank transactions, and may include a hand entry of the same date. The trail lists each earlier entry once, at its smallest depth. The restore drill picks its verifier and its trigger list by the restored database's own migration count. The action is named "Combine".
+**Why:** One purchase often arrives as several bank lines; the ledger should hold it as one entry without losing which lines it came from, and without weakening the hash chain or the drill on older backups.
+**Alternatives considered:** editing the originals in place (breaks append-only); a second chain for combined entries (two verifiers for one ledger); one fixed drill trigger list (every backup taken before migration 0058 would fail the drill); a trail that repeats an entry per path (grows as 2^k on a combine and ungroup chain).
+**Approved by:** the lead under the POLY-M2 grant, on the architect's ruling and Addenda 1 to 3 with seceng's conditions SC1 to SC14 (`process/cairn/reviews/POLY-223/`); the Principal confirmed the line editor in Combine and the name on 2026-12-15 ("that works", "That's fine for now").
+
+### 2026-12-15 — The selection bar on Posted is docked at the bottom
+**Decision:** The bar that carries "Combine into 1 entry" and its help line sits in a dock after the list, sticky at the bottom of the screen at every width (DESIGN 0.52.0).
+**Why:** Drawn above the list, the bar pushed every row down on the first tick and scrolled out of view; the lead hit both in the browser walk of the built screen.
+**Alternatives considered:** reserving the bar's space above the list (fixes the shift, not the scrolling); a follow-up after merge (ships the feature's main action in a known-bad place).
+**Approved by:** the lead under the POLY-M2 grant, on ux-designer's ruling (must-fix, `design-check.md`).

@@ -84,3 +84,7 @@ Re-pin map check, planted-faults.md § 'Old pins moved by 0058' @ 741bb79d. All 
 - per-entity-lock 16 → 17 is right: the link table's poly_app SELECT policy uses visible_entities (§2.1).
 - ledger-chain-v2 'a v2 row relabelled 1' depends on where the row sits, because verify.sql reports the lowest-ranked finding at a link. If an earlier link is version 2, the relabelled row is `downgrade` (rank 5 < 7). If it is the first v2 link after v1 rows, nothing before it is higher, so it is `hash_mismatch` (SC5's row). Pin both: relabel the first v2 link → hash_mismatch at it; relabel a later v2 link → downgrade at it.
 - Also check: any pin that lists poly_purge's grants gains SELECT and DELETE on the link table (A1.7).
+
+### @team-lead — 2026-12-14
+
+The Principal confirmed on 2026-12-15: the line editor sits in Combine (O3/D1, "that works") and the name "Combine" stands for now (D3, "That's fine for now"). Decisions recorded in process/DECISIONS.md.
