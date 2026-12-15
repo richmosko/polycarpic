@@ -9,7 +9,8 @@ export type SeededJournal = { entity: string; db: string; sailboat: string; loan
 export async function seedJournal(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: Record<'owner' | 'viewer', string>; tenant: Tenant; L: Ledger }): Promise<SeededJournal> {
   const { db, must, users: u, tenant, L } = o;
   const one = (sql: string) => must(sql, db).rows[0]![0]!;
-  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Journal Trust', 'trust_grantor');\nCOMMIT;`, db, { role: 'poly_app' });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Journal Trust', 'trust_grantor', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
   const entity = one(`SELECT id FROM public.entity WHERE name = 'Journal Trust'`);
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${u.viewer}', 'viewer')`, db);
   const group = (key: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND system_key = '${key}'`);

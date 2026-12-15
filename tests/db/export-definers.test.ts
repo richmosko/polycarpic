@@ -36,7 +36,8 @@ describe('R5.3 begin_export: the positive case and what it returns', () => {
     } finally { await t.end(); }
   });
   it('an entity with no posted entries returns a null head (journal_number, entry_hash, alg_version all null) and its marker', async () => {
-    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'empty books', type: 'trust', taxClassification: 'trust_grantor' } });
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'empty books', type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
     expect(made.status, made.text).toBe(201);
     const t = await appTx(db, x.w.owner.handle);
     try {
@@ -220,7 +221,8 @@ describe('R5.4 complete_export: bound to a begun export (S15), the event (S14, C
     expect([exportEvents(db, e).length, exportMails(db, e).length]).toEqual([evs, mails]);
   });
   it('an entity with no posted entries writes head null in the event and the mail', async () => {
-    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'empty two', type: 'trust', taxClassification: 'trust_grantor' } });
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'empty two', type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
     const e: string = made.body.id;
     const t = await appTx(db, x.w.owner.handle);
     try { expect(await t.fail(BEGIN_SQL, [e])).toBeNull(); await t.q(COMPLETE_SQL, [e, SHA, 10]); await t.commit(); } finally { await t.end(); }

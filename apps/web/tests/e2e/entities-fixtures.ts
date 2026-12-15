@@ -22,7 +22,8 @@ export function seedEntities(o: { db: string; must: Must; asUserSql: (uid: strin
   const { db, must, users: u } = o;
   const asApp = (sql: string) => must(`BEGIN; ${o.asUserSql(u.mona, db)}\n${sql}; COMMIT;`, db, { role: 'poly_app' });
   const create = (name: string, type: string, tax: string): string => {
-    asApp(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = '${type}'), '${name}', '${tax}')`);
+    // POLY-209: bare keeps this fixture's chart as before 0060 (a trust or business; others take NULL, their templates unchanged)
+    asApp(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = '${type}'), '${name}', '${tax}', ${type === 'trust' || type === 'business' ? "'bare'" : 'NULL'})`);
     return must(`SELECT id FROM public.entity WHERE name = '${name}'`, db).rows[0]![0]!;
   };
   const seat = (entity: string, user: string, role: 'viewer' | 'manager') => must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${user}', '${role}')`, db);

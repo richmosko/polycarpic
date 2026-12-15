@@ -46,7 +46,8 @@ describe('R9 the file\'s rows recompute the file\'s head  [red: no chained field
     expect(headFromRows(file)!.entry_hash).not.toBe(file.header.head!.entry_hash);
   });
   it('an entity with no posted entries: head null, head_reason no_posted_entries, no journal rows, and the recompute is null too', async () => {
-    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'no entries', type: 'trust', taxClassification: 'trust_grantor' } });
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'no entries', type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
     const { file } = await exportBytes(made.body.id, x.w.owner.handle);
     expect([file.header.head, file.header.head_reason]).toEqual([null, 'no_posted_entries']);
     expect(headFromRows(file)).toBeNull();

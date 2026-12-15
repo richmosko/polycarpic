@@ -25,7 +25,8 @@ async function world() {
   const manager = signedIn(db);
   const viewer = signedIn(db);
   const outsider = signedIn(db);
-  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
   expect(made.status, made.text).toBe(201);
   const e: string = made.body.id;
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${manager.id}', 'manager'), ('${e}', '${viewer.id}', 'viewer')`, db);
@@ -147,7 +148,8 @@ describe('PATCH: refusals are 404 not_found (RC12)', () => {
   // The account exists, but under another entity of the same caller: the entity in the path is not the account's.
   it("an account of another entity, named through this entity's path, is 404 and unchanged [red if: the update matches on the account id alone]", async () => {
     const w = await world();
-    const e2 = (await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Other ${w.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } })).body.id as string;
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const e2 = (await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Other ${w.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } })).body.id as string;
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e2}', '${w.manager.id}', 'manager')`, db);
     const c2 = seedConnection(db, e2, w.manager.id);
     const pa2 = seedAccount(db, e2, c2, 'fake-1');
@@ -159,7 +161,8 @@ describe('PATCH: refusals are 404 not_found (RC12)', () => {
   // The composite FK (entity_id, custodial_account_id): wrong build, a key on the account id alone.
   it("mapping to another entity's custodial account is 404 not_found with the row unchanged, beside a same-entity 200 [red if: the FK is on custodial_account_id alone]", async () => {
     const w = await world();
-    const e2 = (await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Other ${w.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } })).body.id as string;
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const e2 = (await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Other ${w.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } })).body.id as string;
     const foreign = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${e2}', 'Foreign', 'Bank Y', 'checking') RETURNING id`);
     const before = JSON.stringify([row(w.pa), mapped(w.e)]);
     expect(refusal(await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: foreign, feedStart: '2026-01-05' }))).toEqual(NF);

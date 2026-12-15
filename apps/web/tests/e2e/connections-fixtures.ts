@@ -18,7 +18,8 @@ export type SeededConn = { entity: string; linked: string; stuck: string; create
 export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ConnUsers }): SeededConn {
   const { db, must, users: u } = o;
   const mk = (name: string) => {
-    must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through');\nCOMMIT;`, db, { role: 'poly_app' });
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
     const id = must(`SELECT id FROM public.entity WHERE name = '${name}'`, db).rows[0]![0]!;
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
     return id;

@@ -30,7 +30,8 @@ export async function seedDash(o: { db: string; must: Must; asUserSql: (uid: str
   const { db, must, users: u, tenant, L } = o;
   const one = (sql: string) => must(sql, db).rows[0]![0]!;
   const create = (name: string, type: 'trust' | 'household', tax: string) => {
-    must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = '${type}'), '${name}', '${tax}');\nCOMMIT;`, db, { role: 'poly_app' });
+    // POLY-209: bare keeps this fixture's chart as before 0060 (a trust or business; others take NULL, their templates unchanged)
+    must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = '${type}'), '${name}', '${tax}', ${type === 'trust' || type === 'business' ? "'bare'" : 'NULL'});\nCOMMIT;`, db, { role: 'poly_app' });
     return one(`SELECT id FROM public.entity WHERE name = '${name}'`);
   };
   const full = create('Dash Full', 'trust', 'trust_grantor');

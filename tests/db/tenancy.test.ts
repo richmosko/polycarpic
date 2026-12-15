@@ -55,7 +55,8 @@ const ownersOf = (e: string) => count(`SELECT count(*) FROM public.membership WH
 async function scratch(owner: string, members: [string, string][] = []): Promise<string> {
   const name = `qa-scratch-${++n}`;
   const id = await tenant(owner, async (tx) => {
-    await q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_c_corp')`, [name]);
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await q(tx, `INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_c_corp', 'bare')`, [name]);
     return (await q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
   });
   for (const [u, role] of members) must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u}', '${role}')`, db);

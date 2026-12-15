@@ -24,7 +24,8 @@ const send = (who: { handle: string }, entity: string, body: unknown) => api('PO
 const listed = (who: Person, entity: string) => api('GET', invitationsPath(entity), { handle: who.handle });
 
 const create = async (owner: Person, name: string): Promise<string> => {
-  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name, type: 'trust', taxClassification: 'trust_grantor' } });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
   expect(made.status, made.text).toBe(201);
   return made.body.id as string;
 };

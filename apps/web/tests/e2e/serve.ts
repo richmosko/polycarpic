@@ -75,7 +75,8 @@ await auth.signIn(EMAIL, PASSWORD);
 const OWNER_ID = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Grace Owner', 'owner@e2e.test', true) RETURNING id`, db).rows[0]![0]!;
 must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${OWNER_ID}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${OWNER_ID}'; COMMIT;`, db);
 const SHARED = must(`BEGIN; ${asUserSql(OWNER_ID, db)}
-  INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Shared Co', 'business_pass_through');
+  -- POLY-209: bare keeps this fixture's chart as before 0060
+  INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Shared Co', 'business_pass_through', 'bare');
   SELECT id FROM public.entity WHERE name = 'Shared Co'; COMMIT;`, db, { role: 'poly_app' }).rows.at(-1)![0]!;
 // A manager with no second step, seated by a superuser statement (R1.3 as amended). On its own that user is only locked (POLY-166).
 const addManager = (name: string, email: string): string => {

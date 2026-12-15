@@ -72,7 +72,8 @@ describe('S21 / criterion 2: the answers', () => {
   });
   it('a header with head null: no_head', async () => {
     const creator = O(); // the entity's founder owns it: a second fresh owner of the other entity would be a stranger here
-    const made = await api('POST', '/api/v1/entities', { handle: creator, body: { name: 'empty for recheck', type: 'trust', taxClassification: 'trust_grantor' } });
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const made = await api('POST', '/api/v1/entities', { handle: creator, body: { name: 'empty for recheck', type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
     const { file } = await exportBytes(made.body.id, creator);
     expect(file.header.head).toBeNull();
     expect(answer(await postRecheck(made.body.id, creator, JSON.parse(file.headerLine)))).toEqual({ result: 'no_head', journal_number: null, code: null });

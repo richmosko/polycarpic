@@ -31,7 +31,8 @@ async function recheck(handle: string, e: string, n: number | string | null, has
 let tag = 0;
 /** A new entity of x.w.owner's with `n` posted entries (through @poly/ledger); returns its id and chain. */
 async function chained(n: number): Promise<{ e: string; chain: ReturnType<typeof chainOf> }> {
-  const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: `recheck ${++tag}`, type: 'trust', taxClassification: 'trust_grantor' } });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: `recheck ${++tag}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
   expect(made.status, made.text).toBe(201);
   const e: string = made.body.id;
   const expense = await categoryOf(db, e, x.w.owner.handle, 'living_expense', 'Groceries', 'not_deductible');

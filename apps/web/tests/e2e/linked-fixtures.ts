@@ -11,7 +11,8 @@ export type SeededLinked = { entity: string; db: string; checking: string; broke
 export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: Record<'owner' | 'viewer', string>; tenant: Tenant; L: Ledger }): Promise<SeededLinked> {
   const { db, must, users: u, tenant, L } = o;
   const one = (sql: string) => must(sql, db).rows[0]![0]!;
-  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Linked Trust', 'trust_grantor');\nCOMMIT;`, db, { role: 'poly_app' });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Linked Trust', 'trust_grantor', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
   const entity = one(`SELECT id FROM public.entity WHERE name = 'Linked Trust'`);
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${u.viewer}', 'viewer')`, db);
   const make = (name: string, institution: string, accountType: (typeof L.ACCOUNT_TYPES)[number], numberLast4?: string) =>

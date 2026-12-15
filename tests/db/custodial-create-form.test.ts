@@ -23,7 +23,8 @@ async function world() {
   const owner = signedIn(db);
   const viewer = signedIn(db);
   const outsider = signedIn(db);
-  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
   expect(made.status, made.text).toBe(201);
   const e: string = made.body.id;
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${viewer.id}', 'viewer')`, db);

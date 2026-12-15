@@ -192,7 +192,8 @@ describe('the counter and its creation (R3, R11)', () => {
   // Mutant: the entity trigger left ENABLE (origin): an entity created in replica mode has no counter (the e2e fixture does this).
   it('an entity inserted in replica mode still gets its counter: the entity trigger is ENABLE ALWAYS', () => {
     const r = psql(`BEGIN; SET LOCAL session_replication_role = replica;
-      INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'replica-co', 'business_pass_through', '${O}') RETURNING id; COMMIT;`, f.db);
+      -- POLY-209: bare keeps this fixture's chart as before 0060
+      INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'replica-co', 'business_pass_through', '${O}', 'bare') RETURNING id; COMMIT;`, f.db);
     expect(r.ok, r.err).toBe(true);
     const id = must(`SELECT id FROM public.entity WHERE name = 'replica-co'`, f.db).rows[0][0];
     expect(last(id)).toBe(0);

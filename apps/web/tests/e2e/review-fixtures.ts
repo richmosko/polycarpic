@@ -34,7 +34,8 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
     const writer = self ?? u.owner;
     must(`BEGIN; ${o.asUserSql(writer, db)}\n${self
       ? `INSERT INTO public.entity (type_id, name, self_user_id) SELECT id, '${name}', '${self}' FROM public.entity_type WHERE system_key = 'person';`
-      : `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor');`}\nCOMMIT;`, db, { role: 'poly_app' });
+      // POLY-209: bare keeps this fixture's chart as before 0060
+      : `INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor', 'bare');`}\nCOMMIT;`, db, { role: 'poly_app' });
     const id = one(`SELECT id FROM public.entity WHERE name = '${name}'`);
     if (!self) must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
     const custodial = await tenant(writer, async (tx) => (await L.createCustodialAccount(tx, { entityId: id, name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking' })).id);

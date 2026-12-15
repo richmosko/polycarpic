@@ -37,7 +37,8 @@ export async function seedCombine(o: { db: string; must: Must; asUserSql: (uid: 
   const { db, must, users: u, tenant, L } = o;
   const one = (sql: string) => must(sql, db).rows[0]![0]!;
   const trust = (name: string) => {
-    must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor');\nCOMMIT;`, db, { role: 'poly_app' });
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
     const id = one(`SELECT id FROM public.entity WHERE name = '${name}'`);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
     return id;

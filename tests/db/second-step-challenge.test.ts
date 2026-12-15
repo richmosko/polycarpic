@@ -181,7 +181,8 @@ describe('C3/C15 first enrolment in SQL, in BetterAuth\'s measured order (R3 #1 
 describe('C2 an owner or manager invitation seats only at enrolment (R3 #8, #12; POLY-87 R1, R2)', () => {
   it('a claimed, unaccepted manager invitation seats nothing until the second step is set; enrolment then seats the membership and sets accepted_at [red if: seat_claimed_invitations is absent or sync_second_step does not call it on NULL -> set]', async () => {
     const owner = await f.user({ enrolled: true });
-    await f.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [`inv${owner.id}`]));
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await f.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through', 'bare')`, [`inv${owner.id}`]));
     const ent = must(`SELECT id FROM public.entity WHERE name = 'inv${owner.id}'`, db).rows[0]![0]!;
     const u = await f.user();
     // POLY-174 (SC C2.2): the pending row is one its invitee accepted (consented_at); a claim alone seats nothing (offers.test.ts SC 7.3)
