@@ -18,8 +18,8 @@ Found in the lead's browser walk of POLY-63 (2026-12-15). Recent activity leaves
 Tier: Standard (seceng as the one reviewer: the second criterion is a seat-rule test). Confirmed by the Principal, 2026-12-15.
 
 ## Acceptance criteria
-- [ ] Recent activity lists a posted entry when any of its lines touches an account the dashboard lists, hand-added accounts included.
-- [ ] The seat rule is unchanged: an entry of an entity the caller holds no seat in never appears (tested red on a planted fault).
+- [x] Recent activity lists a posted entry when any of its lines touches an account the dashboard lists, hand-added accounts included.
+- [x] The seat rule is unchanged: an entry of an entity the caller holds no seat in never appears (tested red on a planted fault).
 - [ ] DESIGN §5.2 and the reads seam state the widened rule.
 
 ## Comments
