@@ -33,7 +33,7 @@
     entityId: string;
     entity: string;
     /** The account the balance is for: an asset or a liability. */
-    account: { id: string; number: string; name: string; path: string; class: Extract<EntryClass, 'asset' | 'liability'>; normalSide: Side; inactive: boolean; /** POLY-215: a contra account (never a custodial one). */ contra?: boolean };
+    account: { id: string; number: string; name: string; path: string; class: Extract<EntryClass, 'asset' | 'liability'>; normalSide: Side; inactive: boolean; /** POLY-215: a contra account (never a custodial one); required, so no caller falls back to the plain sentence. */ contra: boolean };
     /** Set for Correct opening balance: the live opening entry. */
     original?: ManualRow | null;
     /** Set on a linked account (POLY-216): its custodial account, and the day its imports start, which the opening balance must precede. */
@@ -54,7 +54,7 @@
   const mask = $derived(maskOf(linked?.last4 ?? null));
   const jid = $derived(original ? journalId(original.journalNumber) : '');
   const asset = $derived(account.class === 'asset');
-  const contra = $derived(account.contra === true);
+  const contra = $derived(account.contra);
 
   const start = untrack(() => ({ amount: original ? decimal(centsOf(original.amount)) : '', date: original ? original.postedDate : linked?.feedStart ? dayBefore(linked.feedStart) : today }));
   let amount = $state(start.amount);

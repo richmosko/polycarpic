@@ -45,7 +45,8 @@
   const full = $derived(lines.length >= MAX_LINES);
   const byId = $derived(new Map([...accounts, ...unlisted].map((a) => [a.id, a])));
   const listedIds = $derived(new Set(accounts.map((a) => a.id)));
-  const asItem = (a: EntryAccount): PickerItem => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined });
+  // `contra` stays null here: a contra account's badge takes the Dr/Cr marker's place at the option's end (the badge snippet), not after its name.
+  const asItem = (a: EntryAccount): PickerItem => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined, contra: null });
   /** A line's account that no longer takes entries: it stays on the line, marked, until another is chosen. */
   const gone = (l: EditLine) => (l.account !== '' && !listedIds.has(l.account) ? (byId.get(l.account) ?? null) : null);
   const goneHelp = (a: EntryAccount) => (a.takes === 'inactive' ? 'Inactive: it takes no new entries. Choose another account.' : 'Can’t take entries by hand. Choose another account.');

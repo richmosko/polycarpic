@@ -192,7 +192,7 @@
   <OpeningDialog
     entityId={data.entityId}
     entity={data.entity?.name ?? 'this entity'}
-    account={{ ...t.account, inactive: false }}
+    account={{ ...t.account, contra: false, inactive: false }}
     linked={{ custodialName: t.custodialName, institution: t.institution, last4: t.last4, accountType: t.accountType, feedStart: t.feedStart }}
     returnFocus={back}
     onclose={() => (setting = null)}

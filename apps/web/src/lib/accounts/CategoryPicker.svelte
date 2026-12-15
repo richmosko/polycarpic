@@ -1,6 +1,6 @@
 <script lang="ts" module>
-  /** `contra`: the account's stored side and class, for its badge after the name (POLY-215); absent on a plain account. */
-  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string; contra?: { side: 'debit' | 'credit'; cls: 'asset' | 'liability' | 'equity' | 'income' | 'expense' } | null };
+  /** `contra`: the account's stored side and class, for its badge after the name (POLY-215); null on a plain account; required, so no builder can drop it. */
+  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string; contra: { side: 'debit' | 'credit'; cls: 'asset' | 'liability' | 'equity' | 'income' | 'expense' } | null };
 </script>
 
 <script lang="ts">
