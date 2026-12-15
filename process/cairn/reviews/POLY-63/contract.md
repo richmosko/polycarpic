@@ -24,5 +24,8 @@ qa and backend-lead and is a commit here.
 7. **Seat.** Every read on an entity the caller holds no seat on returns zeros and empty lists (four zero groups from `accountGroups`, empty
    `assets` and `liabilities` from `balanceSheet` because RLS hides the chart, all-zero `netWorth` and series, `[]` from `recentActivity`) and never throws.
 8. **No migration.** A read that needs an index to meet the 2-second criterion stops the loop (lead's plan, item 5).
-9. **liabilityAccounts** (ruled by DESIGN §5.2 @ 984664e8, Credit cards group): pinned as reads-seam.md writes it; its owed sum equals
-   `balanceSheet()`'s Credit cards group.
+9. **Credit cards group: `liabilityAccounts`** (the lead's pick of one source; DESIGN §5.2 @ be1c0a3d). Row:
+   `{ accountId, custodialId: string | null, name, institution: string | null, accountType: AccountType | null, owed: Decimal }`.
+   Every leaf account under Credit cards (2100), hand-added ones too (custodialId, institution and accountType null; name its own); a card at
+   0.0000 included; `owed` positive (the page shows it negative); order owed descending, then name, then accountId. Its owed sum equals
+   `balanceSheet()`'s `credit_cards` group at the same date; no other liability is listed.

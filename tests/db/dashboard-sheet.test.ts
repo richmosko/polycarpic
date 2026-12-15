@@ -7,15 +7,20 @@
 // from 2000-01-01.
 //   2025-06-15  checking       +1000.00  wages                     (import)
 //   2026-01-10  brokerage cash  +500.00  wages                     (import)
-//   2026-02-05  brokerage cash  -300.00  -> marketable +300.00     (import: a buy)
+//   2026-02-05  marketable      +300.00  against wages             (hand, guards off: no hand marker admits a securities line, POLY-216)
 //   2026-02-20  card             -40.00  groceries (owed 40.00)    (import)
 //   2026-03-01  Boat           +5000.00  against wages             (hand entry)
 //   2026-03-05  Boat loan      +3000.00 owed, against groceries    (hand entry)
-// At 2026-03-10: assets 6500.00 (cash 1200 = 1000 + 200, marketable 300, Boat 5000), owed 3040.00 (card 40, loan 3000), net 3460.00.
+//   2026-03-07  "store card"     +25.00 owed, against groceries    (hand, guards off: a hand-added account under Credit cards, 2150)
+// At 2026-03-10: assets 6800.00 (cash 1500 = 1000 + 500, marketable 300, Boat 5000), owed 3065.00 (cards 40 + 25, loan 3000), net 3735.00.
+// (The buy was first an import touching the brokerage's marketable leg; the database refuses an import entry on a custodial account its
+// bank rows do not touch, so the marketable balance is a hand line.)
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { fedWorld, plantRange } from './helpers/feeds';
+import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from './helpers/hand-guards';
 import { pair, posted } from './helpers/manual';
+import { must } from './helpers/sql';
 import { asUser, custodialOf, handPost, one, providerAccountOf, raw, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
 
@@ -46,12 +51,24 @@ beforeAll(async () => {
   await handPost(w, w.manager, [r1], [{ account: w.cash, amount: '1000.00' }, { account: w.income, amount: '-1000.00' }]);
   const r2 = raw(w, { amount: '500.00', date: '2026-01-10', payee: 'Payroll', providerAccount: brkAcct });
   await handPost(w, w.manager, [r2], [{ account: brk.account!, amount: '500.00' }, { account: w.income, amount: '-500.00' }]);
-  const r3 = raw(w, { amount: '-300.00', date: '2026-02-05', payee: 'Buy VTI', providerAccount: brkAcct });
-  await handPost(w, w.manager, [r3], [{ account: brk.account!, amount: '-300.00' }, { account: marketable, amount: '300.00' }]);
   const r4 = raw(w, { amount: '-40.00', date: '2026-02-20', payee: 'Corner Market', providerAccount: cardAcct });
   await handPost(w, w.manager, [r4], [{ account: card.account!, amount: '-40.00' }, { account: w.expenses, amount: '40.00' }]);
   await posted(w, pair(boat, w.income, '5000.00'), { date: '2026-03-01', description: 'Boat bought' });
   await posted(w, pair(w.expenses, loan, '3000.00'), { date: '2026-03-05', description: 'Boat loan drawn' });
+  const store = mk('credit_cards', '2150', 'store card', 'liability', 'credit');
+  ids.store = store;
+  const { postEntry } = await L();
+  const hand = (date: string, debitAcct: string, creditAcct: string, amount: string) =>
+    asUser(w.manager, (_q, tx) => postEntry(tx, { entityId: w.e, postingDate: date, description: 'qa hand', sourceRef: 'manual', lines: [
+      { accountId: debitAcct, currency: 'USD', nativeAmount: amount, baseAmount: amount },
+      { accountId: creditAcct, currency: 'USD', nativeAmount: `-${amount}`, baseAmount: `-${amount}` }] }));
+  must(HAND_GUARDS_OFF, db);
+  try {
+    await hand('2026-02-05', marketable, w.income, '300.00');
+    await hand('2026-03-07', w.expenses, store, '25.00');
+  } finally {
+    must(HAND_GUARDS_ON, db);
+  }
 });
 afterAll(() => disconnect());
 
@@ -72,11 +89,11 @@ describe('netWorthSeries (criterion 3): the 1 month and 1 year tabs', () => {
     for (let i = 1; i < s.length; i++) expect(Date.parse(s[i].date) - Date.parse(s[i - 1].date), s[i].date).toBe(86_400_000);
     for (const p of s) expect(Object.keys(p).sort()).toEqual(['date', 'netWorth']);
   });
-  it("'1m' values: 1500 until the card on 02-20, 1460, then 6460 from 03-01, 3460 from 03-05", async () => {
+  it("'1m' values: 1800 until the card on 02-20, 1760, 6760 from 03-01, 3760 from 03-05, 3735 from 03-07", async () => {
     const s: { date: string; netWorth: string }[] = await call('manager', 'netWorthSeries', '2026-03-10', '1m');
     const at = (d: string) => s.find((p) => p.date === d)!.netWorth;
-    expect([at('2026-02-10'), at('2026-02-19'), at('2026-02-20'), at('2026-02-28'), at('2026-03-01'), at('2026-03-04'), at('2026-03-05'), at('2026-03-10')])
-      .toEqual(['1500.0000', '1500.0000', '1460.0000', '1460.0000', '6460.0000', '6460.0000', '3460.0000', '3460.0000']);
+    expect([at('2026-02-10'), at('2026-02-19'), at('2026-02-20'), at('2026-02-28'), at('2026-03-01'), at('2026-03-04'), at('2026-03-05'), at('2026-03-06'), at('2026-03-07'), at('2026-03-10')])
+      .toEqual(['1800.0000', '1800.0000', '1760.0000', '1760.0000', '6760.0000', '6760.0000', '3760.0000', '3760.0000', '3735.0000', '3735.0000']);
   });
   it('every point equals netWorth at that date (current.netWorth)', async () => {
     const s: { date: string; netWorth: string }[] = await call('manager', 'netWorthSeries', '2026-03-10', '1m');
@@ -85,7 +102,7 @@ describe('netWorthSeries (criterion 3): the 1 month and 1 year tabs', () => {
   it("'1y' at 2026-03-10: 13 points, asOf minus 12..0 months, with the figures of each month", async () => {
     const s: { date: string; netWorth: string }[] = await call('manager', 'netWorthSeries', '2026-03-10', '1y');
     expect(s.map((p) => p.date)).toEqual(['2025-03-10', '2025-04-10', '2025-05-10', '2025-06-10', '2025-07-10', '2025-08-10', '2025-09-10', '2025-10-10', '2025-11-10', '2025-12-10', '2026-01-10', '2026-02-10', '2026-03-10']);
-    expect(s.map((p) => p.netWorth)).toEqual(['0.0000', '0.0000', '0.0000', '0.0000', '1000.0000', '1000.0000', '1000.0000', '1000.0000', '1000.0000', '1000.0000', '1500.0000', '1500.0000', '3460.0000']);
+    expect(s.map((p) => p.netWorth)).toEqual(['0.0000', '0.0000', '0.0000', '0.0000', '1000.0000', '1000.0000', '1000.0000', '1000.0000', '1000.0000', '1000.0000', '1500.0000', '1800.0000', '3735.0000']);
   });
   it("'1y' at 2026-03-31 clamps each step on its own: 2025-04-30, 2025-06-30, 2025-09-30, 2025-11-30, 2026-02-28", async () => {
     const s: { date: string }[] = await call('manager', 'netWorthSeries', '2026-03-31', '1y');
@@ -111,7 +128,7 @@ describe('balanceSheet (criterion 5): asset and liability groups from the same r
     const b = await call('manager', 'balanceSheet', '2026-03-10');
     expect(Object.keys(b).sort()).toEqual(['assets', 'liabilities']);
     expect(rows(b.assets)).toEqual([
-      ['1100', 'Cash and cash equivalents', '1200.0000'],
+      ['1100', 'Cash and cash equivalents', '1500.0000'],
       ['1200', 'Fixed income securities', '0.0000'],
       ['1300', 'Marketable securities', '300.0000'],
       ['1400', 'Alternative investment assets', '0.0000'],
@@ -120,9 +137,9 @@ describe('balanceSheet (criterion 5): asset and liability groups from the same r
       ['1900', 'Suspense', '0.0000'],
     ]);
   });
-  it('liabilities are owed positive: Credit cards 40.00, Boat loan 3000.00', async () => {
+  it('liabilities are owed positive: Credit cards 65.00 (the card 40 + the hand-added store card 25), Boat loan 3000.00', async () => {
     const b = await call('manager', 'balanceSheet', '2026-03-10');
-    expect(rows(b.liabilities)).toEqual([['2100', 'Credit cards', '40.0000'], ['2450', 'Boat loan', '3000.0000']]);
+    expect(rows(b.liabilities)).toEqual([['2100', 'Credit cards', '65.0000'], ['2450', 'Boat loan', '3000.0000']]);
   });
   it('each group has the exact keys; nature and systemKey are the account\'s own', async () => {
     const b = await call('manager', 'balanceSheet', '2026-03-10');
@@ -134,11 +151,11 @@ describe('balanceSheet (criterion 5): asset and liability groups from the same r
     expect([(by.get('1100') as any).nature, (by.get('1100') as any).systemKey]).toEqual(['cash', 'cash']);
     expect([(by.get('1450') as any).nature, (by.get('1450') as any).systemKey]).toEqual([null, null]);
   });
-  it('the sums tie to netWorth: assets 6500.00, liabilities 3040.00, net 3460.00', async () => {
+  it('the sums tie to netWorth: assets 6800.00, liabilities 3065.00, net 3735.00', async () => {
     const b = await call('manager', 'balanceSheet', '2026-03-10');
     const n = await call('manager', 'netWorth', '2026-03-10');
     const sum = (gs: any[]) => (gs.reduce((a, g) => a + BigInt(g.book.replace('.', '')), 0n));
-    expect(n.current).toEqual({ asOf: '2026-03-10', assets: '6500.0000', liabilities: '3040.0000', netWorth: '3460.0000' });
+    expect(n.current).toEqual({ asOf: '2026-03-10', assets: '6800.0000', liabilities: '3065.0000', netWorth: '3735.0000' });
     expect(sum(b.assets)).toBe(BigInt(n.current.assets.replace('.', '')));
     expect(sum(b.liabilities)).toBe(BigInt(n.current.liabilities.replace('.', '')));
   });
@@ -154,7 +171,7 @@ describe('accountGroups (criterion 4): custodial accounts by nature class, at bo
   it('four groups in nature order; the brokerage in cash and marketable with each book; the empty savings once, in cash, last; no card', async () => {
     const g = await call('manager', 'accountGroups', '2026-03-10');
     expect(view(g)).toEqual([
-      ['cash', '1200.0000', [['checking Bank Y', '1000.0000'], ['brokerage Broker Z', '200.0000'], ['savings Bank Q', '0.0000']]],
+      ['cash', '1500.0000', [['checking Bank Y', '1000.0000'], ['brokerage Broker Z', '500.0000'], ['savings Bank Q', '0.0000']]],
       ['fixed_income', '0.0000', []],
       ['marketable', '300.0000', [['brokerage Broker Z', '300.0000']]],
       ['alternative', '0.0000', []],
@@ -174,7 +191,7 @@ describe('accountGroups (criterion 4): custodial accounts by nature class, at bo
     const t = await call('manager', 'natureTotals', '2026-03-10');
     expect(g.map((x: any) => [x.nature, x.book])).toEqual(t.map((x: any) => [x.nature, x.book]));
   });
-  it('at 2026-01-31 the brokerage holds only cash (500.00): listed in cash, not in marketable (its marketable book is zero)', async () => {
+  it('at 2026-01-31 the brokerage holds only cash (500.00): listed in cash, not in marketable (its marketable account exists, book zero)', async () => {
     const g = await call('manager', 'accountGroups', '2026-01-31');
     expect(view(g)).toEqual([
       ['cash', '1500.0000', [['checking Bank Y', '1000.0000'], ['brokerage Broker Z', '500.0000'], ['savings Bank Q', '0.0000']]],
@@ -185,24 +202,34 @@ describe('accountGroups (criterion 4): custodial accounts by nature class, at bo
   });
 });
 
-describe('liabilityAccounts (DESIGN §5.2 @ 984664e8, Credit cards group): every card, owed positive', () => {
-  it('both cards, the one owing nothing included, owed descending; exact keys; no tax authority', async () => {
+describe('liabilityAccounts (contract pin 9; DESIGN §5.2 @ be1c0a3d, Credit cards group): every account under Credit cards, owed positive', () => {
+  const row = (a: any) => [a.accountId === ids.store ? 'store' : a.custodialId === ids.card ? 'card' : a.custodialId === ids.card2 ? 'card2' : a.accountId, a.name, a.institution, a.accountType, a.owed];
+  it('the two cards and the hand-added store card, the one owing nothing included, owed descending; exact keys', async () => {
     const l = await call('manager', 'liabilityAccounts', '2026-03-10');
-    expect(l.map((a: any) => [a.custodialId, a.name, a.institution, a.accountType, a.owed])).toEqual([
-      [ids.card, 'credit_card Card Co', 'Card Co', 'credit_card', '40.0000'],
-      [ids.card2, 'credit_card Card Two', 'Card Two', 'credit_card', '0.0000'],
+    expect(l.map(row)).toEqual([
+      ['card', 'credit_card Card Co', 'Card Co', 'credit_card', '40.0000'],
+      ['store', 'store card', null, null, '25.0000'],
+      ['card2', 'credit_card Card Two', 'Card Two', 'credit_card', '0.0000'],
     ]);
-    for (const a of l) expect(Object.keys(a).sort()).toEqual(['accountType', 'custodialId', 'institution', 'name', 'owed']);
+    for (const a of l) expect(Object.keys(a).sort()).toEqual(['accountId', 'accountType', 'custodialId', 'institution', 'name', 'owed']);
+    expect(l.find((a: any) => a.accountId === ids.store).custodialId, 'a hand-added row has no custodial account').toBeNull();
+    for (const a of l.filter((x: any) => x.accountId !== ids.store)) expect(one(db, `SELECT custodial_account_id FROM public.ledger_account WHERE id = '${a.accountId}'`), 'a card row carries its ledger account').toBe(a.custodialId);
   });
-  it('before the card was used (2026-02-19) both owe 0.0000 and the order falls to name', async () => {
+  it('before anything was owed (2026-02-19) all three read 0.0000 and the order falls to name', async () => {
     const l = await call('manager', 'liabilityAccounts', '2026-02-19');
-    expect(l.map((a: any) => [a.name, a.owed])).toEqual([['credit_card Card Co', '0.0000'], ['credit_card Card Two', '0.0000']]);
+    expect(l.map((a: any) => [a.name, a.owed])).toEqual([['credit_card Card Co', '0.0000'], ['credit_card Card Two', '0.0000'], ['store card', '0.0000']]);
   });
-  it('the owed sum equals balanceSheet\'s Credit cards group', async () => {
+  it('the owed sum equals balanceSheet\'s Credit cards group, at both dates', async () => {
+    for (const d of ['2026-03-10', '2026-02-28']) {
+      const l = await call('manager', 'liabilityAccounts', d);
+      const b = await call('manager', 'balanceSheet', d);
+      const sum = l.reduce((a: bigint, x: any) => a + BigInt(x.owed.replace('.', '')), 0n);
+      expect(sum, d).toBe(BigInt(b.liabilities.find((g: any) => g.systemKey === 'credit_cards').book.replace('.', '')));
+    }
+  });
+  it('no other liability is listed: the Boat loan (2450) is not under Credit cards', async () => {
     const l = await call('manager', 'liabilityAccounts', '2026-03-10');
-    const b = await call('manager', 'balanceSheet', '2026-03-10');
-    const sum = l.reduce((a: bigint, x: any) => a + BigInt(x.owed.replace('.', '')), 0n);
-    expect(sum).toBe(BigInt(b.liabilities.find((g: any) => g.number === '2100').book.replace('.', '')));
+    expect(l.some((a: any) => a.name === 'Boat loan')).toBe(false);
   });
 });
 
