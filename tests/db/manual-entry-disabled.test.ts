@@ -27,10 +27,10 @@ beforeAll(async () => {
 afterAll(async () => {
   // seceng §7 rule 3: nothing was committed by a disabled-guard row, and nothing stays disabled.
   const enabled = rowsOf(db, `SELECT tgname, tgenabled FROM pg_trigger WHERE tgname IN ('ledger_account_30_shape', 'journal_line_13_manual', 'journal_entry_45_manual') AND NOT tgisinternal ORDER BY 1`);
-  const bad = rowsOf(db, `SELECT id FROM public.ledger_account WHERE (class = 'asset' OR class = 'expense') AND normal_side = 'credit'`);
+  const bad = rowsOf(db, `SELECT id FROM public.ledger_account WHERE normal_side <> CASE WHEN (class IN ('asset','expense')) <> contra THEN 'debit' ELSE 'credit' END`);
   await disconnect();
   expect(enabled.every((r) => r[1] === 'A'), JSON.stringify(enabled)).toBe(true);
-  expect(bad, 'no credit-side asset or expense account exists').toEqual([]);
+  expect(bad, 'no account whose side differs from its class XOR contra (POLY-215 Addendum 3 point 2)').toEqual([]);
 });
 
 type Fail = { code: string; message: string };
@@ -358,22 +358,19 @@ describe('disabled-guard rows that need a live guard of the other kind', () => {
 });
 
 describe('Addendum 2: the normal balance is read from the column, not the class (shown red by the field)', () => {
-  it('an asset whose normal_side is credit (shape guard disabled, rolled back): postOpeningBalance credits it and entryAccounts reports credit', async () => {
-    const c = await openPlanted(db, w.manager.id);
-    try {
-      await c.q('ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape');
-      const id = (await c.q(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-        SELECT entity_id, '1495', 'Accumulated depreciation', 'asset', 'credit', 'USD', id FROM public.ledger_account WHERE entity_id = $1 AND system_key = 'assets' RETURNING id`, [w.e]))[0].id as string;
-      await c.q('SET LOCAL ROLE poly_app');
-      const ledger = (await import('../../packages/ledger/src/index.ts')) as any;
-      const made = await ledger.postOpeningBalance(c.tx, w.e, { accountId: id, postingDate: '2026-01-01', amount: '25.00' });
-      const lines = await c.q(`SELECT account_id, native_amount::text AS amt FROM public.journal_line WHERE entry_id = $1 ORDER BY line_no`, [made.entryId]);
-      expect(lines.find((l) => l.account_id === id)?.amt, 'the credit-side asset is credited').toBe('-25.0000');
-      expect(lines.find((l) => l.account_id === h.obe)?.amt, '3100 takes the other side').toBe('25.0000');
-      const rows = await ledger.entryAccounts(c.tx, w.e);
-      expect(rows.find((r: { id: string }) => r.id === id)?.normalSide).toBe('credit');
-    } finally {
-      await c.end();
-    }
+  // POLY-215 Addendum 3 point 2 (ruling @ 0e4f4407): 0059's CHECK makes a credit-side plain asset impossible, so the row is rebuilt on the product path: a
+  // contra asset made by createAccount as poly_app, the guard on, committed. A8 at the product path: red on a writer that signs by class.
+  it('a contra asset (createAccount as poly_app, guard on, committed): postOpeningBalance credits it and entryAccounts reports credit and contra', async () => {
+    const ledger = (await import('../../packages/ledger/src/index.ts')) as any;
+    const assets = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets'`);
+    const { id } = await asUser(w.manager, (_q, tx) => ledger.createAccount(tx, w.e, { parentId: assets, name: 'Accumulated depreciation', contra: true }));
+    const made = await asUser(w.manager, (_q, tx) => ledger.postOpeningBalance(tx, w.e, { accountId: id, postingDate: '2026-01-01', amount: '25.00' }));
+    const lines = rowsOf(db, `SELECT account_id, native_amount::text FROM public.journal_line WHERE entry_id = '${made.entryId}' ORDER BY line_no`);
+    expect(lines.find((l) => l[0] === id)?.[1], 'the credit-side asset is credited').toBe('-25.0000');
+    expect(lines.find((l) => l[0] === h.obe)?.[1], '3100 takes the other side').toBe('25.0000');
+    const rows = await asUser(w.manager, (_q, tx) => ledger.entryAccounts(tx, w.e));
+    const row = rows.find((r: { id: string }) => r.id === id);
+    expect(row?.normalSide).toBe('credit');
+    expect(row?.contra).toBe(true);
   });
 });
