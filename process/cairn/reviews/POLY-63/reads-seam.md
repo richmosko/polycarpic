@@ -56,11 +56,11 @@ export interface RecentRow {
   journalNumber: string;
   label: string;            // cleaned payee (imported) or the entry's description (manual)
   categories: string[];     // paths of the entry's non-custodial lines, in line order; [] for a transfer
-  amount: Decimal | null;   // imported: the bank row's signed amount; manual: its one custodial line, signed (debit positive); null with two or more custodial lines (qa's pin c)
+  amount: Decimal | null;   // imported: the bank row's signed amount; manual: its one counted line (custodial or listed), signed (debit positive); null with two or more counted lines (qa's pin c)
   currency: string;
   /** Manual: the entry's total (sum of its debits, 2 places); a hand transfer shows it unsigned. Imported: null. */
   total: string | null;
 }
 export function recentActivity(tx: Tx, entityId: string, limit?: number): Promise<RecentRow[]>;
 ```
-- Live posted rows only (a replaced original is gone; its live entry stands), union of imported posted rows and live hand entries with at least one line on a custodial account (a hand entry with none is left out, DESIGN §5.2 @ feea001b; ledger `recentHandEntries` filters before the cut), newest first by the Posted list's own order (date, journal number as an integer, label, amount — a hand entry's `total` — then id), cut at `limit` (1..`RECENT_MAX`, else `LedgerInputError`-style `bad_limit`). Amounts here are 2 places, as the Transactions list shows them.
+- Live posted rows only (a replaced original is gone; its live entry stands), union of imported posted rows and live hand entries with at least one counted line — a line on a custodial account or on an account the dashboard lists (`accountGroups` ∪ `liabilityAccounts`, hand-added Credit cards accounts included; one fragment, `RECENT_COUNTED` in ledger `dashboard.ts`, POLY-227) — a hand entry with none is left out (DESIGN §5.2; ledger `recentHandEntries` filters before the cut); a manual row's `amount` is its one counted line and its `categories` leave out its counted lines, newest first by the Posted list's own order (date, journal number as an integer, label, amount — a hand entry's `total` — then id), cut at `limit` (1..`RECENT_MAX`, else `LedgerInputError`-style `bad_limit`). Amounts here are 2 places, as the Transactions list shows them.

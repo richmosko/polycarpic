@@ -20,9 +20,9 @@ export interface RecentRow {
   journalNumber: string;
   /** The cleaned payee (imported) or the entry's description (manual). */
   label: string;
-  /** Paths of the entry's lines on non-custodial accounts, in line order; empty for a transfer. */
+  /** Paths of the entry's lines on non-custodial accounts, in line order; a manual entry also drops its lines on listed accounts (POLY-227); empty for a transfer. */
   categories: string[];
-  /** Imported: the bank row's signed amount. Manual: its one custodial line, signed (debit positive); null with two or more (a transfer), shown unsigned from `total`. */
+  /** Imported: the bank row's signed amount. Manual: its one line on a custodial or listed account, signed (debit positive); null with two or more (a transfer), shown unsigned from `total`. */
   amount: string | null;
   currency: string;
   /** Manual: the entry's total (sum of its debits, 2 places). Imported: null. */
@@ -54,11 +54,12 @@ export async function recentActivity(tx: Tx, entityId: string, limit: number = R
        -- every row of the boundary date is kept, so the cut below is taken in the final order
        WHERE rk <= ${limit}`)
   ).rows;
-  // DESIGN §5.2: a hand entry with no line on a custodial account is not activity; the ledger leaves it out before the cut.
+  // DESIGN §5.2: a hand entry with no line on a custodial or listed account is not activity; the ledger leaves it out before the cut.
   const hand = await recentHandEntries(tx, entityId, limit);
   const entryIds = [...new Set([...raws.map((r) => r.entry_id), ...hand.map((e) => e.entryId)])];
   const summaries = new Map((await entrySummaries(tx, entityId, entryIds)).map((e) => [e.id, e]));
-  const paths = (entryId: string) => (summaries.get(entryId)?.lines ?? []).map((l) => l.path);
+  const paths = (entryId: string, skip: readonly string[] = []) =>
+    (summaries.get(entryId)?.lines ?? []).filter((l) => !skip.includes(l.accountId)).map((l) => l.path);
   const rows: Keyed[] = [
     ...raws.map((r): Keyed => ({ sortAmount: scaled(r.amount)!, row: {
       kind: 'imported',
@@ -79,7 +80,7 @@ export async function recentActivity(tx: Tx, entityId: string, limit: number = R
       postedDate: e.postingDate,
       journalNumber: e.journalNumber,
       label: e.description,
-      categories: paths(e.entryId),
+      categories: paths(e.entryId, e.countedAccountIds),
       amount: e.signedAmount === null ? null : money(e.signedAmount),
       currency: e.currency,
       total: money(e.total),
