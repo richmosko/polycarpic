@@ -4,11 +4,14 @@
 // ledger's entryAccounts paths. Nothing is taken from the build.
 //
 // Fixture (one fedWorld, its own Trust), newest first:
-//   2026-01-25  hand entry "Reimbursement": groceries 15.00 / wages 15.00        (manual, no custodial line)
+//   2026-01-28  hand transfer "Move to cash box": Bank R -> Bank S 50.00           (manual, two custodial lines: one row, amount null, total 50.00)
+//   2026-01-27  hand entry "Cash gift": Bank R +200.00 / wages                     (manual, one custodial line)
+//   2026-01-25  hand entry "Reimbursement": groceries 15.00 / wages 15.00        (manual, no custodial line: NOT listed, DESIGN §5.2 @ 984664e8)
 //   2026-01-20  transfer checking -> savings 30.00: two bank rows, one entry      (imported, no manager line)
 //   2026-01-12  "Grocer" -84.20 split: groceries 60.00, fuel 24.20                (imported)
 //   2026-01-05  "Payroll" +1000.00 to wages                                       (imported)
 //   2025-12-01..06  six "Older n" -1.00 rows to groceries                          (imported; they push the total past the default limit)
+// Bank R and Bank S are custodial savings accounts with no feed, so hand lines on them are admitted (POLY-220).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { fedWorld, plantRange } from './helpers/feeds';
@@ -40,7 +43,11 @@ beforeAll(async () => {
   const into = raw(w, { amount: '30.00', date: '2026-01-20', payee: 'Transfer in', providerAccount: savAcct });
   await handPost(w, w.manager, [out, into], [{ account: w.cash, amount: '-30.00' }, { account: sav.account!, amount: '30.00' }]);
   const hand = await posted(w, [line(w.expenses, 'debit', '15.00'), line(w.income, 'credit', '15.00')], { date: '2026-01-25', description: 'Reimbursement' });
-  Object.assign(made, { pay: pay.id, split: split.id, out: out.id, into: into.id, hand: hand.entryId });
+  const r = await custodialOf(db, w.e, w.owner.handle, 'savings', 'Bank R');
+  const s = await custodialOf(db, w.e, w.owner.handle, 'savings', 'Bank S');
+  const gift = await posted(w, [line(r.account!, 'debit', '200.00'), line(w.income, 'credit', '200.00')], { date: '2026-01-27', description: 'Cash gift' });
+  const move = await posted(w, [line(s.account!, 'debit', '50.00'), line(r.account!, 'credit', '50.00')], { date: '2026-01-28', description: 'Move to cash box' });
+  Object.assign(made, { pay: pay.id, split: split.id, out: out.id, into: into.id, hand: hand.entryId, gift: gift.entryId, move: move.entryId });
 });
 afterAll(() => disconnect());
 
@@ -50,18 +57,20 @@ const recent = async (as: As, limit?: unknown): Promise<any[]> => {
   const { recentActivity } = await P();
   return asUser(w[as], (_q, tx) => (limit === undefined ? recentActivity(tx, w.e) : recentActivity(tx, w.e, limit)));
 };
-/** The oracle: Transactions' Posted list for the same member, projected to the fields the contract says come from it. */
+/** The oracle: Transactions' Posted list for the same member, less hand entries with no custodial line (here: "Reimbursement"), projected
+ *  to the fields the contract says come from it. */
 const postedList = async (as: As): Promise<any[]> => {
   const { reviewList } = await P();
   const r = await asUser(w[as], (_q, tx) => reviewList(tx, w.e));
-  return r.posted.map((x: any) => ({
+  return r.posted.filter((x: any) => !(x.kind === 'manual' && x.entryId === made.hand)).map((x: any) => ({
     kind: x.kind,
     id: x.kind === 'imported' ? x.rawTransactionId : x.entryId,
     entryId: x.entryId,
     postedDate: x.postedDate,
     journalNumber: x.journalNumber,
     label: x.kind === 'imported' ? x.payee : x.description,
-    amount: x.kind === 'imported' ? x.amount : x.signedAmount,
+    // the Posted list's signedAmount is null on a plain hand entry, so a manual row's amount is the fixture's own figure
+    amount: x.kind === 'imported' ? x.amount : ({ [made.gift!]: '200.00', [made.move!]: null } as Record<string, string | null>)[x.entryId],
   }));
 };
 const pick = (r: any) => ({ kind: r.kind, id: r.id, entryId: r.entryId, postedDate: r.postedDate, journalNumber: r.journalNumber, label: r.label, amount: r.amount });
@@ -83,36 +92,44 @@ describe('recentActivity (criterion 6): the latest posted transactions, newest f
   it('the default limit is 10: the first ten rows of the Posted list, in its order, with its ids, dates, numbers, labels and amounts', async () => {
     const r = await recent('manager');
     const oracle = await postedList('manager');
-    expect(oracle.length, 'the fixture has more rows than the default').toBe(11);
+    expect(oracle.length, 'the fixture has more rows than the default').toBe(12);
     expect(r.map(pick)).toEqual(oracle.slice(0, 10));
   });
-  it('newest first, with the fixture\'s own rows on top: hand entry, the transfer\'s two rows, the split, the payroll', async () => {
-    const r = await recent('manager', 5);
+  it('newest first, the fixture\'s own rows on top; the hand entry with no custodial line is left out', async () => {
+    const r = await recent('manager', 6);
     expect(r.map((x) => [x.kind, x.id, x.postedDate, x.label])).toEqual([
-      ['manual', made.hand, '2026-01-25', 'Reimbursement'],
+      ['manual', made.move, '2026-01-28', 'Move to cash box'],
+      ['manual', made.gift, '2026-01-27', 'Cash gift'],
       ['imported', made.into, '2026-01-20', 'Transfer in'],
       ['imported', made.out, '2026-01-20', 'Transfer out'],
       ['imported', made.split, '2026-01-12', 'Grocer'],
       ['imported', made.pay, '2026-01-05', 'Payroll'],
     ]);
-    expect(r[1].entryId, 'the transfer is one entry').toBe(r[2].entryId);
+    expect(r[2].entryId, 'the transfer is one entry').toBe(r[3].entryId);
+    expect((await recent('manager', 50)).some((x) => x.id === made.hand), 'Reimbursement is never listed').toBe(false);
+  });
+  it('the cut comes after the filter: limit 1 is the hand transfer, never a dropped row', async () => {
+    expect((await recent('manager', 1)).map((x) => x.id)).toEqual([made.move]);
   });
   it('categories: the paths of the non-custodial lines in line order; [] for a transfer', async () => {
     const p = await paths();
-    const by = new Map((await recent('manager', 5)).map((x) => [x.id, x.categories]));
+    const by = new Map((await recent('manager', 6)).map((x) => [x.id, x.categories]));
     expect(by.get(made.pay)).toEqual([p.get(w.income)]);
     expect(by.get(made.split)).toEqual([p.get(w.expenses), p.get(fuel)]);
     expect(by.get(made.out)).toEqual([]);
     expect(by.get(made.into)).toEqual([]);
-    expect(by.get(made.hand)).toEqual([p.get(w.expenses), p.get(w.income)]);
+    expect(by.get(made.gift)).toEqual([p.get(w.income)]);
+    expect(by.get(made.move), 'a hand transfer has no category').toEqual([]);
     expect(p.get(fuel)).toMatch(/ › Fuel$/);
   });
-  it('amounts: the bank row\'s signed amount at 2 places; a hand entry with no custodial line is null; currency USD', async () => {
-    const by = new Map((await recent('manager', 5)).map((x) => [x.id, x]));
-    expect([made.pay, made.split, made.out, made.into, made.hand].map((id) => by.get(id).amount)).toEqual(['1000.00', '-84.20', '-30.00', '30.00', null]);
+  it('amounts: the bank row signed; a hand entry\'s one custodial line signed; a hand transfer null with total = the sum moved; currency USD', async () => {
+    const by = new Map((await recent('manager', 6)).map((x) => [x.id, x]));
+    expect([made.pay, made.split, made.out, made.into, made.gift, made.move].map((id) => by.get(id).amount)).toEqual(['1000.00', '-84.20', '-30.00', '30.00', '200.00', null]);
+    expect(by.get(made.move).total).toBe('50.00');
+    for (const id of [made.pay, made.split, made.out, made.into]) expect(by.get(id).total, 'imported total').toBeNull();
     for (const x of by.values()) expect(x.currency).toBe('USD');
   });
-  it.each([[1], [3], [11], [50]])('limit %i cuts the Posted list at that many rows', async (n) => {
+  it.each([[1], [3], [12], [50]])('limit %i cuts the Posted list at that many rows', async (n) => {
     const oracle = await postedList('manager');
     expect((await recent('manager', n)).map(pick)).toEqual(oracle.slice(0, n));
   });

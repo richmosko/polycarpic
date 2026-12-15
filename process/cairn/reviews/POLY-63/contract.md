@@ -8,7 +8,7 @@ qa and backend-lead and is a commit here.
 ## Pins qa adds (each one is a test)
 
 1. **Amount places.** Every ledger read returns `-?\d+\.\d{4}`. `recentActivity().amount` is the one exception: 2 places (`-?\d+\.\d{2}`),
-   as Transactions shows it, and equal to the `amount` (imported) or `signedAmount` (manual) of the same row in `reviewList().posted`.
+   as Transactions shows it; an imported row's equals the `amount` of the same row in `reviewList().posted`.
 2. **Bad limit.** `recentActivity` refuses a limit that is not an integer in 1..`RECENT_MAX` (0, 51, 1.5, NaN) with `LedgerInputError`
    code `bad_limit`, before any statement is sent. `undefined` means `RECENT_DEFAULT`.
 3. **Bad range.** `netWorthSeries` refuses any range but `'1m'` / `'1y'` with `LedgerInputError` code `bad_range`.
@@ -16,9 +16,12 @@ qa and backend-lead and is a commit here.
    The `1y` series steps back k months from `asOf` and clamps each step on its own (2026-03-31 gives 2025-03-31, 2025-04-30, ... 2026-02-28).
 5. **Oracle for net worth.** The db test compares `netWorth().current.netWorth` with `sum(base_amount)` over asset and liability lines
    dated on or before asOf, read by direct SQL in the test, and with the sum of `balanceSheet()` groups (assets minus liabilities).
-6. **Oracle for recent activity.** Item by item against `reviewList(tx, e).posted` for the same entity, as manager and as viewer, after
-   collapsing the Posted list to one row per `id`. The keys of each row are the nine of `RecentRow` plus `total` (lead's word; its value and `liabilityAccounts` stay unpinned
-   until ux-designer rules); no key carries an actor.
+6. **Oracle for recent activity.** Item by item against `reviewList(tx, e).posted` for the same entity, as manager and as viewer.
+   DESIGN §5.2 @ 984664e8 rules what is listed: a manual row with no line on a custodial ledger account is dropped BEFORE the limit cut; a
+   manual row with one custodial line has `amount` = that line, signed; a manual row with two or more (a hand transfer) is one row with
+   `amount` null and `total` = the sum moved. Imported rows keep `total` null. The keys of each row are the nine of `RecentRow` plus `total`; no key carries an actor.
 7. **Seat.** Every read on an entity the caller holds no seat on returns zeros and empty lists (four zero groups from `accountGroups`, empty
    `assets` and `liabilities` from `balanceSheet` because RLS hides the chart, all-zero `netWorth` and series, `[]` from `recentActivity`) and never throws.
 8. **No migration.** A read that needs an index to meet the 2-second criterion stops the loop (lead's plan, item 5).
+9. **liabilityAccounts** (ruled by DESIGN §5.2 @ 984664e8, Credit cards group): pinned as reads-seam.md writes it; its owed sum equals
+   `balanceSheet()`'s Credit cards group.

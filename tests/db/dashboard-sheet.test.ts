@@ -29,7 +29,8 @@ beforeAll(async () => {
   const brk = await custodialOf(db, w.e, w.owner.handle, 'brokerage', 'Broker Z');
   const sav = await custodialOf(db, w.e, w.owner.handle, 'savings', 'Bank Q');
   const card = await custodialOf(db, w.e, w.owner.handle, 'credit_card', 'Card Co');
-  for (const c of [brk, sav, card]) plantRange(db, w, { custodial: c.custodial, kind: 'backfilled', start: '2000-01-01', actor: null });
+  const card2 = await custodialOf(db, w.e, w.owner.handle, 'credit_card', 'Card Two');
+  for (const c of [brk, sav, card, card2]) plantRange(db, w, { custodial: c.custodial, kind: 'backfilled', start: '2000-01-01', actor: null });
   const { subAccountFor } = (await import('../../packages/ledger/src/index.ts')) as any;
   const marketable: string = await asUser(w.owner, (_q, tx) => subAccountFor(tx, brk.custodial, 'marketable'));
   const mk = (rootKey: string, number: string, name: string, cls: string, side: string): string =>
@@ -37,7 +38,7 @@ beforeAll(async () => {
       SELECT entity_id, '${number}', '${name}', '${cls}', '${side}', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = '${rootKey}' RETURNING id`);
   const boat = mk('assets', '1450', 'Boat', 'asset', 'debit');
   const loan = mk('liabilities', '2450', 'Boat loan', 'liability', 'credit');
-  Object.assign(ids, { checking: w.custodial, brokerage: brk.custodial, savings: sav.custodial, card: card.custodial });
+  Object.assign(ids, { checking: w.custodial, brokerage: brk.custodial, savings: sav.custodial, card: card.custodial, card2: card2.custodial });
 
   const brkAcct = providerAccountOf(db, w.e, w.connection, brk.custodial, 'qa-brk-063');
   const cardAcct = providerAccountOf(db, w.e, w.connection, card.custodial, 'qa-card-063s');
@@ -184,9 +185,30 @@ describe('accountGroups (criterion 4): custodial accounts by nature class, at bo
   });
 });
 
+describe('liabilityAccounts (DESIGN §5.2 @ 984664e8, Credit cards group): every card, owed positive', () => {
+  it('both cards, the one owing nothing included, owed descending; exact keys; no tax authority', async () => {
+    const l = await call('manager', 'liabilityAccounts', '2026-03-10');
+    expect(l.map((a: any) => [a.custodialId, a.name, a.institution, a.accountType, a.owed])).toEqual([
+      [ids.card, 'credit_card Card Co', 'Card Co', 'credit_card', '40.0000'],
+      [ids.card2, 'credit_card Card Two', 'Card Two', 'credit_card', '0.0000'],
+    ]);
+    for (const a of l) expect(Object.keys(a).sort()).toEqual(['accountType', 'custodialId', 'institution', 'name', 'owed']);
+  });
+  it('before the card was used (2026-02-19) both owe 0.0000 and the order falls to name', async () => {
+    const l = await call('manager', 'liabilityAccounts', '2026-02-19');
+    expect(l.map((a: any) => [a.name, a.owed])).toEqual([['credit_card Card Co', '0.0000'], ['credit_card Card Two', '0.0000']]);
+  });
+  it('the owed sum equals balanceSheet\'s Credit cards group', async () => {
+    const l = await call('manager', 'liabilityAccounts', '2026-03-10');
+    const b = await call('manager', 'balanceSheet', '2026-03-10');
+    const sum = l.reduce((a: bigint, x: any) => a + BigInt(x.owed.replace('.', '')), 0n);
+    expect(sum).toBe(BigInt(b.liabilities.find((g: any) => g.number === '2100').book.replace('.', '')));
+  });
+});
+
 describe('seats (criterion 9)', () => {
   it('owner and viewer read what the manager reads, on every read', async () => {
-    for (const [fn, args] of [['netWorthSeries', ['2026-03-10', '1y']], ['balanceSheet', ['2026-03-10']], ['accountGroups', ['2026-03-10']]] as const) {
+    for (const [fn, args] of [['netWorthSeries', ['2026-03-10', '1y']], ['balanceSheet', ['2026-03-10']], ['accountGroups', ['2026-03-10']], ['liabilityAccounts', ['2026-03-10']]] as const) {
       const m = await call('manager', fn, ...args);
       expect(await call('viewer', fn, ...args), `viewer ${fn}`).toEqual(m);
       expect(await call('owner', fn, ...args), `owner ${fn}`).toEqual(m);
@@ -197,12 +219,13 @@ describe('seats (criterion 9)', () => {
     expect(s.length).toBe(13);
     for (const p of s) expect(p.netWorth).toBe('0.0000');
     expect(await call('outsider', 'balanceSheet', '2026-03-10')).toEqual({ assets: [], liabilities: [] });
+    expect(await call('outsider', 'liabilityAccounts', '2026-03-10')).toEqual([]);
     expect(await call('outsider', 'accountGroups', '2026-03-10')).toEqual(['cash', 'fixed_income', 'marketable', 'alternative'].map((nature) => ({ nature, book: '0.0000', accounts: [] })));
   });
 });
 
 describe('refusals', () => {
-  it.each([['balanceSheet'], ['accountGroups']])('%s: a bad id -> bad_id, a bad date -> bad_date', async (fn) => {
+  it.each([['balanceSheet'], ['accountGroups'], ['liabilityAccounts']])('%s: a bad id -> bad_id, a bad date -> bad_date', async (fn) => {
     const l = await L();
     const e1 = await asUser(w.manager, (_q, tx) => l[fn](tx, 'nope', '2026-03-10')).then(() => null, (x: unknown) => x);
     expect([e1 instanceof l.LedgerInputError, (e1 as any)?.code]).toEqual([true, 'bad_id']);

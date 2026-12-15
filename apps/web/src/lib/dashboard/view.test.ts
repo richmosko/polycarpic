@@ -110,10 +110,10 @@ describe('institutionInitial: the account logo', () => {
   });
 });
 
-describe('categoryText (criterion 6): the last segment of each path', () => {
+describe('categoryText (criterion 6; DESIGN §5.2): one category its last segment, more than one Split, none Transfer', () => {
   it.each([
     [['Non-deductible living expenses › Groceries'], 'Groceries'],
-    [['Non-deductible living expenses › Food › Groceries', 'Income › Wages'], 'Groceries, Wages'],
+    [['Non-deductible living expenses › Food › Groceries', 'Income › Wages'], 'Split'],
     [['Groceries'], 'Groceries'],
     [[], 'Transfer'],
   ])('%j -> %s', async (cats, want) => {
