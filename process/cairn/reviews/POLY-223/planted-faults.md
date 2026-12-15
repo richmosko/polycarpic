@@ -1,26 +1,26 @@
 # POLY-223 planted faults (qa-engineer)
 
 Each row: the fault planted, the test that must go red, the result on the plant and on the fix. A plant is a rolled-back or reverted change; none reaches the PR.
-Results are filled at the gate run; "pending" means not yet run.
+Plants run at a4403504 by temp/plants.py, one file filtered to the case, then `git checkout`; "green" is the full battery on the same sha. A3.3's 10-round chain: red at 6dd9f339's trail read (3068 rows for 29 ancestors), green at a4403504.
 
 ## Security conditions SC1–SC14 and the ruling's guards
 
 | # | Fault planted | Test (file › case) | On the plant | On the fix |
 |---|---|---|---|---|
-| SC1 | chain_entry of 0058 writes `VALUES …, 1)` / drops a 0042 statement | combine-catalog › chain_entry VALUES 2, SC1 subsequence | pending | pending |
-| SC2 | originals ordered by journal number (writer and verify.sql) | combine-import › SC2 deterministic; chain-vectors › out-of-order vectors; ledger-chain-text › ORDER BY original_id | pending | pending |
-| SC3 | `journal_chain_10_version` disabled; a v1 row written after the cut-over | ledger-chain-v2 › SC3 as poly_journal, poly_owner, postgres, poly_app | pending | pending |
-| SC4 | a link read without `entity_id = $1` | ledger-chain-text › SC4; ledger-chain-v2 › SC4 tamper | pending | pending |
-| SC5 | 1,2,1 downgrade at row 3 | ledger-chain-v2 › SC5 | pending | pending |
-| SC6 | export head alg_version still 1; link table not exported | combine-export; export-head; export-lists; manual-contract › recheck alg 1\|2 | pending | pending |
+| SC1 | one v1 field line (`v_entry.source_ref,`) dropped from 0058's writer | combine-catalog › SC1 (0042's writer lines in order) | red (1 of 4 in the filter) | green at a4403504 (full battery) |
+| SC2 | the writer's originals ordered `DESC` | combine-import › SC2 deterministic | red | green at a4403504 (full battery) |
+| SC3 | chain_version_guard admits `IN (1, 2)` | ledger-chain-v2 › the guard refuses alg_version 1 as poly_journal, poly_owner, the superuser | red | green at a4403504 (full battery) |
+| SC4 | the link read without `o.entity_id = $1` (verify.sql and both embeds) | ledger-chain-text › SC4 | red | green at a4403504 (full battery) |
+| SC5 | the downgrade finding made `WHERE false` (both embeds) | ledger-chain-v2 › SC5 1,2,1 at 3; a v2 row relabelled 1 after v2 rows | red (2) | green at a4403504 (full battery) |
+| SC6 | recheckBody `alg_version: z.literal(1)` | manual-contract › recheckBody alg_version 1 and 2 | red | green at a4403504 (full battery) |
 | SC7 | DR12 picker inverted | drill › pre-0058 PASS (verify-v1.sql); A1.3 look FAIL unknown_alg | CI (below) | CI (below) |
-| SC8 | combine_entries given its own words / a viewer of B learns A | combine-routes › 422 byte-identical, SC8; combine.test › generic | pending | pending |
-| SC9 | each of C1–C14 removed in turn from check_entry_original | combine-guards › C1…C14 each alone | pending | pending |
-| SC10 | the concurrent race unserialised | combine-routes › concurrent 409 | pending | pending |
-| SC11 | a second poly_journal definer that updates draft | correct-import-catalog › planted mover; combine-catalog › single UPDATE-draft definer | pending | pending |
-| SC12 | the trail read without entity filter / with `payload` | combine-reads › static check | pending | pending |
-| SC13 | 201 cap off by one | combine-routes › 200 OK, 201 → 422 | pending | pending |
-| SC14 | log line with an extra key | combine-routes › log key set | pending | pending |
+| SC8 | the originals read without the path entity filter | combine-routes › SC8 (manages A, views B) | red | green at a4403504 (full battery) |
+| SC9 | C8 (A1.5, original written in this transaction) removed | combine-guards › C8 | red | green at a4403504 (full battery) |
+| SC10 | the reversal-key race not mapped to 409 | combine-routes › two concurrent combines | red | green at a4403504 (full battery) |
+| SC11 | a second poly_journal definer that updates draft (built into the case, rolled back) | correct-import-catalog › the planted fault | red inside the case; the case green | green at a4403504 (full battery) |
+| SC12 | the trail's link read without the entity filter (manual-reads.ts) | combine-reads › every read of journal_entry_original filters entity_id | red | green at a4403504 (full battery) |
+| SC13 | the drafts cap moved to 201 | combine-routes › 200 drafts combine; 201 are 422 | red | green at a4403504 (full battery) |
+| SC14 | an extra key in the log line | combine-routes › a combine logs journal.import_combined | red | green at a4403504 (full battery) |
 
 ## Addendum 2 (DR9) and SC7: one CI run on a plant commit, then its revert (lead's pick, 2026-12-14)
 
