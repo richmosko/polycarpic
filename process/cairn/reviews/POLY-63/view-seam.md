@@ -29,7 +29,8 @@ export function seriesPaths(points: readonly { date: string; netWorth: Decimal }
 /** The account row's logo: the first letter or digit, upper-cased, skipping leading non-alphanumerics. None -> '?'. */
 export function institutionInitial(institution: string): string;
 
-/** Recent activity's second line: the last segment of each category path (' › ', the ledger's join), joined with ', '. [] -> 'Transfer'. */
+/** Recent activity's second line (DESIGN §5.2 @ feea001b): one category -> the last segment of its path (' › ', the ledger's join);
+ *  more than one -> 'Split'; [] -> 'Transfer'. (Changed from "joined with ', '" by the frames.) */
 export function categoryText(categories: readonly string[]): string;
 
 /** Recent activity's link: /transactions with entity first, then posted=<id> (imported) or entry=<id> (manual), via URLSearchParams. */
