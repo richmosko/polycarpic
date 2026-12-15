@@ -110,3 +110,8 @@ The `#tree` deduction row, the register and the balance sheet's contra rows (POL
 ## 9. Counts checked against the tree
 
 Migrations 0000–0058 = 59 files; 0059 is the 60th, so the DR9 tag is `@60`. poly_app INSERT on `ledger_account` 10 → 11; UPDATE 2 → 3. poly_journal INSERT 11 (0036's 10 plus `system_key`, 0050) → 12. DESIGN states 23 at f314c57e: 22 built here, `#tree` to POLY-206. Sentence cells 10 contra lines + 2 contra openings + 10 plain. Readers in the inventory 25.
+
+## Addendum 1 (frontend-lead-215's two points)
+
+1. **`adjust.ts`.** Yes. `apps/web/src/lib/journal/adjust.ts` joins frontend-lead's paths in §4 for one change: `adjustEffect` passes `t.account.normalSide, false` to the new `effectSentence`. Adjust balance is custodial only, and a custodial account is never contra (§1, R8, C1), so the flag is always false there. qa: no new row. The existing `adjust.test.ts` sentence cases stay green **without edits**; a changed expectation there is a regression.
+2. **Edit on system and custodial rows.** Yes. The Edit item shows only where `canRename` is true, as Rename did; system and custodial rows have no Edit, so the switch on them needs no text. `contraLock` stays null on those rows (§3). qa: one row. On `/general-ledger`, the actions menu of 1900 Suspense and of a custodial sub-account (1100-001) has no "Edit" item, and a category's menu has one. This goes red on a build that shows Edit everywhere and leaves the switch on locked rows without a reason.
