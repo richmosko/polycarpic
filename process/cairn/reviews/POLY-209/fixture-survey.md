@@ -8,7 +8,7 @@ Every edit adds `chart_template = 'bare'` (raw INSERT) or `chartTemplate: 'bare'
 
 ## Edited: Addendum 2 §2
 
-- e2e (14 + serve.ts): combine, connections, correct, custodial, dashboard, entities, export (Harbor Co, Harbor Empty), journal, linked, offers, passkey (Second Co), review, ungroup fixtures; `serve.ts` (Shared Co). dashboard and entities create through one helper by type: bare for a trust or business, NULL otherwise.
+- e2e (13 fixtures + serve.ts; the survey's 14 counted this loop's own chart-templates-fixtures.ts): combine, connections, correct, custodial, dashboard, entities, export (Harbor Co, Harbor Empty), journal, linked, offers, passkey (Second Co), review, ungroup fixtures; `serve.ts` (Shared Co). dashboard and entities create through one helper by type: bare for a trust or business, NULL otherwise.
 - tests/db (23 files, 31 sites): auth-method-hold 302; custodial-api 37, 122, 166; custodial-create-form 26; export-definers 39, 223; export-head 49; export-recheck-route 75; export-recheck 34; export-write-seq 61; identity-marker 75, 362; import-fault-500 57, 129; import-link-post 74; import-link 28, 150, 162; last-method-guard 30; ledger-chain-verify 336; ledger-chain 135; ledger-numbering 195; offers-api 27; second-step-challenge 184; second-step-gates 62; second-step-reset 94; second-step-screens 314, 324; tenancy 58 (`scratch`); wrappers 35.
 
 The survey's "45 tests/db files" was a grep count. 22 of them are not head-schema fixture creates. They are listed below.
@@ -26,6 +26,10 @@ account-migration (0052), chart-migration (0050), custodial-backfill (0035, its 
 ## Not creates (the word `trust` in layout data)
 
 account-suggest, combine-reads, correct-import-reads, custodial-api 245, export-page, locked-routes 154, manual-entry-reads, posting-list, ungroup-cut, ungroup-reads.
+
+## Count by folder (commit 7b9dcabe; its message says 14 e2e fixtures, the right count is 13)
+
+tests/db 23 files (31 sites); apps/web/tests/e2e 13 fixtures + serve.ts; 37 files edited by Addendum 2, 13 by Addendum 1 (in 9581d54e).
 
 ## Follow-up
 

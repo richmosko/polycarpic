@@ -29,9 +29,13 @@ export type SeededTpl = {
   big: string;
   /** A Business (Corporation template) whose 1605 Accumulated depreciation was made non-contra: copy_row bad_number. */
   broken: string;
+  /** A Trust whose 5205 and 5210 names were swapped: copy_row duplicate. */
+  swapped: string;
+  /** A Trust whose 5205 name holds a zero-width space (superuser rename; the product refuses it): copy_row bad_name. */
+  hidden: string;
 };
 export const TPL_NAMES = {
-  source: 'Tpl Source Trust', empty: 'Tpl Empty Holding', viewed: 'Tpl Viewed Co', gone: 'Tpl Gone Trust', big: 'Tpl Big Holding', broken: 'Tpl Broken Co',
+  source: 'Tpl Source Trust', empty: 'Tpl Empty Holding', viewed: 'Tpl Viewed Co', gone: 'Tpl Gone Trust', big: 'Tpl Big Holding', broken: 'Tpl Broken Co', swapped: 'Tpl Swapped Trust', hidden: 'Tpl Hidden Trust',
 } as const;
 
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
@@ -65,5 +69,12 @@ export async function seedTpl(o: { db: string; must: Must; asUserSql: (uid: stri
   const broken = create(u.owner, TPL_NAMES.broken, 'business', 'business_c_corp');
   await tenant(u.owner, (tx) => L.editAccount(tx, broken, idOf(broken, `number = '1605'`), { name: 'Accumulated depreciation', contra: false }));
 
-  return { db, source, empty, viewed, gone, big, broken };
+  const swapped = create(u.owner, TPL_NAMES.swapped, 'trust', 'trust_grantor');
+  for (const [num, name] of [['5205', 'Swap holder'], ['5210', 'Trustee fees'], ['5205', 'Co-trustee and special trustee fees']] as const) {
+    await tenant(u.owner, (tx) => L.renameAccount(tx, swapped, idOf(swapped, `number = '${num}'`), name));
+  }
+  const hidden = create(u.owner, TPL_NAMES.hidden, 'trust', 'trust_grantor');
+  must(`UPDATE public.ledger_account SET name = 'Trustee' || chr(8203) || 'fees' WHERE entity_id = '${hidden}' AND number = '5205'`, db);
+
+  return { db, source, empty, viewed, gone, big, broken, swapped, hidden };
 }
