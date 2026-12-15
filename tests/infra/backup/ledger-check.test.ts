@@ -9,7 +9,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { laptop, type Laptop } from './laptop.ts';
 import { chainFault } from './ledger-seed.ts';
-import { TRIGGER_COUNT } from './ledger-triggers.ts';
+import { MIGRATIONS, TRIGGER_COUNT } from './ledger-triggers.ts';
 import { attach, pgContainer, sh, type Stack } from './stack.ts';
 
 let s: Stack, lap: Laptop;
@@ -62,13 +62,13 @@ describe('ledger_check on the seeded ledger (R15 PASS text, R15a window)', () =>
     need();
     const r = check('lc_base', 'base', TB);
     expect(r.kind, r.out + r.err).toBe('PASS');
-    expect(r.text).toMatch(new RegExp(`^base: 2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, ${TRIGGER_COUNT} ledger triggers armed; newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\(1 min before \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ, drill start\\)$`));
+    expect(r.text).toMatch(new RegExp(`^base: 2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, ${TRIGGER_COUNT} of ${TRIGGER_COUNT} ledger triggers armed \\(migrations: ${MIGRATIONS}\\); newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\(1 min before \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ, drill start\\)$`));
   });
   it('the same database on the dump instance passes and states the newest entry, with no window', () => {
     need();
     const r = check('lc_base', 'dump', TB);
     expect(r.kind, r.out + r.err).toBe('PASS');
-    expect(r.text).toMatch(new RegExp(`^dump: 2 entities, 7 entries, 16 lines; .*${TRIGGER_COUNT} ledger triggers armed; newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$`));
+    expect(r.text).toMatch(new RegExp(`^dump: 2 entities, 7 entries, 16 lines; .*${TRIGGER_COUNT} of ${TRIGGER_COUNT} ledger triggers armed \\(migrations: ${MIGRATIONS}\\); newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$`));
   });
 });
 
