@@ -210,3 +210,13 @@ The ruling is frozen after this addendum.
 - **A2.6 What a tampered backup can reach.** A backup is checked exactly as strictly as the schema it claims to have: a pre-0058 backup never had these 9 triggers. A dump rewritten to look pre-0058 (migration row 59 deleted, link table and the 9 triggers dropped) would also need no v2 chain row, or A1.3's DR12 FAILs. Such a dump can hold only rows written before the cut-over, or none after it. This is the same reach as a whole-dump rewrite today, so the Principal is not asked to accept a new risk.
 
 Agreed by seceng-223 before push. The ruling is frozen again after this addendum.
+
+## Addendum 3 (the trail is not a tree; qa-engineer-223's finding @ `5e0bf5ed`)
+
+- **A3.1 Correction to §3.3.** "`UNIQUE (original_id)` keeps it a tree" is false. An ungroup gives one original several successors, so after O10's round trip (combine A, B into R1; ungroup R1 into S1, S2; combine S1, S2 into R2) R1 is an ancestor of R2 along two paths. The walk is over a DAG.
+- **A3.2 Each entry once.** In `entryTrails`, the recursive `up` CTE uses `UNION` (not `UNION ALL`) over `(head, id, depth)`. The rows read from it are then reduced with `DISTINCT ON (head, id) … ORDER BY head, id, depth`, so each ancestor appears once per head, at its smallest depth, with its reversal (the reversal row joins the kept original row). §3.3's sort and badge rules apply to the reduced rows. In the case above R2's trail holds S1, S2 at depth 1 and R1 at depth 2, once.
+- **A3.3 Cost.** With `UNION ALL` the paths through k ungroup-and-combine rounds grow as 2^k before any dedupe. With `UNION` on `(head, id, depth)` the CTE holds at most one row per ancestor per depth, and the depth limit stays 100. So per head it is bounded by (ancestors × 100), each row one indexed lookup on `replaces_entry_id` or the link table's PK (unmeasured). qa adds one 10-round chain (combine, ungroup, combine, …): each ancestor appears once in the head's trail. Under `UNION ALL` that case holds 2^10 path rows, so it is also the cost guard.
+- **A3.4 What reads the trail.** Only the Posted read (`postedRows` → `entryTrails`). The chain writer, both verifiers, the export, its head and recheck, and the drill read tables, never the trail. None changes.
+- **A3.5 Exposure (SC12).** The reduction removes repeated rows only and adds none. Every row is still read under the caller's RLS with `entity_id` filters, and the viewer mapping (no actor at any depth) is unchanged.
+
+Agreed by seceng-223 for SC12 before push.
