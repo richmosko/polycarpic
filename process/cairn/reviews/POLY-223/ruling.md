@@ -195,3 +195,18 @@ Inventory §6: about $126 (unmeasured), against POLY-222's measured $80.08. D5 (
 - **A1.7 (SC11) Purge.** No purge path exists in the tree. It is POLY-114's. SC11 is a role-level test: as `poly_purge`, on a tombstoned entity holding a combined entry, delete the link rows, then the lines, the chain rows and the entries. Each delete succeeds, and the entity ends with no rows. §2.1 also grants `poly_purge` `SELECT, DELETE` on the link table, beside the policies. The tombstone exemption of `refuse_journal_row` applies to the link table's `_90` trigger, as it does to `journal_line`'s.
 
 The ruling is frozen after this addendum.
+
+## Addendum 2 (DR9 on backups taken before 0058; qa-engineer-223's finding)
+
+- **A2.1 The problem.** DR9 requires every trigger in `LEDGER_TRIGGERS` to be armed. This loop adds 9 triggers (138 → 147), so a backup taken before 0058 and restored with the new checkout FAILs DR9. §8.12 asked only that DR12 passes on such a backup.
+- **A2.2 Each trigger carries the migration that adds it.** In `infra/backup/restore-lib.sh`, each of the 9 new entries in `LEDGER_TRIGGERS` gains the suffix `@59`, the number of migration files once 0058 exists: for example `public.journal_entry_original:journal_entry_original_15_check@59`. An untagged entry is always required, as today. `ledger_check` reads the instance's migration count, `SELECT count(*) FROM drizzle.__drizzle_migrations`, before L4. It then requires exactly the entries whose tag is at most that count; untagged entries are always required. A count that cannot be read is the existing "could not be read" FAIL. A later loop that adds a ledger trigger tags it the same way.
+- **A2.3 The record and the schema must agree.** On each instance, DR9 FAILs with `"$inst: the migration record (N) and the schema disagree (journal_entry_original …)"` when the count is at least 59 and `public.journal_entry_original` is absent, or the count is below 59 and the table is present. DR12's verifier choice (§6, A1.3) stays keyed on the table, so after this check the two keys agree.
+- **A2.4 The DR9 PASS line** ends `…, $k of $K ledger triggers armed (migrations: N); newest entry …`. K is the number required at that migration count: 138 before 0058, 147 after it.
+- **A2.5 Tests (qa).**
+  - `drill-trigger-list.test.ts` strips the `@n` tags before comparing the list with `pg_trigger`, and asserts that the 9 tagged entries are exactly the 9 of §2.2 and §2.5.
+  - A pre-0058 dump restored with the new checkout: `PASS DR9 … 138 of 138 … (migrations: 58)` and `PASS DR12 … (verify-v1.sql)`.
+  - A post-0058 dump with `journal_chain_10_version` dropped: FAIL DR9 naming that trigger.
+  - Plants: the tag filter inverted, so the pre-0058 row goes red. A post-0058 dump with the link table dropped (the count is still 59): FAIL on A2.3. Each red is read for its own text.
+- **A2.6 What a tampered backup can reach.** A backup is checked exactly as strictly as the schema it claims to have: a pre-0058 backup never had these 9 triggers. A dump rewritten to look pre-0058 (migration row 59 deleted, link table and the 9 triggers dropped) would also need no v2 chain row, or A1.3's DR12 FAILs. Such a dump can hold only rows written before the cut-over, or none after it. This is the same reach as a whole-dump rewrite today, so the Principal is not asked to accept a new risk.
+
+Agreed by seceng-223 before push. The ruling is frozen again after this addendum.
