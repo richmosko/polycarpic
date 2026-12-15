@@ -1,7 +1,7 @@
 ---
 id: POLY-227
 title: Dashboard: hand entries in Recent activity
-status: in-review
+status: done
 milestone: POLY-M2a
 parent: null
 blocked_by: []
@@ -45,3 +45,7 @@ Lead's decision on the builder's predicate note (2026-12-15), replacing the plan
 ### @team-lead — 2026-12-15
 
 PR opened: https://github.com/richmosko/polycarpic/pull/241. qa verdict pass @ dccc7c9e, seceng pass unconditional @ c27bf92a. Awaiting the PR's CI run.
+
+### @team-lead — 2026-12-15
+
+Validate passed (qa @ dccc7c9e, seceng unconditional @ c27bf92a, PR CI green on 1685a643); merging via PR #241. Closing. No browser walk by the lead: the page's markup is unchanged and the rows keep their shape; no e2e row was added (qa's note).
