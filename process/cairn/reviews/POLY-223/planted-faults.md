@@ -43,3 +43,31 @@ Every other drill row stays green on the plant: the happy run (147 of 147, migra
 |---|---|---|
 | plant | pending | pending |
 | revert | pending | pending |
+
+## Old pins moved by 0058, each to its ruling line (commits 3cc90966, 26018e4b, 5e0bf5ed)
+
+| Pin (file › case) | Was → is | Ruling line |
+|---|---|---|
+| correct-import-catalog › poly_journal definers | 28 → 29 (+ check_entry_original) | §7 row 2 |
+| drill-trigger-list, feed-catalog › LEDGER_TRIGGERS | 138 → 147, 9 tagged @59 | §7 row 5; A2.2 |
+| export-lists, export-write-seq › exported tables / pairs | 16 → 17 / 48 → 51 | §7 row 6 |
+| manual-contract › ERROR_CODES | 57 → 58 | §7 row 7 |
+| openapi-contract › registry | 42 → 43 | §7 row 8 |
+| feed-catalog › definers.json | 140 → 141 | §7 row 9 |
+| pgtap/02 › poly_app insert columns on the link table | + 3 | §2.1 (poly_app INSERT) |
+| feed-catalog › the journal's last tag | 0057 → 0058 | §7 row 1 |
+| pgtap/04 › BEFORE TRUNCATE triggers | 46 → 47 | §2.2 (_91_no_truncate) |
+| pgtap/11, sign-in-controls-pins › poly_app table and column grants | + SELECT, INSERT on the link table | §2.1 |
+| pgtap/15, ledger-chain-grants › journal_chain triggers | + journal_chain_10_version | §2.5 |
+| ledger-chain-grants › poly_verify grants | + SELECT on the link table | §2.1 |
+| ledger-chain-grants, ledger-chain › chain rows planted by hand | alg_version 1 → 2 | §2.5 (the guard refuses anything but 2) |
+| ledger-numbering › bump_write_seq tables; check_entry_original's table | 16 → 17 tables, 48 → 51; + journal_entry_original | §2.2 (write-seq triggers; _15_check, _49_count) |
+| posting-schema › poly_journal policies and grants | + SELECT policy and grant on the link table | §2.1 |
+| per-entity-lock › tables with a visible_entities policy | 16 → 17 | §2.1 (poly_app SELECT policy) |
+| ledger-append-only › TRUNCATE with the referencing tables named | + journal_entry_original | §2.1 (its FKs to journal_entry) |
+| ledger-chain-backfill › backfilled rows; the next posting | version 1; then version 2 | §2.8; §2.5 |
+| ungroup-catalog › the mover's UPDATE | entry_id = ANY (v_originals) admitted | §2.4 |
+| ledger-chain › head().algVersion | 1 → 2 | §2.5 |
+| ledger-chain-verify › relabel fault | 2 → 3 (2 is known now) | §2.6 (known set 1, 2) |
+| export-head › head alg_version | 1 → 2 | §2.5; SC6 |
+| ledger-chain-v2 › a v2 row relabelled 1 | hash_mismatch → downgrade | §2.6 (downgrade reachable, rank 5 < 7) |
