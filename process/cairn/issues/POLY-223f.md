@@ -1,7 +1,7 @@
 ---
 id: POLY-223f
 title: Tests: combine reds, planted faults and the gate
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-223
 blocked_by: []
@@ -10,11 +10,16 @@ paths: [apps/web/**, packages/**, infra/**, scripts/**, tests/**, layers.json, e
 stage: execute
 estimate.cost_usd: "40.00"
 estimate.gate_cycles: 14
+actual.cost_usd: "11.2507"
+actual.tokens: 32710318
+actual.gate_cycles: 10
+actual.wall_clock: 378
+ratio: "0.28"
 labels: []
 priority: null
 pr: null
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 Red tests first, each security test shown red on its planted fault, a chain holding both versions through verifier, export and restore, and the gate run. Parent: POLY-223.

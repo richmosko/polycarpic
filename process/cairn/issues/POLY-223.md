@@ -1,7 +1,7 @@
 ---
 id: POLY-223
 title: Combine posted entries
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-222]
@@ -10,7 +10,7 @@ labels: [ledger, import]
 priority: P2
 pr: https://github.com/richmosko/polycarpic/pull/234
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 A manager combines two or more entries already posted from bank transactions into one entry holding all their bank transactions. Nothing returns to For review; no bank line's amount, account or memo changes; the combined entry balances. Split out of POLY-222 by the Principal on 2026-12-14 ("two loops"): split ships first with no hash-chain change, and combine carries the first chain version change by itself. Sources: `process/cairn/reviews/POLY-222/inventory.md` §3 and §7 (architect, about $95, unmeasured) and `seceng-preconditions.md` (P11 to P13, the chain version).
@@ -92,3 +92,7 @@ The Principal confirmed on 2026-12-15: the line editor sits in Combine (O3/D1, "
 ### @team-lead — 2026-12-14
 
 PR opened: https://github.com/richmosko/polycarpic/pull/234. qa verdict, both build reviews and the design check are in; SC7 and criterion 6's restore half wait on CI.
+
+### @team-lead — 2026-12-15
+
+Validate passed (qa verdict pass at 959c516b; architect and seceng build reviews pass, SC1 to SC14 closed; design check final); merging via PR #234. Closing. The head-match gate names one non-docs change since qa's green tip: ci.yml's backup cap, 20 to 25 minutes (51f52afe).

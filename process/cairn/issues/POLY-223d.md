@@ -1,7 +1,7 @@
 ---
 id: POLY-223d
 title: Build: migration, chain v2, posting and route
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-223
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [packages/**, apps/web/src/routes/api/**, apps/web/src/lib/api/**, apps/w
 stage: execute
 estimate.cost_usd: "32.00"
 estimate.gate_cycles: 8
+actual.cost_usd: "7.1834"
+actual.tokens: 19854014
+actual.gate_cycles: 4
+actual.wall_clock: 298
+ratio: "0.22"
 labels: []
 priority: null
 pr: null

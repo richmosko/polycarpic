@@ -1,7 +1,7 @@
 ---
 id: POLY-223g
 title: Infra: drill text for DR9 and DR12
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-223
 blocked_by: []
@@ -9,11 +9,16 @@ assignee: devops-engineer
 paths: [docs/INFRA/**, process/cairn/reviews/POLY-223/**, .github/workflows/**, infra/ci/**, tests/infra/**]
 stage: execute
 estimate.cost_usd: "8.00"
+actual.cost_usd: "1.0864"
+actual.tokens: 3494646
+actual.gate_cycles: 2
+actual.wall_clock: 302
+ratio: "0.14"
 labels: []
 priority: null
 pr: null
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 docs/INFRA text for the version-aware DR9 trigger list and the DR12 verifier pick (ruling §8.12, Addendum 2).

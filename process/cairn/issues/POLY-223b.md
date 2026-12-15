@@ -1,7 +1,7 @@
 ---
 id: POLY-223b
 title: Security: conditions and review
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-223
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [process/cairn/reviews/POLY-223/**, process/cairn/issues/POLY-223.md, pro
 stage: plan
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 5
+actual.cost_usd: "5.2038"
+actual.tokens: 13971554
+actual.gate_cycles: 3
+actual.wall_clock: 301
+ratio: "0.21"
 labels: []
 priority: null
 pr: null

@@ -1,7 +1,7 @@
 ---
 id: POLY-223c
 title: Design: Combine screens
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-223
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-223/**, process/cairn/issues/POLY-223.md, pro
 stage: plan
 estimate.cost_usd: "22.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "14.6288"
+actual.tokens: 32806958
+actual.gate_cycles: 8
+actual.wall_clock: 311
+ratio: "0.66"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-14
