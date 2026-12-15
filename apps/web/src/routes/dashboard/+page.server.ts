@@ -49,8 +49,8 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
       canManage: entry.role === 'owner' || entry.role === 'manager',
       netWorth: r.worth.current.netWorth,
       change: changeVisible(r.worth.current.netWorth, r.worth.monthAgo.netWorth) ? { amount: r.worth.change, percent: r.worth.percent } : null,
-      // The chart starts with the first posted entry: no entry, no chart (an entity's activity is what the year's series can see).
-      hasEntries: r.recent.length > 0 || r.year.some((p) => p.netWorth !== '0.0000') || r.items.some((i) => i.book !== '0.0000'),
+      // The chart starts with the first posted entry: no live entry, no chart and no range tabs (DESIGN §5.2).
+      hasEntries: r.worth.firstPostingDate !== null,
       series: { '1m': r.month, '1y': r.year },
       accounts: accountCard(r.groups, r.items),
       hasAccounts: r.items.length > 0,
