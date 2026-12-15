@@ -1,7 +1,7 @@
 ---
 id: POLY-229
 title: CI: split the backup job
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [process/cairn/issues/POLY-229.md, .github/workflows/**, infra/**, tests/**, scripts/**, package.json, pnpm-lock.yaml, docs/INFRA/**, docs/*/*.pdf, process/cairn/reviews/POLY-229/**]
 labels: [ci, tooling]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/237
 created: 2026-12-15
 updated: 2026-12-15
 ---
@@ -31,3 +31,7 @@ Tier: Light (a CI and tooling follow-up with no change in behaviour on a guarded
 ### @team-lead — 2026-12-15
 
 Feature started. Branch: `feature/poly-229-ci-split-backup-job`. Tier: Light. Runs beside the other POLY-D loop of 2026-12-15; the two touch disjoint files.
+
+### @team-lead — 2026-12-15
+
+PR opened: https://github.com/richmosko/polycarpic/pull/237. Light tier: CI is the check; the merge waits for the Principal.
