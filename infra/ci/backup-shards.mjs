@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 export const DIR = 'tests/infra/backup';
 export const SHARDS = [
-  ['drill.test.ts', 'drill-sc7.test.ts'],
-  ['drill-dr9.test.ts', 'fake-b2.test.ts', 'ledger-exists.test.ts', 'slice0.test.ts'],
+  ['drill-sc7.test.ts', 'fake-b2.test.ts', 'ledger-exists.test.ts', 'slice0.test.ts'],
+  ['backup.test.ts', 'drill.test.ts', 'roundtrip.test.ts'],
+  ['drill-dr9.test.ts', 'uploader.test.ts'],
   ['ledger-check.test.ts', 'ledger-read.test.ts', 'restore.test.ts'],
-  ['backup.test.ts', 'roundtrip.test.ts', 'uploader.test.ts'],
 ];
 export const SHARD_COUNT = SHARDS.length;
 
