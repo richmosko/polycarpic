@@ -35,6 +35,14 @@ Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the 
 - [ ] F11: every worktree on one machine builds the same local image tag `polycarpic:ci`, so another worktree's build between pre-pr's build and its check would be the image checked. pre-pr checks the image id its own build step produced.
 - [ ] F14: pre-pr's match for the `tests/layers` covering step compares the whole `run:` body, and the real `ci.yml` step has two lines, so layers readers are always named not run even when lint runs them. Match one line, and give the test fixture the real step body (`tests/ci/pre-pr-readers-lint-covered.test.ts`).
 
+## Found in POLY-229 and POLY-230 (2026-12-15)
+
+- [ ] The `lint` job's cap is 10 minutes and it takes 7 m 51 s on a normal run; run 49509723556 was cancelled at the cap on a slow runner (every step about 30% slower). Give it headroom of at least 50%, or split it.
+- [ ] The retry of the provision test's `docker build` on ETIMEDOUT (`tests/infra/provision/box.ts`) has no test that makes the first build time out.
+- [ ] Timing tests on shared runners: the self-stop margin test went red 4 times in 9 `cairn` runs on the POLY-230 branch (elapsed 1.37 to 2.64 s in CI against 0.15 s on the dev machine, each on a slow suite run of 214 to 241 s). A same-day control of the `cairn` job on `main`'s code before POLY-230 (run 49600683986, re-run) passed 5 of 5 with slower suites (371 to 503 s), so the reds came with the branch: its cold lookups run eight git processes at a time, the one suspect left after the warm-up thread and the new test file were ruled out, and not measured. POLY-230 widened the test's window from 2 s to 10 s, which gives margin without removing that cause. Measure the margin figure in CI with the lookup pool at 2, 4 and 8 workers and keep the smallest that holds the cold-flush time. Sweep `scripts/cairn/tests/` and `tests/` for other elapsed-time assertions with less than 10x over the measured figure, and widen them or replace them with a count of work.
+- [ ] The self-stop test writes its `SELF_STOP_MARGIN` figure to the CI job summary, which `gh` cannot read. Put it where a script can collect it (the timing artifact), or drop the line.
+- [ ] `/finish-feature`'s metrics sync runs only when `process/cairn/metrics` is a worktree; on the Mac Mini it is a plain ignored folder, so CI timings are ingested into a file no branch carries. Mount the worktree (`ensure_metrics_worktree.py`) or say in the skill what to do when it is absent.
+
 ## Comments
 
 ### @team-lead — 2026-12-04
