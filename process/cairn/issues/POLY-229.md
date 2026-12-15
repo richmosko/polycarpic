@@ -21,9 +21,9 @@ Also here: the `image` job's provision test runs `docker build` with no retry an
 Tier: Light (a CI and tooling follow-up with no change in behaviour on a guarded path). Roster: devops-engineer; the builder changes the tests with the code; the lead reads the diff; CI is the check.
 
 ## Acceptance criteria
-- [x] The backup tests run in shards (as POLY-214 did for db); drill.test.ts is split so that no shard runs past about 7 minutes, and each shard's cap sits at least 50% above its measured time. (run 49506558844 on fd63cbfe: jobs 8 m 34 s, 4 m 43 s, 9 m 9 s against a 15-minute cap, 64% above the longest; tests/ci/backup-shards.test.ts pins the partition and the matrix. Shard 3, the nine other files, is the long one at 9 m 9 s with setup and install; drill.test.ts alone is 8 m 34 s.)
+- [x] The backup tests run in shards (as POLY-214 did for db); drill.test.ts is split so that no shard runs past about 7 minutes, and each shard's cap sits at least 50% above its measured time. (run 49512516381 on a8045390, green: four shards of 6 m 54 s, 6 m 9 s, 6 m 58 s and 6 m 19 s against a 15-minute cap, 115% above the longest; tests/ci/backup-shards.test.ts pins the partition and the matrix.)
 - [x] The summary job still fails when any shard fails or is cancelled. (tests/ci/aggregate.test.ts: `backup` failure and cancelled -> red, and a skipped backup job with the key on -> red; a matrix job's `needs.backup.result` is failure or cancelled when any shard is.)
-- [x] A test's `docker build` that times out is retried once, or fails with a message naming the timeout. (tests/infra/provision/box.ts `build()`: retry once on ETIMEDOUT, the second failure names it; image job green in run 49506558844.)
+- [x] A test's `docker build` that times out is retried once, or fails with a message naming the timeout. (tests/infra/provision/box.ts `build()`: retry once on ETIMEDOUT, the second failure names it; image job green in run 49512516381.)
 - [x] INFRA states the shard layout. (docs/INFRA/index.html 1.3.65, "Backup suite shards".)
 
 ## Comments
