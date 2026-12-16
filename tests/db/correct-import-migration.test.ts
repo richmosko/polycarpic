@@ -48,6 +48,8 @@ beforeAll(async () => {
   // POLY-215 Addendum 3 point 3: a schema shim at the cut. HEAD's code reads and writes ledger_account.contra (0059); the shim supplies only that, with
   // the value 0059 gives every existing row, and is dropped before the migration under test, so it and then 0059 run on the schema they were written for.
   must('ALTER TABLE public.ledger_account ADD COLUMN contra boolean NOT NULL DEFAULT false; GRANT INSERT (contra) ON public.ledger_account TO poly_app;', db);
+  // POLY-209: the same shim for entity.chart_template (0060), which HEAD's createEntity writes; dropped with contra before the second migrate.
+  must('ALTER TABLE public.entity ADD COLUMN chart_template text; GRANT INSERT (chart_template) ON public.entity TO poly_app;', db);
   connect(db);
   w = await fedWorld(db);
   single = await postedImport(w, 1);
@@ -60,6 +62,7 @@ beforeAll(async () => {
   hand = { original: o.entryId, replacement: c.body.replacement.entryId };
   before = snapshot();
   expect(tags.some((t) => t.startsWith('0056_')), 'the chain has 0056').toBe(true);
+  must('ALTER TABLE public.entity DROP COLUMN chart_template;', db); // POLY-209: the 0060 shim goes first
   must('ALTER TABLE public.ledger_account DROP COLUMN contra;', db); // POLY-215 Addendum 3 point 3: the shim is gone before the second migrate
   setJournal(dir, full);
   run = migrateCli(db, dir);

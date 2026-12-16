@@ -35,7 +35,8 @@ function plant(db: string, entries: Planted[], counters: Record<string, number>)
   must(`BEGIN; SET LOCAL session_replication_role = replica;
     INSERT INTO public."user" (id, name, email, second_step_at) VALUES ('${U}', 'Seed Owner', 'chain.owner@qa.test', now());
     ${entity(L1, 'Live One')} ${entity(L2, 'Live Two')} ${entity(L3, 'Empty')} ${entity(GONE, 'Gone')}
-    INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${L1}', '${U}', 'owner') ON CONFLICT DO NOTHING;
+    -- POLY-209: every live Business's founder holds owner, as the product seats them; 0060 re-checks it
+    INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${L1}', '${U}', 'owner'), ('${L2}', '${U}', 'owner'), ('${L3}', '${U}', 'owner') ON CONFLICT DO NOTHING;
     UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${GONE}';
     COMMIT;`, db);
   const tables = ['public.journal_entry', 'public.journal_line', 'public.entity_journal_counter'];

@@ -47,7 +47,7 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
     const rows = await read();
     expect(rows.length).toBeGreaterThan(10);
     // POLY-216: systemKey. POLY-220 (Addendum 5 §7, §9): lockedAccount and feedRanges ride on every row.
-    for (const r of rows) expect(Object.keys(r).sort(), `${r.id} takes=${r.takes} locked=${lockedIds().has(r.id)}`).toEqual([...(['class', 'contra', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes', 'lockedAccount', 'feedRanges'] as string[])].sort());
+    for (const r of rows) expect(Object.keys(r).sort(), `${r.id} takes=${r.takes} locked=${lockedIds().has(r.id)}`).toEqual([...(['class', 'contra', 'depth', 'groupName', 'groupNumber', 'id', 'name', 'normalSide', 'number', 'path', 'systemKey', 'takes', 'lockedAccount', 'feedRanges'] /* POLY-209 §5: + group and depth */ as string[])].sort());
     // Addendum 5 section 9: every row carries feedRanges, an array: the ranges on a locked, active account, [] on every other (never null, never absent)
     for (const r of rows) if (!lockedIds().has(r.id)) expect((r as any).feedRanges, `${r.id} takes=${r.takes} (not a locked account)`).toEqual([]);
     expect(rows.some((r) => r.takes === 'kept'), 'a kept account is in the fixture').toBe(true);

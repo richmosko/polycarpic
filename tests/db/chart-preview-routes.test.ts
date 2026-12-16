@@ -159,7 +159,7 @@ describe('GET {id}/copy-preview: only a source the caller may copy answers', () 
     seat(id, caller.id, 'manager');
     // a hand category under 5200, one made inactive, and a custodial account under cash (superuser plants)
     const p5200 = val(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND number = '5200'`);
-    const add = await api('POST', `/api/v1/entities/${id}/accounts`, { handle: owner.handle, body: { parentId: p5200, name: 'Preview stipend' } });
+    const add = await api('POST', `/api/v1/entities/${id}/accounts`, { handle: owner.handle, body: { parentId: p5200, name: 'Preview stipend', taxTag: 'fiduciary_fee' } });
     expect(add.status, add.text).toBe(201);
     must(`UPDATE public.ledger_account SET inactive_at = now() WHERE entity_id = '${id}' AND number = '5210'`, db);
     const cust = val(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${id}', 'Preview checking', 'Bank Q', 'checking') RETURNING id`);
