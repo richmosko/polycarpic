@@ -7,6 +7,12 @@ export type PickerGroup = { number: string; name: string };
 /** What the grouped picker needs of an item. `depth`: 0 directly under the root, -1 for the root itself; `trail`: the names between the root and the item. */
 export type Groupable = { id: string; number: string; name: string; group?: PickerGroup; depth?: number; trail?: string };
 
+/** A picker that offers this many accounts or fewer opens unfolded: no headers, every account in number order with its path (DESIGN "The picker, grouped"). */
+export const UNFOLD_AT_MOST = 8;
+
+/** True when the list is short enough to open unfolded. The count is what the picker offers, after its own exclusions. */
+export const isShort = (items: readonly Groupable[]): boolean => items.length <= UNFOLD_AT_MOST;
+
 /** The balance-sheet groups the picker folds into one line, "Assets and Liabilities: <n> accounts, show". */
 export const isBalanceGroup = (g: PickerGroup): boolean => g.number === '1000' || g.number === '2000';
 
@@ -23,12 +29,13 @@ export type Entry<T extends Groupable> =
   | { kind: 'opt'; key: string; item: T; depth: number; path: string };
 
 /**
- * The lines of the open list, in keyboard order. Nothing typed: the balance-sheet line (until shown), then a header per group in
+ * The lines of the open list, in keyboard order. Nothing typed, a short list is flat as when typed; a longer one: the balance-sheet line (until shown), then a header per group in
  * number order, an open group's accounts under it in number order. Typed: one flat list of the matches, each with its path.
  */
 export function entries<T extends Groupable>(items: readonly T[], o: { query: string; open: ReadonlySet<string>; showBalance: boolean }): Entry<T>[] {
   // Typed: a word of the name starts with the text, as in Find, or the number starts with it.
-  if (o.query.trim()) return items.filter((i) => isMatch(i, o.query)).sort(byNumber).map((item) => ({ kind: 'opt', key: item.id, item, depth: 0, path: flatPath(item) }));
+  // Short (8 or fewer): the same flat list with nothing typed, every account (POLY-235).
+  if (o.query.trim() || isShort(items)) return items.filter((i) => !o.query.trim() || isMatch(i, o.query)).sort(byNumber).map((item) => ({ kind: 'opt', key: item.id, item, depth: 0, path: flatPath(item) }));
   const groups = new Map<string, { group: PickerGroup; items: T[] }>();
   for (const it of items) {
     const g = it.group!;

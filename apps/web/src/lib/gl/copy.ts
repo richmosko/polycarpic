@@ -12,6 +12,7 @@ export const CHART_COPY = {
   emptyOr: ', or a ',
   emptyEntry: 'New journal entry',
   less: 'Less:',
+  lessSr: 'less',
   retained: 'Retained earnings',
   net: 'Net income',
   computed: 'Computed',

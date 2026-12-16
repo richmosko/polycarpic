@@ -3,7 +3,7 @@
 //   GET  /api/v1/entities/{id}/accounts/{accountId}/move-preview?parentId=   200 MovePreview | refusal
 //   POST /api/v1/entities/{id}/accounts/{accountId}/move  { parentId, expect } 200 { rows } | refusal
 // Fixtures name the 'bare' template (helpers/posting world). Red until the build: the routes answer 500 on the seam.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/pg';
 import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
@@ -344,5 +344,30 @@ describe('F1 over HTTP: Add under a 20-character number', () => {
     expect(refusal(await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: p4, name: 'qa212 too deep' } }))).toEqual(refused(422, 'too_deep'));
     const ok = await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: p3, name: 'qa212 deep ok' } });
     expect(ok.status, ok.text).toBe(201);
+  });
+});
+
+describe('S11 over HTTP: the move and its preview count against the `account` bucket (60 a minute per account)', () => {
+  // Mutant: either route drops its limit('account') call; the 61st request is then 422, not 429.
+  /** 61 same_parent refusals by one manager inside one fixed minute window: the first 60 answer 422, the 61st 429 too_many. */
+  const sixtyOne = async (send: (w: World, h: string) => ReturnType<typeof api>) => {
+    const w = await world(db);
+    const h = hand(w, keyId(w, 'assets'), '1000-001');
+    const answers: Awaited<ReturnType<typeof api>>[] = [];
+    // the windows are fixed epoch minutes: Date is held 1 s into the next minute, so every request shares one window (PR #247: G10 crossed a minute)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime((Math.floor(Date.now() / 60_000) + 1) * 60_000 + 1_000);
+      for (let i = 0; i < 61; i++) answers.push(await send(w, h));
+    } finally { vi.useRealTimers(); }
+    const statuses = answers.map((r) => r.status);
+    expect(statuses.slice(0, 60).every((s) => s === 422), statuses.join(',')).toBe(true);
+    expect(refusal(answers[60]!)).toEqual(refused(429, 'too_many'));
+  };
+  it('the 61st move-preview of a minute by one account is 429 too_many', async () => {
+    await sixtyOne((w, h) => preview(w.manager, w.e, h, keyId(w, 'assets')));
+  });
+  it('the 61st move of a minute by one account is 429 too_many', async () => {
+    await sixtyOne((w, h) => move(w.manager, w.e, h, { parentId: keyId(w, 'assets'), expect: ['1000-999'] }));
   });
 });

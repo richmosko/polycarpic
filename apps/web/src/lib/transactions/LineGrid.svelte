@@ -160,7 +160,7 @@
               invalid={invalid.includes(n) || errors?.has(n)}
               describedby={errors?.has(n) ? `ml-err-${n}` : invalid.includes(n) ? fixId : undefined}
               empty={pickerEmpty}
-              foot={pickerFoot}
+              why={pickerFoot}
             />
           </span>
           <span role="cell" class="ml-memo" data-label="Line memo">

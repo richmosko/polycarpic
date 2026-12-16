@@ -40,6 +40,8 @@ export function fitInBox(node: HTMLElement, enabled = true) {
   };
   fit();
   window.addEventListener('resize', fit);
+  // A disclosure opening inside (the picker's "Why" foot) changes the panel's height: fit again, so the list gives up the room.
+  node.addEventListener('toggle', fit, true);
   return {
     update(next: boolean) {
       enabled = next;
@@ -47,6 +49,7 @@ export function fitInBox(node: HTMLElement, enabled = true) {
     },
     destroy() {
       window.removeEventListener('resize', fit);
+      node.removeEventListener('toggle', fit, true);
     },
   };
 }

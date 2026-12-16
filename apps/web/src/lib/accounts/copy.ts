@@ -191,6 +191,8 @@ export const PICKER_COPY = {
   /** The grouped picker (DESIGN § Chart templates, "The picker, grouped"). */
   balanceLine: (n: number) => `Assets and Liabilities: ${n === 1 ? '1 account' : `${n} accounts`}, `,
   balanceShow: 'show',
+  /** The closed disclosure under a picker that leaves accounts out. */
+  why: 'Why some accounts aren’t listed',
   none: (q: string) => `No account matches “${q}”.`,
 } as const;
 
