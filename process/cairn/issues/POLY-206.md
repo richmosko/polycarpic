@@ -110,3 +110,9 @@ Two read fields added at the frontend's request: `JournalList.allTotal` and `Reg
 PR opened: https://github.com/richmosko/polycarpic/pull/246. QA "validate green" at 75d7a97c0, seceng pass to 6e2ace07f, design check passed. CI runs now.
 
 Follow-ups to file after both loops merge: the chart read's two manager checks (142 to 154 ms on 100,000 lines); a screen reader hears "Contra" but not that the figure is subtracted.
+
+### @team-lead — 2026-12-15
+
+**Q-P3 decided by the Principal (2026-12-16): yes.** "Retained earnings" and "Net income" are refused as names of equity accounts, at Add and at a rename, whatever the case. An account that has such a name already keeps it. Why: the app works out those two lines itself, and an account of the same name beside them would mislead a reader.
+
+Built on POLY-212's branch, not here: this PR is in CI, and POLY-212 changes the same file and gets a full test run after it takes this merge in.
