@@ -98,6 +98,9 @@ test('the export list is exactly the ruled one', () => {
       'accountGroups',
       'liabilityAccounts',
       'recentHandEntries',
+      // POLY-226 seam.md: the dashboard rows' sparklines and last fed
+      'rowSeries',
+      'lastFed',
       // POLY-209 ruling §2, §4 and Addendum 1: the cap, the copy_row reasons, the copy, the chooser's reads and the copy's Preview
       'COPY_ROW_CAP',
       'COPY_ROW_REASONS',

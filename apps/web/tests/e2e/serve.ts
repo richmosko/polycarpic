@@ -299,6 +299,8 @@ const ledger = await import('@poly/ledger');
 await tenantBy(dbIndex as never, db)(connUsers.owner, (tx: any) => ledger.createCustodialAccount(tx, { entityId: connSeed.entity, name: 'Conn Checking', institution: 'Conn Bank', accountType: 'checking' }));
 writeSecret('connections.json', connSeed);
 writeSecret('dashboard.json', await seedDash({ db, must, asUserSql, users: dashUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+// POLY-226 (dashboard-rows.spec.ts): Dash Rows, held by the dashboard's owner and viewer; every kind of account row (dashboard-rows-fixtures.ts).
+writeSecret('dashboard-rows.json', await (await import('./dashboard-rows-fixtures.ts')).seedDashRows({ db, must, asUserSql, users: dashUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('custodial.json', await seedCustodial({ db, must, asUserSql, users: custUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('export.json', await seedExport({ db, must, asUserSql, users: exportUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('chart.json', await seedChart({ db, must, asUserSql, users: chartUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
