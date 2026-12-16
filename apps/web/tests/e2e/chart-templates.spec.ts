@@ -201,7 +201,7 @@ test.describe('the chart: group names, Find and disclosures', () => {
     await page.waitForLoadState('networkidle');
   }
 
-  test('Find "fee" on the Trust: the six matches, the status line, Expand all and Collapse all hidden while searching; "boat" finds none  [red if: a status text differs, or the buttons stay]', async ({ page }) => {
+  test('Find "fee" on the Trust: the six matches, the status line, Expand all and Collapse all hidden while searching; "yacht" finds none  [red if: a status text differs, or the buttons stay]', async ({ page }) => {
     await chart(page, ids().source); // the Trust template's six "fee" names; its added rows hold none
     const find = page.getByRole('searchbox', { name: 'Find an account by name or number' }).or(page.getByPlaceholder('Find an account by name or number'));
     await expect(page.getByRole('button', { name: 'Expand all', exact: true })).toBeVisible();
@@ -209,8 +209,9 @@ test.describe('the chart: group names, Find and disclosures', () => {
     await find.first().fill('fee');
     await expect(page.getByText('6 accounts match “fee”. The accounts they sit under are shown, dimmed.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Expand all', exact: true })).toHaveCount(0);
-    await find.first().fill('boat');
-    await expect(page.getByText('No account matches “boat”. Clear the search to see every account, or add one.', { exact: true })).toBeVisible();
+    // not "boat": the fixture's Sailboat contains it, and Find matches "name contains the text" (spec)
+    await find.first().fill('yacht');
+    await expect(page.getByText('No account matches “yacht”. Clear the search to see every account, or add one.', { exact: true })).toBeVisible();
   });
 
   test('disclosures: classes and groups open; an account with accounts under it closed with its count; Expand opens it  [red if: the start state or the count differs]', async ({ page }) => {
@@ -255,8 +256,9 @@ test.describe('the grouped picker (ruling §5)', () => {
     const header = page.getByRole('button', { name: /^5000 Investment and income-producing expenses/ });
     await expect(header).toBeVisible();
     await expect(header).toHaveAttribute('aria-expanded', 'false');
-    await page.keyboard.type('fiduc');
-    await expect(page.getByRole('option', { name: /Fiduciary fees/ }).first()).toContainText('5000 Investment and income-producing expenses › Fiduciary fees');
+    // the path is the names above the option (spec), so a child of 5200 Fiduciary fees carries the drawn path
+    await page.keyboard.type('trustee fees');
+    await expect(page.getByRole('option', { name: /^5205 Trustee fees/ })).toContainText('5000 Investment and income-producing expenses › Fiduciary fees');
     await page.keyboard.press('Control+A');
     await page.keyboard.type('yacht');
     await expect(page.getByText('No account matches “yacht”.', { exact: true })).toBeVisible();
