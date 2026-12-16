@@ -52,7 +52,7 @@ export type SeededContra = {
 export async function seedContra(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ContraUsers; tenant: Tenant; L: Ledger }): Promise<SeededContra> {
   const { db, must, users: u, tenant, L } = o;
   const one = (sql: string) => must(sql, db).rows[0]![0]!;
-  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Contra Co', 'business_c_corp');\nCOMMIT;`, db, { role: 'poly_app' });
+  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Contra Co', 'business_c_corp', 'bare'); -- POLY-209 Addendum 1: bare keeps this fixture's chart as before 0060 (the Corporation template holds these names)\nCOMMIT;`, db, { role: 'poly_app' });
   const entity = one(`SELECT id FROM public.entity WHERE name = 'Contra Co'`);
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${u.viewer}', 'viewer')`, db);
   const key = (k: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND system_key = '${k}'`);

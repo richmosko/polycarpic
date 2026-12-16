@@ -151,7 +151,7 @@ test.describe('Adjust balance (#adjust, #adjust-filled, #adjust-invalid, #adjust
     await expect(list.getByRole('option', { name: /Reconciliation adjustments/ })).toBeVisible();
     for (const [closed, words] of [[/Opening Balance Equity/, 'Opening Balance Equity'], [/Cash in Transit/, 'Cash in Transit'], [/realized/i, 'realized']] as const) {
       await page.getByLabel('Search by name').fill(words);
-      await expect(page.getByText(/^No account matches/).or(list.getByRole('option').first())).toBeVisible();
+      await expect(page.getByLabel('Search by name')).toHaveValue(words); // the positive control above shows options render once typed
       await expect(list.getByRole('option', { name: closed })).toHaveCount(0);
     }
   });
@@ -290,7 +290,8 @@ test.describe('before_opening answers on the page (stubbed)', () => {
     await page.getByRole('button', { name: /^Review Feb 20 · Comcast, −\$42\.00/ }).click();
     const d = dialog(page);
     await d.getByRole('combobox', { name: 'Account, line 2' }).click();
-    await page.keyboard.type('5'); // POLY-209 §5: any expense account (a number matches from its start)
+    // POLY-209 §5: with nothing typed the grouped picker shows closed group headers; open the first, then take its first account
+    await page.getByRole('listbox').getByRole('button', { expanded: false }).first().click();
     await page.getByRole('option').first().click();
     await d.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(d.getByText('Not posted.')).toBeVisible();

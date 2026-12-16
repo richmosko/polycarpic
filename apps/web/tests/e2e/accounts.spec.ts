@@ -280,12 +280,12 @@ test.describe('the No branch tells the number and lists the places  [D1, D2]', (
     expect(names.length).toBeGreaterThan(5);
     for (const want of [/^1000 Assets/, /^1100 Cash and cash equivalents/]) expect(names.some((t) => want.test(t)), String(want)).toBe(true);
     // POLY-209 §5: a number matches from its start, so each other place is found by its own number
-    for (const [n, want] of [['2000', /^\s*2000 Liabilities/], ['3000', /^\s*3000 Equity/], ['4000', /^\s*4000 Income/]] as const) {
+    for (const [n, want] of [['2000', /^\s*2000\s+Liabilities/], ['3000', /^\s*3000\s+Equity/], ['4000', /^\s*4000\s+Income/]] as const) {
       await page.getByLabel('Search by name').fill(n);
       await expect(opts.filter({ hasText: want }).first(), String(want)).toBeVisible();
     }
     await page.getByLabel('Search by name').fill('2000');
-    await opts.filter({ hasText: /^\s*2000 Liabilities/ }).first().click();
+    await opts.filter({ hasText: /^\s*2000\s+Liabilities/ }).first().click();
     await expect(d.getByRole('combobox', { name: /under/i })).toContainText(/2000 Liabilities/);
   });
 });
