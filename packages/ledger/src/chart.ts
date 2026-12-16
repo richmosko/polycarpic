@@ -7,10 +7,12 @@ import { LedgerInputError, LedgerRefused } from './errors.ts';
 import { guarded, nextChildNumber, refused } from './internal.ts';
 
 import { CUSTODIAL_TYPES, GROUP_KEYS, type ChartAdd, type ChartRow, type ChartTree, type CustodialType, type GroupKey } from './chart-types.ts';
+import type { MoveDone, MovePreview } from './chart-types.ts';
 import { postableAccounts } from './reads.ts';
 import { liveOpenings } from './manual-reads.ts';
 
 export { GROUP_KEYS };
+export { moveTargets } from './chart-types.ts';
 export type { GroupKey };
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -471,8 +473,27 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,
       canAdjust: locked && manager && !r.inactive && feedRanges.length > 0,
       feedRanges,
+      canMove: manager && own,
     };
   });
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];
   return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes };
+}
+
+/**
+ * POLY-212 §6: what a move of `accountId` under `parentId` would do, as the signed-in manager (app.ledger_account_move_plan under RLS). A refused
+ * move throws its code (§6's table); a caller who is not a manager, an unseen account or target, or a malformed id is `not_found`.
+ */
+export async function moveAccountPreview(tx: Tx, entityId: string, accountId: string, parentId: string): Promise<MovePreview> {
+  void tx; void entityId; void accountId; void parentId;
+  throw new Error('POLY-212: moveAccountPreview is not built yet');
+}
+
+/**
+ * POLY-212 §2: move `accountId` under `parentId` through app.move_ledger_account. `expect` is the preview's `expect`; numbers that differ now are
+ * `preview_stale` and nothing is written. Codes as the preview's, plus `duplicate`, `preview_stale` and `busy`.
+ */
+export async function moveAccount(tx: Tx, entityId: string, accountId: string, parentId: string, expect: string[]): Promise<MoveDone> {
+  void tx; void entityId; void accountId; void parentId; void expect;
+  throw new Error('POLY-212: moveAccount is not built yet');
 }

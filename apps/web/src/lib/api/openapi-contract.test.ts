@@ -36,6 +36,7 @@ const WANT = [
   'GET /api/v1/entities',
   'GET /api/v1/entities/chart-templates', // POLY-209: the chooser's data
   'GET /api/v1/entities/chart-templates/{key}', // POLY-209: template Preview
+  'GET /api/v1/entities/{id}/accounts/{accountId}/move-preview', // POLY-212 §6: the move preview
   'GET /api/v1/entities/{id}/chart',
   'GET /api/v1/entities/{id}/connections',
   'GET /api/v1/entities/{id}/copy-preview', // POLY-209: copy Preview
@@ -54,6 +55,7 @@ const WANT = [
   'PATCH /api/v1/entities/{id}/provider-accounts/{pa}',
   'POST /api/v1/entities',
   'POST /api/v1/entities/{id}/accounts',
+  'POST /api/v1/entities/{id}/accounts/{accountId}/move', // POLY-212 §6: the move
   'POST /api/v1/entities/{id}/connections',
   'POST /api/v1/entities/{id}/custodial-accounts',
   'POST /api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', // POLY-220 §5: the move

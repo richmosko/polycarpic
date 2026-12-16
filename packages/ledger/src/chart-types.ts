@@ -57,6 +57,8 @@ export interface ChartRow {
   canAdjust: boolean;
   /** POLY-220: the current feed ranges of this locked account's custodial account, earliest first (a manager's screen); `end` null is the open range. Empty when none. */
   feedRanges: { start: string; end: string | null }[];
+  /** POLY-212 §6: a manager, and the row has no system_key and no custodial account, active or inactive. */
+  canMove: boolean;
 }
 
 // ---- hand entries (POLY-211 ruling §2, §4): the shapes the entry dialogs and the two routes share --------------------------------------------
@@ -245,4 +247,57 @@ export interface ChartPreview {
   rows: ChartPreviewRow[];
   categories: number;
   others: number;
+}
+
+// POLY-212 ruling §4, §6 and Addendum 1: Move account. The app assigns every number; the preview shows them and Save sends them back as `expect`.
+/** The four nature parents' keys: an asset's class in Allocation. */
+export type NatureClass = 'cash' | 'fixed_income' | 'marketable' | 'alternative';
+/** Addendum 1 §5: the most accounts one move covers, the moved one included (`too_many` past it). */
+export const MOVE_MAX_ACCOUNTS = 500;
+/** The longest account number (`ledger_account.number`); an `expect` item past it is `invalid`. */
+export const ACCOUNT_NUMBER_MAX = 20;
+/** One account a move renumbers: depth 0 is the moved account, then its subtree by depth, then by old number. */
+export interface MoveRow {
+  id: string;
+  name: string;
+  depth: number;
+  from: string;
+  to: string;
+}
+export interface MoveEnd {
+  id: string;
+  number: string;
+  name: string;
+}
+/** `GET …/accounts/{accountId}/move-preview?parentId=` answers 200 with this. */
+export interface MovePreview {
+  account: MoveEnd;
+  /** The current parent. */
+  from: MoveEnd;
+  /** The target. */
+  to: MoveEnd;
+  rows: MoveRow[];
+  /** Non-null exactly when the moved account's class in Allocation changes (the Allocation notice); null in either side is "outside Allocation". */
+  nature: { from: NatureClass | null; to: NatureClass | null } | null;
+  /** The rows' `to`, in order; sent back on Save. */
+  expect: string[];
+}
+/** `POST …/accounts/{accountId}/move` with `{ parentId, expect }` answers 200 with this: the preview's rows as written. */
+export interface MoveDone {
+  rows: MoveRow[];
+}
+/** The move routes' refusal codes: invalid 400; not_found 404; preview_stale, duplicate, busy 409; the rest 422. */
+export const MOVE_REFUSALS = ['invalid', 'not_found', 'not_editable', 'same_parent', 'cycle', 'bad_parent', 'wrong_class', 'bad_tag', 'contra_parent', 'range_full',
+  'too_deep', 'too_many', 'preview_stale', 'duplicate', 'busy'] as const;
+export type MoveRefusal = (typeof MOVE_REFUSALS)[number];
+
+/**
+ * POLY-212 §6: the ids Move's picker offers for `accountId`, in tree order. A hint for a manager's tree; the preview has the last word. A target has
+ * the account's class and group, is neither the account, anything under it, nor its current parent, takes children (M4 (a)–(c) and the number
+ * length), is contra only if the account is, and is inactive only if the account is. Empty when the row cannot move.
+ */
+export function moveTargets(tree: ChartTree, accountId: string): string[] {
+  void tree;
+  void accountId;
+  throw new Error('POLY-212: moveTargets is not built yet');
 }

@@ -1,0 +1,56 @@
+# POLY-212 test seam
+
+backend-lead-212. The names, shapes, paths and codes qa and frontend build against. Bodies throw `POLY-212: … is not built yet` until the build; the routes are complete and answer a 500 until then. Ruling and Addendum 1 govern; where this file and the ruling differ, say so to architect-212.
+
+## Ledger (`@poly/ledger`)
+
+| Name | Where | Signature |
+|---|---|---|
+| `moveAccountPreview` | `chart.ts` | `(tx, entityId, accountId, parentId) => Promise<MovePreview>` |
+| `moveAccount` | `chart.ts` | `(tx, entityId, accountId, parentId, expect: string[]) => Promise<MoveDone>` |
+| `moveTargets` | `chart-types.ts` (re-exported by `chart.ts` and `index.ts`) | `(tree: ChartTree, accountId: string) => string[]`, tree order |
+| `MOVE_MAX_ACCOUNTS` | `chart-types.ts` | `500` |
+| `MOVE_REFUSALS` | `chart-types.ts` | the 15 codes below |
+| `ChartRow.canMove` | `chart-types.ts`, last field | `manager && system_key IS NULL && no custodial` (live now) |
+
+`moveTargets` sits in `chart-types.ts`, not `chart.ts`, because the dialog runs it in the browser and `chart.ts` never loads there (`@poly/ledger/chart` imports nothing).
+
+Types (`chart-types.ts`): `NatureClass = 'cash'|'fixed_income'|'marketable'|'alternative'`; `MoveRow { id, name, depth, from, to }`; `MoveEnd { id, number, name }`; `MovePreview { account, from, to: MoveEnd; rows: MoveRow[]; nature: { from, to: NatureClass|null } | null; expect: string[] }`; `MoveDone { rows: MoveRow[] }`.
+
+Refusals are `LedgerInputError` with `code` among `not_editable, same_parent, cycle, bad_parent, wrong_class, bad_tag, contra_parent, range_full, too_deep, too_many, preview_stale, duplicate, busy`; `LedgerRefused` is `not_found`; a malformed id is `bad_id` (→ 404).
+
+## SQL (migration 0061)
+
+- `app.move_ledger_account(p_entity uuid, p_account uuid, p_parent uuid, p_expect text[]) RETURNS TABLE (id uuid, depth integer, from_number text, to_number text)` — definer, owner `poly_journal`.
+- `app.ledger_account_move_plan(p_entity uuid, p_account uuid, p_parent uuid) RETURNS TABLE (id uuid, depth integer, from_number text, to_number text, from_nature text, to_nature text)` — invoker, owner `poly_owner`.
+- Policy `ledger_account_journal_update`, as Addendum 1 MF1.
+
+## Routes
+
+| Route | Body / query | 200 schema (`schemas.ts`) |
+|---|---|---|
+| `GET /api/v1/entities/{id}/accounts/{accountId}/move-preview` | `?parentId=` (`movePreviewQuery`) | `movePreview` |
+| `POST /api/v1/entities/{id}/accounts/{accountId}/move` | `moveAccountBody` `{ parentId: string, expect: string[] ≤500, each ≤20 }` | `accountMoved` `{ rows }` |
+
+Both draw on the `account` rate bucket. Mapping: `apps/web/src/lib/server/account-move.ts` (`answerMoveRefusal`), one table for both routes.
+
+| HTTP | Codes |
+|---|---|
+| 400 | `invalid`: body not that shape (parentId not a string; expect not an array of ≤500 strings of ≤20); preview with no `parentId` |
+| 404 | `not_found`: viewer, non-member, locked seat, malformed entity/account/parent id, unseen or foreign account or target |
+| 409 | `preview_stale`, `duplicate`, `busy` |
+| 422 | `not_editable`, `same_parent`, `cycle`, `bad_parent`, `wrong_class`, `bad_tag`, `contra_parent`, `range_full`, `too_deep`, `too_many` |
+| 429 | `too_many` (the rate limit, as on every account route) |
+
+Database messages per code: ruling §6's table and Addendum 1 §5.
+
+## Number-level fix (F1)
+
+An add under a parent whose number is longer than 16 characters throws `LedgerInputError('too_deep')`; the add route answers 422 `too_deep`. ChartTree's `add` is null on such a row.
+
+## Pins touched by the seam
+
+- `packages/ledger/src/index.test.ts`: the five new exports.
+- `apps/web/src/lib/api/manual-contract.test.ts`: `ERROR_CODES` 64 → 70, the six new codes by name.
+- `apps/web/src/lib/api/openapi-contract.test.ts`: the two routes; `openapi.json` regenerated.
+- `apps/web/src/lib/accounts/view.test.ts`: fixtures gain `canMove: false` (type-only).

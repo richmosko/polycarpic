@@ -98,6 +98,12 @@ test('the export list is exactly the ruled one', () => {
       'templateRows',
       'copySources',
       'copyPreview',
+      // POLY-212 §6 and Addendum 1: the move preview, the move, the picker's hint, the cap and the codes
+      'moveAccountPreview',
+      'moveAccount',
+      'moveTargets',
+      'MOVE_MAX_ACCOUNTS',
+      'MOVE_REFUSALS',
     ].sort(),
   );
 });

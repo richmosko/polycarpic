@@ -290,6 +290,13 @@ export const ERROR_CODES = [
   'copy_source',
   'copy_too_large',
   'copy_row',
+  // POLY-212 §6 and Addendum 1: Move account (too_many is already listed; on the move routes it is also the 422 cap)
+  'same_parent',
+  'cycle',
+  'wrong_class',
+  'too_deep',
+  'preview_stale',
+  'busy',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -394,6 +401,7 @@ const chartRow = z.strictObject({
   canOpen: z.boolean(),
   canAdjust: z.boolean(),
   feedRanges: z.array(z.strictObject({ start: z.iso.date(), end: z.iso.date().nullable() })),
+  canMove: z.boolean(),
 });
 export const chartTree = z.strictObject({
   accounts: z.array(chartRow),
@@ -430,6 +438,22 @@ export const providerCategoryList = z.strictObject({
 /** A set answers `{ mapId, mapVersion }`; a clear answers `{}`. */
 export const providerCategoryMapped = z.union([z.strictObject({ mapId: z.uuid(), mapVersion: z.int() }), z.strictObject({})]);
 export const accountChanged = z.strictObject({ id: z.uuid() });
+// Move account (POLY-212 §6, Addendum 1 §5). A parentId that is not a string, or an `expect` that is not an array of at most 500 strings of at most 20
+// characters, is `invalid`; a parentId that is a string but not a uuid is the one 404, as every malformed id is.
+export const moveAccountBody = z.strictObject({ parentId: z.string(), expect: z.array(z.string().max(20)).max(500) });
+export const movePreviewQuery = z.strictObject({ parentId: z.string() });
+const natureClass = z.enum(['cash', 'fixed_income', 'marketable', 'alternative']);
+const moveEnd = z.strictObject({ id: z.uuid(), number: z.string(), name: z.string() });
+const moveRow = z.strictObject({ id: z.uuid(), name: z.string(), depth: z.int().min(0), from: z.string(), to: z.string() });
+export const movePreview = z.strictObject({
+  account: moveEnd,
+  from: moveEnd,
+  to: moveEnd,
+  rows: z.array(moveRow).min(1),
+  nature: z.strictObject({ from: natureClass.nullable(), to: natureClass.nullable() }).nullable(),
+  expect: z.array(z.string()).min(1),
+});
+export const accountMoved = z.strictObject({ rows: z.array(moveRow).min(1) });
 
 export const ruleParams = z.strictObject({ id: z.uuid(), ruleId: z.uuid() });
 /** The rule's version travels as `?version=` (D52). */

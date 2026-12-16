@@ -16,6 +16,9 @@ export { adjustmentMatches, openingsBefore, heldInfo, type AdjustmentMatch, type
 export { mapProviderAccount, type MappedProviderAccount, moveFeedStart, feedPreview, heldRows, type HeldRow } from './feeds.ts';
 // Named, not `export *`: createAccountAt stays inside the package (POLY-209 T5).
 export { GROUP_KEYS, chartTree, cleanAccountName, createAccount, renameAccount, editAccount, setAccountInactive, removeAccount, type GroupKey, type CreateAccountInput, type EditAccountInput } from './chart.ts';
+// POLY-212 §6: Move account (the preview, the move, the picker's hint) and its shapes.
+export { moveAccountPreview, moveAccount, moveTargets } from './chart.ts';
+export { MOVE_MAX_ACCOUNTS, MOVE_REFUSALS, type MoveDone, type MoveEnd, type MovePreview, type MoveRefusal, type MoveRow, type NatureClass } from './chart-types.ts';
 export * from './reads.ts';
 export { netWorth, netWorthSeries, balanceSheet, accountGroups, liabilityAccounts, recentHandEntries, type RecentHandEntry, type LiabilityAccount, type NetWorthAt, type NetWorthPair, type SeriesRange, type SeriesPoint, type SheetGroup, type BalanceSheet, type GroupAccount, type NatureGroup } from './dashboard.ts';
 
