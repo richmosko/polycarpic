@@ -24,8 +24,15 @@ vi.mock('../../packages/posting/src/search.ts', async (orig) => {
   };
 });
 
+vi.mock('../../packages/config/src/log.ts', async (orig) => {
+  const m = await orig<typeof import('../../packages/config/src/log.ts')>();
+  const { logStream } = await import('./helpers/web-log');
+  return { ...m, createLogger: (o: Parameters<typeof m.createLogger>[0]) => m.createLogger({ ...o, stream: logStream() }) };
+});
+
 import { cloneMigrated } from './helpers/api';
 import { api, connect, disconnect, refusal, refused, signedIn, type Answer } from './helpers/web-api';
+import { clearLog, logLines } from './helpers/web-log';
 import { fedWorld } from './helpers/feeds';
 import { must } from './helpers/pg';
 import { one, type User, type World } from './helpers/posting';
@@ -39,6 +46,13 @@ async function until(cond: () => boolean, what: string, ms = 10_000): Promise<vo
   while (!cond()) { if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(10); }
 }
 const release = () => { gate.hold = false; for (const r of gate.waiters.splice(0)) r(); };
+type Counts = { running: number; waiting: number };
+/** search-slots.ts's read-only counts (ruling §6 clarification @ b27425256). */
+const slotCounts = async (accountId: string): Promise<Counts> => {
+  const m = (await import('../../apps/web/src/lib/server/search-slots.ts')) as { slotCounts?: (id: string) => Counts };
+  expect(typeof m.slotCounts, 'search-slots.ts exports slotCounts(accountId)').toBe('function');
+  return m.slotCounts!(accountId);
+};
 const viewer = (): User => { const u = signedIn(db); seat(w, u, 'viewer'); return u; };
 
 beforeAll(async () => {
@@ -59,9 +73,11 @@ describe('per account: 1 running, 3 waiting, the 5th refused', () => {
     for (const q of ['cost two', 'cost three', 'cost four']) held.push(searchRoute(u, { q }));
     await sleep(200);
     expect(gate.started, 'the three wait; none runs beside the first').toEqual(['cost one']);
+    expect(await slotCounts(u.id)).toEqual({ running: 1, waiting: 3 });
     const fifth = await searchRoute(u, { q: 'cost five' });
     expect(refusal(fifth)).toEqual(refused(429, 'too_many'));
     expect(gate.started).toEqual(['cost one']);
+    expect(await slotCounts(u.id), 'the refused 5th takes no place').toEqual({ running: 1, waiting: 3 });
     // one at a time: release each as it arrives
     gate.hold = false;
     for (const r of gate.waiters.splice(0)) r();
@@ -69,18 +85,25 @@ describe('per account: 1 running, 3 waiting, the 5th refused', () => {
     expect(answers.map((a) => a.status)).toEqual([200, 200, 200, 200]);
     expect(gate.started, 'first in, first out').toEqual(['cost one', 'cost two', 'cost three', 'cost four']);
     expect(gate.maxRunning, 'never two of one account at once').toBe(1);
+    expect(await slotCounts(u.id)).toEqual({ running: 0, waiting: 0 });
   });
-  it('a waiting request whose signal aborts leaves the queue and never runs; the next one behind it does  [red if: an aborted request still runs]', async () => {
+  it('a waiting request whose signal aborts leaves the queue and never runs, and logs one search.done with outcome aborted and no status; the next one behind it runs  [red if: an aborted request still runs]', async () => {
     const u = viewer();
     gate.hold = true;
     const first = searchRoute(u, { q: 'cost first' });
     await until(() => gate.started.length === 1, 'the first search to run');
     const ac = new AbortController();
+    clearLog();
     const aborted = searchRoute(u, { q: 'cost aborted' }, { signal: ac.signal }).catch((e: unknown) => e);
     const behind = searchRoute(u, { q: 'cost behind' });
     await sleep(100);
+    expect(await slotCounts(u.id)).toEqual({ running: 1, waiting: 2 });
     ac.abort();
     await sleep(100);
+    expect(await slotCounts(u.id), 'the aborted one left the queue').toEqual({ running: 1, waiting: 1 });
+    const lines = logLines().filter((l) => l.event === 'search.done' && l.outcome === 'aborted');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toHaveProperty('status');
     release();
     expect((await first).status).toBe(200);
     expect((await behind).status).toBe(200);

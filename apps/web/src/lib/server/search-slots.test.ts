@@ -3,7 +3,7 @@
 // queue and never runs; a 5th from one account while 4 are held is too_many; beyond the process queue is busy. Waiting happens before any
 // connection is taken, so `fn` here stands for the whole database read. Titles end [red if: <wrong build>].
 import { describe, expect, it } from 'vitest';
-import { SearchSlotRefused, createSearchSlots, searchSlots } from './search-slots';
+import { SearchSlotRefused, createSearchSlots, searchSlots, slotCounts } from './search-slots';
 
 type Held = { release: () => void; ran: Promise<void> };
 /** A fn that records its start and holds until released. */
@@ -24,6 +24,22 @@ describe('the defaults (§4)', () => {
   it('the route\'s module-level slots exist; a fresh set takes the ruled defaults  [red if: the module or the export is missing]', () => {
     expect(typeof searchSlots.run).toBe('function');
     expect(typeof createSearchSlots().run).toBe('function');
+  });
+  it('slotCounts(accountId) reads the module-level slots: running and waiting for that account (ruling §6 clarification)', async () => {
+    const log: string[] = [];
+    const a = holder(log, 'x1');
+    const b = holder(log, 'x2');
+    const pa = searchSlots.run('acct-counts', live(), a.fn);
+    const pb = searchSlots.run('acct-counts', live(), b.fn);
+    await tick();
+    expect(slotCounts('acct-counts')).toEqual({ running: 1, waiting: 1 });
+    expect(slotCounts('acct-nobody')).toEqual({ running: 0, waiting: 0 });
+    a.h.release();
+    await tick();
+    expect(slotCounts('acct-counts')).toEqual({ running: 1, waiting: 0 });
+    b.h.release();
+    await Promise.all([pa, pb]);
+    expect(slotCounts('acct-counts')).toEqual({ running: 0, waiting: 0 });
   });
 });
 

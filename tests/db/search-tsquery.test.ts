@@ -7,7 +7,7 @@ import { cloneMigrated } from './helpers/api';
 import { connect, disconnect, lastThrown } from './helpers/web-api';
 import { fedWorld } from './helpers/feeds';
 import { type World } from './helpers/posting';
-import { composerAs, composerStatements, postedBank, searchRoute, waiting } from './helpers/search';
+import { composerAs, composerStatements, postedBank, recordStatements, searchRoute, waiting } from './helpers/search';
 
 let db: string;
 let w: World;
@@ -89,10 +89,16 @@ describe('the corpus through the route: 200 or 422, never 5xx, never a database 
     expect(r.status, r.text).toBe(200);
     expect(r.body.totals.posted).toBe(1);
   });
-  it('only punctuation: an empty answer and no match statement ran (§1)', async () => {
+  it('only punctuation: 200 with entities [] and every group empty; no statement runs, app.visible_entities() included (§1; §6 clarification @ b27425256)  [red if: the membership or a match is read]', async () => {
     const { answer, sent } = await composerStatements(w.manager, { q: '!!&&||(())' });
-    expect([answer.accounts, answer.posted, answer.unposted, answer.journalEntry]).toEqual([[], [], [], null]);
-    for (const s of sent) expect(s.text).not.toMatch(/to_tsquery|raw_transaction|journal_entry|journal_line|ledger_account/);
+    expect(answer).toEqual({ entities: [], accounts: [], posted: [], unposted: [], journalEntry: null, totals: { accounts: 0, posted: 0, unposted: 0 } });
+    expect(sent.map((s) => s.text), 'the composer sent nothing').toEqual([]);
+    const rec = recordStatements();
+    let r;
+    try { r = await searchRoute(w.manager, { q: '!!&&||(())' }); } finally { rec.stop(); }
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toEqual(answer);
+    for (const s of rec.sent) expect(s.text).not.toMatch(/visible_entities|to_tsquery|raw_transaction|journal_entry|journal_line|ledger_account/);
   });
   it('the query text is never in SQL text, only in a bound value  [red if: interpolated]', async () => {
     const { sent } = await composerStatements(w.manager, { q: 'tsq costco' });

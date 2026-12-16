@@ -35,7 +35,7 @@ JournalRow  = PostedRow & { live: boolean }   // live → opens as a posted row;
 - With `group`: that group's array ≤ 50 and its total; the other arrays `[]`, their totals `0`, `journalEntry: null`.
 - Journal ID query: `journalEntry` set or null; the three arrays `[]`, totals `0`.
 - No token left (q of only punctuation): `{ entities: [], accounts: [], posted: [], unposted: [], journalEntry: null, totals: 0s }`,
-  no statement run (ruling §1) — pending architect's answer on whether `entities` is still read.
+  no statement run, `app.visible_entities()` included (ruling §6 clarification @ b27425256).
 
 ## 3. Route (`POST /api/v1/me/search`)
 
@@ -47,11 +47,15 @@ Test hooks (no production switch): the composer is gated by `vi.mock` (above); t
 database, a slow `app.visible_entities()` (a statement after `set_config`), restored after; an aborted waiting request is sent with
 `Request.signal` (in-process `api()` gains `signal`).
 
-## 4. In-flight probe for e2e SC5 (c)
+## 4. In-flight counts (SC5), per the ruling §6 clarification @ b27425256
 
-`search-slots.ts`, only when `POLY_SEARCH_PROBE=1` is in the server env (set by `apps/web/tests/e2e/serve.ts`), writes one
-`{"event":"search.slot","running":<n>,"waiting":<n>}` line when a search starts running, where `running` is that account's running count
-including itself. No account id, no `q`. The spec reads it from `.auth/web.log`: max `running` must be 1. Pending architect (log shape).
+No probe line and no server flag. `search-slots.ts` exports:
+- `createSearchSlots(limits = { perAccount: 1, perAccountWaiting: 3, process: 3, processWaiting: 20 })` → `{ run<T>(accountId, signal, fn) }`;
+  a refusal rejects with `SearchSlotRefused` (`code` `'too_many' | 'busy'`); an aborted waiting request rejects and never calls `fn`.
+- `searchSlots`, the route's one module-level instance, and `slotCounts(accountId): { running, waiting }` reading it.
+`search-cost.test.ts` holds a search by gating the composer with `vi.mock` (a lock on `raw_transaction` would be cut by the 3 s timeout
+on a slow runner) and reads `slotCounts(userId)`. An aborted waiting request writes its one `search.done` with `outcome: 'aborted'` and
+no `status`; the e2e reads those lines from `.auth/web.log`.
 
 ## 5. Dialog (frontend), roles first, test ids where no role names it
 
