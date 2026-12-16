@@ -5,7 +5,7 @@ import { sql, type Tx } from '@poly/db';
 import { createEntity, type ChartTemplateKey, type CreatableType, type TaxClassification } from '@poly/tenancy';
 import { createAccountAt, removeAccount, renameAccount } from './chart.ts';
 import { COPY_ROW_CAP, type AccountClass, type ChartPreview, type ChartPreviewRow, type ChartTemplateOption, type CopyRowReason, type CopySource } from './chart-types.ts';
-import { LedgerInputError } from './errors.ts';
+import { LedgerInputError, LedgerRefused } from './errors.ts';
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 /** The chooser's order (test-seam.md): the four built-in templates. */
@@ -137,11 +137,25 @@ export async function copySources(tx: Tx): Promise<CopySource[]> {
 }
 
 const REASONS: Partial<Record<string, CopyRowReason>> = { bad_number: 'bad_number', duplicate: 'duplicate', bad_name: 'bad_name' };
-/** Any refusal while one source row is made: `copy_row` naming that row (W6: a row of the source the caller manages, never another's). */
+/** Addendum 6: the database refusals a row can meet (a CHECK or the guard, a unique key, a privilege), found on the cause chain. */
+const REFUSAL_STATES = ['23514', '23505', '42501'];
+function refusalState(e: unknown): boolean {
+  for (let x: unknown = e, i = 0; x && typeof x === 'object' && i < 5; x = (x as { cause?: unknown }).cause, i++) {
+    const code = (x as { code?: unknown }).code;
+    if (typeof code === 'string' && REFUSAL_STATES.includes(code)) return true;
+  }
+  return false;
+}
+/**
+ * A refusal while one source row is made becomes `copy_row` naming that row (W6: a row of the source the caller manages, never another's).
+ * Only refusals (Addendum 6): a LedgerInputError (its code mapped, else `other`), a LedgerRefused, or 23514, 23505, 42501. Anything else (a
+ * serialization failure, a deadlock, a lost connection, a bug) is rethrown as it came.
+ */
 async function asRow<T>(r: SourceRow, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (e) {
+    if (!(e instanceof LedgerInputError || e instanceof LedgerRefused || refusalState(e))) throw e;
     const reason = (e instanceof LedgerInputError && REASONS[e.code]) || 'other';
     throw new LedgerInputError('copy_row', `${r.number} could not be copied: ${reason}`, { row: { number: r.number, name: r.name, reason } });
   }
