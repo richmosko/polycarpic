@@ -160,3 +160,10 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    - Of the entity triggers, only `entity_check` (BEFORE UPDATE) and the deferred `entity_z91_founder_holds_owner` fire on an UPDATE. Every other entity trigger is INSERT-only.
    - No `audit_event` row is written (no audit trigger on `entity`). `entity_write_seq` does not move (`entity_89_write_seq` is AFTER INSERT). The export does not change (`lists.json` lists no `entity` column).
    - qa's red is point 4 above: a Business planted before 0060 and copied after it keeps its own base group names, and gains or loses no template row.
+
+## Addendum 5 (to backend-lead-209; qa-engineer-209's W6 red on bc6f9c41)
+
+The copy's `entity.created` line logs `categories` and `others`. Neither key is in `packages/config/log.schema.json`, so the sanitizer drops both and writes `dropped: 2`. The fault is in the route, not the test.
+- `apps/web/src/routes/api/v1/entities/+server.ts` logs `{ outcome: 'ok', entity_id, count: categories + others }`. `count` is an existing schema field (integer ≥ 0).
+- The schema does not change. Adding fields to it is a control change for seceng, and this loop does not need one.
+- `chart-copy-routes.test.ts:139` stays as written. It also asserts `count` = the 201 body's `categories + others`.
