@@ -253,7 +253,7 @@ test.describe('#single-entity and #viewer', () => {
       await home(page);
       await open(page);
       await find(page, 'bank');
-      await expect(dialog(page).getByText(`Searching ${S().names.solo} (Person)`, { exact: true }) /* DESIGN: the own Person is "<Name> (Person)" */).toBeVisible();
+      await expect(dialog(page).getByText(`Searching ${S().names.solo}`, { exact: true }) /* DESIGN § Search @ e63f42b7c: one seat is named plainly, no (Person) */).toBeVisible();
       const rows = results(page).getByRole('option');
       expect(await rows.count()).toBeGreaterThan(0);
       for (const r of await rows.all()) await expect(r).not.toContainText(S().names.solo);
