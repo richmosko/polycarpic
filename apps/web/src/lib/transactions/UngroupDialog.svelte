@@ -336,7 +336,7 @@
                       invalid={err !== null}
                       describedby={err ? `ug-c-${e.k}-err` : undefined}
                       empty={emptyPick}
-                      foot={PICKER_FOOT}
+                      why={PICKER_FOOT}
                     />
                     {#if err}<div class="cap-error" id="ug-c-{e.k}-err">{err}</div>{/if}
                   </div>

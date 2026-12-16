@@ -96,6 +96,14 @@ test.describe('the contra account (POLY-215 criterion 6, the Principal\'s displa
     await expect(dep.getByTestId('balance')).toHaveText(/\(\$?6,000\.00\)/);
     await expect(rows.filter({ hasText: /Sailboat/ }).getByTestId('balance')).toContainText('39,000.00');
   });
+  test('a screen reader hears "less" with the contra\'s figure, and the row keeps the account\'s own name (POLY-235 item 3) [red if: "Less:" stays eye-only, or the name takes the word]', async ({ page }) => {
+    await chart(page);
+    await expandAll(page);
+    const dep = page.getByTestId('category-table').getByRole('row').filter({ hasText: ids().accDep.name });
+    await expect(dep.getByTestId('balance').locator('.sr-only')).toHaveText('less');
+    await expect(dep.getByTestId('balance').locator('.sr-only')).not.toHaveAttribute('aria-hidden', /.*/);
+    await expect(dep.getByRole('link', { name: ids().accDep.name, exact: true })).toBeVisible();
+  });
   test('in its own register it reads 6,000.00 on its own side, with no parentheses [red if: the register shows the parent\'s sign]', async ({ page }) => {
     await register(page, ids().accDep.id);
     await expect(page.getByTestId('register-balance')).toContainText('6,000.00');

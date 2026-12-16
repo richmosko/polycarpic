@@ -1,6 +1,6 @@
 // POLY-209 ruling §5: the grouped picker's lines (DESIGN § Chart templates, "The picker, grouped"; chart-templates.html #picker, #picker-search).
 import { describe, expect, it } from 'vitest';
-import { entries, flatPath, isGrouped, placeByPath, placeIn, startOpen, type Groupable } from './picker';
+import { entries, flatPath, isGrouped, placeByPath, placeIn, startOpen, UNFOLD_AT_MOST, type Groupable } from './picker';
 
 const ROWS = [
   { id: 'a', parentId: null, number: '1000', name: 'Assets' },
@@ -24,6 +24,27 @@ describe('the grouped picker', () => {
     const s = startOpen(ITEMS, 'tr');
     expect(s).toEqual({ open: new Set(['5000']), showBalance: false });
     expect(shape(entries(ITEMS, { query: '', ...s }))).toEqual(['sect 3', '> 3000 1', 'v 5000 5', '  5000', '  5100', '  5200', '  5205', '  5210']);
+  });
+  it(`${UNFOLD_AT_MOST} accounts or fewer open unfolded: no headers, no balance-sheet line, every account in number order with its path (POLY-235 item 2)  [red if: a short list folds]`, () => {
+    const eight = ITEMS.filter((i) => i.id !== 'co');
+    expect(eight).toHaveLength(UNFOLD_AT_MOST);
+    const flat = [
+      '  1000',
+      '  1100 [1000 Assets]',
+      '  2000',
+      '  3000',
+      '  5000',
+      '  5100 [5000 Investment and income-producing expenses]',
+      '  5200 [5000 Investment and income-producing expenses]',
+      '  5205 [5000 Investment and income-producing expenses › Fiduciary fees]',
+    ];
+    expect(shape(entries(eight, { query: '', ...startOpen(eight, null) }))).toEqual(flat);
+    expect(shape(entries(eight, { query: '', ...startOpen(eight, 'tr') }))).toEqual(flat);
+    expect(shape(entries(eight, { query: 'trustee', open: new Set(), showBalance: false }))).toEqual(['  5205 [5000 Investment and income-producing expenses › Fiduciary fees]']);
+  });
+  it(`${UNFOLD_AT_MOST + 1} accounts keep the fold  [red if: the fold's edge moves]`, () => {
+    expect(ITEMS).toHaveLength(UNFOLD_AT_MOST + 1);
+    expect(shape(entries(ITEMS, { query: '', ...startOpen(ITEMS, null) }))).toEqual(['sect 3', '> 3000 1', '> 5000 5']);
   });
   it('a value in Assets shows the balance-sheet headers instead of the line', () => {
     const s = startOpen(ITEMS, 'cash');
