@@ -422,6 +422,19 @@ describe('L1 / SC10: the 500-account cap at the database, and the timing', () =>
     const h = subtree(w, '1000-002', 501);
     refusedWith(await planSql(w.manager, w.e, h, t), '23514', T.tooMany(h));
   });
+  // SC10 (seceng-212, P13): the walk's own cap stops it before the plan runs, so the 501st row is never locked. The plan raises the same text,
+  // so the error's context tells them apart. Plant: drop the walk's cap, and the context names the plan.
+  it('501 accounts: the move is refused by its own walk; the error context names app.move_ledger_account, not ledger_account_move_plan', async () => {
+    const w = await world(db);
+    const t = hand(w, keyId(w, 'assets'), '1000-001');
+    const h = subtree(w, '1000-002', 501);
+    const x: any = await asUser(w.manager, (q) => q(`SELECT * FROM app.move_ledger_account($1, $2, $3, $4)`, [w.e, h, t, ['1000-001-001']])).then(() => null, (e: any) => e);
+    expect(x, 'refused').not.toBeNull();
+    expect([String(x.code ?? x.cause?.code), String(x.cause?.message ?? x.message)]).toEqual(['23514', T.tooMany(h)]);
+    const where = String(x.where ?? x.cause?.where);
+    expect(where).toMatch(/function app\.move_ledger_account\(/);
+    expect(where).not.toMatch(/ledger_account_move_plan/);
+  });
 });
 
 describe('A1 / SC9: the audit rows and write_seq', () => {

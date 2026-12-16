@@ -270,6 +270,26 @@ describe('G2: a planted plan fault meets P7 in the guard (a check that does not 
 });
 
 describe('A2 / SC13: app.moved_account', () => {
+  // SC13 (seceng-212, P17): the definer resets the setting at its end, so a later write in the same transaction does not inherit the move's id.
+  // Plant: drop the closing reset, and the renumber commits.
+  it('in one transaction, a move and then the planted writer renumbering a row under the moved account with no set_config: SC13\'s text, nothing kept', async () => {
+    const w = await world(db);
+    const t = hand(w, keyId(w, 'assets'), '1000-001');
+    const a = hand(w, keyId(w, 'assets'), '1000-002');
+    const k = hand(w, a, '1000-002-001');
+    const err = await asUser(w.manager, async (q) => {
+      await q(`SELECT * FROM app.move_ledger_account($1, $2, $3, $4)`, [w.e, a, t, ['1000-001-001', '1000-001-001-001']]);
+      await q(`SELECT app.qa212_writer(NULL, $1, NULL, '1000-001-001-005', NULL)`, [k]);
+    }).then(() => null, (x: any) => ({ code: String(x.code), message: String(x.message) }));
+    expect(err).toEqual({ code: '23514', message: T.outsideMove(k) });
+    expect([rowOf(db, a).number, rowOf(db, k).number]).toEqual(['1000-002', '1000-002-001']);
+    // The passing twin: the same renumber naming the moved account.
+    expect(await asUser(w.manager, async (q) => {
+      await q(`SELECT * FROM app.move_ledger_account($1, $2, $3, $4)`, [w.e, a, t, ['1000-001-001', '1000-001-001-001']]);
+      await q(`SELECT app.qa212_writer($1, $2, NULL, '1000-001-001-005', NULL)`, [a, k]);
+    }).then(() => null, (x: any) => String(x.message))).toBeNull();
+    expect(rowOf(db, k).number).toBe('1000-001-001-005');
+  });
   const renumbered = (e: string) => must(`SELECT payload->>'account_id', payload->>'moved_account_id' FROM public.audit_event WHERE entity_id = '${e}' AND kind = 'account.renumbered' ORDER BY 1`, db).rows;
   // Mutant: the audit reads a caller-set setting (a foreign id lands in the payload).
   it('a caller that sets app.moved_account to another entity\'s account and then moves: every renumbered row carries the moved account\'s id', async () => {
