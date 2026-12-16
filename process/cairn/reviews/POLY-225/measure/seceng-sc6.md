@@ -52,3 +52,24 @@ statistics; at the heavy caller it is 70 % slower. Rejected, and (b3) adds nothi
 evaluates stay at about 15k: the bitmap heap scans read every heap page that holds an own row, and with daily feeds interleaving the
 entities that is almost every page. At the heavy caller a node still evaluates foreign rows (718k → 897k); which node is unread
 (`sc6/run3.sh` saves the whole plan). The balance read under (b1) is flat at 2 % (13.0 / 13.4) and still grows at the heavy caller.
+
+## Final run: the missing arrays, and how rows are loaded
+
+`sc6/all4.sh` → `sc6/out4.txt`; schema `sc6/schema3.sql`, which loads rows fully mixed (random order) or in 30-day batches per entity
+(`batch30`). `posted_a2.sql` = the build plus `entity_id = ANY($ids)` on `draft d`, the final `journal_entry j` and `rv`, which the build
+reads under the policy alone (`sc6/plan-heavy-b1.txt`: `j` read all 538k entries through `reverses_entry_id_key`; every Seq Scan in (a) is on
+`draft`). (b1) = enable_seqscan off and jit off, transaction-local. Median ms; foreign read = Rows Removed by Filter beyond the caller's own.
+
+| Load / own / foreign | (a) built | (a2) | (a2)+(b1) | balance | balance (b1) |
+|---|---|---|---|---|---|
+| mixed 5k / 245k → 490k | 20.1 → 33.8, seq, foreign read | 12.7 → 26.5, own only | 12.5 → 14.6, own only | 21.8 → 35.4, seq | 12.0 → 13.2 |
+| batch30 5k / 245k → 490k | 16.4 → 26.1, seq | 6.4 → 5.6 | 7.3 → 5.5 | 29.1 → 32.3, seq | 7.9 → 8.5 |
+| mixed 5k / 11.7k → 23.3k | 6.5 → 8.4, seq | 5.7 → 6.2 | 5.7 → 6.0 | 6.7 → 8.0, seq | 6.5 → 7.4 |
+| batch30 180k / 180k → 360k | 250 → 269, seq | 247 (seq) → 234 | 221 → 204, own only | 279 → 260, seq | 272 → 244 |
+| mixed 180k / 180k → 360k | 258 → 461 | 245 (seq) → 473 | 240 → 473 | 260 → 515 | 276 → 497 |
+| batch30 4.5k / 2k → 4k | 4.4 → 5.0, seq | 4.2 → 4.7, seq | 4.3 → 4.5 | 5.2 → 5.5, seq | 5.5 → 5.6 |
+
+(a2)+(b1) has no Seq Scan in any case, and every row it rejects is the caller's own. (a2) alone falls back to Seq Scans at a 50 % share
+and on the small instance. The mixed heavy 2F row is memory-bound: shared hits fell to about 4k, and every variant, the balance read included,
+doubled. It is not a plan effect. What is left in (a2)+(b1) is page sharing. With rows fully mixed, a 5k-row caller's time rose by
+about 2 ms as foreign bank rows went from 245k to 490k. In 30-day batches it did not rise.

@@ -1,0 +1,133 @@
+SET
+SET
+SET
+Limit  (cost=168739.75..168739.77 rows=8 width=207) (actual time=375.319..375.329 rows=8 loops=1)
+  Buffers: shared hit=3486 read=57221 written=15471, temp read=4059 written=4059
+  CTE me
+    ->  Unique  (cost=54380.54..54384.04 rows=467 width=32) (actual time=99.766..99.825 rows=660 loops=1)
+          Buffers: shared hit=6 read=28397 written=2566
+          ->  Sort  (cost=54380.54..54381.70 rows=467 width=32) (actual time=99.765..99.784 rows=660 loops=1)
+                Sort Key: e_1.entity_id, e_1.id
+                Sort Method: quicksort  Memory: 55kB
+                Buffers: shared hit=6 read=28397 written=2566
+                ->  Append  (cost=5258.26..54359.83 rows=467 width=32) (actual time=9.276..99.586 rows=660 loops=1)
+                      Buffers: shared hit=6 read=28397 written=2566
+                      ->  Bitmap Heap Scan on journal_entry e_1  (cost=5258.26..18156.20 rows=208 width=32) (actual time=9.275..41.803 rows=660 loops=1)
+                            Recheck Cond: ((entity_id = ANY ((InitPlan 1).col1)) AND (entity_id = ANY ('{baea80df-c9a5-4356-a108-69be635403b9}'::uuid[])))
+                            Filter: (description_search @@ '''co'':*'::tsquery)
+                            Rows Removed by Filter: 178740
+                            Heap Blocks: exact=8704
+                            Buffers: shared hit=2 read=9894 written=2107
+                            InitPlan 1
+                              ->  Result  (cost=0.00..0.26 rows=1 width=32) (actual time=0.098..0.099 rows=1 loops=1)
+                                    Buffers: shared hit=1
+                            ->  Bitmap Index Scan on journal_entry_entity_id_journal_number_key  (cost=0.00..5257.95 rows=159769 width=0) (actual time=8.591..8.591 rows=179400 loops=1)
+                                  Index Cond: ((entity_id = ANY ((InitPlan 1).col1)) AND (entity_id = ANY ('{baea80df-c9a5-4356-a108-69be635403b9}'::uuid[])))
+                                  Buffers: shared hit=1 read=1191 written=322
+                      ->  Bitmap Heap Scan on journal_line l  (cost=12128.80..36201.30 rows=259 width=32) (actual time=57.725..57.726 rows=0 loops=1)
+                            Recheck Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = ANY ('{baea80df-c9a5-4356-a108-69be635403b9}'::uuid[])))
+                            Filter: (memo_search @@ '''co'':*'::tsquery)
+                            Rows Removed by Filter: 358800
+                            Heap Blocks: exact=15630
+                            Buffers: shared hit=4 read=18503 written=459
+                            InitPlan 2
+                              ->  Result  (cost=0.00..0.26 rows=1 width=32) (actual time=0.096..0.096 rows=1 loops=1)
+                                    Buffers: shared hit=1
+                            ->  Bitmap Index Scan on journal_line_account_idx  (cost=0.00..12128.48 rows=321619 width=0) (actual time=14.488..14.488 rows=358800 loops=1)
+                                  Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = ANY ('{baea80df-c9a5-4356-a108-69be635403b9}'::uuid[])))
+                                  Buffers: shared hit=4 read=2873 written=287
+  InitPlan 4
+    ->  Result  (cost=0.00..0.26 rows=1 width=32) (actual time=0.183..0.183 rows=1 loops=1)
+          Buffers: shared hit=56 read=3 written=3
+  InitPlan 5
+    ->  Result  (cost=0.00..0.26 rows=1 width=32) (never executed)
+  ->  Sort  (cost=114355.19..114355.36 rows=69 width=207) (actual time=375.318..375.325 rows=8 loops=1)
+        Sort Key: r.posted_date DESC, j.journal_number DESC, r.payee, r.amount, r.id
+        Sort Method: top-N heapsort  Memory: 27kB
+        Buffers: shared hit=3486 read=57221 written=15471, temp read=4059 written=4059
+        ->  WindowAgg  (cost=113803.05..114353.81 rows=69 width=207) (actual time=375.145..375.233 rows=660 loops=1)
+              Buffers: shared hit=3471 read=57221 written=15471, temp read=4059 written=4059
+              ->  Nested Loop Anti Join  (cost=76421.60..114351.91 rows=69 width=111) (actual time=293.770..375.027 rows=660 loops=1)
+                    Buffers: shared hit=3471 read=57221 written=15471, temp read=4059 written=4059
+                    ->  Hash Join  (cost=76421.17..114314.41 rows=69 width=143) (actual time=293.756..374.707 rows=660 loops=1)
+                          Hash Cond: ((r.entity_id = j.entity_id) AND (d.entry_id = j.id))
+                          Buffers: shared hit=1494 read=57218 written=15471, temp read=4059 written=4059
+                          ->  Append  (cost=38790.48..72366.86 rows=15401 width=103) (actual time=199.027..274.928 rows=660 loops=1)
+                                Buffers: shared hit=1438 read=48088 written=7104, temp read=2895 written=2895
+                                ->  Hash Join  (cost=38790.48..68510.83 rows=15400 width=103) (actual time=199.026..271.923 rows=647 loops=1)
+                                      Hash Cond: ((d.entity_id = r.entity_id) AND (d.raw_transaction_id = r.id))
+                                      Join Filter: ((r.payee_search @@ '''co'':*'::tsquery) OR (ANY ((d.entity_id = (hashed SubPlan 7).col1) AND (d.entry_id = (hashed SubPlan 7).col2))))
+                                      Rows Removed by Join Filter: 175253
+                                      Buffers: shared hit=8 read=46824 written=7104, temp read=2895 written=2895
+                                      InitPlan 8
+                                        ->  Result  (cost=0.00..0.26 rows=1 width=32) (actual time=0.060..0.061 rows=1 loops=1)
+                                              Buffers: shared hit=1
+                                      InitPlan 9
+                                        ->  Result  (cost=0.00..0.26 rows=1 width=32) (actual time=0.095..0.095 rows=1 loops=1)
+                                              Buffers: shared hit=1
+                                      ->  Bitmap Heap Scan on draft d  (cost=14229.09..30869.32 rows=471071 width=48) (actual time=11.265..34.234 rows=175900 loops=1)
+                                            Recheck Cond: (entity_id = ANY ((InitPlan 9).col1))
+                                            Filter: (entry_id IS NOT NULL)
+                                            Rows Removed by Filter: 600
+                                            Heap Blocks: exact=6011
+                                            Buffers: shared hit=1 read=7401 written=738
+                                            ->  Bitmap Index Scan on draft_entity_id_id_key  (cost=0.00..14111.33 rows=472410 width=0) (actual time=10.861..10.861 rows=176500 loops=1)
+                                                  Index Cond: (entity_id = ANY ((InitPlan 9).col1))
+                                                  Buffers: shared hit=1 read=1390 written=736
+                                      ->  Hash  (cost=19855.59..19855.59 rows=158685 width=89) (actual time=87.086..87.087 rows=179400 loops=1)
+                                            Buckets: 65536  Batches: 4  Memory Usage: 5821kB
+                                            Buffers: shared hit=1 read=11026 written=3800, temp written=1795
+                                            ->  Bitmap Heap Scan on raw_transaction r  (cost=6060.62..19855.59 rows=158685 width=89) (actual time=11.400..55.214 rows=179400 loops=1)
+                                                  Recheck Cond: ((entity_id = ANY ((InitPlan 8).col1)) AND (entity_id = ANY ('{baea80df-c9a5-4356-a108-69be635403b9}'::uuid[])))
+                                                  Filter: (status = 'posted'::text)
+                                                  Rows Removed by Filter: 600
+                                                  Heap Blocks: exact=9614
+                                                  Buffers: shared hit=1 read=11026 written=3800
+                                                  ->  Bitmap Index Scan on raw_transaction_batch_idx  (cost=0.00..6020.95 rows=159275 width=0) (actual time=10.712..10.712 rows=180000 loops=1)
+                                                        Index Cond: ((entity_id = ANY ((InitPlan 8).col1)) AND (entity_id = ANY ('{baea80df-c9a5-4356-a108-69be635403b9}'::uuid[])))
+                                                        Buffers: shared hit=1 read=1412 written=706
+                                      SubPlan 7
+                                        ->  CTE Scan on me me_1  (cost=0.00..9.34 rows=467 width=32) (actual time=99.767..99.873 rows=660 loops=1)
+                                              Buffers: shared hit=6 read=28397 written=2566
+                                ->  Nested Loop  (cost=0.69..3779.03 rows=1 width=130) (actual time=0.271..2.963 rows=13 loops=1)
+                                      Buffers: shared hit=1430 read=1264
+                                      InitPlan 12
+                                        ->  Result  (cost=0.00..0.26 rows=1 width=32) (actual time=0.079..0.079 rows=1 loops=1)
+                                              Buffers: shared read=1
+                                      ->  CTE Scan on me  (cost=0.00..9.34 rows=467 width=32) (actual time=0.001..0.045 rows=660 loops=1)
+                                      ->  Index Scan using journal_entry_pkey on journal_entry e  (cost=0.42..8.03 rows=1 width=50) (actual time=0.004..0.004 rows=0 loops=660)
+                                            Index Cond: (id = me.id)
+                                            Filter: ((entity_id = ANY ('{baea80df-c9a5-4356-a108-69be635403b9}'::uuid[])) AND (entity_id = me.entity_id) AND (source_ref = ANY ('{manual,opening,adjustment}'::text[])) AND (entity_id = ANY ((InitPlan 12).col1)))
+                                            Rows Removed by Filter: 1
+                                            Buffers: shared hit=1411 read=1230
+                                      SubPlan 11
+                                        ->  Aggregate  (cost=12.76..12.77 rows=1 width=32) (actual time=0.009..0.010 rows=1 loops=13)
+                                              Buffers: shared hit=19 read=34
+                                              InitPlan 10
+                                                ->  Result  (cost=0.00..0.26 rows=1 width=32) (actual time=0.020..0.021 rows=1 loops=1)
+                                                      Buffers: shared hit=1
+                                              ->  Index Scan using journal_line_entry_id_line_no_key on journal_line l_1  (cost=0.43..12.50 rows=1 width=5) (actual time=0.009..0.009 rows=1 loops=13)
+                                                    Index Cond: (entry_id = e.id)
+                                                    Filter: ((entity_id = e.entity_id) AND (entity_id = ANY ((InitPlan 10).col1)) AND (native_amount > '0'::numeric))
+                                                    Rows Removed by Filter: 1
+                                                    Buffers: shared hit=19 read=34
+                          ->  Hash  (cost=26670.53..26670.53 rows=480411 width=40) (actual time=93.790..93.791 rows=179400 loops=1)
+                                Buckets: 131072  Batches: 8  Memory Usage: 2612kB
+                                Buffers: shared hit=56 read=9130 written=8367, temp written=1145
+                                ->  Bitmap Heap Scan on journal_entry j  (cost=5857.03..26670.53 rows=480411 width=40) (actual time=7.961..77.122 rows=179400 loops=1)
+                                      Recheck Cond: (reverses_entry_id IS NULL)
+                                      Filter: (entity_id = ANY ((InitPlan 4).col1))
+                                      Rows Removed by Filter: 358800
+                                      Heap Blocks: exact=8704
+                                      Buffers: shared hit=56 read=9130 written=8367
+                                      ->  Bitmap Index Scan on journal_entry_reverses_entry_id_key  (cost=0.00..5736.93 rows=538200 width=0) (actual time=7.131..7.131 rows=538200 loops=1)
+                                            Index Cond: (reverses_entry_id IS NULL)
+                                            Buffers: shared read=423 written=363
+                    ->  Index Scan using journal_entry_reverses_entry_id_key on journal_entry rv  (cost=0.42..0.53 rows=1 width=32) (actual time=0.000..0.000 rows=0 loops=660)
+                          Index Cond: (reverses_entry_id = j.id)
+                          Filter: ((entity_id = j.entity_id) AND (entity_id = ANY ((InitPlan 5).col1)))
+                          Buffers: shared hit=1977 read=3
+Planning:
+  Buffers: shared hit=472 read=17
+Planning Time: 1.218 ms
+Execution Time: 375.622 ms
