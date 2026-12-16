@@ -1696,7 +1696,7 @@ table.data-table tbody tr.reg-year:hover { background: transparent; }
   /* The long register and the journal list on a phone: each row folds to two lines. */
   .reg-table, .reg-table tbody, .jl-table, .jl-table tbody { display: block; }
   .reg-table thead, .jl-table thead { display: none; }
-  .reg-table tr.reg-row, .jl-table tbody tr:not(.je-expand) { display: grid; grid-template-columns: 24px auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: baseline; padding: 10px 4px; border-bottom: 1px solid var(--border); }
+  .reg-table tr.reg-row, .jl-table tbody tr:not(.je-expand) { display: grid; grid-template-columns: 24px auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: baseline; padding: 10px 16px 10px 8px; border-bottom: 1px solid var(--border); }
   .reg-table tr.reg-row td, .jl-table tbody tr:not(.je-expand) td { display: block; padding: 0; border: 0; }
   .reg-table tr.reg-row { grid-template-areas: "tog desc desc desc amt" "tog date id id bal" "tog stat stat stat stat"; }
   .reg-table .je-toggle-cell, .jl-table .je-toggle-cell { grid-area: tog; width: auto; align-self: start; }
