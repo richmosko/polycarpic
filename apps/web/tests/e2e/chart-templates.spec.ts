@@ -114,6 +114,9 @@ test.describe('the owner, New entity', () => {
     await expect(pv.getByRole('menuitem')).toHaveCount(0);
     await expect(pv.getByRole('button', { name: /^Actions/ })).toHaveCount(0);
     await expect(pv.getByRole('button', { name: 'Use this template', exact: true })).toBeVisible();
+    // spec @ 4fa905c4: Find in Preview with no match
+    await pv.getByRole('searchbox').or(pv.getByPlaceholder('Find an account by name or number')).first().fill('yacht');
+    await expect(pv.getByText('No account matches “yacht”. Clear the search to see every account.', { exact: true })).toBeVisible();
     await pv.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(pv).toBeHidden();
     await expect(d).toBeVisible();
@@ -125,6 +128,15 @@ test.describe('the owner, New entity', () => {
     await create(page);
     await expect(toast(page).filter({ hasText: `Created ${name} with the Trust template: 49 categories and 6 equity accounts.` })).toBeVisible();
     await expect(toast(page).getByRole('link', { name: 'Open its chart' }).or(toast(page).getByRole('button', { name: 'Open its chart' }))).toBeVisible();
+  });
+
+  test('created with Bare groups only: no Preview link, and the bare toast (spec @ 4fa905c4)  [red if: a Preview is offered for Bare groups, or the toast differs]', async ({ page }) => {
+    const name = `Bare ${tag()}`;
+    const d = await openNew(page, name, 'Holding');
+    await expect(field(page)).toContainText('Bare groups only');
+    await expect(d.getByRole('button', { name: /^Preview/ })).toHaveCount(0);
+    await create(page);
+    await expect(toast(page).filter({ hasText: `Created ${name}. It starts with the four category groups, empty: add categories on its Chart of accounts.` })).toBeVisible();
   });
 
   test('created with the Corporation template: balance-sheet accounts in the count  [red if: the other accounts are not called balance-sheet accounts]', async ({ page }) => {
@@ -215,6 +227,7 @@ test.describe('the chart: group names, Find and disclosures', () => {
     // a word start inside the name is found: "committee" finds Investment committee stipend
     await find.first().fill('committee');
     await expect(page.getByText(/^No account matches/)).toHaveCount(0);
+    await expect(page.getByText('1 account matches “committee”. The accounts it sits under are shown, dimmed.', { exact: true })).toBeVisible(); // spec @ 4fa905c4
     await expect(page.getByText('Investment committee stipend').first()).toBeVisible();
     await find.first().fill('yacht');
     await expect(page.getByText('No account matches “yacht”. Clear the search to see every account, or add one.', { exact: true })).toBeVisible();

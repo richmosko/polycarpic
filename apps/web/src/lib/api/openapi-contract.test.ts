@@ -34,8 +34,11 @@ const WANT = [
   'DELETE /api/v1/entities/{id}/rules/{ruleId}',
   'DELETE /api/v1/invitations/{id}',
   'GET /api/v1/entities',
+  'GET /api/v1/entities/chart-templates', // POLY-209: the chooser's data
+  'GET /api/v1/entities/chart-templates/{key}', // POLY-209: template Preview
   'GET /api/v1/entities/{id}/chart',
   'GET /api/v1/entities/{id}/connections',
+  'GET /api/v1/entities/{id}/copy-preview', // POLY-209: copy Preview
   'GET /api/v1/entities/{id}/custodial-accounts',
   'GET /api/v1/entities/{id}/custodial-accounts/{ca}/duplicates', // POLY-216 §5
   'GET /api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', // POLY-220 §5: the move preview
