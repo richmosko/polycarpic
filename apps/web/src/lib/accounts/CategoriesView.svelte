@@ -267,7 +267,7 @@
                   <span class="cat-toggle-spacer -ml-1 size-6 shrink-0" aria-hidden="true"></span>
                 {/if}
                 <span class="min-w-0 pt-0.5">
-                <!-- "Less:" is drawn for the eye; the Contra badge says it to a screen reader, and the row keeps the account's own name. -->{#if fig?.less}<span class="text-muted-foreground" aria-hidden="true">{G.less}{' '}</span>{/if}
+                <!-- "Less:" is drawn for the eye; a screen reader hears "less" with the figure, and the row keeps the account's own name. -->{#if fig?.less}<span class="text-muted-foreground" aria-hidden="true">{G.less}{' '}</span>{/if}
                 {#if gl && r.parentId !== null}<a class="hover:underline focus-visible:underline" href={registerHref(r)}>{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}</a>{:else}{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{/if}
                 {#if count > 0 && !isOpen(r.id)}<span class="text-muted-foreground ml-1.5 text-xs font-normal whitespace-nowrap">{F.count(count)}</span>{/if}
                 {#if r.contra}<span class="ml-1.5"><ContraBadge side={r.normalSide} cls={r.class} /></span>{/if}
@@ -282,7 +282,7 @@
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
               {#if fig}
-                <td class="px-2 py-2 text-right whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:pt-0 {r.parentId === null ? 'font-semibold' : ''} {fig.zero ? 'text-muted-foreground' : ''}" data-testid="balance">{fig.text}</td>
+                <td class="px-2 py-2 text-right whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:pt-0 {r.parentId === null ? 'font-semibold' : ''} {fig.zero ? 'text-muted-foreground' : ''}" data-testid="balance">{#if fig.less}<span class="sr-only">{G.lessSr}{' '}</span>{/if}{fig.text}</td>
               {/if}
               <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:px-1 {fig ? '' : 'max-md:row-span-2'}">
                 {#if canManage && (r.canRename || r.canEnter || r.canAdjust)}
@@ -313,7 +313,7 @@
                   <td class="px-4 py-2 max-md:pr-0 max-md:pl-3"></td>
                   <!-- Level with 3100 and 3200: their toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
                   <td class="py-2 pr-2 pl-[calc(0.5rem+1.625rem)] max-md:pr-1 max-md:col-start-2">
-                    <span class="block pt-0.5">{c.name}{' '}<span class="border-border text-muted-foreground ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={G.computedTip}><Icon name="calculator" class="size-3" />{G.computed}<span class="sr-only">. {G.computedTip}</span></span></span>
+                    <span class="flex flex-wrap items-center gap-x-1 pt-0.5"><span>{c.name}</span>{' '}<span class="border-border text-muted-foreground inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={G.computedTip}><Icon name="calculator" class="size-3" />{G.computed}<span class="sr-only">. {G.computedTip}</span></span></span>
                     <span class="text-muted-foreground block text-xs">{c.sub}</span>
                   </td>
                   <td class="px-2 py-2 max-md:hidden"></td>
