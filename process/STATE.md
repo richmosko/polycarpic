@@ -15,9 +15,14 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-236 (Lead context diet) merged 2026-12-16 via PR [#250](https://github.com/richmosko/polycarpic/pull/250) — no doc versions; its measurement is on POLY-225._
+**Feature:** M2a screen follow-ups (Light), the first loop of milestone `POLY-M2d`  
+**Issue:** `POLY-235` (cairn)  
+**Branch:** `feature/poly-235-m2a-screen-follow-ups`  
+**Started:** 2026-12-16  
+**Goal:** the account picker, contra row and wrapped chip fixes, and the missing 429 test.  
+**Status:** In Progress. Beside it, ux-designer draws header search (POLY-225, Full) and the dashboard rows (POLY-226, Standard) on `phase/plan-m2d-design`. Tiers approved by the Principal 2026-12-16.
 
-- **Next:** `POLY-M2d` (Search & Dashboard Detail), which runs before `POLY-M2b` by the Principal's word of 2026-12-15; it needs a tier for POLY-225 and POLY-226 first.
+- **Before it:** POLY-236 (Lead context diet) merged 2026-12-16 via PR [#250](https://github.com/richmosko/polycarpic/pull/250); its measurement is on POLY-225.
 
 - **Before it:** POLY-212 (Account move and renumber) merged 2026-12-16 via PR [#247](https://github.com/richmosko/polycarpic/pull/247) — ARCH 1.65.0, SECURITY 1.59.0, DESIGN 0.59.0, migration 0061; it closed milestone `POLY-M2a`; follow-ups on POLY-235, POLY-189, POLY-187, POLY-224 and POLY-233; read back on staging 2026-12-16 (66a0b6a7, 62 migrations).
 

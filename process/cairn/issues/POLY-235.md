@@ -1,12 +1,12 @@
 ---
 id: POLY-235
 title: M2a screen follow-ups
-status: backlog
+status: in-progress
 milestone: POLY-M2d
 parent: null
 blocked_by: []
-assignee: null
-paths: [apps/web/**, packages/ui/**, docs/DESIGN/**, tests/**]
+assignee: frontend-lead
+paths: [apps/web/**, packages/ui/**, docs/DESIGN/**, tests/**, layers.json, eslint.config.js, process/cairn/issues/POLY-235.md, process/cairn/reviews/POLY-235/**]
 labels: [ux]
 priority: P3
 pr: null
@@ -31,3 +31,9 @@ Tier: Light. Roster: frontend-lead, with ux-designer for items 1 to 3. Estimate 
 - [ ] A screen reader hears that a contra account's figure is subtracted, and the row keeps the account's own name.
 - [ ] The wrapped "Computed" chip lines up with the name at phone width, shown in a screenshot.
 - [ ] A test shows `move` and `move-preview` each answering 429 past the limit, red with the limit removed.
+
+## Comments
+
+### @team-lead — 2026-12-16
+
+Feature started, tier Light (the Principal, 2026-12-16: "approve all three tiers, start POLY-M2d"). Branch `feature/poly-235-m2a-screen-follow-ups`. frontend-lead builds; ux-designer settles items 1, 2 and 4 with them directly and gives the DESIGN text; CI is the check; the lead reads the diff.
