@@ -35,3 +35,11 @@ Build: `feature/poly-206-general-ledger-screens` @ 03ef1d139, against seceng-206
 ## SECURITY
 
 My commit: §4.2.1 extends the chart row and adds a row for the register, the journal list and one entry. C-95 gains "General Ledger reads", plus the files and tests where it lives. Version 1.58.0; the lead sets the final number against POLY-212's. Once M1 lands, its e2e and source scan join C-95's Tested by.
+
+## Delta ec840329c..c857837e2 — verdict: pass
+
+I had not read ec840329c before; my earlier delta stopped at its child. Read now, with 0de530057, 576e0ec33 and c857837e2. No change touches `packages/`, the API routes, `lib/api` or `lib/server`. The only route files changed are `+error.svelte` and the register `+page.svelte`, both client markup.
+- The register's Journal ID link is `entryLink` (`URLSearchParams` for `entity` and `focus`, `#je-` from the journal number), so the G3 and G8 rules apply as reviewed.
+- The error page's `<title>` is `pageTitle(path, status)`, which is the fixed "Page not found" or "Something went wrong" for any status of 400 or more. So every refused case gets one title, and no address or query reaches it (Q-S2).
+- 0de530057 shows `taxTag` on the legs of a hand entry as Svelte text, from the field ruled under Q-S1. No new field.
+- Layout, wording, icons, CSS: no security surface.
