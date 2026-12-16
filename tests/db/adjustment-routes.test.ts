@@ -95,7 +95,8 @@ describe('POST …/journal-entries kind adjustment: the thin slice (R1, R3 to R5
     const w3 = await world(db);
     raw(w3, { date: '2020-01-01' }); // F2
     const acct = reconAccount(db, w3.e)!;
-    must(`UPDATE public.ledger_account SET number = '3299' WHERE id = '${acct}'`, db);
+    // POLY-212 (ruling §5): 30_shape refuses any UPDATE OF number but poly_journal's, and a system row never moves, so the renumber is a fixture with the guard off in its own transaction.
+    must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape; UPDATE public.ledger_account SET number = '3299' WHERE id = '${acct}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; COMMIT;`, db);
     const a = await postEntryRoute(w3, w3.manager, adj({ custodialAccountId: w3.custodial }));
     expect(a.status, a.text).toBe(201);
     expect(linesOf(a.body.entryId)[1]![1]).toBe(acct);

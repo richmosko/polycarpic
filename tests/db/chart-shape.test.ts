@@ -170,15 +170,16 @@ describe('S6, S8: the trigger and the parent lock', () => {
     const x = await fail(upd(ID.owner, `UPDATE public.ledger_account SET system_key = 'x' WHERE id = $1`, [a.id]));
     expect([x.code, x.message]).toEqual(['42501', PERM]);
   });
-  // The second line of defence: the widened parent lock refuses even the owner role.
-  it('the parent lock refuses a parent change on a tagged account for every updater (superuser), and allows an untagged one', async () => {
+  // The second line of defence for every updater. POLY-212 (ruling §5, Addendum 1 MF2): the parent lock's tax-tag branch is gone, and 30_shape's
+  // UPDATE branch refuses any role but poly_journal with the row policy's text, so the superuser now meets 42501 before the parent lock. The tag
+  // rules a move must keep (R3, R4, M6) are proved on the move's own path in account-move.test.ts and account-move-guard.test.ts (G1).
+  it('a superuser parent change on a tagged category is refused 42501 by 30_shape, and the parent is unchanged', async () => {
     const { e, ded, liv } = await world();
     const c = await ins(ID.owner, e, { number: `${Number(ded.number) + 50}`, parent: ded.id, tag: 'charitable' });
-    const r = runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${liv.id}' WHERE id = '${c}';`);
-    expect(r.ok).toBe(false);
-    expectRefused(r, '23514', new RegExp(`^ledger account ${c} carries a tax tag; its parent cannot change$`)); // Addendum 5 item 1
-    // passing case: an untagged system row is not covered by this trigger (the REVOKE covers poly_app); a no-op parent write passes
-    const ok = runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${ded.id}' WHERE id = '${c}';`);
+    expectRefused(runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${liv.id}' WHERE id = '${c}';`), '42501', RLS);
+    expect(must(`SELECT parent_id FROM public.ledger_account WHERE id = '${c}'`, f.db).rows[0]![0]).toBe(ded.id);
+    // passing case: the same superuser renames the row (a column outside the guard's UPDATE OF list)
+    const ok = runAs(f.db, null, `UPDATE public.ledger_account SET name = 'qa renamed' WHERE id = '${c}';`);
     expect(ok.ok, ok.err).toBe(true);
   });
 });

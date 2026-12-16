@@ -39,12 +39,19 @@ afterAll(() => disconnect());
 
 const TEXT = (id: string) => `ledger account ${id} is a system account; its parent cannot change`;
 const parentOf = (id: string) => rowsOf(db, `SELECT coalesce(parent_id::text, '') FROM public.ledger_account WHERE id = '${id}'`)[0]![0]!;
-/** One UPDATE of parent_id as the superuser; resolves to what it threw, or null. The trigger is an invoker, so it binds every role that can reach the column. */
-async function superMove(id: string, parent: string | null, replica = false): Promise<{ code?: string; message?: string } | null> {
+/**
+ * One UPDATE of parent_id as the superuser; resolves to what it threw, or null. The trigger is an invoker, so it binds every role that can reach the column.
+ * POLY-212 (ruling §5): 30_shape now fires on UPDATE OF parent_id and refuses every role but poly_journal first, so the parent lock is isolated here by
+ * disabling 30_shape inside the same transaction (seceng-212-read SC5). A refusal rolls the ALTER back; a pass re-arms it ALWAYS before the commit.
+ * `shape: true` leaves 30_shape armed (the control below).
+ */
+async function superMove(id: string, parent: string | null, replica = false, shape = false): Promise<{ code?: string; message?: string } | null> {
   const c = await openSuper(db, w.manager.id);
   try {
     if (replica) await c.q('SET LOCAL session_replication_role = replica');
+    if (!shape) await c.q('ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape');
     await c.q(`UPDATE public.ledger_account SET parent_id = $1 WHERE id = $2`, [parent, id]);
+    if (!shape) await c.q('ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape');
     await c.commit();
     return null;
   } catch (e: any) {
@@ -76,6 +83,12 @@ describe('the lock refuses a move of a system account or a root (the new third c
   // Mutant: the check fires on any UPDATE of the row, not on a changed parent_id.
   it('setting 3200 to the parent it already has passes (the parent did not change)', async () => {
     expect(await superMove(r3200, root3000)).toBeNull();
+  });
+  // POLY-212: with 30_shape armed the superuser never reaches the parent lock; the move's one path is app.move_ledger_account.
+  it('control: with 30_shape armed, the superuser\'s move of a hand-added account is refused 42501 with the row-policy text, and 30_shape is ALWAYS again after every case', async () => {
+    expect(await superMove(handA, handB, false, true)).toEqual({ code: '42501', message: 'new row violates row-level security policy for table "ledger_account"' });
+    expect(parentOf(handA)).toBe(root3000);
+    expect(rowsOf(db, `SELECT tgenabled FROM pg_trigger WHERE tgname = 'ledger_account_30_shape'`)).toEqual([['A']]);
   });
   it('control: a manager has no UPDATE on parent_id at all: 42501 "permission denied for table ledger_account", before any trigger (0050:138, S8)', async () => {
     const x = await refusedAt(w.manager, (q) => q(`UPDATE public.ledger_account SET parent_id = $1 WHERE id = $2`, [handA, r3200]));
