@@ -158,7 +158,9 @@ const D4 = /^-?\d+\.\d{4}$/;
 describe('rowSeries: which rows carry a series (DESIGN 5.2 Sparkline)', () => {
   it('cash-nature rows (keyed by custodial) and card rows (keyed by ledger account), the hand-made card included; nothing else', async () => {
     const keys = (await series(w.manager, '1m')).map((s) => s.key).sort();
-    expect(keys).toEqual([id.checking, id.brokerage, id.savQ, id.savT, acct.card, acct.store].sort());
+    // the feed fixtures are savings custodials with a $0 cash account, which accountGroups lists under Cash: they carry a series too, with no point
+    const feedRows = ['fresh', 'failed', 'expired', 'never', 'onlyFailed', 'ended', 'handKept', 'noRange'].map((k) => id[k]!);
+    expect(keys).toEqual([id.checking, id.brokerage, id.savQ, id.savT, acct.card, acct.store, ...feedRows].sort());
     // every key is unique: the brokerage's cash row has a series, its marketable row none (a second entry under its custodial would be one)
     expect(new Set(keys).size).toBe(keys.length);
   });
@@ -290,7 +292,7 @@ describe('F1 (seceng): a member of two entities reads only the one asked for', (
   it('the control: the same member reading X gets X\'s card series and X\'s fed account (the seat is live, so the case above can fail)', async () => {
     const xs = await series(w.manager, '1m', o.x.e);
     expect(xs.length).toBeGreaterThan(0);
-    expect(xs.every((s) => o.accounts.includes(s.key) || [o.x.custodial, o.savings].includes(s.key)), 'every key is X\'s').toBe(true);
+    expect(xs.every((s) => o.accounts.includes(s.key) || [o.x.custodial, o.savings, id.xFed].includes(s.key)), 'every key is X\'s').toBe(true);
     expect(await fed(w.manager, o.x.e)).toEqual([{ custodialId: id.xFed, lastFedAt: '2026-03-09T21:07:31.000Z', attention: false }]);
   });
 });
