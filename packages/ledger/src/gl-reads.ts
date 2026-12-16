@@ -1,9 +1,32 @@
 // The General Ledger reads (POLY-206; seceng-206-read.md G1–G13): the chart's balances and computed equity, an account's register, the journal
 // list and one entry. Each runs as the caller under row-level security, gates on app.has_role(entity, 'viewer') before any other query (G1),
 // filters entity_id itself (G3), and writes nothing (G7). A refused caller, and an account or entry that is not the entity's, is LedgerRefused
-// (the routes' one 404); a bad query value, checked after the gate, is LedgerInputError `invalid` (400).
-import type { Tx } from '@poly/db';
-import type { AccountRegister, JournalList, JournalQuery, LedgerEntry, RegisterQuery } from './chart-types.ts';
+// (the routes' one 404); a bad query value, checked after the gate, is LedgerInputError `invalid` (400). No value of a query reaches SQL as text:
+// every one is a bound parameter, and a sort is a fixed fragment picked from a table (G8).
+import { sql, type Tx } from '@poly/db';
+import { LedgerInputError, LedgerRefused } from './errors.ts';
+import { UUID } from './entry-sql.ts';
+import {
+  JOURNAL_SORTS,
+  LEDGER_MAX_PAGE,
+  LEDGER_PAGE_SIZES,
+  type AccountClass,
+  type AccountRegister,
+  type EntryLeg,
+  type EntrySide,
+  type JournalList,
+  type JournalQuery,
+  type JournalRow,
+  type JournalSort,
+  type LedgerEntry,
+  type LedgerEntryStatus,
+  type LedgerPageSize,
+  type LedgerPostedBy,
+  type LedgerTrailEntry,
+  type RegisterQuery,
+  type RegisterRow,
+} from './chart-types.ts';
+import { entryTrails } from './manual-reads.ts';
 
 /**
  * The period the chart's income and expense rows count, ending `asOf`: `year` is 1 January of asOf's year to asOf (the Principal, Q-P2), so
@@ -22,25 +45,379 @@ export interface ChartBalances {
 /** Today in UTC, as the Dashboard and Custodial Accounts read it. */
 export const utcToday = (): string => new Date().toISOString().slice(0, 10);
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar day as `YYYY-MM-DD`, years 1000 to 9999. */
+function isDay(s: string): boolean {
+  if (!ISO_DATE.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s && s >= '1000-01-01';
+}
+
+// ---- money: numeric text at scale 4 in, two decimals out, rounded half away from zero as Postgres's round() does ------------------------------
+
+/** `-?digits(.digits)?` at any scale up to 4 → ten-thousandths. */
+function toScaled(s: string): bigint {
+  const neg = s.startsWith('-');
+  const [whole, frac = ''] = (neg ? s.slice(1) : s).split('.');
+  const v = BigInt(whole! + frac.padEnd(4, '0').slice(0, 4));
+  return neg ? -v : v;
+}
+/** Ten-thousandths → two decimals; never "-0.00". */
+function money(v: bigint): string {
+  const neg = v < 0n;
+  const a = neg ? -v : v;
+  const cents = (a + 50n) / 100n;
+  if (cents === 0n) return '0.00';
+  const digits = cents.toString().padStart(3, '0');
+  return `${neg ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+const onSide = (v: bigint, side: EntrySide): bigint => (side === 'debit' ? v : -v);
+
+// ---- the gate (G1) ------------------------------------------------------------------------------------------------------------------------
+
+/** Member (viewer+) or LedgerRefused; returns whether the caller is a manager. Runs before any other query of a read. */
+async function gate(tx: Tx, entityId: string): Promise<{ manager: boolean }> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerRefused();
+  const res = await tx.execute<{ member: boolean; manager: boolean }>(
+    sql`SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`,
+  );
+  if (!res.rows[0]?.member) throw new LedgerRefused();
+  return { manager: res.rows[0].manager };
+}
+
+/** Who posted, as the caller may see it (D54): a viewer never gets a name or an id. Member names are read for a manager only. */
+async function postedByOf(tx: Tx, entityId: string, manager: boolean): Promise<(actorId: string) => LedgerPostedBy> {
+  if (!manager) return () => ({ kind: 'manager' });
+  const res = await tx.execute<{ user_id: string; name: string }>(sql`SELECT m.user_id, m.name FROM app.my_entity_members() m WHERE m.entity_id = ${entityId}::uuid`);
+  const names = new Map(res.rows.map((r) => [r.user_id, r.name]));
+  return (actorId) => {
+    const name = names.get(actorId);
+    return name === undefined ? { kind: 'former' } : { kind: 'member', name };
+  };
+}
+
+// ---- query values (G8): checked after the gate ---------------------------------------------------------------------------------------------
+
+const invalid = (what: string): never => {
+  throw new LedgerInputError('invalid', what);
+};
+function pageOf(v: string | null | undefined): number {
+  if (v === null || v === undefined) return 1;
+  if (!/^[1-9][0-9]{0,5}$/.test(v)) return invalid('page');
+  const n = Number(v);
+  return n <= LEDGER_MAX_PAGE ? n : invalid('page');
+}
+function sizeOf(v: string | null | undefined): LedgerPageSize {
+  if (v === null || v === undefined) return LEDGER_PAGE_SIZES[0];
+  const n = LEDGER_PAGE_SIZES.find((s) => String(s) === v);
+  return n ?? invalid('size');
+}
+
+// ---- the chart (inventory §3.1) ------------------------------------------------------------------------------------------------------------
+
 /**
  * Every account's balance and rolled-up total at `asOf`, and the two computed equity lines, in one aggregate query (G9). Called by chartTree
- * after its own gate. SEAM: not built.
+ * after its own gate. Balance-sheet accounts count every line dated on or before `asOf`; income and expense accounts count `period`. Totals roll
+ * up by parent id (never by number: POLY-212 renumbers), summed debit-positive and shown on each row's own normal side, so a contra child comes
+ * off its parent's total by itself.
  */
-export async function chartBalances(_tx: Tx, _entityId: string, _asOf: string): Promise<ChartBalances> {
-  throw new Error('POLY-206 seam: chartBalances not built');
+export async function chartBalances(tx: Tx, entityId: string, asOf: string): Promise<ChartBalances> {
+  if (!isDay(asOf)) throw new LedgerInputError('invalid', 'asOf');
+  const yearStart = `${asOf.slice(0, 4)}-01-01`;
+  const from = CATEGORY_PERIOD === 'year' ? yearStart : `${asOf.slice(0, 7)}-01`;
+  const res = await tx.execute<{ id: string; parent_id: string | null; normal_side: EntrySide; s: string; re: string; ni: string }>(sql`
+    SELECT a.id, a.parent_id, a.normal_side,
+           coalesce(sum(x.base_amount) FILTER (WHERE a.class IN ('asset', 'liability', 'equity') OR x.posting_date >= ${from}::date), 0)::numeric(24,4)::text AS s,
+           coalesce(sum(x.base_amount) FILTER (WHERE a.class IN ('income', 'expense') AND x.posting_date < ${yearStart}::date), 0)::numeric(24,4)::text AS re,
+           coalesce(sum(x.base_amount) FILTER (WHERE a.class IN ('income', 'expense') AND x.posting_date >= ${yearStart}::date), 0)::numeric(24,4)::text AS ni
+      FROM public.ledger_account a
+      LEFT JOIN (SELECT l.account_id, l.base_amount, e.posting_date
+                   FROM public.journal_line l
+                   JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+                  WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+     WHERE a.entity_id = ${entityId}::uuid
+     GROUP BY a.id`);
+  const own = new Map<string, bigint>();
+  const children = new Map<string, string[]>();
+  let re = 0n;
+  let ni = 0n;
+  for (const r of res.rows) {
+    own.set(r.id, toScaled(r.s));
+    re += toScaled(r.re);
+    ni += toScaled(r.ni);
+    if (r.parent_id !== null) children.set(r.parent_id, [...(children.get(r.parent_id) ?? []), r.id]);
+  }
+  // Post-order over the parent links, iteratively (a deep chart never meets the call stack).
+  const total = new Map<string, bigint>();
+  const roots = res.rows.filter((r) => r.parent_id === null || !own.has(r.parent_id)).map((r) => r.id);
+  for (const root of roots) {
+    const stack: [string, boolean][] = [[root, false]];
+    while (stack.length > 0) {
+      const [id, done] = stack.pop()!;
+      if (done) {
+        total.set(id, (children.get(id) ?? []).reduce((n, c) => n + (total.get(c) ?? 0n), own.get(id) ?? 0n));
+        continue;
+      }
+      stack.push([id, true]);
+      for (const c of children.get(id) ?? []) stack.push([c, false]);
+    }
+  }
+  const byAccount = new Map<string, { balance: string; total: string }>();
+  for (const r of res.rows) {
+    byAccount.set(r.id, { balance: money(onSide(own.get(r.id)!, r.normal_side)), total: money(onSide(total.get(r.id) ?? own.get(r.id)!, r.normal_side)) });
+  }
+  // Credit-positive: income is stored as credits (negative), so a profit is the negated sum.
+  return { asOf, period: { from, to: asOf }, byAccount, equity: { retainedEarnings: money(-re), netIncome: money(-ni) } };
 }
 
-/** One account's register at `asOf` (default UTC today): live rows only, newest first, a running balance that ends at the chart's balance. SEAM: not built. */
-export async function accountRegister(_tx: Tx, _entityId: string, _accountId: string, _q: RegisterQuery, _asOf?: string): Promise<AccountRegister> {
-  throw new Error('POLY-206 seam: accountRegister not built');
+// ---- the register (inventory §3.2; the lead's plan Q-A1, Q-A2) -----------------------------------------------------------------------------
+
+/**
+ * One account's register at `asOf` (default UTC today): one row per entry with a line on the account dated on or before `asOf`, newest first.
+ * An original and its reversal are left out together when both are dated on or before `asOf` (each then nets to nothing); a reversal dated
+ * after `asOf` has not happened yet, so its original stays a row. `balance` is every line dated on or before `asOf`, as the chart reads it.
+ */
+export async function accountRegister(tx: Tx, entityId: string, accountId: string, q: RegisterQuery, asOf: string = utcToday()): Promise<AccountRegister> {
+  await gate(tx, entityId);
+  if (typeof accountId !== 'string' || !UUID.test(accountId)) throw new LedgerRefused();
+  const acct = await tx.execute<{
+    id: string; number: string; name: string; path: string; class: AccountClass; normal_side: EntrySide; contra: boolean; inactive: boolean;
+    c_id: string | null; c_name: string | null; c_institution: string | null; c_type: string | null; c_mask: string | null;
+  }>(sql`
+    WITH RECURSIVE up(id, parent_id, path, steps) AS (
+      SELECT a.id, a.parent_id, a.name::text, 0 FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid
+      UNION ALL
+      SELECT p.id, p.parent_id, p.name || ' › ' || up.path, up.steps + 1
+        FROM public.ledger_account p JOIN up ON p.id = up.parent_id WHERE p.entity_id = ${entityId}::uuid AND up.steps < 50)
+    SELECT a.id, a.number, a.name, (SELECT u.path FROM up u WHERE u.parent_id IS NULL) AS path, a.class, a.normal_side, a.contra,
+           a.inactive_at IS NOT NULL AS inactive,
+           k.id AS c_id, k.name AS c_name, k.institution AS c_institution, k.account_type AS c_type, k.number_mask AS c_mask
+      FROM public.ledger_account a
+      LEFT JOIN public.custodial_account k ON k.entity_id = a.entity_id AND k.id = a.custodial_account_id
+     WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid`);
+  const a = acct.rows[0];
+  if (!a) throw new LedgerRefused();
+  const page = pageOf(q.page);
+  const size = sizeOf(q.size);
+  if (!isDay(asOf)) invalid('asOf');
+  const sign = a.normal_side === 'debit' ? sql`1` : sql`-1`;
+
+  const bal = await tx.execute<{ s: string }>(sql`
+    SELECT coalesce(sum(l.base_amount), 0)::numeric(24,4)::text AS s
+      FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+     WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date`);
+
+  const rows = await tx.execute<{
+    entry_id: string; journal_number: string; posting_date: string; description: string; status: LedgerEntryStatus;
+    debit: string; credit: string; balance: string; total: number;
+  }>(sql`
+    WITH ent AS (
+      SELECT e.id, e.journal_number, e.posting_date, e.description, e.reverses_entry_id, e.replaces_entry_id,
+             coalesce(sum(l.base_amount) FILTER (WHERE l.base_amount > 0), 0) AS d,
+             coalesce(-sum(l.base_amount) FILTER (WHERE l.base_amount < 0), 0) AS c,
+             sum(l.base_amount) AS net
+        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+       WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date
+       GROUP BY e.id),
+    kept AS (
+      SELECT x.* FROM ent x
+       WHERE NOT (x.reverses_entry_id IS NOT NULL AND EXISTS (SELECT 1 FROM ent o WHERE o.id = x.reverses_entry_id))
+         AND NOT EXISTS (SELECT 1 FROM ent r WHERE r.reverses_entry_id = x.id)),
+    run AS (
+      SELECT k.*, sum(k.net) OVER (ORDER BY k.posting_date, k.journal_number ROWS UNBOUNDED PRECEDING) AS after, count(*) OVER () AS n FROM kept k)
+    SELECT r.id AS entry_id, r.journal_number::text, r.posting_date::text, r.description,
+           CASE WHEN r.reverses_entry_id IS NOT NULL THEN 'reversal'
+                WHEN r.replaces_entry_id IS NOT NULL
+                  OR EXISTS (SELECT 1 FROM public.journal_entry_original g WHERE g.entity_id = ${entityId}::uuid AND g.entry_id = r.id) THEN 'corrected'
+                ELSE 'posted' END AS status,
+           round(r.d, 2)::text AS debit, round(r.c, 2)::text AS credit, round(r.after * ${sign}, 2)::text AS balance, r.n::int AS total
+      FROM run r
+     ORDER BY r.posting_date DESC, r.journal_number DESC
+     LIMIT ${size} OFFSET ${(page - 1) * size}`);
+  const total = rows.rows[0]?.total ?? (page === 1 ? 0 : await countKept(tx, entityId, accountId, asOf));
+  return {
+    account: {
+      id: a.id, number: a.number, name: a.name, path: a.path, class: a.class, normalSide: a.normal_side, contra: a.contra, inactive: a.inactive,
+      custodial: a.c_id === null ? null : { id: a.c_id, name: a.c_name!, institution: a.c_institution!, accountType: a.c_type!, numberLast4: a.c_mask },
+    },
+    asOf,
+    balance: money(onSide(toScaled(bal.rows[0]!.s), a.normal_side)),
+    rows: rows.rows.map((r): RegisterRow => ({
+      entryId: r.entry_id, journalNumber: r.journal_number, postingDate: r.posting_date, description: r.description, status: r.status,
+      debit: twoPlaces(r.debit), credit: twoPlaces(r.credit), balance: twoPlaces(r.balance),
+    })),
+    page,
+    size,
+    total,
+  };
 }
 
-/** The entity's journal entries dated in [from, to], every entry a row (reversals included), sorted and paged. SEAM: not built. */
-export async function journalEntries(_tx: Tx, _entityId: string, _q: JournalQuery): Promise<JournalList> {
-  throw new Error('POLY-206 seam: journalEntries not built');
+/** A page past the end has no row to carry the count; this reads it. */
+async function countKept(tx: Tx, entityId: string, accountId: string, asOf: string): Promise<number> {
+  const res = await tx.execute<{ n: number }>(sql`
+    WITH ent AS (
+      SELECT DISTINCT e.id, e.reverses_entry_id
+        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+       WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date)
+    SELECT count(*)::int AS n FROM ent x
+     WHERE NOT (x.reverses_entry_id IS NOT NULL AND EXISTS (SELECT 1 FROM ent o WHERE o.id = x.reverses_entry_id))
+       AND NOT EXISTS (SELECT 1 FROM ent r WHERE r.reverses_entry_id = x.id)`);
+  return res.rows[0]?.n ?? 0;
 }
 
-/** One entry with every leg, its trail and who posted it as the caller may see it. SEAM: not built. */
-export async function ledgerEntry(_tx: Tx, _entityId: string, _entryId: string): Promise<LedgerEntry> {
-  throw new Error('POLY-206 seam: ledgerEntry not built');
+/** Postgres prints a rounded zero as "0.00" and a negative as "-x.yz"; this only guards the "-0.00" a driver could hand back. */
+const twoPlaces = (s: string): string => (/^-0\.00$/.test(s) ? '0.00' : s);
+
+// ---- the journal list (inventory §3.3) -----------------------------------------------------------------------------------------------------
+
+/** G8: each sort is a fixed fragment; the input only picks the key. Ties go by journal number in the sort's direction. */
+const ORDER: Record<JournalSort, ReturnType<typeof sql>> = {
+  date_desc: sql`e.posting_date DESC, e.journal_number DESC`,
+  date_asc: sql`e.posting_date ASC, e.journal_number ASC`,
+  amount_desc: sql`amt.amount DESC, e.journal_number DESC`,
+  amount_asc: sql`amt.amount ASC, e.journal_number ASC`,
+  jid_desc: sql`e.journal_number DESC`,
+  jid_asc: sql`e.journal_number ASC`,
+};
+
+/** The entity's journal entries dated in [from, to], every entry a row (reversals included), sorted and paged. */
+export async function journalEntries(tx: Tx, entityId: string, q: JournalQuery): Promise<JournalList> {
+  const { manager } = await gate(tx, entityId);
+  const today = utcToday();
+  const from = q.from ?? `${today.slice(0, 7)}-01`;
+  const to = q.to ?? today;
+  if (!isDay(from) || !isDay(to) || from > to) invalid('range');
+  const sort: JournalSort = q.sort === null || q.sort === undefined ? JOURNAL_SORTS[0] : ((JOURNAL_SORTS as readonly string[]).includes(q.sort) ? (q.sort as JournalSort) : invalid('sort'));
+  let page = pageOf(q.page);
+  const size = sizeOf(q.size);
+  const base = sql`
+      FROM public.journal_entry e
+      JOIN LATERAL (SELECT coalesce(sum(l.base_amount) FILTER (WHERE l.base_amount > 0), 0) AS amount
+                      FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = e.id) amt ON true
+     WHERE e.entity_id = ${entityId}::uuid AND e.posting_date BETWEEN ${from}::date AND ${to}::date`;
+
+  // `focus`: an entry of this entity in the range moves the answer to its page; anything else is ignored (G3).
+  if (typeof q.focus === 'string' && UUID.test(q.focus)) {
+    const at = await tx.execute<{ rn: number }>(sql`
+      SELECT x.rn::int AS rn FROM (SELECT e.id, row_number() OVER (ORDER BY ${ORDER[sort]}) AS rn ${base}) x WHERE x.id = ${q.focus.toLowerCase()}::uuid`);
+    if (at.rows[0]) page = Math.ceil(at.rows[0].rn / size);
+  }
+
+  const res = await tx.execute<{
+    id: string; journal_number: string; posting_date: string; description: string; actor_id: string; amount: string; total: number;
+    reverses: string | null; reversed_by: string | null; replaces: string | null; combined: string[] | null;
+  }>(sql`
+    SELECT e.id, e.journal_number::text, e.posting_date::text, e.description, e.actor_id, round(amt.amount, 2)::text AS amount, count(*) OVER ()::int AS total,
+           (SELECT o.journal_number::text FROM public.journal_entry o WHERE o.entity_id = e.entity_id AND o.id = e.reverses_entry_id) AS reverses,
+           (SELECT r.journal_number::text FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id) AS reversed_by,
+           (SELECT p.journal_number::text FROM public.journal_entry p WHERE p.entity_id = e.entity_id AND p.id = e.replaces_entry_id) AS replaces,
+           (SELECT array_agg(o.journal_number::text ORDER BY o.journal_number)
+              FROM public.journal_entry_original g JOIN public.journal_entry o ON o.entity_id = g.entity_id AND o.id = g.original_id
+             WHERE g.entity_id = e.entity_id AND g.entry_id = e.id) AS combined
+    ${base}
+     ORDER BY ${ORDER[sort]}
+     LIMIT ${size} OFFSET ${(page - 1) * size}`);
+  const total = res.rows[0]?.total ?? (await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n ${base}`)).rows[0]?.n ?? 0;
+  const by = await postedByOf(tx, entityId, manager);
+  return {
+    rows: res.rows.map((r): JournalRow => {
+      const corrects = [...new Set([...(r.replaces === null ? [] : [r.replaces]), ...(r.combined ?? [])])].sort((x, y) => (BigInt(x) < BigInt(y) ? -1 : 1));
+      return {
+        entryId: r.id, journalNumber: r.journal_number, postingDate: r.posting_date, description: r.description, postedBy: by(r.actor_id),
+        status: statusOf(r.reverses, r.reversed_by, corrects.length > 0), amount: twoPlaces(r.amount),
+        reverses: r.reverses, reversedBy: r.reversed_by, corrects,
+      };
+    }),
+    from, to, sort, page, size, total,
+  };
+}
+
+/** A reversal first, then a reversed entry (no longer live), then one that replaces or combines another. */
+function statusOf(reverses: string | null, reversedBy: string | null, corrects: boolean): LedgerEntryStatus {
+  if (reverses !== null) return 'reversal';
+  if (reversedBy !== null) return 'reversed';
+  return corrects ? 'corrected' : 'posted';
+}
+
+// ---- one entry (inventory §3.4; Q-S1) ------------------------------------------------------------------------------------------------------
+
+/** Every leg of each entry, in line order, with its account's path, tax treatment, class, side, contra flag and whether it is custodial. */
+async function legsFor(tx: Tx, entityId: string, ids: readonly string[]): Promise<Map<string, EntryLeg[]>> {
+  const out = new Map<string, EntryLeg[]>();
+  if (ids.length === 0) return out;
+  const res = await tx.execute<{ entry_id: string; account_id: string; number: string; path: string; side: EntrySide; amount: string; memo: string | null; tax_tag: string | null; class: AccountClass; normal_side: EntrySide; contra: boolean; custodial: boolean }>(sql`
+    WITH RECURSIVE tree AS (
+      SELECT a.id, a.number, a.name::text AS path FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      UNION ALL
+      SELECT c.id, c.number, tree.path || ' › ' || c.name FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
+    SELECT l.entry_id, l.account_id, tree.number, tree.path, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side,
+           round(abs(l.native_amount), 2)::text AS amount, l.memo, a.tax_tag, a.class, a.normal_side, a.contra, a.custodial_account_id IS NOT NULL AS custodial
+      FROM public.journal_line l
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+      JOIN tree ON tree.id = l.account_id
+     WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})
+     ORDER BY l.entry_id, l.line_no`);
+  for (const r of res.rows) {
+    out.set(r.entry_id, [...(out.get(r.entry_id) ?? []), {
+      accountId: r.account_id, number: r.number, path: r.path, side: r.side, amount: r.amount, memo: r.memo, taxTag: r.tax_tag,
+      class: r.class, normalSide: r.normal_side, contra: r.contra, custodial: r.custodial,
+    }]);
+  }
+  return out;
+}
+
+/** One entry with every leg, its trail and who posted it as the caller may see it (D54). */
+export async function ledgerEntry(tx: Tx, entityId: string, entryId: string): Promise<LedgerEntry> {
+  const { manager } = await gate(tx, entityId);
+  if (typeof entryId !== 'string' || !UUID.test(entryId)) throw new LedgerRefused();
+  const head = await tx.execute<{
+    id: string; journal_number: string; posting_date: string; description: string; actor_id: string; posted_at: string; source_ref: string | null;
+    original_source: string | null; reverses: string | null; reversed_by: string | null; replaces: string | null; combined: string[] | null;
+  }>(sql`
+    SELECT e.id, e.journal_number::text, e.posting_date::text, e.description, e.actor_id,
+           to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS posted_at, e.source_ref,
+           o.source_ref AS original_source, o.journal_number::text AS reverses,
+           (SELECT r.journal_number::text FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id) AS reversed_by,
+           (SELECT p.journal_number::text FROM public.journal_entry p WHERE p.entity_id = e.entity_id AND p.id = e.replaces_entry_id) AS replaces,
+           (SELECT array_agg(x.journal_number::text ORDER BY x.journal_number)
+              FROM public.journal_entry_original g JOIN public.journal_entry x ON x.entity_id = g.entity_id AND x.id = g.original_id
+             WHERE g.entity_id = e.entity_id AND g.entry_id = e.id) AS combined
+      FROM public.journal_entry e
+      LEFT JOIN public.journal_entry o ON o.entity_id = e.entity_id AND o.id = e.reverses_entry_id
+     WHERE e.entity_id = ${entityId}::uuid AND e.id = ${entryId}::uuid`);
+  const h = head.rows[0];
+  if (!h) throw new LedgerRefused();
+  const by = await postedByOf(tx, entityId, manager);
+  const trail = (await entryTrails(tx, entityId, [h.id])).get(h.id) ?? [];
+  // The trail names entries by journal number; their legs are read once, together, by id (no query per trail entry).
+  const numbers = [...new Set(trail.map((t) => t.journalNumber))];
+  const ids = numbers.length === 0 ? [] : (await tx.execute<{ id: string; journal_number: string }>(sql`
+    SELECT e.id, e.journal_number::text FROM public.journal_entry e
+     WHERE e.entity_id = ${entityId}::uuid AND e.journal_number IN (${sql.join(numbers.map((n) => sql`${n}::bigint`), sql`, `)})`)).rows;
+  const idOf = new Map(ids.map((r) => [r.journal_number, r.id]));
+  const legs = await legsFor(tx, entityId, [h.id, ...ids.map((r) => r.id)]);
+  const lines = legs.get(h.id) ?? [];
+  const cents = lines.filter((l) => l.side === 'debit').reduce((n, l) => n + toScaled(l.amount), 0n);
+  const corrects = [...(h.replaces === null ? [] : [h.replaces]), ...(h.combined ?? [])];
+  const status = statusOf(h.reverses, h.reversed_by, corrects.length > 0);
+  const src = h.source_ref ?? h.original_source;
+  return {
+    entryId: h.id,
+    journalNumber: h.journal_number,
+    postingDate: h.posting_date,
+    description: h.description,
+    postedBy: by(h.actor_id),
+    postedAt: h.posted_at,
+    status,
+    source: src === 'manual' ? 'entry' : src === 'opening' ? 'opening' : src === 'adjustment' ? 'adjustment' : 'import',
+    amount: money(cents),
+    lines,
+    trail: trail.map((t): LedgerTrailEntry => ({
+      journalNumber: t.journalNumber, role: t.role, depth: t.depth, postingDate: t.postingDate, postedBy: by(t.actorId), postedAt: t.postedAt,
+      lines: legs.get(idOf.get(t.journalNumber) ?? '') ?? [], replacedBy: t.replacedBy,
+    })),
+    reverses: h.reverses,
+    reversedBy: h.reversed_by,
+    canCorrect: manager && status !== 'reversal' && status !== 'reversed',
+  };
 }

@@ -9,7 +9,7 @@ import { guarded, nextChildNumber, refused } from './internal.ts';
 import { CUSTODIAL_TYPES, GROUP_KEYS, type ChartAdd, type ChartRow, type ChartTree, type CustodialType, type GroupKey } from './chart-types.ts';
 import { postableAccounts } from './reads.ts';
 import { liveOpenings } from './manual-reads.ts';
-import { utcToday } from './gl-reads.ts';
+import { chartBalances, utcToday } from './gl-reads.ts';
 
 export { GROUP_KEYS };
 export type { GroupKey };
@@ -426,6 +426,8 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
         FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid ORDER BY f.starts_on`);
     for (const r of fr.rows) feeds.set(r.custodial, [...(feeds.get(r.custodial) ?? []), { start: r.start, end: r.end }]);
   }
+  // POLY-206: every account's balance and total at asOf, and the computed equity lines; one query for the whole chart, any member.
+  const balances = await chartBalances(tx, entityId, asOf);
   const hasChild = new Set<string>();
   const hasActiveChild = new Set<string>();
   const contraIds = new Set(rows.rows.filter((r) => r.contra).map((r) => r.id));
@@ -472,13 +474,12 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
       canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,
       canAdjust: locked && manager && !r.inactive && feedRanges.length > 0,
       feedRanges,
-      // POLY-206 SEAM: chartBalances fills these in the build.
-      balance: '0.00',
-      total: '0.00',
+      // POLY-206: from the one aggregate query below (G9).
+      balance: balances.byAccount.get(r.id)?.balance ?? '0.00',
+      total: balances.byAccount.get(r.id)?.total ?? '0.00',
     };
   });
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];
-  // POLY-206 SEAM: asOf, period and equity come from chartBalances in the build.
   return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes,
-    asOf, period: { from: asOf, to: asOf }, equity: { retainedEarnings: '0.00', netIncome: '0.00' } };
+    asOf: balances.asOf, period: balances.period, equity: balances.equity };
 }
