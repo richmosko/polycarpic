@@ -9,6 +9,7 @@
   import { tick, untrack } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
+  import { placeByPath } from '../accounts/picker';
   import { ACCT_COPY } from '../accounts/copy';
   import { PICKER_FOOT } from '../journal/copy';
   import { textProblem, TEXT_PROBLEM } from '../journal/model';
@@ -97,7 +98,7 @@
   const pickItems = $derived<PickerItem[]>(
     listed.map((a) => {
       const parts = a.path.split(' › ');
-      return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null };
+      return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, ...placeByPath(a) };
     }),
   );
   const asItem = (id: string, number: string | null, path: string | null): PickerItem => {

@@ -24,7 +24,7 @@
   import EditDialog from './EditDialog.svelte';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
-  import { groupHasChildren, isBare, marked, matchSpans, pathOf, rowsOf, tagsFor } from './view';
+  import { groupHasChildren, isBare, marked as markParts, matchSpans, pathOf, rowsOf, tagsFor } from './view';
   import { allClosed, countsUnder, keepClosed, keptClosed, startClosed, visibleRows } from './tree';
 
   let {
@@ -64,7 +64,7 @@
   /** Depth indents the name, never the number: none for a root or an account directly under one, then `first` for the next level and `step` for each after. */
   const indent = (r: { parentId: string | null; depth: number }, first: number, step: number) => (r.parentId === null || r.depth === 0 ? 0 : first + (r.depth - 1) * step);
   const setAll = (next: Set<string>) => keepClosed(entity.id, (closed = next));
-  const parts = (r: { number: string; name: string }) => marked(r.name, searching ? matchSpans(r, query) : null);
+  const parts = (r: { number: string; name: string }) => markParts(r.name, searching ? matchSpans(r, query) : null);
 
   let adding = $state<{ parentId: string | null } | null>(null);
   let custodial = $state<{ types: CustodialType[]; row: CategoryAccount | null; known: Set<string> } | null>(null);

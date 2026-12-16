@@ -6,10 +6,10 @@
   import { invalidateAll } from '$app/navigation';
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
-  import { createEntity } from './api';
+  import { chartChoices, createEntity, previewRows } from './api';
   import { CHOOSE_TYPE, FAILED, TAX_INFO, TYPE_INFO, nameTaken, orderTax, type CreatableType, type TaxClassification } from './copy';
   import TemplateField from './TemplateField.svelte';
-  import TemplatePreview, { type PreviewRow } from './TemplatePreview.svelte';
+  import TemplatePreview from './TemplatePreview.svelte';
   import { TEMPLATE_NAMES, TPL_COPY, createdToast, ownTemplate, previewSubtitle, refusalText, type Choice, type CopySource, type Template } from './templates';
 
   let {
@@ -20,9 +20,6 @@
     resetCodeNeeded,
     returnFocus,
     onclose,
-    templates,
-    sources,
-    preview,
     oncreated,
   }: {
     /** The creatable types and each one's tax classifications, from the server's own lists. */
@@ -33,11 +30,6 @@
     resetCodeNeeded: boolean;
     returnFocus: () => HTMLElement | null;
     onclose: () => void;
-    /** POLY-209: the four built-in templates and the entities whose chart the person may copy. */
-    templates: readonly Template[];
-    sources: readonly CopySource[];
-    /** The rows Preview shows for a choice; null when they can't be read. */
-    preview: (c: Choice) => Promise<PreviewRow[] | null>;
     /** After 201: the created toast's words and the new entity's id, for Open its chart. */
     oncreated: (text: string, id: string | null) => void;
   } = $props();
@@ -57,6 +49,20 @@
   let box = $state<HTMLElement | null>(null);
 
   // The chart template (POLY-209): the type's own is chosen to start; changing Type changes it only until the person picks one.
+  // The four built-in templates and the entities whose chart the person may copy, read as the dialog opens. If the read fails the
+  // field stays away and Create sends no choice: the server gives the type's own template.
+  let templates = $state<Template[]>([]);
+  let sources = $state<CopySource[]>([]);
+  let choicesRead = $state(false);
+  $effect(() => {
+    void chartChoices().then((c) => {
+      if (!c) return;
+      templates = c.templates;
+      sources = c.sources;
+      choicesRead = true;
+      if (type && !picked) choice = { kind: 'template', key: ownTemplate(type, templates) };
+    });
+  });
   let choice = $state<Choice | null>(null);
   let picked = $state(false);
   let refusal = $state('');
@@ -95,7 +101,7 @@
     refusal = '';
     const sent = name.trim();
     const sentChoice = choice;
-    const chart = sentChoice?.kind === 'copy' ? { copyFrom: sentChoice.id } : sentChoice ? { chartTemplate: sentChoice.key } : {};
+    const chart = !choicesRead ? {} : sentChoice?.kind === 'copy' ? { copyFrom: sentChoice.id } : sentChoice ? { chartTemplate: sentChoice.key } : {};
     const r = await createEntity({ name: sent, type, taxClassification: tax, ...chart });
     if (r.status === 401) return location.assign('/sign-in');
     if (r.status === 201) {
@@ -222,7 +228,7 @@
               </select>
               <p id="ne-tax-help" class="text-muted-foreground mt-0.5 text-[13px]">{tax ? TAX_INFO[tax]?.help : ''}</p>
             </div>
-            {#if choice}
+            {#if choice && choicesRead}
               <TemplateField {type} {name} {templates} {sources} {choice} onchoose={pickChoice} disabled={busy} onpreview={(opener) => (previewing = { choice: choice!, opener })} />
             {/if}
           {/if}
@@ -245,7 +251,7 @@
       title={src ? TPL_COPY.copyOf(src.name) : pv.choice.kind === 'template' ? `${TEMPLATE_NAMES[pv.choice.key]} template` : ''}
       subtitle={src ? previewSubtitle(name, { source: src }) : tpl ? previewSubtitle(name, { template: tpl }) : ''}
       foot={src ? TPL_COPY.previewFootCopy : TPL_COPY.previewFoot}
-      load={() => preview(pv.choice)}
+      load={() => previewRows(pv.choice)}
       onback={() => ((previewing = null), pv.opener.focus())}
       onuse={() => (pickChoice(pv.choice), (previewing = null), pv.opener.focus())}
     />

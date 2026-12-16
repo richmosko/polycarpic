@@ -6,6 +6,7 @@
   import { badAmount, emptyLine, MAX_LINES, totals, type EditLine } from './edit';
   import { cents, decimal, money } from './money';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
+  import { placeByPath } from '../accounts/picker';
   import type { PostableAccount, ReviewRow, Side } from './types';
 
   /** A locked line read from a posted entry (POLY-219 §5 `bankLines`); `from` names the entry it came from when several are combined (POLY-223). */
@@ -100,7 +101,7 @@
   const pickItems = $derived<PickerItem[]>(
     accounts.map((a) => {
       const parts = a.path.split(' › ');
-      return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null };
+      return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, ...placeByPath(a) };
     }),
   );
 </script>

@@ -62,8 +62,8 @@ export function placeIn<T extends { id: string; parentId: string | null; number:
   return { group: { number: root.number, name: root.name }, depth: above.length - 1, trail: above.slice(1).map((p) => p.name).join(' › ') };
 }
 
-/** The same from the picker data a server read gives (`groupNumber`, `groupName`, `depth`) and the account's path from its root, itself included. */
+/** The same from the picker data a server read gives (`groupNumber`, `groupName`, `depth` with the root at 0) and the account's path from its root, itself included. */
 export function placeByPath(a: { groupNumber: string; groupName: string; depth: number; path: string }): Required<Pick<Groupable, 'group' | 'depth' | 'trail'>> {
   const names = a.path.split(' › ');
-  return { group: { number: a.groupNumber, name: a.groupName }, depth: a.depth, trail: names.slice(1, -1).join(' › ') };
+  return { group: { number: a.groupNumber, name: a.groupName }, depth: a.depth - 1, trail: names.slice(1, -1).join(' › ') };
 }

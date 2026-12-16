@@ -1,7 +1,8 @@
 // The Entities screen's changes go through /api/v1 as JSON (ruling R4). An error body is a code and nothing else (seceng S7): the page
 // maps the code to the drawn words, and nothing the service sends is ever shown.
 import type { Role } from './copy';
-import { readRefusal, type CopyRefusal } from './templates';
+import { readRefusal, type Choice, type CopyRefusal, type CopySource, type Template } from './templates';
+import type { PreviewRow } from './TemplatePreview.svelte';
 
 export type Answer = { status: number; code: string | null; withdrawnOffer?: Role };
 
@@ -61,5 +62,44 @@ export async function createEntity(body: Record<string, unknown>, fetcher: typeo
     };
   } catch {
     return { status: 0, code: null, id: null, categories: null, others: null, refusal: null };
+  }
+}
+
+/** The chooser's data (GET /entities/chart-templates): null when it can't be read, and New entity then sends no choice (the type's template). */
+export async function chartChoices(fetcher: typeof fetch = fetch): Promise<{ templates: Template[]; sources: CopySource[] } | null> {
+  try {
+    const r = await fetcher('/api/v1/entities/chart-templates');
+    if (!r.ok) return null;
+    const b = (await r.json()) as { templates: (Omit<Template, 'othersEquity'> & { othersEquity?: boolean })[]; sources: (Omit<CopySource, 'type'> & { type: string | null })[] };
+    return {
+      templates: b.templates.map((t) => ({ ...t, othersEquity: t.othersEquity ?? false })),
+      sources: b.sources.map((s) => ({ ...s, type: s.type ?? '' })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+type WireRow = { number: string; name: string; depth: number; class: PreviewRow['class']; contra: boolean; taxTag: string | null };
+/** The wire's flat rows (number order, depth from the root at 0) as a tree: each row's parent is the last row one level up before it. */
+export function treeOf(rows: readonly WireRow[]): PreviewRow[] {
+  const stack: string[] = [];
+  return rows.map((r) => {
+    stack.length = r.depth;
+    const row: PreviewRow = { id: r.number, parentId: r.depth > 0 ? (stack[r.depth - 1] ?? null) : null, number: r.number, name: r.name, class: r.class, taxTag: r.taxTag, contra: r.contra, normalSide: (r.class === 'asset' || r.class === 'expense') !== r.contra ? 'debit' : 'credit' };
+    stack[r.depth] = r.number;
+    return row;
+  });
+}
+
+/** Preview's rows for a choice; null when the read fails or the source is gone (404 copy_source). */
+export async function previewRows(choice: Choice, fetcher: typeof fetch = fetch): Promise<PreviewRow[] | null> {
+  const path = choice.kind === 'template' ? `/api/v1/entities/chart-templates/${encodeURIComponent(choice.key)}` : `/api/v1/entities/${encodeURIComponent(choice.id)}/copy-preview`;
+  try {
+    const r = await fetcher(path);
+    if (!r.ok) return null;
+    return treeOf(((await r.json()) as { rows: WireRow[] }).rows);
+  } catch {
+    return null;
   }
 }

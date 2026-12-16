@@ -19,7 +19,7 @@ const info = (over: Partial<LinkedInfoIn> = {}): LinkedInfoIn => ({
   staged: { count: 1, first: { date: '2026-09-13', payee: 'Comcast', amount: '-42.00' } },
   ...over,
 });
-const locked: EntryAccount = { id: 'a1', number: '1100-001', name: 'Bank Y checking', path: 'Assets › Cash › Bank Y checking', class: 'asset', normalSide: 'debit', contra: false, takes: 'custodial', lockedAccount: true, feedRanges: [] }; // contra: POLY-215 type-only fixture change
+const locked: EntryAccount = { id: 'a1', number: '1100-001', name: 'Bank Y checking', path: 'Assets › Cash › Bank Y checking', class: 'asset', normalSide: 'debit', contra: false, takes: 'custodial', lockedAccount: true, feedRanges: [], groupNumber: '1000', groupName: 'Assets', depth: 2 }; // contra: POLY-215, group fields: POLY-209, type-only fixture changes
 
 describe('linkedCards', () => {
   it('offers Adjust balance to a manager whose locked account is known', () => {

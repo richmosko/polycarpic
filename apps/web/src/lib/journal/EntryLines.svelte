@@ -2,6 +2,7 @@
   // The lines of a hand entry: every line the manager's, account, memo, debit and credit, with what each line does to its account under it.
   import { tick } from 'svelte';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
+  import { placeByPath } from '../accounts/picker';
   import Icon from '../shell/Icon.svelte';
   import NormalBadge from './NormalBadge.svelte';
   import ContraBadge from '../accounts/ContraBadge.svelte';
@@ -47,7 +48,7 @@
   const listedIds = $derived(new Set(accounts.map((a) => a.id)));
   // `contra` stays null here on purpose: a contra account's badge takes the Dr/Cr marker's place at the option's end (the badge snippet);
   // setting it would draw a second badge after the name.
-  const asItem = (a: EntryAccount): PickerItem => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined, contra: null });
+  const asItem = (a: EntryAccount): PickerItem => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined, contra: null, ...placeByPath(a) });
   /** A line's account that no longer takes entries: it stays on the line, marked, until another is chosen. */
   const gone = (l: EditLine) => (l.account !== '' && !listedIds.has(l.account) ? (byId.get(l.account) ?? null) : null);
   const goneHelp = (a: EntryAccount) => (a.takes === 'inactive' ? 'Inactive: it takes no new entries. Choose another account.' : 'Can’t take entries by hand. Choose another account.');

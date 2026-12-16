@@ -1,6 +1,6 @@
 // POLY-129 R4: changes go to /api/v1 as JSON, and only a status and a code come back to the page (seceng S7).
 import { describe, expect, it, vi } from 'vitest';
-import { createEntity, outcomeOf, send, sendChange } from './api';
+import { createEntity, outcomeOf, send, sendChange, treeOf } from './api';
 
 const answering = (status: number, body: string | null) => vi.fn<typeof fetch>(async () => new Response(body, { status }));
 
@@ -66,5 +66,25 @@ describe('createEntity', () => {
     expect(r.id).toBeNull();
     const f = await createEntity({}, (async () => { throw new Error('down'); }) as unknown as typeof fetch);
     expect(f.status).toBe(0);
+  });
+});
+
+// POLY-209: Preview's wire rows are flat with a depth (root 0); the page rebuilds the tree from number order.
+describe('treeOf', () => {
+  it('each row’s parent is the last row one level up; the side follows class and contra  [red if: a child hangs under the wrong parent]', () => {
+    const t = treeOf([
+      { number: '1000', name: 'Assets', depth: 0, class: 'asset', contra: false, taxTag: null },
+      { number: '1600', name: 'Fixed assets', depth: 1, class: 'asset', contra: false, taxTag: null },
+      { number: '1605', name: 'Accumulated depreciation', depth: 2, class: 'asset', contra: true, taxTag: null },
+      { number: '1900', name: 'Suspense', depth: 1, class: 'asset', contra: false, taxTag: null },
+      { number: '3000', name: 'Equity', depth: 0, class: 'equity', contra: false, taxTag: null },
+    ]);
+    expect(t.map((r) => [r.number, r.parentId, r.normalSide])).toEqual([
+      ['1000', null, 'debit'],
+      ['1600', '1000', 'debit'],
+      ['1605', '1600', 'credit'],
+      ['1900', '1000', 'debit'],
+      ['3000', null, 'credit'],
+    ]);
   });
 });

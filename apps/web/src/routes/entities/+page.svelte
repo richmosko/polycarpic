@@ -14,11 +14,16 @@
   import type { PendingInvitation, RowButton } from '../../lib/entities/offers';
   import SecondStepSetup from '../../lib/second-step/SecondStepSetup.svelte';
   import Icon from '../../lib/shell/Icon.svelte';
+  import Toast from '../../lib/shell/Toast.svelte';
+  import '../../lib/transactions/transactions.css';
+  import { TPL_COPY } from '../../lib/entities/templates';
 
   let { data } = $props();
   const locked = $derived(data.locked ?? 0);
   let settingUp = $state(false);
   let creating = $state(false);
+  /** POLY-209: the created toast, with Open its chart. */
+  let made = $state<{ text: string; id: string | null } | null>(null);
   let confirming = $state<{ change: Change; triggerId: string; returned?: boolean } | null>(null);
   /** Invite member (member null) or Offer a role. */
   let sending = $state<{ entity: EntitySummary; member: EntityMember | null; triggerId: string } | null>(null);
@@ -146,7 +151,7 @@
 </div>
 
 {#if creating}
-  <NewEntityDialog types={data.creatable} secondStepOff={data.secondStepOff} resume={data.resume} hasPassword={data.hasPassword} resetCodeNeeded={data.resetCodeNeeded} returnFocus={() => newButton} onclose={() => (creating = false)} />
+  <NewEntityDialog types={data.creatable} secondStepOff={data.secondStepOff} resume={data.resume} hasPassword={data.hasPassword} resetCodeNeeded={data.resetCodeNeeded} returnFocus={() => newButton} onclose={() => (creating = false)} oncreated={(text, id) => (made = text ? { text, id } : null)} />
 {/if}
 {#if confirming}
   <ConfirmDialog change={confirming.change} returned={confirming.returned} hasApp={data.hasApp} hasPasskey={data.hasPasskey} hasPassword={data.hasPassword} onapplied={(line) => (applied = line)} returnFocus={focusAfter(confirming.triggerId, confirming.change.entity.id)} onclose={() => (confirming = null)} />
@@ -162,4 +167,14 @@
 {/if}
 {#if settingUp}
   <SecondStepSetup resume={data.resume} hasPassword={data.hasPassword} resetCodeNeeded={data.resetCodeNeeded} onfinish={() => endSetUp(true)} onclose={() => endSetUp(false)} />
+{/if}
+{#if made}
+  <!-- The toast's rules live under .txn (transactions.css), as JournalToast mounts them. -->
+  <div class="txn">
+    {#key made}<Toast bind:value={made} ondismiss={() => (made = null)}>
+      <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
+      <span>{made?.text}</span>
+      {#if made?.id}<a class="toast-action" href="/general-ledger?entity={encodeURIComponent(made.id)}">{TPL_COPY.openChart}</a>{/if}
+    </Toast>{/key}
+  </div>
 {/if}

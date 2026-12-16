@@ -48,7 +48,8 @@ describe('the grouped picker', () => {
     expect(isGrouped([{ id: 'x', number: '1', name: 'x' }])).toBe(false);
   });
   it('the server’s picker data gives the same place as the chart’s rows', () => {
-    const p = placeByPath({ groupNumber: '5000', groupName: 'Investment and income-producing expenses', depth: 1, path: 'Investment and income-producing expenses › Fiduciary fees › Trustee fees' });
+    const p = placeByPath({ groupNumber: '5000', groupName: 'Investment and income-producing expenses', depth: 2, path: 'Investment and income-producing expenses › Fiduciary fees › Trustee fees' });
+    expect(p.depth).toBe(1);
     expect(flatPath({ id: 'tr', number: '5205', name: 'Trustee fees', ...p })).toBe('5000 Investment and income-producing expenses › Fiduciary fees');
   });
 });
