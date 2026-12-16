@@ -672,6 +672,7 @@ h1, h2, h3, .heading {
 .correction-trail .trail-label:first-child { margin-top: 0; }
 .correction-trail .trail-row { display: flex; align-items: baseline; gap: 8px; font-size: 13px; padding: 2px 0; }
 .correction-trail .trail-row > .acct-path { flex: 1; min-width: 0; }
+.correction-trail .trail-row > .trail-acct { flex: 1; }
 .correction-trail .trail-row.struck { text-decoration: line-through; color: var(--muted-foreground); opacity: 0.75; }
 .correction-trail .trail-row > span:last-child { flex-shrink: 0; margin-left: 4px; white-space: nowrap; }
 
@@ -1621,6 +1622,107 @@ a.btn { text-decoration: none; }
 .dark .tree-row:has(a):hover { background: color-mix(in srgb, var(--accent) 40%, var(--card)); }
 .dark .tree-row:has(a):hover a { color: var(--foreground); }
 .tree-row .tree-chevron { color: var(--muted-foreground); display: inline-flex; }
+/* ── General Ledger with balances (styled-screens/general-ledger.html, account-register.html; design-system-spec.md § General Ledger: tree & register) ── */
+/* The chart table of § Categories and tax treatments with a Balance column before the actions. */
+.gl-chart .cat-row { grid-template-columns: 9ch minmax(0, 1fr) minmax(120px, 220px) 15ch 128px; }
+.cat-bal { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.cat-head .cat-bal { font-family: var(--font-sans); }
+.cat-group .cat-bal { font-weight: 600; }
+.cat-bal.is-zero { color: var(--muted-foreground); }
+.gl-reg-link { color: inherit; text-decoration: none; }
+.gl-reg-link:hover, .gl-reg-link:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+/* An inactive account: dimmed, balance included; it keeps its place and its link. */
+.cat-row.is-inactive .gl-reg-link, .cat-row.is-inactive .cat-bal { color: var(--muted-foreground); }
+/* Retained earnings and Net income: computed, no number, no link, no actions. */
+.gl-computed .cat-name-text { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.gl-computed-badge { white-space: nowrap; }
+.gl-computed-sub { flex-basis: 100%; font-size: 12px; color: var(--muted-foreground); }
+.gl-asof { margin: 0 0 12px; font-size: 13px; color: var(--muted-foreground); }
+.gl-asof strong { color: var(--foreground); font-weight: 500; }
+.gl-empty-note { margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 14px; color: var(--muted-foreground); }
+.gl-empty-note strong, .gl-empty-card strong { color: var(--foreground); font-weight: 600; }
+.gl-empty-card { padding: 32px 24px; font-size: 14px; color: var(--muted-foreground); line-height: 1.5; }
+.gl-empty-card .btn { margin-left: 8px; }
+.gl-load-error { display: flex; align-items: flex-start; gap: 10px; padding: 24px; font-size: 14px; line-height: 1.5; }
+.gl-load-error > .icon { flex: none; color: var(--destructive); margin-top: 2px; }
+.gl-load-error .btn { margin-left: 8px; }
+.gl-trail-loading { padding: 4px 0 8px; }
+.gl-trail-loading .sk-line + .sk-line { margin-top: 10px; }
+.gl-foot { margin-top: 12px; font-size: 12px; color: var(--muted-foreground); }
+.gl-range-wrap { position: relative; display: inline-flex; }
+.gl-date-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
+.gl-date-fields { display: flex; flex-direction: column; gap: 8px; padding: 6px 8px; min-width: 176px; }
+.gl-date-fields .field { margin: 0; }
+/* Register header and count bar. */
+.reg-head { padding: 20px 24px 0; align-items: flex-start; }
+.reg-sub { margin: 4px 0 0; }
+.reg-badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.reg-side { text-decoration: none; font-family: var(--font-mono); font-size: 0.55em; font-weight: 500; color: var(--muted-foreground); }
+.reg-bal abbr { text-decoration: none; font-family: var(--font-mono); color: var(--muted-foreground); }
+.reg-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px 0; }
+.reg-phone-side { display: none; text-decoration: none; color: var(--muted-foreground); }
+/* An income or expense register: a year row where the balance restarts at $0.00. */
+table.data-table tr.reg-year td { padding: 8px 16px; background: var(--muted); font-size: 12px; color: var(--muted-foreground); }
+table.data-table tr.reg-year td strong { color: var(--foreground); font-weight: 600; }
+table.data-table tbody tr.reg-year:hover { background: transparent; }
+/* Treemap: computed tiles carry a dashed inner line; a deduction or negative balance sits on the opposite half, hatched in its own element's slot. */
+.tm-computed { outline: 1.5px dashed currentColor; outline-offset: -5px; }
+.tm-tile.tm-deduct { color: var(--foreground); }
+.tm-tile.tm-deduct-assets { background: repeating-linear-gradient(135deg, var(--cat-1) 0 5px, var(--card) 5px 10px); }
+.tm-tile.tm-deduct-liabilities { background: repeating-linear-gradient(135deg, var(--cat-2) 0 5px, var(--card) 5px 10px); }
+.tm-tile.tm-deduct-equity { background: repeating-linear-gradient(135deg, var(--cat-3) 0 5px, var(--card) 5px 10px); }
+.tm-tile.tm-deduct .tm-inner { width: fit-content; max-width: calc(100% - 8px); margin: 4px; padding: 2px 6px; border-radius: 2px; background: var(--card); }
+.tm-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: var(--muted-foreground); }
+.tm-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.tm-key-computed { background: var(--card); outline: 1.5px dashed var(--muted-foreground); outline-offset: -2px; box-shadow: none; }
+.tm-key-deduct { background: repeating-linear-gradient(135deg, var(--muted-foreground) 0 2px, var(--card) 2px 4px); }
+.tm-phone { display: none; font-size: 14px; }
+.tm-phone p { margin: 0 0 12px; color: var(--muted-foreground); }
+.gl-equation { display: grid; gap: 6px; margin: 0; }
+.gl-equation > div { display: flex; justify-content: space-between; gap: 12px; }
+.gl-equation dt { color: var(--muted-foreground); }
+.gl-equation dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .gl-chart .cat-row, .gl-chart .cat-group { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "num name name act" ". tag bal bal"; }
+  .gl-chart .cat-row > .cat-bal { grid-area: bal; }
+  .gl-chart .cat-head { display: none; }
+  .tm-wide { display: none; }
+  .tm-phone { display: block; }
+  .gl-date-pop { left: auto; right: 0; flex-direction: column; }
+  .reg-head { padding: 16px 16px 0; flex-direction: column; gap: 8px; }
+  .reg-badges { justify-content: flex-start; }
+  .reg-bar { padding: 12px 16px 0; }
+  .reg-phone-side { display: inline; }
+  /* The long register and the journal list on a phone: each row folds to two lines. */
+  .reg-table, .reg-table tbody, .jl-table, .jl-table tbody { display: block; }
+  .reg-table thead, .jl-table thead { display: none; }
+  .reg-table tr.reg-row, .jl-table tbody tr:not(.je-expand) { display: grid; grid-template-columns: 24px auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: baseline; padding: 10px 16px 10px 8px; border-bottom: 1px solid var(--border); }
+  .reg-table tr.reg-row td, .jl-table tbody tr:not(.je-expand) td { display: block; padding: 0; border: 0; }
+  .reg-table tr.reg-row { grid-template-areas: "tog desc desc desc amt" "tog date id id bal" "tog stat stat stat stat"; }
+  .reg-table .je-toggle-cell, .jl-table .je-toggle-cell { grid-area: tog; width: auto; align-self: start; }
+  .reg-table .reg-desc { grid-area: desc; font-weight: 500; }
+  .reg-table .reg-dr, .reg-table .reg-cr { grid-area: amt; }
+  .reg-table tr.reg-row td.reg-nil { display: none; }
+  .reg-table .reg-date { grid-area: date; font-size: 12px; }
+  .reg-table .reg-id { grid-area: id; font-size: 12px; }
+  .reg-table .reg-status { grid-area: stat; justify-self: start; }
+  .reg-table .reg-status.is-posted .badge { display: none; }
+  .reg-table .reg-bal { grid-area: bal; font-size: 12px; color: var(--muted-foreground); }
+  .reg-table .reg-bal::before { content: "Balance "; font-family: var(--font-sans); }
+  .jl-table tbody tr:not(.je-expand) { grid-template-areas: "tog desc desc desc amt" "tog date id actor stat"; }
+  .jl-table .jl-desc { grid-area: desc; font-weight: 500; }
+  .jl-table .jl-amt { grid-area: amt; }
+  .jl-table .jl-date { grid-area: date; font-size: 12px; color: var(--muted-foreground); }
+  .jl-table .jl-id { grid-area: id; font-size: 12px; }
+  .jl-table .jl-actor { grid-area: actor; font-size: 12px; color: var(--muted-foreground); }
+  .jl-table .jl-status { grid-area: stat; justify-self: end; }
+  .reg-table tr.je-expand, .jl-table tr.je-expand, .reg-table tr.reg-year { display: block; }
+  .reg-table tr.reg-year td { display: block; }
+  .reg-table tr.je-expand[hidden], .jl-table tr.je-expand[hidden] { display: none; }
+  .reg-table tr.je-expand > td, .jl-table tr.je-expand > td { display: block; padding: 0 4px 8px 32px; }
+  .jl-table tr.is-skeleton { grid-template-areas: "tog desc desc desc amt" "tog date id actor stat"; }
+  .jl-table tr.is-skeleton td:nth-child(2) { grid-area: id; } .jl-table tr.is-skeleton td:nth-child(3) { grid-area: date; } .jl-table tr.is-skeleton td:nth-child(4) { grid-area: desc; } .jl-table tr.is-skeleton td:nth-child(5) { grid-area: actor; } .jl-table tr.is-skeleton td:nth-child(6) { grid-area: stat; } .jl-table tr.is-skeleton td:nth-child(7) { grid-area: amt; }
+}
 
 /* ---------- Account register table (shadcn Table). shadcn wraps every
    Table in an overflow-x container. Ours does the same, so a wide
@@ -1814,6 +1916,10 @@ table.data-table tr.opening td { color: var(--muted-foreground); font-style: ita
 .tm-equity { background: var(--cat-3); color: var(--cat-3-foreground); }
 .tm-note { margin-top: 10px; font-size: 12px; color: var(--muted-foreground); line-height: 1.5; }
 .tm-note a { color: var(--primary); }
+.tm-list-head { margin-top: 4px; }
+.tm-list { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted-foreground); line-height: 1.6; }
+.tm-list a { color: var(--primary); }
+.tm-list .mono { color: var(--foreground); }
 
 /* ---------- Entity roll-up map (Entities). The build uses LayerChart's
    Pack (d3.pack); this static mock draws the same picture with flex
@@ -2124,6 +2230,7 @@ table.data-table tr.je-muted .badge { color: var(--muted-foreground); }
 .je-popover-body .correction-trail { margin-top: 0; }
 .je-popover-foot { display: flex; justify-content: flex-end; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 13px; }
 .je-popover-foot.spread { justify-content: space-between; align-items: center; }
+.je-pop-gl { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 
 /* Potential-duplicate warning (New entry modal, Pending row) and its Posted row badge.
    Caution tier: same ink rule as .link-health-banner.warning. */

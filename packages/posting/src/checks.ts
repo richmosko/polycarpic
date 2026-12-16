@@ -134,6 +134,8 @@ export interface ManualLineDTO {
   contra: boolean;
   /** The account is inactive at read time. */
   inactive: boolean;
+  /** POLY-206 (C13): the account's tax treatment, a viewer included; null when it has none. */
+  taxTag: string | null;
 }
 export interface ManualTrailEntry {
   journalNumber: string;

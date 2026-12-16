@@ -122,8 +122,11 @@ export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccou
   return { offered, left };
 }
 
+/** POLY-206's period fields, for a list built without them; moveTargets does not read them (merge of POLY-206). */
+const NO_PERIOD: Pick<ChartTree, 'asOf' | 'period' | 'equity'> = { asOf: '', period: { from: '', to: '' }, equity: { retainedEarnings: '0.00', netIncome: '0.00' } };
+
 /** The screens' list as the wire tree `moveTargets` reads: a row outside the category groups carries no group. */
-export const treeOf = (list: CategoryList): ChartTree => ({ accounts: list.accounts.map(({ storedKey, ...a }) => ({ ...a, group: a.group === '' ? null : (a.group as GroupKey), systemKey: storedKey !== undefined ? storedKey : (a.systemKey ?? null) })), tags: list.tags, canEdit: true, pageCustodialTypes: list.pageCustodialTypes });
+export const treeOf = (list: CategoryList): ChartTree => ({ accounts: list.accounts.map(({ storedKey, ...a }) => ({ ...a, group: a.group === '' ? null : (a.group as GroupKey), systemKey: storedKey !== undefined ? storedKey : (a.systemKey ?? null) })), tags: list.tags, canEdit: true, pageCustodialTypes: list.pageCustodialTypes, ...(list.gl ?? NO_PERIOD) });
 
 /** The preview's rows in chart order: by new number, whose text order is tree order. */
 export const chartOrder = (rows: readonly MoveRow[]): MoveRow[] => [...rows].sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0));

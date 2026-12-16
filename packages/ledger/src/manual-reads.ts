@@ -112,6 +112,8 @@ export interface ManualEntryLine {
   contra: boolean;
   /** The account is inactive now (read time), not when the line posted. */
   inactive: boolean;
+  /** POLY-206 (C13, seceng Q-S1): the account's tax treatment, for every reader, a viewer included; null when it has none. */
+  taxTag: string | null;
 }
 /** A successor of a replaced original (POLY-222 §3.5): its id, number and one raw transaction it holds (null on a hand entry). No actor. */
 export interface TrailSuccessor {
@@ -233,20 +235,20 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
 async function linesFor(tx: Tx, entityId: string, ids: readonly string[]): Promise<Map<string, { currency: string; lines: ManualEntryLine[] }>> {
   const byEntry = new Map<string, { currency: string; lines: ManualEntryLine[] }>();
   if (ids.length === 0) return byEntry;
-  const lines = await tx.execute<{ entry_id: string; line_no: number; account_id: string; currency: string; side: EntrySide; amount: string; memo: string | null; path: string; number: string; normal_side: EntrySide; class: AccountClass; contra: boolean; inactive: boolean }>(sql`
+  const lines = await tx.execute<{ entry_id: string; line_no: number; account_id: string; currency: string; side: EntrySide; amount: string; memo: string | null; path: string; number: string; normal_side: EntrySide; class: AccountClass; contra: boolean; inactive: boolean; tax_tag: string | null }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name::text AS path, a.parent_id, a.normal_side, a.class, a.contra, a.inactive_at FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      SELECT a.id, a.number, a.name::text AS path, a.parent_id, a.normal_side, a.class, a.contra, a.inactive_at, a.tax_tag FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
-      SELECT c.id, c.number, tree.path || ' › ' || c.name, c.parent_id, c.normal_side, c.class, c.contra, c.inactive_at FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
+      SELECT c.id, c.number, tree.path || ' › ' || c.name, c.parent_id, c.normal_side, c.class, c.contra, c.inactive_at, c.tax_tag FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
     )
     SELECT l.entry_id, l.line_no, l.account_id, l.currency, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side,
-           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path, tree.number, tree.normal_side, tree.class, tree.contra, tree.inactive_at IS NOT NULL AS inactive
+           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path, tree.number, tree.normal_side, tree.class, tree.contra, tree.inactive_at IS NOT NULL AS inactive, tree.tax_tag
       FROM public.journal_line l JOIN tree ON tree.id = l.account_id
      WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(ids)})
      ORDER BY l.entry_id, l.line_no`);
   for (const l of lines.rows) {
     const slot = byEntry.get(l.entry_id) ?? { currency: l.currency, lines: [] };
-    slot.lines.push({ accountId: l.account_id, side: l.side, amount: l.amount, memo: l.memo, path: l.path, number: l.number, normalSide: l.normal_side, class: l.class, contra: l.contra, inactive: l.inactive });
+    slot.lines.push({ accountId: l.account_id, side: l.side, amount: l.amount, memo: l.memo, path: l.path, number: l.number, normalSide: l.normal_side, class: l.class, contra: l.contra, inactive: l.inactive, taxTag: l.tax_tag });
     byEntry.set(l.entry_id, slot);
   }
   return byEntry;

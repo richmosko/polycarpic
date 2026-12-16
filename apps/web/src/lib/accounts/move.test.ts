@@ -31,6 +31,8 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   feedRanges: [],
   canMove: true,
   systemKey: null,
+  balance: '0.00', // POLY-206 (merge): type-only
+  total: '0.00',
   opening: null,
   ...o,
 });
@@ -95,7 +97,7 @@ describe('placesFor', () => {
 describe('treeOf', () => {
   it('gives moveTargets the stored system key that listOf keeps beside its own', () => {
     const wire = chart.map(({ group, ...a }) => ({ ...a, group: group === '' ? null : group, systemKey: a.id === 'transit' ? 'cash_in_transit' : null }) as ChartRow);
-    const t = moveTargets(treeOf({ ...listOf({ accounts: wire, tags: [], canEdit: true, pageCustodialTypes: [] }) }), 'art');
+    const t = moveTargets(treeOf({ ...listOf({ accounts: wire, tags: [], canEdit: true, pageCustodialTypes: [], asOf: '2026-12-16', period: { from: '2026-01-01', to: '2026-12-16' }, equity: { retainedEarnings: '0.00', netIncome: '0.00' } }) }), 'art');
     expect(t.left).toContainEqual({ id: 'transit', reason: 'kept' });
     expect(t.offered).not.toContain('transit');
   });

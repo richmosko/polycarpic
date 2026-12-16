@@ -56,6 +56,9 @@ const TABLE: Route[] = [
   route('/api/v1/entities/[id]/journal-entries/combine', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/journal-entries/combine/+server.ts')), // POLY-223 §4
   route('/api/v1/entities/[id]/journal-entries/[entryId]/correct', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/journal-entries/[entryId]/correct/+server.ts')),
   route('/api/v1/entities/[id]/journal-entries/[entryId]/ungroup', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/journal-entries/[entryId]/ungroup/+server.ts')), // POLY-222 §5
+  // POLY-206 (inventory §3.2, §3.4): one entry, and an account's register. After combine, which SvelteKit matches before [entryId].
+  route('/api/v1/entities/[id]/journal-entries/[entryId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/journal-entries/[entryId]/+server.ts')),
+  route('/api/v1/entities/[id]/accounts/[accountId]/register', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/accounts/[accountId]/register/+server.ts')),
   route('/api/v1/invitations/[id]',() =>import('../../../apps/web/src/routes/api/v1/invitations/[id]/+server.ts')),
   route('/api/v1/me/notices', () => import('../../../apps/web/src/routes/api/v1/me/notices/+server.ts')),
   route('/api/v1/me/notices/read', () => import('../../../apps/web/src/routes/api/v1/me/notices/read/+server.ts')),

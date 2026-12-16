@@ -37,6 +37,7 @@ const WANT = [
   'GET /api/v1/entities/chart-templates', // POLY-209: the chooser's data
   'GET /api/v1/entities/chart-templates/{key}', // POLY-209: template Preview
   'GET /api/v1/entities/{id}/accounts/{accountId}/move-preview', // POLY-212 §6: the move preview
+  'GET /api/v1/entities/{id}/accounts/{accountId}/register', // POLY-206 §3.2
   'GET /api/v1/entities/{id}/chart',
   'GET /api/v1/entities/{id}/connections',
   'GET /api/v1/entities/{id}/copy-preview', // POLY-209: copy Preview
@@ -45,6 +46,8 @@ const WANT = [
   'GET /api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', // POLY-220 §5: the move preview
   'GET /api/v1/entities/{id}/custodial-accounts/{ca}/held', // POLY-220 §5
   'GET /api/v1/entities/{id}/invitations',
+  'GET /api/v1/entities/{id}/journal-entries', // POLY-206 §3.3
+  'GET /api/v1/entities/{id}/journal-entries/{entryId}', // POLY-206 §3.4
   'GET /api/v1/entities/{id}/members',
   'GET /api/v1/entities/{id}/provider-categories',
   'GET /api/v1/health',
@@ -130,7 +133,12 @@ describe('openapi.json and its freshness check', () => {
     expect(query('/api/v1/entities/{id}/custodial-accounts/{ca}/held', 'get')).toEqual([expect.objectContaining({ name: 'before', required: false })]);
     expect(query('/api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', 'get')).toEqual([expect.objectContaining({ name: 'date', required: true })]);
     const others = Object.entries(doc.paths).flatMap(([path, ops]) => Object.entries(ops as Record<string, any>).flatMap(([m, op]) => (op.parameters ?? []).filter((x: any) => x.in === 'query').map((x: any) => ({ path, m, name: x.name, required: x.required }))))
-      .filter((x) => !/custodial-accounts\/\{ca\}\/(held|feed-start)$/.test(x.path));
+      .filter((x) => !/custodial-accounts\/\{ca\}\/(held|feed-start)$/.test(x.path))
+      // POLY-206: every query value of the register and the journal list is optional (the read defaults it).
+      .filter((x) => !/\/(accounts\/\{accountId\}\/register|journal-entries)$/.test(x.path) || x.m !== 'get');
+    for (const [path, names] of [['/api/v1/entities/{id}/accounts/{accountId}/register', ['page', 'size']], ['/api/v1/entities/{id}/journal-entries', ['from', 'to', 'sort', 'page', 'size', 'focus']]] as const) {
+      expect(query(path, 'get').map((x) => [x.name, x.required]), path).toEqual(names.map((n) => [n, false]));
+    }
     expect(others.length, 'there are other query parameters to hold').toBeGreaterThan(0);
     for (const x of others) expect(x.required, `${x.m} ${x.path} ?${x.name}`).toBe(true);
   });

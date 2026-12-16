@@ -319,6 +319,9 @@ writeSecret('ungroup.json', await seedUngroup({ db, must, asUserSql, users: revi
 // POLY-223 (combine.spec.ts): Combine Trust and Combine Empty Trust, the review owner's, with the review viewer as a viewer (combine-fixtures.ts).
 const { seedCombine } = await import('./combine-fixtures.ts');
 writeSecret('combine.json', await seedCombine({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+// POLY-206 (gl.spec.ts and the General Ledger screenshots): Register Trust and Register Empty Trust, the review owner's, with the review viewer as a viewer (gl-fixtures.ts).
+const { seedGl } = await import('./gl-fixtures.ts');
+writeSecret('gl.json', await seedGl({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 // POLY-215 (contra.spec.ts): Contra Co's accounts, through the ledger package in its owner's session.
 writeSecret('contra.json', await seedContra({ db, must, asUserSql, users: contraUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 // POLY-212 (move.spec.ts): Move Co's accounts, through the ledger package in its owner's session.

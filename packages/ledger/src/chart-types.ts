@@ -61,6 +61,10 @@ export interface ChartRow {
   canMove: boolean;
   /** POLY-212 §6: the stored system key, for every reader; a hint (Move's picker reads `kept` and `legacy` from it). */
   systemKey: string | null;
+  /** POLY-206: the account's own lines dated on or before `asOf` (income and expense: inside `period`), on its own `normalSide`, two decimals. */
+  balance: string;
+  /** POLY-206: `balance` plus every account under it (by parent id), summed debit-positive and shown on this row's own `normalSide`. */
+  total: string;
 }
 
 // ---- hand entries (POLY-211 ruling §2, §4): the shapes the entry dialogs and the two routes share --------------------------------------------
@@ -163,6 +167,170 @@ export interface ChartTree {
   canEdit: boolean;
   /** The types the page-level Add account offers: every type but tax_authority. */
   pageCustodialTypes: CustodialType[];
+  /** POLY-206: the day every balance is read at (UTC today unless the caller names one). */
+  asOf: string;
+  /** POLY-206: the days the income and expense rows count (CATEGORY_PERIOD to date, ending `asOf`). */
+  period: { from: string; to: string };
+  /** POLY-206 (ARCH §3.2): computed on read, credit-positive. Retained earnings: income less expense dated before 1 Jan of asOf's year. Net income: 1 Jan to asOf. No account id (G13). */
+  equity: { retainedEarnings: string; netIncome: string };
+}
+
+// ---- General Ledger reads (POLY-206 test seam): the register, the journal list and one entry ------------------------------------------------
+
+/** D54: who posted, as the caller may see it. A viewer gets `{ kind: 'manager' }`; a manager a current member's name, or `former`. Never an actor id. */
+export type LedgerPostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
+
+/** Page sizes of the register and the journal list (G8); the first is the default. */
+export const LEDGER_PAGE_SIZES = [25, 50, 100] as const;
+export type LedgerPageSize = (typeof LEDGER_PAGE_SIZES)[number];
+/** The highest page number accepted (G8). */
+export const LEDGER_MAX_PAGE = 100000;
+/** The journal list's sorts; the first is the default. Ties go by journal number in the sort's direction. */
+export const JOURNAL_SORTS = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc', 'jid_desc', 'jid_asc'] as const;
+export type JournalSort = (typeof JOURNAL_SORTS)[number];
+
+/**
+ * An entry's state. `posted`: none of the others. `corrected`: it replaces or combines an earlier entry. `reversed`: a reversal points at it.
+ * `reversal`: it reverses another entry. In the register these are read at `asOf` (a reversal dated after `asOf` has not happened yet).
+ */
+export type LedgerEntryStatus = 'posted' | 'corrected' | 'reversed' | 'reversal';
+
+/**
+ * One row of an account register: one entry (Q-A2), its lines on this account summed per side. An original and its reversal are hidden together
+ * when both are dated on or before `asOf` (and, on an income or expense account, in the same calendar year); otherwise each shown is a row, the
+ * original `reversed` when its reversal is dated on or before `asOf`, the reversal `reversal`.
+ */
+export interface RegisterRow {
+  entryId: string;
+  journalNumber: string;
+  postingDate: string;
+  description: string;
+  /** `posted`, `corrected` (it replaces or combines another), `reversed` or `reversal`, all read at `asOf`. */
+  status: LedgerEntryStatus;
+  /** Sum of this entry's debit lines on the account, two decimals; "0.00" when none. */
+  debit: string;
+  /** Sum of this entry's credit lines on the account, two decimals, positive; "0.00" when none. */
+  credit: string;
+  /** The account's balance after this row, on its own normal side. On an income or expense account it restarts at zero each 1 January. */
+  balance: string;
+  /**
+   * Income or expense account only: true on the newest row of a calendar year before asOf's year, so the screen draws that year's
+   * "ended at" line above it on whatever page it falls (the lead's plan, fourth part §3). Always false on any other class.
+   */
+  lastOfYear: boolean;
+  /** On a `reversed` row its reversal, on a `reversal` row its original ("reversed by JE-n, date" / "reversal of JE-n, date"); null otherwise. */
+  link: { journalNumber: string; postingDate: string } | null;
+}
+export interface AccountRegister {
+  account: {
+    id: string;
+    number: string;
+    name: string;
+    /** Names from the root, joined with " › ". */
+    path: string;
+    class: AccountClass;
+    normalSide: EntrySide;
+    contra: boolean;
+    inactive: boolean;
+    custodial: ChartCustodial | null;
+  };
+  asOf: string;
+  /** Equals the chart's `balance` for this account at the same `asOf` (its own lines; the register has no children): year to date on an income or expense account. */
+  balance: string;
+  /** Newest first: posting date, then journal number, descending. */
+  rows: RegisterRow[];
+  page: number;
+  size: LedgerPageSize;
+  /** Rows on every page. */
+  total: number;
+}
+
+export interface JournalRow {
+  entryId: string;
+  journalNumber: string;
+  postingDate: string;
+  description: string;
+  postedBy: LedgerPostedBy;
+  status: LedgerEntryStatus;
+  /** The sum of the debits, two decimals (GL: an entry has no single direction). */
+  amount: string;
+  /** Journal numbers of the entries this one is linked to, or null. */
+  reverses: string | null;
+  reversedBy: string | null;
+  /** Every original it replaces or combines, by journal number; empty when none. */
+  corrects: string[];
+}
+export interface JournalList {
+  rows: JournalRow[];
+  from: string;
+  to: string;
+  sort: JournalSort;
+  page: number;
+  size: LedgerPageSize;
+  /** Entries dated in [from, to]. */
+  total: number;
+  /** Every entry of the entity, any date, future-dated ones included (no asOf); the same entity filter as the list (G3). */
+  allTotal: number;
+}
+
+/** One leg of an entry (Q-S1): every leg, custodial legs included. */
+export interface EntryLeg {
+  accountId: string;
+  number: string;
+  path: string;
+  side: EntrySide;
+  amount: string;
+  memo: string | null;
+  /** The account's tax treatment; null when it has none. */
+  taxTag: string | null;
+  class: AccountClass;
+  normalSide: EntrySide;
+  contra: boolean;
+  /** The account stands for a custodial account. Nothing else of the custodial account is sent (Q-S1). */
+  custodial: boolean;
+}
+export interface LedgerTrailEntry {
+  journalNumber: string;
+  role: 'original' | 'reversal';
+  depth: number;
+  postingDate: string;
+  postedBy: LedgerPostedBy;
+  postedAt: string;
+  lines: EntryLeg[];
+  replacedBy: { entryId: string; journalNumber: string; rawTransactionId: string | null }[];
+}
+export interface LedgerEntry {
+  entryId: string;
+  journalNumber: string;
+  postingDate: string;
+  description: string;
+  postedBy: LedgerPostedBy;
+  /** ISO 8601, UTC. */
+  postedAt: string;
+  status: LedgerEntryStatus;
+  source: 'import' | 'entry' | 'opening' | 'adjustment';
+  amount: string;
+  lines: EntryLeg[];
+  /** As Transactions' trail: each replaced original and its reversal; empty when never corrected. */
+  trail: LedgerTrailEntry[];
+  reverses: string | null;
+  reversedBy: string | null;
+  /** A hint: a manager, and the entry is live. The correct routes re-check. */
+  canCorrect: boolean;
+}
+
+/** The query strings as received; the read gates on the entity first, then refuses a bad value with LedgerInputError `invalid` (Q-S2: 400 after the gate). */
+export interface RegisterQuery {
+  page?: string | null;
+  size?: string | null;
+}
+export interface JournalQuery {
+  from?: string | null;
+  to?: string | null;
+  sort?: string | null;
+  page?: string | null;
+  size?: string | null;
+  focus?: string | null;
 }
 
 /** `POST …/accounts` answers 201 with this; `PATCH …/accounts/{accountId}` answers 200 `{ id }`. */

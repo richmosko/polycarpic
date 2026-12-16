@@ -107,6 +107,7 @@
         <span role="cell" class="posted-who">{who(row.postedBy)}</span>
         <span role="cell" class="posted-jid mono">
           <ManualPopover
+            {entityId}
             {row}
             {canPost}
             bind:open={() => opened === row.entryId, (v) => (opened = v ? row.entryId : opened === row.entryId ? null : opened)}
@@ -148,6 +149,7 @@
         <span role="cell" class="posted-who">{who(row.postedBy)}</span>
         <span role="cell" class="posted-jid mono">
           <ImportPopover
+            {entityId}
             {row}
             {canPost}
             {accounts}

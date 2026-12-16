@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import Icon from '../lib/shell/Icon.svelte';
+  import { pageTitle } from '../lib/shell/nav';
 
   // DESIGN § Page status. The words depend on the status band and on being signed in, nothing else: never the address, the query, the error's
   // message or its stack. Every status below 500 reads as not found, so the page never reveals that something exists.
@@ -14,6 +15,8 @@
   const solid = 'bg-primary text-primary-foreground focus-visible:ring-ring inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-5 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none max-md:min-h-11';
   const outline = 'border-input hover:bg-accent focus-visible:ring-ring inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-5 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
 </script>
+
+<svelte:head><title>{pageTitle(page.url.pathname, page.status)} · Polycarpic</title></svelte:head>
 
 {#if signedOut}
   <div class="bg-background -m-6 min-h-dvh p-6">

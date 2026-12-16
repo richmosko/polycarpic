@@ -6,6 +6,14 @@ test('the export list is exactly the ruled one', () => {
   expect(Object.keys(ledger).sort()).toEqual(
     [
       'ACCOUNT_TYPES',
+      // POLY-206: the General Ledger reads and their bounds
+      'CATEGORY_PERIOD',
+      'JOURNAL_SORTS',
+      'LEDGER_MAX_PAGE',
+      'LEDGER_PAGE_SIZES',
+      'accountRegister',
+      'journalEntries',
+      'ledgerEntry',
       // POLY-191 ruling §4 (three reads) and addendum 9 (two)
       'accountPaths',
       'entrySummaries',

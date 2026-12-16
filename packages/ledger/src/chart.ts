@@ -11,6 +11,7 @@ import type { MoveDone, MoveEnd, MovePreview, MoveRow, NatureClass } from './cha
 import { isReservedEquityName } from './chart-types.ts';
 import { postableAccounts } from './reads.ts';
 import { liveOpenings } from './manual-reads.ts';
+import { chartBalances, utcToday } from './gl-reads.ts';
 
 export { GROUP_KEYS };
 export { moveTargets } from './chart-types.ts';
@@ -367,7 +368,7 @@ function addFor(systemKey: string | null): ChartAdd {
  * screen draws; every write re-checks them. Any member reads the tree; a non-member, a malformed id and an unknown entity are one refusal (S38).
  * It runs as the caller under RLS and filters `entity_id` itself.
  */
-export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
+export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToday()): Promise<ChartTree> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerRefused();
   const role = await tx.execute<{ member: boolean; manager: boolean }>(
     sql`SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`,
@@ -435,6 +436,8 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
         FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid ORDER BY f.starts_on`);
     for (const r of fr.rows) feeds.set(r.custodial, [...(feeds.get(r.custodial) ?? []), { start: r.start, end: r.end }]);
   }
+  // POLY-206: every account's balance and total at asOf, and the computed equity lines; one query for the whole chart, any member.
+  const balances = await chartBalances(tx, entityId, asOf);
   const hasChild = new Set<string>();
   const hasActiveChild = new Set<string>();
   const contraIds = new Set(rows.rows.filter((r) => r.contra).map((r) => r.id));
@@ -483,10 +486,14 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       feedRanges,
       canMove: manager && own,
       systemKey: r.system_key,
+      // POLY-206: from the one aggregate query below (G9).
+      balance: balances.byAccount.get(r.id)?.balance ?? '0.00',
+      total: balances.byAccount.get(r.id)?.total ?? '0.00',
     };
   });
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];
-  return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes };
+  return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes,
+    asOf: balances.asOf, period: balances.period, equity: balances.equity };
 }
 
 const NATURES: readonly string[] = ['cash', 'fixed_income', 'marketable', 'alternative'];

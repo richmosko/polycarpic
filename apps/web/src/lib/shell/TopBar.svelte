@@ -18,6 +18,8 @@
   const heldLabel = $derived(page.data.held && page.data.session ? entityLabel({ name: page.data.session.user.name, ownPerson: true }) : undefined);
   const entities = $derived<SwitcherEntry[]>(page.data.switcher ?? []);
   const title = $derived(pageTitle(page.url.pathname, page.status));
+  // DESIGN 0.58.1: on a phone, a register's breadcrumb is its page title, so the bar's title is kept for screen readers only.
+  const crumbTitled = $derived(page.status < 400 && page.url.pathname.startsWith('/general-ledger/accounts/'));
 </script>
 
 <header
@@ -37,7 +39,7 @@
   >
     <Icon name="menu" class="size-5" />
   </button>
-  <nav aria-label="Breadcrumb" class="flex-auto shrink-0 max-md:order-3 max-md:basis-full max-md:px-1">
+  <nav aria-label="Breadcrumb" class="flex-auto shrink-0 max-md:order-3 max-md:basis-full max-md:px-1 {crumbTitled ? 'max-md:sr-only' : ''}">
     <ol class="flex items-center gap-2 text-sm">
       <li class="min-w-0">
         <h1 id="page-title" tabindex="-1" aria-current="page" class="font-heading truncate text-base font-semibold outline-none max-md:text-[26px] max-md:leading-[34px] max-md:tracking-[-0.015em]">{title}</h1>

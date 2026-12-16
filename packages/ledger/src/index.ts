@@ -35,6 +35,9 @@ export { pairBankLines, type PairLine, type PairRow } from './pair.ts';
 // POLY-209 ruling §2, §4: the chooser's reads, the copy and its cap.
 export { chartTemplates, templateRows, copySources, copyPreview, copyChart } from './chart-copy.ts';
 export { COPY_ROW_CAP, COPY_ROW_REASONS, type ChartPreview, type ChartPreviewRow, type ChartTemplateOption, type CopyRowReason, type CopySource } from './chart-types.ts';
+// POLY-206: the General Ledger reads (register, journal list, one entry) and the chart's period constant. chartBalances stays inside (chartTree reaches it).
+export { CATEGORY_PERIOD, accountRegister, journalEntries, ledgerEntry } from './gl-reads.ts';
+export { LEDGER_PAGE_SIZES, LEDGER_MAX_PAGE, JOURNAL_SORTS, type AccountRegister, type RegisterRow, type RegisterQuery, type JournalList, type JournalRow, type JournalQuery, type JournalSort, type LedgerEntry, type LedgerTrailEntry, type EntryLeg, type LedgerEntryStatus, type LedgerPostedBy, type LedgerPageSize } from './chart-types.ts';
 export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, entryTrails, bankLinesOf, type BankLine, type ManualEntry, type ManualEntryLine, type TrailEntry, type TrailSuccessor } from './manual-reads.ts';
 import type { Decimal } from './errors.ts';
 
