@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
-paths: [.claude/agents/**, .claude/roles/**, .claude/hooks/**, .claude/skills/**, process/WORKFLOW.md, process/DECISIONS.md, process/STATE.md, tests/workflow/**, scripts/cairn/**, process/cairn/issues/POLY-236.md]
+paths: [.claude/agents/**, .claude/roles/**, .claude/hooks/**, .claude/skills/**, CLAUDE.md, README.md, process/WORKFLOW.md, process/DECISIONS.md, process/STATE.md, tests/workflow/**, scripts/cairn/**, process/cairn/issues/POLY-236.md, process/cairn/reviews/POLY-236/**]
 labels: [tooling]
 priority: P2
 pr: null
@@ -33,7 +33,7 @@ The lead runs on the most expensive model and takes many small steps; each one r
 ## Acceptance criteria
 
 - [x] The trial's answers are recorded here: does the hook run on a teammate's idle notice, and does a block avoid the lead's step?
-- [ ] If both are yes: the hook is in `.claude/hooks/` with tests. Errors, failed turns, a stop without a report, shutdown notices, mixed deliveries and unreadable input always pass. The settings line is the Principal's commit.
+- [ ] One report per turn (replaces the hook, the Principal 2026-12-16): the three Reporting bullets of `process/cairn/reviews/POLY-236/ruling.md` §1 open every agent file, no tracked instruction still says the opposite, and tests pin both.
 - [ ] The agent files, the lead's role file and WORKFLOW state when a teammate messages the lead; a test pins the text.
 - [ ] The helper's role, its model and what it may not do are in WORKFLOW.
 - [ ] The next full loop is measured against this one: lead's steps, dollars and share, and idle-only steps.
@@ -47,3 +47,9 @@ Hook trial, 2026-12-16, Claude Code 2.1.347/348, one tmux teammate:
 - An idle notice carries the teammate's closing text whole: eight lines, about 1,000 characters, arrived complete with no `SendMessage`.
 
 Proposal in place of part 3, for the Principal: one delivery per turn. A teammate's report to the lead IS its closing text (8 lines, 1,200 characters); `SendMessage` to the lead only for something needed while the turn goes on. It would replace the 500-character closing rule of 2026-12-14. Teammates still message each other as now.
+
+### @team-lead — 2026-12-16
+
+The Principal, 2026-12-16: approved. One report per turn replaces the 500-character closing rule, and all three changes are built here. The ruling is process/cairn/reviews/POLY-236/ruling.md.
+
+Audit of the team's memories (91 files in `.claude/agent-memory`, untracked), asked for by the Principal: one note told its owner the opposite, seceng's `feedback_one-line-close.md` ("after a SendMessage, end the turn with one short line"). Removed with its index line; a copy is in `temp/memory-removed/` until this merges. The other notes that name the lead agree with the new rule. The lead's own note on closing text is rewritten.
