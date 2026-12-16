@@ -59,6 +59,14 @@ test.describe('V1 collapsed icon rail', () => {
     expect(seen[9]).toMatch(/Ada Lovelace/);
   });
 
+  test('POLY-225: the rail\'s Search button is named "Search" exactly  [red if: the collapsed button is announced without a name]', async ({ page }) => {
+    await collapse(page);
+    const b = sidebar(page).getByRole('button', { name: 'Search', exact: true });
+    await expect(b).toHaveCount(1);
+    await expect(b).toHaveAttribute('data-testid', 'search-open');
+    await expect(b).toBeVisible();
+  });
+
   test('foot shows the avatar alone, not clipped text  [red if: the Account trigger shows overflowing text in the rail]', async ({ page }) => {
     await collapse(page);
     const trigger = sidebar(page).getByRole('button', { name: 'Ada Lovelace' });
