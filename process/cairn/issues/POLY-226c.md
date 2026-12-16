@@ -6,7 +6,7 @@ milestone: POLY-M2d
 parent: POLY-226
 blocked_by: []
 assignee: qa-engineer
-paths: [apps/web/**, packages/**, docs/DESIGN/**, tests/**, layers.json, eslint.config.js, process/cairn/reviews/POLY-226/**, process/cairn/issues/POLY-226.md]
+paths: [apps/web/**, packages/**, docs/DESIGN/**, tests/**, layers.json, eslint.config.js, process/cairn/reviews/POLY-226/**, process/cairn/issues/POLY-226.md, infra/ci/changes.mjs]
 labels: [dashboard]
 priority: P3
 pr: null
