@@ -135,7 +135,7 @@ export const ACCT_COPY = {
   saving: 'Adding…',
   cancel: 'Cancel',
   notAdded: 'Not added.',
-  /** POLY-212 §7 (#add-too-deep): the parent was moved deeper after Add opened. */
+  /** POLY-212 §7 (account-move.html, add-too-deep): the parent was moved deeper after Add opened. */
   tooDeep: (p: string) => `${p} was moved after this opened, and an account under it would now need a number longer than the chart allows. Choose a place higher up.`,
   rangeFull: (p: string) => `${p} has no numbers left. Add the account under one of its accounts instead.`,
   badParent: "That place can’t hold an account. Choose another.",

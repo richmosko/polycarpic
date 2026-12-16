@@ -14,6 +14,8 @@ export type CategoryAccount = Omit<ChartRow, 'group'> & {
   isGroup?: boolean;
   /** A read-only account the books keep: 'gain' (4100, 4200) or 'legacy_expenses' (7990). */
   systemKey?: string | null;
+  /** The stored `system_key` as the chart read gives it (POLY-212 §6), which `moveTargets` reads; `systemKey` above is the screens' own. */
+  storedKey?: string | null;
 };
 
 export type CategoryList = { accounts: CategoryAccount[]; tags: TaxTag[]; pageCustodialTypes: CustodialType[] };

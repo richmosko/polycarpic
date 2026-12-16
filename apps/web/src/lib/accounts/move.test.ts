@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CategoryAccount } from './types';
-import { changedRows, menuBlock, movesWith, numberWidth, placesFor, previewMove, saveMove } from './move';
+import { moveTargets, type ChartRow } from '@poly/ledger/chart';
+import { changedRows, menuBlock, movesWith, numberWidth, placesFor, previewMove, saveMove, treeOf } from './move';
+import { listOf } from './view';
 import { allocationNotice, previewRefusal, saveAgain, saveRefusal } from './copy-move';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
@@ -86,6 +88,15 @@ describe('placesFor', () => {
     const c = [...chart, acct({ id: 'dup', number: '1100-002', name: 'ART', parentId: 'cash' })];
     const p = placesFor(c, chart[1]!, { offered: [], left: [{ id: 'cash', reason: 'duplicate' }] }, new Map());
     expect(p.left[1]!.why).toBe('Already has an account named ART (1100-002). Rename one of them first, or choose another place.');
+  });
+});
+
+describe('treeOf', () => {
+  it('gives moveTargets the stored system key that listOf keeps beside its own', () => {
+    const wire = chart.map(({ group, ...a }) => ({ ...a, group: group === '' ? null : group, systemKey: a.id === 'transit' ? 'cash_in_transit' : null }) as ChartRow);
+    const t = moveTargets(treeOf({ ...listOf({ accounts: wire, tags: [], canEdit: true, pageCustodialTypes: [] }) }), 'art');
+    expect(t.left).toContainEqual({ id: 'transit', reason: 'kept' });
+    expect(t.offered).not.toContain('transit');
   });
 });
 

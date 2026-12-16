@@ -114,7 +114,7 @@ export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccou
   };
   const facts = (r: CategoryAccount): PlaceFacts => {
     const clash = accounts.find((c) => c.parentId === r.id && c.id !== a.id && c.name.toLowerCase() === a.name.toLowerCase());
-    return { name: r.name, cls: r.class, custodialType: r.custodial?.accountType ?? null, systemKey: systemKeys.get(r.id) ?? r.systemKey ?? null, clash: clash ? { name: clash.name, number: clash.number } : null };
+    return { name: r.name, cls: r.class, custodialType: r.custodial?.accountType ?? null, systemKey: r.storedKey ?? systemKeys.get(r.id) ?? null, clash: clash ? { name: clash.name, number: clash.number } : null };
   };
   const offered = targets.offered.flatMap((id) => (byId.has(id) ? [place(byId.get(id)!)] : []));
   const self = { ...place(a), why: SELF_REASON };
@@ -123,7 +123,7 @@ export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccou
 }
 
 /** The screens' list as the wire tree `moveTargets` reads: a row outside the category groups carries no group. */
-export const treeOf = (list: CategoryList): ChartTree => ({ accounts: list.accounts.map((a) => ({ ...a, group: a.group === '' ? null : (a.group as GroupKey) })), tags: list.tags, canEdit: true, pageCustodialTypes: list.pageCustodialTypes });
+export const treeOf = (list: CategoryList): ChartTree => ({ accounts: list.accounts.map(({ storedKey, ...a }) => ({ ...a, group: a.group === '' ? null : (a.group as GroupKey), systemKey: storedKey !== undefined ? storedKey : (a.systemKey ?? null) })), tags: list.tags, canEdit: true, pageCustodialTypes: list.pageCustodialTypes });
 
 /** The rows whose new number differs from the last preview's: the `preview_stale` redraw marks them Changed. */
 export function changedRows(before: readonly MoveRow[], after: readonly MoveRow[]): Set<string> {
