@@ -219,6 +219,8 @@ export interface ChartTemplateOption {
   others: number;
   /** Entity-type system keys that preselect it. */
   suggests: string[];
+  /** Every one of its other (non-category) accounts is under Equity, so the option line can say "equity accounts". False when it has none. */
+  othersEquity: boolean;
 }
 /** An entity whose chart the caller may copy (manager or owner, not purged), with its copyable counts. */
 export interface CopySource {

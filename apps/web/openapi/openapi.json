@@ -1160,6 +1160,9 @@
                             "minimum": 0,
                             "type": "integer"
                           },
+                          "othersEquity": {
+                            "type": "boolean"
+                          },
                           "suggests": {
                             "items": {
                               "type": "string"
@@ -1171,7 +1174,8 @@
                           "key",
                           "categories",
                           "others",
-                          "suggests"
+                          "suggests",
+                          "othersEquity"
                         ],
                         "type": "object"
                       },

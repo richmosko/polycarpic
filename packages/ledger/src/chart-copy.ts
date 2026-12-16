@@ -14,10 +14,11 @@ const isCategory = (cls: string): boolean => cls === 'income' || cls === 'expens
 
 /** The four built-in templates with what each adds beyond base and the types that preselect it. Label rows (a base system_key) are not counted. */
 export async function chartTemplates(tx: Tx): Promise<ChartTemplateOption[]> {
-  const counts = await tx.execute<{ key: string; categories: number; others: number }>(sql`
+  const counts = await tx.execute<{ key: string; categories: number; others: number; equity: number }>(sql`
     SELECT c.key,
            count(x.number) FILTER (WHERE x.class IN ('income', 'expense'))::int AS categories,
-           count(x.number) FILTER (WHERE x.class NOT IN ('income', 'expense'))::int AS others
+           count(x.number) FILTER (WHERE x.class NOT IN ('income', 'expense'))::int AS others,
+           count(x.number) FILTER (WHERE x.class = 'equity')::int AS equity
       FROM public.chart_template c
       LEFT JOIN public.chart_template_account x ON x.template_key = c.key AND x.system_key IS NULL
      GROUP BY c.key`);
@@ -28,6 +29,7 @@ export async function chartTemplates(tx: Tx): Promise<ChartTemplateOption[]> {
     categories: byKey.get(key)?.categories ?? 0,
     others: byKey.get(key)?.others ?? 0,
     suggests: map.rows.filter((m) => m.template_key === key).map((m) => m.system_key).sort(),
+    othersEquity: (byKey.get(key)?.others ?? 0) > 0 && byKey.get(key)?.others === byKey.get(key)?.equity,
   }));
 }
 

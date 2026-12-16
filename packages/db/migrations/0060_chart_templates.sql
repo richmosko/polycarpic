@@ -176,7 +176,52 @@ ALTER TABLE public.chart_template FORCE ROW LEVEL SECURITY;--> statement-breakpo
 ALTER TABLE public.chart_template_account FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.chart_template_for_type FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 
--- (2) §1.4: poly_app names the template on INSERT only. No role is granted UPDATE on the column. No backfill: NULL means the type's template.
+-- (1b) Addendum 4: every live Trust and Business was seeded bare under 0050's map; record it, so NULL keeps meaning the type's template under
+-- 0060's map. The owner has no policy on entity or entity_type, so FORCE comes off for this block alone. The UPDATE queues the deferred founder
+-- trigger's events, which are run (named, never ALL) before FORCE goes back on: ALTER TABLE refuses a table with pending events (55006).
+ALTER TABLE public.entity_type NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE public.entity NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+DO $mig$
+DECLARE
+  v_live bigint;
+  v_joined bigint;
+  v_types bigint;
+  v_before bigint;
+  v_done bigint;
+  v_left bigint;
+BEGIN
+  -- seceng A4-1: the checks below read through entity_type; under FORCE they would all read 0 and pass.
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_class c WHERE c.oid IN ('public.entity'::regclass, 'public.entity_type'::regclass) AND c.relforcerowsecurity) THEN
+    RAISE EXCEPTION 'POLY-209 backfill: entity or entity_type is still forced' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT count(*) INTO v_types FROM public.entity_type t WHERE t.system_key IN ('trust', 'business');
+  IF v_types <> 2 THEN
+    RAISE EXCEPTION 'POLY-209 backfill: % trust and business types visible, 2 expected', v_types USING ERRCODE = 'P0001';
+  END IF;
+  SELECT count(*) INTO v_live FROM public.entity e WHERE e.purged_at IS NULL;
+  SELECT count(*) INTO v_joined FROM public.entity e JOIN public.entity_type t ON t.id = e.type_id WHERE e.purged_at IS NULL;
+  IF v_live <> v_joined THEN
+    RAISE EXCEPTION 'POLY-209 backfill: % of % live entities join a visible type', v_joined, v_live USING ERRCODE = 'P0001';
+  END IF;
+  SELECT count(*) INTO v_before FROM public.entity e
+   WHERE e.purged_at IS NULL AND e.type_id IN (SELECT t.id FROM public.entity_type t WHERE t.system_key IN ('trust', 'business'));
+  UPDATE public.entity e SET chart_template = 'bare'
+   WHERE e.purged_at IS NULL AND e.type_id IN (SELECT t.id FROM public.entity_type t WHERE t.system_key IN ('trust', 'business'));
+  GET DIAGNOSTICS v_done = ROW_COUNT;
+  SELECT count(*) INTO v_left FROM public.entity e
+   WHERE e.purged_at IS NULL AND e.chart_template IS DISTINCT FROM 'bare'
+     AND e.type_id IN (SELECT t.id FROM public.entity_type t WHERE t.system_key IN ('trust', 'business'));
+  IF v_done <> v_before OR v_left <> 0 THEN
+    RAISE EXCEPTION 'POLY-209 backfill: % of % live trusts and businesses set bare, % left', v_done, v_before, v_left USING ERRCODE = 'P0001';
+  END IF;
+END
+$mig$;--> statement-breakpoint
+SET CONSTRAINTS public.entity_z91_founder_holds_owner IMMEDIATE;--> statement-breakpoint
+SET CONSTRAINTS public.entity_z91_founder_holds_owner DEFERRED;--> statement-breakpoint
+ALTER TABLE public.entity_type FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE public.entity FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+
+-- (2) §1.4: poly_app names the template on INSERT only. No role is granted UPDATE on the column.
 GRANT INSERT (chart_template) ON public.entity TO poly_app;--> statement-breakpoint
 
 -- (3) §1.5: the chooser and Preview read the templates. The USING (true) policies hold only while every row of the three tables is system data

@@ -44,7 +44,7 @@ export const createEntityBody = z
 /** POLY-209 §2 reads: the chooser's options (each with the types it preselects for) and the entities whose chart the caller may copy. */
 const chartCounts = { categories: z.int().min(0), others: z.int().min(0) };
 export const chartChoices = z.strictObject({
-  templates: z.array(z.strictObject({ key: chartTemplateKey, ...chartCounts, suggests: z.array(z.string()) })),
+  templates: z.array(z.strictObject({ key: chartTemplateKey, ...chartCounts, suggests: z.array(z.string()), othersEquity: z.boolean() })),
   sources: z.array(z.strictObject({ id: z.uuid(), name: z.string(), type: z.string().nullable(), ...chartCounts })),
 });
 export const chartTemplateParams = z.strictObject({ key: chartTemplateKey });
