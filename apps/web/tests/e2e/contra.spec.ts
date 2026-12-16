@@ -216,7 +216,9 @@ test.describe('New journal entry (#picker-je, #je-contra-*, #je-gloss)', () => {
     await openTx(page);
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     await SEL.dialog(page).getByRole('combobox', { name: 'Account, line 1' }).click();
+    await typeToFind(page, ids().draws.name); // POLY-209 §5: options show once something is typed
     await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().draws.name) }))).toHaveText('Contra · Dr');
+    await page.getByLabel('Search by name').fill(ids().reimb.name);
     await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().reimb.name) }))).toHaveText('Contra · Cr');
   });
   test('#je-contra-equity and #je-contra-income: the lines read "<name>, which offsets <Class>, goes up by …"  [red if: the plain sentence or the class side is used]', async ({ page }) => {

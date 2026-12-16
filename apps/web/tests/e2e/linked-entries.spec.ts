@@ -291,7 +291,9 @@ test.describe('before_opening answers on the page (stubbed)', () => {
     const d = dialog(page);
     await d.getByRole('combobox', { name: 'Account, line 2' }).click();
     // POLY-209 §5: with nothing typed the grouped picker shows closed group headers; open the first, then take its first account
-    await page.getByRole('listbox').getByRole('button', { expanded: false }).first().click();
+    const list = page.getByRole('listbox', { name: 'Account, line 2' });
+    if (await list.getByRole('button', { name: 'show', exact: true }).count()) await list.getByRole('button', { name: 'show', exact: true }).click(); // the folded balance-sheet groups
+    await list.getByRole('button', { expanded: false }).first().click();
     await page.getByRole('option').first().click();
     await d.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(d.getByText('Not posted.')).toBeVisible();
