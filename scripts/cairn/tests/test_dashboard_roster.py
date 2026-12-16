@@ -67,6 +67,11 @@ ISSUE_TMPL = (
 )
 
 
+def _identity_count() -> int:
+    """This repo's agent definitions plus the team-lead's role."""
+    return len(list((helpers.CAIRN_DIR.parent.parent / ".claude" / "agents").glob("*.md"))) + 1
+
+
 def make_git_repo_with_agents(testcase, *, agents=None, team_lead_description="The main session."):
     """A fresh git repo with a `process/cairn` data dir AND a `.claude/`
     tree at the repo root -- the ruling's identity source. `agents` is a
@@ -363,10 +368,10 @@ class RosterPayloadPresenceTests(unittest.TestCase):
                 qa = next(a for a in payload["agents"] if a["id"] == "qa-engineer")
                 self.assertNotEqual(qa["presence"], "working", f"{label} must never read as working, got {qa}")
 
-    def test_real_claude_agents_with_a_fresh_empty_tracker_yields_eleven_all_unknown(self):
+    def test_real_claude_agents_with_a_fresh_empty_tracker_yields_every_identity_unknown(self):
         # Architect's explicit "cloner state" ask, made STABLE: a real
-        # assertion about the SHIPPED template's identity files (ten real
-        # `.claude/agents/*.md` + team-lead's role = 11), against a
+        # assertion about the SHIPPED template's identity files (every real
+        # `.claude/agents/*.md` + team-lead's role), against a
         # genuinely fresh/empty tracker -- not this repo's own live
         # process/cairn, whose issue statuses/assignees change constantly
         # as the team works (this exact test broke twice already: once
@@ -397,7 +402,7 @@ class RosterPayloadPresenceTests(unittest.TestCase):
         _run_git(tmp, "commit", "-q", "-m", "initial")
 
         payload = cairn.build_roster_payload(data_dir)
-        self.assertEqual(len(payload["agents"]), 11, [a["id"] for a in payload["agents"]])
+        self.assertEqual(len(payload["agents"]), _identity_count(), [a["id"] for a in payload["agents"]])
         for agent in payload["agents"]:
             self.assertEqual(agent["presence"], "unknown", agent)
 
@@ -405,14 +410,14 @@ class RosterPayloadPresenceTests(unittest.TestCase):
         # A lighter, non-fragile companion against THIS repo's actual
         # live tracker: doesn't hardcode which agent is in which state
         # (that changes as the team works), only that the payload is
-        # well-formed -- eleven identities, every presence value legal,
+        # well-formed -- every identity, every presence value legal,
         # no crash. Real integration coverage (wrong id resolution, a
         # crash reading the live issues/ tree) without being a slave to
         # today's assignment snapshot.
         repo_root = helpers.CAIRN_DIR.parent.parent
         data_dir = repo_root / "process" / "cairn"
         payload = cairn.build_roster_payload(data_dir)
-        self.assertEqual(len(payload["agents"]), 11, [a["id"] for a in payload["agents"]])
+        self.assertEqual(len(payload["agents"]), _identity_count(), [a["id"] for a in payload["agents"]])
         for agent in payload["agents"]:
             self.assertIn(agent["presence"], {"working", "idle", "unknown"}, agent)
 

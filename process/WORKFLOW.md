@@ -129,7 +129,7 @@ A loop costs what its ceremony costs, so the ceremony follows the risk of the ch
 - **A mixed issue takes the highest tier of its parts**, or is split so that the Full part is its own sub-issue and the rest runs lighter.
 - **A tier rises mid-loop and never falls.** A teammate who finds the work reaching a Full path stops and tells the lead, and the lead brings the new tier to the Principal.
 - **Risk acceptances are the Principal's in every tier.** A tier decides who reviews; it never decides that a finding is accepted.
-- **Builder and qa-engineer message each other directly** in a Standard loop: seam names, fixtures, a failing test and its fix. Rulings, security conditions and changes of scope pass through the lead in every tier.
+- **Teammates settle details with each other** by `SendMessage`, in every tier: names, seams, paths, counts, test data, a failing test and its fix. The lead gets no copy and hears three things: done, blocked, or a decision that belongs to the lead or the Principal. Rulings, a change of scope, a crossed ruling, an accepted risk, security conditions and permissions pass through the lead.
 - **The spawn brief names the tier** and the gates that run. Where an agent definition describes four gates, the brief's tier decides which of them the loop has.
 - **Follow-up issues are folded**: small follow-ups from finished loops are grouped by area into one loop at the highest tier among them, and are never run one issue per loop.
 
@@ -200,20 +200,25 @@ A **Session Cycle** is this workflow's AI-native replacement for a sprint. A hum
 
 ### Team Lead (the main Claude session)
 - Coordinates phases, spawns/tears down teammate teams, owns `WORKFLOW.md` and `STATE.md`.
-- **Delegate substantial domain work** to Agents via `SendMessage`; don't bypass them just to save a round-trip. (The lead still handles small operational tasks directly — running git commands, editing `STATE.md`, opening files for review, etc.)
+- **Delegate substantial domain work** to Agents via `SendMessage`, and routine reading to the [loop helper](#loop-helper); don't bypass them just to save a round-trip. (The lead still handles small operational tasks directly — running git commands, editing `STATE.md`, opening files for review, etc.)
 - **Translates and summarizes for the Principal.** Agents communicate in their domain's idiom (architecture trade-offs, threat-model entries, test pyramids, deploy topologies). The lead distills their output into **executive summaries** — what changed, what it means, what decision the Principal needs to make next. If an agent's reply is dense or jargon-heavy, restate it in plain language before relaying it.
 
 ### Agents (`.claude/agents/*.md`)
-- See `.claude/agents/` for the nine specialist definitions and their domains, plus the `mcp-broker` utility agent (see [MCP Broker](#mcp-broker)).
+- See `.claude/agents/` for the nine specialist definitions and their domains, plus the `loop-helper` and `mcp-broker` utility agents (see [MCP Broker](#mcp-broker)).
 - Each runs in its own persistent context as a teammate (requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`).
 - Peers communicate via `SendMessage` without going through the lead.
+- A teammate's closing text is its report to the lead. It sends the lead a `SendMessage` only for news that cannot wait for the end of the turn.
 - Authorized by the Principal; coordinated by the Team Lead.
+
+## Loop helper
+
+`loop-helper` (`.claude/agents/loop-helper.md`, `sonnet`, effort `medium`) does the lead's routine reading and record keeping, one per loop or milestone, spawned at the start. It watches a CI run, a build or a release to its end; reads long logs, transcripts and diffs; prepares tracker text in its own worktree; and lists what a teardown must keep. It never merges, opens or closes a PR, pushes to `main`, pushes a tag, approves or rules on anything, accepts a risk, reaches staging or any server, uses a key, edits settings, hooks or another agent's memory, removes a worktree or a branch, or speaks for the Principal. It ticks no criterion on its own judgement. The push guard matches commits by author to a sub-issue, so the lead files one for it at loop start, with paths `process/**`.
 
 ## MCP Broker
 
 Remote MCP servers — Google Drive, Gmail, Calendar, Spotify — return payloads that are enormous relative to the fact you actually need. A single `search_files` or `get_thread` can drop multiple kilobytes of JSON into whoever called it, and in the **team-lead's** window that context is paid for by the whole session, permanently. (The worst offender used to be Linear — the tracker is now **cairn**, local files with zero MCP surface, which deleted that traffic outright; the broker keeps earning its keep on the servers that remain.)
 
-The `mcp-broker` teammate is the fix: a **context firewall**. It's the one agent that touches those servers, so the raw JSON lands in *its* isolated context and only a distilled answer — the fact plus the IDs needed to act — comes back over `SendMessage`. Delegate the query, get back three lines instead of five kilobytes.
+The `mcp-broker` teammate is the fix: a **context firewall**. It's the one agent that touches those servers, so the raw JSON lands in *its* isolated context and only a distilled answer — the fact plus the IDs needed to act — comes back (to a teammate by `SendMessage`, to the lead as its report). Delegate the query, get back three lines instead of five kilobytes.
 
 **Default when the broker is on the team:** if `mcp-broker` has been spawned into the current team, route **all** ad-hoc `list_*` / `get_*` / `search_*` reads against the owned servers (Drive, Gmail, Calendar, Spotify) through it — that's the firm default, not a case-by-case judgment. Don't reach for a direct call "just this once" to save a round-trip; that's exactly the traffic the firewall exists to catch. The judgment call only applies when the broker is *not* on the team (is one fat read worth spawning one for?).
 
@@ -236,13 +241,13 @@ Three distinct mechanisms, each with a different scope. Use the right one for th
 |---|---|---|
 | **cairn** (files in git, `process/cairn/`) | durable, cross-session | Canonical work store — features (issues), milestones, majors. Survives session restart because it *is* the repo. **Session Cycles have no tracker artifact — heuristic only.** |
 | **Shared task list** | session-scoped (transient) | In-session execution coordination — hand-offs, dependencies, "I'm working on X now," parallel scheduling. **Does not survive `/resume` or session end.** **Requires the session to have the Task tools** — see [Task-tool availability & the degraded mode](#task-tool-availability--the-degraded-mode). |
-| **SendMessage / mailbox** | point-to-point | Direct questions, opinions, peer-review pings, "look at this" nudges. Lands in the recipient's mailbox automatically; no broadcast. |
+| **SendMessage / mailbox** | point-to-point | Direct questions, opinions, peer-review pings, "look at this" nudges; to the lead, only news that cannot wait. Lands in the recipient's mailbox automatically; no broadcast. |
 
 ### Boundary rule
 
 - Needs to survive a session → **cairn** (the issue file)
 - Just happening in this session → **shared task list**
-- Direct question or hand-off note → **SendMessage**
+- Direct question or hand-off note to a teammate → **SendMessage**; a report to the lead → the closing text
 
 ### Sha-pinned hand-offs (build/review/integration)
 
@@ -251,7 +256,7 @@ Async messaging guarantees crossings: idle notifications, acks, and status repor
 - **Sha-leading messages.** Lead any build→review or review→build hand-off message with the sha you acted against: `built @ <sha>`, `reviewed @ <sha>`, `chrome-passed @ <sha>`. A crossing becomes self-resolving — the recipient sees at a glance whether the message predates their latest push. (Adopted 2026-08-20 after four crossings on PT-3; applies to any tightly-coupled pair, most often an implementation lead ↔ architect/qa.)
 - **Frozen-sha reviews.** A reviewer (qa, seceng, architect) is given one named sha and reviews `git diff <base>..<sha>`. Follow-up fixes produce a *new* sha and an explicit re-review delta — never "I updated it, look again."
 - **A merge is also a dispatch.** Merging moves the branch someone else may be standing on. Announce before merging a branch a teammate has checked out, and have them detach before the branch is deleted. (Known sharp edge: `gh pr merge --delete-branch` fails its local-delete step if any worktree holds the branch — the merge still lands; detach the holder, then delete.)
-- **One writer per checkout — now enforced by isolation, not by convention.** Every teammate works in its own git worktree at the feature branch's tip (PT-82, superseding the earlier "shared checkout by default, worktrees only on escalation" framing): `feature/<id>-<slug>` on origin is the sole integration point for an issue, and a deliverable does not exist until it is a commit pushed there — the sender commits locally by pathspec, pulls `--rebase`, pushes fast-forward, and reports the full sha; the receiver verifies from the commit object (`git show <sha>:<path>` against `origin/<feature-branch>`), never from the sender's worktree. This is identity, not a brief — every agent definition in `.claude/agents/*.md` carries the shared worktree protocol block (`EnterWorktree` first, pull-rebase before a step, push fast-forward on completion, commit by pathspec, report a sha, `cairn guard-push <ID>` before the push when the assignment names a sub-issue — POLY-2), deduped and machine-checked byte-identical across all ten files. One-writer-per-file remains the rule inside that; it is what keeps the pulls conflict-free. **POLY-2 narrows one-writer-per-file to one-writer-per-path:** a sub-issue may declare `paths:` globs (`process/TRACKER.md` → [Path ownership](TRACKER.md#path-ownership-poly-2)), and `guard-push` fails loudly, naming every stray file, before a push carries a file outside them onto the shared branch.
+- **One writer per checkout — now enforced by isolation, not by convention.** Every teammate works in its own git worktree at the feature branch's tip (PT-82, superseding the earlier "shared checkout by default, worktrees only on escalation" framing): `feature/<id>-<slug>` on origin is the sole integration point for an issue, and a deliverable does not exist until it is a commit pushed there — the sender commits locally by pathspec, pulls `--rebase`, pushes fast-forward, and reports the full sha; the receiver verifies from the commit object (`git show <sha>:<path>` against `origin/<feature-branch>`), never from the sender's worktree. This is identity, not a brief — every agent definition in `.claude/agents/*.md` carries the shared worktree protocol block (`EnterWorktree` first, pull-rebase before a step, push fast-forward on completion, commit by pathspec, report a sha, `cairn guard-push <ID>` before the push when the assignment names a sub-issue — POLY-2), deduped and machine-checked byte-identical across every agent file. One-writer-per-file remains the rule inside that; it is what keeps the pulls conflict-free. **POLY-2 narrows one-writer-per-file to one-writer-per-path:** a sub-issue may declare `paths:` globs (`process/TRACKER.md` → [Path ownership](TRACKER.md#path-ownership-poly-2)), and `guard-push` fails loudly, naming every stray file, before a push carries a file outside them onto the shared branch.
 - **Per-agent git identity, per worktree (POLY-1).** Each teammate sets its own `user.name`/`user.email` with `git config --worktree` right after `EnterWorktree` and before its first commit, so the feature branch's commit log attributes work by agent (the shared worktree-protocol block carries the exact commands). The `user.name` is the teammate's plain role name (`seceng`), never the suffixed mailbox name (`seceng-79`): a suffix lives only in the mailbox name, because `cairn guard-push` matches commit authors to the issue's `assignee:` exactly. This is enabled by `extensions.worktreeConfig=true`, set repo-wide, idempotently, by the SessionStart hook. It changes attribution only: push credentials, the PR-opening GitHub account, and the model's `Co-Authored-By` trailer are untouched, and the lead's main checkout — which never enters a worktree — keeps the Principal's identity throughout. Decision record: `docs/project_kickoff.md` § 2.1.
 - **The lead never enters a worktree.** Isolation blocks any Bash command whose working directory resolves to the main checkout — `git -C`, `--git-dir`, `GIT_DIR`, a `cd`-then-git redirect — and this cannot be disabled. A lead inside a worktree could not merge, verify against the main checkout, or run `git -C`. The lead's tree stays on the feature branch and pulls; it verifies teammates' work against `origin/<feature-branch>` (via `git show`, never `git -C <main> show` into a worktree's commit) exactly as any other reviewer does.
 - **`--no-verify` needs the Principal's word, each time.** The commit and push guards (`cairn guard-commit` in the pre-commit hook, `cairn guard-push`) are skipped by `git commit --no-verify` and `git push --no-verify`. Neither is used by a teammate or the lead on their own; the lead asks the Principal for that one commit or push, and the lead does not hold that authority.
@@ -279,9 +284,9 @@ Rules, each paid for once. They apply to every Implement→Validate loop.
 
 #### Four gates and the loop caps (PT-94, 2026-09-05)
 
-Measured on PT-85 and PT-84 (`process/cairn/reviews/PT-94/README.md`): a third of gate traffic was confirmations and records, the verdict fragmented in proportion to the builder's commit count, 13 of 16 full-suite runs were a module run's job, and 33 of the lead's 64 inbound messages were idle notifications. The loop is therefore **four gates, each one issue-file commit and one message** (a Full loop has all four; a Standard loop has gates 2 and 3 and one review; a Light loop has the build commit alone, see [Loop tiers](#loop-tiers-sized-to-risk)):
+Measured on PT-85 and PT-84 (`process/cairn/reviews/PT-94/README.md`): a third of gate traffic was confirmations and records, the verdict fragmented in proportion to the builder's commit count, 13 of 16 full-suite runs were a module run's job, and 33 of the lead's 64 inbound messages were idle notifications. The loop is therefore **four gates, each one issue-file commit and one report** (a Full loop has all four; a Standard loop has gates 2 and 3 and one review; a Light loop has the build commit alone, see [Loop tiers](#loop-tiers-sized-to-risk)):
 
-| Gate | Owner | The commit contains | The one message says |
+| Gate | Owner | The commit contains | The one report says |
 |---|---|---|---|
 | 1. Ruling | architect | measured claims (or `(unmeasured)` tags), the seam — payload shape, names, flags — the guard thresholds, AC amendments in place, the lead's decisions as "decided" lines | `read PT-NN.md @ <sha>` |
 | 2. Tests red | qa-engineer | the failing tests; no issue comment | `<sha>: N red, for <reason>` |
@@ -294,8 +299,8 @@ Measured on PT-85 and PT-84 (`process/cairn/reviews/PT-94/README.md`): a third o
 
 | # | Rule | Enforced in |
 |---|---|---|
-| A1 | One report per turn, sha-first, ≤ 8 lines; the turn ends on the report; no idle summaries, claim echoes, "dropping silently", or "standing by" | every agent definition → Reporting; `.claude/hooks/message_cap.py` (PreToolUse on `SendMessage`, > 8 lines or > 1,200 chars is blocked) |
-| A2 | Messages carry pointers, not rulings — the file first, then `read PT-NN.md @ <sha>`; no restating, no reversal by message; the gate owner sends the one pointer and the lead never relays it | agent definitions; `.claude/roles/team-lead.md` → Loop gates |
+| A1 | One report per turn: a teammate's closing text is its report to the lead, sha-first, ≤ 8 lines and ≤ 1,200 characters, with no `SendMessage` carrying the same news; `SendMessage` to the lead is for news that cannot wait for the end of the turn; no claim echoes or "dropping silently" | every agent definition → Reporting; `.claude/hooks/message_cap.py` caps each `SendMessage` at 8 lines and 1,200 chars |
+| A2 | Messages carry pointers, not rulings — the file first, then `read PT-NN.md @ <sha>`; no restating, no reversal by message; the gate owner sends the other teammates the one pointer and the lead never relays it | agent definitions; `.claude/roles/team-lead.md` → Loop gates |
 | A3 | No confirmation round trips — "proceeding on X unless the file says otherwise"; the lead answers only when the file disagrees | agent definitions |
 | B4 | A ruling cites its measurement (command and output) or tags the claim `(unmeasured)`; an unmeasured claim cannot gate a build | architect definition → Rulings |
 | B5 | One gating ruling plus at most two addenda (≤ 15 lines each) before the build; a third addendum reopens the ruling | architect definition |
@@ -311,7 +316,7 @@ Measured on PT-85 and PT-84 (`process/cairn/reviews/PT-94/README.md`): a third o
 | E16 | `cairn loop-stats <ID>` is pasted into every PR body; a row over its cap needs a one-line justification | `/finish-feature` |
 | F18 | Teammates `/compact` (or are re-spawned) at the build-green gate | agent definitions → Team mode |
 
-**Soft caps per loop** (`cairn loop-stats`): ≤ 40 messages to the lead, ≤ 3 ruling sections, ≤ 15 commits, ≤ 4 full-suite runs. PT-85 measured ~100 / 24 / 36 / 16.
+**Soft caps per loop** (`cairn loop-stats`): ≤ 40 direct messages to the lead, ≤ 3 ruling sections, ≤ 15 commits, ≤ 4 full-suite runs. PT-85 measured ~100 / 24 / 36 / 16.
 
 Two facts about live telemetry that belong with these, since both make a merge look complete while the running system still carries the old behaviour: an attribution-logic change is retroactive for backfilled lines and prospective-only for flushed `otel` lines; and merged receiver code protects future processes, not the daemon already running — restart it bare after any change to `scripts/cairn/otel_receiver.py` (see `/merge-pr` → Sync local).
 
@@ -348,8 +353,8 @@ The anchor-task pattern requires the shared Task tools (`TaskCreate`/`TaskGet`/`
 **Degraded mode (session without Task tools).** The documented substitute is coordination "through messages instead of the shared task list"; this template's proven shape for that — it carried the entire 0.3 and most of the 0.4 cycle — is:
 
 - **No anchor task; the lead is the scheduler.** The dependency chain the anchor task would encode lives in the lead's dispatch order: the lead `SendMessage`s each teammate its work item when the upstream item completes, instead of teammates claiming auto-unblocked tasks.
-- **Delivery is a message, not a task update.** A teammate reports completion via `SendMessage` to the lead; long findings go to `temp/` per the [hand-off protocol](#hand-off-protocol--the-temp-buffer), the message carrying the conclusion plus the file path.
-- **The lead's promotion duty is unchanged** — it promotes durable state from messages and `temp/` instead of from the task list.
+- **Delivery is the report, not a task update.** A teammate reports completion in its closing text; long findings go to `temp/` per the [hand-off protocol](#hand-off-protocol--the-temp-buffer), the report carrying the conclusion plus the file path.
+- **The lead's promotion duty is unchanged** — it promotes durable state from reports, messages and `temp/` instead of from the task list.
 
 Detection is a spawn-time check, not a mid-flight surprise: the lead confirms whether the Task tools are in its own tool set when assembling a team and announces the mode in the spawn prompts; a teammate that finds them missing says so in its first report rather than silently skipping coordination. `/start-feature`'s anchor-task step is skipped in degraded mode.
 
@@ -371,7 +376,7 @@ What remains at milestone close is a small lead duty:
 
 ### Async notification mechanics (the "sync-mismatch echo")
 
-The team-mode task system fires a `task_assignment` notification into the assignee's mailbox whenever ownership is set via `TaskUpdate` — including when an agent **self-claims** (`TaskUpdate N owner=<self> status=in_progress`) and when the lead claims a task on the agent's behalf. These notifications are queued and delivered **at the agent's next turn boundary**, which is typically *after* the agent has already finished the work and sent its delivery `SendMessage`.
+The team-mode task system fires a `task_assignment` notification into the assignee's mailbox whenever ownership is set via `TaskUpdate` — including when an agent **self-claims** (`TaskUpdate N owner=<self> status=in_progress`) and when the lead claims a task on the agent's behalf. These notifications are queued and delivered **at the agent's next turn boundary**, which is typically *after* the agent has already finished the work and delivered its report.
 
 Without a heads-up, the receiving agent has no provenance check ("did I cause this?" / "do I already know about this?") and produces a defensive echo on its next turn:
 
@@ -485,6 +490,7 @@ The values in each agent's frontmatter under `.claude/agents/`; the frontmatter 
 | `implementation-lead` | `sonnet` | `medium` | Standard implementation work |
 | `qa-engineer` | `opus` | `medium` | Acceptance tests and the Validate verdict on the stronger model at standard depth (DECISIONS 2026-12-14) |
 | `devops-engineer` | `sonnet` | `medium` | CI/CD + deploy work is mostly pattern-bound |
+| `loop-helper` | `sonnet` | `medium` | Routine reading and record keeping, off the lead's model |
 | `mcp-broker` | `haiku` | `medium` | Relays distilled facts from MCP payloads; speed and cost dominate |
 
 Re-tune any of these per project; record the change as an entry in [`DECISIONS.md`](DECISIONS.md).
@@ -500,7 +506,7 @@ Because of the "one active team at a time" constraint and linear token cost, **s
 | Implement | active implementation leads (see **Project configuration**), `qa-engineer` |
 | Validate | `qa-engineer`, `devops-engineer`, `architect` |
 
-Add `mcp-broker` to **any** of these teams when that phase does heavy remote-MCP querying (see [MCP Broker](#mcp-broker)) — it's a utility teammate, not tied to a phase. To create: _"Create an agent team for the Plan phase."_
+Add `loop-helper` to the team of each loop or milestone (see [Loop helper](#loop-helper)). Add `mcp-broker` to **any** of these teams when that phase does heavy remote-MCP querying (see [MCP Broker](#mcp-broker)) — it's a utility teammate, not tied to a phase. To create: _"Create an agent team for the Plan phase."_
 To tear down: _"Clean up the team."_
 
 ## Artifact map
@@ -526,7 +532,7 @@ To tear down: _"Clean up the team."_
 ├── scripts/cairn/               the tracker's engine — CLI, board server, board UI
 ├── .claude/
 │   ├── settings.json            hooks, env, permissions
-│   ├── agents/                  9 specialists + mcp-broker utility agent
+│   ├── agents/                  9 specialists + loop-helper and mcp-broker
 │   └── skills/                  workflow + doc-gen skills
 └── src/, app/, lib/, etc.   source code layout decided during Plan, recorded in ARCH
 ```

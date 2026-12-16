@@ -1544,3 +1544,10 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** The two inputs are domain and wording calls that are the Principal's, and choosing from drafted options is quicker than writing them. With the three issues added from POLY-63 the milestone held 8; the two moved out are not about the chart of accounts, and search alone is a Full loop.
 **Alternatives considered:** the Principal writing the lists and the wording unaided; leaving all 8 issues in POLY-M2a; moving search to POLY-M3, where ARCH places it.
 **Approved by:** the Principal, 2026-12-15 ("have the PM draft some options for me to choose from. Make that an Issue to run first on M2a"; "have the UX designer draft some options. File it as another task on same Issue"; "accept your tiers"; "yes... split them out before M2b please"). Reading "before M2b" as the new milestone's place in the run order is the lead's; the architect's and product-manager's review of the move was not run.
+
+### 2026-12-16 — One report per turn: a teammate's closing text is its report to the lead
+**Decision:** A teammate's closing text is its report to the lead (at most 8 lines and 1,200 characters); `SendMessage` to the lead is for news that cannot wait for the end of the turn, and teammates settle details with each other. A `loop-helper` agent (`sonnet`, `medium`) takes the lead's routine reading and record keeping. It replaces the 500-character closing rule of 2026-12-14.
+**Why:** The lead re-reads its whole conversation at each step, on the most expensive model. A direct message followed by an idle notification is two interruptions for one report, and an idle notification carries the closing text whole (POLY-236 trial).
+**Alternatives considered:** a hook on the lead's side that drops duplicate idle notices: tried, it does not run on teammate traffic; the old 500-character cap, which keeps both deliveries.
+**Approved by:** the Principal, 2026-12-16 ("approve, build all three changes in POLY-236").
+**Supersedes:** 2026-12-14 — A teammate's closing text is one line; 2026-12-14 — A teammate's closing text: a hard cap of 500 characters.

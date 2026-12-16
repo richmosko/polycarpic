@@ -219,10 +219,15 @@ def _role_of_file(p: Path) -> str:
 
 
 def transcript_roles(transcripts_dir: Path) -> Dict[Path, str]:
-    """Role per transcript in a directory -- see `_role_of_file`."""
+    """Role per transcript -- see `_role_of_file`. Covers the directory and
+    its worktree siblings: a teammate that enters its worktree writes its
+    transcript to `<slug>--claude-worktrees-<name>` (POLY-236)."""
+    from backfill_tokens import _worktree_sibling_dirs  # the one sibling rule
+    transcripts_dir = Path(transcripts_dir)
     out: Dict[Path, str] = {}
-    for p in sorted(Path(transcripts_dir).glob("*.jsonl")):
-        out[p] = _role_of_file(p)
+    for d in [transcripts_dir, *_worktree_sibling_dirs(transcripts_dir)]:
+        for p in sorted(d.glob("*.jsonl")):
+            out[p] = _role_of_file(p)
     return out
 
 
@@ -620,6 +625,48 @@ def lead_inbound(path: Path, since: datetime.datetime, until: datetime.datetime)
     return rows, dup
 
 
+_DELIVERY_RE = re.compile(r"<teammate-message [^>]*>(.*?)</teammate-message>", re.DOTALL)
+
+
+def _is_idle_only(content: Any) -> bool:
+    bodies = [b.strip() for b in _DELIVERY_RE.findall(text_of(content))]
+    return bool(bodies) and all(
+        b.startswith("{") and re.search(r'"type":\s*"idle_notification"', b) for b in bodies)
+
+
+def lead_steps(path: Path, since: datetime.datetime, until: datetime.datetime) -> Tuple[int, int]:
+    """(requests, idle-only requests) in a lead transcript. One request spans
+    several assistant records with one `requestId`. A request is idle-only
+    when everything that set off its turn was a delivery of idle notices."""
+    seen: Dict[str, bool] = {}
+    idle_only = False
+    fresh = True  # no request yet since the last input
+    for i, (_t, r) in enumerate(records(path, since, until)):
+        typ = r.get("type")
+        if typ == "assistant":
+            seen.setdefault(r.get("requestId") or f"record-{i}", idle_only)
+            fresh = True
+            continue
+        if typ == "attachment":
+            if (r.get("attachment") or {}).get("type") != "queued_command":
+                continue
+            this = False
+        elif typ == "user":
+            content = (r.get("message") or {}).get("content")
+            if r.get("isMeta") or r.get("isCompactSummary"):
+                continue
+            if isinstance(content, list) and any(
+                    isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+                continue
+            this = _is_idle_only(content)
+        else:
+            continue
+        # Two inputs with no request between them are answered together.
+        idle_only = this if fresh else (idle_only and this)
+        fresh = False
+    return len(seen), sum(seen.values())
+
+
 def write_steps(out_dir: Path, name: str, steps, since: str, until: str) -> Path:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -716,6 +763,7 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
     tests_added = sum(1 for l in diff.split("\n") if re.match(r"^\+\s*(def test_|(test|it)\()", l))
 
     full_runs = msgs_to_lead = idle = idle_dup = full_blocked = 0
+    n_lead_steps = n_idle_only = 0
     per_agent: Dict[str, Dict[str, Any]] = {}
     agent_roles: Dict[str, str] = {}
     ledger_path = Path(data_dir) / "metrics" / "test-runs.jsonl"
@@ -734,6 +782,11 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
                 rows, dup = lead_inbound(p, since, until)
                 idle += sum(1 for r in rows if r[2] == "idle")
                 idle_dup += dup
+                # A sibling-dir transcript with no role header is not the lead.
+                if p.parent == Path(transcripts_dir):
+                    n_steps, n_only = lead_steps(p, since, until)
+                    n_lead_steps += n_steps
+                    n_idle_only += n_only
 
     cost = None
     try:
@@ -771,6 +824,7 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
         "full_suite_runs_by_runner": run_stats["full_suite_runs_by_runner"],
         "full_suite_runs": full_runs, "full_run_blocked": full_blocked, "msgs_to_lead": msgs_to_lead,
         "idle_notifications": idle, "idle_dup_of_direct": idle_dup,
+        "lead_steps": n_lead_steps, "idle_only_steps": n_idle_only,
         "cost_usd": cost, "per_agent": per_agent,
     }
     card["caps"] = {k: {"cap": v, "value": card.get(k), "over": (card.get(k) or 0) > v} for k, v in caps.items()}
@@ -778,7 +832,8 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
 
 
 ROW_ORDER = ["commits", "chore_commits", "comments", "ruling_sections", "issue_kb_added", "tests_added",
-             "suite_seconds_added", "full_suite_runs", "msgs_to_lead", "idle_notifications", "idle_dup_of_direct", "cost_usd"]
+             "suite_seconds_added", "full_suite_runs", "msgs_to_lead", "idle_notifications", "idle_dup_of_direct",
+             "lead_steps", "idle_only_steps", "cost_usd"]
 
 
 def format_scorecard(card: Dict[str, Any]) -> str:
