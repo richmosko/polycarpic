@@ -21,6 +21,7 @@
     journalHref,
     journalId,
     journalQuery,
+    labelled,
     marked,
     noMatch,
     noTokens,
@@ -43,7 +44,7 @@
   } from './view';
 
   // `seats`: the shell's entity list, so the foot says what will be searched before the first answer names it (DESIGN § Search).
-  let { open = $bindable(false), opener = null, seats = [] }: { open: boolean; opener?: HTMLElement | null; seats?: readonly { name: string }[] } = $props();
+  let { open = $bindable(false), opener = null, seats = [] }: { open: boolean; opener?: HTMLElement | null; seats?: readonly { id: string; name: string }[] } = $props();
 
   let input = $state<HTMLInputElement | null>(null);
   let text = $state('');
@@ -198,7 +199,8 @@
   const phase = $derived(
     !sendable(text) ? 'open' : failed ? 'error' : showSkeleton ? 'loading' : answer ? (noTokens(answer) ? 'open' : noMatch(answer) ? 'no-match' : 'results') : 'waiting',
   );
-  const scope = $derived(scopeLine(answer && answer.entities.length ? answer.entities : seats));
+  const searched = $derived(answer && answer.entities.length ? labelled(answer.entities, seats) : seats);
+  const scope = $derived(scopeLine(searched));
 
   function moreIndex(group: SearchGroup): number {
     return view.items.findIndex((it) => it.kind === 'more' && it.group === group);
@@ -270,7 +272,7 @@
 {#snippet marks(value: string, list: readonly string[])}{#each marked(value, list) as piece, k (k)}{#if piece.mark}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}{/snippet}
 
 {#snippet entity(id: string)}
-  {@const name = answer ? entityName(answer, id) : null}
+  {@const name = entityName(searched, id)}
   {#if name}<span class="srch-entity"><span class="srch-entity-av" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span><span class="sr-only">in </span><span class="srch-entity-name">{name}</span></span>{/if}
 {/snippet}
 

@@ -5,6 +5,7 @@ import {
   entityName,
   failureOf,
   isApple,
+  labelled,
   journalHref,
   journalId,
   journalQuery,
@@ -108,11 +109,16 @@ describe('where a row opens', () => {
 describe('what the dialog shows', () => {
   it('the foot names what was searched', () => {
     expect(scopeLine([{ name: 'Mosko household' }])).toBe('Searching Mosko household');
+    expect(scopeLine([{ name: 'Sol Seeksolo (Person)' }])).toBe('Searching Sol Seeksolo');
     expect(scopeLine([{ name: 'Mosko (Person)' }, { name: 'Mosko household' }, { name: 'Family Trust' }])).toBe('Searching Mosko (Person), Mosko household and Family Trust');
   });
   it('one seat shows no entity names; several show each row’s', () => {
-    expect(entityName(empty(), E)).toBeNull();
-    expect(entityName(empty({ entities: [{ id: E, name: 'A' }, { id: 'f', name: 'B' }] }), 'f')).toBe('B');
+    expect(entityName(empty().entities, E)).toBeNull();
+    expect(entityName([{ id: E, name: 'A' }, { id: 'f', name: 'B' }], 'f')).toBe('B');
+  });
+  it('the searched entities take the shell’s labels and order, so the foot reads the same before and after an answer', () => {
+    const seats = [{ id: 'p', name: 'Sage (Person)' }, { id: 'h', name: 'Holdings' }];
+    expect(labelled([{ id: 'x', name: 'Other' }, { id: 'h', name: 'Holdings' }, { id: 'p', name: 'Sage' }], seats).map((e) => e.name)).toEqual(['Sage (Person)', 'Holdings', 'Other']);
   });
   it('Show rows and the cap line', () => {
     expect(showLabel('accounts', 14)).toBe('Show all 14 accounts');

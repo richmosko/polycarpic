@@ -1,6 +1,8 @@
 // Header search, the browser half (POLY-225 ruling §4, §5; DESIGN § Search). Pure: what the dialog shows for an answer, and where a row opens.
 // The query text lives only in the dialog's memory and the request body: nothing here builds a URL, a title or a stored value from it (SC4).
+import { TYPE_LABEL } from '../dashboard/compose';
 import { formatMoney } from '../format/money';
+import { plainName } from '../shell/entity-switcher';
 import { longDate } from '../transactions/format';
 import { cents, money as plainMoney, signed as signedCents } from '../transactions/money';
 
@@ -110,7 +112,7 @@ export const journalHref = (j: JournalHit): string =>
 
 /** An account's second line after its number: the custodial type, mask and institution, or its path. */
 export function accountSub(a: AccountHit): { kind: 'custodial'; type: string; last4: string | null; institution: string | null } | { kind: 'path'; path: string } {
-  return a.custodial ? { kind: 'custodial', type: a.custodial.accountType, last4: a.custodial.last4, institution: a.custodial.institution } : { kind: 'path', path: a.path };
+  return a.custodial ? { kind: 'custodial', type: (TYPE_LABEL as Record<string, string>)[a.custodial.accountType] ?? a.custodial.accountType, last4: a.custodial.last4, institution: a.custodial.institution } : { kind: 'path', path: a.path };
 }
 
 /** A posted row's category text: the last segment of one category, "Split" for more, "Transfer" for none (as Recent activity). */
@@ -139,7 +141,8 @@ export const dateText = (date: string): string => longDate(date);
 export function scopeLine(entities: readonly { name: string }[]): string {
   const names = entities.map((e) => e.name);
   if (names.length === 0) return '';
-  if (names.length === 1) return `Searching ${names[0]}`;
+  // One name is running text: the own-Person mark only tells two apart in a list (entity-switcher.ts plainName).
+  if (names.length === 1) return `Searching ${plainName(names[0]!)}`;
   return `Searching ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
@@ -163,10 +166,21 @@ export const noTokens = (a: SearchAnswer): boolean => a.entities.length === 0 &&
 /** Every group empty and no Journal ID entry. */
 export const noMatch = (a: SearchAnswer): boolean => a.journalEntry.length === 0 && a.accounts.length === 0 && a.posted.length === 0 && a.unposted.length === 0;
 
+type Named = { id: string; name: string };
+/** The searched entities by the shell's own labels and order ("Mosko (Person)" first, as the selector lists them), so the foot reads the
+ *  same before and after an answer. An entity the shell does not list keeps the answer's name, after the rest. */
+export function labelled(answered: readonly Named[], seats: readonly Named[]): Named[] {
+  const at = (id: string) => {
+    const i = seats.findIndex((s) => s.id === id);
+    return i < 0 ? seats.length : i;
+  };
+  return answered.map((e) => ({ id: e.id, name: seats.find((s) => s.id === e.id)?.name ?? e.name })).sort((x, y) => at(x.id) - at(y.id));
+}
+
 /** The entity's name for a row, or null for a person with one seat. */
-export function entityName(a: SearchAnswer, entityId: string): string | null {
-  if (a.entities.length <= 1) return null;
-  return a.entities.find((e) => e.id === entityId)?.name ?? null;
+export function entityName(entities: readonly Named[], entityId: string): string | null {
+  if (entities.length <= 1) return null;
+  return entities.find((e) => e.id === entityId)?.name ?? null;
 }
 
 /** A failure the person sees (#error), or null for a request that was given up because the query changed (never an error). */

@@ -23,7 +23,8 @@ const GROUP_LABEL: Readonly<Record<NatureClass | 'credit_card', string>> = {
   alternative: 'Alternative investment assets',
   credit_card: 'Credit cards',
 };
-const TYPE_LABEL: Readonly<Record<AccountType, string>> = {
+/** A custodial account type's words (also the search dialog's account rows). */
+export const TYPE_LABEL: Readonly<Record<AccountType, string>> = {
   checking: 'Checking',
   savings: 'Savings',
   brokerage: 'Brokerage',
