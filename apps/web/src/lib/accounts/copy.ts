@@ -176,7 +176,7 @@ export const BANK_COPY = {
 } as const;
 
 export const PICKER_COPY = {
-  search: 'Search by name',
+  search: 'Search by name or number',
   placeholder: 'Choose a category…',
   /** The grouped picker (DESIGN § Chart templates, "The picker, grouped"). */
   balanceLine: (n: number) => `Assets and Liabilities: ${n === 1 ? '1 account' : `${n} accounts`}, `,

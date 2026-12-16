@@ -179,7 +179,7 @@
                 <p class="text-muted-foreground m-0 mt-1 text-xs">{C.taxOnly(groupLabel)}</p>
               </div>
             {:else}
-              <p class="text-muted-foreground text-xs">{C.taxFits(groupLabel)}{#if parent?.taxTag && !parent.isGroup} {C.taxStart}{/if}</p>
+              <p class="text-muted-foreground text-xs">{C.taxFits(groupLabel)}{#if parent?.taxTag && !parent.isGroup}{' '}{C.taxStart}{/if}</p>
               {#each offered as t (t.code)}
                 <label class={card}>
                   <input type="radio" name="cat-tag" value={t.code} bind:group={tag} class="mt-1" />

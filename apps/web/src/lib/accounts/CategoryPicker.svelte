@@ -112,7 +112,13 @@
       const at = entries(items, { query: '', open: open_, showBalance }).findIndex((e) => e.kind === 'opt' && e.item.id === value);
       if (at >= 0) active = at + (clearLabel ? 1 : 0);
     }
-    queueMicrotask(() => search?.focus());
+    queueMicrotask(() => {
+      search?.focus();
+      // Its value's row shows when the list opens (DESIGN 0.54.4).
+      const list = document.getElementById(`${id}-list`);
+      const at = document.getElementById(`${id}-opt-${active}`);
+      if (value !== null && list && at) list.scrollTop += at.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2;
+    });
   }
   // An outside click closes the list (DESIGN § Correcting an imported entry, Dismissing): nothing is chosen, focus stays where it went.
   let root = $state<HTMLElement | null>(null);
@@ -210,8 +216,8 @@
             <li role="presentation" id="{id}-opt-{idx}" class="text-muted-foreground px-3 pt-2 pb-1 text-xs font-medium {active === idx ? 'bg-accent' : ''}">{PICKER_COPY.balanceLine(line.count)}<button type="button" tabindex="-1" class="text-foreground underline underline-offset-2" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>{PICKER_COPY.balanceShow}</button></li>
           {:else if line.kind === 'grp'}
             <li role="presentation" class="bg-card sticky top-0 z-[1]">
-              <button type="button" tabindex="-1" id="{id}-opt-{idx}" aria-expanded={line.open} class="{row} font-semibold {active === idx ? 'bg-accent' : ''}" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
-                <Icon name={line.open ? 'chevronDown' : 'chevronRight'} class="text-muted-foreground size-4 shrink-0 self-center" />
+              <button type="button" tabindex="-1" id="{id}-opt-{idx}" aria-expanded={line.open} class="{row} items-start! font-semibold {active === idx ? 'bg-accent' : ''}" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
+                <Icon name={line.open ? 'chevronDown' : 'chevronRight'} class="text-muted-foreground mt-0.5 size-4 shrink-0" />
                 <span class="w-24 shrink-0 text-left font-mono">{line.group.number}</span>{' '}
                 <span class="min-w-0 flex-1">{line.group.name}</span>
                 <span class="text-muted-foreground shrink-0 text-xs font-normal">{line.count}</span>
@@ -228,8 +234,10 @@
                 <span class="block">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
                 {#if line.path}<span class="text-muted-foreground block text-xs">{line.path}</span>{/if}
                 {#if it.note}<span class="text-muted-foreground block text-xs italic">{it.note}</span>{/if}
+                <!-- On a phone the tax badge sits in the name column, under the name and path (DESIGN § Chart templates, "The picker, grouped"). -->
+                {#if it.tag}<span class="text-muted-foreground block text-xs md:hidden">{tagName(it.tag)}</span>{/if}
               </span>
-              {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs max-md:basis-full max-md:pl-6">{tagName(it.tag)}</span>{/if}
+              {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs max-md:hidden">{tagName(it.tag)}</span>{/if}
               {#if badge}<span class="shrink-0">{@render badge(it)}</span>{/if}
             </button>
           </li>
