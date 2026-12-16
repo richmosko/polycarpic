@@ -1,0 +1,39 @@
+---
+id: POLY-234
+title: Caddy image: Go and x/net CVEs
+status: in-progress
+milestone: POLY-M2a
+parent: null
+blocked_by: []
+assignee: devops-engineer
+paths: [infra/caddy/**, infra/lint/**, infra/ci/**, tests/infra/**, tests/ci/**, docs/INFRA/**, docs/SECURITY/**, process/STATE.md, process/cairn/issues/POLY-234.md, process/cairn/reviews/POLY-234/**]
+labels: [infra, security]
+priority: P1
+pr: null
+created: 2026-12-16
+updated: 2026-12-16
+---
+
+The CI `image` job fails since 2026-12-16 08:43Z (run 49755490850, PR #247): Trivy reports seven HIGH findings with a fix in `/usr/bin/caddy` of our Caddy image. The same job passed at 08:26Z on the same Dockerfile, so the advisories are new.
+
+- `golang.org/x/net` v0.62.0: CVE-2026-97044, CVE-2026-97047; fixed in 0.64.0.
+- Go standard library 1.27.4: CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049, CVE-2026-97053; fixed in 1.27.5 (and 1.26.12).
+
+Until it is fixed, every PR that runs the `image` job is red, PR #247 (POLY-212) included, and the `build` run on `main` would be red too, so nothing deploys. INFRA's patch rule applies: high with a fix, within 7 days.
+
+Tier: Light with seceng's review of the exact sha, as POLY-213. Roster: devops-engineer, seceng.
+
+## Acceptance criteria
+
+- [ ] The Caddy binary is built with `golang.org/x/net` at v0.64.0 or later and with Go 1.27.5 or later, each pinned; the Dockerfile's comment says why and when to drop each.
+- [ ] Trivy on the built Caddy image reports no fixable critical or high finding, shown locally with the pinned Trivy; the other images we build are scanned too, and any finding in them is named.
+- [ ] The tests that pin the build line and the binary's versions are updated, with a case for the Go version that goes red on 1.27.4.
+- [ ] seceng reviews the exact sha, and says what the running Caddy on staging is exposed to until an edge tag is deployed.
+- [ ] After the merge the `build` run on `main` is green and staging deploys it.
+- [ ] Left for the Principal: the running edge keeps the old binary until a signed `edge-<n>` tag is cut and deployed.
+
+## Comments
+
+### @team-lead — 2026-12-16
+
+Feature started. Branch: `feature/poly-234-caddy-go-cves`. Tier: Light with seceng's review of the exact sha; roster devops-engineer and seceng. It blocks PR #247 (POLY-212), the last of POLY-M2a.
