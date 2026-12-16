@@ -44,7 +44,7 @@
     {/if}
   {:else}
     {#each groups as g (g.key)}
-      <div class="[&+&]:mt-2" data-testid="account-group" data-group={g.key}>
+      <div class="account-group [&+&]:mt-2" data-testid="account-group" data-group={g.key}>
         <h3 class="border-border flex items-center gap-3 border-b py-2.5 text-sm font-semibold">
           <span class="min-w-0 truncate">{g.label}</span>
           <a href={to} class="{link} ml-auto font-mono tabular-nums hover:underline hover:underline-offset-3 focus-visible:underline">{formatMoney(g.book)}</a>
@@ -65,8 +65,8 @@
               >
                 <span aria-hidden="true" class={['bg-secondary text-secondary-foreground grid size-8 place-items-center rounded-full text-[13px] font-semibold', drawn && 'max-md:row-span-2']}>{a.initial}</span>
                 <span class="min-w-0">
-                  <span class="block truncate text-sm font-medium group-hover:underline group-hover:underline-offset-3 group-focus-visible:underline max-md:break-words max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{a.name}</span>
-                  <span class="text-muted-foreground block truncate text-xs max-md:break-words max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{a.subtype}</span>
+                  <span class="name block truncate text-sm font-medium group-hover:underline group-hover:underline-offset-3 group-focus-visible:underline max-md:overflow-visible max-md:whitespace-normal max-md:[overflow-wrap:anywhere] max-md:[text-overflow:clip]">{a.name}</span>
+                  <span class="text-muted-foreground block truncate text-xs max-md:overflow-visible max-md:whitespace-normal max-md:[overflow-wrap:anywhere] max-md:[text-overflow:clip]">{a.subtype}</span>
                 </span>
                 {#if a.spark}
                   <!-- The slot is kept on a wide screen so balances line up; on a phone the line takes its own row under the figures, or none. -->
@@ -79,7 +79,7 @@
                   </span>
                 {/if}
                 <span class="flex min-w-0 flex-col items-end gap-0.5 max-md:col-start-3 max-md:row-start-1">
-                  <span class="text-right font-mono text-sm whitespace-nowrap tabular-nums">{formatMoney(a.book)}</span>
+                  <span class="balance text-right font-mono text-sm whitespace-nowrap tabular-nums">{formatMoney(a.book)}</span>
                   {#if a.fed}
                     <span class={['fed text-xs whitespace-nowrap', a.fed.stale && 'is-stale', a.fed.stale ? 'text-foreground font-semibold' : 'text-muted-foreground']} data-testid="account-fed" data-stale={a.fed.stale}>
                       {#if a.fed.at}
