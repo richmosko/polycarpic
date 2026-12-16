@@ -1,6 +1,6 @@
 import { listMyEntities, listMyOffers, mySecondStep } from '@poly/auth/web';
 import { withSession } from '@poly/db';
-import { accountGroups, balanceSheet, liabilityAccounts, netWorth, netWorthSeries } from '@poly/ledger';
+import { accountGroups, balanceSheet, lastFed, liabilityAccounts, netWorth, netWorthSeries, rowSeries } from '@poly/ledger';
 import { recentActivity } from '@poly/posting';
 import { error } from '@sveltejs/kit';
 import { accountCard, changeVisible, summary } from '../../lib/dashboard/compose';
@@ -40,6 +40,10 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
     groups: await accountGroups(tx, current, asOf),
     cards: await liabilityAccounts(tx, current, asOf),
     recent: await recentActivity(tx, current, RECENT_ROWS),
+    // POLY-226: each sparkline row's book over both ranges, and when each fed account was last fed; one query each for all rows.
+    rowMonth: await rowSeries(tx, current, asOf, '1m'),
+    rowYear: await rowSeries(tx, current, asOf, '1y'),
+    feeds: await lastFed(tx, current),
   }));
   const sum = summary(r.groups, r.sheet);
   return {
