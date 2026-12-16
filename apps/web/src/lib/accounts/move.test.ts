@@ -140,6 +140,17 @@ describe('refusal words', () => {
     expect(previewRefusal('move_too_large', c).text).toBe('It has 611 accounts under it, and one move takes at most 500. Move some of them elsewhere first.');
     expect(saveRefusal('rate_limited', c).text).toBe('Too many requests in the last minute. Wait a minute, then try again.');
   });
+  // DESIGN @ e73be644: the 429 note, whole; a 429 whose body says too_many (the rate limit's code) or move_too_large is still the rate limit.
+  it('words a 429 as the spec draws it, apart from move_too_large, whatever the 429\'s body says', async () => {
+    const words = ({ lead, text }: { lead: string; text: string }) => `${lead} ${text}`;
+    expect(words(saveRefusal('rate_limited', c))).toBe('Not moved. Too many requests in the last minute. Wait a minute, then try again.');
+    expect(words(previewRefusal('rate_limited', c))).toBe('Not moved. Too many requests in the last minute. Wait a minute, then try again.');
+    expect(words(previewRefusal('move_too_large', c))).not.toContain('Too many requests');
+    const at429 = (body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status: 429 }));
+    for (const code of ['too_many', 'move_too_large']) {
+      expect(await previewMove('e', 'a', 'p', at429({ code }) as unknown as typeof fetch)).toEqual({ ok: false, code: 'rate_limited' });
+    }
+  });
   it('words the preview and Save of one code apart, and falls back to Save for the rest', () => {
     expect(previewRefusal('too_deep', c)).toEqual({ lead: 'Can’t go here: too deep.', text: 'Life insurance has two levels of accounts under it, so here the lowest would need a number longer than the chart allows. Choose a place higher up.' });
     expect(previewRefusal('not_found', c)).toEqual(saveRefusal('not_found', c));
