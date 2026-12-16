@@ -16,6 +16,7 @@ import {
   chartChoices,
   chartPreview,
   chartTemplateParams,
+  copied,
   copyRowRefused,
   copyTooLarge,
   created,
@@ -287,7 +288,7 @@ export const ROUTES: readonly ApiRoute[] = [
     summary: "Create an entity; the caller becomes its founder and owner. Its chart is a named template (chartTemplate), a copy of another entity's chart the caller manages (copyFrom), or with neither the type's template",
     request: { body: createEntityBody },
     responses: {
-      201: ok('Created', created),
+      201: ok('Created: the id; a copy also carries the copied counts (categories, others)', z.union([created, copied])),
       400: refusal('invalid'),
       ...changing,
       404: refusal('copy_source: the copy source is unknown, purged, or not one the caller manages (one answer for all)'),

@@ -64,6 +64,8 @@ export const chartPreview = z.strictObject({
   ...chartCounts,
 });
 /** The copy's two refusals that carry more than a code (Addendum 1 §1). `copy_source` is a plain error body (404). */
+/** The 201 of a copy (Addendum 5): the new id and the copied counts, for the created toast. */
+export const copied = z.strictObject({ id: z.uuid(), categories: z.int().min(0), others: z.int().min(0) });
 export const copyTooLarge = z.strictObject({ code: z.literal('copy_too_large'), cap: z.int().min(1) });
 export const copyRowRefused = z.strictObject({ code: z.literal('copy_row'), number: z.string(), name: z.string(), reason: z.enum(COPY_ROW_REASONS) });
 
