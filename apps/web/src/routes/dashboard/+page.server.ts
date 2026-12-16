@@ -31,7 +31,9 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
   const entry = current ? switcher?.find((e) => e.id === current) : undefined;
   if (!current || !entry) return { ...base, dash: null };
 
-  const asOf = new Date().toISOString().slice(0, 10);
+  // One clock for the load: asOf here, and the "Fed N ago" lines on the rows.
+  const now = new Date();
+  const asOf = now.toISOString().slice(0, 10);
   const r = await withSession(handle, async (tx) => ({
     worth: await netWorth(tx, current, asOf),
     month: await netWorthSeries(tx, current, asOf, '1m'),
