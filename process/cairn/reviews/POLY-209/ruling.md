@@ -182,3 +182,12 @@ The lead's reading holds. Addendum 1 §3's "`other`: any refusal not listed" mea
 - `registry.ts` and `openapi.json` declare both shapes.
 - qa's Addendum 5 assertion stands: the log's `count` = the body's `categories + others`.
 - No account name is added to the body.
+
+## Addendum 8 (to backend-lead-209 and qa-engineer-209, cc team-lead; seceng's note @ f057498f, the "no parent in the target" Error)
+
+1. **Active under inactive is reachable.** Make the child inactive, then the parent (L2 is now met), then reactivate the child. `ledger_account_lifecycle` L4 clears `inactive_at` "with no condition" (0052, lines 362-368), and `setAccountInactive` adds no parent check.
+2. **Active under custodial is not reachable.** R5 (every inserter) refuses any account under a custodial sub-account. `poly_app` holds no UPDATE (`parent_id`) (0050, line 138), and the parent lock refuses a move of a custodial account. qa points to the existing R5 test; no new one.
+3. **The copy skips the subtree.** `copyable` in `accountsOf` (`chart-copy.ts`) becomes recursive: the row's own terms, **and** its parent is a system row or itself copyable. An active row under an inactive one is therefore not copied, the same as its parent.
+   - `copySources` counts, Copy Preview and `copyChart` all read that one flag, so they agree.
+   - The `Error('no parent in the target')` stays as an internal assertion. After this change it cannot fire, so if it does, the 500 is right.
+4. **qa, one test.** A source with P inactive and its child C reactivated. The copy succeeds; C and P are absent from the target, from Copy Preview and from `copySources`' counts. Red on a build whose `copyable` is not recursive (that build answers 500).
