@@ -22,6 +22,9 @@
   import InactiveDialog from './InactiveDialog.svelte';
   import RemoveDialog from './RemoveDialog.svelte';
   import EditDialog from './EditDialog.svelte';
+  import MoveDialog from './MoveDialog.svelte';
+  import { moveTargets } from '@poly/ledger/chart';
+  import { numberWidth, treeOf } from './move';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
   import { groupHasChildren, isBare, marked as markParts, matchSpans, pathOf, rowsOf, tagsFor } from './view';
@@ -72,6 +75,21 @@
   let editing = $state<CategoryAccount | null>(null);
   let deactivating = $state<CategoryAccount | null>(null);
   let removing = $state<CategoryAccount | null>(null);
+  // Move (POLY-212): the account and where it may go, read when its menu opens.
+  let moving = $state<CategoryAccount | null>(null);
+  const targetsOf = (a: CategoryAccount) => moveTargets(treeOf(list!), a.id);
+  const systemKeys = $derived(new Map(entryAccounts.map((e) => [e.id, e.systemKey ?? null])));
+  const numW = $derived(list ? numberWidth(list.accounts) : null);
+  /** After a move the moved row shows in its new place: every account above it is opened. */
+  // The new parent did not move, so the chart as read before the move knows every account above it.
+  async function moved(text: string, id: string, parentId: string) {
+    const byId = new Map((list?.accounts ?? []).map((a) => [a.id, a]));
+    const next = new Set(closed);
+    for (let p: string | null = parentId; p; p = byId.get(p)?.parentId ?? null) next.delete(p);
+    keepClosed(entity.id, (closed = next));
+    await invalidateAll();
+    done(text, id);
+  }
   // Hand entries (POLY-211): New journal entry on an account, Set opening balance, the toast after one posts, and the offer after Add account.
   let entering = $state<CategoryAccount | null>(null);
   let opening = $state<CategoryAccount | null>(null);
@@ -214,7 +232,7 @@
           {#each view.shown as { row: r, context } (r.id)}
             {@const note = lock(r)}
             {@const count = under.get(r.id) ?? 0}
-            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined}>
+            <tr class="border-border border-b last:border-b-0 max-md:grid {numW ? 'max-md:grid-cols-[auto_minmax(0,1fr)_auto]' : 'max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto]'} max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined} data-marked={marked === r.id ? 'true' : undefined}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
               <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
               <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
@@ -250,6 +268,8 @@
                     oninactive={() => fromMenu(`am-${r.id}-btn`, () => (deactivating = r))}
                     onactive={() => makeActive(r)}
                     onremove={() => fromMenu(`am-${r.id}-btn`, () => (removing = r))}
+                    onmove={() => fromMenu(`am-${r.id}-btn`, () => (moving = r))}
+                    targets={() => targetsOf(r)}
                   />
                 {:else if canManage && r.add}
                   <button type="button" aria-haspopup="dialog" class="{btn} max-md:px-1.5" aria-label={C.addUnder(`${r.number} ${r.name}`)} onclick={(e) => open(e, () => (adding = { parentId: r.id }))}><Icon name="plus" class="size-4" /><span class="max-md:sr-only">{C.add}</span></button>
@@ -299,6 +319,9 @@
 {/if}
 {#if deactivating}
   <InactiveDialog {entity} account={deactivating} returnFocus={back} onchanged={done} onclose={() => (deactivating = null)} />
+{/if}
+{#if moving && list}
+  <MoveDialog {entity} {list} account={moving} targets={targetsOf(moving)} {systemKeys} returnFocus={back} onmoved={moved} onclose={(reload) => ((moving = null), reload && invalidateAll())} />
 {/if}
 {#if removing}
   <RemoveDialog {entity} account={removing} returnFocus={back} onremoved={(t) => (toast = { text: t, refused: false })} onclose={() => (removing = null)} />
