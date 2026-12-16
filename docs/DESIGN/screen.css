@@ -1658,6 +1658,10 @@ a.btn { text-decoration: none; }
 .reg-bal abbr { text-decoration: none; font-family: var(--font-mono); color: var(--muted-foreground); }
 .reg-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px 0; }
 .reg-phone-side { display: none; text-decoration: none; color: var(--muted-foreground); }
+/* An income or expense register: a year row where the balance restarts at $0.00. */
+table.data-table tr.reg-year td { padding: 8px 16px; background: var(--muted); font-size: 12px; color: var(--muted-foreground); }
+table.data-table tr.reg-year td strong { color: var(--foreground); font-weight: 600; }
+table.data-table tbody tr.reg-year:hover { background: transparent; }
 /* Treemap: computed tiles carry a dashed inner line; a deduction or negative balance sits on the opposite half, hatched in its own element's slot. */
 .tm-computed { outline: 1.5px dashed currentColor; outline-offset: -5px; }
 .tm-tile.tm-deduct { color: var(--foreground); }
@@ -1709,7 +1713,8 @@ a.btn { text-decoration: none; }
   .jl-table .jl-id { grid-area: id; font-size: 12px; }
   .jl-table .jl-actor { grid-area: actor; font-size: 12px; color: var(--muted-foreground); }
   .jl-table .jl-status { grid-area: stat; justify-self: end; }
-  .reg-table tr.je-expand, .jl-table tr.je-expand { display: block; }
+  .reg-table tr.je-expand, .jl-table tr.je-expand, .reg-table tr.reg-year { display: block; }
+  .reg-table tr.reg-year td { display: block; }
   .reg-table tr.je-expand[hidden], .jl-table tr.je-expand[hidden] { display: none; }
   .reg-table tr.je-expand > td, .jl-table tr.je-expand > td { display: block; padding: 0 4px 8px 32px; }
   .jl-table tr.is-skeleton { grid-template-areas: "tog desc desc desc amt" "tog date id actor stat"; }
@@ -2218,6 +2223,7 @@ table.data-table tr.je-muted .badge { color: var(--muted-foreground); }
 .je-popover-body .correction-trail { margin-top: 0; }
 .je-popover-foot { display: flex; justify-content: flex-end; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 13px; }
 .je-popover-foot.spread { justify-content: space-between; align-items: center; }
+.je-pop-gl { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 
 /* Potential-duplicate warning (New entry modal, Pending row) and its Posted row badge.
    Caution tier: same ink rule as .link-health-banner.warning. */

@@ -1,7 +1,7 @@
 // Account register: states by URL hash; no hash = #register. ?dark renders the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["register", "register-viewer", "register-entry-loading", "register-entry-error", "register-contra", "register-empty"];
+  var states = ["register", "register-viewer", "register-entry-loading", "register-entry-error", "register-contra", "register-empty", "register-expense"];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'register';
