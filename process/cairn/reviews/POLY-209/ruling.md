@@ -149,3 +149,8 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    - No role gains UPDATE on the column.
 3. **Postcondition, in the same block.** Count the live trust and business rows before the UPDATE. The UPDATE's row count must equal it, and no live trust or business may be left with `chart_template IS DISTINCT FROM 'bare'`. Otherwise RAISE, and the migration rolls back.
 4. **Tests (qa).** A migration test plants a Trust, a Business and a Person before 0060 and migrates to head. It asserts `'bare'`, `'bare'` and NULL. Copying the planted Business gives the base group names and adds and removes no template rows. Red on a build without the backfill.
+5. **Scope and side effects** (the lead's questions):
+   - The backfill covers live Trust and Business entities only. Purged tombstones are excluded: they hold `type_id` NULL, the WHERE leaves them out, and they are never a copy source. Person, Household, Holding and user-type entities stay NULL; their type's template is unchanged by 0060.
+   - Of the entity triggers, only `entity_check` (BEFORE UPDATE) and the deferred `entity_z91_founder_holds_owner` fire on an UPDATE. Every other entity trigger is INSERT-only.
+   - No `audit_event` row is written (no audit trigger on `entity`). `entity_write_seq` does not move (`entity_89_write_seq` is AFTER INSERT). The export does not change (`lists.json` lists no `entity` column).
+   - qa's red is point 4 above: a Business planted before 0060 and copied after it keeps its own base group names, and gains or loses no template row.
