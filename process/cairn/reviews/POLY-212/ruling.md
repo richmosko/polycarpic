@@ -38,7 +38,7 @@ One migration, `0061_account_move.sql`, written by hand.
 - Catalog pins (SC8):
   - Among `poly_journal`-owned functions, only `move_ledger_account` holds `UPDATE … ledger_account` (case-insensitive; `ONLY` and `public.` optional), and only `remove_ledger_account` holds a DELETE.
   - No `poly_journal` function holds a dynamic `EXECUTE`.
-  - No login role is a member of `poly_journal`, except `poly_migrator`, which holds it by design to run migrations (seceng-212 decides whether that exception stands).
+  - No login role is a member of `poly_journal`, except `poly_migrator`, which holds it by design to run migrations. seceng-212 accepts this: that role can already act as `poly_owner` and change any row or trigger, so the membership gives it nothing new. The shape rules and the parent lock still bind it; SC13 and the audit do not.
   - No BEFORE UPDATE trigger function on `ledger_account` assigns `NEW.parent_id`, `NEW.number` or `NEW.nature_class`.
 
 **Steps, in this order.** Every read and every lock names `entity_id = p_entity`. Each lock and each UPDATE checks its row count: exactly one row for a single account, and for a subtree level exactly the rows that level read. A count that differs raises 42501 with the row-policy text. Nothing is ever skipped silently (SC1).
