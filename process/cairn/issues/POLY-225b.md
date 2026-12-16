@@ -17,5 +17,5 @@ updated: 2026-12-16
 The ruling for header search, its ARCH text, and the verdict on the built sha.
 
 ## Acceptance criteria
-- [ ] The ruling is in process/cairn/reviews/POLY-225/ with its measurements and the who-builds-what table.
-- [ ] The verdict on the final sha is in the same folder.
+- [x] The ruling is in process/cairn/reviews/POLY-225/ with its measurements and the who-builds-what table. (`ruling.md` with Addendum 1 @ aaedb2cef, §6 table; `measure/README.md`, `measure/seceng*.md`)
+- [x] The verdict on the final sha is in the same folder. (`verdict.md` @ 62f0ef114, on add9cd80b)
