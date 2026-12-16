@@ -42,7 +42,7 @@ describe('search: statement order (ruling §3) and SC2', () => {
   it('the timeouts first, transaction-local; then the membership array; then the entity list with it bound', async () => {
     const { tx, calls } = fakeTx([E], [{ id: E, name: 'Mosko' }]);
     await search(tx, { q: 'bank' });
-    expect(calls[0]!.text).toMatch(/set_config\('statement_timeout', \$1, true\)/);
+    expect(calls[0]!.text).toBe("SELECT pg_catalog.set_config('statement_timeout', '3000', true)");
     expect(calls[0]!.text).not.toContain('transaction_timeout');
     expect(calls[0]!.text).not.toMatch(/\bSET\b/);
     expect(calls[1]!.text).toContain('SELECT app.visible_entities()');
@@ -126,5 +126,12 @@ describe('searchQuery (SC8)', () => {
     const q = searchQuery(String.fromCharCode(0xfdfa) + ' ' + String.fromCharCode(0xff11, 0xff12))!;
     expect(q.kind === 'words' && q.tokens.every((t) => /^[\p{L}\p{N}]+$/u.test(t))).toBe(true);
     expect(q.kind === 'words' && q.tokens.includes('12')).toBe(true);
+  });
+});
+
+describe('the prefix parameter', () => {
+  it('carries no NUL or other control character (Postgres text refuses NUL)', () => {
+    const q = searchQuery('ab' + String.fromCharCode(0) + 'c' + String.fromCharCode(0x202e))!;
+    expect(q.kind === 'words' && q.prefix).toBe('abc');
   });
 });

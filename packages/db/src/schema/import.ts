@@ -120,7 +120,7 @@ export const rawTransaction = pgTable(
     unique('raw_transaction_entity_id_id_key').on(t.entityId, t.id),
     index('raw_transaction_batch_idx').on(t.entityId, t.batchId),
     // POLY-225 ruling §2 step 4: Not posted yet, newest first.
-    index('raw_transaction_unposted_idx').on(t.entityId, t.postedDate.desc()).where(sql`status = 'unposted'`),
+    index('raw_transaction_unposted_idx').on(t.entityId, t.postedDate.desc().nullsFirst()).where(sql`status = 'unposted'`),
     check('raw_transaction_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check('raw_transaction_amount_nan_check', sql`${t.amount} <> 'NaN'`),
     check('raw_transaction_posted_date_check', sql`isfinite(${t.postedDate})`),

@@ -16,7 +16,7 @@ export interface SearchInput {
 
 /** Without `group`, each group's first rows; with it, that group alone up to `group`. */
 export const SEARCH_LIMITS = { accounts: 5, posted: 8, unposted: 5, group: 50 } as const;
-/** The per-statement limit, set transaction-local as the read's first statement. */
+/** The per-statement limit, set transaction-local as the read's first statement (written there as the literal '3000', ruling §3). */
 export const SEARCH_TIMEOUT_MS = 3000;
 const MAX_TOKENS = 8;
 const MAX_TOKEN_CHARS = 32;
@@ -62,7 +62,8 @@ export function searchQuery(q: string): SearchQuery | null {
   const je = JOURNAL_ID.exec(text);
   if (je) return { kind: 'journal', number: je[1]! };
   const tokens = searchTokens(text);
-  return tokens.length === 0 ? null : { kind: 'words', tokens, prefix: text.toLowerCase() };
+  // The prefix is a bound parameter too; Postgres text takes no NUL, so control and format characters are dropped from it.
+  return tokens.length === 0 ? null : { kind: 'words', tokens, prefix: text.replace(/[\p{Cc}\p{Cf}]/gu, '').toLowerCase() };
 }
 
 /** SC8's tokens: NFKC, split on anything not a letter or digit, at most 8, each cut to 32 characters (code points). */
@@ -122,7 +123,7 @@ const clean = <H extends SearchPostedHit>(h: H): H => ({
 export async function search(tx: Tx, input: SearchInput): Promise<SearchAnswer> {
   const query = searchQuery(input.q);
   if (query === null) return empty([]);
-  await tx.execute(sql`SELECT pg_catalog.set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`);
+  await tx.execute(sql`SELECT pg_catalog.set_config('statement_timeout', '3000', true)`);
   const visible = (await tx.execute<{ ids: string[] | null }>(sql`SELECT app.visible_entities() AS ids`)).rows[0]?.ids ?? [];
   if (visible.length === 0) return empty([]);
   const entities = (

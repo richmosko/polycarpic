@@ -6,7 +6,7 @@
 ALTER TABLE "raw_transaction" ADD COLUMN "payee_search" "tsvector" GENERATED ALWAYS AS (to_tsvector('simple'::regconfig, payee)) STORED;--> statement-breakpoint
 ALTER TABLE "journal_entry" ADD COLUMN "description_search" "tsvector" GENERATED ALWAYS AS (to_tsvector('simple'::regconfig, description)) STORED;--> statement-breakpoint
 ALTER TABLE "journal_line" ADD COLUMN "memo_search" "tsvector" GENERATED ALWAYS AS (to_tsvector('simple'::regconfig, memo)) STORED;--> statement-breakpoint
-CREATE INDEX "raw_transaction_unposted_idx" ON "raw_transaction" USING btree ("entity_id","posted_date" DESC NULLS LAST) WHERE status = 'unposted';--> statement-breakpoint
+CREATE INDEX "raw_transaction_unposted_idx" ON "raw_transaction" USING btree ("entity_id","posted_date" DESC) WHERE status = 'unposted';--> statement-breakpoint
 
 -- (5) journal_entry is column-granted; raw_transaction and journal_line carry table-level SELECT, so their new columns need no grant.
 GRANT SELECT (description_search) ON public.journal_entry TO poly_app;--> statement-breakpoint

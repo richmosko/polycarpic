@@ -1776,7 +1776,7 @@
               "expression": "posted_date",
               "isExpression": false,
               "asc": false,
-              "nulls": "last"
+              "nulls": "first"
             }
           ],
           "isUnique": false,
