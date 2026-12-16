@@ -31,6 +31,8 @@ const sqlSum = (accountId: string, asOf: string): bigint =>
   c(one(db, `SELECT coalesce(sum(l.base_amount), 0)::numeric(24,2)::text FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
     WHERE l.account_id = '${accountId}' AND e.posting_date <= DATE '${asOf}'`));
 const root = (tree: any, key: string) => rowOf(tree, rootOf(db, b.w.e, key));
+/** Custodial Accounts and the Dashboard send four places (their own wire); exact to the cent or a failure. */
+const cents4 = (s: string): bigint => { expect(s).toMatch(/^-?\d+\.\d{2}00$/); return cents(s.slice(0, -2)); };
 const EXPENSE_ROOTS = ['investment_expense', 'deductible_expense', 'living_expense'] as const;
 
 describe('§4.5.1 and §4.5.6: the balance sheet adds up at every asOf, and the year boundary moves NI into RE', () => {
@@ -104,11 +106,11 @@ describe('§4.5.3: the chart agrees with Custodial Accounts and the Dashboard at
     const cards = await asUser(b.w.manager, (_q, tx) => L.custodialSummary(tx, b.w.e, '2026-03-31'));
     const chk = cards.find((x: any) => x.id === b.w.custodial);
     const sub = (t.accounts as any[]).filter((r) => r.custodial?.id === b.w.custodial).reduce((s, r) => s + dp(r, 'balance'), 0n);
-    expect(sub).toBe(cents(chk.book));
+    expect(sub).toBe(cents4(chk.book));
     expect(sub).toBe(c('3150.00'));
     const nw = await asUser(b.w.manager, (_q, tx) => L.netWorth(tx, b.w.e, '2026-03-31'));
-    expect(cents(nw.current.netWorth)).toBe(cents(root(t, 'assets').total) - cents(root(t, 'liabilities').total));
-    expect(cents(nw.current.netWorth)).toBe(c('42908.51'));
+    expect(cents4(nw.current.netWorth)).toBe(cents(root(t, 'assets').total) - cents(root(t, 'liabilities').total));
+    expect(cents4(nw.current.netWorth)).toBe(c('42908.51'));
   });
 });
 
