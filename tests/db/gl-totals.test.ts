@@ -297,7 +297,7 @@ describe('Q-P2 year to date: the chart\'s Income total less its Expenses totals 
   });
 });
 
-describe('lead\'s plan, third part: the register of an income or expense account restarts each 1 January; a reversed pair across 1 January shows', () => {
+describe('lead\'s plan, third and fourth parts: the register of an income or expense account restarts each 1 January; a reversed pair across 1 January shows; lastOfYear marks the newest row of each year before asOf\'s', () => {
   // Its own world. Petty cash, Partner capital, Wages (income), Groceries (living expense).
   //   O  2025-11-01 Petty +1000 / Capital -1000      E1 2025-11-10 Groceries +20 / Petty -20      W 2025-12-01 Petty +300 / Wages -300
   //   E2 2025-12-15 Groceries +80 / Petty -80, reversed by R2 dated 2026-01-10 and replaced by E2' 2026-01-10 Groceries +85 / Petty -85 (the
@@ -334,27 +334,27 @@ describe('lead\'s plan, third part: the register of an income or expense account
   const both = async (accountId: string, asOf: string) => {
     const t = await asUser(w.manager, (_q, tx) => L.chartTree(tx, w.e, asOf));
     const r = await asUser(w.manager, (_q, tx) => L.accountRegister(tx, w.e, accountId, {}, asOf));
-    return { chart: cents(rowOf(t, accountId).balance), header: cents(r.balance), rows: r.rows.map((x: any) => [x.entryId, cents(x.balance), x.status]) };
+    return { chart: cents(rowOf(t, accountId).balance), header: cents(r.balance), rows: r.rows.map((x: any) => [x.entryId, cents(x.balance), x.status, x.lastOfYear]) };
   };
   it('Groceries at 2026-01-31: 2026 restarts at 0, the crossing pair is two rows "reversal" (2026) and "reversed" (2025), and the header equals the chart\'s 10.00 [red if: the pair is hidden, the balance runs across 1 January, or the header is all-time]', async () => {
     expect(await both(w.expenses, '2026-01-31')).toEqual({
       chart: c('10.00'), header: c('10.00'),
-      rows: [[E.E3, c('10.00'), 'posted'], [E.E2r, c('5.00'), 'corrected'], [E.R2, c('-80.00'), 'reversal'], [E.E2, c('100.00'), 'reversed'], [E.E1, c('20.00'), 'posted']],
+      rows: [[E.E3, c('10.00'), 'posted', false], [E.E2r, c('5.00'), 'corrected', false], [E.R2, c('-80.00'), 'reversal', false], [E.E2, c('100.00'), 'reversed', true], [E.E1, c('20.00'), 'posted', false]],
     });
   });
   it('Groceries at 2025-12-31, before the reversal is dated: E2 is a live "posted" row and the header equals the chart\'s 100.00 [red if: the reversal is read with no asOf]', async () => {
-    expect(await both(w.expenses, '2025-12-31')).toEqual({ chart: c('100.00'), header: c('100.00'), rows: [[E.E2, c('100.00'), 'posted'], [E.E1, c('20.00'), 'posted']] });
+    expect(await both(w.expenses, '2025-12-31')).toEqual({ chart: c('100.00'), header: c('100.00'), rows: [[E.E2, c('100.00'), 'posted', false], [E.E1, c('20.00'), 'posted', false]] });
   });
   it('Groceries at 2026-01-05, a year with no row yet: the header and the chart read 0.00, last year\'s rows still listed [red if: the header carries last year\'s figure, or past years are dropped]', async () => {
-    expect(await both(w.expenses, '2026-01-05')).toEqual({ chart: 0n, header: 0n, rows: [[E.E2, c('100.00'), 'posted'], [E.E1, c('20.00'), 'posted']] });
+    expect(await both(w.expenses, '2026-01-05')).toEqual({ chart: 0n, header: 0n, rows: [[E.E2, c('100.00'), 'posted', true], [E.E1, c('20.00'), 'posted', false]] });
   });
   it('Wages at 2026-01-31 (an income account, last row in 2025): header 0.00 = chart, the row keeps 2025\'s balance 300.00 on the credit side [red if: income accounts do not restart, or read on the debit side]', async () => {
-    expect(await both(w.income, '2026-01-31')).toEqual({ chart: 0n, header: 0n, rows: [[E.W, c('300.00'), 'posted']] });
+    expect(await both(w.income, '2026-01-31')).toEqual({ chart: 0n, header: 0n, rows: [[E.W, c('300.00'), 'posted', true]] });
   });
   it('Petty cash at 2026-01-31 (balance sheet): no restart, and the crossing pair is hidden as before; header 1190.00 = chart [red if: the restart or the cross-year rule reaches a balance-sheet account]', async () => {
     expect(await both(petty, '2026-01-31')).toEqual({
       chart: c('1190.00'), header: c('1190.00'),
-      rows: [[E.E3, c('1190.00'), 'posted'], [E.E2r, c('1195.00'), 'corrected'], [E.W, c('1280.00'), 'posted'], [E.E1, c('980.00'), 'posted'], [E.O, c('1000.00'), 'posted']],
+      rows: [[E.E3, c('1190.00'), 'posted', false], [E.E2r, c('1195.00'), 'corrected', false], [E.W, c('1280.00'), 'posted', false], [E.E1, c('980.00'), 'posted', false], [E.O, c('1000.00'), 'posted', false]],
     });
   });
 });

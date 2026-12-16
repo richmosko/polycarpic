@@ -216,7 +216,7 @@ describe('G6 and Q-S1: the bodies carry exactly the ruled keys', () => {
   it('a register row, a journal row and an entry leg have exactly their keys; every leg carries taxTag and custodial (Q-S1), nothing of custodial_account beyond [red if: a key is added to a body without the strict schema, or a leg loses taxTag]', async () => {
     const reg = (await get(A.manager, registerPath(A.e, aAccount))).body;
     expect(Object.keys(reg).sort()).toEqual(['account', 'asOf', 'balance', 'page', 'rows', 'size', 'total']);
-    expect(Object.keys(reg.rows[0]).sort()).toEqual(['balance', 'credit', 'debit', 'description', 'entryId', 'journalNumber', 'postingDate', 'status']);
+    expect(Object.keys(reg.rows[0]).sort()).toEqual(['balance', 'credit', 'debit', 'description', 'entryId', 'journalNumber', 'lastOfYear', 'postingDate', 'status']);
     const list = (await get(A.manager, `${journalPath(A.e)}${Q}`)).body;
     expect(Object.keys(list).sort()).toEqual(['from', 'page', 'rows', 'size', 'sort', 'to', 'total']);
     expect(Object.keys(list.rows[0]).sort()).toEqual(['amount', 'corrects', 'description', 'entryId', 'journalNumber', 'postedBy', 'postingDate', 'reversedBy', 'reverses', 'status']);
