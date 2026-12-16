@@ -25,6 +25,7 @@
   import MoveDialog from './MoveDialog.svelte';
   import { moveTargets } from '@poly/ledger/chart';
   import { numberWidth, treeOf } from './move';
+  import './chart-deep.css';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
   import { groupHasChildren, isBare, marked as markParts, matchSpans, pathOf, rowsOf, tagsFor } from './view';
@@ -232,7 +233,7 @@
           {#each view.shown as { row: r, context } (r.id)}
             {@const note = lock(r)}
             {@const count = under.get(r.id) ?? 0}
-            <tr class="border-border border-b last:border-b-0 max-md:grid {numW ? 'max-md:grid-cols-[auto_minmax(0,1fr)_auto]' : 'max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto]'} max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined} data-marked={marked === r.id ? 'true' : undefined}>
+            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined} data-marked={marked === r.id ? 'true' : undefined} class:cat-deep={numW !== null} style:--lvl={r.parentId === null ? 0 : r.depth + 1}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
               <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
               <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">

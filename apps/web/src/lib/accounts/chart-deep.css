@@ -1,0 +1,10 @@
+/* A chart with a number deeper than one suffix (POLY-212; DESIGN screen.css cat-table--deep, spec "Deep numbers in the chart"): on a phone each
+   row puts its number on its own line above the name, so names at one depth start at one edge; the name indents 12px per level (--lvl).
+   Unlayered, so it wins over the row's own phone grid utilities. The number is the first cell, the actions the last; the rest stack between. */
+@media (max-width: 767.98px) {
+  tr.cat-deep { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  tr.cat-deep > * { grid-column: 1; grid-row: auto; }
+  tr.cat-deep > :first-child { padding-bottom: 0; }
+  tr.cat-deep > :first-child + td { padding-top: 0; padding-left: calc(0.75rem + var(--lvl, 0) * 12px); }
+  tr.cat-deep > :last-child { grid-column: 2; grid-row: 1 / span 4; }
+}
