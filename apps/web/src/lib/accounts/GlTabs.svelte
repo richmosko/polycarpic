@@ -1,20 +1,19 @@
 <script lang="ts">
-  // The General Ledger's three sections (chart-of-accounts.html): one tab row, one panel visible at a time, the tab carried by the URL hash (ARCH §2.4).
-  // Balance sheet map and Journal entries are placeholders in this loop, with an onward link each.
+  // The General Ledger's three sections (general-ledger.html): one tab row, one panel visible at a time, the tab carried by the URL hash (ARCH §2.4).
+  // No hash or `#chart` is the chart; a `#je-…` hash selects Journal entries, which finds the row itself.
   import type { Snippet } from 'svelte';
-  import { page } from '$app/state';
-  import { withEntity } from '../shell/shell-data';
+  import { parseJeHash } from '../gl/journal';
   import '../transactions/transactions.css';
 
-  let { chart }: { chart: Snippet } = $props();
+  let { chart, map, journal }: { chart: Snippet; map: Snippet; journal: Snippet } = $props();
 
   const TABS = [
     ['list', 'Chart of accounts'],
-    ['map-placeholder', 'Balance sheet map'],
-    ['journal-placeholder', 'Journal entries'],
+    ['map', 'Balance sheet map'],
+    ['journal', 'Journal entries'],
   ] as const;
   type Id = (typeof TABS)[number][0];
-  const fromHash = (h: string): Id => (TABS.find(([id]) => `#${id}` === h)?.[0] ?? 'list');
+  const fromHash = (h: string): Id => (parseJeHash(h) !== null ? 'journal' : (TABS.find(([id]) => `#${id}` === h)?.[0] ?? 'list'));
   let tab = $state<Id>('list');
   $effect(() => {
     tab = fromHash(location.hash);
@@ -24,7 +23,7 @@
   });
   function pick(id: Id) {
     tab = id;
-    history.replaceState(null, '', id === 'list' ? location.pathname + location.search : `#${id}`);
+    history.replaceState(history.state, '', id === 'list' ? location.pathname + location.search : `#${id}`);
   }
   function key(e: KeyboardEvent, i: number) {
     const to = e.key === 'ArrowRight' ? (i + 1) % TABS.length : e.key === 'ArrowLeft' ? (i + TABS.length - 1) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;
@@ -33,7 +32,6 @@
     pick(TABS[to]![0]);
     document.getElementById(`gl-tab-${TABS[to]![0]}`)?.focus();
   }
-  const cur = $derived(page.data.current ?? null);
 </script>
 
 <div class="txn">
@@ -47,17 +45,9 @@
 
   {#if tab === 'list'}
     <div id="gl-panel-list" role="tabpanel" aria-labelledby="gl-tab-list" tabindex="-1">{@render chart()}</div>
-  {:else if tab === 'map-placeholder'}
-    <div class="card empty-state cat-empty" id="gl-panel-map-placeholder" role="tabpanel" aria-labelledby="gl-tab-map-placeholder">
-      <p class="card-title text-base font-semibold">Balance sheet map</p>
-      <p class="card-sub">Not available yet. Each account's balance is on Custodial Accounts.</p>
-      <p class="card-sub"><a class="underline" href={withEntity('/custodial-accounts', cur)}>Open Custodial Accounts</a></p>
-    </div>
+  {:else if tab === 'map'}
+    <div id="gl-panel-map" role="tabpanel" aria-labelledby="gl-tab-map" tabindex="-1">{@render map()}</div>
   {:else}
-    <div class="card empty-state cat-empty" id="gl-panel-journal-placeholder" role="tabpanel" aria-labelledby="gl-tab-journal-placeholder">
-      <p class="card-title text-base font-semibold">Journal entries</p>
-      <p class="card-sub">Not available yet. Every posted entry is on Transactions, in the Posted tab, with its Journal ID.</p>
-      <p class="card-sub"><a class="underline" href={withEntity('/transactions', cur)}>Open Posted</a></p>
-    </div>
+    <div id="gl-panel-journal" role="tabpanel" aria-labelledby="gl-tab-journal" tabindex="-1">{@render journal()}</div>
   {/if}
 </div>

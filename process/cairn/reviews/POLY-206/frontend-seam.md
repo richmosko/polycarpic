@@ -20,14 +20,14 @@ The names and roles qa-engineer's e2e tests reach the General Ledger screens by.
 - `nav` aria-label "Breadcrumb", first item a link "General Ledger".
 - Header figure: testid `register-balance`.
 - Table testid `register-table`; rows testid `register-row`; the year line testid `year-line`.
-- A row's toggle: button aria-label "Show entry JE-000212" (aria-expanded). Opened block testid `entry-detail`; while it loads testid `entry-loading`; on failure role `alert` with button "Try again".
-- Journal ID: link to `/general-ledger?entity=…#je-000212`.
-- Page size: select labelled "Show" (25, 50, 100). Pager: `nav` aria-label "Pages", buttons "Previous" and "Next".
+- A row's toggle: button aria-label "Show the legs of JE-000212" (aria-expanded), as drawn. Opened block testid `entry-detail`; while it loads testid `entry-loading`; on failure role `alert` with button "Try again".
+- Journal ID: link to `/general-ledger?entity=…&focus=<entryId>#je-000212`.
+- Page size: select labelled "Entries per page" (options "Show 25/50/100"; shown when there is more than one entry). Pager: `nav` aria-label "Pages", links "Previous" and "Next" (the page and size ride in the URL).
 
 ## Journal entries tab
 
 - Table testid `journal-table`; rows testid `journal-row`, element id `je-<number as shown>` (`je-000212`).
-- Controls: button "Date range" (opens a dialog with From and To date fields and Apply), select labelled "Sort", select labelled "Show"; pager as the register.
+- Controls: button named "Date range: <label>" (opens dialog "Choose a date range": preset buttons This month, Last 30 days, This quarter, Year to date, Last year, All dates; fields From and To; button Apply), select labelled "Sort entries", select labelled "Entries per page"; pager `nav` "Pages" with buttons "Previous" and "Next". Row toggle as the register.
 - States: testid `journal-loading`; testid `journal-none` with button "Show all dates"; testid `journal-empty`; failure role `alert` with button "Try again".
 
 ## Legs (register, Journal entries, Transactions popover)
@@ -41,4 +41,4 @@ The names and roles qa-engineer's e2e tests reach the General Ledger screens by.
 
 ## Transactions Posted popover
 
-- Link "Open in General Ledger" → `/general-ledger?entity=<entityId>#je-<number>`.
+- Link "Open in General Ledger" → `/general-ledger?entity=<entityId>&focus=<entryId>#je-<number>`, for every role, on hand and imported entries. The tab reads the entry by `focus`, widens the range to its month when it falls outside, opens the row and scrolls to it.

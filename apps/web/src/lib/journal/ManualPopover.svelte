@@ -12,14 +12,19 @@
   import type { ManualLeg, ManualRow } from './types';
   import { SOURCE_LABEL } from './copy';
   import { originalNoun } from './posted';
+  import Icon from '../shell/Icon.svelte';
+  import { entryLink } from '../gl/journal';
 
   let {
     row,
+    entityId = '',
     open = $bindable(false),
     canPost,
     oncorrect,
   }: {
     row: ManualRow;
+    /** POLY-206: the entity, for Open in General Ledger. */
+    entityId?: string;
     open?: boolean;
     canPost: boolean;
     oncorrect: (row: ManualRow) => void;
@@ -66,8 +71,10 @@
         {/each}
       </div>
     </div>
-    {#if canPost}
-      <div class="je-popover-foot">
+    <!-- POLY-206: Open in General Ledger at the footer's left for every role; Correct entry, a manager's, at its right. -->
+    <div class="je-popover-foot spread">
+      <a class="je-link je-pop-gl" href={entryLink(entityId, row.entryId, row.journalNumber)}>Open in General Ledger<Icon name="arrowRight" class="size-4" /></a>
+      {#if canPost}
         <button
           class="btn btn-outline btn-sm"
           type="button"
@@ -77,7 +84,7 @@
             oncorrect(row);
           }}>Correct entry</button
         >
-      </div>
-    {/if}
+      {/if}
+    </div>
   </Popover.Content>
 </Popover.Root>

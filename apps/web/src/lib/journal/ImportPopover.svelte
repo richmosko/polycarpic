@@ -17,9 +17,11 @@
   import { TRANSFER_NOTE, UNMATCHED_NOTE, wasUngrouped } from '../transactions/ungroup';
   import { depthOne, originalsWithReversals, wasCombined } from '../transactions/combine';
   import { originalNoun } from './posted';
+  import { entryLink } from '../gl/journal';
 
   let {
     row,
+    entityId = '',
     open = $bindable(false),
     canPost,
     accounts = [],
@@ -29,6 +31,8 @@
     entryRows = [],
   }: {
     row: PostedRow;
+    /** POLY-206: the entity, for Open in General Ledger. */
+    entityId?: string;
     /** POLY-223: the entry's rows on Posted, for an original's payee in a combined entry's trail. */
     entryRows?: PostedRow[];
     open?: boolean;
@@ -46,6 +50,7 @@
 
   const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
   const id = $derived(journalId(row.journalNumber));
+  const glHref = $derived(entryLink(entityId, row.entryId, row.journalNumber));
   const bankPaths = $derived(new Set(row.bankLines.map((l) => l.path)));
   const tags = $derived(new Map<string, string | null>([...accounts.map((a) => [a.number, a.taxTag] as const), ...row.lines.map((l) => [l.number ?? '', l.taxTag] as const)]));
   const live = $derived<Leg[]>([
@@ -255,8 +260,6 @@
           <p class="ci-pop-note">{TRANSFER_NOTE}</p>
         {/if}
       </div>
-      {#if canPost}
-        {@const canUngroup = ungroupable !== 'one_line'}
         {#snippet ungroupButton()}
           {#if ungroupable === 'unmatched'}
             <button class="btn btn-outline btn-sm" type="button" aria-disabled="true" aria-describedby="ug-unm-why-{row.rawTransactionId}">Ungroup</button>
@@ -283,20 +286,19 @@
             }}>Correct entry</button
           >
         {/snippet}
-        {#if transfer && canUngroup}
-          <div class="je-popover-foot" class:ug-foot-note={ungroupable === 'unmatched'}>
-            {#if ungroupable === 'unmatched'}<p class="ci-pop-note" id="ug-unm-why-{row.rawTransactionId}">{UNMATCHED_NOTE}</p>{/if}
-            {@render ungroupButton()}
-          </div>
-        {:else if !transfer && canUngroup}
-          <div class="je-popover-foot" class:ug-foot-note={ungroupable === 'unmatched'}>
-            {#if ungroupable === 'unmatched'}<p class="ci-pop-note" id="ug-unm-why-{row.rawTransactionId}">{UNMATCHED_NOTE}</p>{/if}
-            <div class="ci-pop-btns">{@render ungroupButton()}{@render correctButton()}</div>
-          </div>
-        {:else if !transfer}
-          <div class="je-popover-foot">{@render correctButton()}</div>
+      <!-- POLY-206: Open in General Ledger sits at the footer's left for every role; the actions, a manager's, at its right. -->
+      {@const canUngroup = canPost && ungroupable !== 'one_line'}
+      <div class="je-popover-foot spread" class:ug-foot-note={canUngroup && ungroupable === 'unmatched'}>
+        {#if canUngroup && ungroupable === 'unmatched'}<p class="ci-pop-note" id="ug-unm-why-{row.rawTransactionId}">{UNMATCHED_NOTE}</p>{/if}
+        <a class="je-link je-pop-gl" href={glHref}>Open in General Ledger<Icon name="arrowRight" class="size-4" /></a>
+        {#if canPost && transfer && canUngroup}
+          {@render ungroupButton()}
+        {:else if canPost && canUngroup}
+          <div class="ci-pop-btns">{@render ungroupButton()}{@render correctButton()}</div>
+        {:else if canPost && !transfer}
+          {@render correctButton()}
         {/if}
-      {/if}
+      </div>
     {/if}
   </Popover.Content>
 </Popover.Root>
