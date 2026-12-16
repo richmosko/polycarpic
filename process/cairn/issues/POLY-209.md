@@ -20,10 +20,14 @@ Tier: Standard (screens and template rows behind guards already built; architect
 
 ## Acceptance criteria
 
-- [ ] Trust and Corporation templates exist, with their category lists approved by the Principal before the build.
-- [ ] A template is chosen at entity setup, with the entity type's template preselected.
-- [ ] A manager can edit a template and save an entity's chart as a template (the Principal's expectation, 2026-12-10); scope ruled with the chart-editing issue.
-- [ ] The chooser and its states are designed first (ux-designer).
+- [x] Trust and Corporation templates exist, with their category lists approved by the Principal before the build.
+  Approval: the Principal's "Approve" of `process/cairn/reviews/POLY-209/template-rows.md` @ f78bc359. Proved by `tests/db/chart-templates-rows.test.ts` (template data equal to template-rows.md row for row, Trust 55 and Corporation 70, label rows) and `tests/db/chart-templates-catalog.test.ts`.
+- [x] A template is chosen at entity setup, with the entity type's template preselected.
+  Proved by `tests/db/chart-templates-rows.test.ts` (T2 per type, any type picks any template, recorded in `chart_template`), `tests/db/chart-copy-routes.test.ts` (the route body), and `apps/web/tests/e2e/chart-templates.spec.ts` (preselection per type with the Suggested badge; created toasts).
+- [x] A manager can edit a template and save an entity's chart as a template (the Principal's expectation, 2026-12-10); scope ruled with the chart-editing issue.
+  Ticked against the copy at setup, the Principal's pick of 2026-12-15; the template editor is deferred to POLY-233. Proved by `tests/db/chart-copy.test.ts` (T3 row for row, copy_row reasons, Addendum 8), `tests/db/chart-copy-routes.test.ts` (T4/W5 refusals, W6 log, Addendum 6), `tests/db/chart-copy-cap.test.ts` (500 rows in 1232 ms, gate 2 s) and `tests/db/chart-preview-routes.test.ts` (copy Preview).
+- [x] The chooser and its states are designed first (ux-designer).
+  `docs/DESIGN/styled-screens/chart-templates.html` and `design-system-spec.md` § Chart templates, drawn before the ruling; the texts are pinned verbatim by `apps/web/tests/e2e/chart-templates.spec.ts`.
 
 ## Comments
 
