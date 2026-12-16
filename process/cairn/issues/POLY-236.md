@@ -1,7 +1,7 @@
 ---
 id: POLY-236
 title: Lead context diet
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -53,3 +53,7 @@ Proposal in place of part 3, for the Principal: one delivery per turn. A teammat
 The Principal, 2026-12-16: approved. One report per turn replaces the 500-character closing rule, and all three changes are built here. The ruling is process/cairn/reviews/POLY-236/ruling.md.
 
 Audit of the team's memories (91 files in `.claude/agent-memory`, untracked), asked for by the Principal: one note told its owner the opposite, seceng's `feedback_one-line-close.md` ("after a SendMessage, end the turn with one short line"). Removed with its index line; a copy is in `temp/memory-removed/` until this merges. The other notes that name the lead agree with the new rule. The lead's own note on closing text is rewritten.
+
+### @team-lead — 2026-12-16
+
+CI green on a3db8642d; the Principal, 2026-12-16: "merge it". Merging via PR #250. Closing.

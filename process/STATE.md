@@ -15,17 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**Feature:** Lead context diet  
-**Issue:** `POLY-236` (cairn)  
-**Milestone:** `POLY-D`  
-**Branch:** `feature/poly-236-lead-context`  
-**Started:** 2026-12-16  
-**Goal:** one report per teammate turn, a Sonnet helper for routine work, and fewer steps by the lead.  
-**Status:** In Review, PR [#250](https://github.com/richmosko/polycarpic/pull/250)
-
-- **Before it:** POLY-212 (Account move and renumber) merged 2026-12-16 via PR [#247](https://github.com/richmosko/polycarpic/pull/247) — ARCH 1.65.0, SECURITY 1.59.0, DESIGN 0.59.0, migration 0061; it closed milestone `POLY-M2a`; follow-ups on POLY-235, POLY-189, POLY-187, POLY-224 and POLY-233; read back on staging 2026-12-16 (66a0b6a7, 62 migrations).
+_None. POLY-236 (Lead context diet) merged 2026-12-16 via PR [#250](https://github.com/richmosko/polycarpic/pull/250) — no doc versions; its measurement is on POLY-225._
 
 - **Next:** `POLY-M2d` (Search & Dashboard Detail), which runs before `POLY-M2b` by the Principal's word of 2026-12-15; it needs a tier for POLY-225 and POLY-226 first.
+
+- **Before it:** POLY-212 (Account move and renumber) merged 2026-12-16 via PR [#247](https://github.com/richmosko/polycarpic/pull/247) — ARCH 1.65.0, SECURITY 1.59.0, DESIGN 0.59.0, migration 0061; it closed milestone `POLY-M2a`; follow-ups on POLY-235, POLY-189, POLY-187, POLY-224 and POLY-233; read back on staging 2026-12-16 (66a0b6a7, 62 migrations).
 
 - **Beside it:** POLY-234 (Caddy and rclone: Go and x/net CVEs) merged 2026-12-16 via PR [#248](https://github.com/richmosko/polycarpic/pull/248) — INFRA 1.3.66; the edge runs it as `edge-6` since 2026-12-16.
 
