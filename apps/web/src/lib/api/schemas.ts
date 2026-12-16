@@ -459,6 +459,7 @@ export const accountRegister = z.strictObject({
       debit: unsigned2,
       credit: unsigned2,
       balance: money2,
+      lastOfYear: z.boolean(),
     }),
   ),
   page: pageNo,

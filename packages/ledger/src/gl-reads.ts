@@ -264,6 +264,8 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
     rows: rows.rows.map((r): RegisterRow => ({
       entryId: r.entry_id, journalNumber: r.journal_number, postingDate: r.posting_date, description: r.description, status: r.status,
       debit: twoPlaces(r.debit), credit: twoPlaces(r.credit), balance: twoPlaces(r.balance),
+      // POLY-206 SEAM: filled in the build (newest row of an earlier year, income and expense only).
+      lastOfYear: false,
     })),
     page,
     size,

@@ -209,6 +209,11 @@ export interface RegisterRow {
   credit: string;
   /** The account's balance after this row, on its own normal side. On an income or expense account it restarts at zero each 1 January. */
   balance: string;
+  /**
+   * Income or expense account only: true on the newest row of a calendar year before asOf's year, so the screen draws that year's
+   * "ended at" line above it on whatever page it falls (the lead's plan, fourth part §3). Always false on any other class.
+   */
+  lastOfYear: boolean;
 }
 export interface AccountRegister {
   account: {
