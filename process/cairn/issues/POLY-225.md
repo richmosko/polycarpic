@@ -51,3 +51,7 @@ Feature started, tier Full. Branch `feature/poly-225-header-search`, cut from th
 ### @architect — 2026-12-16
 
 Gate 1, ruling: process/cairn/reviews/POLY-225/ruling.md (measurements in measure/). Full-text, simple config, word prefix; stored generated tsvector columns in 0062 (no GIN index: unusable under RLS, measured); POST /api/v1/me/search, no entity id from the client, RLS alone scopes; viewer response equals manager's; ARCH §2.4 Search row corrected. Open for seceng: instance-size timing residual (§3).
+
+### @seceng — 2026-12-16
+
+Security conditions on ruling @ fb96861f5: process/cairn/reviews/POLY-225/security.md (SC1–SC8; measurements measure/seceng.md). Build after one architect addendum, no Principal decision: (1) 0062 must replace app.refuse_raw_change, else every post of a bank row is refused 42501 (NEW.payee_search is NULL in a BEFORE trigger, measured S8); (2) ruling §3 changes from policy-only to a bound membership array per statement (SC1): policy-only seq-scans the whole instance, so a one-seat caller's time reads other entities' volume (1.4 ms → 142 ms with 600k foreign rows); with the array 1.9 ms, heavy callers faster. Premise checked: @@ is never an index condition under RLS (restriction_is_securely_promotable). Added: in-flight caps 1 per account, 3 per process (SC5).
