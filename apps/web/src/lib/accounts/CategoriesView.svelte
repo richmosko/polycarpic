@@ -200,7 +200,7 @@
 
   {#if list && gl}
     {#if nothingPosted(list.accounts, gl.equity)}
-      <p role="status" class="border-border bg-card m-0 rounded-md border px-3 py-2 text-sm" data-testid="gl-empty-note"><strong>{G.emptyLead}</strong>{G.emptyMid}<a class="underline" href={withEntity('/transactions', entity.id)}>{G.emptyLink}</a>{G.emptyOr}<strong>{G.emptyEntry}</strong>.</p>
+      <p class="border-border bg-card m-0 rounded-md border px-3 py-2 text-sm" data-testid="gl-empty-note"><strong>{G.emptyLead}</strong>{G.emptyMid}<a class="underline" href={withEntity('/transactions', entity.id)}>{G.emptyLink}</a>{G.emptyOr}<strong>{G.emptyEntry}</strong>.</p>
     {/if}
     <p class="text-muted-foreground m-0 text-sm" data-testid="gl-asof">{G.asOfLead}<strong class="text-foreground">{longDate(gl.asOf)}</strong>{G.asOfMid}<strong class="text-foreground">{G.ytd}</strong>{G.asOfTail(rangeText(gl.period))}</p>
   {/if}
@@ -247,7 +247,7 @@
                   <span class="-ml-1 size-6 shrink-0" aria-hidden="true"></span>
                 {/if}
                 <span class="min-w-0 pt-0.5">
-                {#if fig?.less}<span class="text-muted-foreground">{G.less}</span>{' '}{/if}
+                <!-- "Less:" is drawn for the eye; the Contra badge says it to a screen reader, and the row keeps the account's own name. -->{#if fig?.less}<span class="text-muted-foreground" aria-hidden="true">{G.less}{' '}</span>{/if}
                 {#if gl && r.parentId !== null}<a class="hover:underline focus-visible:underline" href={registerHref(r)}>{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}</a>{:else}{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{/if}
                 {#if count > 0 && !isOpen(r.id)}<span class="text-muted-foreground ml-1.5 text-xs font-normal whitespace-nowrap">{F.count(count)}</span>{/if}
                 {#if r.contra}<span class="ml-1.5"><ContraBadge side={r.normalSide} cls={r.class} /></span>{/if}

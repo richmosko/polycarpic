@@ -127,7 +127,7 @@
 .txn .posted-jid .je-link:hover { color: var(--primary); text-decoration-color: currentColor; }
 .txn .posted-jid .je-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; border-radius: var(--radius-sm); }
 .txn .je-popover-layer { z-index: 40; }
-.txn .badge-corrected { margin-left: 6px; background: transparent; color: var(--foreground); border-color: var(--border); }
+.txn .badge.badge-corrected { margin-left: 6px; background: transparent; color: var(--foreground); border-color: var(--border); }
 .txn .badge-corrected .badge-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--brand-2); display: inline-block; }
 .txn .posted-row.is-new { background: color-mix(in srgb, var(--positive) 9%, var(--card)); }
 .txn .ml-row.is-invalid-line .ml-acct { outline: 0; }

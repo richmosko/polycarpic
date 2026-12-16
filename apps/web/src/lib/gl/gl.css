@@ -1,7 +1,7 @@
 /* General Ledger: the register, the Journal entries card and the balance sheet map (ported from docs/DESIGN/screen.css, scoped under .gl). */
 /* .badge.x outranks transactions.css's .txn .badge whatever order the two files load in (the register page loads it after this one). */
 .gl .badge.badge-outline { background: transparent; color: var(--foreground); border-color: var(--border); }
-.gl .badge.badge-corrected { margin-left: 0; }
+.gl .badge.badge-sm.badge-corrected { margin-left: 0; }
 .gl .badge.badge-reversed { background: transparent; color: var(--muted-foreground); border-color: var(--border); font-style: italic; }
 .gl .stat-value { font-family: var(--font-sans); font-weight: 700; font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .gl .eyebrow { font-size: 12px; font-weight: 500; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
