@@ -350,3 +350,19 @@ export function moveTargets(tree: ChartTree, accountId: string): MoveTargets {
 
 /** M4 (b): the accounts the system posts to by key take no child (`kept`). */
 const MOVE_KEPT_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments'];
+
+// The Principal's (POLY-212, from POLY-206): an equity account may not be named Retained earnings or Net income. The server refuses `reserved_name`;
+// the page picks its text with the same key.
+/** The names `isReservedEquityName` refuses, as their keys. */
+export const RESERVED_EQUITY_NAMES = ['retained earnings', 'net income'] as const;
+/**
+ * seceng-212: the comparison key, never stored. NFKC, lower case, every default-ignorable code point dropped (zero-width characters, the soft
+ * hyphen), every run of white space (NBSP included) one space, trimmed. Mixed-script look-alikes are not folded.
+ */
+export function reservedNameKey(name: string): string {
+  return name.normalize('NFKC').toLowerCase().replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\p{White_Space}+/gu, ' ').trim();
+}
+/** True when `name`'s key is one of the reserved names. The caller checks the class (equity) and whether the name changed. */
+export function isReservedEquityName(name: string): boolean {
+  return (RESERVED_EQUITY_NAMES as readonly string[]).includes(reservedNameKey(name));
+}

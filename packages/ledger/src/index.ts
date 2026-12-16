@@ -18,6 +18,7 @@ export { mapProviderAccount, type MappedProviderAccount, moveFeedStart, feedPrev
 export { GROUP_KEYS, chartTree, cleanAccountName, createAccount, renameAccount, editAccount, setAccountInactive, removeAccount, type GroupKey, type CreateAccountInput, type EditAccountInput } from './chart.ts';
 // POLY-212 §6: Move account (the preview, the move, the picker's hint) and its shapes.
 export { moveAccountPreview, moveAccount, moveTargets } from './chart.ts';
+export { RESERVED_EQUITY_NAMES, isReservedEquityName, reservedNameKey } from './chart-types.ts';
 export { MOVE_MAX_ACCOUNTS, MOVE_REASONS, MOVE_REFUSALS, type MoveDone, type MoveReason, type MoveTargets, type MoveEnd, type MovePreview, type MoveRefusal, type MoveRow, type NatureClass } from './chart-types.ts';
 export * from './reads.ts';
 export { netWorth, netWorthSeries, balanceSheet, accountGroups, liabilityAccounts, recentHandEntries, type RecentHandEntry, type LiabilityAccount, type NetWorthAt, type NetWorthPair, type SeriesRange, type SeriesPoint, type SheetGroup, type BalanceSheet, type GroupAccount, type NatureGroup } from './dashboard.ts';

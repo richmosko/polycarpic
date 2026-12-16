@@ -59,4 +59,6 @@ An add under a parent whose number is longer than 16 characters throws `LedgerIn
 
 ## Reserved names (the Principal's, from POLY-206)
 
-An equity account may not be added as, renamed to, or edited to "Retained earnings" or "Net income": compared after `cleanAccountName`, ignoring case and runs of spaces. `LedgerInputError('reserved_name')`; the add route and PATCH answer 422 `reserved_name`, and the name is not echoed. An account that already has the name keeps it: an Edit that leaves the name unchanged passes, as do a move and a chart copy. No migration. `ERROR_CODES` 71 → 72; `ACCOUNT_REFUSALS` gains `reserved_name`.
+An equity account may not be added as, renamed to, or edited to "Retained earnings" or "Net income": compared after `cleanAccountName`, on `reservedNameKey` (chart-types.ts: NFKC, lower case, default-ignorables dropped, white-space runs one space, trimmed); `isReservedEquityName(name)` is the test, shared by the server and the page. `LedgerInputError('reserved_name')`; the add route and PATCH answer 422 `reserved_name`, and the name is not echoed. An account that already has the name keeps it: an Edit that leaves the name unchanged passes, as do a move and a chart copy. No migration. `ERROR_CODES` 71 → 72; `ACCOUNT_REFUSALS` gains `reserved_name`.
+
+Open: mixed-script look-alikes (a Cyrillic е) are not folded; that needs a confusables table (seceng-212).

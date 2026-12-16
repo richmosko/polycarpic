@@ -105,6 +105,10 @@ test('the export list is exactly the ruled one', () => {
       'MOVE_MAX_ACCOUNTS',
       'MOVE_REASONS',
       'MOVE_REFUSALS',
+      // POLY-212, the Principal's: the reserved equity names and their key
+      'RESERVED_EQUITY_NAMES',
+      'isReservedEquityName',
+      'reservedNameKey',
     ].sort(),
   );
 });
