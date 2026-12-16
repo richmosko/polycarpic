@@ -141,6 +141,9 @@ describe('§4.5.4 and §4.5.5: the register (live entries only, one row per entr
     const net = row.normalSide === 'debit' ? cents(last.debit) - cents(last.credit) : cents(last.credit) - cents(last.debit);
     expect(cents(last.balance) - net).toBe(0n);
   });
+  it('link (seam @ 5480b2860) is null on every ordinary row: Petty cash and checking at 2026-03-31 [red if: link is filled on a row with no reversed pair]', async () => {
+    for (const id of [b.petty, b.w.cash, b.accDep]) for (const x of (await register(id, { asOf: '2026-03-31' })).rows) expect(x.link, x.journalNumber).toBeNull();
+  });
   it('Σ(debit - credit) over the live rows equals the SQL sum over every line, reversed pairs included (Petty cash 1758.51) [red if: a reversal is left out without its original, or the other way round]', async () => {
     const r = await register(b.petty, { asOf: '2026-03-31' });
     expect(r.rows.reduce((s: bigint, x: any) => s + cents(x.debit) - cents(x.credit), 0n)).toBe(sqlSum(b.petty, '2026-03-31'));
@@ -187,6 +190,10 @@ describe('Q-A1 (lead\'s plan): a reversal dated away from its original still end
   it('the other order, asOf 2026-04-07 with Y\'s reversal dated before Y: chart 93.00 and the register ends at 93.00 [red if: a reversal whose original is after asOf is dropped from the register]', async () => {
     const got = await both('2026-04-07');
     expect([got.chart, got.reg, got.top]).toEqual([c('93.00'), c('93.00'), c('93.00')]);
+    // link: the lone reversal names its original, though the original is dated after asOf (seam @ 5480b2860)
+    const r = await asUser(w.manager, (_q, tx) => L.accountRegister(tx, w.e, petty, {}, '2026-04-07'));
+    const lone = r.rows.find((x: any) => x.status === 'reversal');
+    expect(lone?.link).toEqual({ journalNumber: one(db, `SELECT journal_number::text FROM public.journal_entry WHERE id = '${Y}'`), postingDate: '2026-04-10' });
   });
 });
 
@@ -220,6 +227,8 @@ describe('§4.5.7: the journal list', () => {
     const r = await list({ size: '25' });
     const E = b.entries;
     expect(r.total).toBe(8);
+    // allTotal (seam @ 5480b2860): every entry of the entity, any date: the eleven of glBooks, M7 (dated tomorrow) included
+    expect(r.allTotal).toBe(11);
     expect(new Set(r.rows.map((x: any) => x.entryId))).toEqual(new Set([E.I2, E.M2, E.M3, E.M4, E.M5, E.R5, E.M5r, E.M6]));
     for (const x of r.rows) {
       const [deb, cre] = one(db, `SELECT sum(base_amount) FILTER (WHERE base_amount > 0)::numeric(24,2)::text || '|' || (-sum(base_amount) FILTER (WHERE base_amount < 0))::numeric(24,2)::text FROM public.journal_line WHERE entry_id = '${x.entryId}'`).split('|');
@@ -343,6 +352,13 @@ describe('lead\'s plan, third and fourth parts: the register of an income or exp
       chart: c('10.00'), header: c('10.00'),
       rows: [[E.E3, c('10.00'), 'posted', false], [E.E2r, c('5.00'), 'corrected', false], [E.R2, c('-80.00'), 'reversal', false], [E.E2, c('100.00'), 'reversed', true], [E.E1, c('20.00'), 'posted', false]],
     });
+  });
+  it('link on the crossing pair: E2 (reversed) names R2 and its date, R2 (reversal) names E2 and its date; every other row null [red if: link points at the row itself, carries the wrong date, or is set on an ordinary row]', async () => {
+    const r = await asUser(w.manager, (_q, tx) => L.accountRegister(tx, w.e, w.expenses, {}, '2026-01-31'));
+    const num = (id: string) => one(db, `SELECT journal_number::text FROM public.journal_entry WHERE id = '${id}'`);
+    expect(r.rows.map((x: any) => [x.entryId, x.link])).toEqual([
+      [E.E3, null], [E.E2r, null], [E.R2, { journalNumber: num(E.E2), postingDate: '2025-12-15' }], [E.E2, { journalNumber: num(E.R2), postingDate: '2026-01-10' }], [E.E1, null],
+    ]);
   });
   it('Groceries at 2025-12-31, before the reversal is dated: E2 is a live "posted" row and the header equals the chart\'s 100.00 [red if: the reversal is read with no asOf]', async () => {
     expect(await both(w.expenses, '2025-12-31')).toEqual({ chart: c('100.00'), header: c('100.00'), rows: [[E.E2, c('100.00'), 'posted', false], [E.E1, c('20.00'), 'posted', false]] });

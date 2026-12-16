@@ -8,12 +8,12 @@ const leg = { accountId: U, number: '1460', path: 'Assets › Petty cash', side:
 const register = {
   account: { id: U, number: '1460', name: 'Petty cash', path: 'Assets › Petty cash', class: 'asset', normalSide: 'debit', contra: false, inactive: false, custodial: null },
   asOf: '2026-03-31', balance: '1758.51',
-  rows: [{ entryId: U, journalNumber: '7', postingDate: '2026-02-15', description: 'x', status: 'posted', debit: '0.00', credit: '30.00', balance: '1758.51', lastOfYear: false }],
+  rows: [{ entryId: U, journalNumber: '7', postingDate: '2026-02-15', description: 'x', status: 'posted', debit: '0.00', credit: '30.00', balance: '1758.51', lastOfYear: false, link: null }],
   page: 1, size: 25, total: 1,
 };
 const list = {
   rows: [{ entryId: U, journalNumber: '7', postingDate: '2026-02-15', description: 'x', postedBy: { kind: 'manager' }, status: 'posted', amount: '30.00', reverses: null, reversedBy: null, corrects: [] }],
-  from: '2026-01-01', to: '2026-03-31', sort: 'date_desc', page: 1, size: 25, total: 1,
+  from: '2026-01-01', to: '2026-03-31', sort: 'date_desc', page: 1, size: 25, total: 1, allTotal: 1,
 };
 const trail = { journalNumber: '5', role: 'original', depth: 1, postingDate: '2026-02-10', postedBy: { kind: 'manager' }, postedAt: '2026-02-10T10:00:00.000Z', lines: [leg], replacedBy: [] };
 const entry = {

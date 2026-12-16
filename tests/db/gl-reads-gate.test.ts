@@ -81,6 +81,11 @@ describe('G3: every read filters on the path entity itself; ids of another entit
       for (const id of bIds) expect(wire.includes(id), `${read} names B's ${id}`).toBe(false);
     }
   });
+  it('allTotal counts A\'s entries only, though the caller reads B too (SQL count of A\'s entries) [red if: allTotal is counted under RLS alone]', async () => {
+    const r: any = await call(A.manager, 'journalEntries', A.e);
+    expect(r.allTotal).toBe(Number(one(db, `SELECT count(*) FROM public.journal_entry WHERE entity_id = '${A.e}'`)));
+    expect(Number(one(db, `SELECT count(*) FROM public.journal_entry WHERE entity_id = '${B.e}'`)), 'the fixture: B has entries').toBeGreaterThan(0);
+  });
   it('the control: the same member reads B\'s entry and account under B (the seat is live, so the cases above can fail) [red if: the fixture seat is missing]', async () => {
     expect((await outcome(call(A.manager, 'ledgerEntry', B.e, { entry: bEntry }))).threw).toBeNull();
     expect((await outcome(call(A.manager, 'accountRegister', B.e, { account: bAccount }))).threw).toBeNull();
