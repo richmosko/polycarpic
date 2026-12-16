@@ -1,0 +1,248 @@
+// POLY-206 (POLY-206d): the totals checks of inventory §4.5 (1-8), the lead's Q-A1 condition (the register ends at the chart's balance at every
+// asOf, a reversal dated after asOf included) and the Q-P2 period as one constant. Fixture and worked figures: helpers/gl.ts (glBooks).
+// Every expected figure is the fixture's own arithmetic or a superuser SQL sum; nothing is read from the build. Titles end [red if: …].
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cloneMigrated } from './helpers/api';
+import { fedWorld } from './helpers/feeds';
+import { line, posted } from './helpers/manual';
+import { asUser, one, type User, type World } from './helpers/posting';
+import { connect, disconnect } from './helpers/web-api';
+import { c, cents, gl, glBooks, reverseOn, rootOf, rowOf, type Books, type Ledger } from './helpers/gl';
+
+let db: string;
+let b: Books;
+let L: Ledger;
+beforeAll(async () => {
+  db = cloneMigrated();
+  connect(db);
+  L = await gl();
+  b = await glBooks(db);
+});
+afterAll(() => disconnect());
+
+const chart = (asOf?: string, u: User = b.w.manager, e = b.w.e) => asUser(u, (_q, tx) => L.chartTree(tx, e, asOf ? { asOf } : {}));
+const register = (accountId: string, o: { asOf?: string; page?: number; size?: number } = {}, w: World = b.w, u: User = w.manager) =>
+  asUser(u, (_q, tx) => L.accountRegister(tx, w.e, accountId, o));
+/** A row's figure in debit-positive terms, from its own stored normal side (inventory §4.1). */
+const dp = (row: any, k: 'balance' | 'total'): bigint => (row.normalSide === 'debit' ? cents(row[k]) : -cents(row[k]));
+/** Superuser oracle: the signed (debit-positive) sum of every line on `accountId` dated on or before asOf. */
+const sqlSum = (accountId: string, asOf: string): bigint =>
+  c(one(db, `SELECT coalesce(sum(l.base_amount), 0)::numeric(24,2)::text FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
+    WHERE l.account_id = '${accountId}' AND e.posting_date <= DATE '${asOf}'`));
+const root = (tree: any, key: string) => rowOf(tree, rootOf(db, b.w.e, key));
+const EXPENSE_ROOTS = ['investment_expense', 'deductible_expense', 'living_expense'] as const;
+
+describe('§4.5.1 and §4.5.6: the balance sheet adds up at every asOf, and the year boundary moves NI into RE', () => {
+  // Worked in helpers/gl.ts. 2025-12-31: A 45000 + 1000 + 2400 = 48400; E 46000; RE 0; NI 2400 (I1 is this year's). 2026-01-01: RE 2400, NI 0.
+  // 2026-02-11 (after M5 and R5, before M5'): A = 45000 - 6000 + (1000 - 281.49 + 1000 + 50 - 50) + 3150 = 43868.51; L 1000; NI = 750 - 6281.49 = -5531.49.
+  const WORKED: [string, { A: string; L: string; E: string; RE: string; NI: string }][] = [
+    ['2025-12-31', { A: '48400.00', L: '0.00', E: '46000.00', RE: '0.00', NI: '2400.00' }],
+    ['2026-01-01', { A: '48400.00', L: '0.00', E: '46000.00', RE: '2400.00', NI: '0.00' }],
+    ['2026-02-11', { A: '43868.51', L: '1000.00', E: '46000.00', RE: '2400.00', NI: '-5531.49' }],
+    ['2026-03-31', { A: '43908.51', L: '1000.00', E: '46000.00', RE: '2400.00', NI: '-5491.49' }],
+  ];
+  it.each(WORKED)('at %s: assets, liabilities, posted equity, RE and NI are the worked figures, and A = L + E + RE + NI [red if: a class, a contra, an inactive or a custodial account is left out of a root, the year boundary is off by a day, or one term reads another asOf]', async (asOf, want) => {
+    const t = await chart(asOf);
+    expect(t.asOf).toBe(asOf);
+    const got = { A: root(t, 'assets').total, L: root(t, 'liabilities').total, E: root(t, 'equity').total, RE: t.equity.retainedEarnings, NI: t.equity.netIncome };
+    expect(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, cents(v)]))).toEqual(Object.fromEntries(Object.entries(want).map(([k, v]) => [k, c(v)])));
+    expect(cents(got.A) - cents(got.L) - cents(got.E) - cents(got.RE) - cents(got.NI), 'A - L - E - RE - NI').toBe(0n);
+  });
+  it('the default asOf is UTC today, the identity holds there, and M7 (dated tomorrow) counts nowhere: Petty cash reads 1758.51 [red if: asOf defaults to anything but UTC today, or a line after asOf counts]', async () => {
+    const t = await chart();
+    expect(t.asOf).toBe(b.today);
+    expect(cents(rowOf(t, b.petty).balance)).toBe(c('1758.51'));
+    const A = cents(root(t, 'assets').total), Lb = cents(root(t, 'liabilities').total), E = cents(root(t, 'equity').total);
+    expect(A - Lb - E - cents(t.equity.retainedEarnings) - cents(t.equity.netIncome)).toBe(0n);
+  });
+  it('the computed equity lines are two money strings and nothing else (G13: no id, no link) [red if: either line carries an account id or any other key]', async () => {
+    const t = await chart('2026-03-31');
+    expect(Object.keys(t.equity).sort()).toEqual(['netIncome', 'retainedEarnings']);
+    for (const v of Object.values(t.equity)) cents(v);
+  });
+});
+
+describe('§4.5.2: every parent rolls up its children by parent id, on each row\'s own side', () => {
+  it('at 2026-03-31, for every row: total = own balance + Σ children\'s totals in debit-positive terms; each own balance equals the SQL sum of its lines (balance-sheet rows) [red if: roll-up by number prefix, a child counted twice, or a side taken from the class]', async () => {
+    const t = await chart('2026-03-31');
+    const rows: any[] = t.rows;
+    for (const r of rows) {
+      const kids = rows.filter((k) => k.parentId === r.id);
+      expect(dp(r, 'total'), `${r.number} ${r.name}`).toBe(dp(r, 'balance') + kids.reduce((s, k) => s + dp(k, 'total'), 0n));
+      if (['asset', 'liability', 'equity'].includes(r.class)) expect(dp(r, 'balance'), `${r.number} own lines`).toBe(sqlSum(r.id, '2026-03-31'));
+    }
+  });
+  it('Sailboat: own 45000.00, total 39000.00 with the contra under it; Petty cash 1758.51; checking 3150.00; Boat loan 1000.00; Partner capital 46000.00 [red if: the contra adds to its parent, or a corrected pair is counted once]', async () => {
+    const t = await chart('2026-03-31');
+    const f = (id: string) => [cents(rowOf(t, id).balance), cents(rowOf(t, id).total)];
+    expect(f(b.sailboat)).toEqual([c('45000.00'), c('39000.00')]);
+    expect(f(b.petty)).toEqual([c('1758.51'), c('1758.51')]);
+    expect(f(b.w.cash)).toEqual([c('3150.00'), c('3150.00')]);
+    expect(f(b.loan)).toEqual([c('1000.00'), c('1000.00')]);
+    expect(f(b.capital)).toEqual([c('46000.00'), c('46000.00')]);
+  });
+});
+
+describe('§4.5.8: the contra account', () => {
+  it('Accumulated depreciation reads 6000.00 on its own (credit) side, and its parent\'s total is its own balance less it [red if: the contra is shown on the class\'s side, or added to the parent]', async () => {
+    const t = await chart('2026-03-31');
+    const d = rowOf(t, b.accDep), s = rowOf(t, b.sailboat);
+    expect([d.contra, d.normalSide, cents(d.balance), cents(d.total)]).toEqual([true, 'credit', c('6000.00'), c('6000.00')]);
+    expect(cents(s.total)).toBe(cents(s.balance) - cents(d.total));
+  });
+  it('its register reads on its own side: one row, credit 6000.00, balance 6000.00 [red if: the register shows the contra in debit-positive terms]', async () => {
+    const r = await register(b.accDep, { asOf: '2026-03-31' });
+    expect(cents(r.balance)).toBe(c('6000.00'));
+    expect(r.rows.map((x: any) => [x.entryId, cents(x.debit), cents(x.credit), cents(x.balance)])).toEqual([[b.entries.M3, 0n, c('6000.00'), c('6000.00')]]);
+  });
+});
+
+describe('§4.5.3: the chart agrees with Custodial Accounts and the Dashboard at the same asOf', () => {
+  it('the checking row\'s total equals Custodial Accounts\' book (3150.00), and the Dashboard\'s net worth equals assets less liabilities (42908.51) [red if: the chart and the other two screens disagree on a figure, a date or a sign]', async () => {
+    const t = await chart('2026-03-31');
+    const cards = await asUser(b.w.manager, (_q, tx) => L.custodialAccounts(tx, b.w.e, '2026-03-31'));
+    const chk = cards.find((x: any) => x.id === b.w.custodial);
+    const sub = (t.rows as any[]).filter((r) => r.custodial?.id === b.w.custodial).reduce((s, r) => s + dp(r, 'balance'), 0n);
+    expect(sub).toBe(cents(chk.book));
+    expect(sub).toBe(c('3150.00'));
+    const nw = await asUser(b.w.manager, (_q, tx) => L.netWorth(tx, b.w.e, '2026-03-31'));
+    expect(cents(nw.current.netWorth)).toBe(cents(root(t, 'assets').total) - cents(root(t, 'liabilities').total));
+    expect(cents(nw.current.netWorth)).toBe(c('42908.51'));
+  });
+});
+
+describe('§4.5.4 and §4.5.5: the register (live entries only, one row per entry, newest first)', () => {
+  it('Petty cash at 2026-03-31: M6, M5\', M4, M2, M1 with balances 1758.51, 1788.51, 1718.51, 718.51, 1000.00; M5 and its reversal are not rows; M5\' is "corrected" [red if: a reversed pair shows as rows, the running balance runs the wrong way, or the replacement reads "posted"]', async () => {
+    const r = await register(b.petty, { asOf: '2026-03-31' });
+    const E = b.entries;
+    expect(r.rows.map((x: any) => [x.entryId, x.postingDate, cents(x.debit), cents(x.credit), cents(x.balance), x.status])).toEqual([
+      [E.M6, '2026-02-15', 0n, c('30.00'), c('1758.51'), 'posted'],
+      [E.M5r, '2026-02-12', c('70.00'), 0n, c('1788.51'), 'corrected'],
+      [E.M4, '2026-02-05', c('1000.00'), 0n, c('1718.51'), 'posted'],
+      [E.M2, '2026-01-10', 0n, c('281.49'), c('718.51'), 'posted'],
+      [E.M1, '2025-06-01', c('1000.00'), 0n, c('1000.00'), 'posted'],
+    ]);
+    expect(r.total).toBe(5);
+    expect(r.rows[0].journalNumber).toBe(b.numbers.M6);
+  });
+  it.each([['petty'], ['cash'], ['accDep'], ['loan'], ['capital']] as const)('%s at 2026-03-31: the first row\'s balance is the chart\'s balance and the register\'s own; the last row\'s balance less its own net is 0 [red if: an opening is carried from nowhere, or the register and the chart disagree]', async (k) => {
+    const id = k === 'cash' ? b.w.cash : b[k];
+    const t = await chart('2026-03-31');
+    const r = await register(id, { asOf: '2026-03-31' });
+    const row = rowOf(t, id);
+    expect(cents(r.rows[0].balance)).toBe(cents(row.balance));
+    expect(cents(r.balance)).toBe(cents(row.balance));
+    const last = r.rows.at(-1);
+    const net = row.normalSide === 'debit' ? cents(last.debit) - cents(last.credit) : cents(last.credit) - cents(last.debit);
+    expect(cents(last.balance) - net).toBe(0n);
+  });
+  it('Σ(debit - credit) over the live rows equals the SQL sum over every line, reversed pairs included (Petty cash 1758.51) [red if: a reversal is left out without its original, or the other way round]', async () => {
+    const r = await register(b.petty, { asOf: '2026-03-31' });
+    expect(r.rows.reduce((s: bigint, x: any) => s + cents(x.debit) - cents(x.credit), 0n)).toBe(sqlSum(b.petty, '2026-03-31'));
+  });
+  it('checking: the import with two bank lines on it (I2) is ONE row, debit 750.00 (Q-A2) [red if: one row per line]', async () => {
+    const r = await register(b.w.cash, { asOf: '2026-03-31' });
+    expect(r.rows.map((x: any) => [x.entryId, cents(x.debit), cents(x.balance)])).toEqual([[b.entries.I2, c('750.00'), c('3150.00')], [b.entries.I1, c('2400.00'), c('2400.00')]]);
+  });
+  it('the default asOf leaves out M7 (dated tomorrow): the register ends at 1758.51 and lists five rows [red if: the register reads past today]', async () => {
+    const r = await register(b.petty);
+    expect([cents(r.balance), r.total, r.asOf]).toEqual([c('1758.51'), 5, b.today]);
+  });
+});
+
+describe('Q-A1 (lead\'s plan): a reversal dated away from its original still ends the register at the chart\'s balance', () => {
+  // A fresh world: Petty cash opened 100.00 on 2026-03-01; X 2026-03-10 Petty +40 / Wages -40, reversed by a reversal dated 2026-03-20.
+  //   asOf 2026-03-15: chart 140.00, X is live at asOf (its reversal is not yet dated) -> rows X 140.00, open 100.00.
+  //   asOf 2026-03-25: chart 100.00 -> the pair is gone, one row.
+  // And the other order: Y 2026-04-10 Petty +7 / Wages -7, reversed by a reversal dated 2026-04-05. asOf 2026-04-07: chart 93.00.
+  let w: World; let petty: string; let open: string; let X: string; let Y: string;
+  beforeAll(async () => {
+    w = await fedWorld(db);
+    petty = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT '${w.e}', '1460', 'Petty cash', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
+    const cap = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT '${w.e}', '3450', 'Partner capital', 'equity', 'credit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'equity' RETURNING id`);
+    open = (await posted(w, [line(petty, 'debit', '100.00'), line(cap, 'credit', '100.00')], { date: '2026-03-01' })).entryId;
+    X = (await posted(w, [line(petty, 'debit', '40.00'), line(w.income, 'credit', '40.00')], { date: '2026-03-10' })).entryId;
+    await reverseOn(w, w.manager, X, '2026-03-20');
+    Y = (await posted(w, [line(petty, 'debit', '7.00'), line(w.income, 'credit', '7.00')], { date: '2026-04-10' })).entryId;
+    await reverseOn(w, w.manager, Y, '2026-04-05');
+  });
+  const both = async (asOf: string) => {
+    const t = await asUser(w.manager, (_q, tx) => L.chartTree(tx, w.e, { asOf }));
+    const r = await asUser(w.manager, (_q, tx) => L.accountRegister(tx, w.e, petty, { asOf }));
+    return { chart: cents(rowOf(t, petty).balance), reg: cents(r.balance), top: r.rows[0] ? cents(r.rows[0].balance) : 0n, ids: r.rows.map((x: any) => x.entryId) };
+  };
+  it('asOf 2026-03-15, between X and its later reversal: chart 140.00, register ends at 140.00 with X as a live row [red if: liveness is judged by today instead of asOf, so X is hidden and the register reads 100.00]', async () => {
+    expect(await both('2026-03-15')).toEqual({ chart: c('140.00'), reg: c('140.00'), top: c('140.00'), ids: [X, open] });
+  });
+  it('asOf 2026-03-25, after the reversal: chart 100.00, register 100.00, one row [red if: the reversed pair stays a row]', async () => {
+    expect(await both('2026-03-25')).toEqual({ chart: c('100.00'), reg: c('100.00'), top: c('100.00'), ids: [open] });
+  });
+  it('the other order, asOf 2026-04-07 with Y\'s reversal dated before Y: chart 93.00 and the register ends at 93.00 [red if: a reversal whose original is after asOf is dropped from the register]', async () => {
+    const got = await both('2026-04-07');
+    expect([got.chart, got.reg, got.top]).toEqual([c('93.00'), c('93.00'), c('93.00')]);
+  });
+});
+
+describe('Q-P2: Income and Expenses on the chart cover one period, set by ONE constant (the Principal decides month or year to date)', () => {
+  // The single line to change on the Principal's answer. 'ytd' is the inventory's recommendation; the drawing says month to date.
+  const PERIOD: 'ytd' | 'mtd' = 'ytd';
+  // At asOf 2026-02-28. YTD (2026-01-01..02-28): Wages 750 + 50 - 50 + 70 = 820.00; Groceries 281.49 + 6000 = 6281.49; Old hobby 30.00.
+  // MTD (2026-02-01..02-28): Wages 50 - 50 + 70 = 70.00; Groceries 0.00; Old hobby 30.00.
+  const WANT = {
+    ytd: { from: '2026-01-01', wages: '820.00', groceries: '6281.49', hobby: '30.00', income: '820.00', living: '6311.49' },
+    mtd: { from: '2026-02-01', wages: '70.00', groceries: '0.00', hobby: '30.00', income: '70.00', living: '30.00' },
+  }[PERIOD];
+  it(`the read's constant is '${PERIOD}', the chart's period runs ${WANT.from}..2026-02-28, and each category and group shows that period's figure, the inactive Old hobby included [red if: the read's period and the constant disagree, the period leaks into the balance-sheet rows, or an inactive category is dropped]`, async () => {
+    expect(L.CHART_PERIOD).toBe(PERIOD);
+    const t = await chart('2026-02-28');
+    expect(t.period).toEqual({ from: WANT.from, to: '2026-02-28' });
+    const f = (id: string) => cents(rowOf(t, id).total);
+    expect([f(b.w.income), f(b.w.expenses), f(b.hobby)]).toEqual([c(WANT.wages), c(WANT.groceries), c(WANT.hobby)]);
+    expect(rowOf(t, b.hobby).inactive).toBe(true);
+    expect([cents(root(t, 'income').total), cents(root(t, 'living_expense').total)]).toEqual([c(WANT.income), c(WANT.living)]);
+    for (const k of EXPENSE_ROOTS.filter((x) => x !== 'living_expense')) expect(cents(root(t, k).total), k).toBe(0n);
+    // the balance-sheet rows ignore the period: Petty cash at 2026-02-28 is every line to date (1000 - 281.49 + 1000 + 50 - 50 + 70 - 30)
+    expect(cents(rowOf(t, b.petty).balance)).toBe(c('1758.51'));
+  });
+});
+
+describe('§4.5.7: the journal list', () => {
+  const Q1 = { from: '2026-01-01', to: '2026-03-31' };
+  const list = (o: Record<string, unknown> = {}, u: User = b.w.manager) => asUser(u, (_q, tx) => L.journalEntries(tx, b.w.e, { ...Q1, ...o } as any));
+  it('2026 Q1 holds the eight entries I2, M2, M3, M4, M5, R5, M5\', M6; total 8; each amount = Σ debits = Σ credits of its lines (SQL) [red if: reversals are left out of the list, or amount sums both sides]', async () => {
+    const r = await list({ size: 25 });
+    const E = b.entries;
+    expect(r.total).toBe(8);
+    expect(new Set(r.rows.map((x: any) => x.entryId))).toEqual(new Set([E.I2, E.M2, E.M3, E.M4, E.M5, E.R5, E.M5r, E.M6]));
+    for (const x of r.rows) {
+      const [deb, cre] = one(db, `SELECT sum(base_amount) FILTER (WHERE base_amount > 0)::numeric(24,2)::text || '|' || (-sum(base_amount) FILTER (WHERE base_amount < 0))::numeric(24,2)::text FROM public.journal_line WHERE entry_id = '${x.entryId}'`).split('|');
+      expect(cents(x.amount), x.journalNumber).toBe(c(deb!));
+      expect(cents(x.amount), x.journalNumber).toBe(c(cre!));
+    }
+    expect(cents(r.rows.find((x: any) => x.entryId === E.I2).amount)).toBe(c('750.00'));
+  });
+  it('statuses and links: M5 "reversed" by R5; R5 "reversal" of M5; M5\' "corrected", replacing M5; the rest "posted" [red if: the links name the wrong entry or a status is computed from the date]', async () => {
+    const r = await list();
+    const by = (id: string) => r.rows.find((x: any) => x.entryId === id);
+    const N = b.numbers, E = b.entries;
+    expect([by(E.M5).status, by(E.M5).reversedBy]).toEqual(['reversed', N.R5]);
+    expect([by(E.R5).status, by(E.R5).reverses]).toEqual(['reversal', N.M5]);
+    expect([by(E.M5r).status, by(E.M5r).replaces]).toEqual(['corrected', N.M5]);
+    for (const k of ['I2', 'M2', 'M3', 'M4', 'M6'] as const) expect(by(E[k]).status, k).toBe('posted');
+  });
+  it('the range is inclusive at both ends and reads posting dates: 2026-02-10..2026-02-12 holds M5, R5 and M5\' only [red if: a bound is exclusive or the range reads created_at]', async () => {
+    const r = await list({ from: '2026-02-10', to: '2026-02-12' });
+    expect(new Set(r.rows.map((x: any) => x.entryId))).toEqual(new Set([b.entries.M5, b.entries.R5, b.entries.M5r]));
+    expect(r.total).toBe(3);
+  });
+  it('date_desc (the default) orders by date then journal number, both descending; amount_asc by amount then journal number [red if: ties are left to the database]', async () => {
+    const r = await list();
+    const N = b.numbers;
+    expect(r.rows.map((x: any) => x.journalNumber)).toEqual([N.M6, N.M5r, N.R5, N.M5, N.M4, N.M3, N.M2, N.I2]);
+    const a = await list({ sort: 'amount_asc' });
+    // amounts: M6 30, M5 50, R5 50, M5' 70, M2 281.49, I2 750, M4 1000, M3 6000; the 50.00 tie by journal number ascending (M5 before R5)
+    expect(a.rows.map((x: any) => x.journalNumber)).toEqual([N.M6, N.M5, N.R5, N.M5r, N.M2, N.I2, N.M4, N.M3]);
+  });
+});
