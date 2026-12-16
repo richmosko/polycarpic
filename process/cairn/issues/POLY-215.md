@@ -75,3 +75,7 @@ Crossing settled, once (2026-12-15): my call 7 on the design points (plain words
 ### @team-lead — 2026-12-15
 
 Ruling frozen at 4292edf9 (revision two); seceng: conditions met, conditions file @ f48c8a16. Any later change is a named addendum, pushed before it is built or tested. qa (POLY-215d), backend (POLY-215e) and frontend (POLY-215f) start now; no builder pushes a row before qa's red sha for it.
+
+### @team-lead — 2026-12-15
+
+Validate green on 86caa57f (qa, `process/cairn/reviews/POLY-215/verdict.md`); seceng passed cc5ca124, the architect 4259f60f with two findings fixed at 7926d76f, the designer all 30 built states. Sub-issue cost $66.91 against an estimate of 130; the lead's share is not in it. Deferred: criterion 6 to POLY-206. Open before the merge: seceng's S13, a read-only count on staging of accounts whose side differs from their class.
