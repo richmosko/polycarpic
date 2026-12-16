@@ -43,3 +43,7 @@ I had not read ec840329c before; my earlier delta stopped at its child. Read now
 - The error page's `<title>` is `pageTitle(path, status)`, which is the fixed "Page not found" or "Something went wrong" for any status of 400 or more. So every refused case gets one title, and no address or query reaches it (Q-S2).
 - 0de530057 shows `taxTag` on the legs of a hand entry as Svelte text, from the field ruled under Q-S1. No new field.
 - Layout, wording, icons, CSS: no security surface.
+
+## Delta 197953638..6e2ace07f — verdict: pass
+
+Three client changes, none with a security surface: `role="status"` removed from the empty-chart note; "Less:" hidden from screen readers (the row's name is still Svelte text, so G12 holds); a CSS selector on the corrected chip. No change to `packages/`, the routes, `lib/api` or `lib/server`.
