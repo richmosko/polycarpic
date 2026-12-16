@@ -6,7 +6,7 @@ milestone: POLY-M2a
 parent: POLY-212
 blocked_by: []
 assignee: backend-lead
-paths: [packages/**, apps/web/**, tests/**, infra/**, .github/workflows/**, scripts/layers/**, layers.json, eslint.config.js, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-212/**, process/cairn/issues/POLY-212.md]
+paths: [packages/**, apps/web/**, tests/**, infra/**, .github/workflows/**, scripts/layers/**, layers.json, eslint.config.js, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-212/**, process/cairn/issues/POLY-212.md, docs/ARCH/**, docs/DESIGN/**, docs/SECURITY/**, process/cairn/reviews/POLY-206/**]
 stage: execute
 estimate.cost_usd: "35.00"
 labels: []
