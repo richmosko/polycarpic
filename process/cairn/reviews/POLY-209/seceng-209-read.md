@@ -52,3 +52,21 @@ Safe with one must-fix line (A4-1). The corrected order (named `SET CONSTRAINTS 
 - **A4-T3 (bracket closed).** After the migration, the catalog has `relforcerowsecurity` true on `entity` and `entity_type`. Red on a build that drops either closing FORCE. Skip it if a FORCE catalog test already covers every RLS table.
 - **A4-T4 (founder check fires).** Plant a live Business whose founder's owner row was lowered, bypassing the trigger as superuser. The migration fails with 23514 and the database is left at 0059, with FORCE still on. Red on a build that drops the `SET CONSTRAINTS … IMMEDIATE`, where the error would be 55006 instead.
 - **A4-T5 (source pin).** 0060 holds `SET CONSTRAINTS public.entity_z91_founder_holds_owner DEFERRED` after its IMMEDIATE, holds no `SET CONSTRAINTS ALL`, and nothing but the UPDATE, its DO block and the two SET CONSTRAINTS sits between NO FORCE and FORCE. Red on a build that uses ALL, leaves the trigger IMMEDIATE, or adds a statement inside the bracket.
+
+## Build read (0060 and the copy path, @ 870e7df7)
+
+Read: `packages/db/migrations/0060_chart_templates.sql`, `packages/ledger/src/chart-copy.ts`, the three `/api/v1/entities` routes (create, `copy-preview`, `chart-templates`), `packages/tenancy/src/entities.ts`, `infra/postgres/gate-check.sql`, `packages/db/sql/definers.json`, `packages/tenancy/permission-matrix.json` and `tests/db/chart-templates-backfill.test.ts`. The bodies of `apply_chart_template` and `seed_chart` were diffed against their latest earlier bodies (0059 and 0050). Nothing was run: qa holds the db files.
+
+### Verdict
+
+Pass. There are no must-fix lines.
+
+- **Backfill bracket.** It is as ruled, A4-1 included, with the catalog check on `relforcerowsecurity` before the visible-type and joined-count checks. The trigger is named in `SET CONSTRAINTS … IMMEDIATE`, then `DEFERRED`, before both FORCE statements. Nothing else sits in the bracket. Tests A4-T1 to A4-T5 are all present. Each mutant run (no IMMEDIATE → 55006; no `entity_type` bracket → raises) sits beside the planted green run that serves as its control.
+- **Column.** `entity.chart_template` has a foreign key to `chart_template(key)` and the CHECK `chart_template_not_base`, which admits NULL on purpose (NULL means the type's template). poly_app gets `INSERT (chart_template)` only, and no role is granted UPDATE (W2). `createEntity` refuses any key outside the four before the INSERT.
+- **Policies (W1, W3).** poly_app gets SELECT on the three tables and one `FOR SELECT … USING (true)` policy each. W1's limit is written into the migration comment and into the permission-matrix note.
+- **Template writer (W4).** The old two-argument function is dropped, so 0050's `poly_owner` grant and revoke on it go with it. The new `(uuid, text, text)` is created under `SET ROLE poly_journal` as a definer with `search_path ''`. EXECUTE is revoked from PUBLIC and granted to no one, and gate-check and definers.json list the new signature. `seed_chart` keeps every step of its 0050 body; it only adds the chosen template ahead of the type's map. `apply_chart_template` drops no guard from its 0059 body: the template-exists check and the orphan check are both kept. Every call outside the function is schema-qualified.
+- **Copy path (W5, W6).** The source is read as poly_app under RLS. `app.has_role(e.id, 'manager')` is the only definer called, and it returns a boolean. Every refusal (malformed id, unknown, purged, viewer, locked seat, non-member) is the same `404 copy_source`. The success log carries `entity_id`, `outcome` and the two counts. A row error is returned to the caller as `copy_row` (number, name, reason) and is not logged. Its message holds the number only, so a 500 path carries no source name either.
+
+### Note (functional, not security)
+
+`asRow` maps every error raised while a row is made to `copy_row` with reason `other`, a 40001 or a 42501 included. The transaction still rolls back, so nothing leaks. But a serialization failure reaches the user as a row fault, not as a retry. Refine the mapping only if qa sees it.
