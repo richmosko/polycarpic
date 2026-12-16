@@ -21,7 +21,7 @@ export const POST: RequestHandler = ({ locals, request }) =>
       try {
         const made = await entityRefusals(withSession(handle, (tx) => copyChart(tx, { name, type, tax, copyFrom })));
         // W6: the counts and the new id; never a source account's name.
-        log.info('entity.created', { outcome: 'ok', entity_id: made.id, categories: made.categories, others: made.others });
+        log.info('entity.created', { outcome: 'ok', entity_id: made.id, count: made.categories + made.others });
         return reply(201, { id: made.id });
       } catch (e) {
         if (e instanceof LedgerInputError) {
