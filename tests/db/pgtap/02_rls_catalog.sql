@@ -26,7 +26,9 @@ CREATE FUNCTION pg_temp.reason_exemptions() RETURNS text[] LANGUAGE sql AS $f$
     'app.credential_public_key:rls_disabled', 'app.credential_public_key:not_forced', 'app.credential_public_key:no_policy', 'app.credential_public_key:pk_not_uuid',
     -- POLY-65 (S5, S19; seceng to review this diff): the chart's system tables are reference data a migration owns. Their keys are text codes (a tag code, a template key,
     -- an entity-type system_key), not uuids, and the tag list's one SELECT policy is open to every poly_app session on purpose (poly_app reads it; no login role writes it).
-    'tax_tag:pk_not_uuid', 'tax_tag:policy_trivial_for_app', 'chart_template:pk_not_uuid', 'chart_template_for_type:pk_not_uuid'] -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
+    'tax_tag:pk_not_uuid', 'tax_tag:policy_trivial_for_app', 'chart_template:pk_not_uuid', 'chart_template_for_type:pk_not_uuid',
+    'chart_template:policy_trivial_for_app', 'chart_template_account:policy_trivial_for_app', 'chart_template_for_type:policy_trivial_for_app'] -- POLY-209 ruling §1.5 and W1 (seceng-209-read § Allowlists @ 0fb4c685): system template data, SELECT only; safe while the W3 catalog test stays in the battery
+    -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
 $f$;
 
 CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
@@ -46,6 +48,7 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'insert:public.ledger_account.currency', 'update:public.ledger_account.name', 'update:public.ledger_account.parent_id', 'update:public.ledger_account.inactive_at', -- POLY-210 K3.1
     -- POLY-108 (seceng S0.5, S3; build run 1): ledger_account INSERT gains exactly three columns; custodial_account takes five INSERT columns and name UPDATE. No exemption.
     'insert:public.ledger_account.nature_class', 'insert:public.ledger_account.custodial_account_id', 'insert:public.ledger_account.tax_tag',
+    'insert:public.entity.chart_template', -- POLY-209 ruling §1.5 and W1: written once at creation, no UPDATE for any role
     -- POLY-215 (ruling §2.3): contra on INSERT and UPDATE; no UPDATE of normal_side.
     'insert:public.ledger_account.contra', 'update:public.ledger_account.contra',
     'insert:public.custodial_account.entity_id', 'insert:public.custodial_account.name', 'insert:public.custodial_account.institution',
