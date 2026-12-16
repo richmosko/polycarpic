@@ -16,7 +16,7 @@ updated: 2026-12-16
 Cut from POLY-63 on 2026-12-15. Source: process/cairn/reviews/POLY-63/inventory.md §1 rows 9 and 10.
 
 ## Acceptance criteria
-- [ ] Each cash, savings, card and loan row on the dashboard shows a sparkline of its balance over the chosen range; an investment row shows none until market values exist (POLY-M4). Names stay readable at phone width.
+- [ ] Each cash, savings and card row on the dashboard (and a loan row, once loans are listed) shows a sparkline of its balance over the chosen range; an investment row shows none until market values exist (POLY-M4). Names stay readable at phone width.
 - [ ] Each fed account shows when it was last fed; a hand-added account shows none.
 - [ ] Designed first (ux-designer), with phone width.
 

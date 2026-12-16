@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-235 (M2a screen follow-ups) merged 2026-12-16 via PR [#252](https://github.com/richmosko/polycarpic/pull/252) — DESIGN 0.59.1, no migration._
+**Feature:** milestone `POLY-M2d`, two loops side by side: header search (Full) and the dashboard rows (Standard)  
+**Issue:** `POLY-225` and `POLY-226` (cairn)  
+**Started:** 2026-12-16  
+**Goal:** find an account, a posted entry or a transaction not posted yet from the header; each dashboard row shows when it was last fed, and cash and card rows a sparkline.  
+**Status:** In Progress. Drawn and chosen by the Principal 2026-12-16 (DESIGN 0.60.0); each loop has its own `feature/` branch.
 
-- **Next:** milestone `POLY-M2d` goes on with header search (POLY-225, Full) and the dashboard rows (POLY-226, Standard); both are drawn on `phase/plan-m2d-design` (DESIGN 0.60.0) and wait for the Principal's picks. Tiers approved 2026-12-16.
+- **Before it:** POLY-235 (M2a screen follow-ups) merged 2026-12-16 via PR [#252](https://github.com/richmosko/polycarpic/pull/252) — DESIGN 0.59.1, no migration.
 
 - **Before it:** POLY-236 (Lead context diet) merged 2026-12-16 via PR [#250](https://github.com/richmosko/polycarpic/pull/250); its measurement is on POLY-225.
 
