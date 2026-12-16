@@ -1100,7 +1100,7 @@ Drawn in `styled-screens/contra-accounts.html`, every state at desktop and at ph
 - **Chart of accounts** (`#chart`): after the name, before an Inactive badge if both apply.
 - **The account and category picker** (§ Categories and tax treatments), in each of its places: Under in Add an account (`#picker-under`), line 2 of the review dialog, Change category, Correct entry, Ungroup, Combine and each Bank categories row. After the option's name, in its first line. The closed picker, showing a chosen account, has no badge: it shows the number and name only, as for any account (`#je-contra-asset` line 2, `#add-under-contra` Under). The line's own sentence under it names the side and the class it offsets, and a trigger on a phone has no room for it.
 - **The journal entry picker** (`#picker-je`) and the account pickers of Adjust balance: the badge replaces the plain Dr/Cr marker at the option's end, so the column still reads Dr or Cr, and says contra.
-- **Set opening balance** (`#opening-contra`) and Adjust balance: in the subtitle, after the path.
+- **Set opening balance** (`#opening-contra`) and Adjust balance: in the subtitle, after the path. Not in Correct opening balance's subtitle, which names the entry, not the account; its line sentence names the class the account offsets.
 - **The General Ledger tree and an account's register header,** after the name.
 - Not on Custodial Accounts: a custodial account is never contra, and New custodial account sends no flag. Not on the Posted list's Category column or the Journal ID popover, which name the account of a line, not a list of accounts: their line sentences say what the line did.
 
