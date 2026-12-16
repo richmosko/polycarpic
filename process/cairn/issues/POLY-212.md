@@ -28,3 +28,17 @@ Tier: Full (changes the account shape guard and moves accounts that hold posted 
 ### @team-lead — 2026-12-15
 
 Feature started on the Principal's POLY-M2a grant (2026-12-15). Branch: `feature/poly-212-account-move-renumber`. Tier Full. First step: the architect's inventory, then the Principal's decision on whether a user may choose an account number, then the ruling.
+
+### @team-lead — 2026-12-15
+
+Decisions on the inventory (process/cairn/reviews/POLY-212/inventory.md @ 6ef8652c).
+
+The Principal, 2026-12-16:
+- Q1: option (a). The app assigns every number; a move renumbers the account and everything under it, and shows the new numbers in a preview before it is saved. Passed over: (b) a number chosen within the parent's range, which can be added later without undoing (a); (c) free choice.
+
+The lead, under the Principal's grant of POLY-M2a:
+- Q2: no renumber without a move. It has no meaning under (a).
+- Q5: an inactive account may move. An active account never lands under an inactive parent.
+- F1 (an add at the fifth number level answers 500) is fixed in this loop: the move reaches the same limit.
+
+NOT decided, both the Principal's: Q3 (whether accounts that came from a template may move) and Q4 (whether an asset may move between the Allocation classes).
