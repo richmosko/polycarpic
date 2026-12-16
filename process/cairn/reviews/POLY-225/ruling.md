@@ -180,6 +180,10 @@ array besides RLS, the derived columns, M2d. ARCH is 1.67.0.
 - **`memoMatch`:** the first line memo, in line order, that matches the query and differs from the row's label. Both are compared after the
   same cleaning, ignoring case. It is null otherwise, so a row found by its payee alone, whose bank line's memo is that payee, shows no
   quoted memo. DESIGN's text rules ("when the memo matched"); the drawing's unmarked memo on a row it did not match is not shown.
+- **The chain's field list:** `packages/ledger/chain/fields-v1.json` lists `journal_entry.description_search` and `journal_line.memo_search`
+  under `excluded`, as derived values (to_tsvector of the encoded `description` and `memo`). The encoded lists are unchanged, so no hash
+  changes. Neither column takes INSERT or UPDATE, the append-only triggers refuse any UPDATE, and `search-migration.test.ts` pins the
+  generated expression (agreed with seceng-225).
 
 ## Addendum 1 (named by the lead): SC6 re-issued, the plan of every searched read
 
