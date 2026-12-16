@@ -13,7 +13,8 @@
     onmenu,
     menuOpen = false,
     more,
-  }: { onmenu: () => void; menuOpen?: boolean; more?: Snippet } = $props();
+    onsearch,
+  }: { onmenu: () => void; menuOpen?: boolean; more?: Snippet; onsearch?: (opener: HTMLElement) => void } = $props();
 
   const heldLabel = $derived(page.data.held && page.data.session ? entityLabel({ name: page.data.session.user.name, ownPerson: true }) : undefined);
   const entities = $derived<SwitcherEntry[]>(page.data.switcher ?? []);
@@ -39,13 +40,27 @@
   >
     <Icon name="menu" class="size-5" />
   </button>
-  <nav aria-label="Breadcrumb" class="flex-auto shrink-0 max-md:order-3 max-md:basis-full max-md:px-1 {crumbTitled ? 'max-md:sr-only' : ''}">
+  <nav aria-label="Breadcrumb" class="flex-auto shrink-0 max-md:order-3 max-md:px-1 {onsearch ? 'max-md:basis-[calc(100%-54px)]' : 'max-md:basis-full'} {crumbTitled ? 'max-md:sr-only' : ''}">
     <ol class="flex items-center gap-2 text-sm">
       <li class="min-w-0">
         <h1 id="page-title" tabindex="-1" aria-current="page" class="font-heading truncate text-base font-semibold outline-none max-md:text-[26px] max-md:leading-[34px] max-md:tracking-[-0.015em]">{title}</h1>
       </li>
     </ol>
   </nav>
+  {#if onsearch}
+    <!-- A phone's way into search (DESIGN § Phone shell, tier 2): at the right end of the page title. Wider screens use the sidebar row and ⌘K. -->
+    <button
+      type="button"
+      data-testid="search-trigger"
+      aria-label="Search"
+      aria-haspopup="dialog"
+      aria-keyshortcuts="Meta+K Control+K"
+      onclick={(e) => onsearch(e.currentTarget)}
+      class="focus-visible:ring-ring -mr-1.5 ml-auto hidden size-11 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none max-md:order-4 max-md:flex"
+    >
+      <Icon name="search" class="size-5" />
+    </button>
+  {/if}
   <div class="flex min-w-0 items-center max-md:order-2 max-md:ml-auto max-md:gap-0.5">
     <EntitySelector {entities} current={page.data.current ?? null} cluster={page.data.cluster ?? null} {heldLabel} locked={page.data.locked ?? 0} />
     {#if more}{@render more()}{/if}

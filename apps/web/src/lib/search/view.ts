@@ -1,0 +1,168 @@
+// Header search, the browser half (POLY-225 ruling §4, §5; DESIGN § Search). Pure: what the dialog shows for an answer, and where a row opens.
+// The query text lives only in the dialog's memory and the request body: nothing here builds a URL, a title or a stored value from it (SC4).
+import { formatMoney } from '../format/money';
+import { longDate } from '../transactions/format';
+
+export type SearchGroup = 'accounts' | 'posted' | 'unposted';
+
+export type AccountHit = {
+  entityId: string;
+  accountId: string;
+  number: string;
+  name: string;
+  inactive: boolean;
+  custodial: { accountType: string; last4: string | null; institution: string | null } | null;
+  path: string;
+};
+export type PostedHit = {
+  entityId: string;
+  kind: 'imported' | 'manual';
+  id: string;
+  entryId: string;
+  postedDate: string;
+  journalNumber: number | string;
+  label: string | null;
+  categories: string[];
+  memoMatch: string | null;
+  amount: string;
+  currency: string;
+  bankAccount: string | null;
+};
+export type UnpostedHit = {
+  entityId: string;
+  rawTransactionId: string;
+  postedDate: string;
+  payee: string | null;
+  bankCategory: string | null;
+  amount: string;
+  currency: string;
+  bankAccount: string | null;
+};
+/** A Journal ID's entry: a posted row; `live: false` for a reversal or a replaced entry, which opens on the General Ledger. */
+export type JournalHit = PostedHit & { live?: boolean };
+
+export type SearchAnswer = {
+  entities: { id: string; name: string }[];
+  accounts: AccountHit[];
+  posted: PostedHit[];
+  unposted: UnpostedHit[];
+  journalEntry: JournalHit | null;
+  totals: { accounts: number; posted: number; unposted: number };
+};
+
+/** The query as the server reads it (ruling §4): trimmed, NFKC. */
+export const normalise = (text: string): string => text.normalize('NFKC').trim();
+
+/** Two to 100 characters after trim and NFKC: anything else sends nothing. */
+export const sendable = (text: string): boolean => {
+  const n = normalise(text).length;
+  return n >= 2 && n <= 100;
+};
+
+/** SC8's split: runs of letters and digits, at most 8, each cut to 32 and lower-cased. Used here only to mark matched text. */
+export function tokens(text: string): string[] {
+  return normalise(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .slice(0, 8)
+    .map((t) => t.slice(0, 32).toLowerCase());
+}
+
+const JOURNAL_ID = /^je-?0*([0-9]{1,18})$/i;
+/** The number of a query that is a Journal ID ("JE-000212", "je-212"), else null. */
+export const journalQuery = (text: string): string | null => JOURNAL_ID.exec(normalise(text))?.[1] ?? null;
+
+/** "JE-000212". */
+export const journalId = (n: number | string): string => `JE-${String(n).padStart(6, '0')}`;
+
+export type Piece = { text: string; mark: boolean };
+/** The text with each word that starts with a token marked on that prefix (the longest token that fits). */
+export function marked(text: string, toks: readonly string[]): Piece[] {
+  if (toks.length === 0) return [{ text, mark: false }];
+  const out: Piece[] = [];
+  let at = 0;
+  for (const m of text.matchAll(/[\p{L}\p{N}]+/gu)) {
+    const word = m[0].toLowerCase();
+    const hit = toks.filter((t) => word.startsWith(t)).reduce((a, t) => (t.length > a ? t.length : a), 0);
+    if (!hit) continue;
+    if (m.index > at) out.push({ text: text.slice(at, m.index), mark: false });
+    out.push({ text: text.slice(m.index, m.index + hit), mark: true });
+    at = m.index + hit;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), mark: false });
+  return out;
+}
+
+const q = (entity: string, extra: Record<string, string>) => new URLSearchParams({ entity, ...extra }).toString();
+
+/** Where a row opens. Every link names its entity, so opening a row in another entity switches to it as the selector would. */
+export const accountHref = (a: AccountHit): string => `/general-ledger/accounts/${encodeURIComponent(a.accountId)}?${q(a.entityId, {})}`;
+export const postedHref = (p: PostedHit): string =>
+  `/transactions?${q(p.entityId, p.kind === 'imported' ? { posted: p.id } : { entry: p.entryId })}`;
+export const unpostedHref = (u: UnpostedHit): string => `/transactions?${q(u.entityId, { review: u.rawTransactionId })}`;
+export const journalHref = (j: JournalHit): string =>
+  j.live === false ? `/general-ledger?${q(j.entityId, {})}#je-${String(j.journalNumber).padStart(6, '0')}` : postedHref(j);
+
+/** An account's second line after its number: the custodial type, mask and institution, or its path. */
+export function accountSub(a: AccountHit): { kind: 'custodial'; type: string; last4: string | null; institution: string | null } | { kind: 'path'; path: string } {
+  return a.custodial ? { kind: 'custodial', type: a.custodial.accountType, last4: a.custodial.last4, institution: a.custodial.institution } : { kind: 'path', path: a.path };
+}
+
+/** A posted row's category text: the last segment of one category, "Split" for more, "Transfer" for none (as Recent activity). */
+export function categoryText(categories: readonly string[]): string {
+  if (categories.length === 0) return 'Transfer';
+  if (categories.length > 1) return 'Split';
+  return categories[0]!.split(' › ').at(-1)!;
+}
+
+/** A posted row's title: the payee, or the description when there is none (the server's `label`). */
+export const postedTitle = (p: PostedHit): string => p.label ?? 'Entry by hand';
+
+export const money = (amount: string): string => formatMoney(amount);
+export const tone = (amount: string): 'positive' | 'negative' => (amount.startsWith('-') ? 'negative' : 'positive');
+export const signed = (amount: string): string => (amount.startsWith('-') ? formatMoney(amount) : `+${formatMoney(amount)}`);
+export const dateText = (date: string): string => longDate(date);
+
+/** "Searching Mosko (Person), Mosko household and Family Trust". */
+export function scopeLine(entities: readonly { name: string }[]): string {
+  const names = entities.map((e) => e.name);
+  if (names.length === 0) return '';
+  if (names.length === 1) return `Searching ${names[0]}`;
+  return `Searching ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** The Show row's words for a group with more than it shows. */
+export function showLabel(group: SearchGroup, total: number): string {
+  if (group === 'accounts') return `Show all ${total} accounts`;
+  if (group === 'posted') return 'Show more posted entries';
+  return 'Show more not posted yet';
+}
+
+/** The line under a group shown up to 50 when more match. */
+export function capLine(group: SearchGroup, shown: number, total: number): string | null {
+  if (total <= shown) return null;
+  if (group === 'accounts') return `Showing the first ${shown} of ${total}. Add a word to narrow it.`;
+  if (group === 'posted') return `Showing the newest ${shown} of ${total}. Add a word, or search by Journal ID, to narrow it.`;
+  return `Showing the newest ${shown} of ${total}. Add a word to narrow it.`;
+}
+
+export const GROUP_HEAD: Record<SearchGroup, string> = { accounts: 'Accounts', posted: 'Posted entries', unposted: 'Not posted yet' };
+
+/** Every group empty and no Journal ID entry. */
+export const noMatch = (a: SearchAnswer): boolean => !a.journalEntry && a.accounts.length === 0 && a.posted.length === 0 && a.unposted.length === 0;
+
+/** The entity's name for a row, or null for a person with one seat. */
+export function entityName(a: SearchAnswer, entityId: string): string | null {
+  if (a.entities.length <= 1) return null;
+  return a.entities.find((e) => e.id === entityId)?.name ?? null;
+}
+
+/** A failure the person sees (#error), or null for a request that was given up because the query changed (never an error). */
+export function failureOf(e: unknown): 'error' | null {
+  return e instanceof DOMException && e.name === 'AbortError' ? null : 'error';
+}
+
+/** The platform's shortcut: ⌘K on Apple platforms, Ctrl K elsewhere. */
+export const isApple = (platform: string): boolean => /mac|iphone|ipad|ipod/i.test(platform);
+export const shortcutHit = (e: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }, apple: boolean): boolean =>
+  (e.key === 'k' || e.key === 'K') && !e.altKey && !e.shiftKey && (apple ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);

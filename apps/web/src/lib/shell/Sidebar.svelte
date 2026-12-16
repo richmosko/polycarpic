@@ -16,7 +16,18 @@
     ontoggle,
     variant = 'docked',
     onnavigate,
-  }: { session: ShellSession | null; collapsed?: boolean; ontoggle?: () => void; variant?: 'docked' | 'sheet'; onnavigate?: () => void } = $props();
+    onsearch,
+    shortcut = '⌘K',
+  }: {
+    session: ShellSession | null;
+    collapsed?: boolean;
+    ontoggle?: () => void;
+    variant?: 'docked' | 'sheet';
+    onnavigate?: () => void;
+    /** Opens the search dialog (DESIGN § Search); the docked sidebar only, since a phone has its own button in the top row. */
+    onsearch?: (opener: HTMLElement) => void;
+    shortcut?: string;
+  } = $props();
 
   const sheet = $derived(variant === 'sheet');
 </script>
@@ -77,6 +88,23 @@
   {/if}
   <nav aria-label="Main" class="flex-1 overflow-y-auto {sheet ? 'pt-1' : 'p-2'}">
     <ul class="flex flex-col {sheet ? 'gap-0.5' : 'gap-1'}">
+      {#if !sheet && onsearch}
+        <li>
+          <!-- A button that opens the dialog, never a page, so it is never the current item. -->
+          <button
+            type="button"
+            data-testid="search-open"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Meta+K Control+K"
+            onclick={(e) => onsearch(e.currentTarget)}
+            class="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring flex w-full items-center gap-3 rounded-md p-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <Icon name="search" class="size-5 shrink-0" />
+            <span class="truncate rail:hidden">Search</span>
+            <kbd aria-hidden="true" class="border-sidebar-foreground/30 ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-sm border px-1.5 text-[11px] leading-none font-medium whitespace-nowrap opacity-80 rail:hidden">{shortcut}</kbd>
+          </button>
+        </li>
+      {/if}
       {#each NAV as item (item.href)}
         {@const current = inSection(item.href, page.url.pathname) && page.status < 400}
         <li>
