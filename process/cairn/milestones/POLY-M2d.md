@@ -12,8 +12,8 @@ ga: false
 
 **Definition of done:** a member finds an account or a posted transaction by text from the header, within the entities they hold a seat in, and each account row on the dashboard shows a sparkline of its balance and when it was last fed.
 
-**Issues:** POLY-225 (header search), POLY-226 (dashboard sparklines and last-fed).
+**Issues:** POLY-225 (header search), POLY-226 (dashboard sparklines and last-fed), POLY-235 (M2a screen follow-ups, Light, filed 2026-12-16).
 
-**Lanes:** two, side by side once both are designed: search (a full-text migration, the header, a new read) and the dashboard rows. ux-designer draws both first.
+**Lanes:** two, side by side once both are designed: search (a full-text migration, the header, a new read) and the dashboard rows. ux-designer draws both first. POLY-235 waits on nothing and fits anywhere.
 
 **Before the run (the Principal):** a tier for each (the lead's proposal: POLY-225 Full, since the architect rules what a viewer sees and the refusal cases are security tests; POLY-226 Standard). ARCH places search at POLY-M3; the architect confirms nothing in POLY-M3 is needed first.

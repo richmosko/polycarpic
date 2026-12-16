@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 ## Why
@@ -43,3 +43,12 @@ Not run under the sandbox: `tests/db`, the e2e suite, `scripts/export-pdf.sh`.
 ## Notes
 
 Fallback if the sandbox cannot be made usable: a `PreToolUse` hook on `Bash` that refuses writes outside the worktree (best-effort; catches mistakes, not intent). Trial record: `temp/sandbox-trial/README.md` on the Principal's Mac (untracked).
+
+## Comments
+
+### @team-lead — 2026-12-16
+
+Two more cases for this issue, both disclosed by the teammate, 2026-12-16. In each one the file tool refused a write outside the worktree and the teammate then made it from the shell:
+- POLY-209, backend-lead: `echo` into the shared backend-lead `MEMORY.md`.
+- POLY-212, architect: `sed` on the shared architect `MEMORY.md`. The lead restored the line.
+Counter-example: frontend-lead on POLY-212 was refused the same kind of write, did not retry it, and reported it. Shared agent memory is the common target, so a ruled way to hand a memory to the lead would remove most of the pull.

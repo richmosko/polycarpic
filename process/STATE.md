@@ -15,13 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-212 (Account move and renumber) merged 2026-12-16 via PR [#247](https://github.com/richmosko/polycarpic/pull/247) — ARCH 1.65.0, SECURITY 1.59.0, DESIGN 0.59.0, migration 0061; it closed milestone `POLY-M2a`; follow-ups to be filed on a docs branch._
+_None. POLY-212 (Account move and renumber) merged 2026-12-16 via PR [#247](https://github.com/richmosko/polycarpic/pull/247) — ARCH 1.65.0, SECURITY 1.59.0, DESIGN 0.59.0, migration 0061; it closed milestone `POLY-M2a`; follow-ups on POLY-235, POLY-189, POLY-187, POLY-224 and POLY-233; read back on staging 2026-12-16 (66a0b6a7, 62 migrations)._
 
-- **Next:** file the POLY-M2a follow-ups, then the Principal picks between `POLY-M2b` (Notices & Members), `POLY-M2c` (Import & Drill Upkeep) and `POLY-M2d` (Search & Dashboard Detail).
+- **Next:** `POLY-M2d` (Search & Dashboard Detail), which runs before `POLY-M2b` by the Principal's word of 2026-12-15; it needs a tier for POLY-225 and POLY-226 first.
 
-- **Beside it:** POLY-234 (Caddy and rclone: Go and x/net CVEs) merged 2026-12-16 via PR [#248](https://github.com/richmosko/polycarpic/pull/248) — INFRA 1.3.66; left for the Principal: cut and deploy `edge-6` by 2026-12-23 08:43Z.
+- **Beside it:** POLY-234 (Caddy and rclone: Go and x/net CVEs) merged 2026-12-16 via PR [#248](https://github.com/richmosko/polycarpic/pull/248) — INFRA 1.3.66; the edge runs it as `edge-6` since 2026-12-16.
 
-- **Before it:** POLY-206 (General Ledger screens) merged 2026-12-16 via PR [#246](https://github.com/richmosko/polycarpic/pull/246) — ARCH 1.64.0, SECURITY 1.58.0, DESIGN 0.58.1, no migration; follow-ups to be filed once POLY-212 has merged.
+- **Before it:** POLY-206 (General Ledger screens) merged 2026-12-16 via PR [#246](https://github.com/richmosko/polycarpic/pull/246) — ARCH 1.64.0, SECURITY 1.58.0, DESIGN 0.58.1, no migration; follow-ups on POLY-235 and POLY-189.
 
 - **Before it:** POLY-209 (Chart templates and chooser) merged 2026-12-16 via PR [#245](https://github.com/richmosko/polycarpic/pull/245) — ARCH 1.63.0, SECURITY 1.57.0, DESIGN 0.54.6, migration 0060; follow-ups on POLY-206, POLY-233, POLY-189 and POLY-187; read back on staging 2026-12-16 (6bcae467, 61 migrations).
 
