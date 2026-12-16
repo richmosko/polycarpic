@@ -70,3 +70,9 @@ Pass. There are no must-fix lines.
 ### Note (functional, not security)
 
 `asRow` maps every error raised while a row is made to `copy_row` with reason `other`, a 40001 or a 42501 included. The transaction still rolls back, so nothing leaks. But a serialization failure reaches the user as a row fault, not as a retry. Refine the mapping only if qa sees it.
+
+### Zero-width characters in account names (qa's finding)
+
+Not a blocker for POLY-209; accepted for this loop, with a follow-up on POLY-189. The name rule (`NAME_CONTROLS` in `packages/ledger/src/chart.ts` and `ledger_account_name_text_check`) refuses control characters and bidirectional marks: the characters that reorder text (T-109). U+200B reorders nothing. What it can do is make two names that look the same and are stored differently. That lets a second "Rent" under the same parent pass `ledger_account_category_name_key (entity_id, parent_id, lower(name))`. Only a manager or owner of that entity can write the name, and the copy carries names only between entities the caller manages, so it is a lookalike inside one's own books, never a reach across entities.
+
+Follow-up for POLY-189: refuse the invisible format characters U+200B, U+2060, U+FEFF, U+00AD and U+180E in account names, in both the route rule and the CHECK. Keep U+200C and U+200D (ZWNJ and ZWJ), which some scripts and emoji sequences need. Before the CHECK is added, count the stored rows that hold these characters (add it NOT VALID, then validate). Apply the same class to the other text fields that use `TEXT_CONTROLS`.
