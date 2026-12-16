@@ -83,21 +83,22 @@ for (const mode of ['light', 'dark'] as const) {
       expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
     });
 
-    test(`Tab order: brand control, eight items, avatar trigger, then top row; focus ring visible; Esc returns focus  [red if: order changes, outline none, focus lost on Esc]`, async ({ page }) => {
+    test(`Tab order: brand control, Search, eight items, avatar trigger, then top row; focus ring visible; Esc returns focus  [red if: order changes, outline none, focus lost on Esc]`, async ({ page }) => {
       const order: string[] = [];
       const seen = async () =>
         page.evaluate(() => {
           const e = document.activeElement as HTMLElement;
           return { id: e.getAttribute('data-testid') ?? e.textContent?.trim() ?? '', outline: getComputedStyle(e).outlineStyle, ow: getComputedStyle(e).outlineWidth, shadow: getComputedStyle(e).boxShadow };
         });
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 11; i++) {
         await page.keyboard.press('Tab');
         const s = await seen();
         order.push(s.id);
         expect(s.outline !== 'none' || s.shadow !== 'none', `focus ring on ${s.id}`).toBe(true);
       }
-      expect(order.slice(0, 9)).toEqual(['sidebar-toggle', 'Dashboard', 'Transactions', 'General Ledger', 'Custodial Accounts', 'Allocation', 'Tax', 'Reports', 'Entities']);
-      expect(order[9]).toMatch(/Ada Lovelace/);
+      // POLY-225: the sidebar's Search button is a Tab stop between the toggle and Dashboard
+      expect(order.slice(0, 10)).toEqual(['sidebar-toggle', 'search-open', 'Dashboard', 'Transactions', 'General Ledger', 'Custodial Accounts', 'Allocation', 'Tax', 'Reports', 'Entities']);
+      expect(order[10]).toMatch(/Ada Lovelace/);
       await page.keyboard.press('Enter');
       await expect(page.getByRole('menu')).toBeVisible();
       await page.keyboard.press('Escape');

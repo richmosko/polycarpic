@@ -46,16 +46,17 @@ test.describe('V1 collapsed icon rail', () => {
     await expect(page).toHaveURL(/\/transactions(\?entity=[0-9a-f-]{36})?$/);
   });
 
-  test('rail is keyboard reachable: toggle, eight links, then the avatar  [red if: links skipped or not focusable when collapsed]', async ({ page }) => {
+  test('rail is keyboard reachable: toggle, Search, eight links, then the avatar  [red if: Search or a link is skipped or not focusable when collapsed]', async ({ page }) => {
     await collapse(page);
     await page.getByTestId('sidebar-toggle').focus();
     const seen: string[] = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await page.keyboard.press('Tab');
-      seen.push(await page.evaluate(() => (document.activeElement as HTMLElement).getAttribute('aria-label') ?? document.activeElement?.textContent?.trim() ?? ''));
+      seen.push(await page.evaluate(() => { const e = document.activeElement as HTMLElement; return e.getAttribute('data-testid') === 'search-open' ? 'search-open' : (e.getAttribute('aria-label') ?? e.textContent?.trim() ?? ''); }));
     }
-    expect(seen.slice(0, 8)).toEqual(NAMES);
-    expect(seen[8]).toMatch(/Ada Lovelace/);
+    expect(seen[0], 'POLY-225: Search sits between the toggle and Dashboard').toBe('search-open');
+    expect(seen.slice(1, 9)).toEqual(NAMES);
+    expect(seen[9]).toMatch(/Ada Lovelace/);
   });
 
   test('foot shows the avatar alone, not clipped text  [red if: the Account trigger shows overflowing text in the rail]', async ({ page }) => {

@@ -56,6 +56,7 @@ Notes:
 | every tests/db file (this loop adds migration 0062) | 710e7010d | 5,750 passed, 6 failed, 1 skipped; 746 s (db job cap 15 min, within 20%) |
 | the 6: five pins 0062 broke (journal tag, three column lists, chain field list), repinned from ruling §2 / §6 @ 4e5864647 (fields-v1.json by backend @ 4d17a67fb); offers-signup SC 7.3 owner case under load | after | 6 changed files green, 164 passed; offers-signup alone green |
 | `search.spec.ts` + `dashboard-rows.spec.ts` | 710e7010d | 45 passed |
+| every browser project (chromium 629, rate-limit 3) after CI's 5 shell reds; the sidebar's Search stop pinned in shell, shell-cues, shell-geometry | 484f544a1 + pins | 632 passed, 7.9 min (CI step cap 10 min, within 20%) |
 
 ## search-timing size
 
