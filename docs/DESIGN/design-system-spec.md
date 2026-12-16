@@ -1270,7 +1270,7 @@ When accounts move with it, <name> reads "<name> and the <n> accounts under it".
 
 **A viewer** has no actions menu, so no Move. The viewer note on the chart reads "You can view <entity>'s chart of accounts. A manager or owner adds, moves and changes its accounts."
 
-**Deep numbers in the chart.** A move can leave numbers several levels deep (1400-001-001-001). When a chart holds any number longer than one suffix, the Number column widens to its longest number, up to 20 characters (`cat-table--deep`, `--cat-num-w`). At 760px and below, such a chart puts each row's number on its own line above the name, so names at one depth start at one edge; the name indents 12px per level.
+**Deep numbers in the chart.** A move can leave numbers several levels deep (1400-001-001-001). When a chart holds any number longer than one suffix, the Number column widens to its longest number, up to 20 characters (`cat-table--deep`, `--cat-num-w`). At 760px and below, such a chart puts each row's number on its own line above the name, so names at one depth start at one edge; the name indents 12px per level. At every width, a row with no accounts under it keeps the disclosure's space empty (`cat-toggle-spacer`), so a level's names start at one edge, one indent step in from their parent's name, and a child never starts left of its parent.
 
 **Phone (760px and below).** The dialog is full width, as every chart dialog is. A preview row puts the name on its first line and "old → new" on its second, with the numbers at 12px on one line. The header is hidden, and a scrolling list is up to 320px tall.
 
