@@ -1,7 +1,7 @@
 ---
 id: POLY-212f
 title: Build: move dialog
-status: todo
+status: in-progress
 milestone: POLY-M2a
 parent: POLY-212
 blocked_by: []
