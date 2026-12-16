@@ -183,6 +183,7 @@ So every role is refused a reparent of a custodial, system or root row. Hand-add
 ```
 
    - `nature` is non-null exactly when the moved account's class in Allocation changes. That is the Allocation notice (Q4). `from` and `to` are among `cash`, `fixed_income`, `marketable`, `alternative`, or null for "outside Allocation".
+   - `rows` and `expect` come in plan order: depth ascending, then old number `COLLATE "C"` (0061's plan, `ORDER BY s.depth, s.number`). Save compares `expect` in that same order (step 8). The dialog may sort its table by new number for display only; it sends `expect` as received.
    - Names are read under row-level security beside the plan.
    - A refused move answers its code instead, so the dialog can show the refusal before Save.
 
