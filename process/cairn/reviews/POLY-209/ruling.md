@@ -167,3 +167,10 @@ The copy's `entity.created` line logs `categories` and `others`. Neither key is 
 - `apps/web/src/routes/api/v1/entities/+server.ts` logs `{ outcome: 'ok', entity_id, count: categories + others }`. `count` is an existing schema field (integer ≥ 0).
 - The schema does not change. Adding fields to it is a control change for seceng, and this loop does not need one.
 - `chart-copy-routes.test.ts:139` stays as written. It also asserts `count` = the 201 body's `categories + others`.
+
+## Addendum 6 (to backend-lead-209 and qa-engineer-209; seceng's note @ 7013f65e on `asRow`)
+
+The lead's reading holds. Addendum 1 §3's "`other`: any refusal not listed" means a refusal, not any error.
+- `asRow` (`packages/ledger/src/chart-copy.ts`) turns these into `copy_row` and nothing else: a `LedgerInputError` (its code mapped to a reason, else `other`), a `LedgerRefused`, or a Postgres error whose SQLSTATE, found on the error or its cause chain as `messageOf` walks it, is 23514, 23505 or 42501.
+- Every other error is rethrown unchanged: 40001, 40P01, a dropped connection, a programming error. The route then answers as for any other fault (the generic 500, logged with `err`).
+- qa adds one test: a fault that is not a refusal, raised inside the copy (a test seam that throws a plain `Error`, or a forced 40001), is not `copy_row`. It reaches the route's 500 path, and no entity commits.
