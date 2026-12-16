@@ -1,14 +1,14 @@
 ---
 id: POLY-206
 title: General Ledger screens
-status: in-progress
+status: in-review
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65]
 assignee: null
 labels: []
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/246
 created: 2026-12-09
 updated: 2026-12-15
 ---
@@ -104,3 +104,9 @@ Lead's plan, fourth part, from the lead's look at the drawings @ 2638e951f:
 - Chart of accounts for a manager: 149 ms, slowest 154. The new balances take 47 ms; the rest is two checks from before this issue (does an account hold a balance, is it used anywhere). Left as it is: POLY-212 changes the same file now. To be filed with the ledger follow-ups after both loops merge.
 
 Two read fields added at the frontend's request: `JournalList.allTotal` and `RegisterRow.link`.
+
+### @team-lead — 2026-12-15
+
+PR opened: https://github.com/richmosko/polycarpic/pull/246. QA "validate green" at 75d7a97c0, seceng pass to 6e2ace07f, design check passed. CI runs now.
+
+Follow-ups to file after both loops merge: the chart read's two manager checks (142 to 154 ms on 100,000 lines); a screen reader hears "Contra" but not that the figure is subtracted.
