@@ -16,8 +16,4 @@ created: 2026-12-15
 updated: 2026-12-15
 ---
 
-
-## Acceptance criteria
-
-- [ ] 
 Inventory of account moves and numbers against the tree; the ruling after the Principal's decision on numbers; review of the build.
