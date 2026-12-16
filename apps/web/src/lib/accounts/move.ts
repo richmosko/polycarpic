@@ -92,7 +92,7 @@ export function menuBlock(accounts: readonly CategoryAccount[], a: CategoryAccou
 }
 
 /** A picker line: an offered place, or a left-out one with its reason (`why`), which only a search shows. */
-export type MovePlace = { id: string; number: string; name: string; path?: string; tag: string | null; contra: { side: 'debit' | 'credit'; cls: CategoryAccount['class'] } | null; why?: string; group: PickerGroup; depth: number; trail: string };
+export type MovePlace = { id: string; number: string; name: string; own?: string; tag: string | null; contra: { side: 'debit' | 'credit'; cls: CategoryAccount['class'] } | null; why?: string; group: PickerGroup; depth: number; trail: string };
 
 /** The picker's places, from `moveTargets` and the chart: what it offers (grouped), and what a search shows dimmed with its reason. */
 export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccount, targets: MoveTargets, systemKeys: ReadonlyMap<string, string | null>): { offered: MovePlace[]; left: MovePlace[] } {
@@ -109,7 +109,7 @@ export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccou
       tag: r.taxTag,
       contra: r.contra ? { side: r.normalSide, cls: r.class } : null,
       ...at,
-      ...(root ? { path: r.group !== '' ? M.groupItself : M.classItself } : {}),
+      ...(root ? { own: r.group !== '' ? M.groupItself : M.classItself } : {}),
     };
   };
   const facts = (r: CategoryAccount): PlaceFacts => {
@@ -124,6 +124,9 @@ export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccou
 
 /** The screens' list as the wire tree `moveTargets` reads: a row outside the category groups carries no group. */
 export const treeOf = (list: CategoryList): ChartTree => ({ accounts: list.accounts.map(({ storedKey, ...a }) => ({ ...a, group: a.group === '' ? null : (a.group as GroupKey), systemKey: storedKey !== undefined ? storedKey : (a.systemKey ?? null) })), tags: list.tags, canEdit: true, pageCustodialTypes: list.pageCustodialTypes });
+
+/** The preview's rows in chart order: by new number, whose text order is tree order. */
+export const chartOrder = (rows: readonly MoveRow[]): MoveRow[] => [...rows].sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
 
 /** The rows whose new number differs from the last preview's: the `preview_stale` redraw marks them Changed. */
 export function changedRows(before: readonly MoveRow[], after: readonly MoveRow[]): Set<string> {

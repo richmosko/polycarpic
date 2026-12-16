@@ -9,7 +9,7 @@
   import CategoryPicker from './CategoryPicker.svelte';
   import { tagName } from './copy';
   import { allocationNotice, MOVE_COPY as M, previewRefusal, saveAgain, saveRefusal, type RefusalWords } from './copy-move';
-  import { changedRows, homeOf, movesWith, placesFor, previewMove, saveMove, type MovePreview } from './move';
+  import { changedRows, chartOrder, homeOf, movesWith, placesFor, previewMove, saveMove, type MovePreview } from './move';
   import type { CategoryAccount, CategoryList } from './types';
   import './move.css';
 
@@ -71,6 +71,8 @@
   const ctx = $derived({ name: acct.name, place: label(chosen), entity: where.name, treatment, group: label(home), under: moves.count, depth: moves.levels, newNumber: preview?.rows[0]?.to ?? '' });
   const closeOnly = $derived(notMoved !== null && !saveAgain(notMoved.code));
   const canSave = $derived(preview !== null && !loading && !busy && !closeOnly);
+  // The preview answers in plan order (by depth); the table reads in chart order, which is the new numbers' text order. `expect` is sent as answered.
+  const shown = $derived(preview ? chartOrder(preview.rows) : []);
   const notice = $derived(preview?.nature ? allocationNotice(preview.nature, acct.name, preview.rows.length - 1) : null);
   const hint = $derived(closeOnly || canSave || busy || loading ? '' : refusedHere ? M.hintOther : M.hintChoose);
 
@@ -189,7 +191,7 @@
         {#if preview.rows.length > 1}<p class="m-0 text-[13px] font-medium" data-testid="move-count">{M.count(preview.rows.length, acct.name, scrolls)}</p>{/if}
         <div bind:this={table} class="mv-table" class:mv-scroll={preview.rows.length > 1} role="table" aria-label={M.numbers} data-testid="move-preview">
           <div class="mv-row mv-head" role="row"><span role="columnheader">{M.colAccount}</span><span role="columnheader">{M.colNow}</span><span aria-hidden="true"></span><span role="columnheader">{M.colAfter}</span></div>
-          {#each preview.rows as r (r.id)}
+          {#each shown as r (r.id)}
             <div class="mv-row" class:is-changed={changed.has(r.id)} role="row" data-testid="move-row" data-changed={changed.has(r.id) ? 'true' : undefined}>
               <span class="mv-name" role="cell" style:padding-left="{r.depth}rem">{r.name}{#if changed.has(r.id)}{' '}<span class="border-border ml-1.5 inline-flex rounded-full border px-2 py-0.5 align-middle text-xs">{M.changed}</span>{/if}</span>
               <span class="mv-old font-mono" role="cell">{r.from}</span>

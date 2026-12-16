@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CategoryAccount } from './types';
 import { moveTargets, type ChartRow } from '@poly/ledger/chart';
-import { changedRows, menuBlock, movesWith, numberWidth, placesFor, previewMove, saveMove, treeOf } from './move';
+import { changedRows, chartOrder, menuBlock, movesWith, numberWidth, placesFor, previewMove, saveMove, treeOf } from './move';
 import { listOf } from './view';
 import { allocationNotice, previewRefusal, saveAgain, saveRefusal } from './copy-move';
 
@@ -75,7 +75,7 @@ describe('menuBlock', () => {
 describe('placesFor', () => {
   it('offers the targets with the class itself first and dims the rest with their reasons, the account first', () => {
     const p = placesFor(chart, chart[1]!, { offered: ['assets', 'cash'], left: [{ id: 'paint', reason: 'cycle' }, { id: 'bank', reason: 'custodial' }, { id: 'transit', reason: 'kept' }, { id: 'draws', reason: 'wrong_class' }] }, new Map([['transit', 'cash_in_transit']]));
-    expect(p.offered.map((o) => [o.number, o.path])).toEqual([['1000', 'The class itself'], ['1100', undefined]]);
+    expect(p.offered.map((o) => [o.number, o.own])).toEqual([['1000', 'The class itself'], ['1100', undefined]]);
     expect(p.left.map((l) => [l.number, l.why])).toEqual([
       ['1000-003', 'The account you’re moving.'],
       ['1000-003-001', 'Under the account you’re moving. An account can’t go under itself or one of its own accounts.'],
@@ -97,6 +97,14 @@ describe('treeOf', () => {
     const t = moveTargets(treeOf({ ...listOf({ accounts: wire, tags: [], canEdit: true, pageCustodialTypes: [] }) }), 'art');
     expect(t.left).toContainEqual({ id: 'transit', reason: 'kept' });
     expect(t.offered).not.toContain('transit');
+  });
+});
+
+describe('chartOrder', () => {
+  it('lists the plan’s rows by their new numbers, each parent above its own', () => {
+    const r = (id: string, depth: number, to: string) => ({ id, name: id, depth, from: '', to });
+    const plan = [r('art', 0, '1400-001'), r('paint', 1, '1400-001-001'), r('watch', 1, '1400-001-002'), r('oil', 2, '1400-001-001-001')];
+    expect(chartOrder(plan).map((x) => x.id)).toEqual(['art', 'paint', 'oil', 'watch']);
   });
 });
 

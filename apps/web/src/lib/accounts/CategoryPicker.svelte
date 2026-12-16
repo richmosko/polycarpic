@@ -240,8 +240,8 @@
           <li role="option" id="{id}-opt-{idx}" aria-selected={it.id === value} aria-disabled={it.why ? 'true' : undefined} class:bg-accent={active === idx && !it.why}>
             <button type="button" tabindex="-1" class="{row} {it.why ? 'text-muted-foreground cursor-default' : ''}" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
               <span class="w-4 shrink-0">{#if it.id === value}<Icon name="check" class="size-4" />{/if}</span>
-              <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>{' '}<span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
-                <span class="block">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
+              <span class="text-muted-foreground min-w-24 shrink-0 text-left font-mono whitespace-nowrap">{it.number}</span>{' '}<span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
+                <span class="block {it.why ? 'text-muted-foreground' : ''}">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
                 {#if line.path || it.own}<span class="text-muted-foreground block text-xs">{line.path || it.own}</span>{/if}
                 {#if it.why}<span class="text-muted-foreground mt-0.5 block text-xs leading-snug whitespace-normal">{it.why}</span>{/if}
                 <!-- On a phone the tax badge sits in the name column, under the path (DESIGN § Chart templates, "The picker, grouped"). -->

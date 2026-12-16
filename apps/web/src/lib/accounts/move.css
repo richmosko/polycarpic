@@ -1,4 +1,6 @@
 /* Move account's preview and notes (DESIGN screen.css .mv-*; spec § Moving an account, Phone). */
+/* While the picker is open the dialog is tall enough for its list (screen.css .mv-picking), which stays inside the dialog's body. */
+.mv:has([role='listbox']) { min-height: min(560px, calc(100svh - 12rem)); }
 .mv-refusal { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); font-size: 13px; background: color-mix(in srgb, var(--destructive) 10%, var(--card)); color: color-mix(in srgb, var(--destructive) 80%, var(--foreground)); }
 .dark .mv-refusal { color: var(--destructive); }
 .mv-alloc { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border)); border-radius: var(--radius-md); font-size: 13px; background: color-mix(in srgb, var(--warning) 10%, var(--card)); }
