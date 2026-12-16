@@ -3,7 +3,7 @@ id: POLY-M2a
 name: Chart of Accounts
 kind: product
 major: POLY-V1
-status: planned
+status: done
 target_tag: null
 ga: false
 ---

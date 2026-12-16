@@ -1,7 +1,7 @@
 ---
 id: POLY-212
 title: Account move and renumber
-status: in-review
+status: done
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-210]
@@ -62,3 +62,7 @@ Validate (qa-engineer-212) on 37fb1ac6: green. The Principal's reserved Equity n
 PR opened: https://github.com/richmosko/polycarpic/pull/247. QA "validate green" at 37fb1ac6 and the full database suite green at 760bac14 (tests only after 37fb1ac6); seceng pass to 37fb1ac6 and the ruling on the two pgTAP guards (seceng-212-read.md §10); design check passed. CI runs now.
 
 Follow-ups to file after the merge: the wrapped "Computed" chip on a phone sits 4px right of the name (ux: a gap on the row in place of the chip's margin).
+
+### @team-lead — 2026-12-16
+
+Validate passed: qa green, seceng pass, ux pass. CI run 49764067895 green on 5e2744106, all jobs, 14 min 28 s. Merging via PR #247 on the Principal's milestone grant. It is the last issue of POLY-M2a, which closes with it. Closing.

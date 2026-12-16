@@ -32,7 +32,7 @@ Tier: Light with seceng's review of the exact sha, as POLY-213. Roster: devops-e
 - [x] The rclone binary in the tools image has the same two fixes, each input pinned by checksum, and the backup and restore tests pass with it. — infra/backup/tools.Dockerfile builds rclone v1.76.0 from source (golang 1.27.5 by digest, source SHA-256, x/net v0.64.0 by module hash); tests/infra/image/tools-build.test.ts green. Open: the backup and restore tests run only in CI (they cannot run on this machine)
 - [x] The tests that pin the build line and the binary's versions are updated, with a case for the Go version that goes red on 1.27.4. — tests/infra/edge-static.test.ts, tests/infra/image/caddy-build.test.ts and tools-build.test.ts (Go >= 1.27.5, red on 1.27.4 and 1.27.3 before the fixes), tests/infra/shipped-apt.test.ts (the planted upgrade moved to the build stage; the unzip allowance removed)
 - [x] seceng reviews the exact sha, and says what the running Caddy on staging is exposed to until an edge tag is deployed. — process/cairn/reviews/POLY-234/security-review.md: PASS on 90c808122, merge on a green PR `image` job (within its cap) and green backup and restore jobs; edge tag due by 2026-12-23 08:43Z
-- [ ] After the merge the `build` run on `main` is green and staging deploys it.
+- [x] After the merge the `build` run on `main` is green and staging deploys it. — build run 49763979621 green on 7b53290cc; staging healthy on 7b53290cc at 09:37Z (`polycarpic-ops status`, deploy.log)
 - [ ] Left for the Principal: the running edge keeps the old binary until a signed `edge-<n>` tag is cut and deployed.
 
 ## Comments
