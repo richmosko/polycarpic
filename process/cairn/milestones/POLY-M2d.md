@@ -10,7 +10,7 @@ ga: false
 
 **Cut from POLY-M2a on 2026-12-15** (`process/DECISIONS.md`). Runs after POLY-M2a and before POLY-M2b, by the Principal's word; the letter follows the order of filing, not the run order. POLY-225 adds a migration, so its merge goes in turn with POLY-M2b's and POLY-M2c's.
 
-**Definition of done:** a member finds an account or a posted transaction by text from the header, within the entities they hold a seat in, and each account row on the dashboard shows a sparkline of its balance and when it was last fed.
+**Definition of done:** a member finds an account, a posted entry or a transaction not posted yet by text from the header, within the entities they hold a seat in. Each dashboard account row shows when it was last fed, and each cash, savings, card and loan row shows a sparkline of its balance; investment rows follow with market values in POLY-M4.
 
 **Issues:** POLY-225 (header search), POLY-226 (dashboard sparklines and last-fed), POLY-235 (M2a screen follow-ups, Light, filed 2026-12-16).
 

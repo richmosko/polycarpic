@@ -1,7 +1,7 @@
 (function(){
   // Banners by hash (#invitation-open, #offer-open, #invitation-waiting, #joined, #role-now) on the market-value form.
-  // Page forms by hash: #book, #no-accounts, #no-entries; a -viewer suffix shows the viewer's text-only form.
-  var PAGES=["book","no-accounts","no-entries"];
+  // Page forms by hash: #book, #rows, #no-accounts, #no-entries; a -viewer suffix shows the viewer's text-only form.
+  var PAGES=["book","rows","no-accounts","no-entries"];
   var f=function(){
     var h=location.hash.slice(1),viewer=/-viewer$/.test(h),p=h.replace(/-viewer$/,""),pg=PAGES.indexOf(p)>=0?p:"full",on=false;
     document.querySelectorAll("[data-page]").forEach(function(d){d.hidden=d.dataset.page!==pg;});

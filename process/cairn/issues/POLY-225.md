@@ -1,7 +1,7 @@
 ---
 id: POLY-225
 title: Header search
-status: backlog
+status: in-progress
 milestone: POLY-M2d
 parent: null
 blocked_by: []
@@ -18,8 +18,8 @@ Split from POLY-63 on 2026-12-15 (the lead's decision under the POLY-M2 grant). 
 Needs before the build: the screens designed first (ux-designer); a full-text migration; the architect's ruling on what a viewer sees. ARCH places search at POLY-M3. Source: process/cairn/reviews/POLY-63/inventory.md §2.
 
 ## Acceptance criteria
-- [ ] A member finds an account or a posted transaction by text from the header, in the entities they hold a seat in and no other.
-- [ ] A viewer sees only what the ruling allows; the refusal cases are tested red on a planted fault.
+- [ ] A member finds an account, a posted entry or a transaction not posted yet by text from the header, in the entities they hold a seat in and no other.
+- [ ] A viewer sees only what the ruling allows, with an account's last four characters as on Custodial Accounts; the refusal cases are tested red on a planted fault.
 - [ ] The screens are designed first, with phone width and the empty and no-result states.
 
 ## Comments
@@ -27,3 +27,19 @@ Needs before the build: the screens designed first (ux-designer); a full-text mi
 ### @team-lead — 2026-12-16
 
 Carries POLY-236's last criterion: at this loop's close, compare the lead with the POLY-212 period. Baseline over 2026-12-15 and 16 (`cairn loop-stats`): 1,334 lead steps, 316 idle-only, 430 direct messages to the lead; lead $239 of $842 (28%); on POLY-212, 121 of 152 idle notices repeated a message.
+
+### @team-lead — 2026-12-16
+
+Tier Full (the Principal, 2026-12-16: "approve all three tiers, start POLY-M2d"). The drawings come first, on `phase/plan-m2d-design`, with POLY-226's. Open for the Principal, one at a time: what a viewer sees of an account number in search (ARCH says none, the issue note of 2026-10-02 says masked); the search surface itself.
+
+### @team-lead — 2026-12-16
+
+Decided by the Principal, 2026-12-16 ("approve, show viewers the last four digits"): form B. A viewer sees an account's last four characters in search, as on Custodial Accounts (SECURITY §4.2, "Read linked-account name and last-4"). The architect corrects the Search row of ARCH §2.4, which says the opposite. Still open: pending drafts in search (the designer left them out).
+
+### @team-lead — 2026-12-16
+
+Decided by the Principal, 2026-12-16 ("A"): search covers accounts and posted entries only. Drafts are out; the no-match state points to For review. The architect corrects the Search row of ARCH §2.4 ("and pending drafts") with the viewer line.
+
+### @team-lead — 2026-12-16
+
+Changed by the Principal, 2026-12-16 ("approve both"), after they asked that every choice be judged against the finished app with live feeds: search also covers transactions not posted yet, as their own group marked "Not posted yet", each opening its row in For review. This replaces the posted-only answer of the same day. ARCH §2.4 keeps drafts; only its viewer line changes.

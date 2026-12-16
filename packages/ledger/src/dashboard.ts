@@ -305,6 +305,117 @@ export async function liabilityAccounts(tx: Tx, entityId: string, asOf: string):
     });
 }
 
+// ---- the rows' sparklines (POLY-226) -----------------------------------------------------------------------------------------------------------
+export interface RowSeries {
+  /** The row's key: the custodialId of a cash-nature row, the ledger accountId of a Credit cards row. */
+  key: string;
+  /** netWorthSeries' dates for the range, oldest first, from the first on or after the row's first posted line; none without one. */
+  points: { date: string; book: Decimal }[];
+}
+
+function seriesDates(asOf: string, range: SeriesRange): string[] {
+  const dates: string[] = [];
+  if (range === '1m') {
+    for (let d = monthsBefore(asOf, 1); d <= asOf; d = nextDay(d)) dates.push(d);
+  } else {
+    for (let k = 12; k >= 0; k--) dates.push(monthsBefore(asOf, k));
+  }
+  return dates;
+}
+
+/**
+ * The book balance series of every row that carries a sparkline (DESIGN §5.2): each cash-nature row accountGroups lists (its custodial's
+ * cash-nature lines) and each liabilityAccounts row (owed: its lines negated). One query for all rows: lines before the range's first date
+ * fold into that date's bucket, so the rows returned are at most one per row per day of the range.
+ */
+export async function rowSeries(tx: Tx, entityId: string, asOf: string, range: SeriesRange): Promise<RowSeries[]> {
+  checkEntity(entityId);
+  checkAsOf(asOf);
+  if (range !== '1m' && range !== '1y') throw new LedgerInputError('bad_range', 'range is 1m or 1y');
+  const dates = seriesDates(asOf, range);
+  const from = dates[0]!;
+  const res = await tx.execute<{ key: string; other: boolean; d: string | null; s: string | null; first: string | null }>(sql`
+    WITH r(key, account_id, sign, other) AS (
+      SELECT a.custodial_account_id::text, a.id, 1,
+             EXISTS (SELECT 1 FROM public.ledger_account o
+                       JOIN public.journal_line ol ON ol.entity_id = o.entity_id AND ol.account_id = o.id
+                       JOIN public.journal_entry oe ON oe.id = ol.entry_id AND oe.posting_date <= ${asOf}::date
+                      WHERE o.entity_id = a.entity_id AND o.custodial_account_id = a.custodial_account_id
+                        AND o.nature_class IS NOT NULL AND o.nature_class <> 'cash'
+                      GROUP BY o.id HAVING sum(ol.base_amount) <> 0)
+        FROM public.ledger_account a
+       WHERE a.entity_id = ${entityId}::uuid AND a.nature_class = 'cash' AND a.id IN ${NATURE_LISTED(entityId)}
+      UNION ALL
+      SELECT c.id::text, c.id, -1, false FROM ${CARD_LEAVES(entityId)} c(id))
+    SELECT r.key, bool_or(r.other) AS other, greatest(e.posting_date, ${from}::date)::text AS d,
+           (sum(l.base_amount * r.sign))::numeric(24,4)::text AS s,
+           (min(min(e.posting_date)) OVER (PARTITION BY r.key))::text AS first
+      FROM r
+      LEFT JOIN (public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id)
+        ON l.entity_id = ${entityId}::uuid AND l.account_id = r.account_id AND e.posting_date <= ${asOf}::date
+     GROUP BY 1, 3
+     ORDER BY 1, 3`);
+  const byKey = new Map<string, { first: string | null; other: boolean; deltas: { d: string; s: bigint }[] }>();
+  for (const row of res.rows) {
+    const k = byKey.get(row.key) ?? { first: row.first, other: false, deltas: [] };
+    k.other ||= row.other;
+    if (row.d !== null && row.s !== null) k.deltas.push({ d: row.d, s: toScaled(row.s) });
+    byKey.set(row.key, k);
+  }
+  const out: RowSeries[] = [];
+  for (const [key, { first, other, deltas }] of byKey) {
+    // As accountGroups places it: a cash part at $0 is listed only when every other nature part of the custodial is $0 too.
+    if (other && deltas.reduce((t, x) => t + x.s, 0n) === 0n) continue;
+    const points: RowSeries['points'] = [];
+    if (first !== null) {
+      let i = 0;
+      let run = 0n;
+      for (const date of dates) {
+        while (i < deltas.length && deltas[i]!.d <= date) run += deltas[i++]!.s;
+        if (date >= first) points.push({ date, book: fromScaled(run) });
+      }
+    }
+    out.push({ key, points });
+  }
+  return out;
+}
+
+// ---- when each fed account was last fed (POLY-226) ---------------------------------------------------------------------------------------------
+export interface FeedState {
+  custodialId: string;
+  /** The newest finished_at of a `done` batch on the open feed's connection, ISO UTC; null when it has none ("Not fed yet"). */
+  lastFedAt: string | null;
+  /** The connection's link health is not ok, or its latest batch (by started_at) failed. */
+  attention: boolean;
+}
+
+const isoOf = (v: unknown): string => (v instanceof Date ? v : new Date(v as string)).toISOString();
+
+/**
+ * Every custodial whose current open feed version names a connection, with when that connection last finished a batch well. An account
+ * added by hand or kept by hand (no range, a range with no connection, an ended range) is absent. One query for all rows.
+ */
+export async function lastFed(tx: Tx, entityId: string): Promise<FeedState[]> {
+  checkEntity(entityId);
+  const res = await tx.execute<{ custodial: string; fed: Date | string | null; health: string; latest: string | null }>(sql`
+    SELECT DISTINCT ON (f.custodial_account_id) f.custodial_account_id AS custodial,
+           (SELECT max(b.finished_at) FROM public.import_batch b
+             WHERE b.entity_id = f.entity_id AND b.connection_id = f.connection_id AND b.status = 'done') AS fed,
+           k.link_health AS health,
+           (SELECT b.status FROM public.import_batch b
+             WHERE b.entity_id = f.entity_id AND b.connection_id = f.connection_id
+             ORDER BY b.started_at DESC, b.id DESC LIMIT 1) AS latest
+      FROM public.custodial_feed_current f
+      JOIN public.provider_connection k ON k.entity_id = f.entity_id AND k.id = f.connection_id
+     WHERE f.entity_id = ${entityId}::uuid AND f.ends_on IS NULL AND f.connection_id IS NOT NULL
+     ORDER BY f.custodial_account_id, f.starts_on DESC, f.id`);
+  return res.rows.map((r) => ({
+    custodialId: r.custodial,
+    lastFedAt: r.fed === null ? null : isoOf(r.fed),
+    attention: r.health !== 'ok' || r.latest === 'failed',
+  }));
+}
+
 // ---- hand entries for Recent activity ------------------------------------------------------------------------------------------------------
 export interface RecentHandEntry {
   entryId: string;
