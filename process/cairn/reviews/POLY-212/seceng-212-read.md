@@ -102,3 +102,15 @@ At the build review, on the build sha, in one commit on this branch. The doc sta
   Lives at gains 0061. Tested by gains the new files.
 - **§4.2.** The Edit-the-chart row gains "move an account (with a preview)".
 - **No Open Risk.** Nothing here asks the Principal to accept a risk.
+
+## 7. On the frozen ruling (58b9e544)
+
+MF1–MF4 and SC1–SC14 are met. Two findings on the Addendum 2 items:
+
+- **F-A (blocking). The plan's name check runs as `poly_journal`, which cannot read `name`.**
+  - `poly_journal` holds SELECT on ledger_account columns only as granted in 0036, 0040, 0050, 0052, 0053 and 0059. None of those grants is `name`.
+  - So §4 item 6, run inside the definer, fails with 42501, and the route answers `not_found` for every move.
+  - The build must not mend this by granting `SELECT (name)` to `poly_journal`. Its SELECT policy is `USING (true)` across all entities, and no definer of it needs another tenant's names.
+  - Fix: the name check runs only in the preview, as `poly_app` under RLS, either in `moveAccountPreview` or in the plan behind a check that `poly_app` is the caller. The move keeps the 23505 on `ledger_account_sibling_name_key` → `duplicate`.
+  - Catalog pin: `poly_journal` holds no SELECT on `name`.
+- **F-B (test). A2's second case cannot reach SC13's text as written.** A superuser renumber meets `30_shape`'s 42501 before the AFTER audit trigger runs. Run that case through G1's planted `poly_journal` writer, without `set_config`.
