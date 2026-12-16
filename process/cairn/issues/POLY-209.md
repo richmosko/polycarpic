@@ -1,7 +1,7 @@
 ---
 id: POLY-209
 title: Chart templates and chooser
-status: in-progress
+status: in-review
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65, POLY-232]
@@ -9,7 +9,7 @@ assignee: null
 estimate.cost_usd: "60.00"
 labels: []
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/245
 created: 2026-12-09
 updated: 2026-12-15
 ---
@@ -105,3 +105,7 @@ Ruling frozen at b1d51b94 (revision two); seceng's read is folded in (seceng-209
 
 POLY-215 merged 2026-12-16 (c868053c), so migration 0059 is on main and the build starts. POLY-209e (backend) and POLY-209f (frontend) are filed. Order: the designer merges main into this branch and renumbers DESIGN; then the builders start from that commit, backend publishing migration 0060 and the route shapes first; qa greens the db reds on it and times the 500-row copy (gate: at most 2 s); the architect reviews the build, including seceng's W6 and W7 reads.
 Both builders run each touched package's own vitest and the whole web unit suite before a push: POLY-215's first CI run was red because neither did. Standing lists that a ruling tends to miss, to check before the first push: `packages/db/sql/definers.json`, the trigger map in `tests/db/ledger-numbering.test.ts`, the export pin in `packages/ledger/src/index.test.ts`, the pre-0058 builder in `tests/infra/backup/drill-sc7.test.ts`.
+
+### @team-lead — 2026-12-15
+
+PR opened: https://github.com/richmosko/polycarpic/pull/245. qa validate green at 822ab515; architect, seceng and designer pass. Awaiting CI.
