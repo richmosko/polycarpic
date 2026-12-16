@@ -28,7 +28,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.55.0</span>
+    <span><strong>Version:</strong> 0.55.1</span>
     <span><strong>Last updated:</strong> 2026-12-16</span>
   </div>
 </header>
@@ -609,7 +609,7 @@ flowchart TD
     <li><strong>A register line expands to its full journal entry</strong> in the same block as the Journal entries card: every leg, not just the one that hit this account, plus the correction trail where one exists, with actor attribution and the Correct entry action (flow 5.3). Its Journal ID links to the GL card.</li>
     <li><strong>Balances on the chart of accounts:</strong> the chart table gains a Balance column, each account's own-side figure as of today, parents adding up everything under them by parent, never by number. A line above the table states the date and the period of the income and expense accounts. Contra accounts read "Less: … ($6,000.00)", so each class adds up; an inactive account stays, dimmed, with its balance; a balance against its own side reads with a minus sign. Why: the chart is where a bookkeeper checks the books, and a printed balance sheet reads the same way.</li>
     <li><strong>Retained earnings and Net income are computed lines,</strong> marked "Computed", at the foot of Equity on the chart and as dashed Equity tiles on the map, with no number, no register and no actions. Why: no closing entry is posted, so without them Assets would not equal Liabilities plus Equity; marking them keeps a reader from looking for entries that do not exist.</li>
-    <li><strong>The income and expense period is open:</strong> year to date (<code>#chart</code>) or month to date (<code>#chart-mtd</code>), the Principal's choice. Only the period phrase and the income and expense figures change with it; Net income is always the year to date.</li>
+    <li><strong>Income and expenses read the year to date,</strong> so Income less Expenses on the chart equals the Net income line. Why: one figure for one idea; a month-to-date column beside a year-to-date Net income would show two different figures for the same thing.</li>
     <li><strong>The actor is a member's name;</strong> a viewer reads "Manager", as everywhere entries are shown. Every entry is posted by a member, so no screen shows a rule or the system as the actor.</li>
     <li><strong>Balance sheet map:</strong> a nested treemap on its own tab, Assets | Liabilities + Equity as equal halves, each element in its fixed categorical slot; each tile opens its register. Each half holds the balances on its side of the books, so a deduction or a negative balance (accumulated depreciation, owner draws, a net loss, an overdrawn account) draws hatched along the foot of the opposite half and the halves stay equal. On a phone the card shows the equation's three totals in place of the map. Allocation's current-allocation map is the second instance of the pattern. Rules and limits: design-system-spec.md § General Ledger → Treemap prototype.</li>
     <li><strong>A leg always names its account by full path,</strong> root to leaf, in the expanded entry on the register and on the Journal entries card: Assets › Marketable securities › Schwab brokerage. The tree and the treemap show the leaf alone.</li>
