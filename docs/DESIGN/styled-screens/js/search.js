@@ -8,6 +8,8 @@
     document.querySelectorAll('[data-in]').forEach(function (e) {
       e.hidden = e.dataset.in.split(' ').indexOf(s) < 0;
     });
+    // #show-all is #long with a group opened: its list is shown scrolled to the end, where the cap line is.
+    if (s === 'show-all') { var b = document.querySelector('[data-in="show-all"] .search-body'); if (b) b.scrollTop = b.scrollHeight; }
   };
   addEventListener('DOMContentLoaded', set);
   addEventListener('hashchange', set);
