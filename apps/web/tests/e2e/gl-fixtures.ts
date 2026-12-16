@@ -1,0 +1,92 @@
+// POLY-206d: the books gl.spec.ts drives, and the ones the General Ledger screenshots are shot against (one fixture for both, the lead's word).
+// `Register Trust` (bare) is the review owner's; the review viewer is a viewer of it. `Register Empty Trust` (bare) has nothing posted. The
+// accounts and entries go through @poly/ledger in the owner's session. Three rows are superuser statements, because the app refuses
+// what they plant: the reversal dated across 1 January (the app reverses only on the original's own date), and G12's canary account name
+// and bidi-carrying description and memo.
+// Names are letters only: a digit run in a name trips the name warning.
+//
+// Worked figures at the default asOf (today, after 2026-04-01; the spec skips when today is earlier):
+//   2025-06-01  O     opening Petty cash 1000.00 (Opening balance equity)
+//   2025-11-15  W25   Petty cash Dr 300.00 / Wages Cr 300.00                        (a prior-year income line)
+//   2025-12-15  G25   Groceries Dr 80.00 / Petty cash Cr 80.00, reversed by
+//   2026-01-10  R25   its reversal (superuser-dated)                                  (a pair reversed across 1 January)
+//   2026-01-05  S     opening Sailboat 45000.00
+//   2026-02-01  D     Boat upkeep Dr 6000.00 / Accumulated depreciation Cr 6000.00    (the contra, under Sailboat)
+//   2026-03-03  G26   Groceries Dr 120.00 / Petty cash Cr 120.00, corrected through correctManualEntry into
+//               its reversal (2026-03-03) and G26' Groceries Dr 100.00 / Petty cash Cr 100.00   (a pair reversed within a year, and a 'corrected' row)
+//   2026-04-01  W26   Petty cash Dr 500.00 / Wages Cr 500.00, the G12 description and memo
+//   2026-04-01  C     opening Canary 10.00 (the account G12 renames)
+// Petty cash 1700.00 (1000 + 300 - 80 + 80 - 120 + 120 - 100 + 500): register rows W26 1700, G26' 1200, R25 1300, G25 1220, W25 1300, O 1000.
+// Groceries (an expense, restarts on 1 January): rows G26' 20.00 corrected, R25 -80.00 reversal, then the year line, G25 80.00 reversed.
+// Sailboat own 45000.00, total 39000.00; Accumulated depreciation "Less:" ($6,000.00) on the chart, 6,000.00 Cr in its own register.
+// Spare is an empty account (no line). Net income 2026: 500 - (20 + 6000) = -5520.00; retained earnings: 300 - 80 = 220.00.
+import { journalNumbers, plantText, reverseDated } from '../../../../tests/db/helpers/gl-e2e.ts';
+
+type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
+type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
+type Ledger = typeof import('@poly/ledger');
+type Acct = { id: string; name: string };
+export type SeededGl = {
+  entity: string; empty: string; db: string;
+  petty: Acct; wages: Acct; groceries: Acct; upkeep: Acct; sailboat: Acct; accDep: Acct; spare: Acct; canary: Acct;
+  /** Entry ids and their journal numbers as stored (digits, no padding). */
+  entries: Record<'O' | 'W25' | 'G25' | 'R25' | 'S' | 'D' | 'G26' | 'G26r' | 'G26c' | 'W26' | 'C', { id: string; number: string }>;
+  /** G12's planted texts, as stored. */
+  canaryName: string; bidiDescription: string; bidiMemo: string;
+};
+
+export const CANARY_NAME = '<img src=x onerror=alert(1)>';
+
+export async function seedGl(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: Record<'owner' | 'viewer', string>; tenant: Tenant; L: Ledger }): Promise<SeededGl> {
+  const { db, must, users: u, tenant, L } = o;
+  const one = (sql: string) => must(sql, db).rows[0]![0]!;
+  const entityNamed = (name: string) => {
+    must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
+    const id = one(`SELECT id FROM public.entity WHERE name = '${name}'`);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
+    return id;
+  };
+  const entity = entityNamed('Register Trust');
+  const empty = entityNamed('Register Empty Trust');
+  const group = (key: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND system_key = '${key}'`);
+  const make = async (parentId: string, name: string, x: { taxTag?: string; contra?: boolean } = {}): Promise<Acct> =>
+    ({ id: (await tenant(u.owner, (tx) => L.createAccount(tx, entity, { parentId, name, ...(x.taxTag ? { taxTag: x.taxTag } : {}), ...(x.contra ? { contra: true } : {}) } as never))).id, name });
+  const petty = await make(group('assets'), 'Petty cash');
+  const sailboat = await make(group('assets'), 'Sailboat');
+  const accDep = await make(sailboat.id, 'Accumulated depreciation', { contra: true });
+  const spare = await make(group('assets'), 'Spare');
+  const canary = await make(group('assets'), 'Canary');
+  const wages = await make(group('income'), 'Wages', { taxTag: 'ordinary_income' });
+  const groceries = await make(group('living_expense'), 'Groceries', { taxTag: 'not_deductible' });
+  const upkeep = await make(group('living_expense'), 'Boat upkeep', { taxTag: 'not_deductible' });
+
+  const leg = (a: Acct, side: 'debit' | 'credit', amount: string, memo: string | null = null) => ({ accountId: a.id, side, amount, memo });
+  const post = async (postingDate: string, description: string, lines: ReturnType<typeof leg>[]) =>
+    (await tenant(u.owner, (tx) => L.postManualEntry(tx, entity, { postingDate, description, lines }))).entryId as string;
+  const opening = async (a: Acct, postingDate: string, amount: string) =>
+    (await tenant(u.owner, (tx) => L.postOpeningBalance(tx, entity, { accountId: a.id, postingDate, amount }))).entryId as string;
+
+  const O = await opening(petty, '2025-06-01', '1000.00');
+  const W25 = await post('2025-11-15', 'November wages', [leg(petty, 'debit', '300.00'), leg(wages, 'credit', '300.00')]);
+  const G25 = await post('2025-12-15', 'December groceries', [leg(groceries, 'debit', '80.00'), leg(petty, 'credit', '80.00')]);
+  // The reversal across 1 January: the app reverses on the original's date only, so this is the one hand-dated reversal (poly_app, as the owner).
+  const R25 = reverseDated({ db, must, asUser: o.asUserSql(u.owner, db), entity, original: G25, date: '2026-01-10', description: 'Reversal of December groceries' });
+  const S = await opening(sailboat, '2026-01-05', '45000.00');
+  const D = await post('2026-02-01', 'Boat depreciation', [leg(upkeep, 'debit', '6000.00'), leg(accDep, 'credit', '6000.00')]);
+  const G26 = await post('2026-03-03', 'March groceries', [leg(groceries, 'debit', '120.00'), leg(petty, 'credit', '120.00')]);
+  const fixed = await tenant(u.owner, (tx) => L.correctManualEntry(tx, entity, G26, { kind: 'entry', postingDate: '2026-03-03', description: 'March groceries', lines: [leg(groceries, 'debit', '100.00'), leg(petty, 'credit', '100.00')] }));
+  const G26r = fixed.reversal.entryId;
+  const G26c = fixed.replacement.entryId;
+  const W26 = await post('2026-04-01', 'April wages', [leg(petty, 'debit', '500.00', 'cash in hand'), leg(wages, 'credit', '500.00')]);
+  const C = await opening(canary, '2026-04-01', '10.00');
+
+  // G12: text the app would refuse at write, planted as stored text (superuser, triggers off for these three rows only).
+  const bidiDescription = 'Payee ‮reversed‬ text';
+  const bidiMemo = 'memo ⁧isolated⁩ end';
+  plantText({ db, must, account: canary.id, name: CANARY_NAME, entry: W26, descriptionUescape: 'Payee \\202Ereversed\\202C text', memoAccount: petty.id, memoUescape: 'memo \\2067isolated\\2069 end' });
+
+  const ids = { O, W25, G25, R25, S, D, G26, G26r, G26c, W26, C };
+  const nums = journalNumbers({ db, must, ids: Object.values(ids) });
+  const entries = Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, { id, number: nums[id]! }])) as SeededGl['entries'];
+  return { entity, empty, db, petty, wages, groceries, upkeep, sailboat, accDep, spare, canary: { id: canary.id, name: CANARY_NAME }, entries, canaryName: CANARY_NAME, bidiDescription, bidiMemo };
+}
