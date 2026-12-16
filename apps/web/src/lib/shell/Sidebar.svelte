@@ -95,6 +95,7 @@
           <button
             type="button"
             data-testid="search-open"
+            aria-label="Search"
             aria-haspopup="dialog"
             aria-keyshortcuts="Meta+K Control+K"
             onclick={(e) => onsearch(e.currentTarget)}
