@@ -24,3 +24,18 @@ Guard (the lead's): each read within 150 ms.
 ## For the lead
 
 Two reads miss the 150 ms guard, and the index migration would fix neither of them. The fixes would be in the reads themselves. For the register: compute the count in the same query as the rows (`count(*) OVER ()`, or one pass over the CTE), and probe reversals with a hash join instead of NOT EXISTS over the CTE. For the chart: whether the manager-side checks that predate this loop should share the one aggregate pass. Both are builder's choices. A re-measure needs this bench and one slot.
+
+## Re-measure on ac2a16d2b (one-pass register, allTotal, link), 2026-12-16
+
+Same bench and seed (69 s). Only the register and the list were run. `uptime` load averages were 4.84 / 4.49 / 3.93 before and 3.53 / 4.18 / 3.86 after, on 10 cores.
+The three gl-* files on the same tree: 113/113 green.
+
+| Read | Before (8fd3878fd…66cc13158) p50 / slowest | Now (ac2a16d2b) p50 / slowest | Guard | Statements now (EXPLAIN ANALYZE) |
+|---|---|---|---|---|
+| accountRegister (Petty cash, page 1) | 168 / 175 | **330 / 340** | **miss, worse** | one statement, 382.1 ms in total: **JIT 270.6 ms** (optimization 141, emission 120), execution about 111 ms; plus 0.3 ms of checks |
+| journalEntries date_desc | 46 / 48 | 52 / 53 | pass | list 50.0 (JIT 17.1) + allTotal count **4.1** (seq scan of journal_entry, 40k) |
+| journalEntries amount_desc | 46 / 47 | 52 / 53 | pass | list 71.8 (JIT 31.3) + allTotal count **3.9** |
+
+**Cause: the plan's row estimate, not the load.** The one-pass statement has the same work as before: the sorts still spill 2.9 MB, and execution is about 111 ms, against 121 + 62 for the two statements before. But the planner estimates 800 million rows out of the `kept` CTE (Merge Left Join against `pair`, estimated 8 million, actual 0). Its total cost is 4.8 × 10^8, past `jit_inline_above_cost` and `jit_optimize_above_cost` (500,000 each). So every call pays 270 ms to compile 97 functions. Before, the two statements cost 2.4 × 10^5 and 1.9 × 10^5: JIT compiled them, but did not optimise or inline, and took 16 and 9 ms.
+Fix options (backend's): make the estimate sane, for example by building `pair` so the planner sees it as small (an EXISTS or a semi-join instead of an outer join over the CTE); or `SET LOCAL jit = off` inside the read's transaction. Either should bring the register to about 110 ms (unmeasured). The run-to-run spread was 10 ms, and the load was under one per core.
+allTotal costs about 4 ms per list read (one seq scan of 40,000 entries). The list's 6 ms rise is that count plus JIT noise.
