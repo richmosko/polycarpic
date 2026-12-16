@@ -76,7 +76,7 @@ export async function searchAccounts(tx: Tx, entityIds: readonly string[], m: Se
     ), hit AS (
       SELECT a.entity_id, a.id, a.number, a.name, a.inactive_at IS NOT NULL AS inactive, c.account_type, c.number_mask, c.institution
         FROM public.ledger_account a
-        LEFT JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+        LEFT JOIN public.custodial_account c ON c.entity_id = ANY(${ids(entityIds)}) AND c.entity_id = a.entity_id AND c.id = a.custodial_account_id
        WHERE a.entity_id = ANY(${ids(entityIds)})
          AND (to_tsvector('simple'::regconfig, concat_ws(' ', a.name, c.name, c.institution)) @@ ${query(m)}
               OR starts_with(lower(a.number), ${m.prefix}) OR starts_with(lower(c.number_mask), ${m.prefix}))
@@ -85,7 +85,7 @@ export async function searchAccounts(tx: Tx, entityIds: readonly string[], m: Se
            count(*) OVER ()::text AS total
       FROM hit
       JOIN tree ON tree.entity_id = hit.entity_id AND tree.id = hit.id
-      JOIN public.entity e ON e.id = hit.entity_id
+      JOIN public.entity e ON e.id = ANY(${ids(entityIds)}) AND e.id = hit.entity_id
      ORDER BY hit.number COLLATE "C", e.name, hit.id
      LIMIT ${limit}`);
   return {
@@ -102,9 +102,9 @@ export async function searchAccounts(tx: Tx, entityIds: readonly string[], m: Se
   };
 }
 
-/** A live entry: not a reversal and not reversed. */
-const live = (e: string) => sql.raw(`${e}.reverses_entry_id IS NULL
-  AND NOT EXISTS (SELECT 1 FROM public.journal_entry rv WHERE rv.entity_id = ${e}.entity_id AND rv.reverses_entry_id = ${e}.id)`);
+/** A live entry: not a reversal and not reversed. Search's own (not manual-reads' LIVE): the reversal probe carries the bound array too. */
+const live = (e: string, entityIds: readonly string[]): SQL => sql`${sql.raw(e)}.reverses_entry_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM public.journal_entry rv WHERE rv.entity_id = ANY(${ids(entityIds)}) AND rv.entity_id = ${sql.raw(e)}.entity_id AND rv.reverses_entry_id = ${sql.raw(e)}.id)`;
 
 type UnitRow = { kind: 'bank' | 'hand'; entity_id: string; id: string; entry_id: string; posted_date: string; journal_number: string; total: string };
 
@@ -122,20 +122,20 @@ export async function searchPosted(tx: Tx, entityIds: readonly string[], m: Sear
     ), unit AS (
       SELECT 'bank'::text AS kind, r.entity_id, r.id, d.entry_id, r.posted_date, r.payee AS label, r.amount
         FROM public.raw_transaction r
-        JOIN public.draft d ON d.entity_id = r.entity_id AND d.raw_transaction_id = r.id
+        JOIN public.draft d ON d.entity_id = ANY(${ids(entityIds)}) AND d.entity_id = r.entity_id AND d.raw_transaction_id = r.id
        WHERE r.entity_id = ANY(${ids(entityIds)}) AND r.status = 'posted' AND d.entry_id IS NOT NULL
          AND (r.payee_search @@ ${query(m)} OR EXISTS (SELECT 1 FROM me WHERE me.entity_id = d.entity_id AND me.id = d.entry_id))
       UNION ALL
       SELECT 'hand'::text, e.entity_id, e.id, e.id, e.posting_date, e.description,
-             (SELECT sum(l.native_amount) FROM public.journal_line l WHERE l.entity_id = e.entity_id AND l.entry_id = e.id AND l.native_amount > 0)
+             (SELECT sum(l.native_amount) FROM public.journal_line l WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.entity_id = e.entity_id AND l.entry_id = e.id AND l.native_amount > 0)
         FROM public.journal_entry e
         JOIN me ON me.entity_id = e.entity_id AND me.id = e.id
        WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.source_ref IN ('manual', 'opening', 'adjustment')
     )
     SELECT u.kind, u.entity_id, u.id, u.entry_id, u.posted_date::text, j.journal_number::text, count(*) OVER ()::text AS total
       FROM unit u
-      JOIN public.journal_entry j ON j.entity_id = u.entity_id AND j.id = u.entry_id
-     WHERE ${live('j')}
+      JOIN public.journal_entry j ON j.entity_id = ANY(${ids(entityIds)}) AND j.entity_id = u.entity_id AND j.id = u.entry_id
+     WHERE ${live('j', entityIds)}
      ORDER BY u.posted_date DESC, j.journal_number DESC, u.label, u.amount, u.id
      LIMIT ${limit}`);
   const total = Number(res.rows[0]?.total ?? 0);
@@ -158,9 +158,9 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
            coalesce(array_agg(a.name ORDER BY l.line_no) FILTER (WHERE a.custodial_account_id IS NULL), '{}') AS categories,
            ${m === null ? sql`'{}'::text[]` : sql`coalesce(array_agg(l.memo ORDER BY l.line_no) FILTER (WHERE l.memo_search @@ ${query(m)}), '{}')`} AS memo_matches
       FROM public.journal_entry e
-      JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
-      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
-      LEFT JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+      JOIN public.journal_line l ON l.entity_id = ANY(${ids(entityIds)}) AND l.entity_id = e.entity_id AND l.entry_id = e.id
+      JOIN public.ledger_account a ON a.entity_id = ANY(${ids(entityIds)}) AND a.entity_id = l.entity_id AND a.id = l.account_id
+      LEFT JOIN public.custodial_account c ON c.entity_id = ANY(${ids(entityIds)}) AND c.entity_id = a.entity_id AND c.id = a.custodial_account_id
      WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.id = ANY(${sql.param(entryIds)}::uuid[])
      GROUP BY e.id, e.source_ref, e.entity_id, e.description`);
   const byEntry = new Map(entries.rows.map((r) => [r.entry_id, r]));
@@ -176,8 +176,8 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
     (await tx.execute<{ id: string; payee: string; amount: string; currency: string; bank_account: string }>(sql`
       SELECT r.id, r.payee, r.amount::text, r.currency, coalesce(c.name, p.name) AS bank_account
         FROM public.raw_transaction r
-        JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-        LEFT JOIN public.custodial_account c ON c.entity_id = r.entity_id AND c.id = p.custodial_account_id
+        JOIN public.provider_account p ON p.entity_id = ANY(${ids(entityIds)}) AND p.entity_id = r.entity_id AND p.id = r.provider_account_id
+        LEFT JOIN public.custodial_account c ON c.entity_id = ANY(${ids(entityIds)}) AND c.entity_id = r.entity_id AND c.id = p.custodial_account_id
        WHERE r.entity_id = ANY(${ids(entityIds)}) AND r.id = ANY(${sql.param(rawIds)}::uuid[])`)).rows.map((r) => [r.id, r]),
   );
   return units.map((u) => {
@@ -211,14 +211,14 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
 export async function searchJournal(tx: Tx, entityIds: readonly string[], journalNumber: string): Promise<SearchJournalHit[]> {
   if (entityIds.length === 0) return [];
   const res = await tx.execute<{ kind: 'bank' | 'hand'; live: boolean; entity_id: string; id: string; entry_id: string; posted_date: string; journal_number: string }>(sql`
-    SELECT CASE WHEN b.id IS NOT NULL THEN 'bank' ELSE 'hand' END AS kind, (${live('j')}) AS live,
+    SELECT CASE WHEN b.id IS NOT NULL THEN 'bank' ELSE 'hand' END AS kind, (${live('j', entityIds)}) AS live,
            j.entity_id, coalesce(b.id, j.id) AS id, j.id AS entry_id, coalesce(b.posted_date, j.posting_date)::text AS posted_date, j.journal_number::text
       FROM public.journal_entry j
-      JOIN public.entity en ON en.id = j.entity_id
+      JOIN public.entity en ON en.id = ANY(${ids(entityIds)}) AND en.id = j.entity_id
       LEFT JOIN LATERAL (
         SELECT r.id, r.posted_date FROM public.draft d
-          JOIN public.raw_transaction r ON r.entity_id = d.entity_id AND r.id = d.raw_transaction_id AND r.status = 'posted'
-         WHERE d.entity_id = j.entity_id AND d.entry_id = j.id
+          JOIN public.raw_transaction r ON r.entity_id = ANY(${ids(entityIds)}) AND r.entity_id = d.entity_id AND r.id = d.raw_transaction_id AND r.status = 'posted'
+         WHERE d.entity_id = ANY(${ids(entityIds)}) AND d.entity_id = j.entity_id AND d.entry_id = j.id
          ORDER BY r.posted_date DESC, r.payee, r.id LIMIT 1
       ) b ON true
      WHERE j.entity_id = ANY(${ids(entityIds)}) AND j.journal_number = ${journalNumber}::bigint

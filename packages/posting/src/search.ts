@@ -88,8 +88,8 @@ async function searchUnposted(tx: Tx, entityIds: readonly string[], m: SearchMat
     SELECT r.entity_id, r.id, r.posted_date::text, r.payee, r.provider_category, r.amount::text, r.currency, coalesce(c.name, p.name) AS bank_account,
            count(*) OVER ()::text AS total
       FROM public.raw_transaction r
-      JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-      LEFT JOIN public.custodial_account c ON c.entity_id = r.entity_id AND c.id = p.custodial_account_id
+      JOIN public.provider_account p ON p.entity_id = ANY(${sql.param([...entityIds])}::uuid[]) AND p.entity_id = r.entity_id AND p.id = r.provider_account_id
+      LEFT JOIN public.custodial_account c ON c.entity_id = ANY(${sql.param([...entityIds])}::uuid[]) AND c.entity_id = r.entity_id AND c.id = p.custodial_account_id
      WHERE r.entity_id = ANY(${sql.param([...entityIds])}::uuid[]) AND r.status = 'unposted'
        AND r.payee_search @@ to_tsquery('simple'::regconfig, ${m.tsquery})
      ORDER BY r.posted_date DESC, r.payee, r.amount, r.id
