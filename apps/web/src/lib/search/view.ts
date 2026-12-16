@@ -47,7 +47,8 @@ export type SearchAnswer = {
   accounts: AccountHit[];
   posted: PostedHit[];
   unposted: UnpostedHit[];
-  journalEntry: JournalHit | null;
+  /** A Journal ID query: one row per searched entity holding that number, by entity name then id; [] when none (architect-225). */
+  journalEntry: JournalHit[];
   totals: { accounts: number; posted: number; unposted: number };
 };
 
@@ -122,6 +123,9 @@ export const postedTitle = (p: PostedHit): string => p.label ?? 'Entry by hand';
 export const money = (amount: string): string => formatMoney(amount);
 export const tone = (amount: string): 'positive' | 'negative' => (amount.startsWith('-') ? 'negative' : 'positive');
 export const signed = (amount: string): string => (amount.startsWith('-') ? formatMoney(amount) : `+${formatMoney(amount)}`);
+/** A posted row's amount as the Posted tab shows it: a bank row signed and coloured; a hand entry its debit total, unsigned, in plain ink. */
+export const postedAmount = (p: PostedHit): { text: string; tone: 'positive' | 'negative' | 'neutral' } =>
+  p.kind === 'bank' ? { text: signed(p.amount), tone: tone(p.amount) } : { text: formatMoney(p.amount), tone: 'neutral' };
 export const dateText = (date: string): string => longDate(date);
 
 /** "Searching Mosko (Person), Mosko household and Family Trust". */
@@ -150,7 +154,7 @@ export const GROUP_HEAD: Record<SearchGroup, string> = { accounts: 'Accounts', p
 export const noTokens = (a: SearchAnswer): boolean => a.entities.length === 0 && noMatch(a);
 
 /** Every group empty and no Journal ID entry. */
-export const noMatch = (a: SearchAnswer): boolean => !a.journalEntry && a.accounts.length === 0 && a.posted.length === 0 && a.unposted.length === 0;
+export const noMatch = (a: SearchAnswer): boolean => a.journalEntry.length === 0 && a.accounts.length === 0 && a.posted.length === 0 && a.unposted.length === 0;
 
 /** The entity's name for a row, or null for a person with one seat. */
 export function entityName(a: SearchAnswer, entityId: string): string | null {

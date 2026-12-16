@@ -24,6 +24,7 @@
     marked,
     noMatch,
     noTokens,
+    postedAmount,
     postedHref,
     postedTitle,
     scopeLine,
@@ -155,10 +156,14 @@
     const items: Item[] = [];
     const sections: Section[] = [];
     if (!answer) return { items, sections };
-    if (answer.journalEntry) {
-      const j = answer.journalEntry;
-      items.push({ kind: 'journal', href: journalHref(j), entityId: j.entityId });
-      sections.push({ group: 'journal', head: 'Journal entry', total: 1, rows: [{ item: items[0]!, i: 0, hit: j }], show: null, cap: null });
+    if (answer.journalEntry.length) {
+      const sec: Section = { group: 'journal', head: 'Journal entry', total: answer.journalEntry.length, rows: [], show: null, cap: null };
+      for (const j of answer.journalEntry) {
+        const item: Item = { kind: 'journal', href: journalHref(j), entityId: j.entityId };
+        sec.rows.push({ item, i: items.length, hit: j });
+        items.push(item);
+      }
+      sections.push(sec);
       return { items, sections };
     }
     for (const group of ['accounts', 'posted', 'unposted'] as const) {
@@ -323,7 +328,8 @@
             >{#if p.bankAccount}{' '}· {p.bankAccount}{/if}</span
           >
         </span>
-        <span class="srch-side"><span class="srch-amount {tone(p.amount)}">{signed(p.amount)}</span>{@render entity(p.entityId)}</span>
+        {@const amt = postedAmount(p)}
+        <span class="srch-side"><span class="srch-amount {amt.tone}">{amt.text}</span>{@render entity(p.entityId)}</span>
       {/if}
     </a>
   {/if}

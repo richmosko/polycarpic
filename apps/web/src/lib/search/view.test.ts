@@ -11,6 +11,7 @@ import {
   marked,
   noMatch,
   noTokens,
+  postedAmount,
   postedHref,
   scopeLine,
   sendable,
@@ -44,7 +45,7 @@ const empty = (over: Partial<SearchAnswer> = {}): SearchAnswer => ({
   accounts: [],
   posted: [],
   unposted: [],
-  journalEntry: null,
+  journalEntry: [],
   totals: { accounts: 0, posted: 0, unposted: 0 },
   ...over,
 });
@@ -127,12 +128,14 @@ describe('what the dialog shows', () => {
   });
   it('no match is every group empty and no Journal ID entry', () => {
     expect(noMatch(empty())).toBe(true);
-    expect(noMatch(empty({ journalEntry: { ...posted(), live: true } }))).toBe(false);
+    expect(noMatch(empty({ journalEntry: [{ ...posted(), live: true }] }))).toBe(false);
     expect(noMatch(empty({ posted: [posted()] }))).toBe(false);
   });
   it('amounts as the Posted tab shows them: signed, money in with a plus', () => {
     expect(signed('-12.0000')).toBe('−$12.00');
     expect(signed('4000')).toBe('+$4,000.00');
+    expect(postedAmount(posted())).toEqual({ text: '−$12.00', tone: 'negative' });
+    expect(postedAmount(posted({ kind: 'hand', amount: '1204.37' }))).toEqual({ text: '$1,204.37', tone: 'neutral' });
   });
 });
 
