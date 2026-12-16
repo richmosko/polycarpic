@@ -26,13 +26,15 @@ Paired guards (two checks that refuse the same row) each get a row that isolates
 | S10 | C4's line read without reversal entries | contra-change › S10 lone reversal line → C4 | red: 1 of 22 | green at 79cc6463 (full battery) |
 | S10b | C3 counting active sub-accounts only | contra-change › S10 inactive child → C3 | red: 1 of 22 | green at 79cc6463 (full battery) |
 | S11 | an extra key on the `account.edited` log line | contra-routes › log keys exactly `[entity_id, outcome]` | red: 1 of 22 (plant: `name` added to the log line) | green at 79cc6463 (full battery) |
-| S12 | `ledger_account_46_contra@60` removed from restore-lib.sh | drill-trigger-list › A2.2 tags; feed-catalog › 148 | local: drill-trigger-list 4 of 5 red. CI plant pending (the lead runs it on a green parent) | green at 79cc6463 (full battery) |
+| S12 | `ledger_account_46_contra@60` retagged `@61` in restore-lib.sh, so a restore at record 60 skips it (plant 4c322ea2 on green parent 86caa57f) | drill-sc7 › S12 (standing @60 mirror of A2.5); drill-trigger-list › A2.2 tags; contra-catalog › restore-lib row | red in CI run [49682241547](https://github.com/richmosko/polycarpic/actions/runs/49682241547): the 3 predicted, plus 3 unpredicted (below) | green in CI run [49679998281](https://github.com/richmosko/polycarpic/actions/runs/49679998281) on 86caa57f; revert e7ffdf1a, tree equal to 86caa57f |
 | R7 | R7 removed | contra-guard › A11 plain child under a contra parent → R7 text | red: 1 of 37 | green at 79cc6463 (full battery) |
 | C2 | C2 removed | contra-change › C2 flip of a child under a contra parent | red: 2 of 22 (raw C2 text; route contra_parent) | green at 79cc6463 (full battery) |
 | C5 | C5 sets `normal_side` from the class only | contra-change › S5/A5 flip reads `normal_side = 'credit'` | red: 5 of 22. The CHECK refuses the flip that C5 leaves on the class side | green at 79cc6463 (full battery) |
 | E1 | `editAccount` sends a request on an unchanged name (NFC + trim compare dropped) | contra-audit › Addendum 2 5(d) no audit, no `write_seq` bump | red: 1 of 9. Plant: editAccount always writes the name. The fault is at the ledger function; the web "no request" half is e2e | green at 79cc6463 (full battery) |
 
-S13 is the lead's staging read before the merge; it has no plant. A planted run of DR9 (S12) needs CI; the lead picks whether to run it as POLY-223 did (plant commit, CI run, revert).
+**S12's CI plant, the reds nobody predicted (run 49682241547).** drill.test.ts › the happy run (backup (2)), and ledger-check.test.ts › "the seeded source passes on the base" and "the same database on the dump instance" (backup (4)). The cause is the same in all three: they expect `${TRIGGER_COUNT} of ${TRIGGER_COUNT} ledger triggers armed`, and `TRIGGER_COUNT` counts every list entry (148). At record 60 the @61 entry is not required, so DR9 reported 147 of 147. These are three more detectors of the same fault: a seeded stack at the head must arm the whole list. They were not in the prediction because the prediction counted only the tests that name the trigger or the tag.
+
+S13 is the lead's staging read before the merge; it has no plant. S12 ran in CI as POLY-223 did: a plant commit on a green parent, then its revert.
 
 ## E2e cases changed after their first red (run on bbcc5d81, 2026-12-15)
 
