@@ -672,6 +672,7 @@ h1, h2, h3, .heading {
 .correction-trail .trail-label:first-child { margin-top: 0; }
 .correction-trail .trail-row { display: flex; align-items: baseline; gap: 8px; font-size: 13px; padding: 2px 0; }
 .correction-trail .trail-row > .acct-path { flex: 1; min-width: 0; }
+.correction-trail .trail-row > .trail-acct { flex: 1; }
 .correction-trail .trail-row.struck { text-decoration: line-through; color: var(--muted-foreground); opacity: 0.75; }
 .correction-trail .trail-row > span:last-child { flex-shrink: 0; margin-left: 4px; white-space: nowrap; }
 
