@@ -9,6 +9,10 @@ Build: `feature/poly-206-general-ledger-screens` @ 03ef1d139, against seceng-206
 - A source scan of `apps/web/src/lib/gl/**`, `routes/general-ledger/**` and `lib/journal/**` for `innerHTML`, `insertAdjacentHTML`, `outerHTML` and `DOMParser`.
 - Plant: a map label via `innerHTML`. Both tests must go red.
 
+**M1 closed @ e3cb20e74.** gl.spec.ts covers the canary name on the chart, the register header and the legs, the map, and the popover. It also covers a mixed-direction description on the register and the journal rows. gl-text.qa.test.ts scans for HTML sinks. Both went red on their plants (qa-plants.md). The bidi canary became mixed-direction text because the database refuses bidi controls in `description` and `memo` (0039 `*_text_check`). That is stronger than the condition asked for, so I accept the change.
+
+**O1 closed:** the register reads 98/99 ms at d0e2530ba, under the 150 ms guard.
+
 ## Open, not a security finding
 
 **O1 — G9: the register has not been re-measured since the one-pass rewrite (owner: qa).** The 100k-line bench recorded 168 ms before ac2a16d2b. The chart's miss stays as the ruling at 10e886cba left it. G9 holds once the bench passes on 03ef1d139 or later.
