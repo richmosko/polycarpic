@@ -65,7 +65,7 @@
               >
                 <span aria-hidden="true" class={['bg-secondary text-secondary-foreground grid size-8 place-items-center rounded-full text-[13px] font-semibold', drawn && 'max-md:row-span-2']}>{a.initial}</span>
                 <span class="min-w-0">
-                  <span class="name block truncate text-sm font-medium group-hover:underline group-hover:underline-offset-3 group-focus-visible:underline max-md:overflow-visible max-md:whitespace-normal max-md:[overflow-wrap:anywhere] max-md:[text-overflow:clip]">{a.name}</span>
+                  <span class="name block truncate text-sm font-medium group-hover:underline group-hover:underline-offset-3 group-focus-visible:underline max-md:overflow-visible max-md:whitespace-normal max-md:[overflow-wrap:anywhere] max-md:[text-overflow:clip]" title={a.name}>{a.name}</span>
                   <span class="text-muted-foreground block truncate text-xs max-md:overflow-visible max-md:whitespace-normal max-md:[overflow-wrap:anywhere] max-md:[text-overflow:clip]">{a.subtype}</span>
                 </span>
                 {#if a.spark}
