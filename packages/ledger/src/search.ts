@@ -164,7 +164,8 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
      WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.id = ANY(${sql.param(entryIds)}::uuid[])
      GROUP BY e.id, e.source_ref, e.entity_id, e.description`);
   const byEntry = new Map(entries.rows.map((r) => [r.entry_id, r]));
-  // Posted's own read of a hand entry's linked leg, per entity (a hand entry's id is its entry id).
+  // Posted's own read of a hand entry's linked leg, per entity (a hand entry's id is its entry id). SC1 (seceng-225): each entity id comes only
+  // from `entries` rows, which passed the bound array and the policy above; never from `units` or anything the client sent.
   const hand = new Set(units.filter((u) => u.kind === 'hand').map((u) => u.entry_id));
   const signed = new Map<string, string>();
   for (const entityId of new Set(entries.rows.filter((r) => hand.has(r.entry_id)).map((r) => r.entity_id))) {
