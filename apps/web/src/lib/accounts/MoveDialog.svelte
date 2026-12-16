@@ -165,7 +165,7 @@
         startGroup={home.number}
         disabled={busy || closeOnly}
         describedby="mv-under-help"
-        foot={category ? M.footCategory(home.number, acct.name, label(parent)) : M.footOther}
+        why={category ? M.footCategory(home.number, acct.name, label(parent)) : M.footOther}
       />
       <p id="mv-under-help" class="text-muted-foreground m-0 text-xs">{M.help}</p>
       {#if category}<p class="text-muted-foreground m-0 text-[13px]">{M.staysInGroup(label(home), treatment)}</p>{/if}

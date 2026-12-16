@@ -144,7 +144,7 @@
             invalid={refused?.line === n || !!gone(line)}
             current={gone(line) ? asItem(gone(line)!) : null}
             searchHint="Search by name or number"
-            foot={PICKER_FOOT}
+            why={PICKER_FOOT}
           >
             {#snippet empty(query)}<NothingFor {query} {unlisted} />{/snippet}
             {#snippet badge(it)}

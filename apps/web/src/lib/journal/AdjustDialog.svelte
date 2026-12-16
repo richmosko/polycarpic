@@ -283,7 +283,7 @@
               invalid={refusedOther !== null && refusedOther === otherId}
               describedby="adj-other-help"
               searchHint="Search by name or number"
-              foot={ADJUST_PICKER_FOOT}
+              why={ADJUST_PICKER_FOOT}
             >
               {#snippet empty(query)}<NothingFor {query} {unlisted} />{/snippet}
               {#snippet badge(it)}

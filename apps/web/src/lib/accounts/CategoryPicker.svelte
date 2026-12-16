@@ -31,6 +31,7 @@
     id,
     empty,
     foot,
+    why,
     badge,
     current = null,
     leadId = null,
@@ -63,6 +64,8 @@
     empty?: Snippet<[string]>;
     /** A line under the list. */
     foot?: string;
+    /** Why some accounts are not listed: a closed one-line disclosure under the list that opens to this text. */
+    why?: string;
     /** Drawn after the name on the button and in the tag column of each option. */
     badge?: Snippet<[PickerItem]>;
     /** The chosen account when it is not among `items` (an account that no longer takes entries still shows on its line). */
@@ -171,6 +174,21 @@
     else if (e.key === 'Enter') (e.preventDefault(), choose(active));
     else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), close());
   }
+  // A list that scrolls says so at its edges (DESIGN "The picker, grouped"): a shadow at the foot while rows lie below, and under the
+  // sticky header while rows lie above. `head` is that header's height, so the top shadow starts under it.
+  let list = $state<HTMLUListElement | null>(null);
+  let below = $state(false);
+  let above = $state(false);
+  let head = $state(0);
+  const measure = () => {
+    below = list !== null && list.scrollTop + list.clientHeight < list.scrollHeight - 1;
+    above = list !== null && list.scrollTop > 0;
+    head = list?.querySelector<HTMLElement>('li.sticky')?.offsetHeight ?? 0;
+  };
+  $effect(() => {
+    void allLines.length;
+    if (open && list) measure();
+  });
   const row = 'flex w-full items-baseline gap-2 px-3 py-2 text-left text-sm max-md:flex-wrap';
 </script>
 
@@ -216,7 +234,8 @@
         aria-activedescendant="{id}-opt-{active}"
         class="border-border w-full shrink-0 border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
       />
-      <ul id="{id}-list" role="listbox" aria-label={listLabel} class="{grouped ? 'max-h-80' : 'max-h-64'} min-h-0 overflow-y-auto py-1">
+      <div class="combo-list relative flex min-h-0 flex-col" class:combo-list--more-below={below} class:combo-list--more-above={above} style:--head="{head}px" data-testid="combo-list">
+      <ul bind:this={list} onscroll={measure} id="{id}-list" role="listbox" aria-label={listLabel} class="{grouped ? 'max-h-80' : 'max-h-64'} min-h-0 overflow-y-auto py-1">
         {#if clearLabel}
           <li role="option" id="{id}-opt-0" aria-selected={value === null} class:bg-accent={active === 0}>
             <button type="button" tabindex="-1" class={row} onclick={() => choose(0)} onmousemove={() => (active = 0)}>{clearLabel}</button>
@@ -256,7 +275,41 @@
         {/each}
         {#if options === 0 && (query.trim() || !grouped)}<li class="text-muted-foreground px-3 py-2 text-sm">{#if empty}{@render empty(query)}{:else if grouped}{PICKER_COPY.none(query.trim())}{:else}{ACCT_COPY.noMatch(query)}{/if}</li>{/if}
       </ul>
+      </div>
+      <!-- Why accounts are missing is one closed line, so it never takes the list's room (DESIGN "The picker, grouped"). -->
+      {#if why}<details class="picker-why border-border shrink-0 border-t px-3 py-2 text-xs" data-testid="picker-why"><summary class="text-muted-foreground flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">{PICKER_COPY.why}<Icon name="chevronDown" class="why-chevron size-3" /></summary><p class="text-muted-foreground m-0 mt-1">{why}</p></details>{/if}
       {#if foot}<p class="text-muted-foreground border-border m-0 shrink-0 border-t px-3 py-2 text-xs">{foot}</p>{/if}
     </div>
   {/if}
 </div>
+
+<style>
+  /* The scroll shadows (DESIGN "The picker, grouped"): inset, in --foreground at 18%; the top one sits under the sticky header. */
+  .combo-list::before,
+  .combo-list::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .combo-list::before {
+    top: var(--head, 0px);
+    bottom: 0;
+    z-index: 0;
+    box-shadow: inset 0 12px 10px -10px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+  .combo-list::after {
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    box-shadow: inset 0 -12px 10px -10px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+  .combo-list--more-above::before,
+  .combo-list--more-below::after {
+    opacity: 1;
+  }
+  details[open] :global(.why-chevron) {
+    transform: rotate(180deg);
+  }
+</style>
