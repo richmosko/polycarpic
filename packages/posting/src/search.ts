@@ -25,9 +25,10 @@ export const JOURNAL_ID = /^je-?0*([0-9]{1,18})$/i;
 const CATEGORY_MAX = 100;
 
 export type SearchAccountRow = SearchAccountHit;
-export type SearchPostedRow = SearchPostedHit;
+type Shown<H> = Omit<H, 'memoMatches'> & { memoMatch: string | null };
+export type SearchPostedRow = Shown<SearchPostedHit>;
 /** `live` false (a reversal, or reversed) opens in the General Ledger at #je-<n>; live opens as its posted row. */
-export type SearchJournalRow = SearchJournalHit;
+export type SearchJournalRow = Shown<SearchJournalHit>;
 export interface SearchUnpostedRow {
   entityId: string;
   rawTransactionId: string;
@@ -108,13 +109,22 @@ async function searchUnposted(tx: Tx, entityIds: readonly string[], m: SearchMat
   };
 }
 
-const clean = <H extends SearchPostedHit>(h: H): H => ({
-  ...h,
-  label: h.kind === 'bank' ? payeeOf(h.label) : h.label,
-  memoMatch: h.memoMatch === null ? null : cleanBankText(h.memoMatch, BANK_TEXT_MAX) || null,
-  amount: money(h.amount),
-  signedAmount: h.signedAmount === null ? null : money(h.signedAmount),
-});
+const same = (a: string, b: string): boolean => cleanBankText(a, BANK_TEXT_MAX).toLowerCase() === cleanBankText(b, BANK_TEXT_MAX).toLowerCase();
+
+/**
+ * The row as shown. memoMatch (ruling §6 clarifications @ cbdef5e95): the first matching line memo, in line order, that differs from the row's
+ * label after the same cleaning and ignoring case; else null (a bank line's memo is often the payee itself).
+ */
+function clean<H extends SearchPostedHit>({ memoMatches, ...h }: H): Shown<H> {
+  const memo = memoMatches.find((m) => !same(m, h.label));
+  return {
+    ...h,
+    label: h.kind === 'bank' ? payeeOf(h.label) : h.label,
+    memoMatch: memo === undefined ? null : cleanBankText(memo, BANK_TEXT_MAX) || null,
+    amount: money(h.amount),
+    signedAmount: h.signedAmount === null ? null : money(h.signedAmount),
+  } as Shown<H>;
+}
 
 /**
  * One search, on a transaction from withSession(handle, fn, { isolation: 'repeatable read' }). Statement order (ruling §3): the timeouts, the

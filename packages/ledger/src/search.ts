@@ -36,8 +36,8 @@ export interface SearchPostedHit {
   label: string;
   /** The names of the entry's lines on accounts that are not custodial, in line order. */
   categories: string[];
-  /** The first line memo, in line order, that matches the query; null when none does. Uncleaned. */
-  memoMatch: string | null;
+  /** Every line memo that matches the query, in line order, uncleaned; the composer picks the one shown (ruling §6 clarifications). */
+  memoMatches: string[];
   /** The bank row's signed amount, or a hand entry's sum of debits. */
   amount: string;
   /** A hand entry's linked leg, signed (debit positive), as Posted reads it (linkedLegs: an adjustment or an opening on a locked account); else null. */
@@ -142,7 +142,7 @@ export async function searchPosted(tx: Tx, entityIds: readonly string[], m: Sear
   return { total, rows: await decorate(tx, entityIds, m, res.rows) };
 }
 
-type DecorRow = { entry_id: string; label: string; amount: string; currency: string; bank_account: string | null; categories: string[]; memo_match: string | null };
+type DecorRow = { entry_id: string; label: string; amount: string; currency: string; bank_account: string | null; categories: string[]; memo_matches: string[] };
 
 /** The fields each returned unit shows. Bank rows and hand entries are read apart, each with the bound array and the returned ids. */
 async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | null, units: readonly Omit<UnitRow, 'total'>[]): Promise<SearchPostedHit[]> {
@@ -150,13 +150,13 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
   const rawIds = units.filter((u) => u.kind === 'bank').map((u) => u.id);
   const entryIds = [...new Set(units.map((u) => u.entry_id))];
   // Per entry: its non-custodial lines' account names, its first matching memo, its first custodial line's account, the sum of its debits.
-  const entries = await tx.execute<{ entry_id: string; source_ref: string | null; entity_id: string; description: string; debits: string; currency: string; custodial: string | null; categories: string[]; memo_match: string | null }>(sql`
+  const entries = await tx.execute<{ entry_id: string; source_ref: string | null; entity_id: string; description: string; debits: string; currency: string; custodial: string | null; categories: string[]; memo_matches: string[] }>(sql`
     SELECT e.id AS entry_id, e.source_ref, e.entity_id, e.description,
            coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0)::text AS debits,
            min(l.currency) AS currency,
            (array_agg(c.name ORDER BY l.line_no) FILTER (WHERE c.id IS NOT NULL))[1] AS custodial,
            coalesce(array_agg(a.name ORDER BY l.line_no) FILTER (WHERE a.custodial_account_id IS NULL), '{}') AS categories,
-           ${m === null ? sql`NULL::text` : sql`(array_agg(l.memo ORDER BY l.line_no) FILTER (WHERE l.memo_search @@ ${query(m)}))[1]`} AS memo_match
+           ${m === null ? sql`'{}'::text[]` : sql`coalesce(array_agg(l.memo ORDER BY l.line_no) FILTER (WHERE l.memo_search @@ ${query(m)}), '{}')`} AS memo_matches
       FROM public.journal_entry e
       JOIN public.journal_line l ON l.entity_id = e.entity_id AND l.entry_id = e.id
       JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
@@ -184,8 +184,8 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
     const e = byEntry.get(u.entry_id);
     const raw = u.kind === 'bank' ? raws.get(u.id) : undefined;
     const d: Omit<DecorRow, 'entry_id'> = raw
-      ? { label: raw.payee, amount: raw.amount, currency: raw.currency, bank_account: raw.bank_account, categories: e?.categories ?? [], memo_match: e?.memo_match ?? null }
-      : { label: e?.description ?? '', amount: e?.debits ?? '0', currency: e?.currency ?? 'USD', bank_account: e?.custodial ?? null, categories: e?.categories ?? [], memo_match: e?.memo_match ?? null };
+      ? { label: raw.payee, amount: raw.amount, currency: raw.currency, bank_account: raw.bank_account, categories: e?.categories ?? [], memo_matches: e?.memo_matches ?? [] }
+      : { label: e?.description ?? '', amount: e?.debits ?? '0', currency: e?.currency ?? 'USD', bank_account: e?.custodial ?? null, categories: e?.categories ?? [], memo_matches: e?.memo_matches ?? [] };
     return {
       entityId: u.entity_id,
       kind: u.kind,
@@ -195,7 +195,7 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
       journalNumber: u.journal_number,
       label: d.label,
       categories: d.categories,
-      memoMatch: d.memo_match,
+      memoMatches: d.memo_matches,
       amount: d.amount,
       signedAmount: u.kind === 'hand' ? (signed.get(u.entry_id) ?? null) : null,
       currency: d.currency,
