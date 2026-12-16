@@ -94,3 +94,13 @@ Lead's plan, fourth part, from the lead's look at the drawings @ 2638e951f:
 2. A reversal reads "Reversal" in the Journal entries tab as in the register, not "Posted".
 3. The year line in an income or expense register belongs to the newest row of the older year, so the two are always on one page. `RegisterRow` gains a flag for that row, because a page alone cannot tell. Its text says the year "ended at", since nothing is closed in the books.
 4. The text under the balance sheet map says each thing once (sent to ux-designer-206).
+
+### @team-lead — 2026-12-15
+
+**100,000-line measurement and ruling (2026-12-16).** Figures: `process/cairn/reviews/POLY-206/qa-measure.md`. Guard: 150 ms a read.
+
+- Journal entries list: 46 to 48 ms, passes. The index migration is not needed and is dropped.
+- Account register: 168 ms, slowest 175. It reads the entries twice and searches them without an index. Fixed in this issue, then measured again.
+- Chart of accounts for a manager: 149 ms, slowest 154. The new balances take 47 ms; the rest is two checks from before this issue (does an account hold a balance, is it used anywhere). Left as it is: POLY-212 changes the same file now. To be filed with the ledger follow-ups after both loops merge.
+
+Two read fields added at the frontend's request: `JournalList.allTotal` and `RegisterRow.link`.
