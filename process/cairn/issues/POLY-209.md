@@ -96,3 +96,8 @@ The Principal's pick on design point 1, 2026-12-15 ("Option 1", after seeing bot
 ### @team-lead — 2026-12-15
 
 Ruling frozen at b1d51b94 (revision two); seceng's read is folded in (seceng-209-read.md). qa (POLY-209d) starts writing the reds now; they cannot run, and no builder starts, until POLY-215's migration 0059 is on main.
+
+### @team-lead — 2026-12-15
+
+POLY-215 merged 2026-12-16 (c868053c), so migration 0059 is on main and the build starts. POLY-209e (backend) and POLY-209f (frontend) are filed. Order: the designer merges main into this branch and renumbers DESIGN; then the builders start from that commit, backend publishing migration 0060 and the route shapes first; qa greens the db reds on it and times the 500-row copy (gate: at most 2 s); the architect reviews the build, including seceng's W6 and W7 reads.
+Both builders run each touched package's own vitest and the whole web unit suite before a push: POLY-215's first CI run was red because neither did. Standing lists that a ruling tends to miss, to check before the first push: `packages/db/sql/definers.json`, the trigger map in `tests/db/ledger-numbering.test.ts`, the export pin in `packages/ledger/src/index.test.ts`, the pre-0058 builder in `tests/infra/backup/drill-sc7.test.ts`.
