@@ -54,3 +54,16 @@ From POLY-209 (the lead's look at the built grouped picker, accepted there by th
 ### @team-lead — 2026-12-15
 
 Feature started on the Principal's POLY-M2a grant (2026-12-15). Branch: `feature/poly-206-general-ledger-screens`. Tier Standard, seceng as the one reviewer. First step: the inventory of the drawn screens against the tree.
+
+### @team-lead — 2026-12-15
+
+Lead's plan, first part (Standard tier; inventory.md @ e3f9a26a0). Decided here:
+- No migration, grant, definer or policy change. If the build turns out to need one, stop and tell the lead. An index migration only if qa's measurement (§3.6) fails.
+- Q-A1: the register's running balance counts live entries only. Condition: its end figure equals the chart's balance at every `asOf`, including when a reversal is dated after `asOf` and its original is not. The inventory's check 4.5.5 does not cover that case; qa adds it.
+- Q-A2: one register row per entry.
+- Q-UX3: draw only the member's name (manager) or "Manager" (viewer); "Rule" and "System" go from the drawings.
+- Q-UX4: the two picker notes stay out of this loop; filed as their own issue after both loops merge.
+- Q-UX5: inactive rows show dimmed, zero or not.
+- Roll-ups and links go by parent id and account id, never by number (POLY-212 renumbers).
+
+NOT decided, both the Principal's: Q-P2 (Income and Expenses on the chart: month to date as drawn, or year to date) and Q-P3 (refusing the names "Retained earnings" and "Net income").
