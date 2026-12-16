@@ -29,6 +29,21 @@ async function open(page: Page): Promise<void> {
   else await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(dialog(page)).toBeVisible();
 }
+/**
+ * DESIGN § Search: the foot names "the entity selector's labels in its order". Read from the shell's own selector (the top row's menu
+ * "Entities"), never from the dialog: each item's first line is its label.
+ */
+async function selectorLabels(page: Page): Promise<string[]> {
+  await page.getByTestId('top-row').locator('button[aria-haspopup="menu"]').first().click();
+  const items = page.getByRole('menu', { name: 'Entities' }).getByRole('menuitemradio');
+  await expect(items.first()).toBeVisible();
+  const labels = (await items.locator('span.truncate').allInnerTexts()).map((t) => t.trim());
+  await page.keyboard.press('Escape');
+  await expect(items.first()).toBeHidden();
+  return labels;
+}
+/** "Searching Mosko (Person), Mosko household and Family Trust" (DESIGN § Search). */
+const scopeOf = (labels: readonly string[]) => `Searching ${labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`}`;
 /** Types q and waits for its answer: the request goes out after the debounce, so "not busy" alone can pass before it is sent. */
 async function find(page: Page, q: string): Promise<void> {
   const answered = page.waitForResponse((r) => isSearch(r.url()) && (r.request().postDataJSON() as { q?: string } | null)?.q === q, { timeout: 10_000 });
@@ -63,9 +78,12 @@ for (const [label, viewport] of [['1280', { width: 1280, height: 900 }], ['390',
       } else {
         await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveAttribute('aria-haspopup', 'dialog');
       }
+      const labels = await selectorLabels(page);
+      expect(labels, 'fixture: the owner holds Works, Trust, Holdings and her own Person').toHaveLength(4);
       const watch = watchSearch(page);
       await open(page);
       await expect(dialog(page)).toHaveAttribute('aria-modal', 'true');
+      await expect(dialog(page).getByText(scopeOf(labels), { exact: true }), 'the foot before any answer: the selector\'s labels in its order').toBeVisible();
       await expect(dialog(page).getByText('Find an account or a transaction', { exact: true })).toBeVisible();
       await expect(dialog(page).getByText(apos("Type an account's name or number, or a payee, description, memo or Journal ID. Transactions waiting for review are found too."))).toBeVisible();
       const scope = dialog(page).getByText(/^Searching /);
@@ -83,11 +101,18 @@ for (const [label, viewport] of [['1280', { width: 1280, height: 900 }], ['390',
 
     test(`#results: "bank" lists Accounts, Posted entries and Not posted yet, each row naming its entity; nothing else in a group  [red if: a group is missing or a row lacks its entity]`, async ({ page }) => {
       await home(page);
+      const labels = await selectorLabels(page);
       await open(page);
       await find(page, 'bank');
+      await expect(dialog(page).getByText(scopeOf(labels), { exact: true }), 'the foot after the answer: the selector\'s labels in its order').toBeVisible();
       const acc = group(page, /^Accounts/);
       const posted = group(page, /^Posted entries/);
       const waiting = group(page, /^Not posted yet/);
+      // a custodial account's type in words (DESIGN: "1100-001 · Checking ··4821 · Bank Y"), never the stored key
+      await expect(acc.getByRole('option', { name: /Bank Y checking/ })).toContainText('Checking ··4821 · Bank Y');
+      await expect(acc.getByRole('option', { name: /Bank Y credit card/ })).toContainText('Credit card ··0917 · Bank Y');
+      await expect(acc).not.toContainText('credit_card');
+      await expect(acc).not.toContainText(/·\s*checking\s··/);
       await expect(posted).toContainText('2');
       await expect(optionsIn(posted)).toHaveCount(2);
       await expect(optionsIn(waiting)).toHaveCount(3);
@@ -228,7 +253,7 @@ test.describe('#single-entity and #viewer', () => {
       await home(page);
       await open(page);
       await find(page, 'bank');
-      await expect(dialog(page).getByText(new RegExp(`^Searching ${S().names.solo}$`))).toBeVisible();
+      await expect(dialog(page).getByText(`Searching ${S().names.solo} (Person)`, { exact: true }) /* DESIGN: the own Person is "<Name> (Person)" */).toBeVisible();
       const rows = results(page).getByRole('option');
       expect(await rows.count()).toBeGreaterThan(0);
       for (const r of await rows.all()) await expect(r).not.toContainText(S().names.solo);

@@ -39,6 +39,7 @@ Notes:
 |---|---|---|
 | search db files + pgtap + posting-post + export-lists | 3585fb870 | 254 passed |
 | `search.spec.ts` (1280, 390) | 298c854be | 23 passed |
+| `search.spec.ts` + type labels and the foot by the selector's labels | 1c3907a7a | 22 passed, 1 red: one-seat foot "(Person)" or plain, a DESIGN gap with ux-m2d |
 | every tests/db file (this loop adds migration 0062) | final sha | pending |
 
 ## search-timing size
