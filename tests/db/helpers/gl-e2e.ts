@@ -12,13 +12,21 @@ export function reverseDated(o: { db: string; must: Must; asUser: string; entity
   return o.must(`SELECT id FROM public.journal_entry WHERE reverses_entry_id = '${o.original}'`, o.db).rows[0]![0]!;
 }
 
-/** G12's planted text: an account name, an entry description and one leg's memo, stored as given (superuser, triggers off for these rows). */
-export function plantText(o: { db: string; must: Must; account: string; name: string; entry: string; descriptionUescape: string; memoAccount: string; memoUescape: string }): void {
-  o.must(`SET session_replication_role = replica;
-    UPDATE public.ledger_account SET name = '${o.name}' WHERE id = '${o.account}';
-    UPDATE public.journal_entry SET description = U&'${o.descriptionUescape}' WHERE id = '${o.entry}';
-    UPDATE public.journal_line SET memo = U&'${o.memoUescape}' WHERE entry_id = '${o.entry}' AND account_id = '${o.memoAccount}';
-    SET session_replication_role = DEFAULT;`, o.db);
+/** An entry written as poly_app in `asUser`'s session, its description and memos given as U& escapes (G12: text the app refuses at write;
+ *  journal rows are append-only, so it is planted at insert). Lines: [accountId, base amount debit-positive, memo U& escape or null]. Returns its id. */
+export function rawEntry(o: { db: string; must: Must; asUser: string; entity: string; date: string; descriptionUescape: string; lines: [string, string, string | null][] }): string {
+  const vals = o.lines.map(([a, amt, memo], i) => `(${i + 1}, '${a}'::uuid, ${amt}::numeric, ${memo === null ? 'NULL' : `U&'${memo}'`})`).join(', ');
+  o.must(`BEGIN; ${o.asUser}
+    WITH e AS (INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${o.entity}', '${o.date}', U&'${o.descriptionUescape}', 'manual') RETURNING id)
+    INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, memo)
+    SELECT e.id, '${o.entity}', v.n, v.a, 'USD', v.amt, v.amt, v.memo FROM e, (VALUES ${vals}) AS v(n, a, amt, memo);
+    COMMIT;`, o.db, { role: 'poly_app' });
+  return o.must(`SELECT id FROM public.journal_entry WHERE entity_id = '${o.entity}' AND posting_date = '${o.date}' AND description = U&'${o.descriptionUescape}'`, o.db).rows[0]![0]!;
+}
+
+/** G12's canary account name, stored as given (superuser; an account name is not append-only). */
+export function plantName(o: { db: string; must: Must; account: string; name: string }): void {
+  o.must(`UPDATE public.ledger_account SET name = '${o.name}' WHERE id = '${o.account}'`, o.db);
 }
 
 /** Each entry's journal number as stored (digits, no padding). */

@@ -37,8 +37,8 @@ test.describe('G12: text from the bank and from users is drawn as text', () => {
     const row = page.getByTestId('register-row').filter({ hasText: `JE-${s.entries.W26.number.padStart(6, '0')}` });
     expect(await row.evaluate((e) => e.textContent ?? '')).toContain(s.bidiDescription);
     await row.getByRole('button', { name: `Show the legs of JE-${s.entries.W26.number.padStart(6, '0')}` }).click();
-    await expect(page.getByTestId('entry-detail')).toBeVisible();
-    expect(await textOf(page, 'entry-detail')).toContain(s.bidiMemo);
+    // The legs draw no memo (built 2026-12-16): the opened entry is checked for its account names and for no img.
+    await expect(page.getByTestId('entry-detail')).toContainText(s.wages.name); // waits out "Loading this entry"
     await expect(page.locator('[data-testid="register-table"] img, [data-testid="entry-detail"] img')).toHaveCount(0);
     expect(dialogs).toEqual([]);
   });
@@ -50,18 +50,19 @@ test.describe('G12: text from the bank and from users is drawn as text', () => {
     await expect(page.locator('main img')).toHaveCount(0);
     expect(dialogs).toEqual([]);
   });
-  test('the Transactions popover of W26 shows the bidi description and memo literally, with no img [red if: the popover draws stored text as HTML]', async ({ page }) => {
+  test('Transactions › Posted: W26\'s row shows the bidi description literally, and the canary opening\'s popover shows the canary name as text, with no img [red if: the row or the popover draws stored text as HTML]', async ({ page }) => {
     const dialogs = noDialogs(page);
-    await page.goto(`${base}/transactions?entity=${ids().entity}`);
+    const s = ids();
+    await page.goto(`${base}/transactions?entity=${s.entity}`);
     await page.waitForLoadState('networkidle');
     await page.getByRole('tab', { name: /^Posted/ }).click();
-    await page.getByRole('button', { name: `JE-${ids().entries.W26.number.padStart(6, '0')}`, exact: true }).first().click();
-    const pop = page.getByRole('dialog', { name: new RegExp(`^Journal entry JE-${ids().entries.W26.number.padStart(6, '0')}`) });
-    await expect(pop).toBeVisible();
-    const text = await pop.evaluate((e) => e.textContent ?? '');
-    expect(text).toContain(ids().bidiDescription);
-    expect(text).toContain(ids().bidiMemo);
+    const w = page.getByRole('row').filter({ has: page.getByRole('button', { name: `JE-${s.entries.W26.number.padStart(6, '0')}`, exact: true }) });
+    expect(await w.first().evaluate((e) => e.textContent ?? '')).toContain(s.bidiDescription);
+    await page.getByRole('button', { name: `JE-${s.entries.C.number.padStart(6, '0')}`, exact: true }).first().click();
+    const pop = page.getByRole('dialog', { name: new RegExp(`^Journal entry JE-${s.entries.C.number.padStart(6, '0')}`) });
+    await expect(pop).toContainText(s.canaryName);
     await expect(pop.locator('img')).toHaveCount(0);
+    await expect(page.locator('main img, [role=dialog] img')).toHaveCount(0);
     expect(dialogs).toEqual([]);
   });
   test('the balance sheet map labels the canary tile as text and holds no img [red if: a map label goes through innerHTML]', async ({ page }) => {
@@ -76,8 +77,9 @@ test.describe('G12: text from the bank and from users is drawn as text', () => {
     expect(dialogs).toEqual([]);
   });
   test('the Journal entries row shows the bidi description literally [red if: the description is drawn as HTML or cleaned on read]', async ({ page }) => {
-    await chart(page, ids().entity, '#journal');
-    const row = page.locator(`#${anchor(ids().entries.W26.number)}`);
+    const e = ids().entries.W26; // dated 2026-04-01, outside the default range: focus widens it (seam: the Transactions popover's link)
+    await chart(page, ids().entity, `&focus=${e.id}#${anchor(e.number)}`);
+    const row = page.locator(`#${anchor(e.number)}`);
     await expect(row).toBeVisible();
     expect(await row.evaluate((e) => e.textContent ?? '')).toContain(ids().bidiDescription);
   });

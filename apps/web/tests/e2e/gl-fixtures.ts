@@ -25,6 +25,8 @@
 // Sailboat own 45000.00, total 39000.00; Accumulated depreciation "Less:" ($6,000.00) on the chart, 6,000.00 Cr in its own register.
 // Coin jar 30.00 (30 rows), Safe -30.00. Spare is an empty account (no line).
 // Retained earnings 300 - 80 - 2500 = -2280.00; net income 2026: 500 - (20 + 6000 + 30) = -5550.00 (a loss).
+import { journalNumbers, plantName, rawEntry, reverseDated } from '../../../../tests/db/helpers/gl-e2e.ts';
+
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
 type Ledger = typeof import('@poly/ledger');
@@ -93,15 +95,18 @@ export async function seedGl(o: { db: string; must: Must; asUserSql: (uid: strin
   const fixed = await tenant(u.owner, (tx) => L.correctManualEntry(tx, entity, G26, { kind: 'entry', postingDate: '2026-03-03', description: 'March groceries', lines: [leg(groceries, 'debit', '100.00'), leg(petty, 'credit', '100.00')] }));
   const G26r = fixed.reversal.entryId;
   const G26c = fixed.replacement.entryId;
-  const W26 = await post('2026-04-01', 'April wages', [leg(petty, 'debit', '500.00', 'cash in hand'), leg(wages, 'credit', '500.00')]);
+  // G12: W26 carries the bidi description and memo, which the app refuses at write; journal rows are append-only, so it is planted at insert.
+  const W26 = rawEntry({ db, must, asUser: o.asUserSql(u.owner, db), entity, date: '2026-04-01', descriptionUescape: 'Payee <b>bold</b> \\05E9\\05DC\\05D5\\05DD text', lines: [[petty.id, '500.00', 'memo <i>x</i> \\0645\\0631\\062D\\0628\\0627 end'], [wages.id, '-500.00', null]] });
   const C = await opening(canary, '2026-04-01', '10.00');
   const jars: string[] = [];
   for (let d = 1; d <= 30; d++) jars.push(await post(`2026-05-${String(d).padStart(2, '0')}`, 'Coins in', [leg(jar, 'debit', '1.00'), leg(safe, 'credit', '1.00')]));
 
   // G12: text the app would refuse at write, planted as stored text (superuser, triggers off for these three rows only).
-  const bidiDescription = 'Payee ‮reversed‬ text';
-  const bidiMemo = 'memo ⁧isolated⁩ end';
-  plantText({ db, must, account: canary.id, name: CANARY_NAME, entry: W26, descriptionUescape: 'Payee \\202Ereversed\\202C text', memoAccount: petty.id, memoUescape: 'memo \\2067isolated\\2069 end' });
+  // The database refuses bidi controls in a description or memo at every writer (0039's *_text_check), so the stored hostile text is mixed
+  // direction (Hebrew, Arabic) with markup: drawn as text it reads literally; parsed, the <b> and <i> would vanish.
+  const bidiDescription = 'Payee <b>bold</b> \u05E9\u05DC\u05D5\u05DD text';
+  const bidiMemo = 'memo <i>x</i> \u0645\u0631\u062D\u0628\u0627 end';
+  plantName({ db, must, account: canary.id, name: CANARY_NAME });
 
   const ids = { O, W25, G25, R25, U25, K, S, D, H, G26, G26r, G26c, W26, C };
   const nums = journalNumbers({ db, must, ids: Object.values(ids) });
