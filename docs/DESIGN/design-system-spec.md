@@ -1907,7 +1907,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Screen | File | Shell | Shown open as reference |
 |---|---|---|---|
 | Phone shell (760px and below) | `phone-shell.html` | sidebar as the phone menu sheet; open at 390px wide, `?dark` for dark | states `#closed`, `#menu-open`, `#menu-avatar`, `#no-entity`, `#one-entity`, `#several`, `#switcher-open`, `#more-open`, `#drill-down` |
-| Dashboard | `dashboard.html` | sidebar | "more" menu, avatar popover; banner states `#invitation-open`, `#offer-open`, `#invitation-waiting`, `#joined`, `#role-now` |
+| Dashboard | `dashboard.html` | sidebar | "more" menu, avatar popover; page forms `#book`, `#rows` (account rows with and without sparklines, with last fed: the open decision), `#no-accounts`, `#no-entries`; banner states `#invitation-open`, `#offer-open`, `#invitation-waiting`, `#joined`, `#role-now` |
 | Transactions | `transactions.html` | sidebar | "more" menu, tabs with count badges, For review rows with Review and Post, bulk bar, the review dialog per row (duplicate match, split grid, cross-entity transfer, unmapped and mapped trade), journal-entry modal |
 | Transactions: review and post imported drafts | `import-review.html` | sidebar; phone at 390px; `?dark` for dark | states `#for-review`, `#loading`, `#empty-new`, `#caught-up`, `#selected`, `#selected-mixed`, `#group-over-cap`, `#post-many`, `#post-many-stopped`, `#bulk-result`, `#review-pass`, `#bank-details`, `#rule-override`, `#rule-remove`, `#gate-fail`, `#create-rule`, `#split`, `#out-of-balance`, `#mixed-sides`, `#group`, `#posting`, `#posted`, `#refused`, `#viewer`, `#viewer-dialog`, `#posted-tab`, `#posted-tab-viewer`, and the categories states `#sources`, `#row-post-changed`, `#suggest-bank`, `#suggest-none`, `#account-search`, `#blocked-card`, `#entry-popover` |
 | General Ledger › Chart of accounts | `chart-of-accounts.html` | sidebar; phone at 390px; `?dark` for dark | states `#list`, `#loading`, `#viewer`, `#empty`, `#empty-viewer`, `#tax-treatments`, `#map-placeholder`, `#journal-placeholder`, `#add`, `#add-tag`, `#add-income`, `#add-under`, `#add-parent-search`, `#add-parent-none`, `#add-name-missing`, `#add-name-chars`, `#add-duplicate`, `#add-saving`, `#add-refused`, `#added`, `#rename`, `#rename-duplicate`, `#rename-chars` |
@@ -2191,6 +2191,7 @@ polycarpic's own `cairn` tracker (`scripts/cairn/`) is a separate shadcn-svelte 
 
 ## Open questions
 
+- Dashboard account rows: a sparkline of each row's book balance (A) or none (B), `dashboard.html#rows`, index.html § 5.2. For the Principal.
 - Search: what a viewer sees of a custodial account's number, A (none) or B (the masked number), § Search; drawn side by side in `search.html#viewer`. For the Principal.
 - Native iOS/macOS token export format (kickoff §2.10) — not yet decided, non-blocking for web.
 - Compare `styled-screens/dashboard.html` against Monarch Money's Accounts screen (https://www.monarchmoney.com) component-by-component once frontend-lead builds the real screen.
