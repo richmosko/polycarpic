@@ -4,7 +4,7 @@
 // correct-fixtures.ts's (Correct Trust: the review owner's, the review viewer a viewer); each test that changes an entry has its own.
 // Every page claim is checked against the database too (§8.5, §8.6): a toast alone passes a wrong build. Titles end [red if: <wrong build>].
 import { expect, type Page, type Request } from '@playwright/test';
-import { base, seed, sleep, test } from './support.ts';
+import { base, seed, sleep, test, typeToFind } from './support.ts';
 import type { Posted, SeededCorrect } from './correct-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
@@ -41,6 +41,7 @@ function corrects(page: Page): Request[] {
 }
 async function pick(page: Page, entry: string, leaf: string, how: 'click' | 'dblclick' = 'click'): Promise<void> {
   await rowOf(page, entry).getByRole('button', { name: /^Category: .+\. Change category$/ }).click();
+  await typeToFind(page, leaf); // POLY-209 §5
   const option = page.getByRole('listbox', { name: 'Categories and accounts' }).getByRole('option', { name: new RegExp(leaf) }).first();
   await (how === 'dblclick' ? option.dblclick() : option.click());
 }
@@ -97,6 +98,7 @@ test.describe('an owner', () => {
     await openPosted(page);
     const seen = corrects(page);
     await rowOf(page, enter.entry).getByRole('button', { name: /^Category: .+\. Change category$/ }).click();
+    await typeToFind(page, 'Groceries'); // POLY-209 §5
     await page.getByRole('listbox', { name: 'Categories and accounts' }).getByRole('option', { name: /Groceries/ }).first().focus();
     await page.keyboard.press('Enter');
     await sleep(150);
@@ -214,6 +216,7 @@ test.describe('an owner', () => {
       await expect(list).toBeVisible();
       await inside('the picker', list);
       await above('the picker', list);
+      await typeToFind(page, 'Restaurants'); // POLY-209 §5: options show once something is typed
       await list.getByRole('option').first().click(); // any category: the lowest row may already be on Groceries
       await expect(confirm(page)).toBeVisible();
       await inside('the confirm', confirm(page));
@@ -373,6 +376,7 @@ test.describe('an owner', () => {
     // the first manager line keeps Groceries at 60.00; the new one takes Restaurants at 40.00
     await d.getByRole('textbox', { name: /Debit/ }).first().fill('60.00');
     await d.getByRole('combobox').last().click();
+    await typeToFind(page, 'Restaurants'); // POLY-209 §5
     await page.getByRole('option', { name: /Restaurants/ }).first().click();
     await d.getByRole('textbox', { name: /Debit/ }).last().fill('40.00');
     await expect(d).toContainText('Balanced · $100.00');
@@ -399,6 +403,7 @@ test.describe('an owner', () => {
     // design check F8: two lines read 'Lines 1 and 2'; three or more stay a range
     await expect(d).toContainText(apos(`${grouped.rows.length === 2 ? 'Lines 1 and 2' : `Lines 1 to ${grouped.rows.length}`} are from the bank, so their account, amount and date can’t change.`));
     await d.getByRole('combobox').last().click();
+    await typeToFind(page, 'Restaurants'); // POLY-209 §5
     await page.getByRole('option', { name: /Restaurants/ }).first().click();
     await d.getByRole('button', { name: 'Post correction' }).click();
     await expect(page.getByRole('status')).toContainText(`Corrected JE-${E}`);

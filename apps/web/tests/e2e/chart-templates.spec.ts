@@ -32,9 +32,11 @@ async function openNew(page: Page, name: string, type: string): Promise<Locator>
   await d.getByRole('radio', { name: new RegExp(`^\\s*${type}\\b`) }).click();
   return d;
 }
+/** The template field's own list (the Tax classification select has options too). */
+const tplList = (page: Page) => page.getByRole('listbox', { name: 'Chart of accounts template' });
 async function choose(page: Page, option: string | RegExp): Promise<void> {
   await field(page).click();
-  await page.getByRole('option', { name: option }).click();
+  await tplList(page).getByRole('option', { name: option }).click();
 }
 const create = (page: Page) => dlg(page).getByRole('button', { name: 'Create entity', exact: true }).click();
 const toast = (page: Page) => page.getByRole('status');
@@ -83,14 +85,14 @@ test.describe('the owner, New entity', () => {
     await field(page).click();
     await expect(page.getByText('Built in', { exact: true })).toBeVisible();
     await expect(page.getByText('Copy the chart of an entity you manage', { exact: true })).toBeVisible();
-    const names = (await page.getByRole('option').allTextContents()).map((t) => t.trim());
+    const names = (await tplList(page).getByRole('option').allTextContents()).map((t) => t.trim());
     expect(names.slice(0, 4).map((t) => OPTIONS.find((o) => t.startsWith(o)))).toEqual(OPTIONS);
-    const source = page.getByRole('option', { name: new RegExp(`^${TPL_NAMES.source}`) });
+    const source = tplList(page).getByRole('option', { name: new RegExp(`^${TPL_NAMES.source}`) });
     await expect(source).toContainText('Trust · 50 categories, 7 other accounts');
-    const empty = page.getByRole('option', { name: new RegExp(`^${TPL_NAMES.empty}`) });
+    const empty = tplList(page).getByRole('option', { name: new RegExp(`^${TPL_NAMES.empty}`) });
     await expect(empty).toHaveAttribute('aria-disabled', 'true');
     await expect(empty).toContainText('Nothing to copy: no categories or accounts added yet');
-    await expect(page.getByRole('option', { name: new RegExp(`^${TPL_NAMES.viewed}`) })).toHaveCount(0);
+    await expect(tplList(page).getByRole('option', { name: new RegExp(`^${TPL_NAMES.viewed}`) })).toHaveCount(0);
   });
 
   test('not the type\'s own: the caution note names the template, the type and the name; Corporation adds its group names  [red if: the note is missing or worded otherwise]', async ({ page }) => {
@@ -132,7 +134,7 @@ test.describe('the owner, New entity', () => {
     await expect(pv.getByText('The accounts couldn’t be read. Go back and try again.', { exact: true })).toBeVisible();
     await pv.getByRole('button', { name: 'Back', exact: true }).click();
     await choose(page, new RegExp(`^${TPL_NAMES.source}`));
-    await d.getByRole('button', { name: new RegExp(`^Preview ${TPL_NAMES.source}`) }).click();
+    await d.getByRole('button', { name: 'Preview the copy', exact: true }).click(); // spec: the copy's Preview button
     pv = page.getByRole('dialog').filter({ hasText: TPL_NAMES.source }).last();
     await expect(pv.getByText('The accounts couldn’t be read. Go back and try again.', { exact: true })).toBeVisible();
   });
@@ -295,11 +297,9 @@ test.describe('the grouped picker (ruling §5)', () => {
     const parent = page.getByRole('option', { name: /^5200 Fiduciary fees/ });
     await expect(parent).toContainText('5000 Investment and income-producing expenses');
     await expect(parent).not.toContainText('› Fiduciary fees');
-    await page.keyboard.press('Control+A');
-    await page.keyboard.type('trustee fees');
+    await page.getByLabel('Search by name').fill('trustee fees');
     await expect(page.getByRole('option', { name: /^5205 Trustee fees/ })).toContainText('5000 Investment and income-producing expenses › Fiduciary fees');
-    await page.keyboard.press('Control+A');
-    await page.keyboard.type('yacht');
+    await page.getByLabel('Search by name').fill('yacht');
     await expect(page.getByText('No account matches “yacht”.', { exact: true })).toBeVisible();
   });
 });

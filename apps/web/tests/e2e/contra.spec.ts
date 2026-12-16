@@ -3,7 +3,7 @@
 // characters (’ U+2019, · U+00B7, “ ” U+201C/D); selectors live in SEL, the one place to adjust once the markup lands. Titles end [red if: <mutation>].
 // Cases run in file order; the ones that change an account say so. `#tree` is POLY-206's and not here.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { base, seed, test } from './support.ts';
+import { base, seed, test, typeToFind, expandAll } from './support.ts';
 import type { SeededContra } from './contra-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/contra-${who}.json` });
@@ -24,6 +24,7 @@ const SEL = {
 async function open(page: Page): Promise<void> {
   await page.goto(`${base}/general-ledger?entity=${ids().entity}`);
   await page.waitForLoadState('networkidle');
+  await expandAll(page); // POLY-209: parents start closed
 }
 /** New journal entry is the page button of Transactions (on the General Ledger it is a row's menu item, which presets line 1). */
 async function openTx(page: Page): Promise<void> {
@@ -158,7 +159,9 @@ test.describe('Add account: the switch (#add-*)', () => {
     const d = SEL.dialog(page);
     await d.getByRole('radio', { name: /^No/ }).check();
     await d.getByRole('combobox', { name: 'Under' }).click();
+    await typeToFind(page, ids().accumDep.name); // POLY-209 §5: options show once something is typed
     await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().accumDep.name) }))).toHaveText('Contra · Cr');
+    await page.getByLabel('Search by name').fill(ids().draws.name);
     await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().draws.name) }))).toHaveText('Contra · Dr');
   });
 });
@@ -206,6 +209,7 @@ test.describe('New journal entry (#picker-je, #je-contra-*, #je-gloss)', () => {
   test.use(state('owner'));
   const chooseAccount = async (page: Page, line: number, option: RegExp) => {
     await SEL.dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();
+    await typeToFind(page, option); // POLY-209 §5
     await page.getByRole('option', { name: option }).click();
   };
   test('#picker-je: a contra option ends in its badge in place of the Dr/Cr marker  [red if: the plain marker shows the class side]', async ({ page }) => {

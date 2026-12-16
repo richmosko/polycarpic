@@ -3,7 +3,7 @@
 // page renders from. The books are ungroup-fixtures.ts's (Ungroup Trust: the review owner's, the review viewer a viewer); each test that changes an
 // entry has its own. Every page claim is checked against the database too: a toast alone passes a wrong build. Titles end [red if: <wrong build>].
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
-import { base, seed, test } from './support.ts';
+import { base, seed, test, typeToFind } from './support.ts';
 import { TRANSFER_NOTE, UNMATCHED_NOTE } from '../../src/lib/transactions/ungroup.ts';
 import type { Posted, SeededUngroup } from './ungroup-fixtures.ts';
 
@@ -37,6 +37,7 @@ async function popover(page: Page, entry: string) {
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Ungroup entry' });
 async function category(page: Page, k: number, leaf: string): Promise<void> {
   await dialog(page).getByRole('combobox', { name: `Category, entry ${k}` }).click();
+  await typeToFind(page, leaf); // POLY-209 §5
   await page.getByRole('option', { name: new RegExp(leaf) }).first().click();
 }
 function ungroups(page: Page): Request[] {
