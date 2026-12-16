@@ -52,4 +52,5 @@ describe('the grouped picker', () => {
     expect(p.depth).toBe(1);
     expect(flatPath({ id: 'tr', number: '5205', name: 'Trustee fees', ...p })).toBe('5000 Investment and income-producing expenses › Fiduciary fees');
   });
+  it("a group's root row has no path in the flat list", () => expect(flatPath({ number: '2000', group: { number: '2000', name: 'Liabilities' }, depth: -1, trail: '' } as never)).toBe(''));
 });

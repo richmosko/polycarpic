@@ -215,8 +215,7 @@
             <li role="presentation" class="bg-card sticky top-0 z-[1]">
               <button type="button" tabindex="-1" id="{id}-opt-{idx}" aria-expanded={line.open} class="{row} items-start! font-semibold {active === idx ? 'bg-accent' : ''}" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
                 <Icon name={line.open ? 'chevronDown' : 'chevronRight'} class="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                <span class="w-24 shrink-0 text-left font-mono">{line.group.number}</span>{' '}
-                <span class="min-w-0 flex-1">{line.group.name}</span>
+                <span class="w-24 shrink-0 text-left font-mono">{line.group.number}</span>{' '}<span class="min-w-0 flex-1">{line.group.name}</span>
                 <span class="text-muted-foreground shrink-0 text-xs font-normal">{line.count}</span>
               </button>
             </li>
@@ -226,8 +225,7 @@
           <li role="option" id="{id}-opt-{idx}" aria-selected={it.id === value} class:bg-accent={active === idx}>
             <button type="button" tabindex="-1" class={row} onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
               <span class="w-4 shrink-0">{#if it.id === value}<Icon name="check" class="size-4" />{/if}</span>
-              <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>{' '}
-              <span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
+              <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>{' '}<span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
                 <span class="block">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
                 {#if line.path}<span class="text-muted-foreground block text-xs">{line.path}</span>{/if}
                 <!-- On a phone the tax badge sits in the name column, under the path (DESIGN § Chart templates, "The picker, grouped"). -->

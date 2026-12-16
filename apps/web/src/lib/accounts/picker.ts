@@ -14,7 +14,8 @@ export const isBalanceGroup = (g: PickerGroup): boolean => g.number === '1000' |
 export const isGrouped = (items: readonly Groupable[]): boolean => items.length > 0 && items.every((i) => i.group !== undefined);
 
 /** A match's path in the flat list: "5000 Investment and income-producing expenses › Fiduciary fees". */
-export const flatPath = (it: Groupable): string => (it.group ? [`${it.group.number} ${it.group.name}`, it.trail].filter(Boolean).join(' › ') : '');
+// A group's own root row has no path: a path never repeats the row's own name (DESIGN § Chart templates).
+export const flatPath = (it: Groupable & { number?: string }): string => (it.group && it.number !== it.group.number ? [`${it.group.number} ${it.group.name}`, it.trail].filter(Boolean).join(' › ') : '');
 
 export type Entry<T extends Groupable> =
   | { kind: 'sect'; key: string; count: number }
