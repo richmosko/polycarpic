@@ -87,7 +87,7 @@
         if (chose) e.preventDefault();
         chose = false;
       }}
-      class="bg-popover text-popover-foreground border-popover-border z-40 w-[288px] max-w-[calc(100vw-1.5rem)] rounded-md border p-1.5 text-left shadow-lg"
+      class="bg-popover text-popover-foreground border-popover-border z-40 max-h-[var(--bits-dropdown-menu-content-available-height)] w-[288px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-1.5 text-left shadow-lg"
     >
       {#if linked}
         <DropdownMenu.Item onSelect={() => pick(onadjust)} class={item}>
