@@ -1,7 +1,8 @@
 // POLY-212 (the Principal's ruling, relayed by the lead): "Retained earnings" and "Net income" are refused as names of Equity accounts, on Add and on
 // rename, with 422 `reserved_name`. Case and spacing do not get round it; outside Equity, and with more words, the name passes. An account that already
 // holds such a name (from before the rule) can still be edited without a rename, moved and copied. The body carries the code only, never the name.
-// Plants: the case folding removed (a lower-case name passes); the class test removed (an asset of that name is refused). Fixtures name 'bare'.
+// Plants: the case folding removed (a lower-case name passes); the fold reduced to lower case only (NBSP, a zero-width space, a soft hyphen and
+// full-width letters pass); the class test removed (an asset of that name is refused). Fixtures name 'bare'.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
@@ -17,7 +18,13 @@ const RESERVED = refused(422, 'reserved_name');
 const add = (w: World, parentId: string, name: string, taxTag?: string) =>
   api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId, name, ...(taxTag ? { taxTag } : {}) } });
 const patch = (w: World, id: string, body: unknown) => api('PATCH', `/api/v1/entities/${w.e}/accounts/${id}`, { handle: w.manager.handle, body });
-const SPELLINGS = (n: string) => [n, n.toLowerCase(), n.toUpperCase(), `  ${n}  `, n.replace(' ', '   ')];
+const fullWidth = (n: string) => n.replace(/[A-Za-z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+/** The forms that fold onto the name (seceng-212): case, padding, repeated spaces, a zero-width space inside, a soft hyphen, NBSP for the space, full-width letters. */
+const SPELLINGS = (n: string) => [
+  n, n.toLowerCase(), n.toUpperCase(), `  ${n}  `, n.replace(' ', '   '),
+  `${n.slice(0, 3)}\u200b${n.slice(3)}`, `${n.slice(0, 3)}\u00ad${n.slice(3)}`, n.replace(' ', '\u00a0'), fullWidth(n), fullWidth(n.toUpperCase()),
+];
+// A Cyrillic look-alike (е for e) passes: a known, recorded gap, not tested here (the lead's word).
 
 describe('Add and rename in Equity refuse the two names, however spelled; the body does not echo the name', () => {
   // Mutant: the case folding removed (a lower-case name passes); spaces not collapsed (a doubled space passes).
@@ -42,6 +49,13 @@ describe('Add and rename in Equity refuse the two names, however spelled; the bo
     }
     expect(rowOf(db, a).name).toBe('Owner capital');
     expect((await patch(w, a, { name: `${n} 2020` })).status).toBe(200);
+  });
+  // Ruled: a case-only rename onto a reserved name is a rename, and refused.
+  it('a case-only rename of an Equity account already named "net income" to "Net Income" is 422 reserved_name', async () => {
+    const w = await world(db);
+    const a = hand(w, keyId(w, 'equity'), '3000-001', { cls: 'equity', name: 'net income' });
+    expect(refusal(await patch(w, a, { name: 'Net Income' }))).toEqual(RESERVED);
+    expect(rowOf(db, a).name).toBe('net income');
   });
   // Edit's own path (name and contra together) refuses the same.
   it('Edit (name and contra together) to a reserved name is 422 reserved_name', async () => {
