@@ -40,3 +40,24 @@ None.
 - The `flip` prop is gone: no `.svelte` caller under `apps/web/src` still passes it. `place` is still used by `QuickCategory.svelte`.
 - TemplateField: the list opens in flow (`relative`), so the dialog-box measurement is gone. The open uses `focus({ preventScroll })` plus `scrollIntoView`.
 - Text and path: the search text names number; `flatPath` drops a group root's own path; `NothingFor` uses the shared `isMatch` (`accounts/view.ts`) and `PICKER_COPY.none`. This is display only, with no server or contract change.
+
+## Validate (qa-engineer)
+
+Measured tip: **822ab515** (holds the UI settled at d63f6223 and every test fix). Logs are in qa-209's worktree `temp/` (not tracked).
+
+| Suite | Sha | Result | Log / run |
+|---|---|---|---|
+| tests/db, full battery | 55a02cda (CI run 49716897884, all shards) | green except one red: `ungroup-routes.test.ts:103`, POLY-222's concurrent-ungroup race (422 for 409), filed on POLY-189, not this loop's | CI 49716897884 |
+| tests/db, full battery, local | 2b9de608 | 5164 passed, 44 failed (14 no web build, 24 test-side, 6 allowlists), all closed below | `20261216T035354Z-qa-209-db-battery.log` |
+| tests/db, the 44 reds' 18 files plus chart-copy, local | 3852a559 | 396 of 397; the one (pgtap 02 count 13 → 16) fixed at 55a02cda | `20261216T041420Z-qa-209-db-rerun.log` |
+| pgtap + sign-in-controls-pins, local | 55a02cda | 103 of 103 | `20261216T041634Z-qa-209-pgtap.log` |
+| chart-templates-backfill (A4-T1..T5), copy, routes, cap | 88b1b040 / e4210369 | green but W6, closed by 62e41767 (Addendum 7) and confirmed on CI | `20261216T034426Z…`, `20261216T034513Z…` |
+| 500-row copy timing (ruling §4, gate 2 s) | e4210369 | 1466, 1158, 1232 ms: middle 1232 ms | `20261216T034513Z-qa-209-db-run.log` |
+| e2e, whole suite, local | 9c89485a | 553 passed, 2 failed (test-side), 3 did not run (serial followers) | `20261216T043457Z-qa-209-e2e-full.log` |
+| e2e, contra.spec + linked-entries.spec, local | 822ab515 | 63 of 63 (the two reds and the three followers) | `20261216T044259Z-qa-209-e2e-contra-linked.log` |
+
+Not run locally: the backup suites (`tests/infra/backup`, drill-sc7 included) are CI-only on this machine; they were green on CI 49716897884. drill-sc7 holds with 0060 by reading (TO_58, MIGRATIONS and TRIGGER_COUNT read from the tree).
+
+Criteria: all four ticked in POLY-209.md with their proving tests; criterion 3 against the copy at setup, the editor deferred to POLY-233.
+
+Verdict: **validate green at 822ab515.**
