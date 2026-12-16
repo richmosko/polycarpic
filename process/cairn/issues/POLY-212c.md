@@ -6,7 +6,7 @@ milestone: POLY-M2a
 parent: POLY-212
 blocked_by: []
 assignee: seceng
-paths: [docs/SECURITY/**, tests/**, packages/**, apps/web/**, infra/**, process/cairn/reviews/POLY-212/**, process/cairn/issues/POLY-212.md]
+paths: [docs/SECURITY/**, tests/**, packages/**, apps/web/**, infra/**, process/cairn/reviews/POLY-212/**, process/cairn/issues/POLY-212.md, process/cairn/reviews/POLY-206/**, process/cairn/issues/POLY-206.md]
 stage: review
 estimate.cost_usd: "10.00"
 labels: []
