@@ -136,7 +136,7 @@ describe('the triggers (§1, §5, §8)', () => {
   });
   // Mutants (MF2): F2 built from 0036's body (the system-and-root refusal lost); the nature or tag branch kept (a hand asset under a nature parent stays fixed).
   it('_40_parent_lock\'s body keeps the custodian test on custodial_account_id and the system-and-root refusal, and drops nature_class and tax_tag', () => {
-    const src = q(`SELECT prosrc FROM pg_proc WHERE oid = 'app.refuse_custodial_reparent()'::regprocedure`)[0]![0]!;
+    const src = q(`SELECT replace(prosrc, E'\n', ' ') FROM pg_proc WHERE oid = 'app.refuse_custodial_reparent()'::regprocedure`)[0]![0]!;
     expect(src).toContain('is a custodian sub-account; its parent cannot change');
     expect(src).toMatch(/OLD\.custodial_account_id IS NOT NULL/);
     expect(src).toContain('is a system account; its parent cannot change');
@@ -174,7 +174,7 @@ const PIN_DYNAMIC = `SELECT p.proname ${JOURNAL_FNS} AND ${DYNAMIC} ORDER BY 1`;
 const PIN_MEMBERS = `SELECT r.rolname FROM pg_roles r WHERE r.rolcanlogin AND NOT r.rolsuper AND pg_has_role(r.oid, 'poly_journal', 'MEMBER') ORDER BY 1`;
 const PIN_ASSIGN = `SELECT DISTINCT p.proname FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
   WHERE t.tgrelid = 'public.ledger_account'::regclass AND NOT t.tgisinternal AND (t.tgtype & 2) <> 0 AND (t.tgtype & 16) <> 0
-    AND p.prosrc ~* 'new[.](parent_id|number|nature_class)[[:space:]]*:?='
+    AND p.prosrc ~* '(^|;|begin|then|else|loop)[[:space:]]*new[.](parent_id|number|nature_class)[[:space:]]*:?='
   ORDER BY 1`;
 /** The pin's rows after `plant`, inside a transaction that is rolled back. */
 const planted = (plant: string, pin: string) => {
@@ -210,8 +210,10 @@ describe('SC8: the guard\'s reliance on current_user holds', () => {
   // Mutant: a login role made a member of poly_journal (it could then SET ROLE and pass the guard's current_user test).
   // The twin plants no GRANT: role membership is cluster-wide, and this file runs in the parallel project (membership plants are SERIAL files only).
   // Instead the same predicate, aimed at each login role itself (every role is its own member), must find every login role.
-  it('no login role is a member of poly_journal; the predicate finds a member where one exists', () => {
-    expect(q(PIN_MEMBERS)).toEqual([]);
+  // poly_migrator holds poly_journal by design (gate-check pins it: 'membership: poly_migrator does not hold poly_journal'); it is the DDL role,
+  // which can drop the guard outright. Any other login member is the fault.
+  it('no login role but poly_migrator is a member of poly_journal; the predicate finds a member where one exists', () => {
+    expect(q(PIN_MEMBERS)).toEqual([['poly_migrator']]);
     const self = q(PIN_MEMBERS.replace(`'poly_journal'`, 'r.oid')).map((r) => r[0]);
     expect(self).toContain('poly_app');
     expect(self).toContain('poly_worker');

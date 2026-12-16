@@ -107,7 +107,7 @@ describe('N1: where an account lands, and SC1 (a system target is locked and tak
     refusedWith(await planSql(w.manager, w.e, h, p4), '23514', T.tooDeep(h));
     refusedWith(await moveSql(w.manager, w.e, h, p4, ['1000-001-001-001-001-001']), '23514', T.tooDeep(h));
     expect(chartRows(db, w.e)).toEqual(before);
-    expect(shape(rowsOk(await planAndMove(w.manager, w.e, h, p3)))).toEqual([[0, '1000-002', '1000-001-001-001-001']]);
+    expect(shape(rowsOk(await planAndMove(w.manager, w.e, h, p3)))).toEqual([[0, '1000-002', '1000-001-001-001-002']]); // p4 holds -001 under p3
     settled(w);
   });
   // A descendant that would pass 20 characters refuses the whole move, though the moved account itself fits.

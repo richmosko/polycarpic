@@ -71,9 +71,11 @@ describe('R2: raw writes', () => {
     expect(rowOf(db, h)).toMatchObject({ parent: keyId(w, 'assets'), number: '1000-001', nature: null });
   });
   // As poly_journal in a manager's session. The guard returns at once on a no-op (G3), so a no-op SET reaches the policy's WITH CHECK alone.
-  const asJournal = async (uid: string, sql: string, p: unknown[]) => {
+  /** `moved` sets app.moved_account first, so SC13's walk (which runs right after the current_user check, ruling §5) lets the write reach the later checks. */
+  const asJournal = async (uid: string, sql: string, p: unknown[], moved?: string) => {
     const s = await openSuper(db, uid);
     try {
+      if (moved) await s.q(`SELECT set_config('app.moved_account', $1, true)`, [moved]);
       await s.q('SET LOCAL ROLE poly_journal');
       const n = (await s.q(sql, p)).length;
       await s.commit();
@@ -89,10 +91,13 @@ describe('R2: raw writes', () => {
     expect(await asJournal(w.manager.id, `UPDATE public.ledger_account SET number = number WHERE id = $1 RETURNING id`, [h])).toEqual({ ok: 1 });
   });
   // A real change of a system row as poly_journal meets 30_shape's M1 refusal first (BEFORE triggers run before WITH CHECK).
-  it('a raw poly_journal renumber of a system row meets the guard\'s M1 text; nothing changes', async () => {
+  // SC13 comes first (no setting: its text); with the setting on the row itself, M1's text.
+  it('a raw poly_journal renumber of a system row meets SC13\'s text with no setting and the guard\'s M1 text with one; nothing changes', async () => {
     const w = await world(db);
     const cash = keyId(w, 'cash');
-    expect(await asJournal(w.manager.id, `UPDATE public.ledger_account SET number = '1199' WHERE id = $1 RETURNING id`, [cash])).toEqual({ code: '23514', message: T.notEditable(cash) });
+    const sql = `UPDATE public.ledger_account SET number = '1199' WHERE id = $1 RETURNING id`;
+    expect(await asJournal(w.manager.id, sql, [cash])).toEqual({ code: '23514', message: T.outsideMove(cash) });
+    expect(await asJournal(w.manager.id, sql, [cash], cash)).toEqual({ code: '23514', message: T.notEditable(cash) });
     expect(rowOf(db, cash).number).toBe('1100');
   });
   // Mutant: the policy's USING without the manager check (a viewer's session as poly_journal would reach the row).
@@ -115,7 +120,9 @@ describe('R2: raw writes', () => {
   it('a raw poly_journal reparent of a custodial sub-account is refused: M1\'s text with 30_shape armed, 40\'s custodian text with it disabled', async () => {
     const w = await world(db);
     const to = keyId(w, 'alternative');
-    expect(await asJournal(w.manager.id, `UPDATE public.ledger_account SET parent_id = $2 WHERE id = $1 RETURNING id`, [w.cash, to])).toEqual({ code: '23514', message: T.notEditable(w.cash) });
+    const sql = `UPDATE public.ledger_account SET parent_id = $2 WHERE id = $1 RETURNING id`;
+    expect(await asJournal(w.manager.id, sql, [w.cash, to])).toEqual({ code: '23514', message: T.outsideMove(w.cash) });
+    expect(await asJournal(w.manager.id, sql, [w.cash, to], w.cash)).toEqual({ code: '23514', message: T.notEditable(w.cash) });
     const s = await openSuper(db, w.manager.id);
     try {
       await s.q('ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape');

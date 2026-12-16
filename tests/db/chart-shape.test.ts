@@ -196,8 +196,8 @@ describe('S9: column grants, pinned exactly', () => {
     expect(must(`SELECT has_table_privilege('poly_worker', 'public.tax_tag', 'SELECT')`, f.db).rows[0]![0]).toBe('f');
   });
   // S6: poly_journal's SELECT widened by exactly (parent_id, system_key, tax_tag); INSERT adds system_key.
-  it('poly_journal SELECT is exactly (id, entity_id, custodial_account_id, class, currency, nature_class, parent_id, system_key, tax_tag, inactive_at, contra since POLY-215 §2.3); INSERT includes system_key', () => {
-    expect(cols('poly_journal', 'SELECT')).toEqual(['class', 'contra', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
+  it('poly_journal SELECT is exactly (id, entity_id, custodial_account_id, class, currency, nature_class, parent_id, system_key, tax_tag, inactive_at, contra since POLY-215 §2.3, number since POLY-212 §2a); INSERT includes system_key', () => {
+    expect(cols('poly_journal', 'SELECT')).toEqual(['class', 'contra', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'number', 'parent_id', 'system_key', 'tax_tag']);
     expect(cols('poly_journal', 'INSERT')).toContain('system_key');
   });
 });

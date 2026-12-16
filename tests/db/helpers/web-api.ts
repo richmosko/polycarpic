@@ -44,6 +44,9 @@ const TABLE: Route[] = [
   route('/api/v1/entities/[id]/chart', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/chart/+server.ts')),
   route('/api/v1/entities/[id]/accounts', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/accounts/+server.ts')),
   route('/api/v1/entities/[id]/accounts/[accountId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/accounts/[accountId]/+server.ts')),
+  // POLY-212: the move routes
+  route('/api/v1/entities/[id]/accounts/[accountId]/move-preview', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/accounts/[accountId]/move-preview/+server.ts')),
+  route('/api/v1/entities/[id]/accounts/[accountId]/move', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/accounts/[accountId]/move/+server.ts')),
   route('/api/v1/entities/[id]/provider-categories', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/provider-categories/+server.ts')),
   // POLY-110: export and re-check (arch-ruling R6, R7).
   route('/api/v1/entities/[id]/export', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/export/+server.ts')),
