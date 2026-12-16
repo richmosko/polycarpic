@@ -59,8 +59,6 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
       hasEntries: r.worth.firstPostingDate !== null,
       series: { '1m': r.month, '1y': r.year },
       accounts: accountCard(r.groups, r.cards, r.sheet, { '1m': r.rowMonth, '1y': r.rowYear }, r.feeds, now),
-      // The clock the fed lines were read against, so the server's and the browser's text agree.
-      now: now.toISOString(),
       // accountGroups lists every custodial with a nature at least once and liabilityAccounts every card, so together they are every account shown.
       hasAccounts: r.cards.length > 0 || r.groups.some((g) => g.accounts.length > 0),
       summary: sum,

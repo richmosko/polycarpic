@@ -1,6 +1,6 @@
 // The dashboard's cards from the reads (POLY-63 view seam § compose.ts; DESIGN §5.2 #dashboard-book). Pure: no I/O, no clock, no float on
 // money. The input shapes are the read seam's (reads-seam.md), written structurally so this module carries no package import.
-import { institutionInitial, rangeDates, segmentWidths } from './view';
+import { fedText, institutionInitial, rangeDates, segmentWidths } from './view';
 
 type Decimal = string;
 export type NatureClass = 'cash' | 'fixed_income' | 'marketable' | 'alternative';
@@ -80,8 +80,9 @@ export type Range = '1m' | '1y';
 export interface SparkPoint { date: string; book: Decimal }
 /** A row's series per range; null on a row that carries no sparkline (investment rows, until market value: POLY-237). */
 export type SparkView = Record<Range, SparkPoint[]>;
-/** When the row's feed last ran; null when no feed covers it. */
-export interface FedView { at: string | null; stale: boolean; attention: boolean }
+/** When the row's feed last ran, and its words read against the load's one clock; null when no feed covers it. The page carries no clock of
+ *  its own, so two loads of the same data differ only where the words do. */
+export interface FedView { at: string | null; stale: boolean; attention: boolean; text: string }
 export interface AccountRowView { key: string; name: string; subtype: string; initial: string; book: Decimal; to: 'custodial' | 'ledger'; spark: SparkView | null; fed: FedView | null }
 export interface AccountGroupView { key: GroupKey; label: string; book: Decimal; accounts: AccountRowView[] }
 
@@ -104,7 +105,7 @@ function rowsLookup(series: SeriesByRange, feeds: readonly FeedStateIn[], now: D
       const f = id === null ? undefined : fed.get(id);
       if (!f) return null;
       const old = f.lastFedAt !== null && now.getTime() - Date.parse(f.lastFedAt) > STALE_AFTER_MS;
-      return { at: f.lastFedAt, stale: f.attention || old, attention: f.attention };
+      return { at: f.lastFedAt, stale: f.attention || old, attention: f.attention, text: fedText(f.lastFedAt, now) };
     },
   };
 }

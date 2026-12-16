@@ -6,7 +6,7 @@
   import Icon from '../shell/Icon.svelte';
   import { withEntity } from '../shell/shell-data';
   import type { AccountGroupView, Range } from './compose';
-  import { fedText, fedTitle, sparkLabel } from './view';
+  import { fedTitle, sparkLabel } from './view';
 
   let {
     entity,
@@ -15,7 +15,6 @@
     canManage,
     range,
     span,
-    now,
   }: {
     entity: string;
     groups: AccountGroupView[];
@@ -24,10 +23,7 @@
     /** The hero's range, and its first and last dates, which every sparkline is drawn and named over. */
     range: Range;
     span: { first: string; last: string } | null;
-    /** The moment the page was read, so the last-fed text agrees between server and browser. */
-    now: string;
   } = $props();
-  const clock = $derived(new Date(now));
   const to = $derived(withEntity('/custodial-accounts', entity));
   const gl = $derived(withEntity('/general-ledger', entity));
   const link = 'focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none';
@@ -84,11 +80,11 @@
                     <span class={['fed text-xs whitespace-nowrap', a.fed.stale && 'is-stale', a.fed.stale ? 'text-foreground font-semibold' : 'text-muted-foreground']} data-testid="account-fed" data-stale={a.fed.stale}>
                       {#if a.fed.at}
                         <time class="inline-flex items-center gap-1" datetime={a.fed.at} title={fedTitle(a.fed.at, a.fed.attention)}
-                          >{#if a.fed.stale}<Icon name="alert" class="text-warning size-[13px] shrink-0" />{/if}{fedText(a.fed.at, clock)}</time
+                          >{#if a.fed.stale}<Icon name="alert" class="text-warning size-[13px] shrink-0" />{/if}{a.fed.text}</time
                         >
                       {:else}
                         <span class="inline-flex items-center gap-1" title={a.fed.attention ? 'Its connection needs attention: Custodial Accounts › Connections.' : undefined}
-                          >{#if a.fed.stale}<Icon name="alert" class="text-warning size-[13px] shrink-0" />{/if}{fedText(null, clock)}</span
+                          >{#if a.fed.stale}<Icon name="alert" class="text-warning size-[13px] shrink-0" />{/if}{a.fed.text}</span
                         >
                       {/if}
                     </span>

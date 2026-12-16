@@ -47,7 +47,7 @@
   {#key d.entityId}
     <NetWorthHero entity={d.entityId} figure={formatMoney(d.netWorth)} change={d.change} hasEntries={d.hasEntries} series={d.series} bind:range />
     <div class="mb-6 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-6 max-md:grid-cols-1">
-      <AccountsCard entity={d.entityId} groups={d.accounts} hasAccounts={d.hasAccounts} canManage={d.canManage} {range} span={spanOf(d.series[range])} now={d.now} />
+      <AccountsCard entity={d.entityId} groups={d.accounts} hasAccounts={d.hasAccounts} canManage={d.canManage} {range} span={spanOf(d.series[range])} />
       <SummaryCard entity={d.entityId} assets={d.summary.assets} liabilities={d.summary.liabilities} />
     </div>
     <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-6 max-md:grid-cols-1">
