@@ -39,3 +39,18 @@ The three gl-* files on the same tree: 113/113 green.
 **Cause: the plan's row estimate, not the load.** The one-pass statement has the same work as before: the sorts still spill 2.9 MB, and execution is about 111 ms, against 121 + 62 for the two statements before. But the planner estimates 800 million rows out of the `kept` CTE (Merge Left Join against `pair`, estimated 8 million, actual 0). Its total cost is 4.8 × 10^8, past `jit_inline_above_cost` and `jit_optimize_above_cost` (500,000 each). So every call pays 270 ms to compile 97 functions. Before, the two statements cost 2.4 × 10^5 and 1.9 × 10^5: JIT compiled them, but did not optimise or inline, and took 16 and 9 ms.
 Fix options (backend's): make the estimate sane, for example by building `pair` so the planner sees it as small (an EXISTS or a semi-join instead of an outer join over the CTE); or `SET LOCAL jit = off` inside the read's transaction. Either should bring the register to about 110 ms (unmeasured). The run-to-run spread was 10 ms, and the load was under one per core.
 allTotal costs about 4 ms per list read (one seq scan of 40,000 entries). The list's 6 ms rise is that count plus JIT noise.
+
+## Register, form A (window over the pair key) — backend-lead-206, 2026-12-16
+
+Tree 9ce5d2448, the same bench (tests/db/bench/gl-measure.bench.ts), one run in the lead's slot. `uptime` load 2.93 / 3.52 / 3.66 before and
+3.02 / 3.45 / 3.62 after, on 10 cores; no other container was up.
+
+| Read | p50 ms | slowest ms | Guard |
+|---|---|---|---|
+| accountRegister (Petty cash, page 1, size 25) | 98 | 99 | pass |
+| chartTree (today) | 142 | 144 | pass (not changed here; the lead's ruling keeps it as is) |
+| journalEntries, last 365 days, date_desc | 48 | 50 | pass |
+
+Plan of the register's main statement: execution 117 ms under EXPLAIN ANALYZE (instrumented); no JIT line, so the 800M-row estimate is gone.
+Its main cost is two window sorts over the account's 40,000 entries (the pair key, then the running balance), each spilling about 3 MB to
+disk (external merge). Forms B (index lookups) and C (jit off) were prepared and not run: form A passes on its first run.
