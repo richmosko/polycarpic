@@ -9,25 +9,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { atLeast, effectiveMod, goVersion } from './gobin.ts';
 import { ROOT, sh } from './stack.ts';
 
-/** `go version -m` output -> the effective x/net version (a `=>` replacement wins), or null. */
-const effectiveMod = (out: string, mod: string): string | null => {
-  const ls = out.split('\n');
-  const q = mod.replace(/[.\/]/g, '\\$&');
-  const i = ls.findIndex((l) => new RegExp(`^\\s*dep\\s+${q}\\s`).test(l));
-  if (i < 0) return null;
-  const rep = new RegExp(`^\\s*=>\\s+${q}\\s+(v\\S+)`).exec(ls[i + 1] ?? '');
-  return rep ? rep[1]! : (new RegExp(`${q}\\s+(v\\S+)`).exec(ls[i]!)?.[1] ?? null);
-};
 const effectiveXNet = (out: string) => effectiveMod(out, 'golang.org/x/net');
-const atLeast = (v: string, min: string) => {
-  const a = v.replace(/^v/, '').split('.').map(Number), b = min.replace(/^v/, '').split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
-  return true;
-};
-/** `go version -m` output -> the Go release the binary was compiled with (its first line, `<path>: go1.27.5`), or null. */
-const goVersion = (out: string): string | null => /^\S.*: go(\d+\.\d+(?:\.\d+)?)/.exec(out)?.[1] ?? null;
 /** `go env -json` output -> the checksum-weakening settings found. */
 const weakChecksums = (env: Record<string, string>): string[] => {
   const bad: string[] = [];

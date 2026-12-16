@@ -100,6 +100,24 @@ describe('POLY-174i: the Caddy runtime stage raises OpenSSL and busybox to the f
   });
 });
 
+describe('POLY-234: rclone is built from pinned inputs (no release carries x/net 0.64.0 yet)', () => {
+  const code = () => lines('infra/backup/tools.Dockerfile').filter((l) => !l.trim().startsWith('#')).join('\n');
+  it.each([
+    ['the Go toolchain by version and digest', 'FROM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build'],
+    ['the rclone source release by version', 'ARG RCLONE_VERSION=v1.76.0'],
+    ['the rclone source archive by SHA-256', 'ARG RCLONE_SHA256=fa2b2e4ae56c4f1b91102285b736596e2a028be77cb2aaa5a0df53f3a7fc5902'],
+    ['the archive check', 'echo "$RCLONE_SHA256  /rclone.tgz" | sha256sum -c -'],
+    ['x/net raised by version', 'go get golang.org/x/net@v0.64.0'],
+    ['x/net by its module hash', 'grep -qxF "golang.org/x/net v0.64.0 h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=" go.sum'],
+  ])('pins %s', (_name, want) => {
+    expect(code()).toContain(want); // red: the pin taken out or changed
+  });
+  it.each(['GOSUMDB', 'GONOSUMDB', 'GONOSUMCHECK', 'GONOVERIFY', 'GOPRIVATE', 'GOINSECURE', 'GOFLAGS', 'GOPROXY', 'GOTOOLCHAIN', '-insecure'])(
+    'does not contain %s', (tok) => {
+      expect(code().includes(tok), tok).toBe(false); // red: Go checksum verification or the toolchain pin weakened
+    });
+});
+
 describe('R8: renovate.json', () => {
   const WANT = {
     $schema: 'https://docs.renovatebot.com/renovate-schema.json',

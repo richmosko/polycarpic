@@ -22,7 +22,7 @@ const NO_APT_UPGRADE: Record<string, string> = {
 /** The ruled installs (a new package needs its own ruling). `earlier` is for stages that do not ship. */
 const RULED: Record<string, { final: RegExp[]; earlier: RegExp[] }> = {
   'infra/postgres/Dockerfile': { final: [/^age=\S+$/], earlier: [] },
-  'infra/backup/tools.Dockerfile': { final: [/^ca-certificates$/, /^curl$/], earlier: [/^ca-certificates$/, /^curl$/, /^unzip$/] },
+  'infra/backup/tools.Dockerfile': { final: [/^ca-certificates$/, /^curl$/], earlier: [] },
 };
 
 const stagesOf = (text: string): string[][] => {
@@ -88,7 +88,7 @@ describe('R3: every Dockerfile build.yml builds follows the apt rules and upgrad
   const UPGRADE = ' && apt-get -y --no-install-recommends upgrade';
   it.each<[string, (t: string) => string]>([
     ['(a) the upgrade removed', (t) => t.replace(UPGRADE, '')],
-    ['the upgrade only in the stage that does not ship', (t) => t.replace(UPGRADE, '').replace('RUN apt-get update', `RUN apt-get update${UPGRADE}`)],
+    ['the upgrade only in the stage that does not ship', (t) => t.replace(UPGRADE, '').replace(' AS build\n', ` AS build\nRUN apt-get update${UPGRADE}\n`)],
     ['a simulated upgrade', (t) => t.replace(UPGRADE, ' && apt-get -s upgrade')],
     ['a swallowed failure', (t) => t.replace(' && rm -rf /var/lib/apt/lists/*', ' || true')],
     ['no update before the upgrade', (t) => t.replace(`RUN apt-get update${UPGRADE}`, 'RUN apt-get -y upgrade')],
