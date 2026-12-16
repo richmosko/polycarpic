@@ -340,10 +340,15 @@ describe('rate limit and the log (SC9)', () => {
     // a two-line body that passes the schema and that the ledger refuses without writing (422 unbalanced): each request counts, none writes
     const unbalanced = body([line(w.expenses, 'debit', '1.00'), line(w.income, 'credit', '2.00')]);
     const answers: number[] = [];
-    for (let i = 0; i < 61; i++) answers.push((await postEntryRoute(w, u, unbalanced)).status);
-    expect(answers.slice(0, 60).every((x) => x === 422), 'the first 60 are 422 unbalanced').toBe(true);
-    expect(answers[60]).toBe(429);
-    expect(refusal(await correctRoute(w, u, '00000000-0000-4000-8000-00000000dead', body()))).toEqual(refused(429, 'too_many'));
+    // the windows are fixed epoch minutes: Date is held 1 s into the next minute, so every request shares one window (PR #247: G10 crossed a minute)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime((Math.floor(Date.now() / 60_000) + 1) * 60_000 + 1_000);
+      for (let i = 0; i < 61; i++) answers.push((await postEntryRoute(w, u, unbalanced)).status);
+      expect(answers.slice(0, 60).every((x) => x === 422), 'the first 60 are 422 unbalanced').toBe(true);
+      expect(answers[60]).toBe(429);
+      expect(refusal(await correctRoute(w, u, '00000000-0000-4000-8000-00000000dead', body()))).toEqual(refused(429, 'too_many'));
+    } finally { vi.useRealTimers(); }
   });
   it('a 201 logs journal.manual_posted with entity_id, kind, line_count and nothing else of the entry; a correction logs journal.manual_corrected with entity_id and kind', async () => {
     clearLog();

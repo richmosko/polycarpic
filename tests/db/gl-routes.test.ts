@@ -291,7 +291,7 @@ describe('G10: the ledger_read bucket, 120 a minute per account, on the four API
     const p = pathOf(r, A.e, r === 'entry' ? aFixed : undefined);
     // The limiter's window is a fixed wall-clock minute: the clock is held so all 121 calls fall in one window (Date only; timers run).
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now());
+    vi.setSystemTime(Date.now()); // the limiter reads Date.now at each call (PR #247), so the held clock reaches it
     const answers: Answer[] = [];
     try {
       for (let i = 0; i < 121; i++) answers.push(await api('GET', p, { handle: u.handle }));
