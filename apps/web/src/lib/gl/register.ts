@@ -52,6 +52,13 @@ export function yearLine(row: RegisterRow, a: { contra: boolean; normalSide: 'de
   return { year, amount: registerFigure(row.balance, a), next: String(Number(year) + 1) };
 }
 
+/** A reversed row's or a reversal's second line: "reversed by JE-000043, Jan 5, 2026" / "reversal of JE-000038, Dec 18, 2025". */
+export function registerLinkLine(row: Pick<RegisterRow, 'status' | 'link'>): string | null {
+  if (!row.link) return null;
+  const to = `${journalId(row.link.journalNumber)}, ${longDate(row.link.postingDate)}`;
+  return row.status === 'reversal' ? `reversal of ${to}` : row.status === 'reversed' ? `reversed by ${to}` : null;
+}
+
 /** A date as a row shows it: the year only when it is not the as-of year. */
 export const rowDate = (date: string, asOf: string): string => (date.slice(0, 4) === asOf.slice(0, 4) ? shortDate(date) : longDate(date));
 

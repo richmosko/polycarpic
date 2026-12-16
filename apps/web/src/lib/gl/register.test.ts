@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountRegister, EntryLeg, LedgerEntry, RegisterRow } from '@poly/ledger/chart';
-import { blocksOf, headOf, legAmount, parentsOf, postedByText, registerFigure, rowDate, statusOf, yearLine } from './register';
+import { blocksOf, headOf, registerLinkLine, legAmount, parentsOf, postedByText, registerFigure, rowDate, statusOf, yearLine } from './register';
 
 const acct = (o: Partial<AccountRegister['account']> = {}): AccountRegister['account'] => ({
   id: 'a',
@@ -25,6 +25,7 @@ const row = (o: Partial<RegisterRow> = {}): RegisterRow => ({
   credit: '0.00',
   balance: '17634.75',
   lastOfYear: false,
+  link: null,
   ...o,
 });
 
@@ -59,6 +60,11 @@ describe('rows', () => {
   it('the year line sits on the newest row of the older year', () => {
     expect(yearLine(row({ postingDate: '2025-12-18', balance: '26740.00', lastOfYear: true }), { contra: false, normalSide: 'debit' })).toEqual({ year: '2025', amount: '$26,740.00', next: '2026' });
     expect(yearLine(row(), { contra: false, normalSide: 'debit' })).toBeNull();
+  });
+  it('a reversed pair names each other with the date', () => {
+    expect(registerLinkLine(row({ status: 'reversed', link: { journalNumber: '43', postingDate: '2026-01-05' } }))).toBe('reversed by JE-000043, Jan 5, 2026');
+    expect(registerLinkLine(row({ status: 'reversal', link: { journalNumber: '38', postingDate: '2025-12-18' } }))).toBe('reversal of JE-000038, Dec 18, 2025');
+    expect(registerLinkLine(row())).toBeNull();
   });
   it('rowDate shows the year off the as-of year', () => {
     expect(rowDate('2026-01-05', '2026-09-12')).toBe('Jan 5');

@@ -11,7 +11,7 @@
   import { INACTIVE_COPY } from '../../../../lib/accounts/copy-manage';
   import EntryDetail from '../../../../lib/gl/EntryDetail.svelte';
   import { columnAmount } from '../../../../lib/gl/figures';
-  import { headOf, isMutedStatus, registerFigure, rowDate, statusOf, yearLine } from '../../../../lib/gl/register';
+  import { headOf, isMutedStatus, registerLinkLine, registerFigure, rowDate, statusOf, yearLine } from '../../../../lib/gl/register';
   import Icon from '../../../../lib/shell/Icon.svelte';
   import { withEntity } from '../../../../lib/shell/shell-data';
   import { journalId } from '../../../../lib/transactions/requests';
@@ -109,7 +109,7 @@
                 </td>
                 <td class="reg-id mono"><a class="je-link" href={jeHref(r.journalNumber)} title="Open {id} in General Ledger">{id}</a></td>
                 <td class="muted nowrap reg-date">{rowDate(r.postingDate, reg.asOf)}</td>
-                <td class="reg-desc"><span class:is-struck={r.status === 'reversed'}>{r.description}</span></td>
+                <td class="reg-desc"><span class:is-struck={r.status === 'reversed'}>{r.description}</span>{#if registerLinkLine(r)}<span class="row-sub">{registerLinkLine(r)}</span>{/if}</td>
                 <td class="reg-status" class:is-posted={r.status === 'posted'}>
                   {#if st.kind === 'corrected'}<span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>{st.label}</span>{:else if st.kind === 'reversed'}<span class="badge badge-reversed badge-sm">{st.label}</span>{:else}<span class="badge badge-outline badge-sm">{st.label}</span>{/if}
                 </td>

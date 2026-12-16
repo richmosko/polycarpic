@@ -131,7 +131,7 @@
   const label = $derived(rangeLabel(preset, range));
   const pages = $derived(list ? Math.max(1, Math.ceil(list.total / list.size)) : 1);
   /** The count of every entry at any date, when the read sends it. */
-  const all = $derived((list as (JournalList & { all?: number }) | null)?.all ?? null);
+  const all = $derived(list?.allTotal ?? null);
   const correctHref = (e: LedgerEntry) => `/transactions?${new URLSearchParams({ entity: entityId, entry: e.entryId })}`;
   const count = $derived(list ? (all !== null ? `${list.total.toLocaleString('en-US')} of ${all.toLocaleString('en-US')} entries` : `${list.total.toLocaleString('en-US')} ${list.total === 1 ? 'entry' : 'entries'}`) : '');
 </script>
