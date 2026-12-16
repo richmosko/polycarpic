@@ -33,16 +33,18 @@ import { must } from './sql';
 import { api, type Answer } from './web-api';
 
 // ------------------------------------------------------------------ the seam (backend-lead-206); names settled with them, one place
+// Seam @ 2f9a21cd5 (process/cairn/reviews/POLY-206/test-seam.md): query values are strings as received; asOf is positional and defaults to UTC today.
 export type Ledger = {
-  chartTree: (tx: any, e: string, o?: { asOf?: string }) => Promise<any>;
-  accountRegister: (tx: any, e: string, accountId: string, o?: { asOf?: string; page?: number; size?: number }) => Promise<any>;
-  journalEntries: (tx: any, e: string, o: { from: string; to: string; sort?: string; page?: number; size?: number; focus?: string }) => Promise<any>;
+  chartTree: (tx: any, e: string, asOf?: string) => Promise<any>;
+  accountRegister: (tx: any, e: string, accountId: string, q: { page?: string | null; size?: string | null }, asOf?: string) => Promise<any>;
+  journalEntries: (tx: any, e: string, q: { from?: string | null; to?: string | null; sort?: string | null; page?: string | null; size?: string | null; focus?: string | null }) => Promise<any>;
   ledgerEntry: (tx: any, e: string, entryId: string) => Promise<any>;
   netWorth: (tx: any, e: string, asOf: string) => Promise<any>;
-  custodialAccounts: (tx: any, e: string, asOf: string) => Promise<any[]>;
+  custodialSummary: (tx: any, e: string, asOf: string) => Promise<any[]>;
   LedgerRefused: new (...a: any[]) => Error;
+  LedgerInputError: new (...a: any[]) => Error;
   /** The Principal's Q-P2 answer, one constant in the read. */
-  CHART_PERIOD: 'ytd' | 'mtd';
+  CATEGORY_PERIOD: 'month' | 'year';
 };
 export const gl = async (): Promise<Ledger> => (await import('../../../packages/ledger/src/index.ts')) as any;
 
@@ -52,8 +54,8 @@ export const journalPath = (e: string) => `/api/v1/entities/${e}/journal-entries
 export const entryPath = (e: string, entryId: string) => `/api/v1/entities/${e}/journal-entries/${entryId}`;
 export const get = (u: User | null, path: string): Promise<Answer> => api('GET', path, { handle: u?.handle });
 
-// ------------------------------------------------------------------ money: compare in cents, so the 2-or-4-places format is pinned once, elsewhere
-const MONEY = /^-?\d+\.\d{2}(\d{2})?$/;
+// ------------------------------------------------------------------ money: two decimals (seam), compared in cents
+const MONEY = /^-?\d+\.\d{2}$/; // the seam's money2: two decimals, signed
 export function cents(s: unknown): bigint {
   expect(typeof s === 'string' && MONEY.test(s), `money string, got ${JSON.stringify(s)}`).toBe(true);
   const [w, f = ''] = (s as string).replace('-', '').split('.');

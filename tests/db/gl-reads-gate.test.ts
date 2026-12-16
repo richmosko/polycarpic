@@ -43,8 +43,8 @@ type Read = 'chartTree' | 'accountRegister' | 'journalEntries' | 'ledgerEntry';
 const call = (u: User, read: Read, e: string, o: { account?: string; entry?: string; focus?: string } = {}) =>
   asUser(u, (_q, tx) => {
     switch (read) {
-      case 'chartTree': return L.chartTree(tx, e, { asOf: '2026-12-31' });
-      case 'accountRegister': return L.accountRegister(tx, e, o.account ?? aAccount, { asOf: '2026-12-31' });
+      case 'chartTree': return L.chartTree(tx, e, '2026-12-31');
+      case 'accountRegister': return L.accountRegister(tx, e, o.account ?? aAccount, {}, '2026-12-31');
       case 'journalEntries': return L.journalEntries(tx, e, { ...RANGE, ...(o.focus ? { focus: o.focus } : {}) });
       case 'ledgerEntry': return L.ledgerEntry(tx, e, o.entry ?? aEntry);
     }
@@ -100,7 +100,7 @@ describe('G9: query cost', () => {
           return typeof v === 'function' ? v.bind(t) : v;
         },
       });
-      return L.chartTree(wrap, e, { asOf: '2026-12-31' });
+      return L.chartTree(wrap, e, '2026-12-31');
     });
     return n;
   };

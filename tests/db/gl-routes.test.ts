@@ -116,8 +116,8 @@ describe('G8: inputs bounded, after the gate; 400 invalid', () => {
     ['from after to', '?from=2026-12-31&to=2026-01-01'],
     ['an impossible date', '?from=2026-02-30&to=2026-12-31'],
     ['a date in another form', '?from=01/02/2026&to=2026-12-31'],
-    ['no from', '?to=2026-12-31'],
-    ['no to', '?from=2026-01-01'],
+    ['an empty from (empty is a bad value, not absent)', '?from=&to=2026-12-31'],
+    ['an empty sort', '?from=2026-01-01&to=2026-12-31&sort='],
   ])('the journal list: %s -> 400 invalid [red if: dates are not checked]', async (_l, q) => {
     expect(shape(await get(A.manager, `${journalPath(A.e)}${q}`))).toEqual(INVALID);
   });
@@ -218,10 +218,10 @@ describe('G6 and Q-S1: the bodies carry exactly the ruled keys', () => {
     expect(Object.keys(reg).sort()).toEqual(['account', 'asOf', 'balance', 'page', 'rows', 'size', 'total']);
     expect(Object.keys(reg.rows[0]).sort()).toEqual(['balance', 'credit', 'debit', 'description', 'entryId', 'journalNumber', 'postingDate', 'status']);
     const list = (await get(A.manager, `${journalPath(A.e)}${Q}`)).body;
-    expect(Object.keys(list).sort()).toEqual(['from', 'page', 'rows', 'size', 'to', 'total']);
-    expect(Object.keys(list.rows[0]).sort()).toEqual(['amount', 'description', 'entryId', 'journalNumber', 'postedBy', 'postingDate', 'replaces', 'reversedBy', 'reverses', 'status']);
+    expect(Object.keys(list).sort()).toEqual(['from', 'page', 'rows', 'size', 'sort', 'to', 'total']);
+    expect(Object.keys(list.rows[0]).sort()).toEqual(['amount', 'corrects', 'description', 'entryId', 'journalNumber', 'postedBy', 'postingDate', 'reversedBy', 'reverses', 'status']);
     const ent = (await get(A.manager, entryPath(A.e, aFixed))).body;
-    expect(Object.keys(ent).sort()).toEqual(['amount', 'canCorrect', 'description', 'entryId', 'journalNumber', 'lines', 'postedAt', 'postedBy', 'postingDate', 'source', 'status', 'trail']);
+    expect(Object.keys(ent).sort()).toEqual(['amount', 'canCorrect', 'description', 'entryId', 'journalNumber', 'lines', 'postedAt', 'postedBy', 'postingDate', 'reversedBy', 'reverses', 'source', 'status', 'trail']);
     for (const leg of ent.lines) {
       expect(Object.keys(leg).sort()).toEqual(['accountId', 'amount', 'class', 'contra', 'custodial', 'memo', 'normalSide', 'number', 'path', 'side', 'taxTag']);
       expect(typeof leg.custodial).toBe('boolean');
