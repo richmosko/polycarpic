@@ -180,8 +180,8 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
  * are listed, the running balance restarts at zero each 1 January, `balance` is the year to date as the chart reads it, and `lastOfYear` marks
  * the newest row of each year before asOf's. On any other account `balance` is every line dated on or before `asOf`.
  *
- * One statement (the lead's ruling on qa-measure.md): the account's entries are read once (`ent`, materialized); the pairs are found by a hash
- * join, not a probe per row; the running balance and `lastOfYear` share one window sort; the count, the balance and the page come from that one
+ * One statement (the lead's ruling on qa-measure.md): the account's entries are read once (`ent`, materialized); the pairs are found by a window over
+ * their shared key, not a join (a join's estimate grew past the JIT threshold); the running balance and `lastOfYear` share one window sort; the count, the balance and the page come from that one
  * pass, and the count row is always returned, so a page past the end still carries the total.
  */
 export async function accountRegister(tx: Tx, entityId: string, accountId: string, q: RegisterQuery, asOf: string = utcToday()): Promise<AccountRegister> {
@@ -211,7 +211,8 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
   const yearly = a.class === 'income' || a.class === 'expense';
   const yearStart = `${asOf.slice(0, 4)}-01-01`;
   // Fixed fragments only (G8): no sql.raw.
-  const sameYear = yearly ? sql` AND date_part('year', o.posting_date) = date_part('year', x.posting_date)` : sql``;
+  // On a balance-sheet account every pair is in one "year" (0), so a pair in ent is always hidden.
+  const yearOf = yearly ? sql`date_part('year', x.posting_date)` : sql`0`;
   const year = yearly ? sql`date_part('year', k.posting_date)` : sql`0`;
   // The chart's figure: income and expense from 1 January of asOf's year (CATEGORY_PERIOD is the year), anything else from the first line.
   const inBalance = yearly ? sql`e.posting_date >= ${yearStart}::date` : sql`true`;
@@ -231,18 +232,16 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
         FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
        WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date
        GROUP BY e.id),
-    -- Every reversal whose original is also in ent: that original reads reversed; the pair is hidden when the year rule allows (one hash join).
-    pair AS MATERIALIZED (
-      SELECT x.id AS rid, o.id AS oid, (true${sameYear}) AS hide
-        FROM ent x JOIN ent o ON o.id = x.reverses_entry_id),
-    hidden AS (
-      SELECT rid AS id FROM pair WHERE hide UNION ALL SELECT oid FROM pair WHERE hide),
+    -- An original and its reversal share one pair key (the original's id). A key held twice in ent is a pair both dated on or before asOf: the
+    -- original reads reversed, and the pair is hidden when the year rule allows. A window, not a join, so no estimate grows past ent's rows.
+    paired AS (
+      SELECT x.*, count(*) OVER pk AS in_ent, min(${yearOf}) OVER pk AS y0, max(${yearOf}) OVER pk AS y1
+        FROM ent x
+      WINDOW pk AS (PARTITION BY coalesce(x.reverses_entry_id, x.id))),
     kept AS MATERIALIZED (
-      SELECT k.*, rp.oid IS NOT NULL AS paired
-        FROM ent k
-        LEFT JOIN pair rp ON rp.oid = k.id
-        LEFT JOIN hidden h ON h.id = k.id
-       WHERE h.id IS NULL),
+      SELECT k.*, (k.reverses_entry_id IS NULL AND k.in_ent = 2) AS paired
+        FROM paired k
+       WHERE NOT (k.in_ent = 2 AND k.y0 = k.y1)),
     run AS (
       SELECT k.*, sum(k.net) OVER w AS after, lead(k.id) OVER w AS next_id
         FROM kept k
