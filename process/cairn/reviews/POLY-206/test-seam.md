@@ -12,7 +12,7 @@ Binding: the lead's plan (POLY-206.md, two comments) and seceng's G1–G13 (`sec
 | `accountRegister` | `(tx, entityId, accountId, q: RegisterQuery, asOf = UTC today) → AccountRegister` | `LedgerRefused`; `LedgerInputError('invalid')` |
 | `journalEntries` | `(tx, entityId, q: JournalQuery) → JournalList` | `LedgerRefused`; `LedgerInputError('invalid')` |
 | `ledgerEntry` | `(tx, entityId, entryId) → LedgerEntry` | `LedgerRefused` |
-| `CATEGORY_PERIOD` | `'month' \| 'year'`, now `'month'` (as drawn) | Q-P2 flips this one line |
+| `CATEGORY_PERIOD` | `'month' \| 'year'`, set to `'year'` (the Principal, Q-P2) | one line |
 | `LEDGER_PAGE_SIZES` `[25, 50, 100]`, `LEDGER_MAX_PAGE` `100000`, `JOURNAL_SORTS` | constants | |
 
 `chartBalances(tx, entityId, asOf)` is package-internal (reached through `chartTree`; not in the export list). The export list in
@@ -45,8 +45,11 @@ Order inside every read: `has_role(entity,'viewer')` first (G1) → `LedgerRefus
 
 ## Semantics the reds can pin
 
+- Money: every figure is text at exactly two decimals, signed where it can be negative (`-12.34`), never `-0.00`; `debit`, `credit` and `amount` are unsigned.
+- `asOf` is a positional optional argument: `chartTree(tx, e, asOf?)`, `accountRegister(tx, e, accountId, { page, size }, asOf?)`.
+
 - `asOf` = UTC today by default. A line counts when `posting_date ≤ asOf`.
-- Income/expense rows count `period` = [start of CATEGORY_PERIOD containing asOf, asOf]; balance-sheet rows count everything ≤ asOf.
+- Income/expense rows, and their class totals, count `period` = [1 Jan of asOf's year, asOf] (CATEGORY_PERIOD `year`); so Income total − Expenses total = `equity.netIncome`. Balance-sheet rows count everything ≤ asOf.
 - RE = income − expense dated before 1 Jan of asOf's year; NI = income − expense dated 1 Jan … asOf (credit-positive).
 - Register (Q-A1, the lead's case): an original and its reversal are left out together **only when both are dated ≤ asOf**; a reversal dated
   after asOf has not happened, so its original is a row (status `posted`, or `corrected` if it replaces one) and counts. Hence the first

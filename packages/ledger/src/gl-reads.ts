@@ -6,10 +6,10 @@ import type { Tx } from '@poly/db';
 import type { AccountRegister, JournalList, JournalQuery, LedgerEntry, RegisterQuery } from './chart-types.ts';
 
 /**
- * The period the chart's income and expense rows count, ending `asOf`: `month` is the month to date (as drawn), `year` the year to date. The
- * Principal's answer on Q-P2 changes this one line and its test.
+ * The period the chart's income and expense rows count, ending `asOf`: `year` is 1 January of asOf's year to asOf (the Principal, Q-P2), so
+ * Income less Expenses on the chart equals the Net income line; `month` would be the month to date.
  */
-export const CATEGORY_PERIOD: 'month' | 'year' = 'month';
+export const CATEGORY_PERIOD: 'month' | 'year' = 'year';
 
 /** What chartTree adds to the chart (package-internal; reached through chartTree). Keyed by account id. */
 export interface ChartBalances {
