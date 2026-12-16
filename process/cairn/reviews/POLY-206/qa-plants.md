@@ -33,6 +33,8 @@ Final plain run of the three files: 106/106 green (after the G10 clock fix below
 | Income − Expenses | rows read the month, NI the year | totals: Income − Expenses = NI on glBooks; period pin | yes |
 | Year restart | no `PARTITION BY` year in the running balance | totals: Groceries at 2026-01-31 | yes (on the lastOfYear build; see below) |
 | Cross-year pair | `yearly` false in registerEntries | totals: Groceries at 2026-01-31 (pair hidden) | yes (on the lastOfYear build) |
+| G12 (e2e) | `{@html p.text}` in the chart row name (CategoriesView) and `{@html t.label}` in the map tile and small list (MapTab), local build | gl.spec.ts: G12 chart/register case and G12 map case (the canary text missing, parsed as an img) | yes |
+| G12 (scan) | `el.innerHTML = label` in MapTab.svelte | gl-text.qa.test.ts: no HTML sink in lib/gl, routes/general-ledger, lib/journal | yes |
 
 ## Findings
 
@@ -40,4 +42,6 @@ Final plain run of the three files: 106/106 green (after the G10 clock fix below
 - **Year restart and cross-year pair: first reading masked.** The first runs came before the lastOfYear build, while those tests were already red on `lastOfYear: false`. So both plants were run again on 45abb9972, where each was the only red: Groceries at 2026-01-31. That makes two extra invocations in the same slot.
 - The year-restart plant leaves Wages green by construction: its only row is in 2025, so the balance is the same with or without a restart. Groceries carries the rule.
 - **G10 test fault (fixed):** the first plain run had one red: the chart's 121st call answered 200, because the limiter's one-minute wall-clock window rolled over during the loop. The test now holds `Date` (vi fake timers, Date only) for its 121 calls, with no 122nd call. A second plain run was then 106/106.
-- Not planted, out of this file: G12 (the e2e and the source scan wait on frontend's screens) and the §3.6 measurement (its own slot).
+- G12 (seceng M1), 2026-12-16 at a84113834: gl.spec.ts against gl-fixtures.ts. The canary account name `<img src=x onerror=alert(1)>` is checked on the chart row, the canary's own register, the map tile or its too-small list, and a Transactions popover. Hostile description text is checked on the register row and the Journal entries row. Each case asserts the literal text, no `img`, and no dialog. On the plant, the chart case and the map case went red and the other cases kept their plain results.
+- The database refuses bidi controls (U+061C, U+200E/F, U+202A–E, U+2066–9) and C0/C1 controls in `journal_entry.description` and `journal_line.memo` at every writer (0039's `*_text_check`, a CHECK that replica mode does not bypass). So the stored hostile text is mixed-direction Hebrew and Arabic with markup (`<b>`, `<i>`), planted at insert as a 'manual' entry. The legs draw no memo, so the memo is not a G12 surface on these screens.
+- The §3.6 register figure (O1) is backend's re-measure at d0e2530ba: 98/99 ms, under the 150 ms guard.
