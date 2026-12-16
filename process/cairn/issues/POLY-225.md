@@ -31,3 +31,7 @@ Carries POLY-236's last criterion: at this loop's close, compare the lead with t
 ### @team-lead — 2026-12-16
 
 Tier Full (the Principal, 2026-12-16: "approve all three tiers, start POLY-M2d"). The drawings come first, on `phase/plan-m2d-design`, with POLY-226's. Open for the Principal, one at a time: what a viewer sees of an account number in search (ARCH says none, the issue note of 2026-10-02 says masked); the search surface itself.
+
+### @team-lead — 2026-12-16
+
+Decided by the Principal, 2026-12-16 ("approve, show viewers the last four digits"): form B. A viewer sees an account's last four characters in search, as on Custodial Accounts (SECURITY §4.2, "Read linked-account name and last-4"). The architect corrects the Search row of ARCH §2.4, which says the opposite. Still open: pending drafts in search (the designer left them out).
