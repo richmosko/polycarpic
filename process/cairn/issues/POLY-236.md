@@ -1,7 +1,7 @@
 ---
 id: POLY-236
 title: Lead context diet
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [.claude/agents/**, .claude/roles/**, .claude/hooks/**, .claude/skills/**, CLAUDE.md, README.md, process/WORKFLOW.md, process/DECISIONS.md, process/STATE.md, tests/workflow/**, scripts/cairn/**, process/cairn/issues/POLY-236.md, process/cairn/reviews/POLY-236/**]
 labels: [tooling]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/250
 created: 2026-12-16
 updated: 2026-12-16
 ---
