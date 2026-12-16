@@ -91,6 +91,8 @@ describe('the policies on the ledger tables, whole (K3, K6.1)', () => {
       'ledger_account | ledger_account_insert | INSERT | {poly_app} | PERMISSIVE |  | app.has_role(entity_id, \'manager\'::text)',
       'ledger_account | ledger_account_journal_delete | DELETE | {poly_journal} | PERMISSIVE | ((system_key IS NULL) AND (custodial_account_id IS NULL) AND app.has_role(entity_id, \'manager\'::text)) | ',
       'ledger_account | ledger_account_journal_select | SELECT | {poly_journal} | PERMISSIVE | true | ',
+      // POLY-212 §1 (MF1): the move writer's UPDATE; USING has no system filter, WITH CHECK refuses a system or custodial row.
+      "ledger_account | ledger_account_journal_update | UPDATE | {poly_journal} | PERMISSIVE | app.has_role(entity_id, 'manager'::text) | ((system_key IS NULL) AND (custodial_account_id IS NULL) AND app.has_role(entity_id, 'manager'::text))",
       'ledger_account | ledger_account_purge_delete | DELETE | {poly_purge} | PERMISSIVE | true | ',
       'ledger_account | ledger_account_purge_select | SELECT | {poly_purge} | PERMISSIVE | true | ',
       'ledger_account | ledger_account_seed_insert | INSERT | {poly_journal} | PERMISSIVE |  | true',
