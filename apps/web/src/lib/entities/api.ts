@@ -2,7 +2,8 @@
 // maps the code to the drawn words, and nothing the service sends is ever shown.
 import type { Role } from './copy';
 
-export type Answer = { status: number; code: string | null; withdrawnOffer?: Role };
+/** `body`: the parsed answer, for the few callers that read more than the code (POLY-209: the new entity's id, a copy refusal's fields). */
+export type Answer = { status: number; code: string | null; withdrawnOffer?: Role; body?: unknown };
 
 export async function send(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, fetcher: typeof fetch = fetch): Promise<Answer> {
   try {
@@ -11,7 +12,7 @@ export async function send(method: 'POST' | 'PATCH' | 'DELETE', path: string, bo
     const data: unknown = await r.json().catch(() => null);
     const code = data && typeof data === 'object' ? (data as { code?: unknown }).code : null;
     const offer = data && typeof data === 'object' ? (data as { withdrawnOffer?: unknown }).withdrawnOffer : null;
-    return { status: r.status, code: typeof code === 'string' ? code : null, ...(offer === 'viewer' || offer === 'manager' || offer === 'owner' ? { withdrawnOffer: offer } : {}) };
+    return { status: r.status, code: typeof code === 'string' ? code : null, ...(offer === 'viewer' || offer === 'manager' || offer === 'owner' ? { withdrawnOffer: offer } : {}), body: data };
   } catch {
     return { status: 0, code: null };
   }
