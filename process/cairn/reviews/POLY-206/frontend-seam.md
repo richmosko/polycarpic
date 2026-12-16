@@ -34,9 +34,15 @@ The names and roles qa-engineer's e2e tests reach the General Ledger screens by.
 
 - Each leg testid `entry-leg`; its tax treatment testid `leg-tax` (absent when the account has none).
 
+## Other names
+
+- `#je-` parser: `parseJeHash(hash): string | null` in `apps/web/src/lib/gl/journal.ts` (journal number without leading zeros).
+- Chart rows: the rows of testid `category-table` (no row testid: POLY-212 edits that row).
+- The 404 page: heading "There’s nothing at this address", document title "Page not found" (the shell's +error.svelte).
+
 ## Balance sheet map
 
-- testid `bs-map`. Tiles of accounts are links named "<path>: <amount>"; computed tiles are `role="img"` named "<path>: <amount>, computed: no register".
+- testid `bs-map`. Each tile testid `gl-map-tile`. Tiles of accounts are links named "<path>: <amount>"; computed tiles are `role="img"` named "<path>: <amount>, computed: no register".
 - The list of blocks too small to label: testid `map-small`. Narrow fallback (760px and below): testid `map-narrow`. Nothing to draw: testid `map-empty`.
 
 ## Transactions Posted popover

@@ -35,10 +35,10 @@
         {#each m.groups as g, i (i)}<span class="tm-group" style={style(g)} aria-hidden="true"></span>{/each}
         {#each m.tiles as t (t.key)}
           {#if t.accountId}
-            <a class={cls(t)} href={reg(t.accountId)} style={style(t)} title={t.name} aria-label={t.name}><span class="tm-inner"><span class="tm-label">{t.label}</span><span class="tm-value">{t.amount}</span></span></a>
+            <a class={cls(t)} href={reg(t.accountId)} style={style(t)} title={t.name} data-testid="gl-map-tile" aria-label={t.name}><span class="tm-inner"><span class="tm-label">{t.label}</span><span class="tm-value">{t.amount}</span></span></a>
           {:else}
             <!-- svelte-ignore a11y_no_noninteractive_tabindex (DESIGN: a computed tile is focusable so a keyboard reader reaches its name; it links nowhere) -->
-            <span class={cls(t)} role="img" tabindex="0" style={style(t)} title={t.name} aria-label={t.name}><span class="tm-inner" aria-hidden="true"><span class="tm-label">{t.label}</span><span class="tm-value">{t.amount}</span></span></span>
+            <span class={cls(t)} role="img" tabindex="0" style={style(t)} title={t.name} data-testid="gl-map-tile" aria-label={t.name}><span class="tm-inner" aria-hidden="true"><span class="tm-label">{t.label}</span><span class="tm-value">{t.amount}</span></span></span>
           {/if}
         {/each}
       </div>
