@@ -8,10 +8,11 @@ import { cloneMigrated } from './helpers/api';
 import { api, connect, disconnect, signedIn } from './helpers/web-api';
 import { fedWorld } from './helpers/feeds';
 import { lockOnly } from './helpers/locked';
+import { must } from './helpers/sql';
 import { one, type User, type World } from './helpers/posting';
 import {
-  EMPTY_TOTALS, TOP_KEYS, category, custodialWith, dropOpenPolicies, entityName, found, handEntry, plantOpenPolicies, postedBank, recordStatements,
-  searchRoute, seat, transactionOf, waiting, type SearchAnswer,
+  EMPTY_TOTALS, TOP_KEYS, adjusted, category, composerStatements, custodialWith, dropOpenPolicies, entityName, found, handEntry, ownPerson, plantOpenPolicies,
+  postedBank, recordStatements, searchRoute, seat, transactionOf, waiting, type SearchAnswer,
 } from './helpers/search';
 
 let db: string;
@@ -21,6 +22,10 @@ let F: World;
 let U: User;
 let L: { user: User; person: string };
 let foreignJn: string;
+/** U's own Person (hooks.server.ts provisions it on U's first request), so U's visible entities are A, B and it. */
+let Up: string;
+const scope = () => [A.e, B.e, Up].sort();
+let wombat: { A: string; B: string; F: string };
 
 const ids = (a: SearchAnswer) => a.entities.map((e) => e.id).sort();
 const nothing = (a: SearchAnswer) => ({ accounts: a.accounts, posted: a.posted, unposted: a.unposted, journalEntry: a.journalEntry, totals: a.totals });
@@ -46,6 +51,13 @@ beforeAll(async () => {
   foreignJn = fb.journalNumber;
   await handEntry(F, 'Quokka hand', { memo: 'quokka memo' });
   waiting(F, 'Quokka Waiting');
+  // seceng-225 (linkedLegs once per entity): an adjustment with a linked leg in both of U's entities and in F
+  wombat = { A: (await adjusted(A, 'Wombat figure')).entryId, B: (await adjusted(B, 'Wombat figure')).entryId, F: (await adjusted(F, 'Wombat figure')).entryId };
+  expect((await api('GET', '/api/v1/entities', { handle: U.handle })).status).toBe(200);
+  Up = ownPerson(db, U);
+  // Journal numbers count per entity, so F's first ones are also A's and B's: F's probe number is one A and B do not hold.
+  const top = (e: string) => Number(one(db, `SELECT coalesce(max(journal_number), 0)::text FROM public.journal_entry WHERE entity_id = '${e}'`));
+  while (Number(foreignJn) <= Math.max(top(A.e), top(B.e))) foreignJn = (await handEntry(F, 'Quokka filler')).journalNumber;
   // L: own Person (provisioned by the entities read), a seat in A, then locked: A's seat drops, the own Person stays (0043)
   const l = signedIn(db, { name: 'Lena Locked' });
   expect((await api('GET', '/api/v1/entities', { handle: l.handle })).status).toBe(200);
@@ -57,10 +69,10 @@ beforeAll(async () => {
 afterAll(async () => { dropOpenPolicies(db); await disconnect(); });
 
 describe('scope without a plant (the positive cases)', () => {
-  it('U finds A\'s word in every group, and entities are exactly A and B with their names  [red if: the route is missing or the scope is wrong]', async () => {
+  it('U finds A\'s word in every group, and entities are exactly A, B and U\'s own Person, with their names  [red if: the route is missing or the scope is wrong]', async () => {
     const a = await found(U, { q: 'amberly' });
     expect(Object.keys(a).sort()).toEqual(TOP_KEYS);
-    expect(ids(a)).toEqual([A.e, B.e].sort());
+    expect(ids(a)).toEqual(scope());
     expect(a.entities.find((e) => e.id === A.e)!.name).toBe(entityName(A));
     expect(a.accounts.map((r) => r.name)).toEqual(['Amberly fees']);
     expect(a.posted).toHaveLength(1);
@@ -81,15 +93,24 @@ describe('SC1: a USING (true) SELECT policy for poly_app on every searched table
     const r = await searchRoute(U, { q: 'quokka' });
     expect(r.status, r.text).toBe(200);
     // the plant is live: the same role, through another read, would see F's row
-    const seen = one(db, `SET ROLE poly_app; SELECT count(*)::text FROM public.raw_transaction WHERE entity_id = '${F.e}'; RESET ROLE;`);
+    // the helper's session persists: RESET ROLE in its own call, so `one` reads the SELECT and later superuser SQL runs as superuser
+    let seen: string;
+    try { seen = one(db, `SET ROLE poly_app; SELECT count(*)::text FROM public.raw_transaction WHERE entity_id = '${F.e}'`); } finally { must('RESET ROLE', db); }
     expect(Number(seen), 'the planted policy is in force').toBeGreaterThan(0);
   });
   it.each([['quokka'], ['Quokka Mart'], ['quokka run'], ['quokka line'], ['quokka hand'], ['quokka memo'], ['quokka waiting'], ['quokka bank'], ['9QK1'], ['quokka fees']])(
     '%s finds nothing in any group, totals 0, F not in entities  [red if: the bound array is dropped from a statement]', async (q) => {
       const a = await found(U, { q });
       expect(nothing(a)).toEqual(EMPTY);
-      expect(ids(a)).toEqual([A.e, B.e].sort());
+      expect(ids(a)).toEqual(scope());
     });
+  it('seceng-225: an adjustment in A, in B and in F: A\'s and B\'s rows carry signedAmount; F\'s is absent (linkedLegs per entity, under the plant)  [red if: a foreign entry is read or decorated]', async () => {
+    const a = await found(U, { q: 'wombat figure' });
+    expect(a.posted.map((r) => r.entryId).sort()).toEqual([wombat.A, wombat.B].sort());
+    for (const r of a.posted) expect(r.signedAmount, r.entityId).toBe('25.00');
+    expect(JSON.stringify(a)).not.toContain(wombat.F);
+    expect(JSON.stringify(a)).not.toContain(F.e);
+  });
   it('each group asked alone (`group`) finds nothing of F either  [red if: the group statement lacks the array]', async () => {
     for (const group of ['accounts', 'posted', 'unposted'] as const) {
       const a = await found(U, { q: 'quokka', group });
@@ -121,14 +142,15 @@ describe('SC1: the statements, in the route\'s own transaction', () => {
     expect(after[0]!.text).toMatch(/set_config\(\s*'statement_timeout'\s*,\s*'3000'\s*,\s*true\s*\)/);
     expect(after[1]!.text).toMatch(/app\.visible_entities\(\)/);
     expect(after[2]!.text).toMatch(/public\.entity\b[\s\S]*id\s*=\s*ANY\(\s*\$1(::uuid\[\])?\s*\)[\s\S]*purged_at\s+IS\s+NULL/i);
-    const array = [A.e, B.e].sort();
+    const array = scope();
     const bound = (v: unknown): string[] | null => {
       if (Array.isArray(v)) return (v as string[]).slice().sort();
       if (typeof v === 'string' && /^\{.*\}$/.test(v)) return v.slice(1, -1).split(',').filter(Boolean).sort();
       return null;
     };
     expect(bound(after[2]!.values?.[0])).toEqual(array);
-    const matches = after.slice(3).filter((s) => !/^\s*(COMMIT|ROLLBACK)/i.test(s.text));
+    // the searched statements: those naming a searched table (the session's own bookkeeping, e.g. pg_current_xact_id, is not one)
+    const matches = after.slice(3).filter((s) => /\b(raw_transaction|journal_entry|journal_line|ledger_account|custodial_account)\b/.test(s.text));
     expect(matches.length, 'at least the three group statements ran').toBeGreaterThanOrEqual(3);
     for (const s of matches) {
       expect(s.text, 'entity_id = ANY($n) in every searched statement').toMatch(/entity_id\s*=\s*ANY\(\s*\$\d+(::uuid\[\])?\s*\)/i);
@@ -147,16 +169,22 @@ describe('the locked seat (0043) and no visible entity (SC2)', () => {
     expect(nothing(a)).toEqual(EMPTY);
     expect(ids(a)).toEqual([L.person]);
   });
-  it('a caller with no seat: 200, entities [], every group empty, and no statement names a searched table after the membership read  [red if: the early return is removed]', async () => {
+  // Through the route every caller holds an own Person (hooks.server.ts), so SC2's empty list is reached through the composer, in a session
+  // that never ran the hook: no seat and no own Person.
+  it('no visible entity (composer, a user who never loaded a page): entities [], every group empty, and nothing after the membership read names a searched table  [red if: the early return is removed]', async () => {
     const lone = signedIn(db, { name: 'Nora Noseat' });
-    const rec = recordStatements();
-    let a;
-    try { a = await searchRoute(lone, { q: 'amberly' }); } finally { rec.stop(); }
+    expect(one(db, `SELECT count(*)::text FROM public.entity WHERE self_user_id = '${lone.id}'`), 'fixture: no own Person').toBe('0');
+    const { answer, sent } = await composerStatements(lone, { q: 'amberly' });
+    expect(answer).toEqual({ entities: [], ...EMPTY });
+    const at = sent.findIndex((s) => /app\.visible_entities\(\)/.test(s.text));
+    expect(at, 'the membership was read').toBeGreaterThanOrEqual(0);
+    for (const s of sent.slice(at + 1)) expect(s.text).not.toMatch(/raw_transaction|journal_entry|journal_line|ledger_account|custodial_account|to_tsquery/);
+  });
+  it('through the route a seatless caller sees only its own Person: entities [own Person], every group empty', async () => {
+    const lone = signedIn(db, { name: 'Nina Noseat' });
+    const a = await searchRoute(lone, { q: 'amberly' });
     expect(a.status, a.text).toBe(200);
-    expect(a.body).toEqual({ entities: [], ...EMPTY });
-    const tx = transactionOf(rec.sent, /app\.visible_entities\(\)/);
-    const at = tx.findIndex((s) => /app\.visible_entities\(\)/.test(s.text));
-    for (const s of tx.slice(at + 1)) expect(s.text).not.toMatch(/raw_transaction|journal_entry|journal_line|ledger_account|custodial_account|to_tsquery/);
+    expect(a.body).toEqual({ entities: [{ id: ownPerson(db, lone), name: one(db, `SELECT name FROM public.entity WHERE id = '${ownPerson(db, lone)}'`) }], ...EMPTY });
   });
   it('signed out is 401  [red if: the route answers without a session]', async () => {
     const r = await searchRoute(null, { q: 'amberly' });

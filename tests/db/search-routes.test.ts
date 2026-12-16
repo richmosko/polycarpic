@@ -14,7 +14,7 @@ vi.mock('../../packages/config/src/log.ts', async (orig) => {
 import { fedWorld } from './helpers/feeds';
 import { must } from './helpers/pg';
 import { one, type World } from './helpers/posting';
-import { postedBank, searchRoute, seat, waiting } from './helpers/search';
+import { ownPerson, postedBank, searchRoute, seat, waiting } from './helpers/search';
 
 let db: string;
 let w: World;
@@ -204,6 +204,6 @@ describe('the read is read-only and holds no entity of the client (§3, §4)', (
     const x = await fedWorld(db);
     seat(x, w.manager, 'manager');
     const a = await searchRoute(w.manager, { q: 'route' });
-    expect(a.body.entities.map((e: { id: string }) => e.id).sort()).toEqual([w.e, x.e].sort());
+    expect(a.body.entities.map((e: { id: string }) => e.id).sort()).toEqual([w.e, x.e, ownPerson(db, w.manager)].sort()); // + the own Person hooks.server.ts provisions
   });
 });

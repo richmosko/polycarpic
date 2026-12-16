@@ -146,7 +146,8 @@ describe('app.refuse_raw_change (step 6; SC3, S8)', () => {
   it('an UPDATE of payee on an unposted row is still 42501 with 0040\'s message  [red if: the compare drops payee]', () => {
     const r = waiting(w, 'Frozen Payee');
     const x = psql(`UPDATE public.raw_transaction SET payee = 'Changed Payee' WHERE id = '${r.id}'`, db);
-    expect({ code: x.sqlstate, message: /ERROR:\s+(.*)/.exec(x.err)?.[1]?.trim() }).toEqual(RAW_REFUSAL);
+    // psql's verbose form puts the SQLSTATE before the message: "ERROR:  42501: <message>"
+    expect({ code: x.sqlstate, message: /ERROR:\s+(?:[0-9A-Z]{5}:\s+)?(.*)/.exec(x.err)?.[1]?.trim() }).toEqual(RAW_REFUSAL);
     expect(one(db, `SELECT payee FROM public.raw_transaction WHERE id = '${r.id}'`)).toBe('Frozen Payee');
   });
   it('replica mode does not bypass it (ENABLE ALWAYS kept)  [red if: 0062 re-creates the trigger without ENABLE ALWAYS]', () => {

@@ -20,7 +20,7 @@ export type Group = 'accounts' | 'posted' | 'unposted';
 export type Input = { q: string; group?: Group };
 
 export type AccountRow = { entityId: string; accountId: string; number: string; name: string; inactive: boolean; custodial: { accountType: string; last4: string | null; institution: string | null } | null; path: string };
-export type PostedRow = { entityId: string; kind: 'bank' | 'hand'; id: string; entryId: string; postedDate: string; journalNumber: string; label: string; categories: string[]; memoMatch: string | null; amount: string; currency: string; bankAccount: string | null };
+export type PostedRow = { entityId: string; kind: 'bank' | 'hand'; id: string; entryId: string; postedDate: string; journalNumber: string; label: string; categories: string[]; memoMatch: string | null; amount: string; signedAmount: string | null; currency: string; bankAccount: string | null };
 export type UnpostedRow = { entityId: string; rawTransactionId: string; postedDate: string; payee: string; bankCategory: string | null; amount: string; currency: string; bankAccount: string | null };
 export type JournalRow = PostedRow & { live: boolean };
 export type SearchAnswer = {
@@ -165,8 +165,19 @@ export async function postedBank(w: World, payee: string, o: { date?: string; am
 export const handEntry = (w: World, description: string, o: { date?: string; memo?: string | null; amount?: string; debit?: string; credit?: string } = {}) =>
   posted(w, [line(o.debit ?? w.expenses, 'debit', o.amount ?? '10.00', o.memo ?? null), line(o.credit ?? w.suspense, 'credit', o.amount ?? '10.00')], { date: o.date ?? '2026-09-05', description });
 export const entityName = (w: World): string => one(w.db, `SELECT name FROM public.entity WHERE id = '${w.e}'`);
-export const visibleOf = (db: string, u: User): string[] =>
-  must(`SELECT unnest(app.visible_entities()) FROM (SELECT set_config('app.user_id', '${u.id}', false)) s`, db).rows.map((r) => r[0]!).sort();
+/** The caller's own Person: hooks.server.ts provisions it on every request's first load, so a route answer's entities always hold it. */
+export const ownPerson = (db: string, u: User): string => one(db, `SELECT id FROM public.entity WHERE self_user_id = '${u.id}'`);
+/**
+ * A reconciliation adjustment on the world's checking account (POLY-216 route kind 'adjustment'; fedWorld's feed starts 2000-01-01, so F2
+ * admits it). Its reason is the entry's description, so search finds it by a word of the reason. Posted reads its one linked leg: signed,
+ * debit positive (an increase on cash is a debit).
+ */
+export async function adjusted(w: World, reason: string, o: { direction?: 'increase' | 'decrease'; amount?: string; date?: string } = {}): Promise<{ entryId: string; journalNumber: string }> {
+  const r = await api('POST', `/api/v1/entities/${w.e}/journal-entries`, { handle: w.manager.handle, body: {
+    kind: 'adjustment', custodialAccountId: w.custodial, direction: o.direction ?? 'increase', amount: o.amount ?? '25.00', postingDate: o.date ?? '2026-09-06', reason, offsetAccountId: null } });
+  expect(r.status, `fixture: adjustment ${r.text}`).toBe(201);
+  return { entryId: r.body.entryId as string, journalNumber: String(r.body.journalNumber) };
+}
 
 // ---------------------------------------------------------------------------- plants (SC1): committed in the file's own database, dropped after
 export const PLANT_TABLES = ['journal_entry', 'raw_transaction', 'ledger_account', 'journal_line', 'custodial_account', 'entity'] as const;

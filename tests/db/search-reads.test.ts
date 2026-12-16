@@ -9,7 +9,7 @@ import { asUser, handPost, legs, one, raw, type World } from './helpers/posting'
 import { correctRoute, pair } from './helpers/manual';
 import { cleanBankText } from '../../packages/import/src/index.ts';
 import {
-  CAP, EMPTY_TOTALS, category, custodialWith, entityName, found, handEntry, postedBank, searchRoute, seat, waiting, type SearchAnswer,
+  CAP, EMPTY_TOTALS, adjusted, category, custodialWith, entityName, found, handEntry, ownPerson, postedBank, searchRoute, seat, waiting, type SearchAnswer,
 } from './helpers/search';
 
 let db: string;
@@ -17,7 +17,7 @@ beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(async () => { await disconnect(); });
 
 const ACCOUNT_KEYS = ['accountId', 'custodial', 'entityId', 'inactive', 'name', 'number', 'path'];
-const POSTED_KEYS = ['amount', 'bankAccount', 'categories', 'currency', 'entityId', 'entryId', 'id', 'journalNumber', 'kind', 'label', 'memoMatch', 'postedDate'];
+const POSTED_KEYS = ['amount', 'bankAccount', 'categories', 'currency', 'entityId', 'entryId', 'id', 'journalNumber', 'kind', 'label', 'memoMatch', 'postedDate', 'signedAmount']; // signedAmount: §6 clarification @ dfe8da894
 const UNPOSTED_KEYS = ['amount', 'bankAccount', 'bankCategory', 'currency', 'entityId', 'payee', 'postedDate', 'rawTransactionId'];
 const labels = (a: SearchAnswer) => a.posted.map((r) => r.label);
 
@@ -142,6 +142,21 @@ describe('Posted entries (§1 table): a posted bank row by payee, its entry\'s d
     const a = await found(w.manager, { q: 'echidna' });
     expect(a.posted.map((r) => r.entryId)).toEqual([c.body.replacement.entryId]);
   });
+  it('amount and signedAmount (§6 clarification @ dfe8da894; Posted\'s manualView): a bank row signed, signedAmount null; a plain hand entry its debit total, signedAmount null  [red if: a hand entry signed without a linked leg]', async () => {
+    const a = await found(w.manager, { q: 'platypus' });
+    expect(a.posted.find((r) => r.entryId === byPayee.entryId)).toMatchObject({ amount: '-12.00', signedAmount: null });
+    expect(a.posted.find((r) => r.entryId === hand.entryId)).toMatchObject({ amount: '10.00', signedAmount: null });
+  });
+  it('an adjustment has one linked leg: amount the debit total, signedAmount the leg signed debit-positive, both ways  [red if: unsigned, or signed the wrong way]', async () => {
+    const up = await adjusted(w, 'Platypus figure up', { direction: 'increase', amount: '25.00', date: '2026-07-10' });
+    const down = await adjusted(w, 'Platypus figure down', { direction: 'decrease', amount: '7.50', date: '2026-07-11' });
+    const a = await found(w.manager, { q: 'platypus figure', group: 'posted' });
+    expect(a.posted.find((r) => r.entryId === up.entryId)).toMatchObject({ kind: 'hand', amount: '25.00', signedAmount: '25.00' });
+    expect(a.posted.find((r) => r.entryId === down.entryId)).toMatchObject({ kind: 'hand', amount: '7.50', signedAmount: '-7.50' });
+    const j = (await found(w.manager, { q: `je-${down.journalNumber}` })).journalEntry;
+    expect(j).toHaveLength(1);
+    expect(j[0]).toMatchObject({ entryId: down.entryId, signedAmount: '-7.50', live: true });
+  });
   it('a bank row\'s own bank memo is not searched (only payee, description, line memo)  [red if: raw_transaction.memo is read]', async () => {
     const r = raw(w, { payee: 'Plain Payee', memo: 'Numbat secret', date: '2026-07-01' });
     await handPost(w, w.manager, [r], legs(w, r));
@@ -168,7 +183,7 @@ describe('Not posted yet (§1 table): payee only, the bank memo neither searched
     expect(r.text).not.toContain('Dingo');
   });
   it('the payee passes the bank-text cleaner (as For review shows it)  [red if: the raw payee is returned]', async () => {
-    const messy = '  Quoll   <b>Market</b>  ';
+    const messy = 'Quoll\u0007 Market‮‏'; // controls and bidi marks: what cleanBankText drops (packages/import/src/text.ts CONTROLS)
     waiting(w, messy);
     const a = await found(w.manager, { q: 'quoll' });
     expect(a.unposted[0]!.payee).toBe(cleanBankText(messy, 500)); // payeeOf (packages/posting/src/list.ts): BANK_TEXT_MAX 500
@@ -266,14 +281,19 @@ describe('SC7: a viewer\'s body is byte-equal to a manager\'s; no payload; last 
     await handEntry(w, 'Possum hand', { memo: 'possum memo' });
     raw(w, { payee: 'Possum Waiting', payload: { canary: 'PayloadCanaryPossum' } });
   });
+  // Each caller's own Person (hooks.server.ts provisions it) is in its entities and holds none of these words; the rest is byte-equal.
+  const shared = (text: string) => { const b = JSON.parse(text); b.entities = b.entities.filter((e: { id: string }) => e.id === w.e); return JSON.stringify(b); };
   it.each([[{ q: 'possum' }], [{ q: 'possum', group: 'posted' as const }], [{ q: 'possum', group: 'accounts' as const }], [{ q: 'possum', group: 'unposted' as const }]])(
-    '%o: viewer text === manager text === owner text  [red if: any role-dependent field]', async (input) => {
+    '%o: viewer text === manager text === owner text, apart from each caller\'s own Person in entities  [red if: any role-dependent field]', async (input) => {
       const m = await searchRoute(w.manager, input);
       const v = await searchRoute(w.viewer, input);
       const o = await searchRoute(w.owner, input);
       expect(m.status, m.text).toBe(200);
-      expect(v.text).toBe(m.text);
-      expect(o.text).toBe(m.text);
+      for (const [r, u] of [[m, w.manager], [v, w.viewer], [o, w.owner]] as const) {
+        expect(r.body.entities.map((e: { id: string }) => e.id).sort(), 'entities: the world and the own Person').toEqual([w.e, ownPerson(db, u)].sort());
+      }
+      expect(shared(v.text)).toBe(shared(m.text));
+      expect(shared(o.text)).toBe(shared(m.text));
     });
   it('no payload text and no full account number in any answer; the viewer sees last4 7710  [red if: the payload is read]', async () => {
     const v = await searchRoute(w.viewer, { q: 'possum' });
@@ -283,7 +303,8 @@ describe('SC7: a viewer\'s body is byte-equal to a manager\'s; no payload; last 
   });
   it('the actor of a posting is in no answer (no member name)  [red if: an actor field]', async () => {
     const m = await searchRoute(w.manager, { q: 'possum' });
-    for (const u of [w.owner, w.manager, w.viewer]) { expect(m.text).not.toContain(u.name); expect(m.text).not.toContain(u.id); }
+    const t = shared(m.text); // the manager's own Person is named after the manager; that is the entity's name, not an actor
+    for (const u of [w.owner, w.manager, w.viewer]) { expect(t).not.toContain(u.name); expect(t).not.toContain(u.id); }
   });
 });
 
@@ -295,8 +316,9 @@ describe('several entities: each row names its entity, and entities lists them (
     await postedBank(X, 'Galah Shop');
     await postedBank(Y, 'Galah Shop');
     const a = await found(X.manager, { q: 'galah' });
-    expect(a.entities.map((e) => e.id).sort()).toEqual([X.e, Y.e].sort());
-    expect(Object.fromEntries(a.entities.map((e) => [e.id, e.name]))).toEqual({ [X.e]: entityName(X), [Y.e]: entityName(Y) });
+    const me = ownPerson(db, X.manager);
+    expect(a.entities.map((e) => e.id).sort()).toEqual([X.e, Y.e, me].sort());
+    expect(Object.fromEntries(a.entities.map((e) => [e.id, e.name]))).toEqual({ [X.e]: entityName(X), [Y.e]: entityName(Y), [me]: one(db, `SELECT name FROM public.entity WHERE id = '${me}'`) });
     expect(a.posted.map((r) => r.entityId).sort()).toEqual([X.e, Y.e].sort());
     for (const e of a.entities) expect(Object.keys(e).sort()).toEqual(['id', 'name']);
   });

@@ -39,7 +39,7 @@ const CORPUS: [string, string][] = [
   ['lone combining', '́́'],
   ['NFKC expander U+FDFA', 'ﷺ'],
   ['NFKC ligature', 'ﬃce co'],
-  ['RTL marks', '‮costco‬ ‏‎'],
+  ['RTL marks', '\u202Ecostco\u202C \u200F\u200E'],
   ['33-character token', 'c'.repeat(33)],
   ['9 tokens', 'a1 b2 c3 d4 e5 f6 g7 h8 i9'],
   ['Arabic-Indic digits', '٣٤٥'],
@@ -114,7 +114,7 @@ function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const ALPHABET = [...'&|!():*\'\\<->"` \t\n%_$;-/', '\u0000', '́', 'ﷺ', '‮', '‏', '٣', 'é', 'ß', '\u{1F600}', ...'abcdeco0123456789'];
+const ALPHABET = [...'&|!():*\'\\<->"` \t\n%_$;-/', '\u0000', '́', 'ﷺ', '\u202E', '\u200F', '٣', 'é', 'ß', '\u{1F600}', ...'abcdeco0123456789'];
 function randomStrings(n: number, seed = 225): string[] {
   const r = rng(seed);
   return Array.from({ length: n }, () => {

@@ -54,6 +54,11 @@ const slotCounts = async (accountId: string): Promise<Counts> => {
   return m.slotCounts!(accountId);
 };
 const viewer = (): User => { const u = signedIn(db); seat(w, u, 'viewer'); return u; };
+/** Arrival order at the queue is the order a request reaches search-slots, after the hooks' own awaits: wait for each to be queued before the next. */
+async function waitingReaches(accountId: string, n: number, what: string, ms = 10_000): Promise<void> {
+  const end = Date.now() + ms;
+  while ((await slotCounts(accountId)).waiting !== n) { if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(5); }
+}
 
 beforeAll(async () => {
   db = cloneMigrated();
@@ -70,7 +75,7 @@ describe('per account: 1 running, 3 waiting, the 5th refused', () => {
     gate.hold = true;
     const held: Promise<Answer>[] = [searchRoute(u, { q: 'cost one' })];
     await until(() => gate.started.length === 1, 'the first search to run');
-    for (const q of ['cost two', 'cost three', 'cost four']) held.push(searchRoute(u, { q }));
+    for (const [i, q] of ['cost two', 'cost three', 'cost four'].entries()) { held.push(searchRoute(u, { q })); await waitingReaches(u.id, i + 1, `${q} to queue`); }
     await sleep(200);
     expect(gate.started, 'the three wait; none runs beside the first').toEqual(['cost one']);
     expect(await slotCounts(u.id)).toEqual({ running: 1, waiting: 3 });
@@ -95,6 +100,7 @@ describe('per account: 1 running, 3 waiting, the 5th refused', () => {
     const ac = new AbortController();
     clearLog();
     const aborted = searchRoute(u, { q: 'cost aborted' }, { signal: ac.signal }).catch((e: unknown) => e);
+    await waitingReaches(u.id, 1, 'the one to abort to queue');
     const behind = searchRoute(u, { q: 'cost behind' });
     await sleep(100);
     expect(await slotCounts(u.id)).toEqual({ running: 1, waiting: 2 });

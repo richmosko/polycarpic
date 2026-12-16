@@ -31,17 +31,31 @@ let vocab: string[];
 const own: Record<string, number> = {};
 
 /** n copies of `tmplRaw` (posted: with its entry, lines and draft; unposted: the row alone) in the template's entity, dated across ten years. */
-function bulk(tmplRaw: string, n: number, posted: boolean, seed: number): void {
+const CHUNK = 10_000; // the sql helper answers each call within 60 s
+function bulk(tmplRaw: string, n: number, posted: boolean, seed: number, actor: string): void {
+  for (let from = 1; from <= n; from += CHUNK) bulkChunk(tmplRaw, from, Math.min(n, from + CHUNK - 1), posted, seed, actor);
+}
+function bulkChunk(tmplRaw: string, from: number, to: number, posted: boolean, seed: number, actor: string): void {
   const words = `ARRAY[${vocab.map((v) => `'${v.replace(/'/g, "''")}'`).join(', ')}]::text[]`;
   const cols = (t: string) => `(SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) FROM pg_attribute WHERE attrelid = '${t}'::regclass AND attnum > 0 AND NOT attisdropped AND attgenerated = '')`;
   must(`BEGIN;
 SET LOCAL session_replication_role = replica;
+INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${actor}', NULL, 'session'); -- the ENABLE ALWAYS triggers want an acting user (helpers/job.ts)
+-- Fixture load only: the per-row ENABLE ALWAYS triggers take over 10 ms a row (4,500 rows ran past 60 s), so this file's own database
+-- loads with user triggers off and puts each trigger back in its own mode before COMMIT. Foreign keys stay on (internal triggers).
+CREATE TEMP TABLE trig_mode ON COMMIT DROP AS
+  SELECT tgrelid::regclass::text AS rel, tgname, tgenabled FROM pg_trigger
+   WHERE NOT tgisinternal AND tgrelid IN ('public.raw_transaction'::regclass, 'public.journal_entry'::regclass, 'public.journal_line'::regclass, 'public.draft'::regclass);
+ALTER TABLE public.raw_transaction DISABLE TRIGGER USER;
+ALTER TABLE public.journal_entry DISABLE TRIGGER USER;
+ALTER TABLE public.journal_line DISABLE TRIGGER USER;
+ALTER TABLE public.draft DISABLE TRIGGER USER;
 CREATE TEMP TABLE g ON COMMIT DROP AS
   SELECT i, gen_random_uuid() AS raw_id, gen_random_uuid() AS entry_id, gen_random_uuid() AS draft_id,
          (DATE '2016-09-12' + ((i * 7 + ${seed}) % 3650))::date AS d,
          (${words})[1 + ((i * 7919 + ${seed}) % ${vocab.length})] AS payee,
-         (SELECT coalesce(max(journal_number), 0) FROM public.journal_entry WHERE entity_id = (SELECT entity_id FROM public.raw_transaction WHERE id = '${tmplRaw}')) + i AS jn
-  FROM generate_series(1, ${n}) i;
+         (SELECT coalesce(max(journal_number), 0) FROM public.journal_entry WHERE entity_id = (SELECT entity_id FROM public.raw_transaction WHERE id = '${tmplRaw}')) + (i - ${from} + 1) AS jn
+  FROM generate_series(${from}, ${to}) i;
 DO $do$
 DECLARE c text; tmpl_entry uuid; tmpl_draft uuid;
 BEGIN
@@ -58,6 +72,16 @@ BEGIN
   END IF;
 END
 $do$;
+DO $restore$
+DECLARE t record;
+BEGIN
+  FOR t IN SELECT * FROM trig_mode LOOP
+    EXECUTE format('ALTER TABLE %s %s TRIGGER %I', t.rel,
+      CASE t.tgenabled WHEN 'A' THEN 'ENABLE ALWAYS' WHEN 'R' THEN 'ENABLE REPLICA' WHEN 'D' THEN 'DISABLE' ELSE 'ENABLE' END, t.tgname);
+  END LOOP;
+END
+$restore$;
+DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
 COMMIT;`, db);
 }
 
@@ -66,16 +90,16 @@ beforeAll(async () => {
   connect(db);
   const today = new Date().toISOString().slice(0, 10);
   vocab = [...new Set(['p1-chk', 'p1-card'].flatMap((ref) => generatePersonaRows(persona1, ref, { from: '2020-01-01', to: today }).map((r) => r.payee)))].filter((p) => /[\p{L}\p{N}]{2}/u.test(p)).slice(0, 400);
-  expect(vocab.length, 'Persona 1 payees').toBeGreaterThan(10);
+  expect(vocab.length, 'Persona 1 payees (9 distinct on both accounts)').toBeGreaterThanOrEqual(5);
   me = await fedWorld(db);
   them = await fedWorld(db);
   const mine = await postedBank(me, vocab[0]!);
   const theirs = await postedBank(them, vocab[0]!);
   expect(draftOf(db, mine.raw.id)!.entryId).toBe(mine.entryId);
-  bulk(mine.raw.id, OWN - 1, true, 1);
-  bulk(waiting(me, vocab[1]!).id, OWN_WAITING - 1, false, 2);
-  bulk(theirs.raw.id, FOREIGN - 1, true, 3);
-  bulk(waiting(them, vocab[1]!).id, FOREIGN_WAITING - 1, false, 4);
+  bulk(mine.raw.id, OWN - 1, true, 1, me.manager.id);
+  bulk(waiting(me, vocab[1]!).id, OWN_WAITING - 1, false, 2, me.manager.id);
+  bulk(theirs.raw.id, FOREIGN - 1, true, 3, them.manager.id);
+  bulk(waiting(them, vocab[1]!).id, FOREIGN_WAITING - 1, false, 4, them.manager.id);
   must('ANALYZE public.raw_transaction; ANALYZE public.journal_entry; ANALYZE public.journal_line; ANALYZE public.draft; ANALYZE public.ledger_account;', db);
   for (const t of WATCHED) own[t] = count(db, `SELECT count(*) FROM public.${t} WHERE entity_id = '${me.e}'`);
   expect(own.raw_transaction, 'the fixture: the caller\'s bank rows').toBe(OWN + OWN_WAITING);
@@ -102,9 +126,10 @@ describe('SC6: plan shape with 200,000 foreign bank rows', () => {
     for (const s of statements) {
       const scans = scansOf(await planAs(me.manager, s)).filter((x) => WATCHED.includes(x.relation));
       for (const x of scans) expect(x.type, `${label}: ${x.relation} in ${s.text.slice(0, 120)}`).not.toBe('Seq Scan');
-      for (const t of WATCHED) {
-        const read = scans.filter((x) => x.relation === t).reduce((n, x) => n + x.read, 0);
-        expect(read, `${label}: rows read from ${t} (own ${own[t]})`).toBeLessThan(3 * own[t]!);
+      // SC6 "rows read stay under 3x the caller's own", read per scan node (seceng-225 asked): a statement may pass over its own rows more
+      // than once, and a dropped array shows as one node reading the foreign 200,000.
+      for (const x of scans) {
+        expect(x.read, `${label}: rows read by one ${x.type} on ${x.relation} (own ${own[x.relation]})`).toBeLessThan(3 * own[x.relation]!);
       }
     }
   }, 120_000);
