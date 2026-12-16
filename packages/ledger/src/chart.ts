@@ -474,6 +474,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       canAdjust: locked && manager && !r.inactive && feedRanges.length > 0,
       feedRanges,
       canMove: manager && own,
+      systemKey: r.system_key,
     };
   });
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];

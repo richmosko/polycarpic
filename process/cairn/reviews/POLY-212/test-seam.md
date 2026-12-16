@@ -12,13 +12,14 @@ backend-lead-212. The names, shapes, paths and codes qa and frontend build again
 | `MOVE_MAX_ACCOUNTS` | `chart-types.ts` | `500` |
 | `MOVE_REFUSALS` | `chart-types.ts` | the 15 codes below |
 | `MOVE_REASONS` | `chart-types.ts` | `same_parent, cycle, custodial, kept, legacy, inactive, wrong_class, bad_tag, contra_parent, duplicate` (§6 order) |
-| `ChartRow.canMove` | `chart-types.ts`, last field | `manager && system_key IS NULL && no custodial` (live now) |
+| `ChartRow.canMove` | `chart-types.ts` | `manager && system_key IS NULL && no custodial` |
+| `ChartRow.systemKey` | `chart-types.ts`, last field | the stored key, every reader (ruling 5cead6cb) |
 
 `moveTargets` sits in `chart-types.ts`, not `chart.ts`, because the dialog runs it in the browser and `chart.ts` never loads there (`@poly/ledger/chart` imports nothing).
 
 Types (`chart-types.ts`): `NatureClass = 'cash'|'fixed_income'|'marketable'|'alternative'`; `MoveRow { id, name, depth, from, to }`; `MoveEnd { id, number, name }`; `MovePreview { account, from, to: MoveEnd; rows: MoveRow[]; nature: { from, to: NatureClass|null } | null; expect: string[] }`; `MoveDone { rows: MoveRow[] }`.
 
-Refusals are `LedgerInputError` with `code` among `not_editable, same_parent, cycle, bad_parent, wrong_class, bad_tag, contra_parent, range_full, too_deep, too_many, preview_stale, duplicate, busy`; `LedgerRefused` is `not_found`; a malformed id is `bad_id` (→ 404).
+Refusals are `LedgerInputError` with `code` among `not_editable, same_parent, cycle, bad_parent, wrong_class, bad_tag, contra_parent, range_full, too_deep, move_too_large, preview_stale, duplicate, busy`; `LedgerRefused` is `not_found`; a malformed id is `bad_id` (→ 404).
 
 ## SQL (migration 0061)
 
@@ -40,8 +41,8 @@ Both draw on the `account` rate bucket. Mapping: `apps/web/src/lib/server/accoun
 | 400 | `invalid`: body not that shape (parentId not a string; expect not an array of 1–500 strings of 1–20 characters); preview with no `parentId` |
 | 404 | `not_found`: viewer, non-member, locked seat, malformed entity/account/parent id, unseen or foreign account or target |
 | 409 | `preview_stale`, `duplicate`, `busy` |
-| 422 | `not_editable`, `same_parent`, `cycle`, `bad_parent`, `wrong_class`, `bad_tag`, `contra_parent`, `range_full`, `too_deep`, `too_many` |
-| 429 | `too_many` (the rate limit, as on every account route) |
+| 422 | `not_editable`, `same_parent`, `cycle`, `bad_parent`, `wrong_class`, `bad_tag`, `contra_parent`, `range_full`, `too_deep`, `move_too_large` |
+| 429 | `too_many` (the rate limit only, as on every account route) |
 
 Database messages per code: ruling §6's table and Addendum 1 §5.
 
@@ -52,11 +53,6 @@ An add under a parent whose number is longer than 16 characters throws `LedgerIn
 ## Pins touched by the seam
 
 - `packages/ledger/src/index.test.ts`: the six new exports.
-- `apps/web/src/lib/api/manual-contract.test.ts`: `ERROR_CODES` 64 → 70, the six new codes by name.
+- `apps/web/src/lib/api/manual-contract.test.ts`: `ERROR_CODES` 64 → 71, the seven new codes by name.
 - `apps/web/src/lib/api/openapi-contract.test.ts`: the two routes; `openapi.json` regenerated.
 - `apps/web/src/lib/accounts/view.test.ts`: fixtures gain `canMove: false` (type-only).
-
-## Open with architect-212
-
-- `moveTargets` needs each row's system key (for `kept` and `legacy`); `ChartRow` has none. Proposed: `ChartRow.systemKey: string | null`, last field. The type may still change by that answer.
-- seceng's F-A (the plan's name check cannot run as `poly_journal`): the build follows architect's answer.

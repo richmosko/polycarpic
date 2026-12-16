@@ -149,7 +149,7 @@ const postingRefusals = {
 /** The category and bank-category routes (POLY-65 ruling §8, S22): a viewer, a non-member and an unknown id all answer 404 not_found. */
 const categoryRefusals = {
   400: refusal('invalid'),
-  422: refusal('bad_parent, bad_tag, bad_name, range_full, not_editable, has_balance or contra_parent'),
+  422: refusal('bad_parent, bad_tag, bad_name, range_full, too_deep, not_editable, has_balance or contra_parent'),
   ...changing,
   404: refusal('not_found: no such entity, parent or account, or the caller may not write here'),
   409: refusal('duplicate, stale, has_children, in_use, contra_has_entries or contra_has_children'),
@@ -163,7 +163,7 @@ const moveRefusals = {
   ...changing,
   404: refusal('not_found: no such entity, account or target, a malformed id, or the caller is not a manager'),
   409: refusal('preview_stale, duplicate or busy'),
-  422: refusal('not_editable, same_parent, cycle, bad_parent, wrong_class, bad_tag, contra_parent, range_full, too_deep or too_many (more than 500 accounts)'),
+  422: refusal('not_editable, same_parent, cycle, bad_parent, wrong_class, bad_tag, contra_parent, range_full, too_deep or move_too_large (more than 500 accounts)'),
   429: refusal('too_many'),
 };
 

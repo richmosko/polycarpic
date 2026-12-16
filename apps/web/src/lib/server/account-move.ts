@@ -2,7 +2,7 @@
 import { LedgerInputError, LedgerRefused } from '@poly/ledger';
 import { refuse } from '../api/respond.ts';
 
-const UNPROCESSABLE = new Set(['not_editable', 'same_parent', 'cycle', 'bad_parent', 'wrong_class', 'bad_tag', 'contra_parent', 'range_full', 'too_deep', 'too_many']);
+const UNPROCESSABLE = new Set(['not_editable', 'same_parent', 'cycle', 'bad_parent', 'wrong_class', 'bad_tag', 'contra_parent', 'range_full', 'too_deep', 'move_too_large']);
 const CONFLICT = new Set(['preview_stale', 'duplicate', 'busy']);
 
 /** A ledger refusal as the move routes answer it; null for anything else (the route rethrows it, a logged 500). */

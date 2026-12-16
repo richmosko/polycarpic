@@ -26,6 +26,7 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   canAdjust: false,
   feedRanges: [],
   canMove: false, // POLY-212
+  systemKey: null,
   opening: null,
   ...o,
 });
@@ -122,6 +123,7 @@ describe('listOf', () => {
     canAdjust: false,
     feedRanges: [],
     canMove: false, // POLY-212
+    systemKey: null,
     opening: null,
     ...o,
   });

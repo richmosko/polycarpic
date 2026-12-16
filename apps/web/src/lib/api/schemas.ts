@@ -290,11 +290,12 @@ export const ERROR_CODES = [
   'copy_source',
   'copy_too_large',
   'copy_row',
-  // POLY-212 §6 and Addendum 1: Move account (too_many is already listed; on the move routes it is also the 422 cap)
+  // POLY-212 §6 and Addendum 1: Move account
   'same_parent',
   'cycle',
   'wrong_class',
   'too_deep',
+  'move_too_large',
   'preview_stale',
   'busy',
 ] as const;
@@ -402,6 +403,7 @@ const chartRow = z.strictObject({
   canAdjust: z.boolean(),
   feedRanges: z.array(z.strictObject({ start: z.iso.date(), end: z.iso.date().nullable() })),
   canMove: z.boolean(),
+  systemKey: z.string().nullable(),
 });
 export const chartTree = z.strictObject({
   accounts: z.array(chartRow),
