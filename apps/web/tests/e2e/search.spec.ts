@@ -29,8 +29,11 @@ async function open(page: Page): Promise<void> {
   else await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(dialog(page)).toBeVisible();
 }
+/** Types q and waits for its answer: the request goes out after the debounce, so "not busy" alone can pass before it is sent. */
 async function find(page: Page, q: string): Promise<void> {
+  const answered = page.waitForResponse((r) => isSearch(r.url()) && (r.request().postDataJSON() as { q?: string } | null)?.q === q, { timeout: 10_000 });
   await field(page).fill(q);
+  await answered;
   await expect(results(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 10_000 });
 }
 /** Every search request a page sends, with how many were outstanding at once. */
@@ -88,11 +91,11 @@ for (const [label, viewport] of [['1280', { width: 1280, height: 900 }], ['390',
       await expect(posted).toContainText('2');
       await expect(optionsIn(posted)).toHaveCount(2);
       await expect(optionsIn(waiting)).toHaveCount(3);
-      for (const [name, entity] of [['Bank Y checking', S().names.works], ['Bank Y Visa', S().names.works], ['Bank Z trust checking', S().names.trust], ['Bank fees', S().names.holdings]]) {
+      for (const [name, entity] of [['Bank Y checking', S().names.works], ['Bank Y credit card', S().names.works], ['Bank Z checking', S().names.trust], ['Bank fees', S().names.holdings]]) {
         await expect(acc.getByRole('option', { name: new RegExp(`${name}.*in ${entity}$`) })).toHaveCount(1);
       }
       await expect(acc.getByRole('option', { name: /Bank Y checking/ })).toContainText('··4821');
-      await expect(acc.getByRole('option', { name: /Bank Z trust checking/ })).toContainText('··7710');
+      await expect(acc.getByRole('option', { name: /Bank Z checking/ })).toContainText('··7710');
       // Posted newest first: Bank Y (Sep 10) then Grocery Co (Aug 28), whose memo matched, shown in quotes
       await expect(optionsIn(posted).nth(0)).toContainText('Bank Y');
       await expect(optionsIn(posted).nth(1)).toContainText('Grocery Co');
@@ -203,9 +206,16 @@ test.describe('keys (1280)', () => {
     await page.keyboard.press('ControlOrMeta+k');
     await expect(dialog(page)).toBeVisible();
     await expect(field(page)).toBeFocused();
+    await find(page, 'bank');
+    await expect(field(page), 'the first row is active').toHaveAttribute('aria-activedescendant', /.+/);
+    const first = (await field(page).getAttribute('aria-activedescendant'))!;
+    await expect(page.locator(`[id="${first}"]`)).toHaveAttribute('role', 'option');
+    await page.keyboard.press('ArrowDown');
+    await expect(field(page), '↓ moves the active row').not.toHaveAttribute('aria-activedescendant', first);
+    await page.keyboard.press('ArrowUp');
+    await expect(field(page), '↑ moves it back').toHaveAttribute('aria-activedescendant', first);
     await find(page, 'seekvault');
-    const first = await field(page).getAttribute('aria-activedescendant');
-    expect(first, 'the first row is active').toBeTruthy();
+    await expect(field(page)).toHaveAttribute('aria-activedescendant', /.+/);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`posted=${S().canary.raw}`));
   });
@@ -230,7 +240,7 @@ test.describe('#single-entity and #viewer', () => {
       await home(page);
       await open(page);
       await find(page, 'bank');
-      await expect(group(page, /^Accounts/).getByRole('option', { name: /Bank Z trust checking/ })).toContainText('··7710');
+      await expect(group(page, /^Accounts/).getByRole('option', { name: /Bank Z checking/ })).toContainText('··7710');
       await expect(optionsIn(group(page, /^Not posted yet/))).toHaveCount(3);
       await expect(optionsIn(group(page, /^Posted entries/))).toHaveCount(2);
       await expect(results(page)).not.toContainText(S().names.holdings);

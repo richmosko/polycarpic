@@ -2,7 +2,7 @@
 // by serve.ts, and four entities no other spec lists, so every count the spec reads is this file's:
 //   owner  "Sage Seeker"    owns Seeker Works, Seeker Trust and Seeker Holdings (three seats: each row names its entity)
 //   viewer "Vera Seekview"  a viewer of Seeker Works and Seeker Trust (#viewer: the same rows, the masked number included)
-//   single "Sol Seeksolo"   owns Seeker Solo alone (#single-entity: no entity names)
+//   single "Sol Seeksolo"   holds only his own Person, Sol Seeksolo (#single-entity: no entity names)
 // Bank rows are written as posting.confirm writes them (the entry through @poly/ledger, marker import, then the draft linked as poly_app); rows
 // not posted yet are bank rows alone. Names are letters only (a digit run in a name trips the name warning).
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
@@ -24,7 +24,7 @@ export type SeededSearch = {
   db: string;
   works: string; trust: string; holdings: string; solo: string;
   names: { works: string; trust: string; holdings: string; solo: string };
-  /** "bank" (#results): accounts Bank Y checking ··4821 and Bank Y Visa ··0917 (Works), Bank Z trust checking ··7710 (Trust), Bank fees (Holdings). */
+  /** "bank" (#results): ledger accounts Bank Y checking ··4821 and Bank Y credit card ··0917 (Works; the custodial route names them institution + type), Bank Z checking ··7710 (Trust), Bank fees (Holdings), and Sage's own Person's Bank fees and charges. */
   bankAccounts: { checking: string; visa: string; trustChecking: string; fees: string };
   bankPosted: Bank[];
   bankWaiting: Bank[];
@@ -32,7 +32,7 @@ export type SeededSearch = {
   grocery: Bank;
   /** #long and #show-all: 7 Cobalt accounts, 55 Cobalt Mart posted, 3 Cobalt Depot waiting (all in Works). */
   cobalt: { accounts: number; posted: number; waiting: number };
-  /** #single-entity: Seeker Solo's own Bank Y row and Bank fees. */
+  /** #single-entity: Sol's own Person's Bank Y row and Bank fees. */
   soloPosted: Bank;
   /** SC4: "Seekvault" finds this row alone. */
   canary: Bank;
@@ -45,11 +45,14 @@ export async function seedSearch(o: { db: string; must: Must; asUserSql: (uid: s
     must(`BEGIN; ${o.asUserSql(owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = '${type}'), '${name}', '${tax}', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
     return one(`SELECT id FROM public.entity WHERE name = '${name}'`);
   };
-  const names = { works: 'Seeker Works', trust: 'Seeker Trust', holdings: 'Seeker Holdings', solo: 'Seeker Solo' };
+  const names = { works: 'Seeker Works', trust: 'Seeker Trust', holdings: 'Seeker Holdings', solo: 'Sol Seeksolo' };
   const works = entity(u.owner, 'business', names.works, 'business_c_corp');
   const trust = entity(u.owner, 'trust', names.trust, 'trust_grantor');
   const holdings = entity(u.owner, 'business', names.holdings, 'business_c_corp');
-  const solo = entity(u.single, 'business', names.solo, 'business_c_corp');
+  // #single-entity: every signed-in person holds their own Person (hooks.server.ts provisions it), so one seat means that Person alone.
+  // It is provisioned here, as the hook would, so Sol's books live in it.
+  const { provisionPerson } = await import('@poly/tenancy');
+  const solo = (await tenant(u.single, (tx) => provisionPerson(tx, names.solo))).personId!;
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${works}', '${u.viewer}', 'viewer'), ('${trust}', '${u.viewer}', 'viewer')`, db);
 
   const key = (e: string, k: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND system_key = '${k}'`);
