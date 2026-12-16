@@ -10,7 +10,7 @@
 </script>
 
 {#if points}
-  <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label={label} class="block size-full overflow-visible" data-testid="account-spark"
+  <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label={label} class="spark block size-full overflow-visible"
     ><polyline {points} fill="none" stroke="var(--chart-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg
   >
 {/if}

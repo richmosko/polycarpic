@@ -5,8 +5,8 @@
   import { formatMoney } from '../format/money';
   import Icon from '../shell/Icon.svelte';
   import { withEntity } from '../shell/shell-data';
-  import { sparkLabel, type AccountGroupView, type Range } from './compose';
-  import { fedText, fedTitle } from './fed';
+  import type { AccountGroupView, Range } from './compose';
+  import { fedText, fedTitle, sparkLabel } from './view';
 
   let {
     entity,
@@ -14,8 +14,19 @@
     hasAccounts,
     canManage,
     range,
+    span,
     now,
-  }: { entity: string; groups: AccountGroupView[]; hasAccounts: boolean; canManage: boolean; range: Range; now: string } = $props();
+  }: {
+    entity: string;
+    groups: AccountGroupView[];
+    hasAccounts: boolean;
+    canManage: boolean;
+    /** The hero's range, and its first and last dates, which every sparkline is drawn and named over. */
+    range: Range;
+    span: { first: string; last: string } | null;
+    /** The moment the page was read, so the last-fed text agrees between server and browser. */
+    now: string;
+  } = $props();
   const clock = $derived(new Date(now));
   const to = $derived(withEntity('/custodial-accounts', entity));
   const gl = $derived(withEntity('/general-ledger', entity));
@@ -41,13 +52,13 @@
         <ul>
           {#each g.accounts as a (a.key)}
             {@const spark = a.spark ? a.spark[range] : null}
-            {@const drawn = spark !== null && spark.length >= 2}
+            {@const drawn = spark !== null && spark.length >= 2 && span !== null}
             <li>
               <a
                 href={a.to === 'custodial' ? to : gl}
                 class={[
                   link,
-                  'group border-border grid items-center gap-x-3 border-b py-3 max-md:items-start max-md:gap-y-1.5',
+                  'account-row group border-border grid items-center gap-x-3 border-b py-3 max-md:items-start max-md:gap-y-1.5',
                   a.spark ? 'grid-cols-[32px_minmax(0,1fr)_80px_112px] max-md:grid-cols-[32px_minmax(0,1fr)_auto]' : 'grid-cols-[32px_minmax(0,1fr)_auto]',
                 ]}
                 data-testid="account-row"
@@ -60,23 +71,23 @@
                 {#if a.spark}
                   <!-- The slot is kept on a wide screen so balances line up; on a phone the line takes its own row under the figures, or none. -->
                   <span
-                    class={['block h-6 w-20 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:w-full', !drawn && 'max-md:hidden']}
+                    class={['spark-slot block h-6 w-20 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:w-full', !drawn && 'max-md:hidden']}
                     aria-hidden={drawn ? undefined : 'true'}
                     data-testid="spark-slot"
                   >
-                    {#if drawn}<Sparkline values={spark.map((p) => p.value)} label={sparkLabel(a.spark.word, spark)} />{/if}
+                    {#if drawn && spark && span}<Sparkline values={spark.map((p) => p.book)} label={sparkLabel(spark, g.key === 'credit_card' ? 'owed' : 'balance', span.first, span.last)} />{/if}
                   </span>
                 {/if}
                 <span class="flex min-w-0 flex-col items-end gap-0.5 max-md:col-start-3 max-md:row-start-1">
                   <span class="text-right font-mono text-sm whitespace-nowrap tabular-nums">{formatMoney(a.book)}</span>
                   {#if a.fed}
-                    <span class={['text-xs whitespace-nowrap', a.fed.stale ? 'text-foreground font-semibold' : 'text-muted-foreground']} data-testid="account-fed" data-stale={a.fed.stale}>
+                    <span class={['fed text-xs whitespace-nowrap', a.fed.stale && 'is-stale', a.fed.stale ? 'text-foreground font-semibold' : 'text-muted-foreground']} data-testid="account-fed" data-stale={a.fed.stale}>
                       {#if a.fed.at}
                         <time class="inline-flex items-center gap-1" datetime={a.fed.at} title={fedTitle(a.fed.at, a.fed.attention)}
                           >{#if a.fed.stale}<Icon name="alert" class="text-warning size-[13px] shrink-0" />{/if}{fedText(a.fed.at, clock)}</time
                         >
                       {:else}
-                        <span class="inline-flex items-center gap-1" title={fedTitle(null, a.fed.attention) || undefined}
+                        <span class="inline-flex items-center gap-1" title={a.fed.attention ? 'Its connection needs attention: Custodial Accounts › Connections.' : undefined}
                           >{#if a.fed.stale}<Icon name="alert" class="text-warning size-[13px] shrink-0" />{/if}{fedText(null, clock)}</span
                         >
                       {/if}

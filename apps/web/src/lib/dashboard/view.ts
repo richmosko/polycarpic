@@ -1,4 +1,5 @@
 // The dashboard's display rules (POLY-63 view seam, process/cairn/reviews/POLY-63/view-seam.md). Pure: no I/O, no clock, no float on money.
+import { sparkPoints as linePoints } from '../chart/sparkline';
 import { formatMoney } from '../format/money';
 
 export type Tone = 'positive' | 'negative' | 'neutral';
@@ -87,4 +88,59 @@ export function categoryText(categories: readonly string[]): string {
 /** Recent activity's link to the row on Transactions, for the same entity. */
 export function activityHref(row: { kind: 'imported' | 'manual'; id: string }, entity: string): string {
   return `/transactions?${new URLSearchParams({ entity, [row.kind === 'imported' ? 'posted' : 'entry']: row.id })}`;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const short = (d: string, year: boolean): string => {
+  const [y, m, day] = d.split('-');
+  return `${MONTHS[Number(m) - 1]} ${Number(day)}${year ? `, ${y}` : ''}`;
+};
+
+/** A range's first and last dates as shown ("Nov 14", "Dec 14"); the year shows on both when they differ in year. */
+export function rangeDates(first: string, last: string): { first: string; last: string } {
+  const year = first.slice(0, 4) !== last.slice(0, 4);
+  return { first: short(first, year), last: short(last, year) };
+}
+
+type SparkPoint = { date: string; book: string };
+
+/** A row's sparkline name over the hero's range: "Balance, Nov 14 to Dec 14: from $15,820.00 to $17,634.75" ("Owed, …" on a card). */
+export function sparkLabel(points: readonly SparkPoint[], kind: 'balance' | 'owed', first: string, last: string): string {
+  const d = rangeDates(first, last);
+  const from = points[0]?.book ?? '0';
+  const to = points[points.length - 1]?.book ?? '0';
+  return `${kind === 'owed' ? 'Owed' : 'Balance'}, ${d.first} to ${d.last}: from ${formatMoney(from)} to ${formatMoney(to)}`;
+}
+
+/** The row sparkline's polyline points (chart/sparkline.ts): scaled to its own range in a 2px inset, flat at mid-height, '' under two points. */
+export function sparkPoints(points: readonly SparkPoint[], width: number, height: number): string {
+  return linePoints(
+    points.map((p) => p.book),
+    width,
+    height,
+  );
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const ago = (n: number, unit: string): string => `Fed ${n} ${unit}${n === 1 ? '' : 's'} ago`;
+
+/** The last-fed line: "Not fed yet", "Fed just now" under a minute, then minutes, hours, days, each floored. */
+export function fedText(at: string | null, now: Date): string {
+  if (at === null) return 'Not fed yet';
+  const d = Math.max(0, now.getTime() - Date.parse(at));
+  if (d < MINUTE) return 'Fed just now';
+  if (d < HOUR) return ago(Math.floor(d / MINUTE), 'minute');
+  if (d < DAY) return ago(Math.floor(d / HOUR), 'hour');
+  return ago(Math.floor(d / DAY), 'day');
+}
+
+const two = (n: number): string => String(n).padStart(2, '0');
+
+/** The exact moment in UTC ("Last fed Dec 13, 2026, 22:10 UTC"), and the reason when the connection needs attention. */
+export function fedTitle(at: string, attention: boolean): string {
+  const t = new Date(at);
+  const when = `Last fed ${MONTHS[t.getUTCMonth()]} ${t.getUTCDate()}, ${t.getUTCFullYear()}, ${two(t.getUTCHours())}:${two(t.getUTCMinutes())} UTC`;
+  return attention ? `${when}. Its connection needs attention: Custodial Accounts › Connections.` : when;
 }

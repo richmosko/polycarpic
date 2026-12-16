@@ -1,8 +1,6 @@
 // The dashboard's cards from the reads (POLY-63 view seam § compose.ts; DESIGN §5.2 #dashboard-book). Pure: no I/O, no clock, no float on
 // money. The input shapes are the read seam's (reads-seam.md), written structurally so this module carries no package import.
-import { formatMoney } from '../format/money';
-import { fedView, type FedIn, type FedView } from './fed';
-import { institutionInitial, segmentWidths } from './view';
+import { institutionInitial, rangeDates, segmentWidths } from './view';
 
 type Decimal = string;
 export type NatureClass = 'cash' | 'fixed_income' | 'marketable' | 'alternative';
@@ -69,55 +67,45 @@ export function changeVisible(current: Decimal, monthAgo: Decimal): boolean {
   return !(zeroAtCents(current) && zeroAtCents(monthAgo));
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const short = (d: string, year: boolean): string => {
-  const [y, m, day] = d.split('-');
-  return `${MONTHS[Number(m) - 1]} ${Number(day)}${year ? `, ${y}` : ''}`;
-};
 
 /** The dates under the chart and its accessible name; the year shows on both when they differ in year. */
 export function chartDates(first: string, last: string): { first: string; last: string; label: string } {
-  const year = first.slice(0, 4) !== last.slice(0, 4);
-  const f = short(first, year);
-  const l = short(last, year);
+  const { first: f, last: l } = rangeDates(first, last);
   return { first: f, last: l, label: `Net worth at book value, ${f} to ${l}` };
-}
-
-export type SparkWord = 'Balance' | 'Owed';
-export interface SparkPoint { date: string; value: Decimal }
-
-/** A row's sparkline name: "Balance, Nov 14 to Dec 14: from $15,820.00 to $17,634.75"; '' under two points, where nothing is drawn. */
-export function sparkLabel(word: SparkWord, points: readonly SparkPoint[]): string {
-  if (points.length < 2) return '';
-  const a = points[0]!;
-  const b = points[points.length - 1]!;
-  const { first, last } = chartDates(a.date, b.date);
-  return `${word}, ${first} to ${last}: from ${formatMoney(a.value)} to ${formatMoney(b.value)}`;
 }
 
 export type GroupKey = NatureClass | 'credit_card';
 export type Range = '1m' | '1y';
-/** A row's series per range, and the word its accessible name starts with; null on a row that carries no sparkline (investment rows). */
-export type SparkView = { word: SparkWord } & Record<Range, SparkPoint[]>;
+/** One point of a row's sparkline: the row's book balance (what is owed, for a card) on that date. */
+export interface SparkPoint { date: string; book: Decimal }
+/** A row's series per range; null on a row that carries no sparkline (investment rows, until market value: POLY-237). */
+export type SparkView = Record<Range, SparkPoint[]>;
+/** When the row's feed last ran; null when no feed covers it. */
+export interface FedView { at: string | null; stale: boolean; attention: boolean }
 export interface AccountRowView { key: string; name: string; subtype: string; initial: string; book: Decimal; to: 'custodial' | 'ledger'; spark: SparkView | null; fed: FedView | null }
 export interface AccountGroupView { key: GroupKey; label: string; book: Decimal; accounts: AccountRowView[] }
 
-/** One row's balance series from the read: a nature row keyed `${custodialId}:${nature}`, a Credit cards row by its account id. */
-export interface SeriesIn { key: string; points: readonly { date: string; balance: Decimal }[] }
+/** The read seam's row series (seam.md): a cash row keyed by its custodial id, a Credit cards row by its ledger account id. */
+export interface RowSeriesIn { key: string; points: readonly SparkPoint[] }
+export interface FeedStateIn { custodialId: string; lastFedAt: string | null; attention: boolean }
+type SeriesByRange = Readonly<Record<Range, readonly RowSeriesIn[]>>;
 
-/** Natures whose ledger balance is the real balance, so their rows carry a sparkline at book value (DESIGN §5.2). */
-const SPARK_NATURES: ReadonlySet<NatureClass> = new Set(['cash']);
+/** Older than this, a feed reads as stale (exactly 3 days is not). */
+const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
-type SeriesByRange = Readonly<Record<Range, readonly SeriesIn[]>>;
-
-function rowsLookup(series: SeriesByRange, fedIn: readonly FedIn[], now: Date): { spark: (key: string, word: SparkWord) => SparkView; fed: (custodialId: string | null) => FedView | null } {
-  const byRange = (r: Range): Map<string, SparkPoint[]> => new Map(series[r].map((s) => [s.key, s.points.map((p) => ({ date: p.date, value: p.balance }))]));
+function rowsLookup(series: SeriesByRange, feeds: readonly FeedStateIn[], now: Date): { spark: (key: string) => SparkView; fed: (custodialId: string | null) => FedView | null } {
+  const byRange = (r: Range): Map<string, SparkPoint[]> => new Map(series[r].map((s) => [s.key, s.points.map((p) => ({ date: p.date, book: p.book }))]));
   const m = byRange('1m');
   const y = byRange('1y');
-  const fed = new Map(fedIn.map((f) => [f.custodialId, f]));
+  const fed = new Map(feeds.map((f) => [f.custodialId, f]));
   return {
-    spark: (key, word) => ({ word, '1m': m.get(key) ?? [], '1y': y.get(key) ?? [] }),
-    fed: (id) => (id === null ? null : fedView(fed.get(id), now)),
+    spark: (key) => ({ '1m': m.get(key) ?? [], '1y': y.get(key) ?? [] }),
+    fed: (id) => {
+      const f = id === null ? undefined : fed.get(id);
+      if (!f) return null;
+      const old = f.lastFedAt !== null && now.getTime() - Date.parse(f.lastFedAt) > STALE_AFTER_MS;
+      return { at: f.lastFedAt, stale: f.attention || old, attention: f.attention };
+    },
   };
 }
 type Lookup = ReturnType<typeof rowsLookup>;
@@ -129,7 +117,8 @@ const row = (a: { custodialId: string; name: string; institution: string; accoun
   initial: institutionInitial(a.institution),
   book: a.book,
   to: 'custodial',
-  spark: SPARK_NATURES.has(nature) ? look.spark(`${a.custodialId}:${nature}`, 'Balance') : null,
+  // Only a cash row's ledger balance is its real balance at book value (DESIGN §5.2 "Sparkline").
+  spark: nature === 'cash' ? look.spark(a.custodialId) : null,
   fed: look.fed(a.custodialId),
 });
 
@@ -140,7 +129,7 @@ const cardRow = (c: LiabilityAccountIn, look: Lookup): AccountRowView => {
     c.custodialId !== null && c.institution !== null && c.accountType !== null
       ? { key: c.accountId, name: c.name, subtype: `${TYPE_LABEL[c.accountType]} · ${c.institution}`, initial: institutionInitial(c.institution), to: 'custodial' as const }
       : { key: c.accountId, name: c.name, subtype: 'Added by hand', initial: institutionInitial(c.name), to: 'ledger' as const };
-  return { ...base, book: negate(c.owed), spark: look.spark(c.accountId, 'Owed'), fed: look.fed(c.custodialId) };
+  return { ...base, book: negate(c.owed), spark: look.spark(c.accountId), fed: look.fed(c.custodialId) };
 };
 
 /** Owed (positive) as the ledger's sign for a liability on screen: negative. */
@@ -153,10 +142,10 @@ export function accountCard(
   cards: readonly LiabilityAccountIn[],
   sheet: BalanceSheetIn,
   series: SeriesByRange,
-  fed: readonly FedIn[],
+  feeds: readonly FeedStateIn[],
   now: Date,
 ): AccountGroupView[] {
-  const look = rowsLookup(series, fed, now);
+  const look = rowsLookup(series, feeds, now);
   const out: AccountGroupView[] = [];
   for (const n of NATURES) {
     const g = groups.find((x) => x.nature === n);
