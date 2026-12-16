@@ -162,11 +162,13 @@ array besides RLS, the derived columns, M2d. ARCH is 1.67.0.
 
 ## Clarifications of §6 (the lead, 2026-12-16; no change to the design)
 
+- **Journal ID across entities:** `journalEntry` is `SearchJournalRow[]`, at most one per searched entity, empty when none, ordered
+  by entity name then id (§1).
 - **A query with no token left** (only punctuation, yet 2–100 characters): 200 with `entities: []` and every group empty; no statement
   runs, `app.visible_entities()` included. The client shows the nothing-typed hint.
 - **SC5 is proven in process, with no probe line and no test flag in the server.** `tests/db/search-cost.test.ts` calls the real POST
-  handler in its own process. It holds one search open by taking a lock on `raw_transaction` from a second connection, so the search's read
-  waits. It then sends more requests for the same account and reads the running and waiting counts from `search-slots.ts`, which exports a
+  handler in its own process. It holds one search open by gating the composer in the test (`vi.mock`), not by a database lock, which the search's
+  own 3 s timeout would cut on a slow runner; the handler and `search-slots.ts` stay real. It then sends more requests for the same account and reads the running and waiting counts from `search-slots.ts`, which exports a
   read-only `slotCounts(accountId)` returning `{ running, waiting }`. Red on a route that skips the slots.
 - **A dropped browser request is seen in the allowed log line.** A request that leaves the queue because its `request.signal` aborted writes
   its one `search.done` line with `outcome: 'aborted'` and no status. `log.schema.json` gains that one value in the `outcome` enum; no new key.
