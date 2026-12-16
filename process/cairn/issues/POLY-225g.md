@@ -1,7 +1,7 @@
 ---
 id: POLY-225g
 title: Header search: the dialog
-status: in-progress
+status: done
 milestone: POLY-M2d
 parent: POLY-225
 blocked_by: []

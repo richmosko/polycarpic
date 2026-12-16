@@ -1,7 +1,7 @@
 ---
 id: POLY-225d
 title: Header search: the design check
-status: in-progress
+status: done
 milestone: POLY-M2d
 parent: POLY-225
 blocked_by: []

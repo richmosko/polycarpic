@@ -1,14 +1,14 @@
 ---
 id: POLY-225
 title: Header search
-status: in-progress
+status: done
 milestone: POLY-M2d
 parent: null
 blocked_by: []
 assignee: null
 labels: [search, dashboard]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/255
 created: 2026-12-15
 updated: 2026-12-16
 ---
@@ -59,3 +59,9 @@ Security conditions on ruling @ fb96861f5: process/cairn/reviews/POLY-225/securi
 ### @team-lead — 2026-12-16
 
 Gate 1 closed: ruling c5a0a87f5, with seceng's conditions SC1 to SC8 (8a1782172); seceng agreed to that sha, so it is frozen. Nothing for the Principal to accept. Build sub-issues POLY-225e (qa), f (backend), g (frontend) filed from the ruling's table. Every statement inside one search shares the 3 s budget in the Principal's finished app: backend-lead takes seceng's optional `transaction_timeout` if it is one line.
+
+### @team-lead — 2026-12-16
+
+PR opened: https://github.com/richmosko/polycarpic/pull/255. Closes when it merges, and closes POLY-M2d.
+
+POLY-236's measurement, for the POLY-226 and POLY-225 builds together (2026-12-16T20:12Z to 22:30Z): lead about $24 of $102 (23%, against 28%); 24 direct messages to the lead (against 430 over two days); 28 of 144 idle notices repeated a message (against 121 of 152). Idle-only lead steps are 191 of 265, because a report now arrives as the idle notice itself.
