@@ -18,8 +18,8 @@ Split from POLY-63 on 2026-12-15 (the lead's decision under the POLY-M2 grant). 
 Needs before the build: the screens designed first (ux-designer); a full-text migration; the architect's ruling on what a viewer sees. ARCH places search at POLY-M3. Source: process/cairn/reviews/POLY-63/inventory.md §2.
 
 ## Acceptance criteria
-- [ ] A member finds an account or a posted transaction by text from the header, in the entities they hold a seat in and no other.
-- [ ] A viewer sees only what the ruling allows; the refusal cases are tested red on a planted fault.
+- [ ] A member finds an account, a posted entry or a transaction not posted yet by text from the header, in the entities they hold a seat in and no other.
+- [ ] A viewer sees only what the ruling allows, with an account's last four characters as on Custodial Accounts; the refusal cases are tested red on a planted fault.
 - [ ] The screens are designed first, with phone width and the empty and no-result states.
 
 ## Comments
@@ -39,3 +39,7 @@ Decided by the Principal, 2026-12-16 ("approve, show viewers the last four digit
 ### @team-lead — 2026-12-16
 
 Decided by the Principal, 2026-12-16 ("A"): search covers accounts and posted entries only. Drafts are out; the no-match state points to For review. The architect corrects the Search row of ARCH §2.4 ("and pending drafts") with the viewer line.
+
+### @team-lead — 2026-12-16
+
+Changed by the Principal, 2026-12-16 ("approve both"), after they asked that every choice be judged against the finished app with live feeds: search also covers transactions not posted yet, as their own group marked "Not posted yet", each opening its row in For review. This replaces the posted-only answer of the same day. ARCH §2.4 keeps drafts; only its viewer line changes.
