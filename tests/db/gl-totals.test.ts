@@ -101,16 +101,18 @@ describe('§4.5.8: the contra account', () => {
 });
 
 describe('§4.5.3: the chart agrees with Custodial Accounts and the Dashboard at the same asOf', () => {
-  it('the checking row\'s total equals Custodial Accounts\' book (3150.00), and the Dashboard\'s net worth equals assets less liabilities (42908.51) [red if: the chart and the other two screens disagree on a figure, a date or a sign]', async () => {
-    const t = await chart('2026-03-31');
-    const cards = await asUser(b.w.manager, (_q, tx) => L.custodialSummary(tx, b.w.e, '2026-03-31'));
+  // 2025-12-31 is I1's own date (checking +2400.00), so a chart that reads `< asOf` or another day disagrees there (plant run 6: at 2026-03-31
+  // alone nothing is dated on asOf and the case stayed green). At 2025-12-31: checking 2400.00; A 48400.00, L 0.00, net worth 48400.00.
+  it.each([['2026-03-31', '3150.00', '42908.51'], ['2025-12-31', '2400.00', '48400.00']])('at %s: the checking row\'s total equals Custodial Accounts\' book (%s), and the Dashboard\'s net worth equals assets less liabilities (%s) [red if: the chart and the other two screens disagree on a figure, a date or a sign]', async (asOf, book, net) => {
+    const t = await chart(asOf);
+    const cards = await asUser(b.w.manager, (_q, tx) => L.custodialSummary(tx, b.w.e, asOf));
     const chk = cards.find((x: any) => x.id === b.w.custodial);
     const sub = (t.accounts as any[]).filter((r) => r.custodial?.id === b.w.custodial).reduce((s, r) => s + dp(r, 'balance'), 0n);
     expect(sub).toBe(cents4(chk.book));
-    expect(sub).toBe(c('3150.00'));
-    const nw = await asUser(b.w.manager, (_q, tx) => L.netWorth(tx, b.w.e, '2026-03-31'));
+    expect(sub).toBe(c(book));
+    const nw = await asUser(b.w.manager, (_q, tx) => L.netWorth(tx, b.w.e, asOf));
     expect(cents4(nw.current.netWorth)).toBe(cents(root(t, 'assets').total) - cents(root(t, 'liabilities').total));
-    expect(cents4(nw.current.netWorth)).toBe(c('42908.51'));
+    expect(cents4(nw.current.netWorth)).toBe(c(net));
   });
 });
 

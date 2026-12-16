@@ -289,10 +289,16 @@ describe('G10: the ledger_read bucket, 120 a minute per account, on the four API
     const u = signedIn(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${A.e}', '${u.id}', 'viewer')`, db);
     const p = pathOf(r, A.e, r === 'entry' ? aFixed : undefined);
-    const statuses: number[] = [];
-    for (let i = 0; i < 121; i++) statuses.push((await api('GET', p, { handle: u.handle })).status);
-    expect(statuses.slice(0, 120).every((s) => s === 200), statuses.join(',')).toBe(true);
-    expect(shape(await api('GET', p, { handle: u.handle }))).toEqual({ status: 429, text: '{"code":"too_many"}', type: 'application/json', cache: 'no-store' });
-    expect(statuses[120]).toBe(429);
+    // The limiter's window is a fixed wall-clock minute: the clock is held so all 121 calls fall in one window (Date only; timers run).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now());
+    const answers: Answer[] = [];
+    try {
+      for (let i = 0; i < 121; i++) answers.push(await api('GET', p, { handle: u.handle }));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(answers.slice(0, 120).every((a) => a.status === 200), answers.map((a) => a.status).join(',')).toBe(true);
+    expect(shape(answers[120]!)).toEqual({ status: 429, text: '{"code":"too_many"}', type: 'application/json', cache: 'no-store' });
   });
 });
