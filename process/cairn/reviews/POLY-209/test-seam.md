@@ -62,3 +62,5 @@ All three ruled by `ruling.md` Addendum 1 @ ac952b9c: the assumptions above stan
 1. The brief says `not_found`; the ruling says `copy_source`. The reds pin `copy_source` (the ruling).
 2. Status codes for `copy_too_large` and `copy_row`, and the `copy_row` body fields (above).
 3. The `<reason>` of "… couldn’t be copied: <reason>." has no wording in the spec except the drawing's example ("there’s no free number left under 5900 Other deductions"); the e2e pins the sentence around it and the drawn example only for `range_full`.
+4. `GET /api/v1/entities/chart-templates/{key}` with `base`, an unknown key or another case (`TRUST`): 404 `not_found`, as built. The lead's call (no ruling names it); pinned in `chart-preview-routes.test.ts`.
+5. Active under a custodial parent (Addendum 8 §2) is unreachable; R5 is proved by `tests/db/account-guard-app.test.ts` ("R5: no child under a custodial sub-account …"). Active under an inactive parent: `chart-copy.test.ts` "Addendum 8".
