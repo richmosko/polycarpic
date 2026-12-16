@@ -94,7 +94,7 @@ export const tagName = (code: string | null): string | null => (code === null ? 
 export const tagGloss = (code: string): string => TAG_GLOSS[code] ?? '';
 
 export const ACCT_COPY = {
-  pageLine: (entity: string) => `Every account in ${entity}’s books, in number order. A manager or owner adds an account anywhere in it. Each income and expense account carries a tax treatment; a bank, brokerage or card account also has a card on `,
+  pageLine: (entity: string) => `Every account in ${entity}’s books, in number order, with its balance. Open an account to see its register. A manager or owner adds an account anywhere in it. Each income and expense account carries a tax treatment; a bank, brokerage or card account also has a card on `,
   pageLink: 'Custodial Accounts',
   add: 'Add account',
   addUnder: (label: string) => `Add an account under ${label}`,
