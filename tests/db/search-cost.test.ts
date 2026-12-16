@@ -175,4 +175,20 @@ describe('the 3 s statement_timeout is per transaction', () => {
     for (const s of seen) expect(s).not.toBe('3s');
     expect((await searchRoute(w.manager, { q: 'cost probe' })).status).toBe(200);
   }, 60_000);
+  it('Addendum 1 item 3: after a search, the pooled connection it used reads statement_timeout, enable_seqscan and jit at their defaults  [red if: a session-level SET]', async () => {
+    const SETTINGS = ['enable_seqscan', 'jit', 'statement_timeout'];
+    for (const q of ['cost probe', 'cost probe two']) expect((await searchRoute(w.manager, { q })).status).toBe(200);
+    const { withSession } = await import('../../packages/db/src/index.ts');
+    const { clientOf } = await import('../../packages/db/src/auth.ts');
+    // as many sessions at once as the pool holds (helpers/web-api.ts connect: max 4), so the connection the search used is among them
+    const seen = await Promise.all(Array.from({ length: 4 }, () => withSession(w.manager.handle, async (tx) => {
+      const r = await clientOf(tx as never).query('SELECT pg_backend_pid() AS pid, name, setting, reset_val FROM pg_catalog.pg_settings WHERE name = ANY($1)', [SETTINGS]);
+      return r.rows as { pid: number; name: string; setting: string; reset_val: string }[];
+    })));
+    expect(new Set(seen.map((rows) => rows[0]!.pid)).size, 'four distinct pooled connections').toBe(4);
+    for (const rows of seen) {
+      expect(rows.map((r) => r.name).sort()).toEqual([...SETTINGS].sort());
+      for (const r of rows) expect(r.setting, `${r.name} on connection ${r.pid}`).toBe(r.reset_val);
+    }
+  }, 60_000);
 });

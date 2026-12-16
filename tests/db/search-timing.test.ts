@@ -1,19 +1,17 @@
-// POLY-225 SC6 (security.md; ruling.md §3 and §6 @ c5a0a87f5, SC6 settled by the lead 2026-12-16, Addendum 1 to follow): what a search's
+// POLY-225 SC6 (security.md; ruling.md §3 and §6 @ c5a0a87f5, Addendum 1 @ aaedb2cef): what a search's
 // time tells a caller about other people's books. The ruled shape: every searched read carries the bound entity array, and the search
 // transaction alone runs with enable_seqscan and jit off. Expected, read from the plan and never from wall time (a slow runner cannot flake
 // it), for every searched statement (posted, not posted yet, accounts and the Journal ID) planned in the composer's own transaction:
 //   - no Seq Scan on raw_transaction, draft, journal_entry or journal_line;
 //   - every row a scan node reads (returned, or removed by a filter or recheck) is the caller's: no node reads more rows of a table than
 //     the caller holds there, while the foreign rows are at least as many;
-//   - the next query on the same connection has the default settings back (enable_seqscan, jit, statement_timeout).
-// Three fixtures, each its own database: a small share (own 300 of 3,300 posted), a half share (own 4,500 of 9,000, Persona 1's ten-year
+// (The next query on the same pooled connection having the defaults back is search-cost.test.ts's, as Addendum 1 item 3 places it.)
+// Three fixtures, each its own database, the foreign rows split over three entities: a small share (own 300 of 3,300 posted), a half share (own 4,500 of 9,000, Persona 1's ten-year
 // size, which also runs the ruling's guard: 5 warm searches each under 1,000 ms), and a small instance (own 20 of 40). Bulk rows are
 // copies of one product-posted template row per entity, written as superuser with user triggers off (no chain: no plan reads it), then
 // ANALYZE. Red with the settings removed, and red with one array dropped. Serial, ops area. Titles end [red if: <wrong build>].
 import { performance } from 'node:perf_hooks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withSession } from '../../packages/db/src/index.ts';
-import { clientOf } from '../../packages/db/src/auth.ts';
 import { generatePersonaRows, persona1 } from '../../packages/import/src/personas/index.ts';
 import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
@@ -25,7 +23,7 @@ import { composerPlans, postedBank, scansOf, searchRoute, waiting, type Input } 
 const LIMIT_MS = 1_000;
 const RUNS = 5;
 const WATCHED = ['raw_transaction', 'draft', 'journal_entry', 'journal_line'];
-const SETTINGS = ['enable_seqscan', 'jit', 'statement_timeout'];
+const FOREIGN_ENTITIES = 3;
 
 let db: string;
 let vocab: string[];
@@ -97,6 +95,7 @@ const FIXTURES: Fixture[] = [
 for (const fx of FIXTURES) {
   describe(`SC6 with ${fx.label}: own ${fx.own} posted and ${fx.ownWaiting} waiting, foreign ${fx.foreign} and ${fx.foreignWaiting}`, () => {
     let me: World;
+    const themIds: string[] = [];
     const own: Record<string, number> = {};
     beforeAll(async () => {
       db = cloneMigrated();
@@ -105,18 +104,23 @@ for (const fx of FIXTURES) {
       vocab ??= [...new Set(['p1-chk', 'p1-card'].flatMap((ref) => generatePersonaRows(persona1, ref, { from: '2020-01-01', to: today }).map((r) => r.payee)))].filter((p) => /[\p{L}\p{N}]{2}/u.test(p)).slice(0, 400);
       expect(vocab.length, 'Persona 1 payees (9 distinct on both accounts)').toBeGreaterThanOrEqual(5);
       me = await fedWorld(db);
-      const them = await fedWorld(db);
       const mine = await postedBank(me, vocab[0]!);
-      const theirs = await postedBank(them, vocab[0]!);
       expect(draftOf(db, mine.raw.id)!.entryId).toBe(mine.entryId);
       bulk(mine.raw.id, fx.own - 1, true, 1, me.manager.id);
       bulk(waiting(me, vocab[1]!).id, fx.ownWaiting - 1, false, 2, me.manager.id);
-      bulk(theirs.raw.id, fx.foreign - 1, true, 3, them.manager.id);
-      bulk(waiting(them, vocab[1]!).id, fx.foreignWaiting - 1, false, 4, them.manager.id);
+      // the foreign rows in several entities (Addendum 1 item 3), each entity's share a third
+      for (let k = 0; k < FOREIGN_ENTITIES; k++) {
+        const them = await fedWorld(db);
+        themIds.push(them.e);
+        const posted = Math.ceil(fx.foreign / FOREIGN_ENTITIES);
+        const waits = Math.ceil(fx.foreignWaiting / FOREIGN_ENTITIES);
+        bulk((await postedBank(them, vocab[0]!)).raw.id, posted - 1, true, 3 + 2 * k, them.manager.id);
+        bulk(waiting(them, vocab[1]!).id, waits - 1, false, 4 + 2 * k, them.manager.id);
+      }
       must('ANALYZE public.raw_transaction; ANALYZE public.journal_entry; ANALYZE public.journal_line; ANALYZE public.draft; ANALYZE public.ledger_account;', db);
       for (const t of WATCHED) own[t] = count(db, `SELECT count(*) FROM public.${t} WHERE entity_id = '${me.e}'`);
       for (const t of WATCHED) {
-        const foreign = count(db, `SELECT count(*) FROM public.${t} WHERE entity_id = '${them.e}'`);
+        const foreign = count(db, `SELECT count(*) FROM public.${t} WHERE entity_id = ANY('{${themIds.join(',')}}'::uuid[])`);
         expect(foreign, `the fixture: foreign ${t} rows at least the caller's`).toBeGreaterThanOrEqual(own[t]!);
       }
       expect(own.raw_transaction, 'the fixture: the caller\'s bank rows').toBe(fx.own + fx.ownWaiting);
@@ -143,18 +147,6 @@ for (const fx of FIXTURES) {
         }
       }
     }, 120_000);
-
-    it('after a search, every pooled connection has the default settings back  [red if: a setting outlives the search transaction]', async () => {
-      for (const input of cases()) expect((await searchRoute(me.manager, input[1])).status).toBe(200);
-      const seen = await Promise.all(Array.from({ length: 4 }, () => withSession(me.manager.handle, async (tx) => {
-        const r = await clientOf(tx as never).query(`SELECT name, setting, reset_val FROM pg_catalog.pg_settings WHERE name = ANY($1)`, [SETTINGS]);
-        return r.rows as { name: string; setting: string; reset_val: string }[];
-      })));
-      for (const rows of seen) {
-        expect(rows.map((r) => r.name).sort()).toEqual([...SETTINGS].sort());
-        for (const r of rows) expect(r.setting, `${r.name} on the next transaction`).toBe(r.reset_val);
-      }
-    }, 60_000);
 
     if (fx.guard) {
       it('the ruling\'s Persona 1 guard (§6): one warm-up, then 5 searches through the route each under 1,000 ms  [red if: a search takes a second]', async () => {
