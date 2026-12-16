@@ -67,3 +67,10 @@ Lead's plan, first part (Standard tier; inventory.md @ e3f9a26a0). Decided here:
 - Roll-ups and links go by parent id and account id, never by number (POLY-212 renumbers).
 
 NOT decided, both the Principal's: Q-P2 (Income and Expenses on the chart: month to date as drawn, or year to date) and Q-P3 (refusing the names "Retained earnings" and "Net income").
+
+### @team-lead — 2026-12-15
+
+Lead's plan, second part, on seceng-206-read.md @ 7f431dafc:
+- seceng's 13 conditions (G1–G13) and both rulings (Q-S1 allowed, Q-S2 one identical 404) are adopted. The tier stays Standard.
+- The §3.6 guard, which the lead sets as this loop has no architect: on qa's 100k-line seed each read answers within 150 ms on a quiet machine. It is one recorded measurement, not a timing test in CI. If the journal list misses it, the index migration goes in.
+- Order: backend publishes the seam (function names, types, route paths), qa writes the reds against it, then backend builds. The period of Income and Expenses is one named constant in the read, so the Principal's answer on Q-P2 changes one line and its test.
