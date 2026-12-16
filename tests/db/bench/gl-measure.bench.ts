@@ -53,7 +53,7 @@ beforeAll(async () => {
       SELECT '${w.e}', '${n}', '${name}', '${cls}', '${side}', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = '${key}' RETURNING id`);
   petty = mk('assets', '1460', 'Petty cash', 'asset', 'debit');
   const others = [
-    ...['Safe', 'Car', 'Art', 'Loan to Ann', 'Deposit'].map((n, i) => mk('assets', `${1470 + i * 10}`, n, 'asset', 'debit')),
+    ...['Safe', 'Car', 'Art', 'Loan to Ann', 'Deposit'].map((n, i) => mk('assets', `${1610 + i * 10}`, n, 'asset', 'debit')),
     ...['Boat loan', 'Tax due'].map((n, i) => mk('liabilities', `${2450 + i * 10}`, n, 'liability', 'credit')),
     ...['Partner capital', 'Gifts in'].map((n, i) => mk('equity', `${3450 + i * 10}`, n, 'equity', 'credit')),
     ...['Fees', 'Rents', 'Royalties', 'Prizes'].map((n) => plantCategory(db, w.e, 'income', n, 'ordinary_income')),
