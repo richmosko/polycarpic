@@ -284,7 +284,8 @@ test.describe('a viewer', () => {
 
 test.describe('the grouped picker (ruling §5)', () => {
   test.use(state('owner'));
-  test('POLY-235: the account list says more follow with a shadow at its foot, then under its header once scrolled; "Not listed" is one closed line that opens  [red if: a list that scrolls shows no cue, or the foot takes the list\'s room]', async ({ page }) => {
+  for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) test(`POLY-235 at ${vp.width}: the account list says more follow with a shadow at its foot, then under its header once scrolled; "Not listed" is one closed line that opens and stays on screen  [red if: a list that scrolls shows no cue, the foot takes the list's room, or the opened foot runs off the screen]`, async ({ page }) => {
+    await page.setViewportSize(vp);
     await page.goto(`${base}/transactions?entity=${ids().source}`);
     await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
@@ -307,6 +308,8 @@ test.describe('the grouped picker (ruling §5)', () => {
     expect((await why.boundingBox())!.height, 'closed, the foot is one line').toBeLessThan(40);
     await why.locator('summary').click();
     await expect(why.getByText(/Not listed: bank, brokerage and card accounts/)).toBeVisible();
+    // Opened, the list gives up the room: the whole foot stays on screen.
+    await expect.poll(async () => { const b = (await why.boundingBox())!; return b.y >= 0 && b.y + b.height <= vp.height; }, { message: 'the opened foot is on screen' }).toBe(true);
   });
   test('New journal entry\'s account picker: search first; group headers with counts; typing gives one flat list with paths; none: the drawn line  [red if: the list is flat with nothing typed, or a path or text differs]', async ({ page }) => {
     await page.goto(`${base}/transactions?entity=${ids().source}`);

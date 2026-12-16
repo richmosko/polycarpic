@@ -277,7 +277,7 @@
       </ul>
       </div>
       <!-- Why accounts are missing is one closed line, so it never takes the list's room (DESIGN "The picker, grouped"). -->
-      {#if why}<details class="picker-why border-border shrink-0 border-t px-3 py-2 text-xs" data-testid="picker-why"><summary class="text-muted-foreground flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">{PICKER_COPY.why}<Icon name="chevronDown" class="why-chevron size-3" /></summary><p class="text-muted-foreground m-0 mt-1">{why}</p></details>{/if}
+      {#if why}<details class="picker-why border-border max-h-40 shrink-0 overflow-y-auto border-t px-3 py-2 text-xs" data-testid="picker-why"><summary class="text-muted-foreground flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">{PICKER_COPY.why}<Icon name="chevronDown" class="why-chevron size-3" /></summary><p class="text-muted-foreground m-0 mt-1">{why}</p></details>{/if}
       {#if foot}<p class="text-muted-foreground border-border m-0 shrink-0 border-t px-3 py-2 text-xs">{foot}</p>{/if}
     </div>
   {/if}
