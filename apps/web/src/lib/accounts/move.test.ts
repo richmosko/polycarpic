@@ -27,6 +27,7 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   canAdjust: false,
   feedRanges: [],
   canMove: true,
+  systemKey: null,
   opening: null,
   ...o,
 });
