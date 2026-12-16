@@ -43,3 +43,7 @@ Decided by the Principal, 2026-12-16 ("A"): search covers accounts and posted en
 ### @team-lead — 2026-12-16
 
 Changed by the Principal, 2026-12-16 ("approve both"), after they asked that every choice be judged against the finished app with live feeds: search also covers transactions not posted yet, as their own group marked "Not posted yet", each opening its row in For review. This replaces the posted-only answer of the same day. ARCH §2.4 keeps drafts; only its viewer line changes.
+
+### @team-lead — 2026-12-16
+
+Feature started, tier Full. Branch `feature/poly-225-header-search`, cut from the drawings' branch (DESIGN 0.60.0). Order: architect's ruling, seceng's conditions on the pushed ruling, then the test and build sub-issues with paths from the ruling's table. Judge every choice against the finished app: daily feeds, several people per entity, years of entries.
