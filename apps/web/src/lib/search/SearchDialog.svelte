@@ -296,7 +296,7 @@
           <span class="srch-title">{@render marks(a.name, toks)}{#if a.inactive}<span class="srch-badge">Inactive</span>{/if}</span>
           <span class="srch-sub"
             ><span class="mono">{@render marks(a.number, toks)}</span> ·
-            {#if sub.kind === 'custodial'}{sub.type}{#if sub.last4}{' '}<span title="Account number ending {sub.last4}">··{@render marks(sub.last4, toks)}</span>{/if}{#if sub.institution}{' '}· {@render marks(sub.institution, toks)}{/if}{:else}{sub.path}{/if}</span
+            {#if sub.kind === 'custodial'}{sub.type}{#if sub.last4}{' '}<span title="Account number ending {sub.last4}">··{sub.last4}</span>{/if}{#if sub.institution}{' '}· {sub.institution}{/if}{:else}{sub.path}{/if}</span
           >
         </span>
         <span class="srch-side">{@render entity(a.entityId)}</span>
