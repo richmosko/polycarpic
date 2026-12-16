@@ -32,7 +32,7 @@
 .txn .je-popover-body .correction-trail { margin-top: 0; }
 .txn .je-popover-foot { display: flex; justify-content: flex-end; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 13px; }
 .txn .je-popover-foot.spread { justify-content: space-between; align-items: center; gap: 8px; }
-.txn .je-pop-gl { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.txn .je-popover-foot .je-link.je-pop-gl { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-sans); font-size: 13px; }
 .txn .cl-grid { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 12px; background: var(--card); }
 .txn .cl-row {
   display: grid;
