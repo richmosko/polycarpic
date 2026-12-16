@@ -51,6 +51,8 @@ type ParentRow = {
   class: ChartRow['class'];
   nature_class: string | null;
   inactive: boolean;
+  /** POLY-215: a contra parent makes every account under it contra. Read under the parent's lock. */
+  contra: boolean;
   /** The system_key of the root this parent reaches, and how many steps up it is (0 = the parent is the root). */
   root_key: string | null;
   steps: number;
@@ -64,16 +66,16 @@ async function lockParent(tx: Tx, entityId: string, parentId: string): Promise<P
   if (locked.rows.length === 0) throw new LedgerRefused();
   const res = await tx.execute<ParentRow>(sql`
     WITH RECURSIVE up AS (
-      SELECT a.id, a.number, a.system_key, a.tax_tag, a.custodial_account_id, a.class, a.nature_class, a.inactive_at, a.parent_id, 0 AS steps
+      SELECT a.id, a.number, a.system_key, a.tax_tag, a.custodial_account_id, a.class, a.nature_class, a.inactive_at, a.contra, a.parent_id, 0 AS steps
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${parentId}::uuid
       UNION ALL
-      SELECT p.id, p.number, p.system_key, p.tax_tag, p.custodial_account_id, p.class, p.nature_class, p.inactive_at, p.parent_id, up.steps + 1
+      SELECT p.id, p.number, p.system_key, p.tax_tag, p.custodial_account_id, p.class, p.nature_class, p.inactive_at, p.contra, p.parent_id, up.steps + 1
         FROM public.ledger_account p JOIN up ON p.id = up.parent_id WHERE p.entity_id = ${entityId}::uuid AND up.steps < 12)
     SELECT (SELECT u.id FROM up u WHERE u.steps = 0) AS id, (SELECT u.number FROM up u WHERE u.steps = 0) AS number,
            (SELECT u.system_key FROM up u WHERE u.steps = 0) AS system_key, (SELECT u.tax_tag FROM up u WHERE u.steps = 0) AS tax_tag,
            (SELECT u.custodial_account_id FROM up u WHERE u.steps = 0) AS custodial_account_id,
            (SELECT u.class FROM up u WHERE u.steps = 0) AS class, (SELECT u.nature_class FROM up u WHERE u.steps = 0) AS nature_class,
-           (SELECT u.inactive_at IS NOT NULL FROM up u WHERE u.steps = 0) AS inactive,
+           (SELECT u.inactive_at IS NOT NULL FROM up u WHERE u.steps = 0) AS inactive, (SELECT u.contra FROM up u WHERE u.steps = 0) AS contra,
            (SELECT u.system_key FROM up u WHERE u.parent_id IS NULL) AS root_key, (SELECT u.steps FROM up u WHERE u.parent_id IS NULL) AS steps,
            coalesce((SELECT bool_or(u.system_key = 'legacy_expenses') FROM up u), false) AS legacy`);
   const r = res.rows[0];
@@ -126,16 +128,25 @@ export interface CreateAccountInput {
   name: string;
   /** Required under a category group, refused anywhere else. */
   taxTag?: string;
+  /** POLY-215: mark it contra (its normal side is opposite its class's). Under a contra parent it is contra whatever is sent. */
+  contra?: boolean;
+}
+
+/** The side that raises an account of this class: the class's side, the opposite when contra (POLY-215 ruling §1). */
+function sideOf(cls: ChartRow['class'], contra: boolean): 'debit' | 'credit' {
+  return (cls === 'asset' || cls === 'expense') !== contra ? 'debit' : 'credit';
 }
 
 /**
  * Add an account anywhere the chart takes one (ruling §2): the server derives the class, the normal side, the nature class and the number.
  * Refusals: `bad_parent` (a closed, custodial, inactive or legacy parent), `bad_tag`, `range_full`, `bad_name`, `duplicate`; an unseen parent is `not_found`.
+ * POLY-215: under a contra parent the account is contra whatever `contra` says; the side is the class's, flipped when contra.
  */
 export async function createAccount(tx: Tx, entityId: string, i: CreateAccountInput): Promise<{ id: string; number: string }> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
   if (typeof i.parentId !== 'string' || !UUID.test(i.parentId)) throw new LedgerInputError('bad_id', 'parentId is not a uuid');
   if (i.taxTag !== undefined && typeof i.taxTag !== 'string') throw new LedgerInputError('bad_tag', 'taxTag is text');
+  if (i.contra !== undefined && typeof i.contra !== 'boolean') throw new LedgerInputError('invalid', 'contra is true or false');
   const name = cleanAccountName(i.name);
   return guarded(async () => {
     const parent = await lockParent(tx, entityId, i.parentId);
@@ -151,11 +162,12 @@ export async function createAccount(tx: Tx, entityId: string, i: CreateAccountIn
       throw new LedgerInputError('bad_tag', 'a tax tag belongs only under a category group');
     }
     const number = grouped ? await nextCategoryNumber(tx, entityId, parent) : await nextChildNumber(tx, entityId, parent.number);
-    const side = parent.class === 'asset' || parent.class === 'expense' ? 'debit' : 'credit';
+    const contra = parent.contra || (i.contra ?? false);
+    const side = sideOf(parent.class, contra);
     try {
       const res = await tx.execute<{ id: string }>(sql`
-        INSERT INTO public.ledger_account (entity_id, number, name, parent_id, class, normal_side, currency, nature_class, tax_tag)
-        VALUES (${entityId}::uuid, ${number}, ${name}, ${parent.id}::uuid, ${parent.class}, ${side}, 'USD', ${parent.nature_class}, ${i.taxTag ?? null})
+        INSERT INTO public.ledger_account (entity_id, number, name, parent_id, class, normal_side, currency, nature_class, tax_tag, contra)
+        VALUES (${entityId}::uuid, ${number}, ${name}, ${parent.id}::uuid, ${parent.class}, ${side}, 'USD', ${parent.nature_class}, ${i.taxTag ?? null}, ${contra})
         RETURNING id`);
       return { id: res.rows[0]!.id, number };
     } catch (e) {
@@ -193,6 +205,51 @@ const messageOf = (e: unknown, sqlstate: string): string | null => {
   }
   return null;
 };
+
+export interface EditAccountInput {
+  name: string;
+  contra: boolean;
+}
+
+/**
+ * Edit an account of the chart's own making (POLY-215 ruling §3): its name and whether it is contra, in one transaction. The name is written only
+ * when it changed, then the flag only when it changed. The database holds the contra rules (ledger_account_46_contra): `contra_has_entries`,
+ * `contra_has_children`, `contra_parent`; the name's codes are `renameAccount`'s. Any refusal is thrown, so the caller's transaction rolls the name
+ * back too. A system or custodial account is `not_editable`; an unseen account, or a caller who is not a manager, is `not_found`.
+ */
+export async function editAccount(tx: Tx, entityId: string, accountId: string, i: EditAccountInput): Promise<void> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+  if (typeof accountId !== 'string' || !UUID.test(accountId)) throw new LedgerInputError('bad_id', 'accountId is not a uuid');
+  if (typeof i.contra !== 'boolean') throw new LedgerInputError('invalid', 'contra is true or false');
+  const name = cleanAccountName(i.name);
+  return guarded(async () => {
+    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null; name: string; contra: boolean }>(sql`
+      SELECT a.system_key, a.custodial_account_id, a.name, a.contra FROM public.ledger_account a
+       WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
+    const a = found.rows[0];
+    if (!a) throw new LedgerRefused();
+    if (a.system_key !== null || a.custodial_account_id !== null) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
+    try {
+      if (name !== a.name) {
+        await tx.execute(sql`UPDATE public.ledger_account SET name = ${name} WHERE entity_id = ${entityId}::uuid AND id = ${accountId}::uuid`);
+      }
+      if (i.contra !== a.contra) {
+        await tx.execute(sql`UPDATE public.ledger_account SET contra = ${i.contra} WHERE entity_id = ${entityId}::uuid AND id = ${accountId}::uuid`);
+      }
+    } catch (e) {
+      if (isDuplicateName(e)) throw new LedgerInputError('duplicate', 'an account of that name is already under this parent');
+      const m = messageOf(e, '23514');
+      if (m !== null) {
+        if (m.endsWith('has entries; it cannot change to or from contra')) throw new LedgerInputError('contra_has_entries', 'the account has entries');
+        if (m.endsWith('has sub-accounts; it cannot change to or from contra')) throw new LedgerInputError('contra_has_children', 'an account sits under it');
+        if (m.endsWith('is under a contra account; it cannot change to or from contra')) throw new LedgerInputError('contra_parent', 'it is under a contra account');
+        if (m.endsWith('is a system or custodial account; it cannot change to or from contra')) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
+      }
+      if (refused(e)) throw new LedgerRefused();
+      throw e;
+    }
+  });
+}
 
 /**
  * Make an account inactive, or active again (ruling §4). The database holds every rule (ledger_account_45_lifecycle): `not_editable` (a system or
@@ -281,6 +338,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
   const rows = await tx.execute<{
     id: string; number: string; name: string; parent_id: string | null; depth: number; class: ChartRow['class']; tax_tag: string | null;
     nature_class: string | null; system_key: string | null; group_key: string | null; root_key: string | null; inactive: boolean; legacy: boolean; normal_side: 'debit' | 'credit';
+    contra: boolean;
     c_id: string | null; c_name: string | null; c_institution: string | null; c_type: string | null; c_mask: string | null;
   }>(sql`
     WITH RECURSIVE tree AS (
@@ -293,7 +351,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
              tree.root_key, tree.legacy OR c.system_key = 'legacy_expenses', tree.group_key
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
     SELECT t.id, t.number, t.name, t.parent_id, t.depth, t.class, t.tax_tag, t.nature_class, t.system_key, t.group_key, t.root_key, t.legacy,
-           t.inactive_at IS NOT NULL AS inactive, n.normal_side,
+           t.inactive_at IS NOT NULL AS inactive, n.normal_side, n.contra,
            k.id AS c_id, k.name AS c_name, k.institution AS c_institution, k.account_type AS c_type, k.number_mask AS c_mask
       FROM tree t JOIN public.ledger_account n ON n.entity_id = ${entityId}::uuid AND n.id = t.id
       LEFT JOIN public.custodial_account k ON k.entity_id = ${entityId}::uuid AND k.id = t.custodial_account_id
@@ -305,6 +363,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
   // The hints that need the journal and the tables that point at an account: a manager's screen only, one query per kind for the whole tree.
   const balanceHeld = new Set<string>();
   const used = new Set<string>();
+  const hasLines = new Set<string>();
   if (manager) {
     const bal = await tx.execute<{ id: string }>(sql`
       WITH RECURSIVE d(root, id) AS (
@@ -322,6 +381,11 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
           OR EXISTS (SELECT 1 FROM public.rule r WHERE r.entity_id = a.entity_id AND r.offset_account_id = a.id)
           OR EXISTS (SELECT 1 FROM public.provider_category_map m WHERE m.entity_id = a.entity_id AND m.account_id = a.id))`);
     for (const r of refs.rows) used.add(r.id);
+    // POLY-215 contraLock 'entries': any journal line, reversals included, as ledger_account_46_contra C4 counts them.
+    const lined = await tx.execute<{ id: string }>(sql`
+      SELECT a.id FROM public.ledger_account a
+       WHERE a.entity_id = ${entityId}::uuid AND EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = a.entity_id AND l.account_id = a.id)`);
+    for (const r of lined.rows) hasLines.add(r.id);
   }
   const openings = manager ? await liveOpenings(tx, entityId) : new Map<string, { entryId: string; journalNumber: string }>();
   // POLY-220: the current feed ranges of each custodial account, for the locked rows of a manager's screen.
@@ -334,6 +398,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
   }
   const hasChild = new Set<string>();
   const hasActiveChild = new Set<string>();
+  const contraIds = new Set(rows.rows.filter((r) => r.contra).map((r) => r.id));
   for (const r of rows.rows) {
     if (r.parent_id !== null) {
       hasChild.add(r.parent_id);
@@ -352,6 +417,12 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
     const locked = r.c_id !== null && ((r.c_type === 'credit_card' && r.class === 'liability') || (r.c_type !== null && ['checking', 'savings', 'brokerage'].includes(r.c_type) && r.nature_class === 'cash'));
     const feedRanges = locked && manager ? (feeds.get(r.c_id!) ?? []) : [];
     const opening = canEnter || (locked && manager) ? (openings.get(r.id) ?? null) : null;
+    // POLY-215 ruling §3: why Edit cannot change the flag, first that applies; null on a row a manager cannot edit.
+    const contraLock: ChartRow['contraLock'] = !(manager && own) ? null
+      : r.parent_id !== null && contraIds.has(r.parent_id) ? 'parent'
+      : hasLines.has(r.id) ? 'entries'
+      : hasChild.has(r.id) ? 'children'
+      : null;
     return {
       id: r.id, number: r.number, name: r.name, parentId: r.parent_id, depth: r.depth, class: r.class,
       group: r.group_key as ChartRow['group'], taxTag: r.tax_tag, natureClass: r.nature_class,
@@ -364,6 +435,8 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       canReactivate: manager && own && r.inactive,
       canRemove: manager && own && !hasChild.has(r.id) && !used.has(r.id),
       normalSide: r.normal_side,
+      contra: r.contra,
+      contraLock,
       canEnter,
       opening,
       canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,

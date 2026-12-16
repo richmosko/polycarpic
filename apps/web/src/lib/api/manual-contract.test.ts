@@ -57,15 +57,19 @@ describe('the rate limit', () => {
     expect(CHECK_CODES).toHaveLength(15);
   });
   // POLY-219 ruling §2.6 and §8.10, as Addendum 2 re-counts them: 54 -> 55, import_check in, bank_account_closed never added (Q1 withdrawn).
-  it('ERROR_CODES is 58 (POLY-223) with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
+  it('ERROR_CODES is 61 (POLY-215) with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
     expect(ERROR_CODES as readonly string[]).toContain('import_check');
     expect(ERROR_CODES as readonly string[]).not.toContain('bank_account_closed');
-    expect(ERROR_CODES).toHaveLength(58);
+    expect(ERROR_CODES).toHaveLength(61); // POLY-215 Addendum 2 point 4: 58 -> 61
   });
   // POLY-222 ruling §5, §7 (trap 16): 55 -> 57, the two ungroup codes by name, not only the count.
   it('ERROR_CODES holds ungroup_groups and ungroup_unmatched (57)  [red if: either name is missing, misspelt, or a third code added]', () => {
     expect(ERROR_CODES as readonly string[]).toContain('ungroup_groups');
     expect(ERROR_CODES as readonly string[]).toContain('ungroup_unmatched');
+  });
+  // POLY-215 ruling Addendum 2 point 4: the three contra codes by name, and nothing else (61).
+  it('ERROR_CODES holds contra_has_entries, contra_has_children and contra_parent  [red if: a name is missing or misspelt]', () => {
+    for (const c of ['contra_has_entries', 'contra_has_children', 'contra_parent']) expect(ERROR_CODES as readonly string[], c).toContain(c);
   });
   // POLY-223 ruling §4, §8.14: 57 -> 58, the combine code by name.
   it('ERROR_CODES holds combine_entries (58)  [red if: the name is missing or misspelt]', () => {

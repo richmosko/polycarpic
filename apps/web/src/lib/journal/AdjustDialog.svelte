@@ -19,6 +19,7 @@
   import { ADJUST_PICKER_FOOT } from './copy';
   import { dateOk, localToday, offered, splitAmount } from './model';
   import NormalBadge from './NormalBadge.svelte';
+  import ContraBadge from '../accounts/ContraBadge.svelte';
   import NothingFor from './NothingFor.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
   import { sendCorrection, sendDuplicates, sendEntry, type Direction, type JournalAnswer, type Summary } from './requests';
@@ -58,7 +59,9 @@
   const usual = $derived(accounts.find((a) => a.systemKey === ADJUSTMENTS_KEY) ?? null);
   const listed = $derived([...(usual ? [usual] : []), ...offered(accounts).filter((a) => a.id !== usual?.id)]);
   const unlisted = $derived(accounts.filter((a) => !listed.some((l) => l.id === a.id)));
-  const items = $derived<PickerItem[]>(listed.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined })));
+  // `contra` stays null here on purpose: a contra account's badge takes the Dr/Cr marker's place at the option's end (the badge snippet);
+  // setting it would draw a second badge after the name.
+  const items = $derived<PickerItem[]>(listed.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined, contra: null })));
 
   const start = untrack(() => ({ direction: from?.direction ?? null, amount: original ? fieldText(original.amount) : '', date: original ? original.postedDate : today, reason: original ? original.description : '', otherId: from?.offsetAccountId ?? usual?.id ?? '' }));
   let direction = $state<Direction | null>(start.direction);
@@ -284,7 +287,7 @@
               {#snippet empty(query)}<NothingFor {query} {unlisted} />{/snippet}
               {#snippet badge(it)}
                 {@const a = listed.find((x) => x.id === it.id)}
-                {#if a}<NormalBadge side={a.normalSide} class="text-muted-foreground font-mono text-xs" title="Normal balance: {a.normalSide}" />{/if}
+                {#if a?.contra}<ContraBadge side={a.normalSide} cls={a.class} />{:else if a}<NormalBadge side={a.normalSide} class="text-muted-foreground font-mono text-xs" title="Normal balance: {a.normalSide}" />{/if}
               {/snippet}
             </CategoryPicker>
             <div class="row-meta" id="adj-other-help">Line 2 of the entry. Reconciliation adjustments unless you know where the difference belongs, for example interest or a fee the feed missed.</div>

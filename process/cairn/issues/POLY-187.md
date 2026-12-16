@@ -110,3 +110,7 @@ Run as `E2E_PORT=<port> node tests/e2e/serve.ts` from `apps/web` (needs the cont
 ### @team-lead — 2026-12-15
 
 From POLY-218: (1) custodial-create.spec.ts:270 failed once in a whole local e2e run at 7c974890 and passed in CI on e7077903; suspected hydration race, unproven. (2) Lesson for e2e layout asserts: assert an element's position against its neighbours, not its width; the width assert passed while a label wrapped onto six lines. (3) The push build on main for ea4098d5 failed in the siblings job on a ghcr.io blob upload (400 Bad Request), a docs-only commit; one occurrence.
+
+### @team-lead — 2026-12-15
+
+From POLY-215, two tooling follow-ups. (1) Restore drill: a generic check that the migration record matches the schema's head. DR9 cross-checks only 0058; a record lowered to 59 hides a missing `ledger_account_46_contra`. Seceng ruled that gap bounded (the side CHECK then refuses every contra change, so it fails closed); the generic check belongs here. (2) A migration that adds a trigger or a definer function touches standing lists that no single place names: `infra/backup/restore-lib.sh`, `infra/postgres/gate-check.sql`, `packages/ledger/export/lists.json`, `packages/db/sql/definers.json`, the trigger-to-table map in `tests/db/ledger-numbering.test.ts`, the `@poly/ledger` export pin, and the drill-sc7 world builder. Four of these surfaced only as reds; write the list down once (ARCH or a test that names them).

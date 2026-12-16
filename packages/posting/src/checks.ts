@@ -129,6 +129,9 @@ export interface ManualLineDTO {
   number: string;
   /** The account's stored normal side. */
   normalSide: 'debit' | 'credit';
+  /** POLY-215 Addendum 2 §6: the account's class and contra flag, stored; never inferred from the side. */
+  class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
+  contra: boolean;
   /** The account is inactive at read time. */
   inactive: boolean;
 }
@@ -175,6 +178,8 @@ export interface EntryAccountDTO {
   path: string;
   class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
   normalSide: 'debit' | 'credit';
+  /** POLY-215: stored; its normal side is the opposite of its class's. */
+  contra: boolean;
   takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
   systemKey: string | null;
 }
@@ -218,6 +223,10 @@ export interface PostableAccount {
   class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
   /** A category's tax-treatment tag; null on Suspense and other plain assets. */
   taxTag: string | null;
+  /** POLY-215 ruling §3: stored; the pickers badge a contra account from `normalSide`, never from the class. */
+  contra: boolean;
+  /** The stored `normal_side`. */
+  normalSide: 'debit' | 'credit';
 }
 
 export interface ReviewList {

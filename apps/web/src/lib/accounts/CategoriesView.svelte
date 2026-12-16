@@ -21,7 +21,8 @@
   import { CUSTODIAL_ADDED, INACTIVE_COPY as I, TYPE_HELP, TYPE_HELP_GENERAL } from './copy-manage';
   import InactiveDialog from './InactiveDialog.svelte';
   import RemoveDialog from './RemoveDialog.svelte';
-  import RenameDialog from './RenameDialog.svelte';
+  import EditDialog from './EditDialog.svelte';
+  import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
   import { groupHasChildren, isBare, pathOf, rowsOf, tagsFor } from './view';
 
@@ -40,7 +41,7 @@
   let adding = $state<{ parentId: string | null } | null>(null);
   let custodial = $state<{ types: CustodialType[]; row: CategoryAccount | null; known: Set<string> } | null>(null);
   let pending = $state<{ name: string; known: Set<string> } | null>(null);
-  let renaming = $state<CategoryAccount | null>(null);
+  let editing = $state<CategoryAccount | null>(null);
   let deactivating = $state<CategoryAccount | null>(null);
   let removing = $state<CategoryAccount | null>(null);
   // Hand entries (POLY-211): New journal entry on an account, Set opening balance, the toast after one posts, and the offer after Add account.
@@ -86,7 +87,7 @@
     note = { kind: wasEntry ? 'posted' : wasAdjust ? 'adjustment' : 'opening', jid: journalId(r.answer.posted.journalNumber), text: r.summary.text, amount: r.summary.amount, entryId };
   };
   const entryHref = (entryId: string) => `/transactions?${new URLSearchParams({ entity: entity.id, entry: entryId })}`;
-  const optionOf = (a: CategoryAccount) => ({ id: a.id, number: a.number, name: a.name, path: [pathOf(list!, a), a.name].filter(Boolean).join(' › '), class: a.class as 'asset' | 'liability', normalSide: a.normalSide ?? (a.class === 'asset' ? 'debit' : 'credit'), inactive: a.inactive });
+  const optionOf = (a: CategoryAccount) => ({ id: a.id, number: a.number, name: a.name, path: [pathOf(list!, a), a.name].filter(Boolean).join(' › '), class: a.class as 'asset' | 'liability', normalSide: a.normalSide, contra: a.contra, inactive: a.inactive });
   /** A linked account's cash or liability line, as Adjust balance and Set opening balance read it. Its staged drafts are the Custodial Accounts card's to name. */
   const targetOf = (a: CategoryAccount): LinkedTarget => {
     const c = a.custodial!;
@@ -173,6 +174,7 @@
               <th scope="row" class="{r.parentId === null && !r.inactive ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
               <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-1" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
                 {r.name}
+                {#if r.contra}<span class="ml-1.5"><ContraBadge side={r.normalSide} cls={r.class} /></span>{/if}
                 {#if r.inactive}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={I.badgeTip}>{I.badge}<span class="sr-only">. {I.badgeTip}</span></span>{/if}
                 {#if r.custodial}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal"><Icon name="landmark" class="size-3" />{r.custodial.name}</span>{/if}
                 {#if r.isGroup && !groupHasChildren(list, r.group)}<span class="text-muted-foreground block text-xs font-normal">{canManage ? C.emptyGroup : C.emptyGroupViewer}</span>{/if}
@@ -189,7 +191,7 @@
                     onentry={() => fromMenu(`am-${r.id}-btn`, () => (entering = r))}
                     onopening={() => fromMenu(`am-${r.id}-btn`, () => (opening = r))}
                     onadjust={() => fromMenu(`am-${r.id}-btn`, () => (adjusting = r))}
-                    onrename={() => fromMenu(`am-${r.id}-btn`, () => (renaming = r))}
+                    onedit={() => fromMenu(`am-${r.id}-btn`, () => (editing = r))}
                     oninactive={() => fromMenu(`am-${r.id}-btn`, () => (deactivating = r))}
                     onactive={() => makeActive(r)}
                     onremove={() => fromMenu(`am-${r.id}-btn`, () => (removing = r))}
@@ -237,8 +239,8 @@
     onclose={() => (custodial = null)}
   />
 {/if}
-{#if renaming && list}
-  <RenameDialog {entity} account={renaming} parent={parentOf(renaming)} returnFocus={back} onrenamed={done} onclose={() => (renaming = null)} />
+{#if editing && list}
+  <EditDialog {entity} account={editing} parent={parentOf(editing)} returnFocus={back} onsaved={done} onclose={() => (editing = null)} />
 {/if}
 {#if deactivating}
   <InactiveDialog {entity} account={deactivating} returnFocus={back} onchanged={done} onclose={() => (deactivating = null)} />

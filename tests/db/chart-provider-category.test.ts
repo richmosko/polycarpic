@@ -147,7 +147,7 @@ describe('S21: audit payloads carry ids, never the bank text', () => {
     const e = await entityOfType(f, O, 'person');
     expect(n(`SELECT count(*) FROM public.audit_event WHERE entity_id = '${e}' AND kind LIKE 'account.%'`), 'the template seed writes no audit event').toBe(0);
     const made = await f.tenant(O, (tx) => createCategory(tx, e, { parentId: acct(f.db, e, 'deductible_expense').id, name: 'Audit me', taxTag: 'charitable' }));
-    expect(keys('account.created', made.id)).toEqual(['account_id,class,number,parent_id,tax_tag']);
+    expect(keys('account.created', made.id)).toEqual(['account_id,class,contra,number,parent_id,tax_tag']); // POLY-215 §2.6
     await f.tenant(O, (tx) => f.q(tx, `UPDATE public.ledger_account SET name = 'Renamed' WHERE id = $1`, [made.id]));
     expect(keys('account.renamed', made.id)).toEqual(['account_id']);
     expect(n(`SELECT count(*) FROM public.audit_event WHERE entity_id = '${e}' AND payload::text LIKE '%Audit me%'`), 'no account name in the audit').toBe(0);

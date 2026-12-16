@@ -70,7 +70,7 @@ export function stagedCaution(count: number, custodialName: string, first: { dat
 /** What the linked line does, live under Amount: "What you own in Bank Y checking goes down by $37.18." Null until direction and amount are valid. */
 export function adjustEffect(t: LinkedTarget, direction: Direction | null, cents: bigint | null): string | null {
   if (direction === null || cents === null) return null;
-  return effectSentence(t.account.class, adjustSides(t.account.normalSide, direction).linked, t.account.name, cents);
+  return effectSentence(t.account.class, adjustSides(t.account.normalSide, direction).linked, t.account.name, cents, { normalSide: t.account.normalSide, contra: false });
 }
 
 /** The linked line signed like a bank row: a debit is plus, a credit minus (a charge on a card is a credit, a payment a debit). */

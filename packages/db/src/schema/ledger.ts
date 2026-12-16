@@ -1,7 +1,7 @@
 // The ledger tables (ARCH §3.1, §3.2; POLY-107 ruling §1, §2.1). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY,
 // policies, grants, functions and triggers are hand-written in 0034_ledger_rules.sql, because the functions need these tables first.
 import { sql } from 'drizzle-orm';
-import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, customType, date, foreignKey, index, integer, numeric, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { entity, entityType } from './tenancy.ts';
 
@@ -66,6 +66,8 @@ export const chartTemplateAccount = pgTable(
     natureClass: text('nature_class'),
     taxTag: text('tax_tag').references(() => taxTag.code),
     systemKey: text('system_key'),
+    // POLY-215 ruling §2.1: a contra row takes the side opposite its class; the side check below binds the two.
+    contra: boolean('contra').default(false).notNull(),
   },
   (t) => [
     unique('chart_template_account_template_key_number_key').on(t.templateKey, t.number),
@@ -73,6 +75,7 @@ export const chartTemplateAccount = pgTable(
     check('chart_template_account_normal_side_check', sql`${t.normalSide} IN ('debit','credit')`),
     check('chart_template_account_template_key_check', sql`${t.templateKey} ~ '^[a-z][a-z0-9_]{1,39}$'`),
     check('chart_template_account_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 120`),
+    check('chart_template_account_side_check', sql`${t.normalSide} = CASE WHEN (${t.class} IN ('asset','expense')) <> ${t.contra} THEN 'debit' ELSE 'credit' END`),
   ],
 ).enableRLS();
 
@@ -100,6 +103,8 @@ export const ledgerAccount = pgTable(
     systemKey: text('system_key'),
     // POLY-210 ruling §1, §4: null means active. Written only through the ledger_account_45_lifecycle trigger (0052), which stamps statement_timestamp().
     inactiveAt: tstz('inactive_at'),
+    // POLY-215 ruling §1, §2: the normal side is the class's side, flipped when contra. Changed only through ledger_account_46_contra (0059).
+    contra: boolean('contra').default(false).notNull(),
   },
   (t) => [
     unique('ledger_account_entity_id_id_key').on(t.entityId, t.id),
@@ -111,6 +116,7 @@ export const ledgerAccount = pgTable(
     check('ledger_account_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 120`),
     check('ledger_account_class_check', sql`${t.class} IN ('asset','liability','equity','income','expense')`),
     check('ledger_account_normal_side_check', sql`${t.normalSide} IN ('debit','credit')`),
+    check('ledger_account_side_check', sql`${t.normalSide} = CASE WHEN (${t.class} IN ('asset','expense')) <> ${t.contra} THEN 'debit' ELSE 'credit' END`),
     check('ledger_account_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
     foreignKey({ name: 'ledger_account_custodial_fk', columns: [t.entityId, t.custodialAccountId], foreignColumns: [custodialAccount.entityId, custodialAccount.id] }),
     check('ledger_account_nature_class_check', sql`${t.natureClass} IN ('cash','fixed_income','marketable','alternative')`),

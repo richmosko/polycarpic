@@ -243,6 +243,10 @@ export const ERROR_CODES = [
   'ungroup_unmatched',
   // POLY-223 ruling §4: combine posted imported entries
   'combine_entries',
+  // POLY-215 ruling §3: Edit's contra change
+  'contra_has_entries',
+  'contra_has_children',
+  'contra_parent',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -311,9 +315,14 @@ export const draftParams = z.strictObject({ id: z.uuid(), rawTransactionId: z.uu
 export const accountParams = z.strictObject({ id: z.uuid(), accountId: z.uuid() });
 const TAX_TAG_CODE = z.string().regex(/^[a-z][a-z0-9_]{1,39}$/);
 // taxTag is required under a category group and refused elsewhere: the ledger decides, so the body only bounds its shape.
-export const createAccountBody = z.strictObject({ parentId: z.uuid(), name: z.string().max(400), taxTag: TAX_TAG_CODE.optional() });
-// The ledger owns the length rule: an empty name is `bad_name` (422), not a shape error. Exactly one of a name or a state.
-export const patchAccountBody = z.union([z.strictObject({ name: z.string().max(400) }), z.strictObject({ inactive: z.boolean() })]);
+export const createAccountBody = z.strictObject({ parentId: z.uuid(), name: z.string().max(400), taxTag: TAX_TAG_CODE.optional(), contra: z.boolean().optional() });
+// The ledger owns the length rule: an empty name is `bad_name` (422), not a shape error. Exactly one of a name, a state, or (POLY-215) Edit's
+// name and contra flag together.
+export const patchAccountBody = z.union([
+  z.strictObject({ name: z.string().max(400) }),
+  z.strictObject({ inactive: z.boolean() }),
+  z.strictObject({ name: z.string().max(400), contra: z.boolean() }),
+]);
 const custodialType = z.enum(['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card', 'tax_authority']);
 const chartGroup = z.enum(['income', 'investment_expense', 'deductible_expense', 'living_expense']);
 const chartRow = z.strictObject({
@@ -335,6 +344,8 @@ const chartRow = z.strictObject({
   canReactivate: z.boolean(),
   canRemove: z.boolean(),
   normalSide: z.enum(['debit', 'credit']),
+  contra: z.boolean(),
+  contraLock: z.enum(['parent', 'entries', 'children']).nullable(),
   canEnter: z.boolean(),
   opening: z.strictObject({ entryId: z.uuid(), journalNumber: z.string() }).nullable(),
   canOpen: z.boolean(),

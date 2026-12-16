@@ -19,6 +19,8 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   canReactivate: false,
   canRemove: false,
   normalSide: 'debit',
+  contra: false, // POLY-215: type-only fixture change (ChartRow gains contra, contraLock)
+  contraLock: null,
   canEnter: false,
   canOpen: false,
   canAdjust: false,
@@ -99,6 +101,8 @@ describe('listOf', () => {
     canReactivate: false,
     canRemove: false,
     normalSide: 'debit',
+    contra: false, // POLY-215: type-only fixture change
+    contraLock: null,
     canEnter: false,
     canOpen: false,
     canAdjust: false,

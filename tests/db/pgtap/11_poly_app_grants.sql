@@ -56,6 +56,8 @@ INSERT INTO want_col VALUES
   ('public.ledger_account','name','UPDATE'), ('public.ledger_account','inactive_at','UPDATE'),
   -- POLY-108 (seceng S0.5, S3): ledger_account INSERT gains exactly three columns (7 -> 10), UPDATE stays name and parent_id; custodial_account takes 5 INSERT and name UPDATE.
   ('public.ledger_account','nature_class','INSERT'), ('public.ledger_account','custodial_account_id','INSERT'), ('public.ledger_account','tax_tag','INSERT'),
+  -- POLY-215 (ruling §2.3, §9): INSERT 10 -> 11 and UPDATE 2 -> 3, both by contra.
+  ('public.ledger_account','contra','INSERT'), ('public.ledger_account','contra','UPDATE'),
   ('public.custodial_account','entity_id','INSERT'), ('public.custodial_account','name','INSERT'), ('public.custodial_account','institution','INSERT'),
   ('public.custodial_account','account_type','INSERT'), ('public.custodial_account','number_mask','INSERT'), ('public.custodial_account','name','UPDATE'),
   -- POLY-64 (seceng second batch row 1 and 4): 0038's poly_app column grants, exactly. provider_connection has no table-level SELECT, so its seven readable columns are listed

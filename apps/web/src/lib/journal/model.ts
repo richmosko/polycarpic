@@ -44,12 +44,15 @@ export function dateOk(date: string, today: string): boolean {
   return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) && date <= today;
 }
 
-/** The side that raises an account: debit for assets and expenses, credit for the rest. */
-export const normalSide = (cls: EntryClass): Side => (cls === 'asset' || cls === 'expense' ? 'debit' : 'credit');
+const OFFSETS: Record<EntryClass, string> = { asset: 'Assets', liability: 'Liabilities', equity: 'Equity', income: 'Income', expense: 'Expenses' };
 
-/** What a line does to its account, in plain words, under it (DESIGN's table). */
-export function effectSentence(cls: EntryClass, side: Side, name: string, amount: bigint): string {
+/** The account's stored facts a sentence reads (POLY-215 addendum 1 §3): required, so nothing falls back to the class's side. */
+export type SentenceAccount = { normalSide: Side; contra: boolean };
+
+/** What a line does to its account, in plain words, under it (DESIGN's tables). A contra account's sentence reads its stored side: a line on that side raises it. */
+export function effectSentence(cls: EntryClass, side: Side, name: string, amount: bigint, acct: SentenceAccount): string {
   const a = money(amount);
+  if (acct.contra) return `${name}, which offsets ${OFFSETS[cls]}, goes ${side === acct.normalSide ? 'up' : 'down'} by ${a}.`;
   const debit = side === 'debit';
   switch (cls) {
     case 'asset':
@@ -137,17 +140,15 @@ export const linesOf = (legs: ManualLeg[]): EditLine[] => legs.map((l) => editLi
 /** The picker's accounts: those that take a hand entry. */
 export const offered = (accounts: readonly EntryAccount[]) => accounts.filter((a) => a.takes === 'yes');
 
-/** Asset and liability accounts that take an entry are the ones that take an opening balance (the chart says which). */
-export const OPENING_SIDES = { asset: { account: 'debit', equity: 'credit' }, liability: { account: 'credit', equity: 'debit' } } as const;
 
 
 /** What follows "Normal balance Dr" under a line: nothing until the line has an amount, then " · " and what it does. */
 export const normalTail = (sentence: string | null): string => (sentence === null ? '' : ` · ${sentence}`);
 
 /** The opening dialog's tail after "Normal balance Dr": nothing until the amount is valid. */
-export const openingSentence = (cls: 'asset' | 'liability', name: string, shown: string | null): string | null =>
-  shown === null ? null : `${cls === 'asset' ? 'What you own in' : 'What you owe on'} ${name} starts at ${shown}.`;
-export const openingTail = (cls: 'asset' | 'liability', name: string, shown: string | null): string => normalTail(openingSentence(cls, name, shown));
+export const openingSentence = (cls: 'asset' | 'liability', name: string, shown: string | null, acct: SentenceAccount): string | null =>
+  shown === null ? null : acct.contra ? `${name}, which offsets ${OFFSETS[cls]}, starts at ${shown}.` : `${cls === 'asset' ? 'What you own in' : 'What you owe on'} ${name} starts at ${shown}.`;
+export const openingTail = (cls: 'asset' | 'liability', name: string, shown: string | null, acct: SentenceAccount): string => normalTail(openingSentence(cls, name, shown, acct));
 
 /** A line sentence split around its amount, so the amount can be drawn in bold mono: "What you own in X goes down by |$37.18|." Null when it holds no amount. */
 export function splitAmount(sentence: string | null): [string, string, string] | null {

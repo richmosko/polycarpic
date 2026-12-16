@@ -160,9 +160,9 @@ describe('For review', () => {
     const w = await world(db);
     const seen = (await load(w, 'manager')).accounts;
     expect([...seen].sort((a: any, b: any) => a.number.localeCompare(b.number))).toEqual([
-      { id: w.suspense, number: acct(db, w.e, 'suspense').number, path: `${acct(db, w.e, 'assets').name} › Suspense`, class: 'asset', taxTag: null },
-      { id: w.income, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.income}'`), path: `${acct(db, w.e, 'income').name} › Wages`, class: 'income', taxTag: 'ordinary_income' },
-      { id: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), path: `${acct(db, w.e, 'living_expense').name} › Groceries`, class: 'expense', taxTag: 'not_deductible' },
+      { id: w.suspense, number: acct(db, w.e, 'suspense').number, path: `${acct(db, w.e, 'assets').name} › Suspense`, class: 'asset', taxTag: null, contra: false, normalSide: 'debit' }, // POLY-215 §3: + contra, normalSide
+      { id: w.income, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.income}'`), path: `${acct(db, w.e, 'income').name} › Wages`, class: 'income', taxTag: 'ordinary_income', contra: false, normalSide: 'credit' },
+      { id: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), path: `${acct(db, w.e, 'living_expense').name} › Groceries`, class: 'expense', taxTag: 'not_deductible', contra: false, normalSide: 'debit' },
     ]);
     const viewer = await load(w, 'viewer');
     expect([viewer.accounts, viewer.canPost]).toEqual([[], false]);

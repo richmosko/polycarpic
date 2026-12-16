@@ -151,7 +151,8 @@
       "custodial_account_id",
       "tax_tag",
       "system_key",
-      "inactive_at"
+      "inactive_at",
+      "contra"
     ],
     "public.provider_account": [
       "id",

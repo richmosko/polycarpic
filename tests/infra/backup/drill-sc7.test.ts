@@ -109,8 +109,11 @@ DO $on$ DECLARE t record; BEGIN FOR t IN SELECT rel, tgname FROM qa_was LOOP EXE
     if (o.base) put(BASE_LINE, `$1if restore_base; then SC_BASE=$SC; else SC_BASE=''; fi; [ -z "$SC_BASE" ] || ${fileIn('base', o.base).replace(/\$/g, '$$$$')}`);
     return m;
   };
+  // POLY-215 (seceng, drill-sc7 ruling): exactly 58 rows whatever migrations follow (0059 made "delete the newest row" leave 59). 0059 is not undone:
+  // DR9 at record 58 never reads the contra objects.
+  const TO_58 = 'DELETE FROM drizzle.__drizzle_migrations WHERE id NOT IN (SELECT id FROM drizzle.__drizzle_migrations ORDER BY id LIMIT 58);';
   const LOOK_BEFORE_0058 = `DROP TABLE public.journal_entry_original CASCADE; DROP TRIGGER journal_chain_10_version ON public.journal_chain;
-DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations);`;
+${TO_58}`;
   const BEFORE_0058 = `${rehash(1_000_000)} ${LOOK_BEFORE_0058}`;
   const dr9Of = (out: string, inst: string) => lines(out, 'DR9').find((l) => new RegExp(`^"?${inst}: `).test(l.text));
 
@@ -125,17 +128,17 @@ DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle
     expect(dr12(r.out), r.out.slice(-1800)).toEqual(['base', 'dump'].map((i) => `PASS ${i}: 2 entities, 7 entries chained and verified (verify-v1.sql)`));
     expect(lines(r.out, 'DR9').map((l) => l.kind), r.out.slice(-1800)).toEqual(['PASS', 'PASS']);
     expect(UNTAGGED_COUNT).toBe(138);
-    for (const i of ['dump', 'base']) expect(dr9Of(r.out, i)?.text).toContain(`, ${UNTAGGED_COUNT} of ${UNTAGGED_COUNT} ledger triggers armed (migrations: ${MIGRATIONS - 1}); newest entry `);
+    for (const i of ['dump', 'base']) expect(dr9Of(r.out, i)?.text).toContain(`, ${UNTAGGED_COUNT} of ${UNTAGGED_COUNT} ledger triggers armed (migrations: 58); newest entry `);
   }, 600_000);
   it('SC7, AC 6: a chain holding both versions (rows 1–2 at version 1, the rest at 2) reads PASS (verify.sql) on both instances', () => {
     plant();
     const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: rehash(2), base: rehash(2) }) });
     expect(dr12(r.out), r.out.slice(-1800)).toEqual(['base', 'dump'].map((i) => `PASS ${i}: 2 entities, 7 entries chained and verified (verify.sql)`));
   }, 600_000);
-  it('SC7, A1.3, A2.6: a dump rewritten to look pre-0058 (row 59 deleted, link table and version guard dropped) that keeps its version-2 rows: DR9 PASSes it (138 of 138), DR12 FAILs it (verify-v1.sql reports unknown_alg); the other copy PASSes  [red if: the picker hides a v2 row]', () => {
+  it('SC7, A1.3, A2.6: a dump rewritten to look pre-0058 (rows after the 58th deleted, link table and version guard dropped) that keeps its version-2 rows: DR9 PASSes it (138 of 138), DR12 FAILs it (verify-v1.sql reports unknown_alg); the other copy PASSes  [red if: the picker hides a v2 row]', () => {
     plant();
     const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: LOOK_BEFORE_0058 }) });
-    expect(dr9Of(r.out, 'dump')?.text, r.out.slice(-1800)).toContain(`${UNTAGGED_COUNT} of ${UNTAGGED_COUNT} ledger triggers armed (migrations: ${MIGRATIONS - 1})`);
+    expect(dr9Of(r.out, 'dump')?.text, r.out.slice(-1800)).toContain(`${UNTAGGED_COUNT} of ${UNTAGGED_COUNT} ledger triggers armed (migrations: 58)`);
     const got = dr12(r.out);
     expect(got.find((l) => l.startsWith('FAIL dump:')), r.out.slice(-1800)).toMatch(/^FAIL dump: 2 of 2 entities break \(unknown_alg x2\)/);
     expect(got).toContain('PASS base: 2 entities, 7 entries chained and verified (verify.sql)');
@@ -151,7 +154,18 @@ DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle
     expect(d.find((l) => /^"?base: /.test(l.text))?.kind).toBe('PASS');
     expect(last(r.out)).toMatch(/^DRILL FAILED: .*\bDR9\b/);
   }, 600_000);
-  it('A2.3: the link table dropped while the record says 59: FAIL DR9 "the migration record (59) and the schema disagree (journal_entry_original absent)"  [red if: a schema missing its table passes on the record alone]', () => {
+  // POLY-215 seceng S12 (drill-sc7 ruling): the @60 mirror of the case above; its CI plant (the entry dropped from LEDGER_TRIGGERS) shows the list half.
+  it('S12: a dump at the head (record 60) with ledger_account_46_contra dropped: FAIL DR9 on dump naming it, without its @60 tag; base PASSes  [red if: the @60 tag hides a required trigger]', () => {
+    plant();
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: 'DROP TRIGGER ledger_account_46_contra ON public.ledger_account;' }) });
+    const d = lines(r.out, 'DR9');
+    expect(d.find((l) => /^"?dump: /.test(l.text)), r.out.slice(-1800)).toMatchObject({ kind: 'FAIL' });
+    expect(dr9Of(r.out, 'dump')!.text).toContain('L4 a ledger trigger is missing or not ENABLE ALWAYS: ledger_account.ledger_account_46_contra (mode absent)');
+    expect(dr9Of(r.out, 'dump')!.text).not.toContain('@60');
+    expect(d.find((l) => /^"?base: /.test(l.text))?.kind).toBe('PASS');
+    expect(last(r.out)).toMatch(/^DRILL FAILED: .*\bDR9\b/);
+  }, 600_000);
+  it('A2.3: the link table dropped while the record is at the head (60): FAIL DR9 "the migration record (60) and the schema disagree (journal_entry_original absent)"  [red if: a schema missing its table passes on the record alone]', () => {
     plant();
     const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: 'DROP TABLE public.journal_entry_original CASCADE;' }) });
     expect(dr9Of(r.out, 'dump'), r.out.slice(-1800)).toMatchObject({ kind: 'FAIL' });
@@ -160,9 +174,9 @@ DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle
   }, 600_000);
   it('A2.3: the record says 58 while the link table is present: FAIL DR9 "the migration record (58) and the schema disagree (journal_entry_original present)"  [red if: a record lowered to skip the 9 triggers passes]', () => {
     plant();
-    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: 'DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations);' }) });
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tamperedFile({ dump: TO_58 }) });
     expect(dr9Of(r.out, 'dump'), r.out.slice(-1800)).toMatchObject({ kind: 'FAIL' });
-    expect(dr9Of(r.out, 'dump')!.text).toContain(`L4 the migration record (${MIGRATIONS - 1}) and the schema disagree (journal_entry_original present)`);
+    expect(dr9Of(r.out, 'dump')!.text).toContain('L4 the migration record (58) and the schema disagree (journal_entry_original present)');
   }, 600_000);
   it('A2.2: the migration count unreadable (the record table dropped): FAIL DR9 "<inst>: L4 could not be read; newest entry …", not an early return  [red if: the count is assumed, or the line stops before newest entry]', () => {
     plant();

@@ -116,7 +116,7 @@ describe('grouping', () => {
 });
 
 describe('the dialog', () => {
-  const gates = (rows: ReviewRow[], lines = openingLines(rows)) => gatesFor({ rows, lines, accounts: [{ id: 'exp', number: '5', path: 'Expenses', class: 'expense', taxTag: null }], entity: 'Family Trust', role: 'manager', refusal: null });
+  const gates = (rows: ReviewRow[], lines = openingLines(rows)) => gatesFor({ rows, lines, accounts: [{ id: 'exp', number: '5', path: 'Expenses', class: 'expense', taxTag: null, contra: false, normalSide: 'debit' }] /* POLY-215: type-only fixture change */, entity: 'Family Trust', role: 'manager', refusal: null });
   it('a rule row opens passing all six  [red if: the opening line is on the wrong side]', () => {
     expect(gates([row()]).map((g) => g.pass)).toEqual([true, true, true, true, true, true]);
   });
