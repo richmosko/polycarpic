@@ -71,6 +71,28 @@ One migration, `0061_account_move.sql`, written by hand.
 
 **Deadlocks (unmeasured).** Moves, postings, and inactive and contra edits all queue on the counter. One inversion remains. An inactive or contra edit of a descendant locks that row first, and then the counter (the contra trigger's C4, `M/0059…:198`, and the lifecycle trigger). A move then holds the counter while it waits for that row. PostgreSQL aborts one side with 40P01, and that transaction rolls back whole. The routes answer `busy`. A move against a posting, or against another move, never deadlocks (R4, SC7).
 
+## 2a. Who runs each step, and what lets it
+
+The roles below are `current_user` when each step runs. Every row was read against the grants and policies at the tree.
+
+| Step | Function (security) | Runs as | Allowed by |
+|---|---|---|---|
+| 1 manager | move definer | `poly_journal` | EXECUTE `app.has_role` (`M/0034…:118`) |
+| 2 isolation; set_config | move definer | `poly_journal` | built-ins, no grant |
+| 3 counter lock | move definer | `poly_journal` | UPDATE (`last_number`) (`M/0034…:41`); policies `counter_journal_select`/`_update` (`M/0034…:45–46`) |
+| 4–6 reads and row locks on `ledger_account` | move definer | `poly_journal` | SELECT (`id, entity_id, custodial_account_id, class, nature_class`) (`M/0040…:46`), (`parent_id, system_key, tax_tag`) (`M/0050…:135`), (`inactive_at`) (`M/0052…:7`), (`contra`) (`M/0059…:16`), (`number`) **new**; policy `ledger_account_journal_select` (`M/0040…:47`); a row lock needs UPDATE (`parent_id, number, nature_class`) **new** and `ledger_account_journal_update` `USING` **new** |
+| 7 checks (tag group) | move definer | `poly_journal` | SELECT on `tax_tag` and its policy (`M/0050…:126–127`) |
+| 8 plan | plan (invoker) | `poly_journal` | EXECUTE on the plan **new**; the same column grants as 4–6. It reads no `name` |
+| 9 UPDATEs | move definer | `poly_journal` | UPDATE (`parent_id, number, nature_class`) **new**; `WITH CHECK` **new**; parent foreign key checked as the table owner |
+| `30_shape` on UPDATE (R1–R8, cycle, P2, P4, P7, SC13 walk) | trigger (invoker) | `poly_journal` | the column grants of 4–6, `tax_tag` SELECT, `current_setting` |
+| `40_parent_lock` | trigger (invoker) | `poly_journal` | reads OLD and NEW only |
+| `50_audit_account_upd` | `audit_account_change` (definer) | `poly_govern` | `audit_event` INSERT and `tx_identity` read, as today; reads the setting only, no `ledger_account` |
+| `95_write_seq_upd` | `bump_write_seq` (definer) | `poly_journal` | UPDATE (`seq`) on `entity_write_seq` (`M/0044…:19`) |
+| Preview: plan, then the name check | plan (invoker), then `chart.ts` | `poly_app` | SELECT on `ledger_account` (`M/0034…:16`) under `ledger_account_select`; EXECUTE `has_role` (`M/0003…:93`); EXECUTE on the plan **new** |
+| ChartTree `systemKey`, `canMove` | `chart.ts` | `poly_app` | as today |
+
+No step reads `name` as `poly_journal`, and none reads `ledger_account` as `poly_govern`. The build adds only the grants marked **new**, and the catalog pins exactly those.
+
 ## 3. Checks: the first refusal wins
 
 | # | Refused when | Code |
@@ -130,6 +152,7 @@ One migration, `0061_account_move.sql`, written by hand.
 - refuses a cycle, with M3's text, when `NEW.parent_id = NEW.id` or the parent walk reaches `NEW.id`.
 - runs P2: nothing goes under `legacy_expenses` (M4's text, `bad_parent`).
 - runs P4 when `NEW.inactive_at IS NULL`: the parent must not be inactive (M4's text, `bad_parent`).
+- after the `current_user` check, runs SC13. It reads `current_setting('app.moved_account', true)`, walks up from `NEW.id` in `NEW.entity_id` (the row itself included), and must reach that id. On the moved row (where `parent_id` changes) the setting must equal `NEW.id`. Otherwise it raises 23514 `ledger account % renumbered outside a move`. It reads only `id` and `parent_id`, which `poly_journal` holds.
 - runs P7's number forms against the parent's number, which it reads through the new `SELECT (number)` grant. Its text is `ledger account % number % does not fit under account %` (23514). It is a backstop only, reached on a plan fault, so it has no route code and answers 500.
 
 These checks read the stored parent row, not the plan. A fault in the plan's arithmetic therefore meets a check that does not share its source (G2).
@@ -228,7 +251,7 @@ A number holds at most 20 characters (`ledger.ts:113`). A parent whose number is
 
 - **Audit.** `ledger_account_50_audit_account_upd` is re-created as `AFTER UPDATE OF name, inactive_at, contra, parent_id, number, nature_class`, and its WHEN gains the three columns. Inside the definer, `pg_trigger_depth()` is 1, so the existing guard lets the row be written. After today's three branches, `app.audit_account_change` writes one of these:
   - `account.moved`: `{ account_id, from_parent_id, to_parent_id, from_number, to_number, from_nature, to_nature }` when `parent_id` changed;
-  - `account.renumbered`: `{ account_id, moved_account_id, from_number, to_number, from_nature, to_nature }` when only the number or the nature changed. `moved_account_id` is the setting `app.moved_account`. The definer writes it with `set_config('app.moved_account', p_account::text, true)` just before step 9. This branch is the only reader of the setting, and it raises 23514 `ledger account % renumbered outside a move` when the setting is empty, or is not an ancestor of `NEW.id` in `NEW.entity_id` (SC13).
+  - `account.renumbered`: `{ account_id, moved_account_id, from_number, to_number, from_nature, to_nature }` when only the number or the nature changed. `moved_account_id` is the setting `app.moved_account`. The definer writes it with `set_config('app.moved_account', p_account::text, true)` just before step 9. The audit (owned by `poly_govern`, which holds no read on `ledger_account`) reads the setting for the payload only. It raises 23514 `ledger account % renumbered outside a move` when the setting is empty or is not a uuid. The ancestor check is the guard's (§5). Both triggers fire for the same statement and see the same setting, so the id the audit writes is the one the guard checked (SC13).
 
   No payload carries a name (SC9).
 
@@ -301,7 +324,7 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
   qa times the 500-account move, and a figure over 2 s goes to the lead (SC10).
 - **D1. The name at preview.** A target with a same-named child (case differs): the preview gets `duplicate` from its own check, and the move gets it from the 23505. A clash added between the preview and Save also gets `duplicate` from the 23505.
 - **G3. No-op.** A superuser `UPDATE … SET parent_id = parent_id, name = …` on a system row passes `30_shape`. The existing no-op cases in custodial-ledger and system-parent-lock stay green. P7's text is reached through G2's plant.
-- **A2. The audit setting.** The caller sets `app.moved_account` to another entity's account id, then moves; every renumbered row carries the moved account's id. Through G1's planted writer (which passes `30_shape`), called with no `set_config`, and again with the setting holding a foreign id, the renumber raises SC13's text. The setting is empty after the transaction (SC13).
+- **A2. The audit setting.** The caller sets `app.moved_account` to another entity's account id, then moves; every renumbered row carries the moved account's id. Through G1's planted writer (which runs as `poly_journal`), called with no `set_config`, and again with the setting holding a foreign id, the renumber raises SC13's text from `30_shape`. Plant: drop the guard's walk, and the foreign-id case commits. The setting is empty after the transaction (SC13).
 - **N5. A number clash.** A planted 23505 on the number key gets `preview_stale`, not a 500 (SC12).
 
 **Catalog**
@@ -377,3 +400,5 @@ What changed from 1e5c4968, as the lead approved: ux's two asks, qa's two gaps, 
 The ruling is frozen at this commit.
 
 **Correction after the freeze (the lead's).** The 422 cap code is `move_too_large`, matching `copy_too_large`; `too_many` is already the rate limit's 429. ChartRow gains `systemKey` (§6).
+
+**Correction (SC13, the lead's and seceng's leave).** The ancestor check moves from the audit, whose role cannot read `ledger_account`, to `30_shape`'s UPDATE branch (§5, §8, A2). §2a lists every step's role and grant.
