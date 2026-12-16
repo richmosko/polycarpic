@@ -15,6 +15,7 @@
   import Icon from '../../../../lib/shell/Icon.svelte';
   import { withEntity } from '../../../../lib/shell/shell-data';
   import { journalId } from '../../../../lib/transactions/requests';
+  import { entryLink } from '../../../../lib/gl/journal';
 
   let { data } = $props();
   const reg = $derived(data.register);
@@ -33,7 +34,7 @@
     opened = next;
   }
   const glHref = $derived(withEntity('/general-ledger', data.entityId));
-  const jeHref = (n: string) => `${glHref}#je-${journalId(n).slice(3)}`;
+  const jeHref = (r: { entryId: string; journalNumber: string }) => entryLink(data.entityId, r.entryId, r.journalNumber);
   const correctHref = (e: LedgerEntry) => `/transactions?${new URLSearchParams({ entity: data.entityId, entry: e.entryId })}`;
   function pageHref(p: number, size: number = reg.size): string {
     const u = new URL(page.url.href);
@@ -107,7 +108,7 @@
                 <td class="je-toggle-cell">
                   <button class="je-toggle" type="button" aria-expanded={open} aria-controls="rx-{r.entryId}" aria-label="Show the legs of {id}" onclick={() => toggle(r.entryId)}><Icon name="chevronRight" class="size-4" /></button>
                 </td>
-                <td class="reg-id mono"><a class="je-link" href={jeHref(r.journalNumber)} title="Open {id} in General Ledger">{id}</a></td>
+                <td class="reg-id mono"><a class="je-link" href={jeHref(r)} title="Open {id} in General Ledger">{id}</a></td>
                 <td class="muted nowrap reg-date">{rowDate(r.postingDate, reg.asOf)}</td>
                 <td class="reg-desc"><span class:is-struck={r.status === 'reversed'}>{r.description}</span>{#if registerLinkLine(r)}<span class="row-sub">{registerLinkLine(r)}</span>{/if}</td>
                 <td class="reg-status" class:is-posted={r.status === 'posted'}>
