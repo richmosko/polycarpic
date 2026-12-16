@@ -87,3 +87,8 @@ Validate passed on 86caa57f; final PR run 49685428294 green on a1ba1cdf. Merging
 **S13 not run before the merge.** seceng's condition asked for a read-only count on staging (accounts whose `normal_side` is off their class's side, expected 0). The Principal was away from the machine that holds the staging key and decided on 2026-12-16 to merge without it, after being told the mechanism: 0059's CHECK aborts on such a row and changes nothing, so the staging deploy would stall until the row is fixed. The account shape guard has refused such rows since 0052.
 
 **Owed:** the staging read-back once the Principal gives the key and a go-ahead: 60 migrations applied, and the running version is the merge commit or later. If the deploy stalled, run the S13 count then.
+
+### @team-lead — 2026-12-15
+
+Staging read back 2026-12-16 04:31Z, read-only, with the Principal's key: c868053c deployed, migrated and healthy at 03:32Z; 60 migrations. S13, run after the deploy as a role that bypasses RLS: 294 accounts, 0 off their class's side; both side CHECKs validated; RLS forced on entity, entity_type and ledger_account. Nothing is owed on this issue.
+For POLY-209's migration 0060: 1 live Trust, 0 Businesses, 0 founders without an owner seat, so its backfill touches one row and the founder check passes.

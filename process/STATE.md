@@ -15,7 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-215 (Contra accounts) merged 2026-12-16 via PR [#244](https://github.com/richmosko/polycarpic/pull/244) — ARCH 1.62.0, SECURITY 1.56.0, DESIGN 0.53.4, migration 0059; follow-ups on POLY-206 and POLY-187. The staging count (seceng's S13) was not run before the merge, by the Principal's decision; the staging read-back is owed._
+_None. POLY-215 (Contra accounts) merged 2026-12-16 via PR [#244](https://github.com/richmosko/polycarpic/pull/244) — ARCH 1.62.0, SECURITY 1.56.0, DESIGN 0.53.4, migration 0059; follow-ups on POLY-206 and POLY-187. Read back on staging 2026-12-16 (c868053c, 60 migrations)._
 
 - **Next:** POLY-209 (Chart templates and chooser, Standard), already open on branch `feature/poly-209-chart-templates`: design, ruling and failing tests are done, the build (migration 0060) starts once 0059 is on `main`. POLY-212 beside POLY-206 follow. All on the Principal's grant of milestone `POLY-M2a` (2026-12-15, merges included).
 
