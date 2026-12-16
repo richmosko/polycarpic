@@ -35,3 +35,7 @@ Tier Full (the Principal, 2026-12-16: "approve all three tiers, start POLY-M2d")
 ### @team-lead — 2026-12-16
 
 Decided by the Principal, 2026-12-16 ("approve, show viewers the last four digits"): form B. A viewer sees an account's last four characters in search, as on Custodial Accounts (SECURITY §4.2, "Read linked-account name and last-4"). The architect corrects the Search row of ARCH §2.4, which says the opposite. Still open: pending drafts in search (the designer left them out).
+
+### @team-lead — 2026-12-16
+
+Decided by the Principal, 2026-12-16 ("A"): search covers accounts and posted entries only. Drafts are out; the no-match state points to For review. The architect corrects the Search row of ARCH §2.4 ("and pending drafts") with the viewer line.
