@@ -7,6 +7,7 @@ import { fedWorld } from './helpers/feeds';
 import { line, posted } from './helpers/manual';
 import { asUser, one, type User, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
+import { must } from './helpers/sql';
 import { c, cents, gl, glBooks, reverseOn, rootOf, rowOf, type Books, type Ledger } from './helpers/gl';
 
 let db: string;
@@ -65,7 +66,7 @@ describe('§4.5.1 and §4.5.6: the balance sheet adds up at every asOf, and the 
 describe('§4.5.2: every parent rolls up its children by parent id, on each row\'s own side', () => {
   it('at 2026-03-31, for every row: total = own balance + Σ children\'s totals in debit-positive terms; each own balance equals the SQL sum of its lines (balance-sheet rows) [red if: roll-up by number prefix, a child counted twice, or a side taken from the class]', async () => {
     const t = await chart('2026-03-31');
-    const rows: any[] = t.rows;
+    const rows: any[] = t.accounts;
     for (const r of rows) {
       const kids = rows.filter((k) => k.parentId === r.id);
       expect(dp(r, 'total'), `${r.number} ${r.name}`).toBe(dp(r, 'balance') + kids.reduce((s, k) => s + dp(k, 'total'), 0n));
@@ -102,7 +103,7 @@ describe('§4.5.3: the chart agrees with Custodial Accounts and the Dashboard at
     const t = await chart('2026-03-31');
     const cards = await asUser(b.w.manager, (_q, tx) => L.custodialSummary(tx, b.w.e, '2026-03-31'));
     const chk = cards.find((x: any) => x.id === b.w.custodial);
-    const sub = (t.rows as any[]).filter((r) => r.custodial?.id === b.w.custodial).reduce((s, r) => s + dp(r, 'balance'), 0n);
+    const sub = (t.accounts as any[]).filter((r) => r.custodial?.id === b.w.custodial).reduce((s, r) => s + dp(r, 'balance'), 0n);
     expect(sub).toBe(cents(chk.book));
     expect(sub).toBe(c('3150.00'));
     const nw = await asUser(b.w.manager, (_q, tx) => L.netWorth(tx, b.w.e, '2026-03-31'));
@@ -186,8 +187,8 @@ describe('Q-A1 (lead\'s plan): a reversal dated away from its original still end
 });
 
 describe('Q-P2: Income and Expenses on the chart cover one period, set by ONE constant (the Principal decides month or year to date)', () => {
-  // The single line to change on the Principal's answer ('month' as drawn, the seam's default; 'year' is the inventory's recommendation).
-  const PERIOD: 'month' | 'year' = 'month';
+  // The single line to change on the Principal's answer: 'year' (Q-P2, decided 2026-12-15: 1 January of asOf's year to asOf).
+  const PERIOD: 'month' | 'year' = 'year';
   // At asOf 2026-02-28. YTD (2026-01-01..02-28): Wages 750 + 50 - 50 + 70 = 820.00; Groceries 281.49 + 6000 = 6281.49; Old hobby 30.00.
   // MTD (2026-02-01..02-28): Wages 50 - 50 + 70 = 70.00; Groceries 0.00; Old hobby 30.00.
   const WANT = {
@@ -244,5 +245,52 @@ describe('§4.5.7: the journal list', () => {
     const a = await list({ sort: 'amount_asc' });
     // amounts: M6 30, M5 50, R5 50, M5' 70, M2 281.49, I2 750, M4 1000, M3 6000; the 50.00 tie by journal number ascending (M5 before R5)
     expect(a.rows.map((x: any) => x.journalNumber)).toEqual([N.M6, N.M5, N.R5, N.M5r, N.M2, N.I2, N.M4, N.M3]);
+  });
+});
+
+describe('Q-P2 year to date: the chart\'s Income total less its Expenses totals equals Net income at every asOf', () => {
+  const incomeLessExpenses = (t: any, e: string): bigint =>
+    cents(rowOf(t, rootOf(db, e, 'income')).total) - EXPENSE_ROOTS.reduce((s, k) => s + cents(rowOf(t, rootOf(db, e, k)).total), 0n);
+  it.each(['2025-06-01', '2025-12-31', '2026-01-01', '2026-01-20', '2026-02-11', '2026-02-28', '2026-03-31'])('glBooks at %s: Income - Expenses = equity.netIncome, the inactive Old hobby included [red if: the rows or the class totals use a period other than NI\'s (month to date, or all time)]', async (asOf) => {
+    const t = await chart(asOf);
+    expect(incomeLessExpenses(t, b.w.e)).toBe(cents(t.equity.netIncome));
+  });
+  it('glBooks at the default asOf (today) as well [red if: the default asOf and the period disagree]', async () => {
+    const t = await chart();
+    expect(incomeLessExpenses(t, b.w.e)).toBe(cents(t.equity.netIncome));
+  });
+  // Its own world, so the contra category moves no figure of glBooks. Petty cash, Wages, Groceries; Refunds (a contra expense category, credit);
+  // Old club (made inactive after its entry).
+  //   2025-12-20 Petty +100 / Wages -100;  2025-12-22 Groceries +40 / Petty -40;  2025-12-28 Petty +5 / Refunds -5
+  //   2026-01-03 Old club +12 / Petty -12; 2026-01-04 Petty +3 / Refunds -3;      2026-01-06 Petty +50 / Wages -50
+  // 2025-12-31: income 100.00; living expense 40 - 5 = 35.00; NI 65.00.  2026-01-01: all 0.00.  2026-01-31: income 50.00; 12 - 3 = 9.00; NI 41.00.
+  let w: World; let refunds: string; let club: string;
+  beforeAll(async () => {
+    w = await fedWorld(db);
+    const petty = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT '${w.e}', '1460', 'Petty cash', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
+    refunds = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag, contra)
+      SELECT '${w.e}', '7950', 'Refunds', 'expense', 'credit', 'USD', id, 'not_deductible', true FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'living_expense' RETURNING id`);
+    club = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
+      SELECT '${w.e}', '7960', 'Old club', 'expense', 'debit', 'USD', id, 'not_deductible' FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'living_expense' RETURNING id`);
+    const p = (lines: ReturnType<typeof line>[], date: string) => posted(w, lines, { date });
+    await p([line(petty, 'debit', '100.00'), line(w.income, 'credit', '100.00')], '2025-12-20');
+    await p([line(w.expenses, 'debit', '40.00'), line(petty, 'credit', '40.00')], '2025-12-22');
+    await p([line(petty, 'debit', '5.00'), line(refunds, 'credit', '5.00')], '2025-12-28');
+    await p([line(club, 'debit', '12.00'), line(petty, 'credit', '12.00')], '2026-01-03');
+    await p([line(petty, 'debit', '3.00'), line(refunds, 'credit', '3.00')], '2026-01-04');
+    await p([line(petty, 'debit', '50.00'), line(w.income, 'credit', '50.00')], '2026-01-06');
+    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${club}'`, db);
+  });
+  it.each([
+    ['2025-12-31', '100.00', '35.00', '65.00', '5.00'],
+    ['2026-01-01', '0.00', '0.00', '0.00', '0.00'],
+    ['2026-01-31', '50.00', '9.00', '41.00', '3.00'],
+  ])('with a contra and an inactive category, at %s: income %s, living expense %s, NI %s, Refunds %s on its own side [red if: the contra category adds to expenses, the year boundary is not 1 January, or either side uses another period]', async (asOf, inc, exp, ni, ref) => {
+    const t = await asUser(w.manager, (_q, tx) => L.chartTree(tx, w.e, asOf));
+    expect([cents(rowOf(t, rootOf(db, w.e, 'income')).total), cents(rowOf(t, rootOf(db, w.e, 'living_expense')).total), cents(t.equity.netIncome), cents(rowOf(t, refunds).total)])
+      .toEqual([c(inc), c(exp), c(ni), c(ref)]);
+    expect(incomeLessExpenses(t, w.e)).toBe(cents(t.equity.netIncome));
+    expect(rowOf(t, club).inactive).toBe(true);
   });
 });

@@ -138,7 +138,7 @@ describe('G8: inputs bounded, after the gate; 400 invalid', () => {
     const hits: string[] = [];
     for (const f of readdirSync(dir).filter((x) => x.endsWith('.ts') && !x.endsWith('.test.ts'))) {
       const src = readFileSync(join(dir, f), 'utf8');
-      if (!/accountRegister|journalEntries|ledgerEntry|chartBalances/.test(src)) continue;
+      if (!/export (async )?function (accountRegister|journalEntries|ledgerEntry|chartBalances)\b/.test(src)) continue; // the modules that define the four reads
       for (const m of src.matchAll(/sql\.raw\(\s*([^)]*)\)/g)) if (!/^(['"`])[^'"`$]*\1$/.test(m[1]!.trim())) hits.push(`${f}: sql.raw(${m[1]})`);
     }
     expect(hits).toEqual([]);
@@ -200,7 +200,7 @@ describe('G5: one body per role, but for who-posted and canCorrect', () => {
   it('the chart: every new field (asOf, period, equity, and each row\'s balance and total) is the same for a viewer and a manager [red if: balances differ by role or a manager-only figure is added]', async () => {
     const v = (await get(A.viewer, chartPath(A.e))).body;
     const m = (await get(A.manager, chartPath(A.e))).body;
-    const pick = (t: any) => ({ asOf: t.asOf, period: t.period, equity: t.equity, rows: t.rows.map((x: any) => [x.id, x.balance, x.total]) });
+    const pick = (t: any) => ({ asOf: t.asOf, period: t.period, equity: t.equity, rows: t.accounts.map((x: any) => [x.id, x.balance, x.total]) });
     expect(pick(v)).toEqual(pick(m));
   });
   it('canCorrect: false for a viewer, true for a manager on a live entry, false on the reversed original; a viewer\'s POST …/correct is still refused [red if: canCorrect is the only guard]', async () => {

@@ -131,7 +131,7 @@ export async function reverseOn(w: World, as: User, original: string, date: stri
 
 /** A row of a ChartTree by account id; fails the test when absent. */
 export function rowOf(tree: any, id: string): any {
-  const r = (tree.rows as any[]).find((x) => x.id === id);
+  const r = (tree.accounts as any[]).find((x) => x.id === id);
   expect(r, `chart row ${id}`).toBeDefined();
   return r;
 }
