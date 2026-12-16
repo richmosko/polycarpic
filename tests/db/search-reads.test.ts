@@ -192,13 +192,13 @@ describe('caps and totals (§4): 5 / 8 / 5 without group, 50 with it, each with 
     const a = await found(w.manager, { q: 'kiwi' });
     expect([a.accounts.length, a.posted.length, a.unposted.length]).toEqual([CAP.accounts, CAP.posted, CAP.unposted]);
     expect(a.totals).toEqual({ accounts: 7, posted: 55, unposted: 7 });
-    expect(a.journalEntry).toBeNull();
+    expect(a.journalEntry).toEqual([]);
   });
   it('with group posted: 50 of 55, the other groups [] and 0  [red if: group ignored or capped at 8]', async () => {
     const a = await found(w.manager, { q: 'kiwi', group: 'posted' });
     expect(a.posted).toHaveLength(CAP.group);
     expect(a.totals).toEqual({ accounts: 0, posted: 55, unposted: 0 });
-    expect([a.accounts, a.unposted, a.journalEntry]).toEqual([[], [], null]);
+    expect([a.accounts, a.unposted, a.journalEntry]).toEqual([[], [], []]);
   });
   it('with group accounts and unposted: all 7 each', async () => {
     expect((await found(w.manager, { q: 'kiwi', group: 'accounts' })).accounts).toHaveLength(7);
@@ -211,32 +211,47 @@ describe('caps and totals (§4): 5 / 8 / 5 without group, 50 with it, each with 
   });
 });
 
-describe('Journal ID (§1): /^je-?0*([0-9]{1,18})$/i, exact, returned alone', () => {
+describe('Journal ID (§1; §6 clarification @ b26fe5721: an array, at most one per searched entity, by entity name then id)', () => {
   let w: World;
   let live: Awaited<ReturnType<typeof postedBank>>;
   beforeAll(async () => { w = await fedWorld(db); live = await postedBank(w, 'Journal Probe'); });
   it.each([['je-{n}'], ['JE-{n}'], ['je{n}'], ['JE-000000{n}'], ['  je-{n}  ']])('%s finds the entry alone, live, the groups empty  [red if: the form is not a Journal ID]', async (form) => {
     const a = await found(w.manager, { q: form.replace('{n}', live.journalNumber) });
-    expect(a.journalEntry).toMatchObject({ entryId: live.entryId, journalNumber: live.journalNumber, kind: 'bank', id: live.raw.id, live: true });
+    expect(a.journalEntry).toHaveLength(1);
+    expect(a.journalEntry[0]).toMatchObject({ entryId: live.entryId, journalNumber: live.journalNumber, kind: 'bank', id: live.raw.id, live: true });
     expect([a.accounts, a.posted, a.unposted, a.totals]).toEqual([[], [], [], EMPTY_TOTALS]);
   });
-  it('a number that does not exist: journalEntry null, the groups empty', async () => {
+  it('a number that does not exist: journalEntry [], the groups empty', async () => {
     const a = await found(w.manager, { q: 'je-987654321' });
-    expect(a.journalEntry).toBeNull();
+    expect(a.journalEntry).toEqual([]);
     expect(a.totals).toEqual(EMPTY_TOTALS);
   });
   it('a 19-digit number is not a Journal ID (searched as a word, no error)  [red if: a 5xx on bigint overflow]', async () => {
     const r = await searchRoute(w.manager, { q: `je-${'9'.repeat(19)}` });
     expect(r.status, r.text).toBe(200);
-    expect(r.body.journalEntry).toBeNull();
+    expect(r.body.journalEntry).toEqual([]);
   });
   it('a reversal and a replaced entry answer with live false; the replacement live true  [red if: live is wrong]', async () => {
     const orig = await handEntry(w, 'To correct', { date: '2026-08-01' });
     const c = await correctRoute(w, w.manager, orig.entryId, { kind: 'entry', postingDate: '2026-08-02', description: 'Corrected', lines: pair(w.expenses, w.suspense, '11.00') });
     expect(c.status, c.text).toBe(201);
-    expect((await found(w.manager, { q: `je-${orig.journalNumber}` })).journalEntry).toMatchObject({ entryId: orig.entryId, live: false });
-    expect((await found(w.manager, { q: `je-${c.body.reversal.journalNumber}` })).journalEntry).toMatchObject({ entryId: c.body.reversal.entryId, live: false });
-    expect((await found(w.manager, { q: `je-${c.body.replacement.journalNumber}` })).journalEntry).toMatchObject({ entryId: c.body.replacement.entryId, live: true });
+    const one1 = async (n: string) => { const j = (await found(w.manager, { q: `je-${n}` })).journalEntry; expect(j).toHaveLength(1); return j[0]; };
+    expect(await one1(orig.journalNumber)).toMatchObject({ entryId: orig.entryId, live: false });
+    expect(await one1(c.body.reversal.journalNumber)).toMatchObject({ entryId: c.body.reversal.entryId, live: false });
+    expect(await one1(c.body.replacement.journalNumber)).toMatchObject({ entryId: c.body.replacement.entryId, live: true });
+  });
+  it('the same number in two searched entities: one row each, ordered by entity name then id  [red if: one row chosen, or another order]', async () => {
+    const X = await fedWorld(db);
+    const Y = await fedWorld(db);
+    seat(Y, X.manager, 'viewer');
+    // the first posted entry of each fresh entity carries the same journal number
+    const x = await postedBank(X, 'Twin X');
+    const y = await postedBank(Y, 'Twin Y');
+    expect(x.journalNumber, 'fixture: the same number in both').toBe(y.journalNumber);
+    const j = (await found(X.manager, { q: `je-${x.journalNumber}` })).journalEntry;
+    const want = [{ e: X.e, name: entityName(X), entry: x.entryId }, { e: Y.e, name: entityName(Y), entry: y.entryId }]
+      .sort((p, q) => (p.name < q.name ? -1 : p.name > q.name ? 1 : p.e < q.e ? -1 : 1));
+    expect(j.map((r) => [r.entityId, r.entryId])).toEqual(want.map((r) => [r.e, r.entry]));
   });
 });
 

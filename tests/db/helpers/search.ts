@@ -26,7 +26,8 @@ export type JournalRow = PostedRow & { live: boolean };
 export type SearchAnswer = {
   entities: { id: string; name: string }[];
   accounts: AccountRow[]; posted: PostedRow[]; unposted: UnpostedRow[];
-  journalEntry: JournalRow | null;
+  /** Ruling §6 clarification @ b26fe5721: at most one per searched entity, ordered by entity name then id; [] when none. */
+  journalEntry: JournalRow[];
   totals: { accounts: number; posted: number; unposted: number };
 };
 export const TOP_KEYS = ['accounts', 'entities', 'journalEntry', 'posted', 'totals', 'unposted'];

@@ -24,7 +24,7 @@ let foreignJn: string;
 
 const ids = (a: SearchAnswer) => a.entities.map((e) => e.id).sort();
 const nothing = (a: SearchAnswer) => ({ accounts: a.accounts, posted: a.posted, unposted: a.unposted, journalEntry: a.journalEntry, totals: a.totals });
-const EMPTY = { accounts: [], posted: [], unposted: [], journalEntry: null, totals: EMPTY_TOTALS };
+const EMPTY = { accounts: [], posted: [], unposted: [], journalEntry: [], totals: EMPTY_TOTALS };
 
 beforeAll(async () => {
   db = cloneMigrated();
@@ -104,7 +104,7 @@ describe('SC1: a USING (true) SELECT policy for poly_app on every searched table
     const theirs = await searchRoute(U, { q: `je-${foreignJn}` });
     const none = await searchRoute(U, { q: 'je-999999999' });
     expect(theirs.status, theirs.text).toBe(200);
-    expect(theirs.body.journalEntry).toBeNull();
+    expect(theirs.body.journalEntry).toEqual([]);
     expect(theirs.text).toBe(none.text);
   });
 });

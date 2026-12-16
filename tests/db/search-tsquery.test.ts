@@ -91,7 +91,7 @@ describe('the corpus through the route: 200 or 422, never 5xx, never a database 
   });
   it('only punctuation: 200 with entities [] and every group empty; no statement runs, app.visible_entities() included (§1; §6 clarification @ b27425256)  [red if: the membership or a match is read]', async () => {
     const { answer, sent } = await composerStatements(w.manager, { q: '!!&&||(())' });
-    expect(answer).toEqual({ entities: [], accounts: [], posted: [], unposted: [], journalEntry: null, totals: { accounts: 0, posted: 0, unposted: 0 } });
+    expect(answer).toEqual({ entities: [], accounts: [], posted: [], unposted: [], journalEntry: [], totals: { accounts: 0, posted: 0, unposted: 0 } });
     expect(sent.map((s) => s.text), 'the composer sent nothing').toEqual([]);
     const rec = recordStatements();
     let r;
