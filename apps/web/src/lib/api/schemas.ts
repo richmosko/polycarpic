@@ -300,6 +300,9 @@ export const ERROR_CODES = [
   'busy',
   // POLY-212 (the Principal, from POLY-206): an equity account may not be named Retained earnings or Net income
   'reserved_name',
+  // POLY-225 §4: header search's query outside 2 to 100 characters or a body off its shape, and its 3 s limit
+  'bad_query',
+  'search_timeout',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -691,4 +694,52 @@ export const heldQuery = z.strictObject({ before: z.string().max(60).optional() 
 export const heldAnswer = z.strictObject({
   rows: z.array(z.strictObject({ rawTransactionId: z.uuid(), date: z.iso.date(), payee: z.string(), amount: z.string() })),
   more: z.boolean(),
+});
+
+// POLY-225 ruling §4, §5: header search. The body is closed and at most 1 KB; `q` is 2 to 100 characters after NFKC and trim (checked in the
+// route, answered 422 `bad_query` like any body off this shape). The response carries no actor and nothing that differs by role.
+export const SEARCH_GROUPS = ['accounts', 'posted', 'unposted'] as const;
+export const SEARCH_BODY_MAX = 1024;
+export const searchBody = z.strictObject({ q: z.string().max(SEARCH_BODY_MAX), group: z.enum(SEARCH_GROUPS).optional() });
+const searchPostedFields = {
+  entityId: z.uuid(),
+  id: z.uuid(),
+  entryId: z.uuid(),
+  postedDate: z.iso.date(),
+  journalNumber: z.string(),
+  label: z.string(),
+  categories: z.array(z.string()),
+  memoMatch: z.string().nullable(),
+  amount: z.string(),
+  currency: z.string(),
+  bankAccount: z.string().nullable(),
+};
+export const searchResult = z.strictObject({
+  entities: z.array(z.strictObject({ id: z.uuid(), name: z.string() })),
+  accounts: z.array(
+    z.strictObject({
+      entityId: z.uuid(),
+      accountId: z.uuid(),
+      number: z.string(),
+      name: z.string(),
+      inactive: z.boolean(),
+      custodial: z.strictObject({ accountType: z.string(), last4: z.string().nullable(), institution: z.string() }).nullable(),
+      path: z.string(),
+    }),
+  ),
+  posted: z.array(z.strictObject({ kind: z.enum(['imported', 'manual']), ...searchPostedFields })),
+  unposted: z.array(
+    z.strictObject({
+      entityId: z.uuid(),
+      rawTransactionId: z.uuid(),
+      postedDate: z.iso.date(),
+      payee: z.string(),
+      bankCategory: z.string().nullable(),
+      amount: z.string(),
+      currency: z.string(),
+      bankAccount: z.string().nullable(),
+    }),
+  ),
+  journalEntry: z.array(z.strictObject({ kind: z.enum(['imported', 'manual', 'ledger']), ...searchPostedFields })),
+  totals: z.strictObject({ accounts: z.int().min(0), posted: z.int().min(0), unposted: z.int().min(0) }),
 });

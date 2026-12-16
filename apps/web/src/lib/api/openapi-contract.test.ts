@@ -76,6 +76,7 @@ const WANT = [
   'POST /api/v1/me/offers/lookup',
   'POST /api/v1/me/offers/{id}/accept',
   'POST /api/v1/me/offers/{id}/decline',
+  'POST /api/v1/me/search', // POLY-225 §4
   'PUT /api/v1/entities/{id}/drafts/{rawTransactionId}',
   'PUT /api/v1/entities/{id}/provider-categories',
 ];

@@ -39,6 +39,8 @@ export { COPY_ROW_CAP, COPY_ROW_REASONS, type ChartPreview, type ChartPreviewRow
 export { CATEGORY_PERIOD, accountRegister, journalEntries, ledgerEntry } from './gl-reads.ts';
 export { LEDGER_PAGE_SIZES, LEDGER_MAX_PAGE, JOURNAL_SORTS, type AccountRegister, type RegisterRow, type RegisterQuery, type JournalList, type JournalRow, type JournalQuery, type JournalSort, type LedgerEntry, type LedgerTrailEntry, type EntryLeg, type LedgerEntryStatus, type LedgerPostedBy, type LedgerPageSize } from './chart-types.ts';
 export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, entryTrails, bankLinesOf, type BankLine, type ManualEntry, type ManualEntryLine, type TrailEntry, type TrailSuccessor } from './manual-reads.ts';
+// POLY-225 ruling §6: header search's accounts, posted and Journal ID statements, each with the bound membership array (SC1).
+export { searchAccounts, searchPosted, searchJournal, type SearchMatch, type SearchAccountHit, type SearchPostedHit, type SearchJournalHit, type Found } from './search.ts';
 import type { Decimal } from './errors.ts';
 
 /** The fixed bounds, each named in the review and given a case at its edge. */

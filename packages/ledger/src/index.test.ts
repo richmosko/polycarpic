@@ -117,6 +117,10 @@ test('the export list is exactly the ruled one', () => {
       'RESERVED_EQUITY_NAMES',
       'isReservedEquityName',
       'reservedNameKey',
+      // POLY-225 ruling §6: header search's ledger statements
+      'searchAccounts',
+      'searchPosted',
+      'searchJournal',
     ].sort(),
   );
 });

@@ -9,6 +9,8 @@ import { entity } from './tenancy.ts';
 const appSchema = pgSchema('app');
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+// POLY-225 ruling §2 (migration 0062): the derived search text, `simple` configuration. No index of any kind.
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
 export const providerConnection = pgTable(
   'provider_connection',
@@ -108,6 +110,8 @@ export const rawTransaction = pgTable(
     providerTxnId: text('provider_txn_id'),
     dedupHash: bytea('dedup_hash').notNull(),
     status: text('status').notNull().default('unposted'),
+    // POLY-225 ruling §2: the payee's search text (migration 0062).
+    payeeSearch: tsvector('payee_search').generatedAlwaysAs(sql`to_tsvector('simple'::regconfig, payee)`),
   },
   (t) => [
     foreignKey({ name: 'raw_transaction_account_fk', columns: [t.entityId, t.connectionId, t.providerAccountId], foreignColumns: [providerAccount.entityId, providerAccount.connectionId, providerAccount.id] }),
@@ -115,6 +119,8 @@ export const rawTransaction = pgTable(
     unique('raw_transaction_entity_id_dedup_hash_key').on(t.entityId, t.dedupHash),
     unique('raw_transaction_entity_id_id_key').on(t.entityId, t.id),
     index('raw_transaction_batch_idx').on(t.entityId, t.batchId),
+    // POLY-225 ruling §2 step 4: Not posted yet, newest first.
+    index('raw_transaction_unposted_idx').on(t.entityId, t.postedDate.desc()).where(sql`status = 'unposted'`),
     check('raw_transaction_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check('raw_transaction_amount_nan_check', sql`${t.amount} <> 'NaN'`),
     check('raw_transaction_posted_date_check', sql`isfinite(${t.postedDate})`),

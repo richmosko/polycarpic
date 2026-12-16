@@ -29,7 +29,11 @@
       "reason": "guard 4's own counter"
     }
   ],
-  "neverExport": [],
+  "neverExport": [
+    { "table": "public.journal_entry", "column": "description_search" },
+    { "table": "public.journal_line", "column": "memo_search" },
+    { "table": "public.raw_transaction", "column": "payee_search" }
+  ],
   "exported": {
     "public.custodial_account": [
       "id",

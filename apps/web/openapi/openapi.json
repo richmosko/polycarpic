@@ -167,7 +167,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -260,7 +262,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -633,7 +637,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -726,7 +732,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -819,7 +827,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -912,7 +922,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -1005,7 +1017,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -1098,7 +1112,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -1365,7 +1381,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -1458,7 +1476,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -1658,7 +1678,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -1751,7 +1773,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -1844,7 +1868,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2019,7 +2045,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2112,7 +2140,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2205,7 +2235,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2298,7 +2330,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2391,7 +2425,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2484,7 +2520,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2577,7 +2615,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2670,7 +2710,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2800,7 +2842,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2893,7 +2937,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -2986,7 +3032,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3079,7 +3127,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3172,7 +3222,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3265,7 +3317,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3358,7 +3412,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3451,7 +3507,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3650,7 +3708,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3743,7 +3803,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3836,7 +3898,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -3929,7 +3993,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4022,7 +4088,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4115,7 +4183,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4208,7 +4278,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4301,7 +4373,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4510,7 +4584,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4603,7 +4679,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4696,7 +4774,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4789,7 +4869,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4882,7 +4964,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -4975,7 +5059,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -5068,7 +5154,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -5161,7 +5249,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -5475,7 +5565,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -5568,7 +5660,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -5661,7 +5755,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -5754,7 +5850,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -5847,7 +5945,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -5940,7 +6040,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -6033,7 +6135,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -6420,7 +6524,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -6513,7 +6619,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -6606,7 +6714,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -6699,7 +6809,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -6792,7 +6904,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -7322,7 +7436,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -7415,7 +7531,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -7508,7 +7626,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -7601,7 +7721,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -7972,7 +8094,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8065,7 +8189,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8158,7 +8284,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8401,7 +8529,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8494,7 +8624,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8587,7 +8719,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8680,7 +8814,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8773,7 +8909,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8866,7 +9004,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -8959,7 +9099,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -9112,7 +9254,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -9205,7 +9349,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -9298,7 +9444,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -9391,7 +9539,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -9587,7 +9737,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -9680,7 +9832,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -9773,7 +9927,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -9987,7 +10143,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -10080,7 +10238,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -10173,7 +10333,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -10354,7 +10516,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -10447,7 +10611,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -10540,7 +10706,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -10633,7 +10801,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -10726,7 +10896,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -10963,7 +11135,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11056,7 +11230,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11149,7 +11325,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11242,7 +11420,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11335,7 +11515,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11569,7 +11751,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11662,7 +11846,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11755,7 +11941,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11848,7 +12036,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -11941,7 +12131,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -12113,7 +12305,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -12206,7 +12400,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -12299,7 +12495,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -12392,7 +12590,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -12542,7 +12742,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -12659,7 +12861,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -12752,7 +12956,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -12845,7 +13051,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -13032,7 +13240,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -13125,7 +13335,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -13218,7 +13430,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -13311,7 +13525,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -13404,7 +13620,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -13773,7 +13991,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -13866,7 +14086,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -13959,7 +14181,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -14052,7 +14276,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -14145,7 +14371,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -14259,7 +14487,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -14352,7 +14582,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -14466,7 +14698,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -14870,7 +15104,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -14963,7 +15199,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15056,7 +15294,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15149,7 +15389,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15242,7 +15484,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15335,7 +15579,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15566,7 +15812,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15659,7 +15907,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15752,7 +16002,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15845,7 +16097,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -15938,7 +16192,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16031,7 +16287,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16124,7 +16382,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16217,7 +16477,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16337,7 +16599,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16430,7 +16694,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16523,7 +16789,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16616,7 +16884,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16709,7 +16979,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -16802,7 +17074,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17111,7 +17385,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17204,7 +17480,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17297,7 +17575,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17390,7 +17670,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17483,7 +17765,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17576,7 +17860,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17669,7 +17955,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17866,7 +18154,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -17959,7 +18249,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -18052,7 +18344,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -18216,7 +18510,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -18309,7 +18605,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -18402,7 +18700,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -18495,7 +18795,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -18588,7 +18890,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -18681,7 +18985,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -18774,7 +19080,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -19160,7 +19468,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -19253,7 +19563,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -19346,7 +19658,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -19439,7 +19753,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -19532,7 +19848,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -19836,7 +20154,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -19929,7 +20249,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -20022,7 +20344,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -20115,7 +20439,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -20265,7 +20591,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -20382,7 +20710,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -20475,7 +20805,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -20625,7 +20957,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -20742,7 +21076,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -20994,7 +21330,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -21087,7 +21425,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -21180,7 +21520,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -21273,7 +21615,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -21423,7 +21767,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -21540,7 +21886,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -21633,7 +21981,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -21783,7 +22133,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -21900,7 +22252,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -22457,7 +22811,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -22550,7 +22906,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -22643,7 +23001,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -22736,7 +23096,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -23132,7 +23494,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -23225,7 +23589,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -23318,7 +23684,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -23411,7 +23779,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -23561,7 +23931,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -23678,7 +24050,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -23771,7 +24145,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -23921,7 +24297,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -24038,7 +24416,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -24275,7 +24655,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -24368,7 +24750,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -24461,7 +24845,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -24554,7 +24940,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -24704,7 +25092,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -24821,7 +25211,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -24914,7 +25306,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -25064,7 +25458,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -25181,7 +25577,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -25343,7 +25741,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -25436,7 +25836,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -25529,7 +25931,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -25687,7 +26091,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -25780,7 +26186,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -25873,7 +26281,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -25966,7 +26376,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26059,7 +26471,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26265,7 +26679,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26358,7 +26774,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26451,7 +26869,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26544,7 +26964,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26637,7 +27059,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26730,7 +27154,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26897,7 +27323,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -26990,7 +27418,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27083,7 +27513,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27176,7 +27608,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27269,7 +27703,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27362,7 +27798,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27455,7 +27893,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27681,7 +28121,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27774,7 +28216,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27867,7 +28311,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -27960,7 +28406,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -28110,7 +28558,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     },
@@ -28227,7 +28677,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -28320,7 +28772,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -28413,7 +28867,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -28644,7 +29100,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -28737,7 +29195,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -28830,7 +29290,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29025,7 +29487,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29118,7 +29582,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29211,7 +29677,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29304,7 +29772,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29397,7 +29867,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29490,7 +29962,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29583,7 +30057,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29676,7 +30152,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29806,7 +30284,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29899,7 +30379,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -29992,7 +30474,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30085,7 +30569,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30178,7 +30664,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30271,7 +30759,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30364,7 +30854,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30530,7 +31022,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30623,7 +31117,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30716,7 +31212,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30809,7 +31307,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -30987,7 +31487,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -31080,7 +31582,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -31214,7 +31718,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -31307,7 +31813,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -31400,7 +31908,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -31493,7 +32003,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -31671,7 +32183,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -31764,7 +32278,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -31930,7 +32446,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32023,7 +32541,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32116,7 +32636,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32209,7 +32731,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32302,7 +32826,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32395,7 +32921,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32555,7 +33083,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32648,7 +33178,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32741,7 +33273,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32834,7 +33368,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -32927,7 +33463,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -33020,7 +33558,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -33152,7 +33692,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -33245,7 +33787,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -33338,7 +33882,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -33431,7 +33977,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -33524,7 +34072,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -33617,7 +34167,9 @@
                         "move_too_large",
                         "preview_stale",
                         "busy",
-                        "reserved_name"
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
                       ],
                       "type": "string"
                     }
@@ -33638,6 +34190,1065 @@
           }
         ],
         "summary": "Decline an offer"
+      }
+    },
+    "/api/v1/me/search": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "group": {
+                    "enum": [
+                      "accounts",
+                      "posted",
+                      "unposted"
+                    ],
+                    "type": "string"
+                  },
+                  "q": {
+                    "maxLength": 1024,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "q"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accounts": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "custodial": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "accountType": {
+                                    "type": "string"
+                                  },
+                                  "institution": {
+                                    "type": "string"
+                                  },
+                                  "last4": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "accountType",
+                                  "last4",
+                                  "institution"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "entityId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "inactive": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entityId",
+                          "accountId",
+                          "number",
+                          "name",
+                          "inactive",
+                          "custodial",
+                          "path"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "entities": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "journalEntry": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "type": "string"
+                          },
+                          "bankAccount": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "categories": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "journalNumber": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "imported",
+                              "manual",
+                              "ledger"
+                            ],
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "memoMatch": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "postedDate": {
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "entityId",
+                          "id",
+                          "entryId",
+                          "postedDate",
+                          "journalNumber",
+                          "label",
+                          "categories",
+                          "memoMatch",
+                          "amount",
+                          "currency",
+                          "bankAccount"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "posted": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "type": "string"
+                          },
+                          "bankAccount": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "categories": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "journalNumber": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "imported",
+                              "manual"
+                            ],
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "memoMatch": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "postedDate": {
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "entityId",
+                          "id",
+                          "entryId",
+                          "postedDate",
+                          "journalNumber",
+                          "label",
+                          "categories",
+                          "memoMatch",
+                          "amount",
+                          "currency",
+                          "bankAccount"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "totals": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accounts": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "posted": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "unposted": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "accounts",
+                        "posted",
+                        "unposted"
+                      ],
+                      "type": "object"
+                    },
+                    "unposted": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "type": "string"
+                          },
+                          "bankAccount": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "bankCategory": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "payee": {
+                            "type": "string"
+                          },
+                          "postedDate": {
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                            "type": "string"
+                          },
+                          "rawTransactionId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entityId",
+                          "rawTransactionId",
+                          "postedDate",
+                          "payee",
+                          "bankCategory",
+                          "amount",
+                          "currency",
+                          "bankAccount"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "entities",
+                    "accounts",
+                    "posted",
+                    "unposted",
+                    "journalEntry",
+                    "totals"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "At most 5 accounts, 8 posted and 5 not posted yet with each total; with `group`, that group alone, at most 50; a Journal ID, journalEntry alone. Never stored (no-store)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_large: the body is over 1 KiB"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "bad_query: q is not 2 to 100 characters after NFKC and trim, or the body is not this shape"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many: the rate limit, or the caller already has a search running and 3 waiting"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "search_timeout (the 3 s limit), or busy (the process queue is full)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Search the caller's entities: accounts, posted entries, rows not posted yet, or one Journal ID (POST so the query never sits in a URL)"
       }
     }
   }

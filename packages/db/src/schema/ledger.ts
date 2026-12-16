@@ -11,6 +11,8 @@ const tstz = (name: string) => timestamp(name, { withTimezone: true });
 export const TEXT_CONTROLS = sql.raw(String.raw`'[\x01-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]'`);
 const xid8 = customType<{ data: string }>({ dataType: () => 'xid8' });
 const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+// POLY-225 ruling §2 (migration 0062): the derived search text, `simple` configuration, recomputed by Postgres on every write. No index of any kind.
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
 // POLY-108 (arch-ruling §1.1): a bank, brokerage or card account. No provider column (POLY-64's provider_account carries the mapping), and the
 // mask is the last four characters only, never a number.
@@ -159,6 +161,7 @@ export const journalEntry = pgTable(
     sourceRef: text('source_ref'),
     createdTxid: xid8('created_txid').notNull(),
     createdAt: tstz('created_at').defaultNow().notNull(),
+    descriptionSearch: tsvector('description_search').generatedAlwaysAs(sql`to_tsvector('simple'::regconfig, description)`),
   },
   (t) => [
     unique('journal_entry_entity_id_journal_number_key').on(t.entityId, t.journalNumber),
@@ -194,6 +197,7 @@ export const journalLine = pgTable(
     baseAmount: numeric('base_amount', { precision: 20, scale: 4, mode: 'string' }).notNull(),
     fxRate: numeric('fx_rate', { precision: 20, scale: 10, mode: 'string' }),
     memo: text('memo'),
+    memoSearch: tsvector('memo_search').generatedAlwaysAs(sql`to_tsvector('simple'::regconfig, memo)`),
   },
   (t) => [
     unique('journal_line_entry_id_line_no_key').on(t.entryId, t.lineNo),
