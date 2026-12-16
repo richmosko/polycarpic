@@ -262,8 +262,9 @@
                 <span class="flex min-w-0 items-start gap-1.5">
                 {#if count > 0}
                   <button type="button" class="cat-toggle text-muted-foreground hover:bg-accent focus-visible:ring-ring -ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none" aria-expanded={isOpen(r.id)} aria-label="{isOpen(r.id) ? F.collapse : F.expand} {r.number} {r.name}" onclick={() => toggle(r.id)}><Icon name={isOpen(r.id) ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
-                {:else if r.parentId === null || r.depth === 0}
-                  <span class="-ml-1 size-6 shrink-0" aria-hidden="true"></span>
+                {:else}
+                  <!-- DESIGN f7992b36: a row with nothing under it keeps the toggle's room, so a child never starts left of its parent's name. -->
+                  <span class="cat-toggle-spacer -ml-1 size-6 shrink-0" aria-hidden="true"></span>
                 {/if}
                 <span class="min-w-0 pt-0.5">
                 <!-- "Less:" is drawn for the eye; the Contra badge says it to a screen reader, and the row keeps the account's own name. -->{#if fig?.less}<span class="text-muted-foreground" aria-hidden="true">{G.less}{' '}</span>{/if}
@@ -307,7 +308,7 @@
             </tr>
             {#if r.id === tail}
               {#each computed as c (c.key)}
-                <tr class="border-border border-b max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start" data-testid="computed-line">
+                <tr class="border-border border-b max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start" data-testid="computed-line" class:cat-deep={numW !== null} class:cat-nonum={numW !== null} style:--lvl="1">
                   <td class="px-4 py-2 max-md:pr-0 max-md:pl-3"></td>
                   <!-- Level with 3100 and 3200: their toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
                   <td class="py-2 pr-2 pl-[calc(0.5rem+1.625rem)] max-md:pr-1 max-md:col-start-2">
