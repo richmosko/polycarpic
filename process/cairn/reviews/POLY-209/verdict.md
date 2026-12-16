@@ -31,3 +31,12 @@ None.
 | §4 cap 500 | ruled; the timing gate (≤ 2 s locally) is read from qa's battery, still running at this sha | `chart-types.ts` `COPY_ROW_CAP`; `tests/db/chart-copy-cap.test.ts` |
 | Size and modules | `chart-copy.ts` 226 lines: one concern, with its own db tests (`chart-copy*.test.ts`, `chart-preview-routes`). `picker.ts` 69 and `tree.ts` 50: pure modules with unit tests (`picker.test.ts`, `tree.test.ts`). `CategoryPicker.svelte` 238 and `TemplateField.svelte` 164 stay readable. `chart.ts` grows to 478; no split needed. | `wc -l` at 2b9de608 |
 | ARCH | 1.63.0 matches the build | `docs/ARCH/index.html` |
+
+## Extension to 822ab515 (apps/web/src and packages only)
+
+**Holds. No must-fix.** Read: `git diff 2b9de608 822ab515 -- apps/web/src packages`. packages is unchanged.
+
+- `fit-in-box.ts` (52 lines): `fitIn` is pure and tested in `fit-in-box.test.ts`; the action reuses `side` from `shell/place` and removes its resize listener on destroy. It is a standalone module.
+- The `flip` prop is gone: no `.svelte` caller under `apps/web/src` still passes it. `place` is still used by `QuickCategory.svelte`.
+- TemplateField: the list opens in flow (`relative`), so the dialog-box measurement is gone. The open uses `focus({ preventScroll })` plus `scrollIntoView`.
+- Text and path: the search text names number; `flatPath` drops a group root's own path; `NothingFor` uses the shared `isMatch` (`accounts/view.ts`) and `PICKER_COPY.none`. This is display only, with no server or contract change.
