@@ -139,3 +139,10 @@ Note (no change asked). The SC13 walk starts at the row itself, as SC13 asked. S
   - `storedKey` and `systemKeys` feed only the picker's hints and words; the preview and the mover decide.
   - Save sends the preview's own `expect` for the place chosen. A newer choice discards an older preview (a sequence number), and Save is off while a read or a save is in flight. `preview_stale` reads the preview again and never saves by itself.
   - A second Save sent at once gets `same_parent`, which writes nothing.
+
+## 10. pgTAP T-L5 (12_sign_in_controls.sql) after 0061
+
+The guard's purpose holds: no role can change a clock. 0061 keeps `set_config`. `app.moved_account` marks which move wrote a row, lasts one transaction, and nothing reads it as a time.
+- **Test 48 (set_config).** One exception: `app.move_ledger_account(uuid,uuid,uuid,text[])`. Every `set_config` call in it is the literal `set_config('app.moved_account', …, true)`: the number of `set_config` matches equals the number of matches of `set_config\s*\(\s*'app\.moved_account'\s*,[^,]+,\s*true\s*\)`. Plants that turn it red: rename one call to `'app.actor'`; change `true` to `false`; add a `set_config` to any other function.
+- **Test 44 (settings read).** Exactly three (signature, name) pairs, written in the same form as `begin_export`'s: (`app.ledger_account_shape()`, `app.moved_account`), (`app.audit_account_change()`, `app.moved_account`), (`app.move_ledger_account(uuid,uuid,uuid,text[])`, `transaction_isolation`). Plant: make the shape guard read `'app.other'` → red.
+- **Other new pins.** `poly_journal` `SELECT (number)` is 0061's grant (§2a), and `poly_journal` still holds no SELECT of `name`. `poly_app` EXECUTE on `move_ledger_account` (definer) and on `ledger_account_move_plan` (invoker, with a manager check, under RLS) is intended (§2, §4).
