@@ -177,3 +177,6 @@ array besides RLS, the derived columns, M2d. ARCH is 1.67.0.
 - **The posted row's amount:** the row also carries `signedAmount: string | null`, so it shows its amount as Posted does. `amount` is a bank
   row's signed amount, or a hand entry's sum of debits. `signedAmount` is a hand entry's linked leg, signed with debit positive, and null
   otherwise. A hand entry with `signedAmount` null shows `amount` unsigned. The posted-row key list of §5 gains this one key.
+- **`memoMatch`:** the first line memo, in line order, that matches the query and differs from the row's label. Both are compared after the
+  same cleaning, ignoring case. It is null otherwise, so a row found by its payee alone, whose bank line's memo is that payee, shows no
+  quoted memo. DESIGN's text rules ("when the memo matched"); the drawing's unmarked memo on a row it did not match is not shown.
