@@ -238,18 +238,20 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
 
   const rows = await tx.execute<{
     entry_id: string; journal_number: string; posting_date: string; description: string; status: LedgerEntryStatus;
-    debit: string; credit: string; balance: string;
+    debit: string; credit: string; balance: string; last_of_year: boolean;
   }>(sql`
     ${registerEntries(entityId, accountId, asOf, yearly)},
     run AS (
-      SELECT k.*, sum(k.net) OVER (PARTITION BY ${year} ORDER BY k.posting_date, k.journal_number ROWS UNBOUNDED PRECEDING) AS after FROM kept k)
+      SELECT k.*, sum(k.net) OVER (PARTITION BY ${year} ORDER BY k.posting_date, k.journal_number ROWS UNBOUNDED PRECEDING) AS after,
+             row_number() OVER (PARTITION BY ${year} ORDER BY k.posting_date DESC, k.journal_number DESC) AS newest FROM kept k)
     SELECT r.id AS entry_id, r.journal_number::text, r.posting_date::text, r.description,
            CASE WHEN r.reverses_entry_id IS NOT NULL THEN 'reversal'
                 WHEN r.paired THEN 'reversed'
                 WHEN r.replaces_entry_id IS NOT NULL
                   OR EXISTS (SELECT 1 FROM public.journal_entry_original g WHERE g.entity_id = ${entityId}::uuid AND g.entry_id = r.id) THEN 'corrected'
                 ELSE 'posted' END AS status,
-           round(r.d, 2)::text AS debit, round(r.c, 2)::text AS credit, round(r.after * ${sign}, 2)::text AS balance
+           round(r.d, 2)::text AS debit, round(r.c, 2)::text AS credit, round(r.after * ${sign}, 2)::text AS balance,
+           ${yearly ? sql`(r.newest = 1 AND r.posting_date < ${`${asOf.slice(0, 4)}-01-01`}::date)` : sql`false`} AS last_of_year
       FROM run r
      ORDER BY r.posting_date DESC, r.journal_number DESC
      LIMIT ${size} OFFSET ${(page - 1) * size}`);
@@ -264,8 +266,7 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
     rows: rows.rows.map((r): RegisterRow => ({
       entryId: r.entry_id, journalNumber: r.journal_number, postingDate: r.posting_date, description: r.description, status: r.status,
       debit: twoPlaces(r.debit), credit: twoPlaces(r.credit), balance: twoPlaces(r.balance),
-      // POLY-206 SEAM: filled in the build (newest row of an earlier year, income and expense only).
-      lastOfYear: false,
+      lastOfYear: r.last_of_year,
     })),
     page,
     size,
