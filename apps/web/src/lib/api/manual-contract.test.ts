@@ -57,10 +57,12 @@ describe('the rate limit', () => {
     expect(CHECK_CODES).toHaveLength(15);
   });
   // POLY-219 ruling §2.6 and §8.10, as Addendum 2 re-counts them: 54 -> 55, import_check in, bank_account_closed never added (Q1 withdrawn).
-  it('ERROR_CODES is 61 (POLY-215) with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
+  it('ERROR_CODES is 64 (POLY-209) with import_check and without bank_account_closed  [red if: import_check is missing, the withdrawn code is kept, or another is added]', () => {
     expect(ERROR_CODES as readonly string[]).toContain('import_check');
     expect(ERROR_CODES as readonly string[]).not.toContain('bank_account_closed');
-    expect(ERROR_CODES).toHaveLength(61); // POLY-215 Addendum 2 point 4: 58 -> 61
+    // POLY-215 Addendum 2 point 4: 58 -> 61; POLY-209 ruling §2 and Addendum 1: 61 -> 64, the three copy codes by name
+    for (const c of ['copy_source', 'copy_too_large', 'copy_row']) expect(ERROR_CODES as readonly string[], c).toContain(c);
+    expect(ERROR_CODES).toHaveLength(64);
   });
   // POLY-222 ruling §5, §7 (trap 16): 55 -> 57, the two ungroup codes by name, not only the count.
   it('ERROR_CODES holds ungroup_groups and ungroup_unmatched (57)  [red if: either name is missing, misspelt, or a third code added]', () => {

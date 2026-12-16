@@ -161,7 +161,7 @@ describe('poly_journal stays a trigger owner (H7)', () => {
     const SEAM = 'app.posting_date_allowed(uuid,date)';
     expect(got.filter((r) => r[0] === SEAM)).toEqual([[SEAM, 'boolean', 'false', 'false', 'false']]);
     // POLY-65 S36: the one poly_journal definer that is not a trigger; its EXECUTE is held by no login role (gate-check's definers list pins that).
-    const SEED = 'app.apply_chart_template(uuid,text)';
+    const SEED = 'app.apply_chart_template(uuid,text,text)'; // POLY-209 ruling §1.6: 0060's signature
     expect(got.filter((r) => r[0] === SEED)).toEqual([[SEED, 'void', 'true', 'false', 'false']]);
     // POLY-210 §4: the remove definer is the second poly_journal definer that is not a trigger (poly_app executes it; the role check is inside).
     const REMOVE = 'app.remove_ledger_account(uuid,uuid)';
