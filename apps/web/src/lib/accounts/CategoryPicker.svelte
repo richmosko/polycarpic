@@ -284,7 +284,13 @@
 </div>
 
 <style>
-  /* The scroll shadows (DESIGN "The picker, grouped"): inset, in --foreground at 18%; the top one sits under the sticky header. */
+  /* The scroll shadows (DESIGN "The picker, grouped"): inset, in --foreground at 30% (60% dark); the top one sits under the sticky header. */
+  .combo-list {
+    --shade-at: 30%;
+  }
+  :global(.dark) .combo-list {
+    --shade-at: 60%;
+  }
   .combo-list::before,
   .combo-list::after {
     content: '';
@@ -297,13 +303,13 @@
     top: var(--head, 0px);
     bottom: 0;
     z-index: 0;
-    box-shadow: inset 0 12px 10px -10px color-mix(in srgb, var(--foreground) 18%, transparent);
+    box-shadow: inset 0 14px 12px -10px color-mix(in srgb, var(--foreground) var(--shade-at), transparent);
   }
   .combo-list::after {
     top: 0;
     bottom: 0;
     z-index: 2;
-    box-shadow: inset 0 -12px 10px -10px color-mix(in srgb, var(--foreground) 18%, transparent);
+    box-shadow: inset 0 -14px 12px -10px color-mix(in srgb, var(--foreground) var(--shade-at), transparent);
   }
   .combo-list--more-above::before,
   .combo-list--more-below::after {
