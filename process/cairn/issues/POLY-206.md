@@ -86,3 +86,11 @@ Lead's plan, third part (design @ f79263be2, DESIGN 0.55.0), following from the 
 2. **Reversed pairs in that register.** A reversed entry and its reversal are hidden only when both are dated on or before `asOf` AND, for an income or expense account, in the same calendar year. A pair that crosses 1 January is shown as two rows, "Reversed" and "Reversal", in their own years: the chart counts each in its own year, so hiding them would make the register disagree with it. `RegisterRow.status` gains `reversed` and `reversal`.
 3. **"Open in General Ledger"** is drawn and built in the Posted popover on Transactions, for hand entries and imported rows alike (POLY-211's comment of 2026-12-12). The spec's line that says otherwise goes.
 Passed over on point 1: all-time running balances (the register would not agree with the chart); current-year rows only (criterion 2 asks for the account's lines).
+
+### @team-lead — 2026-12-15
+
+Lead's plan, fourth part, from the lead's look at the drawings @ 2638e951f:
+1. Every leg of an expanded entry shows its tax treatment (criterion 4), in the register, the Journal entries tab and the popover. The drawings do not show it yet.
+2. A reversal reads "Reversal" in the Journal entries tab as in the register, not "Posted".
+3. The year line in an income or expense register belongs to the newest row of the older year, so the two are always on one page. `RegisterRow` gains a flag for that row, because a page alone cannot tell. Its text says the year "ended at", since nothing is closed in the books.
+4. The text under the balance sheet map says each thing once (sent to ux-designer-206).
