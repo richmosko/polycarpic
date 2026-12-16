@@ -57,6 +57,7 @@ Notes:
 | the 6: five pins 0062 broke (journal tag, three column lists, chain field list), repinned from ruling §2 / §6 @ 4e5864647 (fields-v1.json by backend @ 4d17a67fb); offers-signup SC 7.3 owner case under load | after | 6 changed files green, 164 passed; offers-signup alone green |
 | `search.spec.ts` + `dashboard-rows.spec.ts` | 710e7010d | 45 passed |
 | every browser project (chromium 629, rate-limit 3) after CI's 5 shell reds; the sidebar's Search stop pinned in shell, shell-cues, shell-geometry | 484f544a1 + pins | 632 passed, 7.9 min (CI step cap 10 min, within 20%) |
+| rail Search button named "Search" (red on c6b790a9a; axe label-content-name-mismatch red on 9f94ab04b): shell, shell-cues, shell-geometry, search.spec | a6e2a8db3 + pin | 70 passed |
 
 ## search-timing size
 
