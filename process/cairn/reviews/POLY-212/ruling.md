@@ -38,7 +38,7 @@ One migration, `0061_account_move.sql`, written by hand.
 - Catalog pins (SC8):
   - Among `poly_journal`-owned functions, only `move_ledger_account` holds `UPDATE … ledger_account` (case-insensitive; `ONLY` and `public.` optional), and only `remove_ledger_account` holds a DELETE.
   - No `poly_journal` function holds a dynamic `EXECUTE`.
-  - No login role is a member of `poly_journal`.
+  - No login role is a member of `poly_journal`, except `poly_migrator`, which holds it by design to run migrations (seceng-212 decides whether that exception stands).
   - No BEFORE UPDATE trigger function on `ledger_account` assigns `NEW.parent_id`, `NEW.number` or `NEW.nature_class`.
 
 **Steps, in this order.** Every read and every lock names `entity_id = p_entity`. Each lock and each UPDATE checks its row count: exactly one row for a single account, and for a subtree level exactly the rows that level read. A count that differs raises 42501 with the row-policy text. Nothing is ever skipped silently (SC1).
@@ -147,12 +147,12 @@ No step reads `name` as `poly_journal`, and none reads `ledger_account` as `poly
 **`ledger_account_30_shape`.** It is re-created to fire `BEFORE INSERT OR UPDATE OF parent_id, number, nature_class`, still `ENABLE ALWAYS`. Its INSERT path does not change. When `TG_OP = 'UPDATE'`, the function:
 - returns `NEW` at once when `parent_id`, `number` and `nature_class` are all `IS NOT DISTINCT FROM` their old values, so a no-op `SET` leaves existing behaviour unchanged;
 - otherwise refuses 42501 with the row-policy text unless `current_user = 'poly_journal'`. The move writer is the only path. A later migration that renumbers system rows replaces this trigger first, and says so.
+- next runs SC13, before every other check. It reads `current_setting('app.moved_account', true)`, walks up from `NEW.id` in `NEW.entity_id` (the row itself included), and must reach that id. On the moved row (where `parent_id` changes) the setting must equal `NEW.id`. Otherwise it raises 23514 `ledger account % renumbered outside a move`. It reads only `id` and `parent_id`, which `poly_journal` holds.
 - refuses with M1's text when `OLD.system_key` or `OLD.custodial_account_id` is set.
 - runs R1 to R8 as on an insert. R6 checks that `nature_class` matches the place in the chart.
 - refuses a cycle, with M3's text, when `NEW.parent_id = NEW.id` or the parent walk reaches `NEW.id`.
 - runs P2: nothing goes under `legacy_expenses` (M4's text, `bad_parent`).
 - runs P4 when `NEW.inactive_at IS NULL`: the parent must not be inactive (M4's text, `bad_parent`).
-- after the `current_user` check, runs SC13. It reads `current_setting('app.moved_account', true)`, walks up from `NEW.id` in `NEW.entity_id` (the row itself included), and must reach that id. On the moved row (where `parent_id` changes) the setting must equal `NEW.id`. Otherwise it raises 23514 `ledger account % renumbered outside a move`. It reads only `id` and `parent_id`, which `poly_journal` holds.
 - runs P7's number forms against the parent's number, which it reads through the new `SELECT (number)` grant. Its text is `ledger account % number % does not fit under account %` (23514). It is a backstop only, reached on a plan fault, so it has no route code and answers 500.
 
 These checks read the stored parent row, not the plan. A fault in the plan's arithmetic therefore meets a check that does not share its source (G2).
@@ -274,7 +274,7 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
   - a raw `poly_app` UPDATE of `parent_id`, `number` or `nature_class` is refused 42501;
   - a raw `poly_journal` UPDATE of a system row is refused by the policy;
   - a superuser UPDATE of `parent_id` meets the guard's 42501;
-  - a raw `poly_journal` reparent of a custodial row is refused by `40_parent_lock`'s text.
+  - a raw `poly_journal` reparent of a custodial row meets `30_shape` first: SC13's text with no setting, M1's text with one. `40_parent_lock`'s custodian text is reached only with `30_shape` disabled (P1). All three are pinned.
 
 **Races**
 - **R3.** An add under a descendant, against a move of its ancestor, in both orders. Afterwards every number fits P7 under its parent, and no old prefix is left.
@@ -301,8 +301,8 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
   - The preview's `nature` is null when nothing changes.
 
 **Guards**
-- **G1. Guard texts.** Each check of the UPDATE branch (R1–R8, the cycle, P2, P4, P7) refuses with its own text when the definer's checks are bypassed. The bypass is a planted, test-only copy of the writer without steps 7–8. The planted copy is dropped in `finally` (SC11).
-- **G2. Planted plan fault.** A plan planted to add one to a descendant's last digit is refused by P7 in the guard.
+- **G1. Guard texts.** Each check of the UPDATE branch (R1–R8, the cycle, P2, P4, P7) refuses with its own text when the definer's checks are bypassed. R2 and R8 cannot be reached by a move (class and custodial rows are fixed by M1 and M5), so G1 pins them on insert only. The bypass is a planted, test-only copy of the writer without steps 7–8. The planted copy is dropped in `finally` (SC11).
+- **G2. Planted plan fault.** A plan planted to break a descendant's parent prefix, and one planted to give N+51 under a group root, are each refused by P7 in the guard. (Adding one to a last digit stays P7-valid, so it is not a plant.)
 
 **Effects**
 - **A1. Audit.** One `account.moved` row and *n* `account.renumbered` rows, each with its exact key set, `moved_account_id` included and no name. `write_seq` has moved (SC9).
