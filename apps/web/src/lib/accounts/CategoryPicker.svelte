@@ -11,6 +11,7 @@
   import Icon from '../shell/Icon.svelte';
   import ContraBadge from './ContraBadge.svelte';
   import { place } from '../shell/place';
+  import { fitInBox } from './fit-in-box';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { leadFirst, marked, matchSpans, searchAccounts } from './view';
   import { entries, isGrouped, startOpen, type Entry } from './picker';
@@ -190,7 +191,7 @@
     {#if !trigger}<Icon name="chevronDown" class="text-muted-foreground size-4 shrink-0" />{/if}
   </button>
   {#if open}
-    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} rounded-md border shadow-lg" role="presentation" use:place={{ gap: 4, enabled: flip && !inline }}>
+    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} flex flex-col rounded-md border shadow-lg" role="presentation" use:place={{ gap: 4, enabled: flip && !inline }} use:fitInBox={grouped && !flip && !inline}>
       <input
         bind:this={search}
         bind:value={query}
@@ -202,9 +203,9 @@
         placeholder={searchHint}
         aria-controls="{id}-list"
         aria-activedescendant="{id}-opt-{active}"
-        class="border-border w-full border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
+        class="border-border w-full shrink-0 border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
       />
-      <ul id="{id}-list" role="listbox" aria-label={listLabel} class="{grouped ? 'max-h-80' : 'max-h-64'} overflow-y-auto py-1">
+      <ul id="{id}-list" role="listbox" aria-label={listLabel} class="{grouped ? 'max-h-80' : 'max-h-64'} min-h-0 overflow-y-auto py-1">
         {#if clearLabel}
           <li role="option" id="{id}-opt-0" aria-selected={value === null} class:bg-accent={active === 0}>
             <button type="button" tabindex="-1" class={row} onclick={() => choose(0)} onmousemove={() => (active = 0)}>{clearLabel}</button>
@@ -233,9 +234,9 @@
               <span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
                 <span class="block">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
                 {#if line.path}<span class="text-muted-foreground block text-xs">{line.path}</span>{/if}
-                {#if it.note}<span class="text-muted-foreground block text-xs italic">{it.note}</span>{/if}
-                <!-- On a phone the tax badge sits in the name column, under the name and path (DESIGN § Chart templates, "The picker, grouped"). -->
+                <!-- On a phone the tax badge sits in the name column, under the path (DESIGN § Chart templates, "The picker, grouped"). -->
                 {#if it.tag}<span class="text-muted-foreground block text-xs md:hidden">{tagName(it.tag)}</span>{/if}
+                {#if it.note}<span class="text-muted-foreground block text-xs italic">{it.note}</span>{/if}
               </span>
               {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs max-md:hidden">{tagName(it.tag)}</span>{/if}
               {#if badge}<span class="shrink-0">{@render badge(it)}</span>{/if}
@@ -245,7 +246,7 @@
         {/each}
         {#if options === 0 && (query.trim() || !grouped)}<li class="text-muted-foreground px-3 py-2 text-sm">{#if empty}{@render empty(query)}{:else if grouped}{PICKER_COPY.none(query.trim())}{:else}{ACCT_COPY.noMatch(query)}{/if}</li>{/if}
       </ul>
-      {#if foot}<p class="text-muted-foreground border-border m-0 border-t px-3 py-2 text-xs">{foot}</p>{/if}
+      {#if foot}<p class="text-muted-foreground border-border m-0 shrink-0 border-t px-3 py-2 text-xs">{foot}</p>{/if}
     </div>
   {/if}
 </div>

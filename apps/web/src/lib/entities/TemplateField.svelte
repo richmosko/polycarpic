@@ -41,8 +41,6 @@
   const help = $derived(choice.kind === 'copy' ? T.helpCopy : holdingBare ? T.helpHolding : T.helpTemplate);
 
   let open = $state(false);
-  /** Where the list opens: below the field, above it, or in the dialog's flow when neither side has room (the dialog then scrolls). */
-  let where = $state<'below' | 'above' | 'flow'>('below');
   let active = $state(0);
   let button = $state<HTMLButtonElement | null>(null);
   let list = $state<HTMLUListElement | null>(null);
@@ -51,15 +49,11 @@
   async function show() {
     if (disabled) return;
     open = true;
-    where = 'below';
     active = Math.max(0, all.findIndex((o) => same(o.choice, choice)));
     await tick();
-    const box = root?.closest('[role="dialog"]')?.getBoundingClientRect();
-    const a = button?.getBoundingClientRect();
-    if (box && a && list && a.bottom + list.offsetHeight > box.bottom) where = a.top - list.offsetHeight >= box.top ? 'above' : 'flow';
-    await tick();
-    list?.focus({ preventScroll: where !== 'flow' });
-    if (where === 'flow') list?.scrollIntoView({ block: 'nearest' });
+    // The list always opens in the dialog's flow, below its field, pushing what follows down (DESIGN 0.54.5); the dialog scrolls to show it.
+    list?.focus({ preventScroll: true });
+    list?.scrollIntoView({ block: 'nearest' });
   }
   function close(refocus = true) {
     open = false;
@@ -126,7 +120,7 @@
       aria-label={T.label}
       aria-activedescendant="ne-tpl-opt-{active}"
       onkeydown={key}
-      class="border-border bg-card z-30 rounded-md border py-1 shadow-lg focus-visible:outline-none {where === 'flow' ? 'relative mt-1' : 'absolute right-0 left-0'} {where === 'above' ? 'bottom-full mb-1' : where === 'below' ? 'top-full mt-1' : ''}"
+      class="border-border bg-card z-30 rounded-md border py-1 shadow-lg focus-visible:outline-none relative mt-1"
     >
       <li role="presentation" class={sect}>{T.builtIn}</li>
       {#each all as o, i (o.choice.kind === 'template' ? o.choice.key : o.choice.id)}
