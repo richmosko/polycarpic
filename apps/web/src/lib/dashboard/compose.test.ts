@@ -93,44 +93,47 @@ const sheet = {
   ],
 };
 
+// POLY-226: accountCard takes the rows' series, the feeds and the clock (seam.md); with none, cash and card rows keep an empty slot, no row a fed line.
+const NONE = [{ '1m': [], '1y': [] }, [], new Date('2026-12-14T14:10:00Z')] as const;
+
 describe('accountCard (criterion 4; DESIGN §5.2 Accounts card and Credit cards group)', () => {
   it('nature groups in order with their rows, then Credit cards from liabilityAccounts in its order, owed shown negative; empty zero groups left out', async () => {
     const { accountCard } = await c();
-    expect(accountCard(groups(), cards, sheet)).toEqual([
+    expect(accountCard(groups(), cards, sheet, ...NONE)).toEqual([
       { key: 'cash', label: 'Cash and cash equivalents', book: '1500.0000', accounts: [
-        { key: C1, name: 'Primary Checking', subtype: 'Checking · Bank Y', initial: 'B', book: '1000.0000', to: 'custodial' },
-        { key: C2, name: 'Brokerage', subtype: 'Brokerage · Custodian X', initial: 'C', book: '500.0000', to: 'custodial' },
+        { key: C1, name: 'Primary Checking', subtype: 'Checking · Bank Y', initial: 'B', book: '1000.0000', to: 'custodial', spark: { '1m': [], '1y': [] }, fed: null },
+        { key: C2, name: 'Brokerage', subtype: 'Brokerage · Custodian X', initial: 'C', book: '500.0000', to: 'custodial', spark: { '1m': [], '1y': [] }, fed: null },
       ] },
       { key: 'marketable', label: 'Marketable securities', book: '300.0000', accounts: [
-        { key: C2, name: 'Brokerage', subtype: 'Brokerage · Custodian X', initial: 'C', book: '300.0000', to: 'custodial' },
+        { key: C2, name: 'Brokerage', subtype: 'Brokerage · Custodian X', initial: 'C', book: '300.0000', to: 'custodial', spark: null, fed: null },
       ] },
       { key: 'credit_card', label: 'Credit cards', book: '-65.0000', accounts: [
-        { key: A1, name: 'Visa', subtype: 'Credit card · Bank Y', initial: 'B', book: '-40.0000', to: 'custodial' },
-        { key: A2, name: 'store card', subtype: 'Added by hand', initial: 'S', book: '-25.0000', to: 'ledger' },
-        { key: A3, name: 'Visa Two', subtype: 'Credit card · Bank Z', initial: 'B', book: '0.0000', to: 'custodial' },
+        { key: A1, name: 'Visa', subtype: 'Credit card · Bank Y', initial: 'B', book: '-40.0000', to: 'custodial', spark: { '1m': [], '1y': [] }, fed: null },
+        { key: A2, name: 'store card', subtype: 'Added by hand', initial: 'S', book: '-25.0000', to: 'ledger', spark: { '1m': [], '1y': [] }, fed: null },
+        { key: A3, name: 'Visa Two', subtype: 'Credit card · Bank Z', initial: 'B', book: '0.0000', to: 'custodial', spark: { '1m': [], '1y': [] }, fed: null },
       ] },
     ]);
   });
   it('the Credit cards header is balanceSheet\'s credit_cards group negated, not a sum of the rows', async () => {
     const { accountCard } = await c();
     const odd = { ...sheet, liabilities: sheet.liabilities.map((x) => (x.systemKey === 'credit_cards' ? { ...x, book: '70.0000' } : x)) };
-    expect(accountCard(groups(), cards, odd).find((x: any) => x.key === 'credit_card').book).toBe('-70.0000');
+    expect(accountCard(groups(), cards, odd, ...NONE).find((x: any) => x.key === 'credit_card').book).toBe('-70.0000');
   });
   it('a nature group with no row but a book that is not $0.00 is still shown (DESIGN: only "no row and a $0.00 total" is left out)', async () => {
     const { accountCard } = await c();
-    const alt = accountCard(groups('6900.0000'), cards, sheet).find((x: any) => x.key === 'alternative');
+    const alt = accountCard(groups('6900.0000'), cards, sheet, ...NONE).find((x: any) => x.key === 'alternative');
     expect(alt).toEqual({ key: 'alternative', label: 'Alternative investment assets', book: '6900.0000', accounts: [] });
   });
   it('no card: no Credit cards group; cards only: only the Credit cards group', async () => {
     const { accountCard } = await c();
-    expect(accountCard(groups(), [], { ...sheet, liabilities: [] }).map((x: any) => x.key)).toEqual(['cash', 'marketable']);
+    expect(accountCard(groups(), [], { ...sheet, liabilities: [] }, ...NONE).map((x: any) => x.key)).toEqual(['cash', 'marketable']);
     const none = groups().map((x) => ({ ...x, book: '0.0000', accounts: [] }));
-    expect(accountCard(none, [cards[2]], sheet).map((x: any) => x.key)).toEqual(['credit_card']);
+    expect(accountCard(none, [cards[2]], sheet, ...NONE).map((x: any) => x.key)).toEqual(['credit_card']);
   });
   it('rows keep the read\'s order: web never re-sorts', async () => {
     const { accountCard } = await c();
     const reversed = [...cards].reverse();
-    expect(accountCard(groups(), reversed, sheet).at(-1).accounts.map((a: any) => a.key)).toEqual([A3, A2, A1]);
+    expect(accountCard(groups(), reversed, sheet, ...NONE).at(-1).accounts.map((a: any) => a.key)).toEqual([A3, A2, A1]);
   });
 });
 
@@ -155,7 +158,7 @@ describe('summary (criterion 5; DESIGN §5.2 Summary)', () => {
   });
   it('the Credit cards row is the same sum as the Accounts card header, unsigned', async () => {
     const { summary, accountCard } = await c();
-    const head = accountCard(groups(), cards, sheet).find((x: any) => x.key === 'credit_card').book;
+    const head = accountCard(groups(), cards, sheet, ...NONE).find((x: any) => x.key === 'credit_card').book;
     expect(summary(groups(), sheet).liabilities.find((r: any) => r.label === 'Credit cards').amount).toBe(head.replace('-', ''));
   });
   it('the other liability colours cycle --chart-1 .. --chart-5', async () => {

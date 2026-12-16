@@ -37,7 +37,7 @@ A builder who needs a name changed says so once, to qa-226, before building on i
     rows). `[]` or one point: the slot is kept, nothing drawn.
   - `fed: { at: string | null; stale: boolean; attention: boolean } | null`. `null`: no line (no feed). `at: null`: "Not fed yet".
 - `accountCard(groups, cards, sheet, series, feeds, now)` with `series: { '1m': RowSeries[]; '1y': RowSeries[] }`, `feeds: FeedState[]`,
-  `now: Date`. Pure. `stale = attention || now - at > 3 days` (exactly 3 days is not stale); `at: null` is never stale.
+  `now: Date`. Pure. `stale = attention || (at !== null && now - at > 3 days)` (exactly 3 days is not stale): "Not fed yet" is stale only with attention.
 - `view.ts`:
   - `fedText(at: string | null, now: Date): string`: `Not fed yet`; under a minute `Fed just now`; then `Fed 1 minute ago` / `Fed N minutes ago`,
     `Fed 1 hour ago` / `Fed N hours ago`, `Fed 1 day ago` / `Fed N days ago`, each floored.

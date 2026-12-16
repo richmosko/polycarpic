@@ -40,9 +40,10 @@ beforeAll(async () => {
   const providerAcct: Record<string, string> = { 'p1-chk': w.providerAccount };
   for (const [ref, type] of [['p1-sav', 'savings'], ['p1-crd', 'credit_card'], ['p1-brk', 'brokerage']] as const) {
     const c = await custodialOf(db, w.e, w.owner.handle, type, `Persona ${type}`);
-    plantRange(db, w, { custodial: c.custodial, kind: 'backfilled', start: '2000-01-01', actor: null });
     bankLeg[ref] = c.account!;
     providerAcct[ref] = providerAccountOf(db, w.e, w.connection, c.custodial, `qa-${ref}`);
+    // POLY-226: the range carries its connection, as the map route writes it, so lastFed reads a real feed for these three
+    plantRange(db, w, { custodial: c.custodial, kind: 'backfilled', start: '2000-01-01', actor: null, provider: { connection: w.connection, providerAccount: providerAcct[ref]! } });
   }
   for (const a of persona1.accounts) {
     const txns = generatePersonaRows(persona1, a.ref, range);
@@ -113,5 +114,14 @@ describe('criterion 10: the dashboard in under 2 s of server time on Persona 1 o
     const sorted = [...times].sort((x, y) => x - y);
     process.stdout.write(`[POLY-63 criterion 10] rows=${rows} warm=${warm.ms.toFixed(0)}ms runs=${times.map((t) => t.toFixed(0)).join(',')}ms median=${sorted[Math.floor(RUNS / 2)]!.toFixed(0)}ms max=${sorted.at(-1)!.toFixed(0)}ms limit=${LIMIT_MS}ms\n`);
     for (const t of times) expect(t).toBeLessThan(LIMIT_MS);
+  }, 120_000);
+  // POLY-226: the timed page is the one with each row's series and last fed, so the figure above is the "after" figure once this is green
+  it('the timed page carries each row\'s series for both ranges and the fed lines (POLY-226)', async () => {
+    const page = JSON.parse((await visit(w.manager)).wire);
+    const rows = page.dash.accounts.flatMap((g: any) => g.accounts.map((r: any) => ({ g: g.key, ...r })));
+    const cash = rows.filter((r: any) => r.g === 'cash' || r.g === 'credit_card');
+    expect(cash.length, 'checking, savings, the brokerage\'s cash and the card').toBeGreaterThanOrEqual(4);
+    for (const r of cash) expect(r.spark['1m'].length, r.name).toBeGreaterThan(20);
+    expect(rows.filter((r: any) => r.fed !== null && r.fed.at !== null).length, 'savings, card and brokerage are fed on the world\'s connection').toBeGreaterThanOrEqual(3);
   }, 120_000);
 });
