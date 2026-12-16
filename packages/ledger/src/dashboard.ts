@@ -353,8 +353,8 @@ export async function rowSeries(tx: Tx, entityId: string, asOf: string, range: S
       FROM r
       LEFT JOIN (public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id)
         ON l.entity_id = ${entityId}::uuid AND l.account_id = r.account_id AND e.posting_date <= ${asOf}::date
-     GROUP BY r.key, greatest(e.posting_date, ${from}::date)
-     ORDER BY r.key, d`);
+     GROUP BY 1, 3
+     ORDER BY 1, 3`);
   const byKey = new Map<string, { first: string | null; other: boolean; deltas: { d: string; s: bigint }[] }>();
   for (const row of res.rows) {
     const k = byKey.get(row.key) ?? { first: row.first, other: false, deltas: [] };
