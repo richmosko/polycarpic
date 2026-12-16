@@ -3587,6 +3587,9 @@ ol.backup-codes { margin-top: 0; }
 .mv-row.is-changed { background: color-mix(in srgb, var(--warning) 12%, var(--card)); }
 .mv-changed-badge { margin-left: 6px; }
 .mv-keep { margin: 8px 0 0; }
+.mv-cant { margin-bottom: 0; }
+.account-move .cat-depth-3 .cat-name { padding-left: 62px; }
+.account-move .cat-depth-4 .cat-name { padding-left: 82px; }
 /* A chart holding numbers deeper than one suffix widens its Number column to its longest number (up to 20 characters). */
 .cat-table.cat-table--deep .cat-row { grid-template-columns: var(--cat-num-w, 20ch) minmax(0, 1fr) minmax(160px, 260px) 148px; }
 @media (max-width: 760px) {
@@ -3598,6 +3601,8 @@ ol.backup-codes { margin-top: 0; }
   .mv-new { grid-area: new; }
   .mv-head { display: none; }
   .mv-head + .mv-row { border-top: 0; }
+  .account-move .cat-depth-3 .cat-name { padding-left: 56px; }
+  .account-move .cat-depth-4 .cat-name { padding-left: 72px; }
   .mv-table.mv-scroll { max-height: 320px; }
   .cat-table.cat-table--deep .cat-row { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
