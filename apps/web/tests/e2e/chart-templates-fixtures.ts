@@ -74,7 +74,7 @@ export async function seedTpl(o: { db: string; must: Must; asUserSql: (uid: stri
     await tenant(u.owner, (tx) => L.renameAccount(tx, swapped, idOf(swapped, `number = '${num}'`), name));
   }
   const hidden = create(u.owner, TPL_NAMES.hidden, 'trust', 'trust_grantor');
-  must(`UPDATE public.ledger_account SET name = 'Trustee' || chr(8203) || 'fees' WHERE entity_id = '${hidden}' AND number = '5205'`, db);
+  must(`UPDATE public.ledger_account SET name = 'Trustee' || chr(8206) || 'fees' WHERE entity_id = '${hidden}' AND number = '5205'`, db);
 
   return { db, source, empty, viewed, gone, big, broken, swapped, hidden };
 }

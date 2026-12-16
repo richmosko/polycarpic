@@ -138,11 +138,11 @@ describe('copy_row (Addendum 1 §3): each ruled reason names the source row, and
     await as((tx) => L.renameAccount(tx, s, idOf(s, '5205'), 'Co-trustee and special trustee fees'));
     await refusedRow(s, 'trust', { number: '5205', name: 'Co-trustee and special trustee fees', reason: 'duplicate' });
   });
-  // bad_name: a source name today's rule refuses. Superuser fixture (the product refuses to write it): a zero-width space in 5205's name.
+  // bad_name: a source name today's rule refuses. Superuser fixture (the product refuses to write it): a left-to-right mark (U+200E, in NAME_CONTROLS) in 5205's name; U+200B is not refused by today's rule.
   it('bad_name: a source row whose name holds a hidden character [red if: the name is copied, or another reason is named]', async () => {
     const s = await createAs(f, O, 'trust');
-    const hidden = `Trustee${String.fromCodePoint(0x200b)}fees`;
-    const r = runAs(f.db, null, `UPDATE public.ledger_account SET name = 'Trustee' || chr(8203) || 'fees' WHERE entity_id = '${s}' AND number = '5205';`);
+    const hidden = `Trustee${String.fromCodePoint(0x200e)}fees`;
+    const r = runAs(f.db, null, `UPDATE public.ledger_account SET name = 'Trustee' || chr(8206) || 'fees' WHERE entity_id = '${s}' AND number = '5205';`);
     expect(r.ok, `fixture: the superuser rename: ${r.err}`).toBe(true);
     await refusedRow(s, 'trust', { number: '5205', name: hidden, reason: 'bad_name' });
   });

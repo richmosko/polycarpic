@@ -192,7 +192,7 @@ test.describe('the owner, New entity', () => {
   // Addendum 1 §3 reasons duplicate and bad_name; texts: design-system-spec.md § Chart templates @ 6bb8f313 (`other` is not reachable by a fixture).
   for (const [key, row, text] of [
     ['swapped', '5205 Co-trustee and special trustee fees', 'another account under the same parent already has that name. Nothing was created. Choose another template, or rename one of them in Tpl Swapped Trust first.'],
-    ['hidden', `5205 Trustee${String.fromCodePoint(0x200b)}fees`, 'its name has a hidden character in it. Nothing was created. Choose another template, or rename that account in Tpl Hidden Trust first.'],
+    ['hidden', `5205 Trustee${String.fromCodePoint(0x200e)}fees`, 'its name has a hidden character in it. Nothing was created. Choose another template, or rename that account in Tpl Hidden Trust first.'],
   ] as const) {
     test(`copy refused (${key === 'swapped' ? 'duplicate' : 'bad_name'}): the reason's text names the source row and entity, Not created  [red if: the text differs, or an entity is made]`, async ({ page }) => {
       const name = `Reason ${tag()}`;

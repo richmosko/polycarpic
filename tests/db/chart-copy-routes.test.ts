@@ -21,7 +21,10 @@ afterAll(async () => { await disconnect(); });
 
 const MISSING = '00000000-0000-4000-8000-00000000c0de';
 const val = (sql: string) => must(sql, db).rows[0]![0]!;
-const counts = () => must(`SELECT (SELECT count(*) FROM public.entity), (SELECT count(*) FROM public.membership), (SELECT count(*) FROM public.ledger_account)`, db).rows[0];
+// Persons left out: a signed-in user's own Person is provisioned at their first request (provisionPerson), which is not the write under test.
+const NOT_PERSON = `SELECT e.id FROM public.entity e WHERE e.self_user_id IS NULL`;
+const counts = () => must(`SELECT (SELECT count(*) FROM (${NOT_PERSON}) x), (SELECT count(*) FROM public.membership WHERE entity_id IN (${NOT_PERSON})),
+  (SELECT count(*) FROM public.ledger_account WHERE entity_id IN (${NOT_PERSON}))`, db).rows[0];
 const create = (handle: string, extra: Record<string, unknown>, name = tplName('Route Copy'), type = 'trust', taxClassification = 'trust_grantor') =>
   api('POST', '/api/v1/entities', { handle, body: { name, type, taxClassification, ...extra } });
 const seat = (entity: string, user: string, role: 'viewer' | 'manager') => must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${user}', '${role}')`, db);
