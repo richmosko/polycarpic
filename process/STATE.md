@@ -15,7 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**POLY-206 — General Ledger screens** (cairn), milestone `POLY-M2a`, branch `feature/poly-206-general-ledger-screens`, started 2026-12-16, status In Review, PR [#246](https://github.com/richmosko/polycarpic/pull/246), tier Standard (seceng reviews). Goal: the General Ledger page shows balances, the account register, the balance sheet map and the journal entries, read-only for all roles. POLY-212 (Account move and renumber, Full) runs beside it on its own branch. Both on the Principal's grant of `POLY-M2a` (2026-12-15, merges included).
+**POLY-212 — Account move and renumber** (cairn), milestone `POLY-M2a`, branch `feature/poly-212-account-move-renumber`, started 2026-12-16, status In Progress, tier Full. Goal: a manager moves a hand-added account, with everything under it, to another place in the chart, and the numbers follow. It is the last issue of `POLY-M2a`, on the Principal's grant of the milestone (2026-12-15, merges included).
+
+- **Before it:** POLY-206 (General Ledger screens) merged 2026-12-16 via PR [#246](https://github.com/richmosko/polycarpic/pull/246) — ARCH 1.64.0, SECURITY 1.58.0, DESIGN 0.58.1, no migration; follow-ups to be filed once POLY-212 has merged.
 
 - **Before it:** POLY-209 (Chart templates and chooser) merged 2026-12-16 via PR [#245](https://github.com/richmosko/polycarpic/pull/245) — ARCH 1.63.0, SECURITY 1.57.0, DESIGN 0.54.6, migration 0060; follow-ups on POLY-206, POLY-233, POLY-189 and POLY-187; read back on staging 2026-12-16 (6bcae467, 61 migrations).
 
