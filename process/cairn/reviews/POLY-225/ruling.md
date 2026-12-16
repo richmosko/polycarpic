@@ -174,3 +174,6 @@ array besides RLS, the derived columns, M2d. ARCH is 1.67.0.
   its one `search.done` line with `outcome: 'aborted'` and no status. `log.schema.json` gains that one value in the `outcome` enum; no new key.
   The e2e reads those lines to measure whether adapter-node aborts the signal, and otherwise asserts that 12 fast characters and two tabs
   show no error.
+- **The posted row's amount:** the row also carries `signedAmount: string | null`, so it shows its amount as Posted does. `amount` is a bank
+  row's signed amount, or a hand entry's sum of debits. `signedAmount` is a hand entry's linked leg, signed with debit positive, and null
+  otherwise. A hand entry with `signedAmount` null shows `amount` unsigned. The posted-row key list of §5 gains this one key.
