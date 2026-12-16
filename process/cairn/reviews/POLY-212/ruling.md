@@ -271,3 +271,34 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
 | | | **total** | **about $115** |
 
 Order: the ruling, then seceng's read and ux-212's states, then qa's reds, then the build. The backend publishes the two route shapes first, so frontend can start.
+
+## Addendum 1
+
+The lead's ruling on the `expect` gap, and seceng-212-read.md @ 1bb2aa09 folded in. SC1–SC12 there are conditions of this ruling, each tested as that table says. Where an item below and §2–§10 differ, this addendum wins.
+
+1. **MF1. The update policy.**
+   - `USING (app.has_role(entity_id, 'manager'))`.
+   - `WITH CHECK (system_key IS NULL AND custodial_account_id IS NULL AND app.has_role(entity_id, 'manager'))`.
+   - Each lock in steps 2, 4 and 5 checks its row count, and so does each UPDATE in step 8: exactly 1 per row, or the definer raises.
+   - Step 6 refuses `not_editable` if any subtree row has a `system_key` or a `custodial_account_id` (SC2).
+2. **MF4. Step order.**
+   1. The manager check.
+   2. The isolation check (item 3).
+   3. The counter lock.
+   4. The account, read in `p_entity` and locked.
+   5. The target, read in `p_entity` and locked.
+   6. The subtree.
+   7. The checks.
+
+   The plan does the same: the manager check, then the account in `p_entity`, then the target in `p_entity`, and only then any check that reads the target. Every read carries `entity_id = p_entity` (SC3, SC4).
+3. **MF3. Isolation.** The definer raises 40001 unless `current_setting('transaction_isolation') = 'read committed'`. The route maps that to `busy` (SC6).
+4. **MF2. The parent lock.** F2 starts from 0054's body (`M/0054…:70–88`), not 0036's. It keeps three refusals: a custodial row (testing `custodial_account_id` only), a system row, and a root, each with its text unchanged. It drops the `nature_class` test and the `tax_tag` branch. The tag branch also refused every tagged category today, which inventory §1 missed (SC5).
+5. **`too_many` (422).** This replaces seceng's proposed `too_large`.
+   - The plan refuses when the move covers more than 500 accounts, the moved one included. The message is `ledger account % moves more than 500 accounts`, and it is raised before any numbering.
+   - The route caps `expect` at 500 items of at most 20 characters each; anything else is `invalid`.
+   - qa times a 500-account move; a figure over 2 s goes to the lead.
+6. **Smaller changes.**
+   - `account.renumbered` gains `moved_account_id`. No payload carries a name (SC9).
+   - A 23505 on `ledger_account_entity_id_number_key` maps to `preview_stale` (SC12).
+   - The catalog gains SC8's pins.
+   - SECURITY is changed per seceng §6, at the build sha.
