@@ -159,3 +159,16 @@ tokens and CSP; no set-cookie and no-store.
 Nothing in POLY-M3 is needed first: its issues are transfer matching (POLY-71) and cross-entity transfers (POLY-111); search reads posted
 rows as they are. ARCH §2.4's Search row states this design: viewers see the last four, rows not posted yet stay in, the bound membership
 array besides RLS, the derived columns, M2d. ARCH is 1.67.0.
+
+## Clarifications of §6 (the lead, 2026-12-16; no change to the design)
+
+- **A query with no token left** (only punctuation, yet 2–100 characters): 200 with `entities: []` and every group empty; no statement
+  runs, `app.visible_entities()` included. The client shows the nothing-typed hint.
+- **SC5 is proven in process, with no probe line and no test flag in the server.** `tests/db/search-cost.test.ts` calls the real POST
+  handler in its own process. It holds one search open by taking a lock on `raw_transaction` from a second connection, so the search's read
+  waits. It then sends more requests for the same account and reads the running and waiting counts from `search-slots.ts`, which exports a
+  read-only `slotCounts(accountId)` returning `{ running, waiting }`. Red on a route that skips the slots.
+- **A dropped browser request is seen in the allowed log line.** A request that leaves the queue because its `request.signal` aborted writes
+  its one `search.done` line with `outcome: 'aborted'` and no status. `log.schema.json` gains that one value in the `outcome` enum; no new key.
+  The e2e reads those lines to measure whether adapter-node aborts the signal, and otherwise asserts that 12 fast characters and two tabs
+  show no error.
