@@ -10,7 +10,6 @@
   import type { Snippet } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import ContraBadge from './ContraBadge.svelte';
-  import { place } from '../shell/place';
   import { fitInBox } from './fit-in-box';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { leadFirst, marked, matchSpans, searchAccounts } from './view';
@@ -37,7 +36,6 @@
     leadId = null,
     trigger,
     triggerClass,
-    flip = false,
     popClass,
   }: {
     items: readonly PickerItem[];
@@ -70,8 +68,6 @@
     /** Drawn inside the button instead of the chosen item (Posted's Category cell, POLY-219 D1): the cell is then a plain button that opens the list, as drawn; `triggerClass` replaces the button's own look. */
     trigger?: Snippet;
     triggerClass?: string;
-    /** Open above the button when there is no room below (DESIGN § Correcting an imported entry, Placement). */
-    flip?: boolean;
     /** Replaces the list's width and placement classes. */
     popClass?: string;
   } = $props();
@@ -191,7 +187,7 @@
     {#if !trigger}<Icon name="chevronDown" class="text-muted-foreground size-4 shrink-0" />{/if}
   </button>
   {#if open}
-    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} flex flex-col rounded-md border shadow-lg" role="presentation" use:place={{ gap: 4, enabled: flip && !inline }} use:fitInBox={grouped && !flip && !inline}>
+    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} flex flex-col rounded-md border shadow-lg" role="presentation" use:fitInBox={!inline}>
       <input
         bind:this={search}
         bind:value={query}

@@ -14,4 +14,5 @@ describe('fitIn: the list stays inside the dialog body', () => {
     const p = fitIn(600, 200, 240, 100, 744, 4);
     expect(p).toEqual({ side: 'below', cap: 744 - 240 - 4 - 8 });
   });
+  it('the cap never goes under about five rows and the search field', () => expect(fitIn(600, 130, 170, 100, 400, 4).cap).toBe(220));
 });

@@ -13,8 +13,13 @@ export function boxOf(node: HTMLElement): HTMLElement | null {
 
 /** Room for a panel of `height` around an anchor `top`..`bottom`, inside a box `boxTop`..`boxBottom` (all in viewport pixels). */
 export function fitIn(height: number, top: number, bottom: number, boxTop: number, boxBottom: number, gap: number) {
-  return side(height, top - boxTop, bottom - boxTop, boxBottom - boxTop, gap);
+  const p = side(height, top - boxTop, bottom - boxTop, boxBottom - boxTop, gap);
+  // Never below about five rows and the search field: in a very short box the list keeps that much and the box scrolls.
+  return p.cap === null ? p : { side: p.side, cap: Math.max(p.cap, Math.min(height, MIN_CAP)) };
 }
+
+/** About five rows (36px each) plus the search field. */
+export const MIN_CAP = 5 * 36 + 40;
 
 export function fitInBox(node: HTMLElement, enabled = true) {
   const GAP = 4;

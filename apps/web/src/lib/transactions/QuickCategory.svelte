@@ -144,7 +144,6 @@
     value={null}
     onchoose={(id) => void choose(id)}
     triggerClass="ci-cat"
-    flip
     popClass="combo-pop"
     foot="Changing the category posts a correcting entry for {jid}. The bank’s line stays as it is."
   >
