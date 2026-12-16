@@ -42,6 +42,28 @@ test.describe('G12: text from the bank and from users is drawn as text', () => {
     await expect(page.locator('[data-testid="register-table"] img, [data-testid="entry-detail"] img')).toHaveCount(0);
     expect(dialogs).toEqual([]);
   });
+  test('the canary account\'s own register shows its name in the header and the breadcrumb as text, with no img [red if: the register header is drawn as HTML]', async ({ page }) => {
+    const dialogs = noDialogs(page);
+    await register(page, ids().canary.id);
+    await page.waitForLoadState('networkidle');
+    expect(await page.locator('main').evaluate((e) => e.textContent ?? '')).toContain(ids().canaryName);
+    await expect(page.locator('main img')).toHaveCount(0);
+    expect(dialogs).toEqual([]);
+  });
+  test('the Transactions popover of W26 shows the bidi description and memo literally, with no img [red if: the popover draws stored text as HTML]', async ({ page }) => {
+    const dialogs = noDialogs(page);
+    await page.goto(`${base}/transactions?entity=${ids().entity}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('tab', { name: /^Posted/ }).click();
+    await page.getByRole('button', { name: `JE-${ids().entries.W26.number.padStart(6, '0')}`, exact: true }).first().click();
+    const pop = page.getByRole('dialog', { name: new RegExp(`^Journal entry JE-${ids().entries.W26.number.padStart(6, '0')}`) });
+    await expect(pop).toBeVisible();
+    const text = await pop.evaluate((e) => e.textContent ?? '');
+    expect(text).toContain(ids().bidiDescription);
+    expect(text).toContain(ids().bidiMemo);
+    await expect(pop.locator('img')).toHaveCount(0);
+    expect(dialogs).toEqual([]);
+  });
   test('the balance sheet map labels the canary tile as text and holds no img [red if: a map label goes through innerHTML]', async ({ page }) => {
     const dialogs = noDialogs(page);
     await chart(page, ids().entity, '#map');
@@ -99,13 +121,13 @@ test.describe('a Transactions picker shows the contra badge (owed from POLY-215)
 
 test.describe('the register', () => {
   test.use(state('viewer'));
-  test('Petty cash (an asset): four rows W26, G26\', W25, O, header 1,700.00; both reversed pairs are hidden on a balance-sheet account [red if: a reversed pair shows, or the order or the balance is wrong]', async ({ page }) => {
+  test('Petty cash (an asset, overdrawn): six rows W26, G26\', H, U25, W25, O, header -830.00; both reversed pairs are hidden on a balance-sheet account [red if: a reversed pair shows, or the order or the balance is wrong]', async ({ page }) => {
     const e = ids().entries;
     await register(page, ids().petty.id);
-    await expect(page.getByTestId('register-balance')).toContainText('1,700.00');
+    await expect(page.getByTestId('register-balance')).toContainText('830.00');
     const rows = page.getByTestId('register-row');
-    await expect(rows).toHaveCount(4);
-    for (const [i, k] of (['W26', 'G26c', 'W25', 'O'] as const).entries()) await expect(rows.nth(i)).toContainText(`JE-${e[k].number.padStart(6, '0')}`);
+    await expect(rows).toHaveCount(6);
+    for (const [i, k] of (['W26', 'G26c', 'H', 'U25', 'W25', 'O'] as const).entries()) await expect(rows.nth(i)).toContainText(`JE-${e[k].number.padStart(6, '0')}`);
     for (const k of ['G25', 'R25', 'G26', 'G26r'] as const) await expect(rows.filter({ hasText: `JE-${e[k].number.padStart(6, '0')}` })).toHaveCount(0);
   });
   test('Groceries (an expense): 2026 rows G26\' and R25, a year line, then 2025\'s G25; header 20.00 [red if: no restart on 1 January, or the pair across it is hidden]', async ({ page }) => {
