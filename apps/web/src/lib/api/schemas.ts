@@ -740,6 +740,6 @@ export const searchResult = z.strictObject({
       bankAccount: z.string().nullable(),
     }),
   ),
-  journalEntry: z.strictObject({ kind: z.enum(['bank', 'hand']), live: z.boolean(), ...searchPostedFields }).nullable(),
+  journalEntry: z.array(z.strictObject({ kind: z.enum(['bank', 'hand']), live: z.boolean(), ...searchPostedFields })),
   totals: z.strictObject({ accounts: z.int().min(0), posted: z.int().min(0), unposted: z.int().min(0) }),
 });

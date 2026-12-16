@@ -43,7 +43,7 @@ describe('search: statement order (ruling §3) and SC2', () => {
     const { tx, calls } = fakeTx([E], [{ id: E, name: 'Mosko' }]);
     await search(tx, { q: 'bank' });
     expect(calls[0]!.text).toMatch(/set_config\('statement_timeout', \$1, true\)/);
-    expect(calls[0]!.text).toMatch(/set_config\('transaction_timeout', \$2, true\)/);
+    expect(calls[0]!.text).not.toContain('transaction_timeout');
     expect(calls[0]!.text).not.toMatch(/\bSET\b/);
     expect(calls[1]!.text).toContain('SELECT app.visible_entities()');
     expect(calls[2]!.text).toMatch(/id = ANY\(\$1::uuid\[\]\) AND purged_at IS NULL/);
@@ -72,7 +72,7 @@ describe('search: statement order (ruling §3) and SC2', () => {
     const { tx, calls } = fakeTx(visible as string[] | null);
     const out = await search(tx, { q: 'bank' });
     expect(calls.length).toBe(2);
-    expect(out).toEqual({ entities: [], accounts: [], posted: [], unposted: [], journalEntry: null, totals: { accounts: 0, posted: 0, unposted: 0 } });
+    expect(out).toEqual({ entities: [], accounts: [], posted: [], unposted: [], journalEntry: [], totals: { accounts: 0, posted: 0, unposted: 0 } });
   });
 
   it('SC2: visible but every entity purged: no match statement', async () => {

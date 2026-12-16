@@ -18,8 +18,6 @@ export interface SearchInput {
 export const SEARCH_LIMITS = { accounts: 5, posted: 8, unposted: 5, group: 50 } as const;
 /** The per-statement limit, set transaction-local as the read's first statement. */
 export const SEARCH_TIMEOUT_MS = 3000;
-/** The whole read's limit (transaction-local). Above the statement limit, so one slow statement ends in a plain 57014. */
-export const SEARCH_TRANSACTION_TIMEOUT_MS = 4000;
 const MAX_TOKENS = 8;
 const MAX_TOKEN_CHARS = 32;
 /** Ruling §1: a whole query that is a Journal ID. */
@@ -45,7 +43,8 @@ export interface SearchAnswer {
   accounts: SearchAccountRow[];
   posted: SearchPostedRow[];
   unposted: SearchUnpostedRow[];
-  journalEntry: SearchJournalRow | null;
+  /** Ruling §1: at most one per searched entity, ordered by entity name then id; empty when none. */
+  journalEntry: SearchJournalRow[];
   totals: { accounts: number; posted: number; unposted: number };
 }
 
@@ -79,7 +78,7 @@ export const searchTokens = (q: string): string[] =>
 export const tsqueryOf = (tokens: readonly string[]): string | null => (tokens.length === 0 ? null : tokens.map((t) => `${t}:*`).join(' & '));
 
 const money = (amount: string): string => decimalOf(scaled(amount)!);
-const empty = (entities: SearchAnswer['entities']): SearchAnswer => ({ entities, accounts: [], posted: [], unposted: [], journalEntry: null, totals: { accounts: 0, posted: 0, unposted: 0 } });
+const empty = (entities: SearchAnswer['entities']): SearchAnswer => ({ entities, accounts: [], posted: [], unposted: [], journalEntry: [], totals: { accounts: 0, posted: 0, unposted: 0 } });
 
 /** Not posted yet: unposted bank rows whose payee matches, newest first, then payee, amount, id. */
 async function searchUnposted(tx: Tx, entityIds: readonly string[], m: SearchMatch, limit: number): Promise<Found<SearchUnpostedRow>> {
@@ -122,8 +121,7 @@ const clean = <H extends SearchPostedHit>(h: H): H => ({
 export async function search(tx: Tx, input: SearchInput): Promise<SearchAnswer> {
   const query = searchQuery(input.q);
   if (query === null) return empty([]);
-  await tx.execute(sql`SELECT pg_catalog.set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true),
-    pg_catalog.set_config('transaction_timeout', ${String(SEARCH_TRANSACTION_TIMEOUT_MS)}, true)`);
+  await tx.execute(sql`SELECT pg_catalog.set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`);
   const visible = (await tx.execute<{ ids: string[] | null }>(sql`SELECT app.visible_entities() AS ids`)).rows[0]?.ids ?? [];
   if (visible.length === 0) return empty([]);
   const entities = (
@@ -134,9 +132,7 @@ export async function search(tx: Tx, input: SearchInput): Promise<SearchAnswer> 
   const ids = entities.map((e) => e.id);
   const out = empty(entities);
   if (query.kind === 'journal') {
-    // At most one per entity; the first by entity name is the answer (ruling §4 names one journalEntry).
-    const hit = (await searchJournal(tx, ids, query.number))[0];
-    out.journalEntry = hit === undefined ? null : clean(hit);
+    out.journalEntry = (await searchJournal(tx, ids, query.number)).map(clean);
     return out;
   }
   const m: SearchMatch = { tsquery: tsqueryOf(query.tokens)!, prefix: query.prefix };

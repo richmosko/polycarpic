@@ -10,18 +10,18 @@ import { normalizeQuery, search } from '@poly/posting';
 import { readCappedBody, refuse, reply, withHandle } from '../../../../../lib/api/respond.ts';
 import { SEARCH_BODY_MAX, searchBody } from '../../../../../lib/api/schemas.ts';
 import { limit } from '../../../../../lib/server/rate-limit.ts';
-import { SlotAborted, searchSlots } from '../../../../../lib/server/search-slots.ts';
+import { SearchSlotRefused, searchSlots } from '../../../../../lib/server/search-slots.ts';
 import type { RequestHandler } from './$types';
 
 const log = createLogger({ service: 'web' });
 const Q_MIN = 2;
 const Q_MAX = 100;
 
-/** 57014: statement_timeout; 25P04: transaction_timeout (Postgres ends that session). Either is the search's time limit. */
+/** 57014: the read's statement_timeout (3 s). */
 const timedOut = (e: unknown): boolean => {
   const o = e as { code?: string; cause?: { code?: string } } | null;
   const code = o?.cause?.code ?? o?.code;
-  return code === '57014' || code === '25P04';
+  return code === '57014';
 };
 
 type Outcome = 'ok' | 'refused' | 'error' | 'aborted';
@@ -43,28 +43,25 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       const length = [...normalizeQuery(body.q)].length;
       if (length < Q_MIN || length > Q_MAX) throw new HttpError(422, 'bad_query');
       limit('search', locals, request);
-      let release: () => void;
+      let ran = false;
       try {
-        release = await searchSlots.acquire(locals.session?.user.id ?? '', request.signal);
+        return await searchSlots.run(locals.session?.user.id ?? '', request.signal, async () => {
+          ran = true;
+          const answer = await withSession(handle, (tx) => search(tx, { q: body.q, group: body.group }), { isolation: 'repeatable read' });
+          return reply(200, answer);
+        });
       } catch (e) {
+        if (e instanceof SearchSlotRefused) return e.code === 'too_many' ? refuse(429, 'too_many') : refuse(503, 'busy');
         // The client gave up while waiting: nothing ran, and nobody reads this answer.
-        if (e instanceof SlotAborted) {
+        if (!ran && request.signal.aborted) {
           outcome = 'aborted';
           return refuse(503, 'busy');
         }
-        throw e;
-      }
-      try {
-        const answer = await withSession(handle, (tx) => search(tx, { q: body.q, group: body.group }), { isolation: 'repeatable read' });
-        return reply(200, answer);
-      } catch (e) {
         if (timedOut(e)) {
           outcome = 'error';
           return refuse(503, 'search_timeout');
         }
         throw e;
-      } finally {
-        release();
       }
     });
   } catch (e) {
