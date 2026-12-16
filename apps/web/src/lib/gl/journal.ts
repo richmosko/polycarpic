@@ -80,8 +80,9 @@ export const SORT_LABEL: Record<JournalSort, string> = {
 export const isSort = (s: string): s is JournalSort => (JOURNAL_SORTS as readonly string[]).includes(s);
 
 /** A row's second line: what it is linked to, by Journal ID. */
-export function linkLine(r: Pick<JournalRow, 'reverses' | 'reversedBy' | 'corrects'>): string | null {
-  if (r.reverses) return `reversal of ${journalId(r.reverses)}`;
+export function linkLine(r: Pick<JournalRow, 'reverses' | 'reversedBy' | 'corrects'> & { description?: string }): string | null {
+  // A reversal the app wrote is described "Reversal of JE-…" already; the line would say it twice.
+  if (r.reverses) return r.description?.includes(journalId(r.reverses)) ? null : `reversal of ${journalId(r.reverses)}`;
   if (r.reversedBy) return `reversed by ${journalId(r.reversedBy)}`;
   if (r.corrects.length) return `corrects ${r.corrects.map(journalId).join(', ')}`;
   return null;

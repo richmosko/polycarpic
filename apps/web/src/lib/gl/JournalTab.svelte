@@ -142,11 +142,11 @@
     {#if list && !loading}<span class="jl-count">{count}</span>{/if}
     <span class="ml-auto flex flex-wrap items-center gap-2 max-md:ml-0">
       <span class="gl-range-wrap">
-        <button bind:this={rangeBtn} class="gl-btn" type="button" aria-haspopup="dialog" aria-expanded={rangeOpen} aria-label="Date range: {label}" onclick={openRange}><Icon name="clock" class="size-4" />{label}<Icon name="chevronDown" class="size-4" /></button>
+        <button bind:this={rangeBtn} class="gl-btn" type="button" aria-haspopup="dialog" aria-expanded={rangeOpen} aria-label="Date range: {label}" onclick={openRange}><Icon name="calendar" class="size-4" />{label}<Icon name="chevronDown" class="size-4" /></button>
         {#if rangeOpen}
           <div class="gl-date-pop" role="dialog" aria-label="Choose a date range" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && ((rangeOpen = false), rangeBtn?.focus())}>
             <div class="flex flex-col gap-1" role="group" aria-label="Presets">
-              {#each PRESETS as p (p)}<button type="button" class="gl-btn justify-start" aria-pressed={preset === p} onclick={() => pick(p)}>{PRESET_LABEL[p]}</button>{/each}
+              {#each PRESETS as p (p)}<button type="button" class="gl-btn justify-start" aria-pressed={preset === p} onclick={() => pick(p)}>{PRESET_LABEL[p]}{#if preset === p}<Icon name="check" class="ml-auto size-4" />{/if}</button>{/each}
             </div>
             <div class="flex flex-col gap-2">
               <label>From<input type="date" bind:value={fromText} min="1000-01-01" /></label>

@@ -46,6 +46,8 @@ describe('ranges', () => {
 describe('linkLine', () => {
   it('names the linked entries', () => {
     expect(linkLine({ reverses: '38', reversedBy: null, corrects: [] })).toBe('reversal of JE-000038');
+    expect(linkLine({ reverses: '38', reversedBy: null, corrects: [], description: 'Reversal of JE-000038' })).toBeNull();
+    expect(linkLine({ reverses: '38', reversedBy: null, corrects: [], description: 'Reversal of December groceries' })).toBe('reversal of JE-000038');
     expect(linkLine({ reverses: null, reversedBy: '43', corrects: [] })).toBe('reversed by JE-000043');
     expect(linkLine({ reverses: null, reversedBy: null, corrects: ['209', '210'] })).toBe('corrects JE-000209, JE-000210');
     expect(linkLine({ reverses: null, reversedBy: null, corrects: [] })).toBeNull();

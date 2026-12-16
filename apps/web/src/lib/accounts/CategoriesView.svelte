@@ -238,8 +238,8 @@
             {@const fig = gl ? figureOf(r) : null}
             <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
-              <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
-              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
+              <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:pr-0 max-md:pl-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
+              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pr-1 max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
                 <span class="flex min-w-0 items-start gap-1.5">
                 {#if count > 0}
                   <button type="button" class="cat-toggle text-muted-foreground hover:bg-accent focus-visible:ring-ring -ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none" aria-expanded={isOpen(r.id)} aria-label="{isOpen(r.id) ? F.collapse : F.expand} {r.number} {r.name}" onclick={() => toggle(r.id)}><Icon name={isOpen(r.id) ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
@@ -263,7 +263,7 @@
               {#if fig}
                 <td class="px-2 py-2 text-right whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:pt-0 {r.parentId === null ? 'font-semibold' : ''} {fig.zero ? 'text-muted-foreground' : ''}" data-testid="balance">{fig.text}</td>
               {/if}
-              <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:px-2 {fig ? '' : 'max-md:row-span-2'}">
+              <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:px-1 {fig ? '' : 'max-md:row-span-2'}">
                 {#if canManage && (r.canRename || r.canEnter || r.canAdjust)}
                   <ActionsMenu
                     {list}
@@ -287,8 +287,9 @@
             {#if r.id === tail}
               {#each computed as c (c.key)}
                 <tr class="border-border border-b max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start" data-testid="computed-line">
-                  <td class="px-4 py-2 max-md:px-3"></td>
-                  <td class="py-2 pr-2 pl-[calc(0.5rem+42px)] max-md:col-start-2 max-md:pl-[calc(0.5rem+40px)]">
+                  <td class="px-4 py-2 max-md:pr-0 max-md:pl-3"></td>
+                  <!-- Level with 3100 and 3200: their toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
+                  <td class="py-2 pr-2 pl-[calc(0.5rem+1.625rem)] max-md:pr-1 max-md:col-start-2">
                     <span class="block pt-0.5">{c.name}{' '}<span class="border-border text-muted-foreground ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={G.computedTip}><Icon name="calculator" class="size-3" />{G.computed}<span class="sr-only">. {G.computedTip}</span></span></span>
                     <span class="text-muted-foreground block text-xs">{c.sub}</span>
                   </td>

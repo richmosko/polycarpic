@@ -1,6 +1,8 @@
 /* General Ledger: the register, the Journal entries card and the balance sheet map (ported from docs/DESIGN/screen.css, scoped under .gl). */
-.gl .badge-outline { background: transparent; color: var(--foreground); border-color: var(--border); }
-.gl .badge-reversed { background: transparent; color: var(--muted-foreground); border-color: var(--border); font-style: italic; }
+/* .badge.x outranks transactions.css's .txn .badge whatever order the two files load in (the register page loads it after this one). */
+.gl .badge.badge-outline { background: transparent; color: var(--foreground); border-color: var(--border); }
+.gl .badge.badge-corrected { margin-left: 0; }
+.gl .badge.badge-reversed { background: transparent; color: var(--muted-foreground); border-color: var(--border); font-style: italic; }
 .gl .stat-value { font-family: var(--font-sans); font-weight: 700; font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .gl .eyebrow { font-size: 12px; font-weight: 500; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
 .gl .mono { font-family: var(--font-mono); }
@@ -65,7 +67,7 @@
 .gl .jl-title { font-size: 16px; font-weight: 600; margin: 0; }
 .gl .jl-count { font-size: 13px; color: var(--muted-foreground); }
 .gl .gl-range-wrap { position: relative; display: inline-flex; }
-.gl .gl-date-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; padding: 12px; background: var(--popover, var(--card)); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 24px color-mix(in srgb, var(--shade) 12%, transparent); }
+.gl .gl-date-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 32px); padding: 12px; background: var(--popover, var(--card)); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 24px color-mix(in srgb, var(--shade) 12%, transparent); }
 .gl .gl-date-pop label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted-foreground); }
 .gl .gl-date-pop input { font-size: 13px; padding: 4px 6px; border: 1px solid var(--input); border-radius: var(--radius-sm); background: var(--card); color: var(--foreground); }
 .gl .gl-date-pop .gl-range-err { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--destructive); }
@@ -76,10 +78,10 @@
   .gl .reg-bar, .gl .jl-bar { padding: 12px 16px 0; }
   .gl .gl-pager { padding: 12px 16px 16px; }
   .gl .reg-phone-side { display: inline; }
-  .gl .gl-date-pop { left: auto; right: 0; flex-direction: column; align-items: stretch; }
+  .gl .gl-date-pop { left: auto; right: 0; flex-direction: column; align-items: stretch; width: auto; }
   .gl .reg-table, .gl .reg-table tbody, .gl .jl-table, .gl .jl-table tbody { display: block; }
   .gl .reg-table thead, .gl .jl-table thead { display: none; }
-  .gl .reg-table tr.reg-row, .gl .jl-table tbody tr.jl-row { display: grid; grid-template-columns: 24px auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: baseline; padding: 10px 4px; border-bottom: 1px solid var(--border); }
+  .gl .reg-table tr.reg-row, .gl .jl-table tbody tr.jl-row { display: grid; grid-template-columns: 24px auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: baseline; padding: 10px 16px 10px 8px; border-bottom: 1px solid var(--border); }
   .gl .reg-table tr.reg-row td, .gl .jl-table tbody tr.jl-row td { display: block; padding: 0; border: 0; }
   .gl .reg-table tr.reg-row { grid-template-areas: "tog desc desc desc amt" "tog date id id bal" "tog stat stat stat stat"; }
   .gl .je-toggle-cell { grid-area: tog; width: auto; align-self: start; }
@@ -101,8 +103,8 @@
   .gl .jl-table .jl-status { grid-area: stat; justify-self: end; }
   .gl .reg-table tr.je-expand, .gl .jl-table tr.je-expand, .gl .reg-table tr.reg-year { display: block; }
   .gl .reg-table tr.reg-year td { display: block; }
-  .gl .reg-table tr.je-expand > td, .gl .jl-table tr.je-expand > td { display: block; padding: 0 4px 8px 32px; }
-  .gl .jl-table tr.is-skeleton { display: flex !important; gap: 8px; padding: 10px 4px; }
+  .gl .reg-table tr.je-expand > td, .gl .jl-table tr.je-expand > td { display: block; padding: 0 16px 8px 40px; }
+  .gl .jl-table tr.is-skeleton { display: flex !important; gap: 8px; padding: 10px 16px 10px 8px; }
 }
 
 /* The balance sheet map. */
@@ -134,7 +136,7 @@
 .gl .tm-tile.tm-deduct .tm-inner { width: fit-content; max-width: calc(100% - 8px); margin: 4px; padding: 2px 6px; border-radius: 2px; background: var(--card); }
 .gl .tm-note { margin-top: 10px; font-size: 12px; color: var(--muted-foreground); line-height: 1.5; }
 .gl .tm-note a, .gl .tm-list a { color: var(--primary); }
-.gl .tm-list { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted-foreground); line-height: 1.6; }
+.gl .tm-list { list-style: disc; margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted-foreground); line-height: 1.6; }
 .gl .tm-list .mono { color: var(--foreground); }
 .gl .tm-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: var(--muted-foreground); }
 .gl .tm-key > span { display: inline-flex; align-items: center; gap: 6px; }

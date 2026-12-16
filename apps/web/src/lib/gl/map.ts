@@ -63,7 +63,7 @@ const money = (n: bigint) => formatMoney(plain(n));
 /** The plain words of a deduction or a negative balance (DESIGN: made only from class, contra flag and amount). */
 export function wordsFor(el: Element, contra: boolean): string {
   if (contra) return el === 'assets' ? 'taken off what is owned' : el === 'liabilities' ? 'taken off what is owed' : 'taken off what is left over';
-  return el === 'assets' ? 'below zero, so it counts as owed' : el === 'liabilities' ? 'below zero, so it counts as owned' : 'below zero, so it is taken off what is left over';
+  return el === 'assets' ? 'below zero, taken off what is owned' : el === 'liabilities' ? 'below zero, taken off what is owed' : 'below zero, taken off what is left over';
 }
 
 // ---- squarified treemap (Bruls, Huizing, van Wijk) -------------------------------------------------------------------------------------------

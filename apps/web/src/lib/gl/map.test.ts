@@ -74,10 +74,10 @@ describe('layoutMap', () => {
       H,
     );
     const c = loss.tiles.find((t) => t.accountId === 'C')!;
-    expect(c).toMatchObject({ deduct: true, amount: '−$50.00', words: 'below zero, so it counts as owed' });
+    expect(c).toMatchObject({ deduct: true, amount: '−$50.00', words: 'below zero, taken off what is owned' });
     expect(c.x).toBeGreaterThanOrEqual(50);
     const ni = loss.tiles.find((t) => t.key === 'net')!;
-    expect(ni).toMatchObject({ deduct: true, computed: true, amount: '−$60.00', words: 'below zero, so it is taken off what is left over' });
+    expect(ni).toMatchObject({ deduct: true, computed: true, amount: '−$60.00', words: 'below zero, taken off what is left over' });
     expect(ni.x).toBeLessThan(50);
   });
   it('nests by parent id, not by number', () => {
@@ -97,6 +97,6 @@ describe('squarify and words', () => {
   });
   it('wordsFor', () => {
     expect(wordsFor('liabilities', true)).toBe('taken off what is owed');
-    expect(wordsFor('liabilities', false)).toBe('below zero, so it counts as owned');
+    expect(wordsFor('liabilities', false)).toBe('below zero, taken off what is owed');
   });
 });
