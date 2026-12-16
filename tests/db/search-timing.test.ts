@@ -3,10 +3,11 @@
 // transaction alone runs with enable_seqscan and jit off. Expected, read from the plan and never from wall time (a slow runner cannot flake
 // it), for every searched statement (posted, not posted yet, accounts and the Journal ID) planned in the composer's own transaction:
 //   - no Seq Scan on raw_transaction, draft, journal_entry or journal_line;
-//   - every row a scan node reads (returned, or removed by a filter or recheck) is the caller's: no node reads more rows of a table than
-//     the caller holds there, while the foreign rows are at least as many;
+//   - every row a scan node reads (returned, or removed by a filter or recheck) is the caller's: no node reads, in one loop, more rows of
+//     a table than the caller holds there, while the foreign rows are at least as many;
 // (The next query on the same pooled connection having the defaults back is search-cost.test.ts's, as Addendum 1 item 3 places it.)
-// Three fixtures, each its own database, the foreign rows split over three entities: a small share (own 300 of 3,300 posted), a half share (own 4,500 of 9,000, Persona 1's ten-year
+// Three fixtures, each its own database, the foreign rows split over three entities, and the caller also seated (viewer) in a
+// purge-pending entity with as many rows as its own, which the policy shows and the bound array leaves out: a small share (own 300 of 3,300 posted), a half share (own 4,500 of 9,000, Persona 1's ten-year
 // size, which also runs the ruling's guard: 5 warm searches each under 1,000 ms), and a small instance (own 20 of 40). Bulk rows are
 // copies of one product-posted template row per entity, written as superuser with user triggers off (no chain: no plan reads it), then
 // ANALYZE. Red with the settings removed, and red with one array dropped. Serial, ops area. Titles end [red if: <wrong build>].
@@ -18,7 +19,7 @@ import { connect, disconnect } from './helpers/web-api';
 import { fedWorld } from './helpers/feeds';
 import { must } from './helpers/sql';
 import { count, draftOf, one, type World } from './helpers/posting';
-import { composerPlans, postedBank, scansOf, searchRoute, waiting, type Input } from './helpers/search';
+import { composerPlans, postedBank, scansOf, searchRoute, seat, waiting, type Input } from './helpers/search';
 
 const LIMIT_MS = 1_000;
 const RUNS = 5;
@@ -108,6 +109,15 @@ for (const fx of FIXTURES) {
       expect(draftOf(db, mine.raw.id)!.entryId).toBe(mine.entryId);
       bulk(mine.raw.id, fx.own - 1, true, 1, me.manager.id);
       bulk(waiting(me, vocab[1]!).id, fx.ownWaiting - 1, false, 2, me.manager.id);
+      // A seat in an entity whose purge is pending: the policy (visible_entities) still shows it, the composer's array leaves it out
+      // (purged_at IS NULL). Without this a one-seat caller's array equals the policy's set, and a dropped array changes no row read.
+      const gone = await fedWorld(db);
+      bulk((await postedBank(gone, vocab[0]!)).raw.id, fx.own - 1, true, 9, gone.manager.id);
+      bulk(waiting(gone, vocab[1]!).id, fx.ownWaiting - 1, false, 10, gone.manager.id);
+      seat(gone, me.manager, 'viewer');
+      must(`UPDATE public.entity SET purged_at = now(), founding_owner_user_id = NULL, name = NULL, type_id = NULL, tax_classification = NULL WHERE id = '${gone.e}'`, db);
+      expect(one(db, `SELECT purged_at IS NOT NULL FROM public.entity WHERE id = '${gone.e}'`), 'the fixture: the purge-pending entity').toBe('t');
+      themIds.push(gone.e);
       // the foreign rows in several entities (Addendum 1 item 3), each entity's share a third
       for (let k = 0; k < FOREIGN_ENTITIES; k++) {
         const them = await fedWorld(db);
@@ -143,7 +153,8 @@ for (const fx of FIXTURES) {
         const where = `${label}: ${text.replace(/\s+/g, ' ').slice(0, 110)}`;
         for (const x of scansOf(plan).filter((n) => WATCHED.includes(n.relation))) {
           expect(x.type, `${where}: ${x.relation}`).not.toBe('Seq Scan');
-          expect(x.read, `${where}: rows one ${x.type} read from ${x.relation} (the caller holds ${own[x.relation]})`).toBeLessThanOrEqual(own[x.relation]!);
+          // per loop: an inner scan run once per outer row reads the caller's rows again, not another entity's
+          expect(x.perLoop, `${where}: rows one ${x.type} read in one loop from ${x.relation} (the caller holds ${own[x.relation]})`).toBeLessThanOrEqual(own[x.relation]!);
         }
       }
     }, 120_000);
