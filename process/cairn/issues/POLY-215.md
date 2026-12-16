@@ -1,7 +1,7 @@
 ---
 id: POLY-215
 title: Contra accounts
-status: in-review
+status: done
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-232]
@@ -79,3 +79,11 @@ Ruling frozen at 4292edf9 (revision two); seceng: conditions met, conditions fil
 ### @team-lead — 2026-12-15
 
 Validate green on 86caa57f (qa, `process/cairn/reviews/POLY-215/verdict.md`); seceng passed cc5ca124, the architect 4259f60f with two findings fixed at 7926d76f, the designer all 30 built states. Sub-issue cost $66.91 against an estimate of 130; the lead's share is not in it. Deferred: criterion 6 to POLY-206. Open before the merge: seceng's S13, a read-only count on staging of accounts whose side differs from their class.
+
+### @team-lead — 2026-12-15
+
+Validate passed on 86caa57f; final PR run 49685428294 green on a1ba1cdf. Merging via PR #244. Closing.
+
+**S13 not run before the merge.** seceng's condition asked for a read-only count on staging (accounts whose `normal_side` is off their class's side, expected 0). The Principal was away from the machine that holds the staging key and decided on 2026-12-16 to merge without it, after being told the mechanism: 0059's CHECK aborts on such a row and changes nothing, so the staging deploy would stall until the row is fixed. The account shape guard has refused such rows since 0052.
+
+**Owed:** the staging read-back once the Principal gives the key and a go-ahead: 60 migrations applied, and the running version is the merge commit or later. If the deploy stalled, run the S13 count then.
