@@ -35,6 +35,9 @@ describe('the grouped picker', () => {
       '  5210 [5000 Investment and income-producing expenses › Fiduciary fees]',
     ]);
   });
+  it('typed "fiduc": 5200’s own path stops at its group, its name not repeated (spec @ f0bd8d48)', () => {
+    expect(shape(entries(ITEMS, { query: 'fiduc', open: new Set(), showBalance: false }))).toEqual(['  5200 [5000 Investment and income-producing expenses]']);
+  });
   it('depth: the root -1, directly under it 0, one further 1', () => {
     expect(ITEMS.map((i) => [i.number, i.depth])).toContainEqual(['5000', -1]);
     expect(ITEMS.find((i) => i.id === 'fid')!.depth).toBe(0);

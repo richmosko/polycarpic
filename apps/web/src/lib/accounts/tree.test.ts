@@ -35,11 +35,13 @@ describe('counts and the start state', () => {
 });
 
 describe('Find', () => {
-  it('matches at the start of a word, after a space or a hyphen, never inside a word  [red if: "boat" finds Sailboat]', () => {
+  it('matches at the start of a word, words split at spaces and hyphens, never inside a word  [red if: "boat" finds Sailboat]', () => {
     expect(nameHit('Investment advisory fees', 'fee')).toEqual([20, 23]);
     expect(nameHit('Co-trustee and special trustee fees', 'TRUSTEE')).toEqual([3, 10]);
     expect(nameHit('Sailboat', 'boat')).toBeNull();
     expect(nameHit('Anything', '  ')).toBeNull();
+    expect(nameHit('Meals (50%)', '50')).toBeNull(); // a parenthesis is not a word break
+    expect(nameHit('Investment committee stipend', 'committee')).toEqual([11, 20]);
   });
   it('a number matches from its start', () => {
     expect(isMatch(ROWS[6]!, '52')).toBe(true);

@@ -1,7 +1,8 @@
 // The grouped picker's logic (ruling §5; DESIGN § Chart templates, "The picker, grouped"). Pure. An item that carries its group
 // (the class root's or category group's number and stored name), its depth below that root and the names between them can be
 // listed under a header; with text typed, every match is one flat list with its path.
-import { byNumber, searchAccounts } from './view';
+import { isMatch } from './tree';
+import { byNumber } from './view';
 
 export type PickerGroup = { number: string; name: string };
 /** What the grouped picker needs of an item. `depth`: 0 directly under the root, -1 for the root itself; `trail`: the names between the root and the item. */
@@ -26,7 +27,8 @@ export type Entry<T extends Groupable> =
  * number order, an open group's accounts under it in number order. Typed: one flat list of the matches, each with its path.
  */
 export function entries<T extends Groupable>(items: readonly T[], o: { query: string; open: ReadonlySet<string>; showBalance: boolean }): Entry<T>[] {
-  if (o.query.trim()) return searchAccounts(items, o.query).map((item) => ({ kind: 'opt', key: item.id, item, depth: 0, path: flatPath(item) }));
+  // Typed: a word of the name starts with the text, as in Find, or the number starts with it.
+  if (o.query.trim()) return items.filter((i) => isMatch(i, o.query)).sort(byNumber).map((item) => ({ kind: 'opt', key: item.id, item, depth: 0, path: flatPath(item) }));
   const groups = new Map<string, { group: PickerGroup; items: T[] }>();
   for (const it of items) {
     const g = it.group!;
