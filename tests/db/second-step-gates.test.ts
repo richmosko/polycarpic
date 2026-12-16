@@ -856,7 +856,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
     const feeds = ['app.feed_start_at(uuid,uuid,date)', 'app.map_provider_account(uuid,uuid,uuid,date)', 'app.move_feed_start(uuid,uuid,date,text)'];
     // POLY-222 (ruling §2.3): the draft mover (session, role and draft checks inside; no exact-call guard).
     const mover = 'app.route_import_drafts(uuid,uuid[])';
-    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockReads, ...exportThree, unlink, removeAccount, ...feeds, mover].filter((f) => !twelve.includes(f)).sort());
+    // POLY-212 (ruling §2, §4): the move writer and its plan (the writer checks the role itself; the plan is an invoker under row-level security; no exact-call guard).
+    const accountMove = ['app.move_ledger_account(uuid,uuid,uuid,text[])', 'app.ledger_account_move_plan(uuid,uuid,uuid)'];
+    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockReads, ...exportThree, unlink, removeAccount, ...feeds, mover, ...accountMove].filter((f) => !twelve.includes(f)).sort());
     expect(must(`SELECT has_function_privilege('poly_auth', 'app.reset_second_step(text)', 'EXECUTE')`, db).rows[0]![0]).toBe('f');
     // R1.5 (d88aa7ae): the group a function is in is part of the pin. The three (and reset_second_step) carry the exact-call check, which
     // reads current_query(); the seven helpers do not, so a function that moves between groups fails here.

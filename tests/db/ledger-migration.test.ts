@@ -56,7 +56,7 @@ function at0032(mutate?: (sql: string) => string, o: { through?: string; tag?: s
 /** The R11 end state: every violation, empty when the migration cleaned up after the backfill. */
 // POLY-191 addendum 2, seceng D1: 0040 grants these five for the import check. Any other column is a leftover.
 // POLY-65 P4 (S6): poly_journal's shape guard and postability check read parent_id, system_key and tax_tag
-const JOURNAL_READS = ['class', 'contra', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']; /* POLY-215 §2.6: poly_journal SELECT gains contra */
+const JOURNAL_READS = ['class', 'contra', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'number', 'parent_id', 'system_key', 'tax_tag']; /* POLY-215 §2.6: poly_journal SELECT gains contra; POLY-212 §1 and §2a: and number */
 function violations(db: string): string[] {
   const out: string[] = [];
   const cols = must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.entity'::regclass AND a.attnum > 0 AND NOT a.attisdropped
@@ -139,7 +139,8 @@ describe('0036 cleanup (M1): the end state after the whole chain', () => {
   // Mutants: each statement of 0036's cleanup removed on its own.
   // POLY-109: 0042 grants and revokes the same entity columns for its own backfill, which would clean this fault up, so this chain stops before it.
   cut('REVOKE of the entity read removed from 0036', /^[ \t]*REVOKE\b[^;]*\bpublic\.entity\b[^;]*poly_journal[^;]*;/gm, /can SELECT entity/, '0041');
-  cut('REVOKE of the ledger_account read removed from 0036', /^[ \t]*REVOKE\b[^;]*\bpublic\.ledger_account\b[^;]*poly_journal[^;]*;/gm, /can SELECT ledger_account/);
+  // POLY-212: no cut of 0036's REVOKE SELECT (entity_id, number): 0040 grants entity_id back and 0061 grants number (ruling §1, §2a), so the end
+  // state is the same with or without it (an equivalent mutant). JOURNAL_READS above still pins the exact column set.
   cut('DROP of entity_seed_backfill removed from 0036', /^[ \t]*DROP POLICY\b[^;]*\bentity_seed_backfill\b[^;]*;/gm, /entity_seed_backfill/);
   cut('DROP of ledger_account_seed_backfill removed from 0036', /^[ \t]*DROP POLICY\b[^;]*\bledger_account_seed_backfill\b[^;]*;/gm, /ledger_account_seed_backfill/);
 });

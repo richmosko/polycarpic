@@ -126,7 +126,8 @@ describe('who reaches the tables', () => {
       'journal_entry:journal_entry_journal_select',
       'journal_entry_original:journal_entry_original_journal_select', // POLY-223 §2.1: chain_entry and the mover read the link rows
       'journal_line:journal_line_journal_select',
-      'ledger_account:ledger_account_journal_delete', 'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert', // POLY-210 §4: the remove definer's delete
+      'ledger_account:ledger_account_journal_delete', 'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_journal_update', 'ledger_account:ledger_account_seed_insert', // POLY-212 §1: the move writer's UPDATE
+      // POLY-210 §4: the remove definer's delete
       'provider_account:provider_account_journal_select', 'provider_account:provider_account_journal_update', // POLY-220 §3.5: app.map_provider_account is the one writer of the mapping
       'provider_connection:provider_connection_journal_select', // POLY-220 B2
       'raw_transaction:raw_transaction_journal_flip', 'raw_transaction:raw_transaction_journal_select',
@@ -166,7 +167,8 @@ describe('who reaches the tables', () => {
       'public.journal_line SELECT',
       'public.ledger_account DELETE', // POLY-210 §4 (remove_ledger_account)
       'public.ledger_account INSERT(class,contra,currency,entity_id,id,name,nature_class,normal_side,number,parent_id,system_key,tax_tag)', // POLY-215 §2.6: + contra
-      'public.ledger_account SELECT(class,contra,currency,custodial_account_id,entity_id,id,inactive_at,nature_class,parent_id,system_key,tax_tag)', // POLY-65 P4/S6; POLY-215 §2.6: + contra
+      'public.ledger_account SELECT(class,contra,currency,custodial_account_id,entity_id,id,inactive_at,nature_class,number,parent_id,system_key,tax_tag)', // POLY-65 P4/S6; POLY-215 §2.6: + contra; POLY-212 §1: + number
+      'public.ledger_account UPDATE(nature_class,number,parent_id)', // POLY-212 §1 (the move writer)
       'public.provider_account SELECT(connection_id,custodial_account_id,entity_id,id,tracked)', 'public.provider_account UPDATE(custodial_account_id,tracked)', // POLY-220 §3.5
       'public.provider_connection SELECT(created_at,entity_id,id,state)', // POLY-220 B2
       'public.raw_transaction SELECT(amount,currency,entity_id,id,posted_date,provider_account_id,status)',

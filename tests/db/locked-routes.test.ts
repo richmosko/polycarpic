@@ -156,6 +156,8 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
       // POLY-65: a valid body for each new write, so the answer under test is the lock's and not the body check's
       'POST /accounts': { parentId: books.cash, name: 'Locked probe' },
       'PATCH /accounts/[accountId]': { name: 'Locked probe' },
+      // POLY-212 §6: a well-formed move body (a uuid parent, one expected number), so the answer under test is the lock's and not the body check's
+      'POST /accounts/[accountId]/move': { parentId: books.income, expect: ['1000-001'] },
       'PUT /provider-categories': { provider: 'fake', providerCategory: 'LOCKED_PROBE', accountId: books.income },
       'POST /drafts/post': { rows: [row], lines: [line] },
       'POST /drafts/post-selected': { rows: [{ ...row, basis: { kind: 'saved', line } }] },
@@ -188,7 +190,7 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
         const body = bodies()[key];
         if (method !== 'GET' && method !== 'DELETE') expect(body, `give ${key} a body: a new route needs one`).toBeDefined();
         // POLY-220: [ca] now fills, so the two GETs that take a query need a valid one for the answer under test to be the lock's
-        const query = key === 'DELETE /rules/[ruleId]' ? '?version=1' : key === 'GET /custodial-accounts/[ca]/feed-start' ? '?date=2026-01-10' : key === 'GET /custodial-accounts/[ca]/duplicates' ? '?date=2026-01-10&direction=increase&amount=1.00' : '';
+        const query = key === 'DELETE /rules/[ruleId]' ? '?version=1' : key === 'GET /accounts/[accountId]/move-preview' ? `?parentId=${books.income}`: key === 'GET /custodial-accounts/[ca]/feed-start' ? '?date=2026-01-10' : key === 'GET /custodial-accounts/[ca]/duplicates' ? '?date=2026-01-10&direction=increase&amount=1.00' : '';
         const one = async (id: string) => masked(method === 'GET' ? await get(locked, fill(route, id) + query) : await send(locked, method, fill(route, id) + query, typeof body === 'function' ? (body as (i: string) => unknown)(id) : body), id);
         const a = await one(entity);
         const b = await one(never);

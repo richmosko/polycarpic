@@ -12,11 +12,12 @@ import { FEED_DEFINERS, FEED_FN, FEED_GUARD, FEED_TABLE, FEED_TRIGGERS, FEED_VIE
 let db: string;
 beforeAll(() => { db = cloneMigrated(); });
 
-describe('definers.json (142 since POLY-215) against the catalog', () => {
-  it('142 entries (POLY-219 adds two, POLY-222 one, POLY-223 one, POLY-215 one); the five new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
+describe('definers.json (143 since POLY-212) against the catalog', () => {
+  it('143 entries (POLY-219 adds two, POLY-222 one, POLY-223 one, POLY-215 one, POLY-212 one); the six new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
     const allow = loadAllow();
-    expect(allow).toHaveLength(142); // POLY-215 0059: ledger_account_contra. // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts; POLY-223 0058: check_entry_original
+    expect(allow).toHaveLength(143); // POLY-212 0061: move_ledger_account (owner poly_journal, EXECUTE poly_app; ruling §2). POLY-215 0059: ledger_account_contra. // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts; POLY-223 0058: check_entry_original
     const by = (sig: string) => allow.find((a) => a.function === sig);
+    expect(by('app.move_ledger_account(p_entity uuid, p_account uuid, p_parent uuid, p_expect text[])'), 'the move writer (POLY-212 §2)').toMatchObject({ owner: 'poly_journal', execute: ['poly_app'] });
     expect(by('app.route_import_drafts(p_successor uuid, p_drafts uuid[])'), 'the mover (POLY-222 §2.3)').toMatchObject({ owner: 'poly_journal', execute: ['poly_app'] });
     for (const sig of ['app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial uuid, p_start date)', 'app.move_feed_start(p_entity uuid, p_custodial uuid, p_start date, p_reason text)']) {
       expect(by(sig), sig).toMatchObject({ owner: 'poly_journal', execute: ['poly_app'] });
@@ -179,9 +180,9 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 });
 
 describe('one source of truth for the db package files', () => {
-  it('the journal and the snapshot carry 0060 (POLY-209)', () => {
+  it('the journal and the snapshot carry 0061 (POLY-212)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0060_/); // POLY-209 (POLY-215: 0059)
+    expect(journal.at(-1)!.tag).toMatch(/^0061_/); // POLY-212 (POLY-209: 0060; POLY-215: 0059)
   });
 });
 
