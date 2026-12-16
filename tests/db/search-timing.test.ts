@@ -13,6 +13,8 @@
 // ANALYZE. Red with the settings removed, and red with one array dropped. Serial, ops area. Titles end [red if: <wrong build>].
 import { performance } from 'node:perf_hooks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withSession } from '../../packages/db/src/index.ts';
+import { clientOf } from '../../packages/db/src/auth.ts';
 import { generatePersonaRows, persona1 } from '../../packages/import/src/personas/index.ts';
 import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
@@ -118,6 +120,13 @@ for (const fx of FIXTURES) {
       must(`UPDATE public.entity SET purged_at = now(), founding_owner_user_id = NULL, name = NULL, type_id = NULL, tax_classification = NULL WHERE id = '${gone.e}'`, db);
       expect(one(db, `SELECT purged_at IS NOT NULL FROM public.entity WHERE id = '${gone.e}'`), 'the fixture: the purge-pending entity').toBe('t');
       themIds.push(gone.e);
+      // seceng-225: the device holds only while the policy still shows the tombstone's rows; if it ever stops, the dropped-array faults
+      // would pass quietly, so read them as the caller under the policy alone (no array).
+      const underPolicy = await withSession(me.manager.handle, async (tx) => {
+        const r = await clientOf(tx as never).query(`SELECT (SELECT count(*) FROM public.journal_entry WHERE entity_id = $1)::int AS je, (SELECT count(*) FROM public.draft WHERE entity_id = $1)::int AS d, (SELECT count(*) FROM public.raw_transaction WHERE entity_id = $1)::int AS r`, [gone.e]);
+        return r.rows[0] as { je: number; d: number; r: number };
+      });
+      expect(underPolicy, 'the caller reads the purged entity\'s rows under the policy alone').toEqual({ je: fx.own, d: fx.own, r: fx.own + fx.ownWaiting });
       // the foreign rows in several entities (Addendum 1 item 3), each entity's share a third
       for (let k = 0; k < FOREIGN_ENTITIES; k++) {
         const them = await fedWorld(db);

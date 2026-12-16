@@ -183,7 +183,7 @@ describe('Not posted yet (§1 table): payee only, the bank memo neither searched
     expect(r.text).not.toContain('Dingo');
   });
   it('the payee passes the bank-text cleaner (as For review shows it)  [red if: the raw payee is returned]', async () => {
-    const messy = 'Quoll\u0007 Market‮‏'; // controls and bidi marks: what cleanBankText drops (packages/import/src/text.ts CONTROLS)
+    const messy = 'Quoll\u0007 Market\u202E\u200F'; // controls and bidi marks: what cleanBankText drops (packages/import/src/text.ts CONTROLS)
     waiting(w, messy);
     const a = await found(w.manager, { q: 'quoll' });
     expect(a.unposted[0]!.payee).toBe(cleanBankText(messy, 500)); // payeeOf (packages/posting/src/list.ts): BANK_TEXT_MAX 500
