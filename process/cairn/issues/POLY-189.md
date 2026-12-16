@@ -103,3 +103,8 @@ From POLY-216: (1) the provider-reported balance is not stored, so Adjust balanc
 ### @team-lead — 2026-12-15
 
 From POLY-218's inventory, both on guarded ledger paths and so not for a Light loop: C11, the Posted read's two extra queries (entryTrails, bankLinesOf) — ruled "watch in the suite-time delta, no threshold"; C15, fold the two amount parsers (import-ungroup.ts units() and pair.ts unitsOf()).
+
+### @team-lead — 2026-12-15
+
+Follow-up from POLY-209 (seceng, seceng-209-read.md @ f0ba2d53): an account name may hold a zero-width space. The name rule refuses the characters that reorder text (T-109) but lets U+200B through, so a lookalike name passes the sibling-name unique index. Accepted for POLY-209: only a manager or owner of the entity can write it, and it reaches no other entity.
+To do: refuse U+200B, U+2060, U+FEFF, U+00AD and U+180E in the route rule and in the CHECK (added NOT VALID, after counting stored rows), keep ZWNJ and ZWJ, and widen `TEXT_CONTROLS` to match.
