@@ -11,7 +11,7 @@ export const PER_ADDRESS = 30;
 /** POLY-191 (D42, D45, D52): the posting actions are daily work, so each has its own account limit; its address limit keeps the same ratio. POLY-206 G10: the four General Ledger GETs share `ledger_read`, 120 and 360. */
 const POSTING_PER_ACCOUNT: Partial<Record<LimitedAction, number>> = { post: 60, post_selected: 6, save: 120, rule_remove: 30, export: 2, account: 60, bank_category: 60, entry: 60, ledger_read: 120 };
 
-export function createRateLimiter(now: () => number = Date.now) {
+export function createRateLimiter(now: () => number = () => Date.now()) {
   let window = -1;
   const counts = new Map<string, number>();
   const count = (key: string): number => {
