@@ -360,3 +360,37 @@ describe('lead\'s plan, third and fourth parts: the register of an income or exp
     });
   });
 });
+
+describe('the register\'s paging (lead, before the one-pass rewrite): page 2 carries the running balance on, and a page past the end is empty with the right total', () => {
+  // Its own world: Groceries (an expense, so the balance restarts on 1 January) against Petty cash.
+  //   2025-11-01 .. 2025-11-20: twenty entries, the i-th Groceries +i.00 -> 2025's running balance after i is i(i+1)/2 (1, 3, 6, ... 210)
+  //   2026-01-01 .. 2026-01-10: ten entries of 100.00 each -> 2026's running balance 100, 200, ... 1000
+  // At asOf 2026-01-31, size 25, newest first: page 1 = the ten 2026 rows (1000 .. 100), then 2025 i = 20 .. 6 (210 .. 21; i = 20 is lastOfYear);
+  // page 2 = 2025 i = 5 .. 1 (15, 10, 6, 3, 1); page 3 = no row; total 30 on every page; header 1000.00 = the chart's year to date.
+  let w: World; let E25: string[]; let E26: string[];
+  beforeAll(async () => {
+    w = await fedWorld(db);
+    const petty = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT '${w.e}', '1460', 'Petty cash', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
+    E25 = []; E26 = [];
+    for (let i = 1; i <= 20; i++) E25.push((await posted(w, [line(w.expenses, 'debit', `${i}.00`), line(petty, 'credit', `${i}.00`)], { date: `2025-11-${String(i).padStart(2, '0')}` })).entryId);
+    for (let j = 1; j <= 10; j++) E26.push((await posted(w, [line(w.expenses, 'debit', '100.00'), line(petty, 'credit', '100.00')], { date: `2026-01-${String(j).padStart(2, '0')}` })).entryId);
+  });
+  const page = (p: string) => register(w.expenses, { asOf: '2026-01-31', page: p, size: '25' }, w);
+  const tri = (i: number) => c(`${(i * (i + 1)) / 2}.00`);
+  it('page 1: ten 2026 rows then 2025 from i = 20 down to 6, each with its own year\'s running balance; total 30; header 1000.00 [red if: the window runs over the page instead of the account]', async () => {
+    const r = await page('1');
+    const want = [...[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((j) => [E26[j - 1], c(`${j * 100}.00`), false]), ...[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6].map((i) => [E25[i - 1], tri(i), i === 20])];
+    expect(r.rows.map((x: any) => [x.entryId, cents(x.balance), x.lastOfYear])).toEqual(want);
+    expect([r.total, r.page, r.size, cents(r.balance)]).toEqual([30, 1, 25, c('1000.00')]);
+  });
+  it('page 2 carries 2025\'s running balance on from page 1: i = 5 .. 1 read 15, 10, 6, 3, 1; total 30 [red if: page 2 restarts its running balance, or the count is the page\'s]', async () => {
+    const r = await page('2');
+    expect(r.rows.map((x: any) => [x.entryId, cents(x.balance)])).toEqual([5, 4, 3, 2, 1].map((i) => [E25[i - 1], tri(i)]));
+    expect([r.total, r.page, cents(r.balance)]).toEqual([30, 2, c('1000.00')]);
+  });
+  it('page 3, past the last row: no rows, total still 30, header still 1000.00 [red if: the total is read from the page\'s rows (0 on an empty page)]', async () => {
+    const r = await page('3');
+    expect([r.rows, r.total, r.page, cents(r.balance)]).toEqual([[], 30, 3, c('1000.00')]);
+  });
+});
