@@ -10,7 +10,7 @@ labels: [search, dashboard]
 priority: P2
 pr: null
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 Split from POLY-63 on 2026-12-15 (the lead's decision under the POLY-M2 grant). Search from the header across accounts and transactions of the entities the caller can see.
@@ -21,3 +21,9 @@ Needs before the build: the screens designed first (ux-designer); a full-text mi
 - [ ] A member finds an account or a posted transaction by text from the header, in the entities they hold a seat in and no other.
 - [ ] A viewer sees only what the ruling allows; the refusal cases are tested red on a planted fault.
 - [ ] The screens are designed first, with phone width and the empty and no-result states.
+
+## Comments
+
+### @team-lead — 2026-12-16
+
+Carries POLY-236's last criterion: at this loop's close, compare the lead with the POLY-212 period. Baseline over 2026-12-15 and 16 (`cairn loop-stats`): 1,334 lead steps, 316 idle-only, 430 direct messages to the lead; lead $239 of $842 (28%); on POLY-212, 121 of 152 idle notices repeated a message.

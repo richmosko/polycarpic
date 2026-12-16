@@ -534,6 +534,8 @@ class LedgerReaderGuardTests(unittest.TestCase):
         "test_tokens_endpoint.py": "fixture tracker; the audit saw no real-ledger open",
         # qa-79 (POLY-79c): the repo root is used only to locate .githooks/pre-push; issue files are written in fixture repos
         "test_hook_pre_push.py": "repo root names the real pre-push shim only; issues/ is a fixture repo's",
+        # POLY-236: `git ls-files` lists the instruction files (.claude, WORKFLOW, CLAUDE.md); no ledger or tracker read
+        "test_poly236_report_rule_text.py": "scans agent, role and workflow instruction text only",
     }
 
     def _ledger_tests(self):

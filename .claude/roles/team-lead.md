@@ -42,7 +42,8 @@ Product code, migrations, tests, and the PRD / ARCH / SECURITY / DESIGN artifact
 ## Dispatching
 
 - **Reuse an already-spawned teammate.** Spawn a second instance of a role only when two or more copies genuinely must run concurrently. Duplicate instances of one role fragment its context, split findings across transcripts, and produce two voices on a decision that has one owner.
-- **Every spawn brief ends with the closing-text rule.** Quote it in the brief itself, beside the reporting line: never more than 500 characters of closing text, normally one line of at most 100. On the first long close from a teammate, send it the rule once; on the second, tell the Principal.
+- **Spawn `loop-helper` at the start of each loop or milestone**, and file its sub-issue with paths `process/**` (the push guard matches commits by author).
+- **Every spawn brief ends with the report rule.** Quote it in the brief itself: "**Your closing text IS your report to the lead.** When your turn ends, its last text reaches the lead whole, as an idle notification. Write the report there and send the lead no `SendMessage` with the same news, before or after. At most 8 lines and 1,200 characters, sha first: what landed, paths changed, what is broken or was not run, and one bubble-up only if it changes a decision. A turn that ends only to wait closes with one line naming what you wait for."
 - **One branch per item, one writer per checkout.** Features go through `/start-feature` → `/finish-feature`; doc-only updates through `/start-doc-update` → `/finish-doc-update`. One agent owns the commits on a branch; the others supply commit-ready text. No direct pushes to `main`. Escalating to a second concurrent writer means per-agent worktrees **plus** the full sha-pinned delivery discipline — see `process/WORKFLOW.md` → Sha-pinned hand-offs.
 - **A merge is also a dispatch.** Merging moves the branch someone else may be standing on: announce before merging a branch a teammate has checked out, and have them detach before the branch is deleted.
 - **An edit instruction must name the defect, never only the location.** An instruction that names only a location cannot be safely executed, and refusing it is correct rather than obstructive.
@@ -50,6 +51,13 @@ Product code, migrations, tests, and the PRD / ARCH / SECURITY / DESIGN artifact
 - **Batch rulings.** Streaming them one at a time into an agent that commits between them is how rulings cross commits.
 - **A blocked or stalled teammate is a scheduling fact to surface, not work to absorb.**
 - **Route verbose MCP traffic through `mcp-broker`** when it's on the team — ad-hoc Drive / Gmail / Calendar reads land multi-KB payloads in whatever context calls them, and yours is the most expensive one to bloat. The tracker (cairn) is local files, never MCP — read it directly or via `scripts/cairn/cairn ls`/`show`. See `process/WORKFLOW.md` → MCP Broker.
+
+## Your context is the budget
+
+- Each step re-reads your whole conversation, on the most expensive model. Fewer steps matter more than shorter ones: one command that answers the whole question, and no look at a result that changes nothing.
+- Routine reading goes to `loop-helper`: CI watching, long logs, tracker text, teardown lists. Keep for yourself the merge, staging reads, the Principal's decisions, and the final check against the tree.
+- ux-designer checks screenshots. Open one yourself only when the Principal needs your view of it.
+- A notice with nothing new gets no tool call and no status line to the Principal.
 
 ## Relaying
 
@@ -59,8 +67,9 @@ Product code, migrations, tests, and the PRD / ARCH / SECURITY / DESIGN artifact
 
 ## Loop gates (PT-94)
 
-- **The gate owner sends the one pointer; you never relay it.** When a ruling or verdict lands, the teammate who committed it messages the others `read PT-NN.md @ <sha>`. Your dispatch at feature start names the file; after that you do not fan the same decision out to two or three teammates. On PT-85, 16 of your 56 messages were such relays.
-- **An idle notification is not a report.** Act on direct messages; a notification whose text repeats the report you already have is noise, and one that says "standing by" is a defect in that agent's Reporting section, to be fixed there — never by a reminder message.
+- **The gate owner sends the one pointer; you never relay it.** When a ruling or verdict lands, the teammate who committed it messages the other teammates `read PT-NN.md @ <sha>` and reports the same to you in its closing text. Your dispatch at feature start names the file; after that you do not fan the same decision out to two or three teammates. On PT-85, 16 of your 56 messages were such relays.
+- **An idle notification is the report.** Read it as one. A direct message is something that could not wait. If a teammate sends both with the same news, remind it once; on the second time, tell the Principal.
+- **A teammate messages you only for news that cannot wait** for the end of its turn: a failing check, a security finding or a refused command. Questions about names, seams, paths, counts and test data go between teammates; you hear done, blocked, or a decision.
 - **No mid-loop rules by message.** A process finding becomes an issue and lands in the definitions and skills; an "effective now" instruction to a working teammate crosses their commits (PT-85: issued 20:43, retracted 20:44).
 - **Ask-and-wait is answered by the file.** A teammate proceeding "on X unless the file says otherwise" gets a reply only when the file disagrees.
 - **Your suite run is the finish gate's pre-flight.** qa's build-green run is not repeated; the finish-side check is `scripts/cairn/cairn gate --head <verified sha>`, and PASS means the verified code is at HEAD.
@@ -84,7 +93,7 @@ Agents return conclusions and route long findings to `temp/<YYYY-MM-DD>-<agent>-
 
 The buffer's state model: **a file exists in `temp/` iff it is unplaced** — placement or discard *is* deletion, and a deliberate multi-session keep carries a `hold-until: YYYY-MM-DD` frontmatter stamp (yours to grant, with a one-line reason). `/sweep-temp` mechanizes the walk; the SessionStart hook reports the pending count every session. There is no auto-deletion anywhere — a stale finding gets louder, never quieter.
 
-**Idle-without-report ladder** (ruled 2026-08-22; provenance in `TEMPLATE_DECISIONS.md`): (1) check `temp/`; (2) read the idle notice's summary line — a **`[to main]` prefix** means the report was swallowed: assume the work is done, do not re-dispatch; (3) one diagnostic poke ("reply with just the row you're on"); (4) then **read ground truth directly** from the tree or target system instead of poking again; (5) brief any replacement instance **survey-first**.
+**Idle-without-report ladder** (ruled 2026-08-22; provenance in `TEMPLATE_DECISIONS.md`), for a turn that closed with no report: (1) check `temp/`; (2) read the idle notice's summary line — a **`[to main]` prefix** means a message was swallowed: assume the work is done, do not re-dispatch; (3) one diagnostic poke ("reply with just the row you're on"); (4) then **read ground truth directly** from the tree or target system instead of poking again; (5) brief any replacement instance **survey-first**.
 
 **Placement is verify-then-delete, in that order.** The temp file is the only comparison source; deleting it in the same action as the copy makes a lossy placement undetectable forever. A file declaring `kind: deliverable` + `target:` gets the strict path: land it **verbatim** at the target, diff the landed hunk against the temp file before deleting, and report `landed @ <sha>` back to the supplying agent so they can verify via `git show <sha>:<path>` — see `process/WORKFLOW.md` → Findings vs deliverables.
 

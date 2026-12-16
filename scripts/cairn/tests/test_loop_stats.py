@@ -548,6 +548,45 @@ class LeadInboundTests(unittest.TestCase):
         self.assertEqual(sum(1 for r in rows if r[2] == "idle"), 2)
 
 
+class LeadStepsTests(unittest.TestCase):
+    """POLY-236: `lead_steps` is the lead's API requests in the window;
+    `idle_only_steps` are those answering a delivery made only of idle
+    notices."""
+
+    def test_requests_are_counted_once_and_split_by_what_set_them_off(self):
+        def req(minutes, rid):
+            return {"type": "assistant", "timestamp": ts(minutes), "requestId": rid,
+                    "message": {"content": [{"type": "text", "text": "ok"}]}}
+
+        def user(minutes, content, **extra):
+            return {"type": "user", "timestamp": ts(minutes), "message": {"content": content}, **extra}
+
+        def mixed(minutes):
+            a = idle(minutes, "qa-engineer", "done")["message"]["content"]
+            b = inbound(minutes, "seceng", "a finding")["message"]["content"]
+            return user(minutes, a + "\n\n" + b.split("\n", 1)[1])
+
+        tmp = helpers.make_empty_tmp_dir(self)
+        p = tmp / "lead.jsonl"
+        write_jsonl(p, [
+            user(1, "start the loop"), req(2, "r1"), req(2.1, "r1"),
+            idle(3, "qa-engineer", "waiting"), req(4, "r2"), tool_result(4.5), req(5, "r3"),
+            inbound(6, "seceng", "a finding"), req(7, "r4"),
+            mixed(8), req(9, "r5"),
+            inbound(10, "seceng", "another"), idle(10.1, "qa-engineer", "done"), req(11, "r6"),
+            idle(12, "qa-engineer", "done"), user(12.1, "<system-reminder>x</system-reminder>", isMeta=True),
+            user(12.2, "summary", isCompactSummary=True), req(13, "r7"),
+            idle(14, "qa-engineer", "done"), req(15, "r8"),
+            {"type": "attachment", "timestamp": ts(15.5), "attachment": {"type": "queued_command", "prompt": "stop"}},
+            req(16, "r9"),
+            idle(17, "qa-engineer", "done"), user(18, "<task-notification>x</task-notification>"), req(19, "r10"),
+            req(200, "outside"),
+        ])
+        steps, idle_only = loop_stats.lead_steps(p, T0, T0 + datetime.timedelta(hours=1))
+        self.assertEqual(steps, 10)
+        self.assertEqual(idle_only, 4, "r2, r3, r7 and r8 only")
+
+
 class TranscriptRoleTests(unittest.TestCase):
     def test_role_comes_from_agent_setting_and_defaults_to_team_lead(self):
         tmp = helpers.make_empty_tmp_dir(self)
@@ -620,6 +659,37 @@ class ScorecardTests(unittest.TestCase):
         self.assertEqual(card["full_suite_runs"], 1)
         self.assertEqual(card["msgs_to_lead"], 2)
         self.assertEqual(card["suite_seconds_added"], None)
+
+    def test_a_worktree_teammates_messages_are_counted(self):
+        """POLY-236: a teammate that enters its worktree writes its transcript
+        to a sibling `<slug>--claude-worktrees-<name>` directory. A
+        near-neighbour project's directory is not one."""
+        now = datetime.datetime.now(datetime.timezone.utc)
+        record = {"type": "assistant", "timestamp": (now - datetime.timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                  "message": {"content": [{"type": "tool_use", "name": "SendMessage",
+                                           "input": {"to": "team-lead", "message": "built at abc"}}]}}
+        for name in ("transcripts--claude-worktrees-backend-9", "transcripts-old--claude-worktrees-x"):
+            (self.root / name).mkdir()
+            write_jsonl(self.root / name / "b.jsonl", [header("backend-lead", "b"), record])
+        card = loop_stats.scorecard(self.root, self.data_dir, "PT-1", base="main", since=self.since, transcripts_dir=self.transcripts)
+        self.assertEqual(card["msgs_to_lead"], 3)
+        self.assertEqual(card["per_agent"]["backend-lead"]["msgs_to_lead"], 1)
+
+    def test_the_card_carries_the_leads_steps(self):
+        now = datetime.datetime.now(datetime.timezone.utc)
+        stamp = lambda m: (now + datetime.timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        payload = json.dumps({"type": "idle_notification", "from": "qa-engineer"})
+        write_jsonl(self.transcripts / "lead.jsonl", [
+            {"type": "user", "timestamp": stamp(-5), "message": {
+                "content": f'<teammate-message teammate_id="qa-engineer">\n{payload}\n</teammate-message>'}},
+            {"type": "assistant", "timestamp": stamp(-4), "requestId": "r1",
+             "message": {"content": [{"type": "text", "text": "ok"}]}},
+        ])
+        card = loop_stats.scorecard(self.root, self.data_dir, "PT-1", base="main", since=self.since, transcripts_dir=self.transcripts)
+        self.assertEqual((card["lead_steps"], card["idle_only_steps"]), (1, 1))
+        md = loop_stats.format_scorecard(card)
+        self.assertIn("| lead_steps | 1 |", md)
+        self.assertIn("| idle_only_steps | 1 |", md)
 
     def test_the_per_agent_cross_check_agrees_with_the_authoritative_count_on_a_consistent_fixture(self):
         # PT-97 gate-4 delta 8 (PT-97.md @ f66fe09, non-blocking): on a

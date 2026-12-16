@@ -75,7 +75,7 @@ Use a HEREDOC for the body.
 
 ### 4. Hand off
 
-`SendMessage` to the team-lead (you): "Doc update opened as PR <url>. Ready for review and `/merge-pr` (or human merge via GitHub UI)."
+Report to the team-lead (a teammate does this in its closing text): "Doc update opened as PR <url>. Ready for review and `/merge-pr` (or human merge via GitHub UI)."
 
 The team-lead reviews the diff, confirms it reads correctly, and either:
 - Runs `/merge-pr` to merge on the user's behalf

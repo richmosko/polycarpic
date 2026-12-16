@@ -9,7 +9,7 @@ Closes the Validate gate by merging the feature PR. The tracker is **cairn** (`p
 
 ## Pre-flight
 
-- **Confirm QA sign-off.** The approval must be explicit ("validate green" or equivalent) — from qa-engineer's `SendMessage`, or their `temp/` verdict file when messaging is unavailable. If unclear, ask the user to confirm before proceeding.
+- **Confirm QA sign-off.** The approval must be explicit ("validate green" or equivalent) — from qa-engineer's report, or their `temp/` verdict file when messaging is unavailable. If unclear, ask the user to confirm before proceeding.
 - **Confirm SECURITY review passed** if the diff touched anything in the security controls catalog. Run `/security-review` if you haven't already this loop.
 - **Confirm the PR has the required reviewers** (human approver, if your org requires one).
 

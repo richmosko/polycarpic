@@ -82,7 +82,7 @@ Ask the user: "Confirm this plan? Then we'll spawn the Implement team."
 ### 6. Spawn the Implement team
 
 After user confirmation:
-- "Create an agent team for the Implement phase" — roster comes from the project configuration in `process/WORKFLOW.md` (active implementation leads + `qa-engineer`).
+- "Create an agent team for the Implement phase" — roster comes from the project configuration in `process/WORKFLOW.md` (active implementation leads + `qa-engineer`), plus `loop-helper` with its own sub-issue, paths `process/**` (WORKFLOW → Loop helper).
 - Pass the issue ID and acceptance criteria to all teammates via `SendMessage`. Teammates read the issue file directly (`process/cairn/issues/<ID>.md`) — no payload relay needed.
 - qa-engineer goes first — they write the failing acceptance test.
 - Each teammate's `EnterWorktree` is identity, not a per-spawn instruction (PT-82): every `.claude/agents/*.md` carries the shared worktree protocol block, so nothing here needs to remind them. The lead's own tree stays on the feature branch and never enters a worktree.

@@ -55,7 +55,7 @@ Fill the matching template. Keep it under 4,000 characters. The whole feature/mi
 **`stop-at-merge` template:**
 
 ```
-/goal Feature <ID> (<title>) is ready for human merge. Run /start-feature <ID> if not already started, then with the Implement team: write failing acceptance tests first (TDD) covering <one-line acceptance criteria>, implement until the full test suite is green, get peer-review approval via SendMessage, and run /finish-feature to open a PR linked to the issue. Done when: tests are green in the transcript, peer review is approved, and the PR is open and mergeable. Do NOT merge — stop at the open PR. Or stop after 30 turns and report what's blocking.
+/goal Feature <ID> (<title>) is ready for human merge. Run /start-feature <ID> if not already started, then with the Implement team: write failing acceptance tests first (TDD) covering <one-line acceptance criteria>, implement until the full test suite is green, get peer-review approval from the reviewing teammate, and run /finish-feature to open a PR linked to the issue. Done when: tests are green in the transcript, peer review is approved, and the PR is open and mergeable. Do NOT merge — stop at the open PR. Or stop after 30 turns and report what's blocking.
 ```
 
 **`self-merge-within-milestone` template:**
