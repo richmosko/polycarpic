@@ -156,6 +156,31 @@ test.describe('the register', () => {
   });
 });
 
+test.describe('criteria: the chart links to the register, the register links back, the popover shows category and tax treatment', () => {
+  test.use(state('viewer'));
+  test('a chart account name links to its register, which shows its balance and a "General Ledger" breadcrumb back to the chart [red if: the name is not a link, the link goes elsewhere, or the breadcrumb is missing]', async ({ page }) => {
+    await chart(page);
+    await expandAll(page);
+    await page.getByTestId('category-table').getByRole('link', { name: 'Petty cash', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/general-ledger/accounts/${ids().petty.id}\\?entity=${ids().entity}`));
+    await expect(page.getByTestId('register-balance')).toContainText('830.00');
+    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'General Ledger' }).click();
+    await expect(page).toHaveURL(new RegExp(`/general-ledger\\?entity=${ids().entity}`));
+    await expect(page.getByTestId('category-table')).toBeVisible();
+  });
+  test('the Transactions popover of W26 names each leg\'s category and its tax treatment (Wages · Ordinary income) [red if: the category or the tax treatment is missing]', async ({ page }) => {
+    const n = `JE-${ids().entries.W26.number.padStart(6, '0')}`;
+    await page.goto(`${base}/transactions?entity=${ids().entity}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('tab', { name: /^Posted/ }).click();
+    await page.getByRole('button', { name: n, exact: true }).first().click();
+    const pop = page.getByRole('dialog', { name: new RegExp(`^Journal entry ${n}`) });
+    await expect(pop).toContainText('Wages');
+    await expect(pop).toContainText('Ordinary income');
+    await expect(pop).toContainText('Petty cash');
+  });
+});
+
 test.describe('the #je- link and the hash', () => {
   test.use(state('viewer'));
   test('focus and #je-<n> select Journal entries, and that row is drawn with its legs open [red if: the hash is ignored or another row opens]', async ({ page }) => {
