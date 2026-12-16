@@ -51,7 +51,8 @@
           <Icon name="x" class="size-4" />
         </button>
       </div>
-      <div class="mt-2 min-h-0 flex-1 overflow-y-auto text-sm">{@render children()}</div>
+      <!-- 4px of room each side, so a field's focus ring is not clipped by the scrolling body; the content stays where it was. -->
+      <div class="-mx-1 mt-2 min-h-0 flex-1 overflow-y-auto px-1 text-sm">{@render children()}</div>
       <div class="mt-5 flex flex-wrap items-center justify-end gap-2 max-md:[&>span]:w-full">{@render footer()}</div>
     </Dialog.Content>
   </Dialog.Portal>
