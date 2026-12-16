@@ -42,3 +42,7 @@ The lead, under the Principal's grant of POLY-M2a:
 - F1 (an add at the fifth number level answers 500) is fixed in this loop: the move reaches the same limit.
 
 NOT decided, both the Principal's: Q3 (whether accounts that came from a template may move) and Q4 (whether an asset may move between the Allocation classes).
+
+### @team-lead — 2026-12-15
+
+The Principal, 2026-12-16, on Q3: option 1. Every ordinary account may move, template-made ones included: no `system_key` and no `custodial_account_id`, the same set as rename, contra and remove. Passed over: hand-added accounts only, which needs a new record of where each account came from and a guess for existing rows. This widens criterion 1 ("a hand-added, untagged account"). Q4 is still open.
