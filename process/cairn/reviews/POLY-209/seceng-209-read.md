@@ -97,3 +97,17 @@ All four are allowed, by exact entries only. These are the grants ruled in §1.4
 4. **sign-in-controls-pins.** Nothing to change: it is green again once 3 lands. Check that the planted run still bites 11 after the edit.
 
 Narrower is not possible without breaking the chooser. A `has_role` or `visible_entities` filter has no entity column to bind to.
+
+### Can a live Trust or Business fail 0060's founder check?
+
+Not on a database written through the application and migrations. 0060 needs no extra step: if the check fails, it is reporting corrupt data, and the run rolls back to 0059 intact. Guards by name:
+
+- **Demotion and leaving.** `membership_91_founder_holds_owner` (0023) is deferred and fires after every UPDATE or DELETE on `membership`, not only on entity writes. Lowering the founder's role or removing their row fails at commit with the same 23514.
+- **A deleted user.** `membership_user_id_user_id_fk` is `ON DELETE no action`, so a user who holds a seat cannot be deleted. No cascade removes the owner row behind the trigger's back.
+- **Rows older than 0023.** 0023's backfill set a founder on every live entity, and it raised if any was left without one. 0024's `entity_founder_tombstone_check` makes a founder NOT NULL on every live row. `entity_z91_founder_holds_owner` has checked every entity INSERT and UPDATE since.
+- **Bypasses.** No migration disables either trigger, and none uses `session_replication_role`. Both are origin triggers, so they are skipped only in replica mode, which needs a superuser session, as in qa's old plants. A restore loads a dump of a database that already held the invariant.
+- **The check reads the truth.** `founder_holds_owner` runs as poly_authz through its own `USING (true)` policies. FORCE cannot hide a row from it, so it cannot fail falsely.
+
+The staging count, run read-only as a role that bypasses RLS (`poly_backup` or the superuser; as poly_owner under FORCE it would read 0 and prove nothing), expects 0:
+`SELECT count(*) FROM public.entity e JOIN public.entity_type t ON t.id = e.type_id WHERE e.purged_at IS NULL AND t.system_key IN ('trust','business') AND NOT EXISTS (SELECT 1 FROM public.membership m WHERE m.entity_id = e.id AND m.user_id = e.founding_owner_user_id AND m.role = 'owner');`
+In the same session, a control count of live Trust and Business rows must be greater than 0. Otherwise the 0 above shows nothing.
