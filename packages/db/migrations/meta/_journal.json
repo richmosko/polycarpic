@@ -428,6 +428,13 @@
       "when": 1797391534560,
       "tag": "0060_chart_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797399683389,
+      "tag": "0061_account_move",
+      "breakpoints": true
     }
   ]
 }

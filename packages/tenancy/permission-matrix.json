@@ -439,6 +439,32 @@
       "note": "enforced by: the ledger package refuses a member below manager (403) and counts as the caller under the raw_transaction and custodial_feed_range select policies. A read: no step-up, no write, and the date appears in no log line (POLY-220 SC10)."
     },
     {
+      "id": "move-account",
+      "action": "Move an account under another parent (the app renumbers it and everything under it)",
+      "tables": [],
+      "cells": {
+        "viewer": "deny",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": null,
+      "db": false,
+      "note": "enforced by: app.move_ledger_account (poly_journal), the one path: first a manager (a locked seat is not), then read committed only, the entity's journal counter, the account, the target and the subtree locked level by level with every count checked, the plan's checks and numbers, and the preview's expect. poly_journal holds UPDATE (parent_id, number, nature_class) under ledger_account_journal_update (USING app.has_role(entity_id,'manager'); WITH CHECK no system_key and no custodial account); poly_app holds no UPDATE of those columns. ledger_account_30_shape refuses any other role's change of them; ledger_account_40_parent_lock refuses a custodial, system or root row for every role. A viewer, a non-member, an unknown or foreign id is the one 404. Each moved row writes account.moved or account.renumbered (POLY-212)."
+    },
+    {
+      "id": "preview-account-move",
+      "action": "Preview an account move",
+      "tables": [],
+      "cells": {
+        "viewer": "deny",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": null,
+      "db": false,
+      "note": "enforced by: app.ledger_account_move_plan (an invoker function) run as the caller under the ledger_account select policy; it refuses anyone but a manager (42501, the one 404) before it reads the account and the target in the path's entity. A read: no lock, no write; the name check runs as poly_app (POLY-212)."
+    },
+    {
       "id": "read-held-rows",
       "action": "Read the bank rows no feed covers",
       "tables": [],

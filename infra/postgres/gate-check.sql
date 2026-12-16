@@ -86,7 +86,9 @@ WITH logins AS (
          -- POLY-220: the map and the move of a feed start, poly_journal definers that poly_app alone executes
          ('app.map_provider_account(uuid,uuid,uuid,date)', 'poly_journal', 'poly_app'), ('app.move_feed_start(uuid,uuid,date,text)', 'poly_journal', 'poly_app'),
          -- POLY-222: the draft mover, a poly_journal definer that poly_app alone executes
-         ('app.route_import_drafts(uuid,uuid[])', 'poly_journal', 'poly_app')
+         ('app.route_import_drafts(uuid,uuid[])', 'poly_journal', 'poly_app'),
+         -- POLY-212: the one account-move path, a poly_journal definer that poly_app alone executes
+         ('app.move_ledger_account(uuid,uuid,uuid,text[])', 'poly_journal', 'poly_app')
 ), cnt(k, n) AS (
   -- Lines 19, 22, 23, 24: what a missed run leaves behind. A count over a table that is missing is 0 here; line 1 names the missing table.
   -- The text of each count is run through query_to_xml (the gate runs as a superuser) so a missing table is a FAIL line, not a failed script.
@@ -158,7 +160,9 @@ WITH logins AS (
          ('app.begin_export(uuid)'), ('app.complete_export(uuid,text,bigint)'), ('app.recheck_export(uuid,bigint,text)'),
          -- POLY-220: the feed map and move, and the one reader of coverage (an invoker function: poly_app reads under row-level security)
          ('app.map_provider_account(uuid,uuid,uuid,date)'), ('app.move_feed_start(uuid,uuid,date,text)'), ('app.feed_start_at(uuid,uuid,date)'),
-         ('app.route_import_drafts(uuid,uuid[])')
+         ('app.route_import_drafts(uuid,uuid[])'),
+         -- POLY-212: the move, and its plan (an invoker function: the preview reads it under row-level security)
+         ('app.move_ledger_account(uuid,uuid,uuid,text[])'), ('app.ledger_account_move_plan(uuid,uuid,uuid)')
 ), member_want(m, r, inh, st, adm) AS (
   -- pg_auth_members, both ways (roles.sql is the source): poly_migrator holds the owner and the eight definer-owner roles
   -- (inherit false, set true, admin false); poly_backup holds pg_read_all_data (its inherit and set are not compared).
