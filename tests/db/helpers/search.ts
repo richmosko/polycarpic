@@ -107,6 +107,33 @@ export const matchStatements = (sent: Sent[]): Sent[] => {
   const at = sent.findIndex((s) => /\bpublic\.entity\b/.test(s.text) && /purged_at\s+IS\s+NULL/i.test(s.text));
   return at < 0 ? [] : sent.slice(at + 1);
 };
+/**
+ * The composer's searched statements, each planned in the composer's own transaction just before it runs: `EXPLAIN (ANALYZE, FORMAT JSON)`
+ * on the same client, so the plan sees exactly the settings the build set there (statement_timeout, enable_seqscan, jit) and the same
+ * snapshot. A searched statement is one after the entity list that names a searched table.
+ */
+export async function composerPlans(u: User, input: Input): Promise<{ answer: SearchAnswer; plans: { text: string; plan: any }[] }> {
+  const search = await composer();
+  return withSession(u.handle, async (tx) => {
+    const c: any = clientOf(tx as never);
+    const plans: { text: string; plan: any }[] = [];
+    let listed = false;
+    const orig = c.query;
+    c.query = async function (this: unknown, ...a: any[]) {
+      const q = a[0];
+      const text: string | undefined = typeof q === 'string' ? q : q?.text;
+      const values: unknown[] | undefined = typeof q === 'string' ? (Array.isArray(a[1]) ? a[1] : undefined) : (q?.values ?? (Array.isArray(a[1]) ? a[1] : undefined));
+      if (text && listed && /\b(raw_transaction|draft|journal_entry|journal_line|ledger_account|custodial_account)\b/.test(text)) {
+        const r = await orig.call(c, `EXPLAIN (ANALYZE, FORMAT JSON) ${text}`, values ?? []);
+        const p = r.rows[0]['QUERY PLAN'];
+        plans.push({ text, plan: (typeof p === 'string' ? JSON.parse(p) : p)[0].Plan });
+      }
+      if (text && /\bpublic\.entity\b/.test(text) && /purged_at\s+IS\s+NULL/i.test(text)) listed = true;
+      return orig.apply(this, a);
+    };
+    try { return { answer: await search(tx, input), plans }; } finally { c.query = orig; }
+  }, { isolation: 'repeatable read' });
+}
 /** `EXPLAIN (ANALYZE, FORMAT JSON)` of one recorded statement, as `u` through withSession (poly_app, under the policy). */
 export async function planAs(u: User, s: Sent): Promise<any> {
   return withSession(u.handle, async (tx) => {
