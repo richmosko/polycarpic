@@ -31,42 +31,49 @@ One migration, `0061_account_move.sql`, written by hand.
 
 **Grants and policy (0061).**
 - `poly_journal` gets `SELECT (number)` and `UPDATE (parent_id, number, nature_class)` on `public.ledger_account`.
-- A new policy, `ledger_account_journal_update`, is `FOR UPDATE TO poly_journal`. Its `USING` and its `WITH CHECK` are the same: `system_key IS NULL AND custodial_account_id IS NULL AND app.has_role(entity_id, 'manager')`.
+- A new policy, `ledger_account_journal_update`, is `FOR UPDATE TO poly_journal USING (app.has_role(entity_id, 'manager')) WITH CHECK (system_key IS NULL AND custodial_account_id IS NULL AND app.has_role(entity_id, 'manager'))`.
+  - `USING` carries no system filter. A filter there would make PostgreSQL skip system rows silently, both when locking and when updating (MF1).
+  - A write to a system or custodial row fails `WITH CHECK` with 42501.
 - `poly_app` gains nothing. Its UPDATE stays `{name, inactive_at, contra}`.
-- Catalog pin: among `poly_journal`-owned functions, only `move_ledger_account` contains an UPDATE of `ledger_account`, and only `remove_ledger_account` a DELETE.
+- Catalog pins (SC8):
+  - Among `poly_journal`-owned functions, only `move_ledger_account` holds `UPDATE … ledger_account` (case-insensitive; `ONLY` and `public.` optional), and only `remove_ledger_account` holds a DELETE.
+  - No `poly_journal` function holds a dynamic `EXECUTE`.
+  - No login role is a member of `poly_journal`.
+  - No BEFORE UPDATE trigger function on `ledger_account` assigns `NEW.parent_id`, `NEW.number` or `NEW.nature_class`.
 
-**Steps, in this order.**
-1. **Manager and account.** `app.has_role(p_entity, 'manager')` must hold, and the account must exist in `p_entity`; otherwise 42501 with the row-policy text (as in `M/0052…:415–425`).
-2. **The account's row.** Lock it: `SELECT … FOR UPDATE`.
-3. **The counter.** Lock it: `PERFORM 1 FROM public.entity_journal_counter WHERE entity_id = p_entity FOR UPDATE`.
-   - This is the entity's chart lock. Moves in one entity run one at a time, so each one's cycle check and number picks see the result of the one before.
-   - A posting takes the same lock when its entry is inserted, before its lines lock their accounts (`M/0042…:388`). The lock order is therefore the same for both.
-4. **The target.** Lock it: `SELECT … FOR NO KEY UPDATE` on `p_parent` in `p_entity`, as `lockParent` does for an add (`chart.ts:63–65`). If it is not found: 42501.
-5. **The subtree, one level at a time.** Start from the account. While the last level is not empty, lock its children: `SELECT id FROM public.ledger_account WHERE entity_id = p_entity AND parent_id = ANY(<the last level's ids>) FOR UPDATE`.
-   - Each level is read in a new statement, after the level above it is locked, so it sees every child that has committed.
-   - Once a row is locked, no child can be added under it. An add waits in `lockParent`, and the parent foreign key's KEY SHARE is blocked by FOR UPDATE.
-   - So the set is complete without a retry **(unmeasured; R3)**.
-6. **Checks.** Run §3, in its order.
-7. **Plan.** `SELECT … FROM app.ledger_account_move_plan(p_entity, p_account, p_parent)` (§4).
-   - If the plan's `to_number`s, in plan order, differ from `p_expect`, refuse with `preview_stale`.
-   - `p_expect` is required: a NULL or an empty array is `preview_stale` as well.
-8. **Write, from the top down.**
+**Steps, in this order.** Every read and every lock names `entity_id = p_entity`. Each lock and each UPDATE checks its row count: exactly one row for a single account, and for a subtree level exactly the rows that level read. A count that differs raises 42501 with the row-policy text. Nothing is ever skipped silently (SC1).
+1. **Manager.** `app.has_role(p_entity, 'manager')` must hold. Otherwise 42501 with the row-policy text (as in `M/0052…:415–425`).
+2. **Isolation.** Unless `current_setting('transaction_isolation') = 'read committed'`, the definer raises 40001 `ledger account move needs read committed`, and the routes answer `busy`. Under a snapshot, step 6 could miss a child that was committed after the snapshot was taken (MF3, SC6).
+3. **The counter.** `PERFORM 1 FROM public.entity_journal_counter WHERE entity_id = p_entity FOR UPDATE`.
+   - This is the entity's chart lock, and it is taken first (MF4).
+   - Two moves in one entity run one after the other, so each one's cycle check and number picks see the other's result.
+   - A posting takes this same lock first, when its entry is inserted (`M/0042…:388`), and only then locks its accounts through its lines. The posting and the move therefore take their locks in the same order.
+4. **The account.** `SELECT … FOR UPDATE` in `p_entity`. If it is not found: 42501.
+5. **The target.** `SELECT … FOR NO KEY UPDATE` on `p_parent` in `p_entity`, as `lockParent` does for an add (`chart.ts:63–65`). If it is not found: 42501. A system target, such as a group root, a nature parent or Credit cards, is locked like any other, because the policy's `USING` has no system filter (§2 policy).
+6. **The subtree, one level at a time.**
+   - Start from the account. While the last level is not empty, run `SELECT id FROM public.ledger_account WHERE entity_id = p_entity AND parent_id = ANY(<the last level's ids>) FOR UPDATE`.
+   - Each level is read in a new statement, after the level above it is locked, so it sees every child that has committed. Once a row is locked, no child can be added under it: an add waits in `lockParent`, and FOR UPDATE blocks the KEY SHARE the parent foreign key needs. The set is therefore complete without a retry, under read committed (step 2) **(unmeasured; R3, R5)**.
+   - The count includes the account. When it passes 500, the walk stops at the 501st row and refuses `too_many`, so a large subtree is never fully locked (SC10).
+7. **Checks.** §3, in its order.
+8. **Plan.** `SELECT … FROM app.ledger_account_move_plan(p_entity, p_account, p_parent)` (§4).
+   - If the plan's `to_number` list, in plan order, differs from `p_expect`, refuse with `preview_stale`.
+   - A NULL or an empty `p_expect` is also `preview_stale`.
+9. **Write, from the top down.**
    - The account first: `UPDATE … SET parent_id = p_parent, number = <to>, nature_class = <N>`.
    - Then each descendant, in plan order (depth ascending, then old number `COLLATE "C"`): `UPDATE … SET number = <to>, nature_class = <N>`.
-   - *N* is the target's nature (§4). A row whose number and nature would not change is left out of the write.
-   - Each parent is written before its children, so when the guard (§5) checks a child it reads the parent's new number and nature.
-   - No new number equals any number in use, the subtree's old numbers included (§4). The unique key therefore never trips partway through.
-9. **Return** the plan.
+   - *N* is the target's nature (§4). Each parent is written before its children, so the guard (§5) checking a child reads the parent's new number and nature.
+   - No new number equals any number in use, the subtree's old numbers included (§4), so the unique number key cannot trip partway through. If it ever does, the 23505 maps to `preview_stale` (SC12).
+10. **Return** the plan.
 
-**Deadlocks (unmeasured).** An edit of a descendant locks that row and then the counter: the contra trigger's C4 (`M/0059…:198`) and the lifecycle trigger both work this way. Meanwhile a move holds the counter and waits for the row. PostgreSQL aborts one side with 40P01, and that transaction rolls back whole. The move routes map 40P01 and 40001 to `busy`. Test R4 runs both orders.
+**Deadlocks (unmeasured).** Moves, postings, and inactive and contra edits all queue on the counter. One inversion remains. An inactive or contra edit of a descendant locks that row first, and then the counter (the contra trigger's C4, `M/0059…:198`, and the lifecycle trigger). A move then holds the counter while it waits for that row. PostgreSQL aborts one side with 40P01, and that transaction rolls back whole. The routes answer `busy`. A move against a posting, or against another move, never deadlocks (R4, SC7).
 
 ## 3. Checks: the first refusal wins
 
 | # | Refused when | Code |
 |---|---|---|
-| M1 | The account has a `system_key` or a `custodial_account_id`. | `not_editable` |
+| M1 | The account, or any row locked under it in step 6, has a `system_key` or a `custodial_account_id` (SC2). | `not_editable` |
 | M2 | `p_parent` is the account's current parent. | `same_parent` |
-| M3 | `p_parent` is the account itself, or is in the subtree locked in step 5. | `cycle` |
+| M3 | `p_parent` is the account itself, or is in the subtree locked in step 6. | `cycle` |
 | M4 | The target cannot take the account. Any one of these: (a) it has a `custodial_account_id`; (b) its key is `suspense`, `cash_in_transit`, `opening_balance_equity`, `st_gain`, `lt_gain` or `reconciliation_adjustments`; (c) it is `legacy_expenses` or sits under it; (d) the account is active and the target is inactive. | `bad_parent` |
 | M5 | The target's class is not the account's class (R1). | `wrong_class` |
 | M6 | At the target's root: the account is tagged and the root is not its tag's group, or the account is untagged and the root is a category group (R3, R4). | `bad_tag` |
@@ -82,8 +89,14 @@ One migration, `0061_account_move.sql`, written by hand.
 - `SECURITY INVOKER`, `STABLE`, `SET search_path = ''`, owned by `poly_owner`.
 - EXECUTE is held by `poly_app` and `poly_journal`. It is added to gate-check's `app_execute`.
 - The preview runs it as `poly_app`, under row-level security. The writer runs it as `poly_journal`. It is the one implementation of a move's numbers.
-- It refuses 42501 unless `app.has_role(p_entity, 'manager')` holds.
-- It runs §3's checks, raising the same messages, so a preview of a refused move gets the move's own code. It takes no lock.
+- It takes no lock. It works in this order (SC3, SC4), and every read names `entity_id = p_entity`:
+  1. 42501 unless `app.has_role(p_entity, 'manager')` holds;
+  2. the account in `p_entity`, else 42501;
+  3. the target in `p_entity`, else 42501;
+  4. the subtree count, refusing `too_many` above 500 before any numbering (SC10);
+  5. §3's checks, with the same messages as the move.
+
+  So a preview of a refused move gets the move's own code, and nothing about another entity's account is ever reported.
 
 **Row order.** The account at depth 0, then its subtree by depth, then by old number `COLLATE "C"`.
 
@@ -114,11 +127,17 @@ One migration, `0061_account_move.sql`, written by hand.
 
 These checks read the stored parent row, not the plan. A fault in the plan's arithmetic therefore meets a check that does not share its source (G2).
 
-**`ledger_account_40_parent_lock` (F2).** `app.refuse_custodial_reparent()` is replaced so that it tests `OLD.custodial_account_id IS NOT NULL` only (`M/0036…:36`). Its text is unchanged. Hand-added assets under a nature parent may now move. Custodial sub-accounts may not, for every role.
+**`ledger_account_40_parent_lock` (F2, MF2).** `app.refuse_custodial_reparent()` is re-created from its latest body, 0054's (`M/0054…:70–88`).
+- Its first branch tests `OLD.custodial_account_id IS NOT NULL` only.
+- The `nature_class` test and the `tax_tag` branch are removed.
+- The system-and-root branch stays.
+- The two texts that remain are unchanged.
+
+So every role is refused a reparent of a custodial, system or root row. Hand-added assets under a nature parent, and tagged categories, may now move (SC5).
 
 ## 6. Routes, the preview, and codes
 
-**Routes.** Both are for managers only. Anyone else, a viewer included, gets the chart routes' single 404. Both go into `permission-matrix.json` and the chart write rate bucket. Refusals use the chart routes' `refuse(status, code)` body.
+**Routes.** Both are for managers only. Anyone else, a viewer included, gets the chart routes' single 404. Both go into `permission-matrix.json` and draw on the `account` rate bucket. Refusals use the chart routes' `refuse(status, code)` body.
 
 1. **Preview:** `GET /api/v1/entities/{id}/accounts/{accountId}/move-preview?parentId=<uuid>`. Response `200`:
 
@@ -142,7 +161,7 @@ These checks read the stored parent row, not the plan. A fault in the plan's ari
 **When the chart changes between preview and Save.**
 - The move runs every check again, under its locks.
 - A change that makes the move illegal gets its own code. For example: the target removed → `not_found`; the target made inactive → `bad_parent`; a same-named account added under the target → `duplicate`.
-- A change that leaves the move legal but changes any number gets `preview_stale` (409), and nothing is written. Examples: another add or move under the target, or an account added under the moving one.
+- A change that leaves the move legal but changes any number gets `preview_stale` (409), and nothing is written. A subtree that has grown past 500 gets `too_many`. Examples: another add or move under the target, or an account added under the moving one.
 - On `preview_stale` the dialog fetches the preview again and shows the new numbers. The manager saves again.
 - A change elsewhere in the chart that leaves the numbers the same does not refuse.
 
@@ -150,7 +169,7 @@ These checks read the stored parent row, not the plan. A fault in the plan's ari
 
 | Code | HTTP | Database message (23514 unless stated) | Raised by |
 |---|---|---|---|
-| `not_found` | 404 | 42501, row-policy text | not a manager; account or target unseen or in another entity; a malformed id |
+| `not_found` | 404 | 42501, row-policy text | not a manager (a locked seat included); account or target unseen or in another entity; a malformed id; a row count that differs (§2) |
 | `not_editable` | 422 | `ledger account % is a system or custodial account; it cannot be moved` | M1, guard |
 | `same_parent` | 422 | `ledger account % is already under account %` | M2 |
 | `cycle` | 422 | `ledger account % cannot move under itself or an account beneath it` | M3, guard |
@@ -158,12 +177,13 @@ These checks read the stored parent row, not the plan. A fault in the plan's ari
 | `wrong_class` | 422 | R1's `ledger account % class % differs from its parent's class %` | M5, guard |
 | `bad_tag` | 422 | R3's `… under a category group needs a tax tag`; R4's `… tax tag % does not belong to its group` | M6, guard |
 | `contra_parent` | 422 | R7's `ledger account % is under a contra account and must be contra too` | M7, guard |
+| `too_many` | 422 | `ledger account % moves more than 500 accounts` | plan, step 6 |
 | `range_full` | 422 | `ledger account % has no numbers left under account %` | plan |
 | `too_deep` | 422 | `ledger account % would be nested too deep` (and the guard walk's `… is nested too deep`) | plan, add (§7) |
-| `preview_stale` | 409 | `ledger account % move preview is out of date` | step 7 |
-| `duplicate` | 409 | 23505 on `ledger_account_sibling_name_key` | step 8 |
-| `busy` | 409 | 40P01 or 40001 | the lock races |
-| `invalid` | 400 | a malformed body: `parentId` not a string, or `expect` not an array of strings (at most 1000 items) | route |
+| `preview_stale` | 409 | `ledger account % move preview is out of date`; 23505 on `ledger_account_entity_id_number_key` | step 8, step 9 |
+| `duplicate` | 409 | 23505 on `ledger_account_sibling_name_key` | step 9 |
+| `busy` | 409 | 40P01 or 40001 | the lock races; step 2's isolation refusal |
+| `invalid` | 400 | a malformed body: `parentId` not a string, or `expect` not an array of 1–500 strings of 1–20 characters each | route |
 
 `packages/ledger/src/chart.ts` maps each message by how it ends, as `editAccount` does (`chart.ts:270–276`).
 
@@ -193,7 +213,9 @@ A number holds at most 20 characters (`ledger.ts:113`). A parent whose number is
 
 - **Audit.** `ledger_account_50_audit_account_upd` is re-created as `AFTER UPDATE OF name, inactive_at, contra, parent_id, number, nature_class`, and its WHEN gains the three columns. Inside the definer, `pg_trigger_depth()` is 1, so the existing guard lets the row be written. After today's three branches, `app.audit_account_change` writes one of these:
   - `account.moved`: `{ account_id, from_parent_id, to_parent_id, from_number, to_number, from_nature, to_nature }` when `parent_id` changed;
-  - `account.renumbered`: `{ account_id, from_number, to_number, from_nature, to_nature }` when only the number or the nature changed.
+  - `account.renumbered`: `{ account_id, moved_account_id, from_number, to_number, from_nature, to_nature }` when only the number or the nature changed. `moved_account_id` is read from the parent walk: it is the nearest ancestor whose `parent_id` changed in this transaction, which the definer records with `set_config('app.moved_account', …, true)` before step 9.
+
+  No payload carries a name (SC9).
 
   A move with *n* accounts under it writes 1 + *n* rows. seceng reads the payloads.
 - **Chain.** No line, entry or chain row is written. The chain encodes `account_id` only (`fields-v1.json:7`).
@@ -209,7 +231,7 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
 ## 10. Tests (qa writes them red first)
 
 **Refusals and raw paths**
-- **R1.** Every code in §6, for the preview and for the move, checked by code and by database text, each beside a passing case. `not_found` is one byte-equal 404 across these callers: a viewer, a non-member, another entity's account, and another entity's target.
+- **R1.** Every code in §6, for the preview and for the move, checked by code and by database text, each beside a passing case. `not_found` is one byte-equal 404 across these callers: a viewer, a non-member, another entity's account, and another entity's target. The foreign cases are run by a caller who manages both entities (SC3, SC4).
 - **R2.** Raw writes:
   - a raw `poly_app` UPDATE of `parent_id`, `number` or `nature_class` is refused 42501;
   - a raw `poly_journal` UPDATE of a system row is refused by the policy;
@@ -224,7 +246,7 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
   - a move against an inactive edit of a descendant;
   - a move against a posting to the moved account.
 
-  In every case the loser gets a clean code or `busy`, and nothing partial is left behind.
+  In every case the loser gets a clean code or `busy`, and nothing partial is left behind. A move against a posting and a pair of crossing moves never end in 40P01 in either order: the crossing pair ends in one `cycle` and no `busy` (SC7).
 
 **Numbers**
 - **N1. Where an account lands.**
@@ -241,22 +263,53 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
   - The preview's `nature` is null when nothing changes.
 
 **Guards**
-- **G1. Guard texts.** Each check of the UPDATE branch (R1–R8, the cycle, P2, P4, P7) refuses with its own text when the definer's checks are bypassed. The bypass is a planted, test-only copy of the writer without steps 6–7.
+- **G1. Guard texts.** Each check of the UPDATE branch (R1–R8, the cycle, P2, P4, P7) refuses with its own text when the definer's checks are bypassed. The bypass is a planted, test-only copy of the writer without steps 7–8. The planted copy is dropped in `finally` (SC11).
 - **G2. Planted plan fault.** A plan planted to add one to a descendant's last digit is refused by P7 in the guard.
 
 **Effects**
-- **A1. Audit.** One `account.moved` row and *n* `account.renumbered` rows, with their exact payloads. `write_seq` has moved.
+- **A1. Audit.** One `account.moved` row and *n* `account.renumbered` rows, each with its exact key set, `moved_account_id` included and no name. `write_seq` has moved (SC9).
 - **C1. Chain.** A move of an account that holds lines leaves these unchanged: line count, line ids, `account_id`s, the chain head, and `app.verify_chain`.
 - **K1. Copy.** POLY-209's T3, run on a source with a moved subtree and a moved template row, matches row for row.
 - **F1. The add.** An add at the fifth suffix level gets `too_deep` 422. The ChartTree `add` is null there.
 - **T1. Hints.** `canMove` and `moveTargets`, checked against the preview. Every target offered previews without a refusal, and every target left out is refused.
 
+**Added with seceng's read (4163c019)**
+- **R5. Isolation.** A move inside `withSession({ isolation: 'repeatable read' })` gets `busy` (40001), and nothing is written. Plant: drop the check, run R3 under repeatable read, and a child is left with its old prefix (SC6).
+- **R6. A hidden descendant.** A test policy hides one descendant from `poly_journal`. The move raises, and nothing is changed. Plant: the old `USING` with the system filter makes N1 under a group root answer `not_found`. Without the row-count check, the hidden child keeps its old number (SC1).
+- **R7. A system row in the subtree.** The superuser plants a system row under a hand-added account. Moving the ancestor gets `not_editable` (SC2).
+- **P1. The parent lock.** Inside a rolled-back transaction, the superuser disables `30_shape` and tries to reparent a system row, a root and a custodial row. Each gets `40_parent_lock`'s own text. A tagged row and a nature-classed hand-added row both pass (SC5).
+- **L1. The cap.** For both the preview and the move:
+  - 500 accounts pass;
+  - 501 gets `too_many` before any numbering (plant: remove the cap, and the preview answers 200);
+  - an `expect` of 501 items is `invalid`, and so is an item of 21 characters.
+
+  qa times the 500-account move, and a figure over 2 s goes to the lead (SC10).
+- **N5. A number clash.** A planted 23505 on the number key gets `preview_stale`, not a 500 (SC12).
+
 **Catalog**
+- SC8's four pins (§2), in a file of their own so that a leaked planted writer turns them red.
 - The grants and the policy.
 - The definer's and the plan's owner, security type, search path and EXECUTE.
 - The event lists of `30_shape` and `50_audit_account_upd`.
 - `40_parent_lock`'s body.
 - The drill trigger list, unchanged.
+
+**seceng's conditions and the tests that prove them** (seceng-212-read.md @ 4163c019 §5)
+
+| SC | Test |
+|---|---|
+| SC1 | N1 (under a group root and a nature parent), R6 |
+| SC2 | R7 |
+| SC3 | R1 (caller manages both entities) |
+| SC4 | R1 (locked seat; check order) |
+| SC5 | P1 |
+| SC6 | R5 |
+| SC7 | R4 |
+| SC8 | Catalog (separate file) |
+| SC9 | A1 |
+| SC10 | L1 |
+| SC11 | R2, G1, G2 |
+| SC12 | A1, C1, K1, F1, T1, N5 |
 
 ## 11. Who builds what
 
@@ -274,31 +327,17 @@ Order: the ruling, then seceng's read and ux-212's states, then qa's reds, then 
 
 ## Addendum 1
 
-The lead's ruling on the `expect` gap, and seceng-212-read.md @ 1bb2aa09 folded in. SC1–SC12 there are conditions of this ruling, each tested as that table says. Where an item below and §2–§10 differ, this addendum wins.
+What changed from 568da8bb. It comes from the lead's ruling on the `expect` gap and from seceng-212-read.md @ 4163c019. Each change has already been made in its own section above; this is only the list.
 
-1. **MF1. The update policy.**
-   - `USING (app.has_role(entity_id, 'manager'))`.
-   - `WITH CHECK (system_key IS NULL AND custodial_account_id IS NULL AND app.has_role(entity_id, 'manager'))`.
-   - Each lock in steps 2, 4 and 5 checks its row count, and so does each UPDATE in step 8: exactly 1 per row, or the definer raises.
-   - Step 6 refuses `not_editable` if any subtree row has a `system_key` or a `custodial_account_id` (SC2).
-2. **MF4. Step order.**
-   1. The manager check.
-   2. The isolation check (item 3).
-   3. The counter lock.
-   4. The account, read in `p_entity` and locked.
-   5. The target, read in `p_entity` and locked.
-   6. The subtree.
-   7. The checks.
-
-   The plan does the same: the manager check, then the account in `p_entity`, then the target in `p_entity`, and only then any check that reads the target. Every read carries `entity_id = p_entity` (SC3, SC4).
-3. **MF3. Isolation.** The definer raises 40001 unless `current_setting('transaction_isolation') = 'read committed'`. The route maps that to `busy` (SC6).
-4. **MF2. The parent lock.** F2 starts from 0054's body (`M/0054…:70–88`), not 0036's. It keeps three refusals: a custodial row (testing `custodial_account_id` only), a system row, and a root, each with its text unchanged. It drops the `nature_class` test and the `tax_tag` branch. The tag branch also refused every tagged category today, which inventory §1 missed (SC5).
-5. **`too_many` (422).** This replaces seceng's proposed `too_large`.
-   - The plan refuses when the move covers more than 500 accounts, the moved one included. The message is `ledger account % moves more than 500 accounts`, and it is raised before any numbering.
-   - The route caps `expect` at 500 items of at most 20 characters each; anything else is `invalid`.
-   - qa times a 500-account move; a figure over 2 s goes to the lead.
-6. **Smaller changes.**
-   - `account.renumbered` gains `moved_account_id`. No payload carries a name (SC9).
-   - A 23505 on `ledger_account_entity_id_number_key` maps to `preview_stale` (SC12).
-   - The catalog gains SC8's pins.
-   - SECURITY is changed per seceng §6, at the build sha.
+1. **MF1 — the policy.** `USING` checks the manager only; `WITH CHECK` keeps the system and custodial filter. Every lock and UPDATE checks its row count. M1 covers the whole subtree (§2, §3).
+2. **MF4 — the order.** The manager check, then isolation, the counter, the account, the target, the subtree and the checks. The plan reads the account and the target in `p_entity` before any check that reads the target (§2, §4).
+3. **MF3 — isolation.** Outside read committed the definer raises 40001, which answers `busy`, and R5 tests it (§2 step 2).
+4. **MF2 — the parent lock.** F2 starts from 0054's body and keeps the system-and-root refusal (§5).
+5. **`too_many`.** A move of more than 500 accounts, the moved one included, is refused before any numbering, both in the plan and in the step 6 walk, which stops at the 501st row. `expect` takes 1 to 500 items of 1 to 20 characters (§2, §4, §6, L1).
+6. **The rest.**
+   - `moved_account_id` is added to `account.renumbered` (§8).
+   - A 23505 on the number key gives `preview_stale` (§2, §6).
+   - The `account` rate bucket.
+   - SC8's catalog pins.
+   - The SC-to-test table (§10).
+   - SECURITY per seceng's §6, at the build sha.
