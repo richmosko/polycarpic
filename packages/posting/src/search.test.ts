@@ -1,7 +1,7 @@
 // POLY-225 SC2, SC8 and ruling §3's order, without a database: a counting fake transaction records each statement's text and parameters.
 import type { Tx } from '@poly/db';
 import { describe, expect, it } from 'vitest';
-import { search, searchQuery, toTsquery } from './search.ts';
+import { search, searchQuery, tsqueryOf } from './search.ts';
 
 type Call = { text: string; params: unknown[] };
 
@@ -72,7 +72,7 @@ describe('search: statement order (ruling §3) and SC2', () => {
     const { tx, calls } = fakeTx(visible as string[] | null);
     const out = await search(tx, { q: 'bank' });
     expect(calls.length).toBe(2);
-    expect(out).toEqual({ entities: [], accounts: [], posted: [], unposted: [], journalEntry: [], totals: { accounts: 0, posted: 0, unposted: 0 } });
+    expect(out).toEqual({ entities: [], accounts: [], posted: [], unposted: [], journalEntry: null, totals: { accounts: 0, posted: 0, unposted: 0 } });
   });
 
   it('SC2: visible but every entity purged: no match statement', async () => {
@@ -116,7 +116,7 @@ describe('searchQuery (SC8)', () => {
     expect(q.kind).toBe('words');
     if (q.kind !== 'words') return;
     expect(q.tokens).toEqual(['a', 'b', 'x'.repeat(32), '1', '2', '3', '4', '5']);
-    expect(toTsquery(q.tokens)).toBe(`a:* & b:* & ${'x'.repeat(32)}:* & 1:* & 2:* & 3:* & 4:* & 5:*`);
+    expect(tsqueryOf(q.tokens)).toBe(`a:* & b:* & ${'x'.repeat(32)}:* & 1:* & 2:* & 3:* & 4:* & 5:*`);
   });
 
   it('<2> leaves the digit alone', () => expect(searchQuery('<2>')).toEqual({ kind: 'words', tokens: ['2'], prefix: '<2>' }));

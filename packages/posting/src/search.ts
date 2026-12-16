@@ -3,7 +3,7 @@
 // with that array bound besides the policy. No entity id comes from the client and the server chooses none. A read and nothing else; no
 // statement here names raw_transaction_payload or selects raw_transaction.memo, and nothing differs by role.
 import { sql, type Tx } from '@poly/db';
-import { searchAccounts, searchJournal, searchPosted, type Found, type SearchAccountHit, type SearchMatch, type SearchPostedHit } from '@poly/ledger';
+import { searchAccounts, searchJournal, searchPosted, type Found, type SearchAccountHit, type SearchJournalHit, type SearchMatch, type SearchPostedHit } from '@poly/ledger';
 import { decimalOf, scaled } from './checks.ts';
 import { BANK_TEXT_MAX, payeeOf } from './list.ts';
 import { cleanBankText } from './text.ts';
@@ -22,16 +22,14 @@ export const SEARCH_TIMEOUT_MS = 3000;
 export const SEARCH_TRANSACTION_TIMEOUT_MS = 4000;
 const MAX_TOKENS = 8;
 const MAX_TOKEN_CHARS = 32;
-const JOURNAL_ID = /^je-?0*([0-9]{1,18})$/i;
+/** Ruling §1: a whole query that is a Journal ID. */
+export const JOURNAL_ID = /^je-?0*([0-9]{1,18})$/i;
 const CATEGORY_MAX = 100;
 
 export type SearchAccountRow = SearchAccountHit;
-export interface SearchPostedRow extends Omit<SearchPostedHit, 'kind'> {
-  kind: 'imported' | 'manual';
-}
-export interface SearchJournalRow extends Omit<SearchPostedHit, 'kind'> {
-  kind: 'imported' | 'manual' | 'ledger';
-}
+export type SearchPostedRow = SearchPostedHit;
+/** `live` false (a reversal, or reversed) opens in the General Ledger at #je-<n>; live opens as its posted row. */
+export type SearchJournalRow = SearchJournalHit;
 export interface SearchUnpostedRow {
   entityId: string;
   rawTransactionId: string;
@@ -42,12 +40,12 @@ export interface SearchUnpostedRow {
   currency: string;
   bankAccount: string | null;
 }
-export interface SearchResult {
+export interface SearchAnswer {
   entities: { id: string; name: string }[];
   accounts: SearchAccountRow[];
   posted: SearchPostedRow[];
   unposted: SearchUnpostedRow[];
-  journalEntry: SearchJournalRow[];
+  journalEntry: SearchJournalRow | null;
   totals: { accounts: number; posted: number; unposted: number };
 }
 
@@ -64,19 +62,24 @@ export function searchQuery(q: string): SearchQuery | null {
   const text = normalizeQuery(q);
   const je = JOURNAL_ID.exec(text);
   if (je) return { kind: 'journal', number: je[1]! };
-  const tokens = text
+  const tokens = searchTokens(text);
+  return tokens.length === 0 ? null : { kind: 'words', tokens, prefix: text.toLowerCase() };
+}
+
+/** SC8's tokens: NFKC, split on anything not a letter or digit, at most 8, each cut to 32 characters (code points). */
+export const searchTokens = (q: string): string[] =>
+  q
+    .normalize('NFKC')
     .split(/[^\p{L}\p{N}]+/u)
     .filter((t) => t.length > 0)
     .slice(0, MAX_TOKENS)
     .map((t) => [...t].slice(0, MAX_TOKEN_CHARS).join(''));
-  return tokens.length === 0 ? null : { kind: 'words', tokens, prefix: text.toLowerCase() };
-}
 
-/** `tok1:* & tok2:*`: word prefixes, AND across words. A token holds only letters and digits, so no operator reaches the parser. */
-export const toTsquery = (tokens: readonly string[]): string => tokens.map((t) => `${t}:*`).join(' & ');
+/** `tok1:* & tok2:*`: word prefixes, AND across words; null for no token. A token holds only letters and digits, so no operator reaches the parser. */
+export const tsqueryOf = (tokens: readonly string[]): string | null => (tokens.length === 0 ? null : tokens.map((t) => `${t}:*`).join(' & '));
 
 const money = (amount: string): string => decimalOf(scaled(amount)!);
-const empty = (entities: SearchResult['entities']): SearchResult => ({ entities, accounts: [], posted: [], unposted: [], journalEntry: [], totals: { accounts: 0, posted: 0, unposted: 0 } });
+const empty = (entities: SearchAnswer['entities']): SearchAnswer => ({ entities, accounts: [], posted: [], unposted: [], journalEntry: null, totals: { accounts: 0, posted: 0, unposted: 0 } });
 
 /** Not posted yet: unposted bank rows whose payee matches, newest first, then payee, amount, id. */
 async function searchUnposted(tx: Tx, entityIds: readonly string[], m: SearchMatch, limit: number): Promise<Found<SearchUnpostedRow>> {
@@ -105,28 +108,22 @@ async function searchUnposted(tx: Tx, entityIds: readonly string[], m: SearchMat
   };
 }
 
-const clean = <K extends string>(h: Omit<SearchPostedHit, 'kind'> & { kind: K }): Omit<SearchPostedHit, 'kind'> & { kind: K } => ({
+const clean = <H extends SearchPostedHit>(h: H): H => ({
   ...h,
-  label: h.kind === 'imported' ? payeeOf(h.label) : h.label,
+  label: h.kind === 'bank' ? payeeOf(h.label) : h.label,
   memoMatch: h.memoMatch === null ? null : cleanBankText(h.memoMatch, BANK_TEXT_MAX) || null,
   amount: money(h.amount),
 });
-
-/** Test seam only (ruling §6, SC5): awaited after the timeouts are set and before anything is read. Production never sets it. */
-export interface SearchHooks {
-  afterTimeout?: ((tx: Tx) => Promise<void>) | undefined;
-}
 
 /**
  * One search, on a transaction from withSession(handle, fn, { isolation: 'repeatable read' }). Statement order (ruling §3): the timeouts, the
  * membership array, the entity list, then each group with the array bound. SC2: no visible entity, no match statement.
  */
-export async function search(tx: Tx, input: SearchInput, hooks?: SearchHooks): Promise<SearchResult> {
+export async function search(tx: Tx, input: SearchInput): Promise<SearchAnswer> {
   const query = searchQuery(input.q);
   if (query === null) return empty([]);
   await tx.execute(sql`SELECT pg_catalog.set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true),
     pg_catalog.set_config('transaction_timeout', ${String(SEARCH_TRANSACTION_TIMEOUT_MS)}, true)`);
-  await hooks?.afterTimeout?.(tx);
   const visible = (await tx.execute<{ ids: string[] | null }>(sql`SELECT app.visible_entities() AS ids`)).rows[0]?.ids ?? [];
   if (visible.length === 0) return empty([]);
   const entities = (
@@ -137,10 +134,12 @@ export async function search(tx: Tx, input: SearchInput, hooks?: SearchHooks): P
   const ids = entities.map((e) => e.id);
   const out = empty(entities);
   if (query.kind === 'journal') {
-    out.journalEntry = (await searchJournal(tx, ids, query.number)).map(clean);
+    // At most one per entity; the first by entity name is the answer (ruling §4 names one journalEntry).
+    const hit = (await searchJournal(tx, ids, query.number))[0];
+    out.journalEntry = hit === undefined ? null : clean(hit);
     return out;
   }
-  const m: SearchMatch = { tsquery: toTsquery(query.tokens), prefix: query.prefix };
+  const m: SearchMatch = { tsquery: tsqueryOf(query.tokens)!, prefix: query.prefix };
   const want = (g: SearchGroup) => input.group === undefined || input.group === g;
   const limitOf = (g: SearchGroup) => (input.group === undefined ? SEARCH_LIMITS[g] : SEARCH_LIMITS.group);
   if (want('accounts')) {

@@ -29,7 +29,7 @@
     "route": { "type": "string", "pattern": "^(?!.*\\d{4})/[A-Za-z0-9_./\\[\\]-]*$", "maxLength": 128 },
     "method": { "type": "string", "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] },
     "status": { "type": "integer", "minimum": 100, "maximum": 599 },
-    "outcome": { "type": "string", "enum": ["ok", "denied", "error", "refused"] },
+    "outcome": { "type": "string", "enum": ["ok", "denied", "error", "refused", "aborted"] },
     "latency_ms": { "type": "number", "minimum": 0 },
     "job": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]*$", "maxLength": 64 },
     "migration": { "type": "string", "pattern": "^[0-9]{4}_[a-z0-9_]+$", "maxLength": 128 },

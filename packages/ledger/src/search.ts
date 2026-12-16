@@ -23,15 +23,15 @@ export interface SearchAccountHit {
   path: string;
 }
 
-/** A Posted unit: a posted bank row whose draft links a live entry (`imported`, id = the raw row), or a live hand entry (`manual`, id = the entry). */
+/** A Posted unit: a posted bank row whose draft links a live entry (`bank`, id = the raw row), or a live hand entry (`hand`, id = the entry). */
 export interface SearchPostedHit {
   entityId: string;
-  kind: 'imported' | 'manual';
+  kind: 'bank' | 'hand';
   id: string;
   entryId: string;
   postedDate: string;
   journalNumber: string;
-  /** The bank's payee (imported, uncleaned) or the entry's description. */
+  /** The bank's payee (bank, uncleaned) or the entry's description. */
   label: string;
   /** The names of the entry's lines on accounts that are not custodial, in line order. */
   categories: string[];
@@ -44,9 +44,9 @@ export interface SearchPostedHit {
   bankAccount: string | null;
 }
 
-/** A Journal ID's entry: `ledger` when it is a reversal or no longer live (it opens in the General Ledger). */
-export interface SearchJournalHit extends Omit<SearchPostedHit, 'kind'> {
-  kind: 'imported' | 'manual' | 'ledger';
+/** A Journal ID's entry. `live` false (a reversal, or reversed) opens in the General Ledger; `bank` when a posted bank row links it. */
+export interface SearchJournalHit extends SearchPostedHit {
+  live: boolean;
 }
 
 export interface Found<T> {
@@ -103,7 +103,7 @@ export async function searchAccounts(tx: Tx, entityIds: readonly string[], m: Se
 const live = (e: string) => sql.raw(`${e}.reverses_entry_id IS NULL
   AND NOT EXISTS (SELECT 1 FROM public.journal_entry rv WHERE rv.entity_id = ${e}.entity_id AND rv.reverses_entry_id = ${e}.id)`);
 
-type UnitRow = { kind: 'imported' | 'manual'; entity_id: string; id: string; entry_id: string; posted_date: string; journal_number: string; total: string };
+type UnitRow = { kind: 'bank' | 'hand'; entity_id: string; id: string; entry_id: string; posted_date: string; journal_number: string; total: string };
 
 /**
  * Posted (ruling §1): the Posted tab's units whose payee (a bank row), entry description or any line memo matches. Newest first: date,
@@ -117,13 +117,13 @@ export async function searchPosted(tx: Tx, entityIds: readonly string[], m: Sear
       UNION
       SELECT l.entity_id, l.entry_id FROM public.journal_line l WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.memo_search @@ ${query(m)}
     ), unit AS (
-      SELECT 'imported'::text AS kind, r.entity_id, r.id, d.entry_id, r.posted_date, r.payee AS label, r.amount
+      SELECT 'bank'::text AS kind, r.entity_id, r.id, d.entry_id, r.posted_date, r.payee AS label, r.amount
         FROM public.raw_transaction r
         JOIN public.draft d ON d.entity_id = r.entity_id AND d.raw_transaction_id = r.id
        WHERE r.entity_id = ANY(${ids(entityIds)}) AND r.status = 'posted' AND d.entry_id IS NOT NULL
          AND (r.payee_search @@ ${query(m)} OR EXISTS (SELECT 1 FROM me WHERE me.entity_id = d.entity_id AND me.id = d.entry_id))
       UNION ALL
-      SELECT 'manual'::text, e.entity_id, e.id, e.id, e.posting_date, e.description,
+      SELECT 'hand'::text, e.entity_id, e.id, e.id, e.posting_date, e.description,
              (SELECT sum(l.native_amount) FROM public.journal_line l WHERE l.entity_id = e.entity_id AND l.entry_id = e.id AND l.native_amount > 0)
         FROM public.journal_entry e
         JOIN me ON me.entity_id = e.entity_id AND me.id = e.id
@@ -142,9 +142,9 @@ export async function searchPosted(tx: Tx, entityIds: readonly string[], m: Sear
 type DecorRow = { entry_id: string; label: string; amount: string; currency: string; bank_account: string | null; categories: string[]; memo_match: string | null };
 
 /** The fields each returned unit shows. Bank rows and hand entries are read apart, each with the bound array and the returned ids. */
-async function decorate<K extends string>(tx: Tx, entityIds: readonly string[], m: SearchMatch | null, units: (Omit<UnitRow, 'kind' | 'total'> & { kind: K })[]): Promise<(Omit<SearchPostedHit, 'kind'> & { kind: K })[]> {
+async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | null, units: readonly Omit<UnitRow, 'total'>[]): Promise<SearchPostedHit[]> {
   if (units.length === 0) return [];
-  const rawIds = units.filter((u) => u.kind === 'imported').map((u) => u.id);
+  const rawIds = units.filter((u) => u.kind === 'bank').map((u) => u.id);
   const entryIds = [...new Set(units.map((u) => u.entry_id))];
   // Per entry: its non-custodial lines' account names, its first matching memo, its first custodial line's account, the sum of its debits.
   const entries = await tx.execute<{ entry_id: string; description: string; debits: string; currency: string; custodial: string | null; categories: string[]; memo_match: string | null }>(sql`
@@ -171,7 +171,7 @@ async function decorate<K extends string>(tx: Tx, entityIds: readonly string[], 
   );
   return units.map((u) => {
     const e = byEntry.get(u.entry_id);
-    const raw = u.kind === 'imported' ? raws.get(u.id) : undefined;
+    const raw = u.kind === 'bank' ? raws.get(u.id) : undefined;
     const d: Omit<DecorRow, 'entry_id'> = raw
       ? { label: raw.payee, amount: raw.amount, currency: raw.currency, bank_account: raw.bank_account, categories: e?.categories ?? [], memo_match: e?.memo_match ?? null }
       : { label: e?.description ?? '', amount: e?.debits ?? '0', currency: e?.currency ?? 'USD', bank_account: e?.custodial ?? null, categories: e?.categories ?? [], memo_match: e?.memo_match ?? null };
@@ -193,16 +193,13 @@ async function decorate<K extends string>(tx: Tx, entityIds: readonly string[], 
 }
 
 /**
- * A Journal ID (ruling §1): `journal_number` exact, at most one entry per searched entity, ordered by entity name then id. A live entry linked
- * from a posted bank row opens as that row (the first by date, payee, id); a live hand entry as itself; anything else in the General Ledger.
+ * A Journal ID (ruling §1): `journal_number` exact, at most one entry per searched entity, ordered by entity name then id. An entry linked from
+ * a posted bank row is that row (the newest by date, then payee, id); any other is the entry itself. Not live: a reversal, or reversed.
  */
 export async function searchJournal(tx: Tx, entityIds: readonly string[], journalNumber: string): Promise<SearchJournalHit[]> {
   if (entityIds.length === 0) return [];
-  const res = await tx.execute<{ kind: 'imported' | 'manual' | 'ledger'; entity_id: string; id: string; entry_id: string; posted_date: string; journal_number: string }>(sql`
-    SELECT CASE WHEN NOT (${live('j')}) THEN 'ledger'
-                WHEN b.id IS NOT NULL THEN 'imported'
-                WHEN j.source_ref IN ('manual', 'opening', 'adjustment') THEN 'manual'
-                ELSE 'ledger' END AS kind,
+  const res = await tx.execute<{ kind: 'bank' | 'hand'; live: boolean; entity_id: string; id: string; entry_id: string; posted_date: string; journal_number: string }>(sql`
+    SELECT CASE WHEN b.id IS NOT NULL THEN 'bank' ELSE 'hand' END AS kind, (${live('j')}) AS live,
            j.entity_id, coalesce(b.id, j.id) AS id, j.id AS entry_id, coalesce(b.posted_date, j.posting_date)::text AS posted_date, j.journal_number::text
       FROM public.journal_entry j
       JOIN public.entity en ON en.id = j.entity_id
@@ -214,5 +211,6 @@ export async function searchJournal(tx: Tx, entityIds: readonly string[], journa
       ) b ON true
      WHERE j.entity_id = ANY(${ids(entityIds)}) AND j.journal_number = ${journalNumber}::bigint
      ORDER BY en.name, j.entity_id`);
-  return decorate(tx, entityIds, null, res.rows);
+  const liveOf = new Map(res.rows.map((r) => [r.entry_id, r.live]));
+  return (await decorate(tx, entityIds, null, res.rows)).map((h) => ({ ...h, live: liveOf.get(h.entryId) ?? false }));
 }

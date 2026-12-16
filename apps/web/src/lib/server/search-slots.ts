@@ -110,3 +110,6 @@ export function createSearchSlots(limits: SlotLimits = SLOT_LIMITS) {
 
 export type SearchSlots = ReturnType<typeof createSearchSlots>;
 export const searchSlots = createSearchSlots();
+
+/** Read only (ruling §6 clarifications): one account's running and waiting searches in this process. */
+export const slotCounts = (accountId: string): { running: number; waiting: number } => ({ running: searchSlots.running(accountId), waiting: searchSlots.waiting(accountId) });

@@ -669,9 +669,8 @@ export const ROUTES: readonly ApiRoute[] = [
     responses: {
       200: ok('At most 5 accounts, 8 posted and 5 not posted yet with each total; with `group`, that group alone, at most 50; a Journal ID, journalEntry alone. Never stored (no-store)', searchResult),
       ...changing,
-      413: refusal('too_large: the body is over 1 KiB'),
       415: notJson,
-      422: refusal('bad_query: q is not 2 to 100 characters after NFKC and trim, or the body is not this shape'),
+      422: refusal('bad_query: q is not 2 to 100 characters after NFKC and trim, the body is not this shape, or it is over 1 KiB'),
       429: refusal('too_many: the rate limit, or the caller already has a search running and 3 waiting'),
       503: refusal('search_timeout (the 3 s limit), or busy (the process queue is full)'),
     },

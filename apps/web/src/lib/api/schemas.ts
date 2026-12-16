@@ -697,7 +697,7 @@ export const heldAnswer = z.strictObject({
 });
 
 // POLY-225 ruling §4, §5: header search. The body is closed and at most 1 KB; `q` is 2 to 100 characters after NFKC and trim (checked in the
-// route, answered 422 `bad_query` like any body off this shape). The response carries no actor and nothing that differs by role.
+// route, answered 422 `bad_query` like any body off this shape or over the cap). The response carries no actor and nothing that differs by role.
 export const SEARCH_GROUPS = ['accounts', 'posted', 'unposted'] as const;
 export const SEARCH_BODY_MAX = 1024;
 export const searchBody = z.strictObject({ q: z.string().max(SEARCH_BODY_MAX), group: z.enum(SEARCH_GROUPS).optional() });
@@ -727,7 +727,7 @@ export const searchResult = z.strictObject({
       path: z.string(),
     }),
   ),
-  posted: z.array(z.strictObject({ kind: z.enum(['imported', 'manual']), ...searchPostedFields })),
+  posted: z.array(z.strictObject({ kind: z.enum(['bank', 'hand']), ...searchPostedFields })),
   unposted: z.array(
     z.strictObject({
       entityId: z.uuid(),
@@ -740,6 +740,6 @@ export const searchResult = z.strictObject({
       bankAccount: z.string().nullable(),
     }),
   ),
-  journalEntry: z.array(z.strictObject({ kind: z.enum(['imported', 'manual', 'ledger']), ...searchPostedFields })),
+  journalEntry: z.strictObject({ kind: z.enum(['bank', 'hand']), live: z.boolean(), ...searchPostedFields }).nullable(),
   totals: z.strictObject({ accounts: z.int().min(0), posted: z.int().min(0), unposted: z.int().min(0) }),
 });
