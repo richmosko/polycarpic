@@ -14,7 +14,8 @@ export { EXPORT_CONTENT_TYPE } from './export-types.ts';
 export * from './custodial.ts';
 export { adjustmentMatches, openingsBefore, heldInfo, type AdjustmentMatch, type OpeningBefore, type HeldInfo } from './review-reads.ts';
 export { mapProviderAccount, type MappedProviderAccount, moveFeedStart, feedPreview, heldRows, type HeldRow } from './feeds.ts';
-export * from './chart.ts';
+// Named, not `export *`: createAccountAt stays inside the package (POLY-209 T5).
+export { GROUP_KEYS, chartTree, cleanAccountName, createAccount, renameAccount, editAccount, setAccountInactive, removeAccount, type GroupKey, type CreateAccountInput, type EditAccountInput } from './chart.ts';
 export * from './reads.ts';
 export { netWorth, netWorthSeries, balanceSheet, accountGroups, liabilityAccounts, recentHandEntries, type RecentHandEntry, type LiabilityAccount, type NetWorthAt, type NetWorthPair, type SeriesRange, type SeriesPoint, type SheetGroup, type BalanceSheet, type GroupAccount, type NatureGroup } from './dashboard.ts';
 
@@ -28,6 +29,7 @@ export { ungroupImportEntry, type ImportUngroupBody, type ImportUngrouped } from
 export { combineImportEntries, type ImportCombineBody, type ImportCombined } from './import-combine.ts';
 export { pairBankLines, type PairLine, type PairRow } from './pair.ts';
 // POLY-209 ruling §2, §4: the chooser's reads, the copy and its cap.
+export { chartTemplates, templateRows, copySources, copyPreview, copyChart } from './chart-copy.ts';
 export { COPY_ROW_CAP, COPY_ROW_REASONS, type ChartPreview, type ChartPreviewRow, type ChartTemplateOption, type CopyRowReason, type CopySource } from './chart-types.ts';
 export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, entryTrails, bankLinesOf, type BankLine, type ManualEntry, type ManualEntryLine, type TrailEntry, type TrailSuccessor } from './manual-reads.ts';
 import type { Decimal } from './errors.ts';

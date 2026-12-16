@@ -93,6 +93,10 @@ export interface EntryAccount {
   lockedAccount: boolean;
   /** The system key the picker words its texts by (`#picker-*`), or null. */
   systemKey: string | null;
+  /** POLY-209 §2 picker data: the class root's number and stored name (the group header), and the depth below it (a root's child is 1). */
+  groupNumber: string;
+  groupName: string;
+  depth: number;
 }
 /** The two routes' bodies. Set opening balance names its account; its correction does not (the account is the original's). */
 export type PostBody =

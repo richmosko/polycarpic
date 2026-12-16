@@ -143,6 +143,34 @@ function sideOf(cls: ChartRow['class'], contra: boolean): 'debit' | 'credit' {
  * POLY-215: under a contra parent the account is contra whatever `contra` says; the side is the class's, flipped when contra.
  */
 export async function createAccount(tx: Tx, entityId: string, i: CreateAccountInput): Promise<{ id: string; number: string }> {
+  return addAccount(tx, entityId, i, null);
+}
+
+/**
+ * POLY-209 ruling §2: createAccount's body with the number given, for the chart copy alone. index.ts does not export it (T5): no route takes a
+ * number. The number must fit P7's forms for the parent (the database refuses it anyway); otherwise `bad_number`.
+ */
+export async function createAccountAt(tx: Tx, entityId: string, i: CreateAccountInput & { number: string }): Promise<{ id: string; number: string }> {
+  if (typeof i.number !== 'string') throw new LedgerInputError('bad_number', 'number is text');
+  return addAccount(tx, entityId, i, i.number);
+}
+
+/** P7 (0059's shape guard): the number forms a signed-in user may give an account under this parent. */
+function numberFits(parent: ParentRow, n: string): boolean {
+  const groups = GROUP_KEYS as readonly string[];
+  if (FOUR.test(parent.number) && FOUR.test(n)) {
+    const v = Number(n);
+    const p = Number(parent.number);
+    if (parent.steps === 0 && parent.system_key !== null && groups.includes(parent.system_key)) {
+      if (v >= p + 50 && v <= p + 950 && (v - p) % 50 === 0) return true;
+    } else if (parent.steps === 1 && parent.root_key !== null && groups.includes(parent.root_key)) {
+      if (v >= p + 1 && v <= p + 49) return true;
+    }
+  }
+  return n.startsWith(`${parent.number}-`) && /^[0-9]{3}$/.test(n.slice(parent.number.length + 1));
+}
+
+async function addAccount(tx: Tx, entityId: string, i: CreateAccountInput, at: string | null): Promise<{ id: string; number: string }> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
   if (typeof i.parentId !== 'string' || !UUID.test(i.parentId)) throw new LedgerInputError('bad_id', 'parentId is not a uuid');
   if (i.taxTag !== undefined && typeof i.taxTag !== 'string') throw new LedgerInputError('bad_tag', 'taxTag is text');
@@ -161,7 +189,8 @@ export async function createAccount(tx: Tx, entityId: string, i: CreateAccountIn
     } else if (i.taxTag !== undefined) {
       throw new LedgerInputError('bad_tag', 'a tax tag belongs only under a category group');
     }
-    const number = grouped ? await nextCategoryNumber(tx, entityId, parent) : await nextChildNumber(tx, entityId, parent.number);
+    if (at !== null && !numberFits(parent, at)) throw new LedgerInputError('bad_number', 'the number does not fit under this parent');
+    const number = at ?? (grouped ? await nextCategoryNumber(tx, entityId, parent) : await nextChildNumber(tx, entityId, parent.number));
     const contra = parent.contra || (i.contra ?? false);
     const side = sideOf(parent.class, contra);
     try {
