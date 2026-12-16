@@ -18,16 +18,18 @@ file is restored. Runner: a scratch script, not committed. "Red" means the named
 | P11 | SC14, R6 | definer: the locked-count compare alone (0061) | account-move, R6 | green: masked (see note 1) |
 | P11c | SC14, R6 | the locked-count compare, the plan-count check and the UPDATE ROW_COUNT check together (0061) | account-move, R6 | red |
 | P12 | SC10, L1 | plan: the 500 cap made false (0061) | account-move, L1 | red |
-| P13 | SC10 | definer walk: the 500 cap alone (0061) | account-move, L1 | green: masked (see note 2) |
+| P13 | SC10 | definer walk: the 500 cap alone (0061) | account-move, 501's error context names app.move_ledger_account (seceng's direct test) | red |
 | P14 | N3 | definer: the expect compare dropped (0061) | account-move, N3 (2 cases) | red |
 | P15 | SC3 | plan: the manager check made false (0061) | routes, 404 byte-equal | red |
 | P16 | SC3, SC4 | plan: the target read without `entity_id = p_entity` (0061) | routes, 404 byte-equal | red |
-| P17 | SC13 | definer: the closing `set_config('app.moved_account', '')` removed (0061) | guard, A2 | green: equivalent (see note 3) |
+| P17 | SC13 | definer: the closing `set_config('app.moved_account', '')` removed (0061) | guard, A2: a move then a renumber with no set_config in one transaction (seceng's direct test) | red |
 | P18 | SC9, A1 | audit: `moved_account_id` written as NULL (0061) | account-move, A1 | red |
 | P19 | SC12, N5 | chart.ts: the number-key 23505 mapping removed | routes, N5 | red |
 | P20 | SC12 | chart.ts: the 40P01/40001 to busy mapping removed | routes, busy (both codes) | red |
 | P21 | D1 | chart.ts: the preview's name check made false | routes, 409 duplicate | red |
 | P22 | T1 | chart.ts: `canMove` true for a viewer | routes, canMove | red |
+| P23 | T1 | chart-types.ts: legacy and inactive swapped; cycle and custodial swapped; contra_parent missing (three runs) | move-targets unit tests | red, each |
+| P24 | hostile name | CategoryPicker.svelte: `{@html p.text}` on the option's name | e2e move.spec, hostile name | red |
 
 SC8's twins (a planted UPDATE, DELETE, dynamic EXECUTE, an assigning trigger) and the membership predicate's self-check run inside
 account-move-catalog on every run; they are not repeated here.
@@ -35,10 +37,8 @@ account-move-catalog on every run; they are not repeated here.
 Notes.
 1. SC14 has three layers: the level compare (step 6), the plan count against the locked total (step 8), and each UPDATE's ROW_COUNT (step 9).
    One layer dropped leaves the other two to raise the same 42501 and the same text, so R6 shows red only with all three dropped. No test isolates a layer.
-2. The walk's cap and the plan's cap raise the same text, and the plan runs after the walk. The walk's own job, stopping before it locks a
-   501st row, is not observable: row locks do not appear in pg_locks.
-3. `set_config(..., true)` is transaction-local, so the setting is empty after the transaction with or without the closing reset. A2 reads
-   it after the transaction, as the ruling words it.
+2. P13: the walk's cap and the plan's cap raise the same text; the error's context (PL/pgSQL `where`) tells them apart.
+3. P17: the reset matters inside the move's own transaction; a later write there must not inherit the move's id.
 
 Not planted: the race orders of R3 and R4, and SC7 (the posting against a move). account-move-race shows each order red-free on the build;
 a plant there would mean reordering the definer's locks.

@@ -30,7 +30,7 @@ async function open(page: Page): Promise<void> {
 }
 async function openMove(page: Page, a: Acct): Promise<void> {
   await SEL.actions(page, a).click();
-  await page.getByRole('menuitem', { name: 'Move' }).click();
+  await page.getByRole('menuitem', { name: 'Move', exact: true }).click();
   await expect(SEL.dialog(page)).toBeVisible();
 }
 async function choose(page: Page, target: Acct): Promise<void> {
@@ -66,7 +66,7 @@ test.describe('an owner moves accounts', () => {
     await expect(SEL.dialog(page).getByTestId('move-count')).toHaveCount(0);
     await SEL.save(page).click();
     await expect(SEL.dialog(page)).toHaveCount(0);
-    await expect(SEL.toast(page)).toHaveText(`Moved ${kayak.name} under ${boats.number} ${boats.name}. Its number is now ${want}.`);
+    await expect(SEL.toast(page)).toHaveText(`Moved ${kayak.name} under ${boats.name}. Its number is now ${want}.`);
     await expect(SEL.row(page, kayak.name)).toHaveAccessibleName(new RegExp(`^${esc(want)} ${kayak.name}`));
     expect(await placeOf(kayak)).toEqual([boats.id, want]);
   });
@@ -80,7 +80,7 @@ test.describe('an owner moves accounts', () => {
       [trailers.name, trailers.number, to], [flatbed.name, flatbed.number, `${to}-001`], [utility.name, utility.number, `${to}-002`]]);
     await expect(SEL.dialog(page).getByTestId('move-count')).toHaveText(`3 accounts get new numbers: ${trailers.name} and the 2 under it, in chart order.`);
     await SEL.save(page).click();
-    await expect(SEL.toast(page)).toHaveText(`Moved ${trailers.name} and the 2 accounts under it under ${yard.number} ${yard.name}. Its number is now ${to}; the accounts under it follow.`);
+    await expect(SEL.toast(page)).toHaveText(`Moved ${trailers.name} and the 2 accounts under it under ${yard.name}. Its number is now ${to}; the accounts under it follow.`);
     expect([await placeOf(trailers), (await placeOf(flatbed))[1], (await placeOf(utility))[1]]).toEqual([[yard.id, to], `${to}-001`, `${to}-002`]);
   });
   test('the picker: a search lists a left-out place dimmed with its reason, and choosing it does nothing; an offered place previews  [red if: a left-out place is offered, or its reason is missing]', async ({ page }) => {
@@ -97,7 +97,7 @@ test.describe('an owner moves accounts', () => {
       const opt = SEL.option(page, place);
       await expect(opt).toHaveAttribute('aria-disabled', 'true');
       await expect(opt).toContainText(why);
-      await opt.click();
+      await opt.click({ force: true }); // aria-disabled: the click must do nothing
       await expect(SEL.preview(page)).toHaveCount(0);
     }
     await SEL.search(page).fill('Suspense');
@@ -160,8 +160,8 @@ test.describe('an owner moves accounts', () => {
     // The same name as a place in another account's picker (a search marks part of it).
     await openMove(page, ids().canoe);
     await SEL.under(page).click();
-    await SEL.search(page).fill('Raft');
-    await expect(SEL.dialog(page).getByRole('option', { name: /Raft/ })).toContainText(HOSTILE);
+    await SEL.search(page).fill(hostile.number); // the search matches at a word's start, and the name's words start with markup
+    await expect(SEL.option(page, hostile)).toContainText(HOSTILE);
     expect(await SEL.dialog(page).locator('img, b').count()).toBe(0);
     await page.keyboard.press('Escape');
     await SEL.dialog(page).getByRole('button', { name: 'Cancel' }).click();
@@ -175,6 +175,6 @@ test.describe('a viewer', () => {
     await open(page);
     await expect(SEL.row(page, ids().boathouse.name)).toBeVisible();
     await expect(SEL.actions(page, ids().boathouse)).toHaveCount(0);
-    await expect(page.getByRole('menuitem', { name: 'Move' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Move', exact: true })).toHaveCount(0);
   });
 });
