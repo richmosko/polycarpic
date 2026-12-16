@@ -123,12 +123,12 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
     const w = await world(db);
     const a = await get(w, 'manager', '/chart');
     expect(a.status, a.text).toBe(200);
-    expect(Object.keys(a.body).sort()).toEqual(['accounts', 'canEdit', 'pageCustodialTypes', 'tags']);
+    expect(Object.keys(a.body).sort()).toEqual(['accounts', 'asOf', 'canEdit', 'equity', 'pageCustodialTypes', 'period', 'tags']);
     const accounts: any[] = a.body.accounts;
     const dbRows = rowsOf(db, `SELECT id, number FROM public.ledger_account WHERE entity_id = '${w.e}' ORDER BY number COLLATE "C"`);
     expect(accounts.map((r) => [r.id, r.number])).toEqual(dbRows);
     for (const r of accounts) {
-      expect(Object.keys(r).sort(), r.number).toEqual(['add', 'canAdjust', 'canDeactivate', 'canEnter', 'canOpen', 'canReactivate', 'canRemove', 'canRename', 'class', 'contra', 'contraLock', 'custodial', 'depth', 'feedRanges', 'group', 'id', 'inactive', 'name', 'natureClass', 'normalSide', 'number', 'opening', 'parentId', 'postable', 'taxTag']);
+      expect(Object.keys(r).sort(), r.number).toEqual(['add', 'balance', 'canAdjust', 'canDeactivate', 'canEnter', 'canOpen', 'canReactivate', 'canRemove', 'canRename', 'class', 'contra', 'contraLock', 'custodial', 'depth', 'feedRanges', 'group', 'id', 'inactive', 'name', 'natureClass', 'normalSide', 'number', 'opening', 'parentId', 'postable', 'taxTag', 'total']);
       if (r.id === acct(db, w.e, 'suspense').id || r.parentId === null) expect([r.canRename, r.canRemove, r.canDeactivate], `${r.number} is kept by the books`).toEqual([false, false, false]);
     }
     expect(accounts.filter((r) => r.parentId === null).map((r) => r.number)).toEqual(['1000', '2000', '3000', '4000', '5000', '6000', '7000']);
