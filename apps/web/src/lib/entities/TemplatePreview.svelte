@@ -85,7 +85,7 @@
           </div>
         {/if}
       </div>
-      <p role="status" class="text-muted-foreground m-0 -mt-1 text-[13px] {searching ? '' : 'sr-only'}">
+      <p aria-live="polite" class="text-muted-foreground m-0 -mt-1 text-[13px] {searching ? '' : 'sr-only'}">
         {#if searching && view.matches > 0}{F.matches(view.matches, query.trim())}{:else if searching}{F.noneLead(query.trim())}<button type="button" class="text-foreground underline underline-offset-2" onclick={() => (query = '')}>{F.noneClear}</button>{F.noneRestPreview}{/if}
       </p>
 
