@@ -1,7 +1,7 @@
 ---
 id: POLY-235a
 title: M2a screens: lead's record keeping
-status: in-progress
+status: done
 milestone: POLY-M2d
 parent: POLY-235
 blocked_by: []

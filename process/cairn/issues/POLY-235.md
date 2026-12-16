@@ -1,7 +1,7 @@
 ---
 id: POLY-235
 title: M2a screen follow-ups
-status: in-progress
+status: done
 milestone: POLY-M2d
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: frontend-lead
 paths: [apps/web/**, packages/ui/**, docs/DESIGN/**, tests/**, layers.json, eslint.config.js, process/cairn/issues/POLY-235.md, process/cairn/reviews/POLY-235/**]
 labels: [ux]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/252
 created: 2026-12-16
 updated: 2026-12-16
 ---
@@ -37,3 +37,7 @@ Tier: Light. Roster: frontend-lead, with ux-designer for items 1 to 3. Estimate 
 ### @team-lead — 2026-12-16
 
 Feature started, tier Light (the Principal, 2026-12-16: "approve all three tiers, start POLY-M2d"). Branch `feature/poly-235-m2a-screen-follow-ups`. frontend-lead builds; ux-designer settles items 1, 2 and 4 with them directly and gives the DESIGN text; CI is the check; the lead reads the diff.
+
+### @team-lead — 2026-12-16
+
+PR opened: https://github.com/richmosko/polycarpic/pull/252. ux-designer passed the built screens at 47cca5439 (12 shots, both widths). Closes when it merges.
