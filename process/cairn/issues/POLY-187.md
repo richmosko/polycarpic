@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -126,3 +126,9 @@ Two tooling follow-ups, 2026-12-16:
 Two test-harness findings from POLY-209, 2026-12-16:
 1. `apps/web/tests/e2e/client-address.ts` gives each Playwright worker index 4096 addresses of a /15, so 32 indexes. A worker restarts with a new index after each failure, so a run with more than about 31 reds turns every later test red with "address outside the 198.18.0.0/15 range" (26 of 57 reds in one run). A smaller stride fixes it. `parallelIndex` does not: a restarted worker would reuse addresses that already spent their rate limit.
 2. CI run 49716897884, `cairn` job: test_otel_receiver_hardening.py `test_a_spawn_that_never_binds_is_reported_distinctly_from_a_held_port` failed once (`--status` returned 0). Likely a race, not proven: the test frees the held port before it asks for the status, and a slow child may bind then. Asking while the port is still held would close it.
+
+### @team-lead — 2026-12-16
+
+From POLY-234 and POLY-212, 2026-12-16:
+1. `rclone` is built from source in `infra/backup/tools.Dockerfile`, because release v1.76.1 still has `golang.org/x/net` v0.62.0. It runs in the image job, each backup shard and `build.yml`, about 55 s each on the Mac. Go back to the release zip when a release carries x/net 0.64.0 and Go 1.27.5 or later. The image job took 8 min 45 s of its 20-minute cap.
+2. Token costs look misfiled when two loops run side by side: POLY-212f (the whole move dialog) shows $0.60 and POLY-206e $38. Check how the receiver picks the issue for a teammate whose loop is not the one checked out in the main folder.

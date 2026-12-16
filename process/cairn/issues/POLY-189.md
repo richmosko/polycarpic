@@ -10,7 +10,7 @@ labels: [ledger, db, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
@@ -118,3 +118,8 @@ From POLY-209 (architect, ruling Addendum 8 @ 8f57e8b3): an active account can s
 From POLY-209's CI run 49716897884 (backend-lead's reading): a race in ungroup, from POLY-222, not from POLY-209. `ungroupImportEntry` (packages/ledger/src/import-ungroup.ts) reads `reversed` at step 3 and the drafts at step 4 in separate READ COMMITTED statements. When the other caller commits between them, the loser gets 422 `ungroup_groups` ("the groups don't split this entry") where 409 `already_corrected` is right. Nothing is written and no data is wrong; only the refusal is.
 It shows as a rare red of tests/db/ungroup-routes.test.ts:100 ([201, 422] for [201, 409]).
 Smallest fix: before throwing `ungroup_groups` or `ungroup_unmatched`, read again whether a reversal of the entry exists, and if so throw `already_corrected`. Wider: take the lock that serializes the two calls before step 3, as import-correct does.
+
+### @team-lead — 2026-12-16
+
+From POLY-206 (qa-measure.md): the chart read misses the 150 ms guard on a ledger of 100,000 lines. `chartTree` took 149 ms at p50 and 154 ms at its slowest, read as a manager; a viewer's read was not measured. Two manager-only checks that predate POLY-206 take 66.6 and 50.5 ms, each a full pass over `journal_line`; the balances take 47 ms. An index would not help, since every one reads every line.
+To do: have the two checks share the balances' one pass, then re-measure on the same bench. Not urgent: no ledger is near that size.
