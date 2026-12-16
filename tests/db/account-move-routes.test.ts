@@ -252,7 +252,7 @@ describe('400 invalid: the body (§6, Addendum 1 item 5)', () => {
   });
 });
 
-describe('L1 / SC10 over HTTP: 500 accounts pass, 501 are too_many', () => {
+describe('L1 / SC10 over HTTP: 500 accounts pass, 501 are move_too_large', () => {
   const subtree = (w: World, top: string, n: number) => {
     const h = hand(w, keyId(w, 'assets'), top);
     must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
@@ -270,13 +270,14 @@ describe('L1 / SC10 over HTTP: 500 accounts pass, 501 are too_many', () => {
     expect(m.status, m.text).toBe(200);
   });
   // Plant (L1): the cap removed -> the preview answers 200.
-  it('501: the preview and the move answer 422 too_many; nothing written', async () => {
+  // The 422 code is move_too_large (ruling correction after the freeze); too_many stays the rate limit's 429.
+  it('501: the preview and the move answer 422 move_too_large; nothing written', async () => {
     const w = await world(db);
     const t = hand(w, keyId(w, 'assets'), '1000-001');
     const h = subtree(w, '1000-002', 501);
     const before = chartRows(db, w.e);
-    expect(refusal(await preview(w.manager, w.e, h, t))).toEqual(refused(422, 'too_many'));
-    expect(refusal(await move(w.manager, w.e, h, { parentId: t, expect: ['1000-001-001'] }))).toEqual(refused(422, 'too_many'));
+    expect(refusal(await preview(w.manager, w.e, h, t))).toEqual(refused(422, 'move_too_large'));
+    expect(refusal(await move(w.manager, w.e, h, { parentId: t, expect: ['1000-001-001'] }))).toEqual(refused(422, 'move_too_large'));
     expect(chartRows(db, w.e)).toEqual(before);
   });
 });

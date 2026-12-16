@@ -48,9 +48,15 @@ afterAll(async () => {
 
 type Err = { code: string; message: string } | null;
 type W = { id: string; parent?: string | null; number: string; nature?: string | null; moved?: string | null };
-/** One transaction as the world's manager calling the planted writer for each write in order (top down). Resolves to null or the error. */
+/**
+ * One transaction as the world's manager calling the planted writer for each write in order (top down). Resolves to null or the error.
+ * SC13 (ruling §5 @ eb952998): the guard's walk needs app.moved_account; a write that changes the parent sets it to the row's own id unless the case
+ * names `moved` (null = no set_config at all).
+ */
 const write = (w: World, ws: W[]): Promise<Err> =>
-  asUser(w.manager, async (q) => { for (const x of ws) await q(`SELECT app.qa212_writer($1, $2, $3, $4, $5)`, [x.moved ?? null, x.id, x.parent ?? null, x.number, x.nature ?? null]); })
+  asUser(w.manager, async (q) => {
+    for (const x of ws) await q(`SELECT app.qa212_writer($1, $2, $3, $4, $5)`, [x.moved === undefined ? (x.parent ? x.id : null) : x.moved, x.id, x.parent ?? null, x.number, x.nature ?? null]);
+  })
     .then(() => null, (x: any) => ({ code: String(x.code), message: String(x.message) }));
 const tag = (w: World, parent: string, number: string, t: string) => hand(w, parent, number, { cls: 'expense', tag: t });
 
@@ -273,19 +279,30 @@ describe('A2 / SC13: app.moved_account', () => {
     });
     expect(renumbered(w.e)).toEqual([[k, a]]);
   });
-  // Mutants: the renumbered branch with no check (an empty setting writes a null id); the check reads "set" but not "an ancestor in the entity".
+  // SC13 lives in 30_shape's UPDATE branch (ruling §5 @ eb952998): the walk from NEW.id (itself included) must reach the setting.
+  // Plant (A2): drop the guard's walk, and the foreign-id case commits. Mutant: a check of "set" alone, not "reached in the entity".
   it('a renumber through the planted writer with no setting raises SC13\'s text; with a foreign id it raises too; with the ancestor\'s id it passes', async () => {
     const w = await world(db);
     const o = await world(db);
     const foreign = hand(o, keyId(o, 'assets'), '1000-001');
     const a = hand(w, keyId(w, 'assets'), '1000-002');
     const k = hand(w, a, '1000-002-001');
-    expect(await write(w, [{ id: k, number: '1000-002-005' }])).toEqual({ code: '23514', message: T.outsideMove(k) });
+    const sib = hand(w, keyId(w, 'assets'), '1000-003');
+    expect(await write(w, [{ id: k, number: '1000-002-005', moved: null }])).toEqual({ code: '23514', message: T.outsideMove(k) });
     expect(await write(w, [{ id: k, number: '1000-002-005', moved: foreign }])).toEqual({ code: '23514', message: T.outsideMove(k) });
-    expect(await write(w, [{ id: k, number: '1000-002-005', moved: k }])).toEqual({ code: '23514', message: T.outsideMove(k) }); // itself is no ancestor
+    expect(await write(w, [{ id: k, number: '1000-002-005', moved: sib }])).toEqual({ code: '23514', message: T.outsideMove(k) }); // in the entity, not above k
     expect(rowOf(db, k).number).toBe('1000-002-001');
     expect(await write(w, [{ id: k, number: '1000-002-005', moved: a }])).toBeNull();
     expect(renumbered(w.e)).toEqual([[k, a]]);
+  });
+  // On the moved row (parent_id changes) the setting must equal NEW.id itself.
+  it('a reparent through the planted writer with the setting on its parent (not itself) raises SC13\'s text; with its own id it passes', async () => {
+    const w = await world(db);
+    const t = hand(w, keyId(w, 'assets'), '1000-001');
+    const a = hand(w, keyId(w, 'assets'), '1000-002');
+    expect(await write(w, [{ id: a, parent: t, number: '1000-001-001', moved: keyId(w, 'assets') }])).toEqual({ code: '23514', message: T.outsideMove(a) });
+    expect(await write(w, [{ id: a, parent: t, number: '1000-001-001', moved: null }])).toEqual({ code: '23514', message: T.outsideMove(a) });
+    expect(await write(w, [{ id: a, parent: t, number: '1000-001-001', moved: a }])).toBeNull();
   });
   it('the setting is empty after a move\'s transaction', async () => {
     const w = await world(db);
