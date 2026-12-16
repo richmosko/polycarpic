@@ -94,14 +94,14 @@ export const tagName = (code: string | null): string | null => (code === null ? 
 export const tagGloss = (code: string): string => TAG_GLOSS[code] ?? '';
 
 export const ACCT_COPY = {
-  pageLine: (entity: string) => `Every account in ${entity}’s books, in number order. A manager or owner adds an account anywhere in it. Each income and expense account carries a tax treatment; a bank, brokerage or card account also has a card on `,
+  pageLine: (entity: string) => `Every account in ${entity}’s books, in number order. A manager or owner adds an account anywhere in it, and moves one with Move in its menu. Each income and expense account carries a tax treatment; a bank, brokerage or card account also has a card on `,
   pageLink: 'Custodial Accounts',
   add: 'Add account',
   addUnder: (label: string) => `Add an account under ${label}`,
   empty: (entity: string) => `Every account in ${entity}’s books, in number order. A manager or owner adds an account anywhere in it. Its income and expense accounts, which transactions are sorted into, start empty: add them under the four groups.`,
   emptyGroup: 'No accounts yet. Add one to sort transactions into it.',
   emptyGroupViewer: 'No accounts yet. A manager or owner adds them.',
-  viewer: (entity: string) => `You can view ${entity}’s chart of accounts. A manager or owner adds and changes its accounts.`,
+  viewer: (entity: string) => `You can view ${entity}’s chart of accounts. A manager or owner adds, moves and changes its accounts.`,
   loading: 'Loading accounts',
   lockedGains: "Kept up by the books from your lot sales; it can’t be renamed.",
   lockedLegacy: "Holds expenses posted before the expense accounts existed. Nothing new posts here, and it can’t be renamed.",
@@ -135,6 +135,8 @@ export const ACCT_COPY = {
   saving: 'Adding…',
   cancel: 'Cancel',
   notAdded: 'Not added.',
+  /** POLY-212 §7 (#add-too-deep): the parent was moved deeper after Add opened. */
+  tooDeep: (p: string) => `${p} was moved after this opened, and an account under it would now need a number longer than the chart allows. Choose a place higher up.`,
   rangeFull: (p: string) => `${p} has no numbers left. Add the account under one of its accounts instead.`,
   badParent: "That place can’t hold an account. Choose another.",
   badTag: (group: string) => `That tax treatment doesn’t fit ${group}. Choose one from the list.`,
