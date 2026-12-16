@@ -3601,10 +3601,11 @@ ol.backup-codes { margin-top: 0; }
   .mv-new { grid-area: new; }
   .mv-head { display: none; }
   .mv-head + .mv-row { border-top: 0; }
-  .account-move .cat-depth-3 .cat-name { padding-left: 56px; }
-  .account-move .cat-depth-4 .cat-name { padding-left: 72px; }
+  .account-move .cat-depth-3 .cat-name { padding-left: 24px; }
+  .account-move .cat-depth-4 .cat-name { padding-left: 36px; }
   .mv-table.mv-scroll { max-height: 320px; }
-  .cat-table.cat-table--deep .cat-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .cat-table.cat-table--deep .cat-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "num act" "name act" "tag act"; row-gap: 2px; }
+  .cat-table.cat-table--deep :is(.cat-group, .cat-ro, .cat-none) { grid-template-areas: "num act" "name act"; }
 }
 @media (max-width: 760px) {
   .contra-field .ob-side { margin-left: 0; }

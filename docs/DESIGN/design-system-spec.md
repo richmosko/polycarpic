@@ -1262,13 +1262,14 @@ When accounts move with it, <name> reads "<name> and the <n> accounts under it".
 | `not_editable` | as Save | **Not moved.** <name>, or an account under it, is kept by the books or belongs to a bank, brokerage or card account, so it can't be moved. Nothing changed. |
 | `wrong_class` | as Save | **Not moved.** <place> is not in the same class as <name>, so it can't hold it. Nothing changed. Choose another place. |
 | `bad_tag` | as Save | **Not moved.** <name>'s tax treatment, <treatment>, belongs to <group number> <group name>, and <place> is not in that group. Nothing changed. Choose a place in that group. |
+| `too_many` (429, the rate limit) | as Save | **Not moved.** Too many requests in the last minute. Wait a minute, then try again. Move account stays enabled. |
 | `invalid` | as Save | **Not moved.** Something went wrong on our side, and nothing changed. Close and try again. |
 
 **Add account at the deepest level** (`too_deep` on Add). A number holds at most 20 characters, so an account whose number is longer than 16 takes no account under it. Its menu keeps **Add account under it**, `aria-disabled`, with "Its number is as long as the chart allows, so no account can go under it." (`#menu-add-deep`), and the Under picker leaves it out. If the parent is moved deeper while Add an account is open, the refusal reads "**Not added.** <parent number> <parent name> was moved after this opened, and an account under it would now need a number longer than the chart allows. Choose a place higher up." (`#add-too-deep`). The dialog stays open.
 
 **A viewer** has no actions menu, so no Move. The viewer note on the chart reads "You can view <entity>'s chart of accounts. A manager or owner adds, moves and changes its accounts."
 
-**Deep numbers in the chart.** A move can leave numbers several levels deep (1400-001-001-001). When a chart holds any number longer than one suffix, the Number column widens to its longest number, up to 20 characters (`cat-table--deep`, `--cat-num-w`). At 760px and below, it is sized to its content.
+**Deep numbers in the chart.** A move can leave numbers several levels deep (1400-001-001-001). When a chart holds any number longer than one suffix, the Number column widens to its longest number, up to 20 characters (`cat-table--deep`, `--cat-num-w`). At 760px and below, such a chart puts each row's number on its own line above the name, so names at one depth start at one edge; the name indents 12px per level.
 
 **Phone (760px and below).** The dialog is full width, as every chart dialog is. A preview row puts the name on its first line and "old → new" on its second, with the numbers at 12px on one line. The header is hidden, and a scrolling list is up to 320px tall.
 
