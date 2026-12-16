@@ -34,7 +34,9 @@ export function cleanAccountName(name: unknown): string {
 
 /** The Principal's (POLY-212, from POLY-206): names an equity account may not be given, compared after cleaning, by case and runs of spaces. */
 const RESERVED_EQUITY_NAMES: readonly string[] = ['retained earnings', 'net income'];
-const reservedFor = (cls: ChartRow['class'], cleaned: string): boolean => cls === 'equity' && RESERVED_EQUITY_NAMES.includes(cleaned.toLowerCase().replace(/ +/g, ' '));
+/** seceng-212: the comparison key only (the stored name stays the cleaned one): NFKC, lower case, no default-ignorable code point, each run of white space one space, trimmed. */
+const reservedKey = (name: string): string => name.normalize('NFKC').toLowerCase().replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\p{White_Space}+/gu, ' ').trim();
+const reservedFor = (cls: ChartRow['class'], cleaned: string): boolean => cls === 'equity' && RESERVED_EQUITY_NAMES.includes(reservedKey(cleaned));
 const RESERVED = (): LedgerInputError => new LedgerInputError('reserved_name', 'an equity account cannot take that name');
 
 type PgErr = { code?: unknown; constraint?: unknown; message?: unknown; cause?: unknown };
