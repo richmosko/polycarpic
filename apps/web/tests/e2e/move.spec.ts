@@ -146,7 +146,7 @@ test.describe('an owner moves accounts', () => {
     await expect(SEL.dialog(page)).toHaveCount(0);
     expect(await placeOf(rowboat)).toEqual([docks.id, `${docks.number}-002`]);
   });
-  test('a hostile name is text: the dialog title and the preview show the markup as characters, no element is made from it, and no script runs  [red if: a name is rendered as HTML]', async ({ page }) => {
+  test('a hostile name is text: the dialog title and the preview show the markup as characters, no element is made from it, in the picker either, and no script runs  [red if: a name is rendered as HTML (a {@html} on the picker\'s name)]', async ({ page }) => {
     const { hostile, boathouse } = ids();
     const alerts: string[] = [];
     page.on('dialog', async (d) => { alerts.push(d.message()); await d.dismiss(); });
@@ -156,6 +156,14 @@ test.describe('an owner moves accounts', () => {
     await choose(page, boathouse);
     await expect(SEL.preview(page)).toContainText(HOSTILE);
     expect(await SEL.dialog(page).locator('img, b').count()).toBe(0);
+    await SEL.dialog(page).getByRole('button', { name: 'Cancel' }).click();
+    // The same name as a place in another account's picker (a search marks part of it).
+    await openMove(page, ids().canoe);
+    await SEL.under(page).click();
+    await SEL.search(page).fill('Raft');
+    await expect(SEL.dialog(page).getByRole('option', { name: /Raft/ })).toContainText(HOSTILE);
+    expect(await SEL.dialog(page).locator('img, b').count()).toBe(0);
+    await page.keyboard.press('Escape');
     await SEL.dialog(page).getByRole('button', { name: 'Cancel' }).click();
     expect(alerts).toEqual([]);
   });
