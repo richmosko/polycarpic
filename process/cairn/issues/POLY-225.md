@@ -47,3 +47,7 @@ Changed by the Principal, 2026-12-16 ("approve both"), after they asked that eve
 ### @team-lead — 2026-12-16
 
 Feature started, tier Full. Branch `feature/poly-225-header-search`, cut from the drawings' branch (DESIGN 0.60.0). Order: architect's ruling, seceng's conditions on the pushed ruling, then the test and build sub-issues with paths from the ruling's table. Judge every choice against the finished app: daily feeds, several people per entity, years of entries.
+
+### @architect — 2026-12-16
+
+Gate 1, ruling: process/cairn/reviews/POLY-225/ruling.md (measurements in measure/). Full-text, simple config, word prefix; stored generated tsvector columns in 0062 (no GIN index: unusable under RLS, measured); POST /api/v1/me/search, no entity id from the client, RLS alone scopes; viewer response equals manager's; ARCH §2.4 Search row corrected. Open for seceng: instance-size timing residual (§3).
