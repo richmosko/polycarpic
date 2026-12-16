@@ -137,6 +137,8 @@ describe('W6: the copy\'s log line', () => {
     expect(r.status, r.text).toBe(201);
     const made = logLines().filter((l) => l.event === 'entity.created');
     expect(made.map((l) => [l.entity_id, l.outcome])).toEqual([[r.body.id, 'ok']]);
+    // Addendum 5 @ 23a182c9: the line counts the copy as `count` = categories + others (a schema field, so nothing is dropped)
+    expect(made[0]!.count).toBe((r.body.categories as number) + (r.body.others as number));
     expect(rawLog()).not.toContain(SECRET);
     expect(rawLog()).not.toContain('Trustee fees');
     for (const l of logLines()) expect(Object.keys(l), l.event).not.toContain('dropped');

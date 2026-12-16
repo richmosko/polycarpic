@@ -122,6 +122,21 @@ test.describe('the owner, New entity', () => {
     await expect(d).toBeVisible();
   });
 
+  // spec @ 4fa905c4: the Preview read failure. The browser makes both reads (frontend-lead-209), so page.route answers them with a 500.
+  test('Preview read failure, template and copy: "The accounts couldn’t be read. Go back and try again."  [red if: the failure shows another text, an empty list, or no dialog]', async ({ page }) => {
+    await page.route('**/api/v1/entities/chart-templates/*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"code":"internal"}' }));
+    await page.route('**/api/v1/entities/*/copy-preview', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"code":"internal"}' }));
+    const d = await openNew(page, `Fail ${tag()}`, 'Trust');
+    await d.getByRole('button', { name: 'Preview Trust', exact: true }).click();
+    let pv = page.getByRole('dialog', { name: 'Trust template' });
+    await expect(pv.getByText('The accounts couldn’t be read. Go back and try again.', { exact: true })).toBeVisible();
+    await pv.getByRole('button', { name: 'Back', exact: true }).click();
+    await choose(page, new RegExp(`^${TPL_NAMES.source}`));
+    await d.getByRole('button', { name: new RegExp(`^Preview ${TPL_NAMES.source}`) }).click();
+    pv = page.getByRole('dialog').filter({ hasText: TPL_NAMES.source }).last();
+    await expect(pv.getByText('The accounts couldn’t be read. Go back and try again.', { exact: true })).toBeVisible();
+  });
+
   test('created with the Trust template: the toast names it and its counts, with Open its chart  [red if: the toast text differs]', async ({ page }) => {
     const name = `Made ${tag()}`;
     await openNew(page, name, 'Trust');
