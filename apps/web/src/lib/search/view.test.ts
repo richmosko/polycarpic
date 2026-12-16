@@ -38,6 +38,7 @@ const posted = (over: Partial<PostedHit> = {}): PostedHit => ({
   amount: '-12.0000',
   currency: 'USD',
   bankAccount: 'Bank Y checking',
+  signedAmount: null,
   ...over,
 });
 const empty = (over: Partial<SearchAnswer> = {}): SearchAnswer => ({
@@ -136,6 +137,8 @@ describe('what the dialog shows', () => {
     expect(signed('4000')).toBe('+$4,000.00');
     expect(postedAmount(posted())).toEqual({ text: '−$12.00', tone: 'negative' });
     expect(postedAmount(posted({ kind: 'hand', amount: '1204.37' }))).toEqual({ text: '$1,204.37', tone: 'neutral' });
+    expect(postedAmount(posted({ kind: 'hand', amount: '1204.37', signedAmount: '-1204.37' }))).toEqual({ text: '−$1,204.37', tone: 'negative' });
+    expect(postedAmount(posted({ kind: 'hand', amount: '50', signedAmount: '50' }))).toEqual({ text: '+$50.00', tone: 'positive' });
   });
 });
 

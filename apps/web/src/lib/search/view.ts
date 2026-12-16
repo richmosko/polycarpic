@@ -2,6 +2,7 @@
 // The query text lives only in the dialog's memory and the request body: nothing here builds a URL, a title or a stored value from it (SC4).
 import { formatMoney } from '../format/money';
 import { longDate } from '../transactions/format';
+import { cents, money as plainMoney, signed as signedCents } from '../transactions/money';
 
 export type SearchGroup = 'accounts' | 'posted' | 'unposted';
 
@@ -28,6 +29,8 @@ export type PostedHit = {
   amount: string;
   currency: string;
   bankAccount: string | null;
+  /** A hand row's linked-leg amount, signed, when the entry has exactly one bank or card leg (as Posted's manualView); else null. */
+  signedAmount: string | null;
 };
 export type UnpostedHit = {
   entityId: string;
@@ -123,9 +126,13 @@ export const postedTitle = (p: PostedHit): string => p.label ?? 'Entry by hand';
 export const money = (amount: string): string => formatMoney(amount);
 export const tone = (amount: string): 'positive' | 'negative' => (amount.startsWith('-') ? 'negative' : 'positive');
 export const signed = (amount: string): string => (amount.startsWith('-') ? formatMoney(amount) : `+${formatMoney(amount)}`);
-/** A posted row's amount as the Posted tab shows it: a bank row signed and coloured; a hand entry its debit total, unsigned, in plain ink. */
-export const postedAmount = (p: PostedHit): { text: string; tone: 'positive' | 'negative' | 'neutral' } =>
-  p.kind === 'bank' ? { text: signed(p.amount), tone: tone(p.amount) } : { text: formatMoney(p.amount), tone: 'neutral' };
+/** A posted row's amount as the Posted tab shows it: signed and coloured for a bank row or a hand entry with one linked leg; else the debit total in plain ink. */
+export function postedAmount(p: PostedHit): { text: string; tone: 'positive' | 'negative' | 'neutral' } {
+  const linked = p.kind === 'bank' ? p.amount : p.signedAmount;
+  if (linked === null) return { text: plainMoney(cents(p.amount)), tone: 'neutral' };
+  const c = cents(linked);
+  return { text: signedCents(c), tone: c > 0n ? 'positive' : 'negative' };
+}
 export const dateText = (date: string): string => longDate(date);
 
 /** "Searching Mosko (Person), Mosko household and Family Trust". */
