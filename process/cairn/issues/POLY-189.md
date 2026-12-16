@@ -112,3 +112,9 @@ To do: refuse U+200B, U+2060, U+FEFF, U+00AD and U+180E in the route rule and in
 ### @team-lead — 2026-12-15
 
 From POLY-209 (architect, ruling Addendum 8 @ 8f57e8b3): an active account can sit under an inactive one. Mark the child inactive, then the parent, then reactivate the child: the lifecycle rule L4 (POLY-210) reactivates with no condition on the parent. POLY-209's chart copy skips such an account with its parent. To decide here: refuse the reactivation while the parent is inactive, or reactivate the parent with it; and what the chart shows for rows already in that state.
+
+### @team-lead — 2026-12-15
+
+From POLY-209's CI run 49716897884 (backend-lead's reading): a race in ungroup, from POLY-222, not from POLY-209. `ungroupImportEntry` (packages/ledger/src/import-ungroup.ts) reads `reversed` at step 3 and the drafts at step 4 in separate READ COMMITTED statements. When the other caller commits between them, the loser gets 422 `ungroup_groups` ("the groups don't split this entry") where 409 `already_corrected` is right. Nothing is written and no data is wrong; only the refusal is.
+It shows as a rare red of tests/db/ungroup-routes.test.ts:100 ([201, 422] for [201, 409]).
+Smallest fix: before throwing `ungroup_groups` or `ungroup_unmatched`, read again whether a reversal of the entry exists, and if so throw `already_corrected`. Wider: take the lock that serializes the two calls before step 3, as import-correct does.
