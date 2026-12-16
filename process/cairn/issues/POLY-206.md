@@ -1,7 +1,7 @@
 ---
 id: POLY-206
 title: General Ledger screens
-status: in-review
+status: done
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65]
@@ -116,3 +116,7 @@ Follow-ups to file after both loops merge: the chart read's two manager checks (
 **Q-P3 decided by the Principal (2026-12-16): yes.** "Retained earnings" and "Net income" are refused as names of equity accounts, at Add and at a rename, whatever the case. An account that has such a name already keeps it. Why: the app works out those two lines itself, and an account of the same name beside them would mislead a reader.
 
 Built on POLY-212's branch, not here: this PR is in CI, and POLY-212 changes the same file and gets a full test run after it takes this merge in.
+
+### @team-lead — 2026-12-15
+
+Validate passed; merging via PR #246. CI green on e1fd25a86 (run 49743548954, 14 minutes), the third run: the first two were red on old test pins only (the db file list, then the chart's field list). Closing.
