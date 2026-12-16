@@ -3640,4 +3640,3 @@ ol.backup-codes { margin-top: 0; }
 .combo-list--grouped .combo-num { min-width: 5ch; }
 .tpl-list .combo-opt.is-disabled { cursor: default; color: var(--muted-foreground); }
 .tpl-list .combo-opt.is-disabled:hover { background: transparent; color: var(--muted-foreground); }
-.toast-caution .toast-icon { color: var(--warning); }

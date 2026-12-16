@@ -814,7 +814,7 @@ Drawn in `styled-screens/chart-templates.html`, every state at desktop and at ph
   | `bad_name` | "<number> <name> couldn't be copied: its name has a hidden character in it. Nothing was created. Choose another template, or rename that account in <entity> first." |
   | `other` | "<number> <name> couldn't be copied. Nothing was created. Choose another template, or try again later." |
 
-- Contra accounts added by hand, if Add account can't set contra: the copy skips them and the created toast turns to a caution (`.toast-caution`, `info`) that names each one: "… <n> contra account added by hand wasn't copied: <number> <name>. Add it on <name>'s Chart of accounts."
+- Contra accounts added by hand copy like any other row, contra setting included.
 
 **Balance-sheet rows and contra.** A template's balance-sheet accounts sit in the chart like any account added by hand, with its actions menu. A contra account carries the contra badge after its name: `badge-outline badge-sm contra-badge`, "Contra · " then `<abbr>` Cr or Dr, tooltip "Contra account: normal balance credit, the opposite of Assets" (the side and the class named). The badge's wording belongs to the contra-accounts design; this section uses it unchanged.
 
