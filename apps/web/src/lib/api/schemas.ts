@@ -460,6 +460,7 @@ export const accountRegister = z.strictObject({
       credit: unsigned2,
       balance: money2,
       lastOfYear: z.boolean(),
+      link: z.strictObject({ journalNumber: glJournalNumber, postingDate: z.iso.date() }).nullable(),
     }),
   ),
   page: pageNo,
@@ -487,6 +488,7 @@ export const journalList = z.strictObject({
   page: pageNo,
   size: pageSize,
   total: z.int().min(0),
+  allTotal: z.int().min(0),
 });
 const entryLeg = z.strictObject({
   accountId: z.uuid(),

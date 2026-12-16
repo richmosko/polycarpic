@@ -35,8 +35,8 @@ Order inside every read: `has_role(entity,'viewer')` first (G1) → `LedgerRefus
 - `ChartRow` + `balance`, `total` (two decimals, signed, on the row's own `normalSide`; `total` = own + descendants by `parentId`).
 - `ChartTree` + `asOf`, `period {from, to}`, `equity {retainedEarnings, netIncome}` (credit-positive: a profit is positive).
 - `AccountRegister { account{id, number, name, path, class, normalSide, contra, inactive, custodial}, asOf, balance, rows: RegisterRow[], page, size, total }`.
-- `RegisterRow { entryId, journalNumber, postingDate, description, status, debit, credit, balance, lastOfYear }` — one row per entry (Q-A2); no who-posted (G4).
-- `JournalList { rows: JournalRow[], from, to, sort, page, size, total }`;
+- `RegisterRow { entryId, journalNumber, postingDate, description, status, debit, credit, balance, lastOfYear, link }` — one row per entry (Q-A2); no who-posted (G4).
+- `JournalList { rows: JournalRow[], from, to, sort, page, size, total, allTotal }`;
   `JournalRow { entryId, journalNumber, postingDate, description, postedBy, status, amount, reverses, reversedBy, corrects[] }`.
 - `LedgerEntry { entryId, journalNumber, postingDate, description, postedBy, postedAt, status, source, amount, lines: EntryLeg[], trail: LedgerTrailEntry[], reverses, reversedBy, canCorrect }`.
 - `EntryLeg { accountId, number, path, side, amount, memo, taxTag, class, normalSide, contra, custodial: boolean }` — every leg, custodial included (Q-S1).
@@ -59,7 +59,11 @@ Order inside every read: `has_role(entity,'viewer')` first (G1) → `LedgerRefus
   the newest figure equal the chart's year-to-date figure. Balance-sheet accounts run from the first line.
 - `RegisterRow.lastOfYear` (the lead's plan, fourth part §3): on an income or expense account, true on the newest row of each calendar year
   before asOf's year (by posting date, then journal number), whatever page it lands on; the screen draws the year's "ended at" line above it.
-  False on every other row and on every row of any other class. Seam: always false until the build.
+  False on every other row and on every row of any other class.
+- `RegisterRow.link` (the lead, 2026-12-16): `{ journalNumber, postingDate }` of the reversal on a `reversed` row, of the original on a
+  `reversal` row (whatever its date, even after asOf); null on `posted` and `corrected` rows.
+- `JournalList.allTotal` (the lead, 2026-12-16): every entry of the entity, any date, **future-dated entries included** (it has no asOf), counted
+  under the same entity filter as the list (G3); its cost joins qa's measurement. Seam: `link` null and `allTotal` 0 until the build.
   Each row's `balance` is the account's balance after that row on its own normal side. `debit`/`credit` are unsigned sums of that entry's lines on the account.
 - Journal list: every entry dated in range is a row, reversals included; `amount` = sum of debits; `status` is read with no asOf (a reversal on any date counts).
 - `ledgerEntry.canCorrect`: manager and the entry is live (not a reversal, not reversed); false for a viewer (G5).

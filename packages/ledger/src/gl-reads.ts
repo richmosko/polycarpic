@@ -267,6 +267,8 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
       entryId: r.entry_id, journalNumber: r.journal_number, postingDate: r.posting_date, description: r.description, status: r.status,
       debit: twoPlaces(r.debit), credit: twoPlaces(r.credit), balance: twoPlaces(r.balance),
       lastOfYear: r.last_of_year,
+      // POLY-206 SEAM: filled in the build.
+      link: null,
     })),
     page,
     size,
@@ -338,6 +340,8 @@ export async function journalEntries(tx: Tx, entityId: string, q: JournalQuery):
       };
     }),
     from, to, sort, page, size, total,
+    // POLY-206 SEAM: filled in the build.
+    allTotal: 0,
   };
 }
 

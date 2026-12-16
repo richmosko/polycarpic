@@ -214,6 +214,8 @@ export interface RegisterRow {
    * "ended at" line above it on whatever page it falls (the lead's plan, fourth part §3). Always false on any other class.
    */
   lastOfYear: boolean;
+  /** On a `reversed` row its reversal, on a `reversal` row its original ("reversed by JE-n, date" / "reversal of JE-n, date"); null otherwise. */
+  link: { journalNumber: string; postingDate: string } | null;
 }
 export interface AccountRegister {
   account: {
@@ -263,6 +265,8 @@ export interface JournalList {
   size: LedgerPageSize;
   /** Entries dated in [from, to]. */
   total: number;
+  /** Every entry of the entity, any date, future-dated ones included (no asOf); the same entity filter as the list (G3). */
+  allTotal: number;
 }
 
 /** One leg of an entry (Q-S1): every leg, custodial legs included. */
