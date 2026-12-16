@@ -129,3 +129,13 @@ Read, not run. **No must-fix.** Every item below was checked against the frozen 
 - **Tests.** Each of SC1–SC14 is cited by a file in `tests/db/account-move*` or `system-parent-lock`. A test's red on its plant is evidence qa gives at the green gate, and I check it there.
 
 Note (no change asked). The SC13 walk starts at the row itself, as SC13 asked. So a renumber-only write whose setting holds its own id would pass. Only `poly_journal` code can make that write, and SC8 pins the mover as the one function that writes `ledger_account`.
+
+## 9. Verdict at d400c776
+
+**Pass.** Since 735f06f1 nothing has changed in the database or the server: `packages/` gains only `move-targets.test.ts`, and the migration and routes are as read in §8.
+- **P13 and P17** now have their direct tests, each red on its plant (qa-plants.md @ d400c776). The 501-account case checks that the error came from the mover, not the plan. A renumber after a move, in the same transaction, gets SC13's text.
+- **The web delta** (the dialog, the picker, `moveTargets`, the stored key from `listOf`):
+  - There is no `{@html}`, `innerHTML` or storage sink. Names, paths and reasons render as text, and the hostile-name e2e test is red on its `{@html}` plant (P24).
+  - `storedKey` and `systemKeys` feed only the picker's hints and words; the preview and the mover decide.
+  - Save sends the preview's own `expect` for the place chosen. A newer choice discards an older preview (a sequence number), and Save is off while a read or a save is in flight. `preview_stale` reads the preview again and never saves by itself.
+  - A second Save sent at once gets `same_parent`, which writes nothing.
