@@ -1,7 +1,7 @@
 ---
 id: POLY-225
 title: Header search
-status: backlog
+status: in-progress
 milestone: POLY-M2d
 parent: null
 blocked_by: []
@@ -27,3 +27,7 @@ Needs before the build: the screens designed first (ux-designer); a full-text mi
 ### @team-lead — 2026-12-16
 
 Carries POLY-236's last criterion: at this loop's close, compare the lead with the POLY-212 period. Baseline over 2026-12-15 and 16 (`cairn loop-stats`): 1,334 lead steps, 316 idle-only, 430 direct messages to the lead; lead $239 of $842 (28%); on POLY-212, 121 of 152 idle notices repeated a message.
+
+### @team-lead — 2026-12-16
+
+Tier Full (the Principal, 2026-12-16: "approve all three tiers, start POLY-M2d"). The drawings come first, on `phase/plan-m2d-design`, with POLY-226's. Open for the Principal, one at a time: what a viewer sees of an account number in search (ARCH says none, the issue note of 2026-10-02 says masked); the search surface itself.
