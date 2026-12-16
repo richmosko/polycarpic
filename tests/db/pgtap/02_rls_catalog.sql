@@ -280,5 +280,21 @@ SELECT is((SELECT coalesce(array_agg(rel::text), '{}') FROM pg_temp.battery_gaps
 SELECT ok(NOT has_column_privilege('poly_app', 'public.draft', c, p), 'poly_app holds no ' || p || ' on draft.' || c)
   FROM unnest(ARRAY['bumped_xact', 'bumped_at']) c, unnest(ARRAY['INSERT', 'UPDATE']) p;
 
+-- POLY-225 SC1 (search): search is the one read spanning every entity with no path entity, so a new SELECT policy for poly_app or PUBLIC
+-- on a searched table widens it silently. The SELECT (or ALL) policies for poly_app and PUBLIC on the six tables are exactly today's:
+-- one each, permissive, poly_app alone, filtering by app.visible_entities(). A new one fails here naming search and SC1.
+SELECT set_eq(
+  $$SELECT tablename::text || ':' || policyname::text || ':' || permissive || ':' || array_to_string(roles, ',') || ':' || cmd FROM pg_policies
+    WHERE schemaname = 'public' AND tablename IN ('ledger_account', 'custodial_account', 'raw_transaction', 'journal_entry', 'journal_line', 'entity')
+      AND cmd IN ('SELECT', 'ALL') AND roles && ARRAY['poly_app', 'public']::name[]$$,
+  ARRAY['custodial_account:custodial_account_select:PERMISSIVE:poly_app:SELECT', 'entity:entity_select:PERMISSIVE:poly_app:SELECT',
+        'journal_entry:journal_entry_select:PERMISSIVE:poly_app:SELECT', 'journal_line:journal_line_select:PERMISSIVE:poly_app:SELECT',
+        'ledger_account:ledger_account_select:PERMISSIVE:poly_app:SELECT', 'raw_transaction:raw_transaction_select:PERMISSIVE:poly_app:SELECT'],
+  'POLY-225 SC1 (search): the SELECT policies for poly_app and PUBLIC on the searched tables are exactly today''s; a new one widens search');
+SELECT ok(regexp_replace(lower(qual), '\s', '', 'g') ~ '^\(?(entity_id|id)=any\(+selectapp\.visible_entities\(\)(asvisible_entities)?\)+::uuid\[\]\)*$',
+  'POLY-225 SC1 (search): ' || tablename || '.' || policyname || ' filters by app.visible_entities() alone: ' || qual)
+  FROM pg_policies WHERE schemaname = 'public' AND tablename IN ('ledger_account', 'custodial_account', 'raw_transaction', 'journal_entry', 'journal_line', 'entity')
+    AND cmd IN ('SELECT', 'ALL') AND roles && ARRAY['poly_app', 'public']::name[];
+
 SELECT * FROM finish();
 ROLLBACK;

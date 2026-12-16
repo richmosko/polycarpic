@@ -1,0 +1,149 @@
+// POLY-225 SC5 (security.md @ 8a1782172; ruling.md §4 "One search in flight per account" @ c5a0a87f5), through the real route in this
+// process. Server: per account 1 running and at most 3 waiting, first in first out; process-wide 3 running and at most 20 waiting; a
+// waiting request whose request.signal aborts leaves the queue and never runs; a 5th from one account while 4 are held is 429 too_many;
+// beyond the process queue is 503 busy; the 3 s statement_timeout is transaction-local, so a later request still runs under it and no
+// pooled connection keeps it. The composer is gated by vi.mock (test-seam.md §1), so a held search keeps its slot and its connection.
+// Serial (ops area): the in-flight caps are process-wide. Fixture identities: this file's fedWorld and "Cost <n>" viewers. Titles end [red if: <wrong build>].
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const gate = vi.hoisted(() => ({ hold: false, waiters: [] as (() => void)[], started: [] as string[], running: 0, maxRunning: 0 }));
+vi.mock('../../packages/posting/src/search.ts', async (orig) => {
+  const m = await orig<Record<string, unknown>>();
+  const real = m.search as (tx: unknown, input: { q: string }) => Promise<unknown>;
+  return {
+    ...m,
+    search: async (tx: unknown, input: { q: string }) => {
+      gate.started.push(input.q);
+      gate.running++;
+      gate.maxRunning = Math.max(gate.maxRunning, gate.running);
+      try {
+        if (gate.hold) await new Promise<void>((r) => gate.waiters.push(r));
+        return await real(tx, input);
+      } finally { gate.running--; }
+    },
+  };
+});
+
+import { cloneMigrated } from './helpers/api';
+import { api, connect, disconnect, refusal, refused, signedIn, type Answer } from './helpers/web-api';
+import { fedWorld } from './helpers/feeds';
+import { must } from './helpers/pg';
+import { one, type User, type World } from './helpers/posting';
+import { postedBank, searchRoute, seat } from './helpers/search';
+
+let db: string;
+let w: World;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(cond: () => boolean, what: string, ms = 10_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!cond()) { if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(10); }
+}
+const release = () => { gate.hold = false; for (const r of gate.waiters.splice(0)) r(); };
+const viewer = (): User => { const u = signedIn(db); seat(w, u, 'viewer'); return u; };
+
+beforeAll(async () => {
+  db = cloneMigrated();
+  connect(db);
+  w = await fedWorld(db);
+  await postedBank(w, 'Cost Probe');
+});
+afterAll(async () => { release(); await disconnect(); });
+beforeEach(() => { release(); gate.started = []; gate.running = 0; gate.maxRunning = 0; });
+
+describe('per account: 1 running, 3 waiting, the 5th refused', () => {
+  it('a 5th request from one account while 4 are held is 429 {code:"too_many"} at once; the 4 then run one at a time, in order  [red if: no per-account cap, or the queue holds connections]', async () => {
+    const u = viewer();
+    gate.hold = true;
+    const held: Promise<Answer>[] = [searchRoute(u, { q: 'cost one' })];
+    await until(() => gate.started.length === 1, 'the first search to run');
+    for (const q of ['cost two', 'cost three', 'cost four']) held.push(searchRoute(u, { q }));
+    await sleep(200);
+    expect(gate.started, 'the three wait; none runs beside the first').toEqual(['cost one']);
+    const fifth = await searchRoute(u, { q: 'cost five' });
+    expect(refusal(fifth)).toEqual(refused(429, 'too_many'));
+    expect(gate.started).toEqual(['cost one']);
+    // one at a time: release each as it arrives
+    gate.hold = false;
+    for (const r of gate.waiters.splice(0)) r();
+    const answers = await Promise.all(held);
+    expect(answers.map((a) => a.status)).toEqual([200, 200, 200, 200]);
+    expect(gate.started, 'first in, first out').toEqual(['cost one', 'cost two', 'cost three', 'cost four']);
+    expect(gate.maxRunning, 'never two of one account at once').toBe(1);
+  });
+  it('a waiting request whose signal aborts leaves the queue and never runs; the next one behind it does  [red if: an aborted request still runs]', async () => {
+    const u = viewer();
+    gate.hold = true;
+    const first = searchRoute(u, { q: 'cost first' });
+    await until(() => gate.started.length === 1, 'the first search to run');
+    const ac = new AbortController();
+    const aborted = searchRoute(u, { q: 'cost aborted' }, { signal: ac.signal }).catch((e: unknown) => e);
+    const behind = searchRoute(u, { q: 'cost behind' });
+    await sleep(100);
+    ac.abort();
+    await sleep(100);
+    release();
+    expect((await first).status).toBe(200);
+    expect((await behind).status).toBe(200);
+    await aborted;
+    expect(gate.started).toEqual(['cost first', 'cost behind']);
+  });
+});
+
+describe('process-wide: 3 running, 20 waiting, then busy', () => {
+  it('a 4th account waits while 3 run (no 429), and runs when one ends  [red if: no process cap, or the 4th refused]', async () => {
+    const us = [viewer(), viewer(), viewer(), viewer()];
+    gate.hold = true;
+    const three = us.slice(0, 3).map((u, i) => searchRoute(u, { q: `cost p${i}` }));
+    await until(() => gate.started.length === 3, 'three searches to run');
+    const fourth = searchRoute(us[3]!, { q: 'cost p3' });
+    await sleep(300);
+    expect(gate.started.length, 'the 4th waits').toBe(3);
+    expect(gate.maxRunning).toBe(3);
+    release();
+    expect((await Promise.all([...three, fourth])).map((a) => a.status)).toEqual([200, 200, 200, 200]);
+    expect(gate.maxRunning, 'never more than 3 in the process').toBe(3);
+  });
+  it('while 3 are held, a ledger read GET still answers (the pool is not taken)  [red if: search holds more than 3 connections]', async () => {
+    const us = [viewer(), viewer(), viewer(), viewer(), viewer()];
+    gate.hold = true;
+    const held = us.map((u, i) => searchRoute(u, { q: `cost pool${i}` }));
+    await until(() => gate.started.length === 3, 'three searches to run');
+    const read = await api('GET', `/api/v1/entities/${w.e}/chart`, { handle: w.manager.handle });
+    expect(read.status, read.text).toBe(200);
+    release();
+    await Promise.all(held);
+  });
+  it('with 3 running and 20 waiting, the next request is 503 {code:"busy"}  [red if: the process queue is unbounded]', async () => {
+    const us = Array.from({ length: 24 }, viewer);
+    gate.hold = true;
+    const held = us.slice(0, 23).map((u, i) => searchRoute(u, { q: `cost q${i}` }));
+    await until(() => gate.started.length === 3, 'three searches to run');
+    await sleep(300);
+    const next = await searchRoute(us[23]!, { q: 'cost over' });
+    expect(refusal(next)).toEqual(refused(503, 'busy'));
+    release();
+    expect((await Promise.all(held)).every((a) => a.status === 200)).toBe(true);
+  }, 60_000);
+});
+
+describe('the 3 s statement_timeout is per transaction', () => {
+  let original: string;
+  beforeAll(() => { original = one(db, `SELECT pg_get_functiondef('app.visible_entities()'::regprocedure)`); });
+  const slow = () => must(`CREATE OR REPLACE FUNCTION app.visible_entities() RETURNS uuid[] LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $f$ BEGIN PERFORM pg_catalog.pg_sleep(3.5); RETURN '{}'::uuid[]; END $f$;`, db);
+  it('a request after a timed-out one is also cut at 3 s (503 search_timeout), and no pooled connection keeps a 3 s limit  [red if: a session-level SET, or set once]', async () => {
+    slow();
+    let a: Answer;
+    let b: Answer;
+    try {
+      a = await searchRoute(w.manager, { q: 'cost slow' });
+      b = await searchRoute(w.manager, { q: 'cost slow again' });
+    } finally { must(original, db); }
+    expect(refusal(a)).toEqual(refused(503, 'search_timeout'));
+    expect(refusal(b)).toEqual(refused(503, 'search_timeout'));
+    const { withSession } = await import('../../packages/db/src/index.ts');
+    const { clientOf } = await import('../../packages/db/src/auth.ts');
+    const seen = await Promise.all(Array.from({ length: 10 }, () => withSession(w.manager.handle, async (tx) => (await clientOf(tx as never).query('SHOW statement_timeout')).rows[0].statement_timeout as string)));
+    for (const s of seen) expect(s).not.toBe('3s');
+    expect((await searchRoute(w.manager, { q: 'cost probe' })).status).toBe(200);
+  }, 60_000);
+});

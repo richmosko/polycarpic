@@ -47,7 +47,9 @@ INSERT INTO want_col VALUES
   ('public.journal_entry','id','SELECT'), ('public.journal_entry','entity_id','SELECT'), ('public.journal_entry','journal_number','SELECT'),
   ('public.journal_entry','posting_date','SELECT'), ('public.journal_entry','description','SELECT'), ('public.journal_entry','actor_kind','SELECT'),
   ('public.journal_entry','actor_id','SELECT'), ('public.journal_entry','reverses_entry_id','SELECT'), ('public.journal_entry','replaces_entry_id','SELECT'),
-  ('public.journal_entry','source_ref','SELECT'), ('public.journal_entry','created_at','SELECT'), ('public.journal_entry','entity_id','INSERT'),
+  ('public.journal_entry','source_ref','SELECT'), ('public.journal_entry','created_at','SELECT'),
+  ('public.journal_entry','description_search','SELECT'), -- POLY-225 ruling §2 step 5: the only grant 0062 adds; raw_transaction and journal_line carry table-level SELECT
+  ('public.journal_entry','entity_id','INSERT'),
   ('public.journal_entry','posting_date','INSERT'), ('public.journal_entry','description','INSERT'), ('public.journal_entry','reverses_entry_id','INSERT'),
   ('public.journal_entry','replaces_entry_id','INSERT'), ('public.journal_entry','source_ref','INSERT'), ('public.journal_line','entry_id','INSERT'),
   ('public.journal_line','entity_id','INSERT'), ('public.journal_line','line_no','INSERT'), ('public.journal_line','account_id','INSERT'),
@@ -126,6 +128,12 @@ CREATE FUNCTION pg_temp.col_missing() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(rel||'.'||col||' '||priv ORDER BY rel, col, priv), '{}') FROM want_col WHERE NOT has_column_privilege('poly_app', rel, col, priv) $f$;
 SELECT is(pg_temp.col_extra(), '{}'::text[], 'effective: poly_app holds no column privilege outside the list (app.email_challenge included)');
 SELECT is(pg_temp.col_missing(), '{}'::text[], 'effective: every listed column privilege is held');
+-- POLY-225 SC3: poly_app reads the three derived columns and writes none of them
+SELECT ok(has_column_privilege('poly_app', t, c, 'SELECT'), 'POLY-225 SC3: poly_app reads ' || t || '.' || c)
+  FROM (VALUES ('public.raw_transaction', 'payee_search'), ('public.journal_entry', 'description_search'), ('public.journal_line', 'memo_search')) v(t, c);
+SELECT ok(NOT has_column_privilege('poly_app', t, c, p), 'POLY-225 SC3: poly_app holds no ' || p || ' on ' || t || '.' || c)
+  FROM (VALUES ('public.raw_transaction', 'payee_search'), ('public.journal_entry', 'description_search'), ('public.journal_line', 'memo_search')) v(t, c),
+  unnest(ARRAY['INSERT', 'UPDATE']) p;
 
 -- The six BetterAuth tables and the three new ones, named: no privilege of any kind, table or column.
 SELECT is((SELECT count(*)::int FROM unnest(ARRAY['public."user"','public.session','public.account','public.verification','public.two_factor','public.passkey','app.session_handle','app.sign_in_record','app.second_step_streak','app.email_challenge']) t
