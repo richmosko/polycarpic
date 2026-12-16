@@ -124,3 +124,19 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    - A row whose parent is such a row is unmatched too. The first row refused is the one reported.
    - The text names the row and the reason (spec @ 6bb8f313, `bad_number`), and the user can change that account back in the source.
    - Lifting the limit means placing a 4-digit number outside the groups as poly_app, which reaches the shape guard. That decision goes with POLY-212 (renumbering) or POLY-233, not this loop.
+
+## Addendum 3 (to backend-lead-209; §1-§2 checked against 0059 as merged, 89ef4ee4)
+
+1. §1-§2 fit 0059 as merged:
+   - The guard reads `contra`, with R2, R7 and R8.
+   - `apply_chart_template(uuid, text)` already carries `contra` in its 12-column INSERT. §1.6's 3-argument function starts from that body.
+   - The copy never fires C1-C5, because it never writes `contra` (§2 step 5).
+   - `renameAccount`, `editAccount` and `removeAccount` all exist in `chart.ts`.
+   - `createAccount` stores `parent.contra || i.contra`, so `createAccountAt` gets the source's flag right under a contra parent.
+2. §1.8's standing lists, corrected:
+   - `packages/db/sql/definers.json` line 129 moves to `app.apply_chart_template(p_entity uuid, p_template text, p_names text)`.
+   - `infra/postgres/gate-check.sql` line 128 moves to `app.apply_chart_template(uuid,text,text)`.
+   - `seed_chart()` keeps its entry in both.
+   - `packages/ledger/export/lists.json` lists no `entity` columns, so it is unchanged.
+   - No ledger trigger is added, so the drill list (`restore-lib.sh`) is unchanged.
+3. Order inside 0060: DROP the 2-argument function before the CREATE. While both exist, a 2-argument call is ambiguous. No poly_owner EXECUTE grant: 0060 runs no backfill through it.
