@@ -16,7 +16,8 @@
 //               its reversal (2026-03-03) and G26' Groceries Dr 100.00 / Petty cash Cr 100.00   (a pair reversed within a year, and a 'corrected' row)
 //   2026-04-01  W26   Petty cash Dr 500.00 / Wages Cr 500.00, the G12 description and memo
 //   2026-04-01  C     opening Canary 10.00 (the account G12 renames)
-// Petty cash 1700.00 (1000 + 300 - 80 + 80 - 120 + 120 - 100 + 500): register rows W26 1700, G26' 1200, R25 1300, G25 1220, W25 1300, O 1000.
+// Petty cash 1700.00 (1000 + 300 - 80 + 80 - 120 + 120 - 100 + 500): register rows W26 1700, G26' 1200, W25 1300, O 1000
+//   (an asset: both reversed pairs are hidden, the one across 1 January too).
 // Groceries (an expense, restarts on 1 January): rows G26' 20.00 corrected, R25 -80.00 reversal, then the year line, G25 80.00 reversed.
 // Sailboat own 45000.00, total 39000.00; Accumulated depreciation "Less:" ($6,000.00) on the chart, 6,000.00 Cr in its own register.
 // Spare is an empty account (no line). Net income 2026: 500 - (20 + 6000) = -5520.00; retained earnings: 300 - 80 = 220.00.
