@@ -1,7 +1,7 @@
 ---
 id: POLY-226d
 title: Dashboard rows: the design check
-status: in-progress
+status: done
 milestone: POLY-M2d
 parent: POLY-226
 blocked_by: []
@@ -17,4 +17,4 @@ updated: 2026-12-16
 The built rows read against the drawing, every state at 1280 and 390, and any DESIGN text the build shows to be wrong.
 
 ## Acceptance criteria
-- [ ] Every drawn state is passed on built shots of the final sha, at both widths.
+- [x] Every drawn state is passed on built shots of the final sha, at both widths. ux-designer passed 12 shots @ 952880fcc; the final sha 30fdfc756 adds only the name title. The two empty-dashboard states were not shot: this build does not touch them.

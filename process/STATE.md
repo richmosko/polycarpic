@@ -15,11 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**Feature:** milestone `POLY-M2d`, two loops side by side: header search (Full) and the dashboard rows (Standard)  
-**Issue:** `POLY-225` and `POLY-226` (cairn)  
+**Feature:** milestone `POLY-M2d`: header search (Full)  
+**Issue:** `POLY-225` (cairn)  
 **Started:** 2026-12-16  
-**Goal:** find an account, a posted entry or a transaction not posted yet from the header; each dashboard row shows when it was last fed, and cash and card rows a sparkline.  
-**Status:** In Progress. Drawn and chosen by the Principal 2026-12-16 (DESIGN 0.60.0); each loop has its own `feature/` branch.
+**Goal:** find an account, a posted entry or a transaction not posted yet from the header.  
+**Status:** In Progress. Drawn and chosen by the Principal 2026-12-16 (DESIGN 0.60.0); the branch is `feature/poly-225-header-search`.
+
+- **Before it:** POLY-226 (Dashboard rows: sparklines and last fed) merged 2026-12-16 via PR [#254](https://github.com/richmosko/polycarpic/pull/254) — ARCH 1.66.0, DESIGN 0.60.0, no migration; investment-row charts on POLY-237.
 
 - **Before it:** POLY-235 (M2a screen follow-ups) merged 2026-12-16 via PR [#252](https://github.com/richmosko/polycarpic/pull/252) — DESIGN 0.59.1, no migration.
 

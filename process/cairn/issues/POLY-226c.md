@@ -1,7 +1,7 @@
 ---
 id: POLY-226c
 title: Dashboard rows: the tests
-status: in-progress
+status: done
 milestone: POLY-M2d
 parent: POLY-226
 blocked_by: []

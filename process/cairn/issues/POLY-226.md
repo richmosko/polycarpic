@@ -1,14 +1,14 @@
 ---
 id: POLY-226
 title: Dashboard: sparklines and last-fed
-status: in-progress
+status: done
 milestone: POLY-M2d
 parent: null
 blocked_by: []
 assignee: null
 labels: [dashboard]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/254
 created: 2026-12-15
 updated: 2026-12-16
 ---
@@ -43,3 +43,7 @@ Plan (Standard; it stands in for a ruling). Branch `feature/poly-226-dashboard-r
 7. Gates: qa's red tests first, then the build, then one review by architect on one sha, with ux-designer on the built shots (1280 and 390, every drawn state).
 
 backend-lead and frontend-lead settle the field names with qa before the reds are written. A migration, a new grant, or a change to who sees what raises the tier: stop and tell the lead.
+
+### @team-lead — 2026-12-16
+
+PR opened: https://github.com/richmosko/polycarpic/pull/254. Closes when it merges. Architect review passed on 30fdfc756; its open point, the before and after figures, is in reviews/POLY-226/validation.md.
