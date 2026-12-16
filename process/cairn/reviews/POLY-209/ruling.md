@@ -149,6 +149,11 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    - No role gains UPDATE on the column.
    - **Order, corrected.** UPDATE, then the postcondition, then `SET CONSTRAINTS public.entity_z91_founder_holds_owner IMMEDIATE` (the founder check runs here; a failure aborts the migration), then `SET CONSTRAINTS public.entity_z91_founder_holds_owner DEFERRED`, then FORCE on `entity_type` and `entity`. Reason: the UPDATE queues that deferred trigger's events, and Postgres refuses ALTER TABLE on a table with pending trigger events (55006). The runner (`packages/db/src/migrate.ts:118`) applies every pending migration in one transaction, so the FORCE, or any later ALTER on `entity` in the same run, would fail on any database that holds a Trust or Business. An empty database never shows it; point 4's planted Trust and Business do.
 3. **Postcondition, in the same block.** Count the live trust and business rows before the UPDATE. The UPDATE's row count must equal it, and no live trust or business may be left with `chart_template IS DISTINCT FROM 'bare'`. Otherwise RAISE, and the migration rolls back.
+   - **Precondition (seceng A4-1), in the same DO block, before the UPDATE.** RAISE unless all three hold:
+     - `pg_class.relforcerowsecurity` is false for `public.entity` and `public.entity_type`. This is read from the catalog, which RLS does not filter.
+     - Exactly 2 `entity_type` rows have `system_key IN ('trust','business')`.
+     - Every live entity (`purged_at IS NULL`) joins a visible `entity_type` row.
+     The postcondition reads through the same join as the UPDATE. Under FORCE both would see 0 rows, and 0 = 0 passes on a backfill that did nothing.
 4. **Tests (qa).** A migration test plants a Trust, a Business and a Person before 0060 and migrates to head. It asserts `'bare'`, `'bare'` and NULL. Copying the planted Business gives the base group names and adds and removes no template rows. Red on a build without the backfill.
 5. **Scope and side effects** (the lead's questions):
    - The backfill covers live Trust and Business entities only. Purged tombstones are excluded: they hold `type_id` NULL, the WHERE leaves them out, and they are never a copy source. Person, Household, Holding and user-type entities stay NULL; their type's template is unchanged by 0060.
