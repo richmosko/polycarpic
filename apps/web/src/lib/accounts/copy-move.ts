@@ -29,8 +29,8 @@ const CUSTODIAL_SOURCE: Record<string, string> = {
   savings: 'its bank',
   brokerage: 'its brokerage',
   credit_card: 'its card issuer',
-  crypto_wallet: 'its exchange',
-  tax_authority: 'its tax authority',
+  crypto_wallet: 'the exchange',
+  tax_authority: 'the tax authority',
 };
 
 /** What the books keep an account for, in the `kept` reason. */
