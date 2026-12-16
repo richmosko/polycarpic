@@ -1219,17 +1219,18 @@ Drawn in `styled-screens/account-move.html`, every state at desktop and at phone
    - When the preview answers a code instead of rows, this field shows the `.post-refusal` box in its place: "**Can't go here: <short reason>.** <text>". Move account is then disabled, with the hint "Choose another place." The texts are under Refusals.
 6. Footer: Cancel and **Move account**. Move account is disabled until a preview has rows, with the hint "Choose where it goes." While saving it reads "Moving…", disabled. Save sends the place and the preview's `expect`.
 
-**Why a place is left out of the picker** (the dimmed match's reason; `<name>` is the account being moved):
+**Why a place is left out of the picker** (the dimmed match's reason, keyed by `moveTargets`' `left[].reason`; `<name>` is the account being moved). The account itself is not in `left`; the picker dims it from the tree.
 
-| Left out because | Reason |
+| Left out because (reason key) | Reason |
 |---|---|
-| The account itself (`cycle`) | The account you're moving. |
+| The account itself | The account you're moving. |
 | One of its own accounts (`cycle`) | Under the account you're moving. An account can't go under itself or one of its own accounts. |
 | Another class (`wrong_class`) | An expense account. An asset stays in Assets. (Each class names itself: An asset / A liability / An equity account / An income account / An expense account; "stays in" names the moved account's class.) |
 | A category in another group (`bad_tag`) | In another group: <name>'s tax treatment, <treatment>, belongs to <group number>. To change the treatment, add a new account there and move the entries with Correct entry. |
-| A bank, brokerage or card account, or an account under one (`bad_parent`) | A bank account: what sits under it comes from its bank, so nothing is moved under it. (A brokerage account / A card account, the same way.) |
-| An account the books keep (`bad_parent`) | Kept by the books for <its purpose>, so nothing goes under it. (Cash in Transit: "money between two accounts"; Suspense: "entries waiting for an account"; Opening Balance Equity: "starting balances"; the others: "their own entries") |
-| An inactive place, the account active (`bad_parent`) | Inactive. An active account can't go under an inactive one; make <parent name> active first. |
+| A bank, brokerage or card account, or an account under one (`custodial`) | A bank account: what sits under it comes from its bank, so nothing is moved under it. (A brokerage account / A card account, the same way.) |
+| An account the books keep (`kept`) | Kept by the books for <its purpose>, so nothing goes under it. (Cash in Transit: "money between two accounts"; Suspense: "entries waiting for an account"; Opening Balance Equity: "starting balances"; the others: "their own entries") |
+| The old expense categories from before the four groups, or an account under them (`legacy`) | Kept as it was from before the four groups, so nothing new goes under it. |
+| An inactive place, the account active (`inactive`) | Inactive. An active account can't go under an inactive one; make <parent name> active first. |
 | A contra place, the account not contra (`contra_parent`) | A contra account: only contra accounts go under it, and <name> isn't one. |
 | The same name already under it (`duplicate`) | Already has an account named <name> (<its number>). Rename one of them first, or choose another place. |
 | The current parent (`same_parent`) | Where it is now. |
