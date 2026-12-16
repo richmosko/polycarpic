@@ -1,7 +1,7 @@
 ---
 id: POLY-215
 title: Contra accounts
-status: in-progress
+status: in-review
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-232]
@@ -10,7 +10,7 @@ stage: null
 estimate.cost_usd: "130.00"
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/244
 created: 2026-12-11
 updated: 2026-12-15
 ---
