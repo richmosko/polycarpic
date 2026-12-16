@@ -106,7 +106,8 @@ describe('the parent lock (S3.2, S6 row 7)', () => {
   // Mutant: setting parent_id to its own value counts as a change (IS DISTINCT FROM, not <>).
   it('an UPDATE that leaves the parent unchanged is allowed on a custodian sub-account', async () => {
     const sub = acct(E, { parent: cashParent(), cust: custodial() });
-    alonePass(`UPDATE public.ledger_account SET parent_id = parent_id, name = 'same parent' WHERE id = '${sub}'`);
+    // POLY-212 G3: run with 30_shape armed; its UPDATE branch returns at once when none of the three values changes.
+    sup(`UPDATE public.ledger_account SET parent_id = parent_id, name = 'same parent' WHERE id = '${sub}'`);
     expect(one(`SELECT name FROM public.ledger_account WHERE id = '${sub}'`)).toBe('same parent');
   });
   // Mutant: trigger left ordinary (O): normal mode refuses, replica mode commits.

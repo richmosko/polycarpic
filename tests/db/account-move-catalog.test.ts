@@ -68,6 +68,10 @@ describe('grants (§2 Grants)', () => {
     expect(cols('poly_journal', 'UPDATE')).toEqual(['nature_class', 'number', 'parent_id']);
     expect(cols('poly_journal', 'SELECT')).toContain('number');
   });
+  // Mutant (seceng F-A): SELECT (name) granted to poly_journal, whose SELECT policy reads every tenant.
+  it('poly_journal holds no SELECT on ledger_account.name', () => {
+    expect(cols('poly_journal', 'SELECT')).not.toContain('name');
+  });
   // Mutant: a table-level UPDATE grant to anyone but the owner (column grants are the whole of it).
   it('no grantee but the owner holds a table-level UPDATE on ledger_account; poly_worker and poly_govern hold no UPDATE column', () => {
     expect(q(`SELECT a.grantee::regrole::text FROM pg_class c, aclexplode(c.relacl) a WHERE c.oid = 'public.ledger_account'::regclass AND a.privilege_type = 'UPDATE' AND a.grantee <> c.relowner`)).toEqual([]);

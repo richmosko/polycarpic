@@ -83,6 +83,8 @@ describe('the lock refuses a move of a system account or a root (the new third c
   // Mutant: the check fires on any UPDATE of the row, not on a changed parent_id.
   it('setting 3200 to the parent it already has passes (the parent did not change)', async () => {
     expect(await superMove(r3200, root3000)).toBeNull();
+    // POLY-212 G3: with 30_shape armed too, a no-op parent write on a system row passes (the UPDATE branch returns at once).
+    expect(await superMove(r3200, root3000, false, true)).toBeNull();
   });
   // POLY-212: with 30_shape armed the superuser never reaches the parent lock; the move's one path is app.move_ledger_account.
   it('control: with 30_shape armed, the superuser\'s move of a hand-added account is refused 42501 with the row-policy text, and 30_shape is ALWAYS again after every case', async () => {
