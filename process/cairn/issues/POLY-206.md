@@ -1,7 +1,7 @@
 ---
 id: POLY-206
 title: General Ledger screens
-status: backlog
+status: in-progress
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65]
@@ -50,3 +50,7 @@ From POLY-215: its criterion 6 is deferred here. The balances and the register s
 From POLY-209 (the lead's look at the built grouped picker, accepted there by the designer), two improvements to weigh with the General Ledger screens:
 1. In New journal entry on desktop the list stays inside the dialog and opens above, and then shows three group headers with no sign that more follow. Options: draw the list outside the dialog's clipping box, or add a cue that the list scrolls; the foot text ("Not listed: …") also takes four lines of that room.
 2. When a picker holds only a handful of accounts, the fold costs more than it saves: the second line of the entry that follows `before_opening` offers one account, behind "Assets and Liabilities: 1 account, show" and then its group. Option: no folding below a small number of accounts.
+
+### @team-lead — 2026-12-15
+
+Feature started on the Principal's POLY-M2a grant (2026-12-15). Branch: `feature/poly-206-general-ledger-screens`. Tier Standard, seceng as the one reviewer. First step: the inventory of the drawn screens against the tree.
