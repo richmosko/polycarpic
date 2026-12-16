@@ -18,6 +18,10 @@ const route = (id: string, load: Route['load']): Route => {
 // Literal specifiers, so the module graph (and tests/ci/db-filter-imports) can see each one.
 const TABLE: Route[] = [
   route('/api/v1/entities', () => import('../../../apps/web/src/routes/api/v1/entities/+server.ts')),
+  // POLY-209: the chooser's reads; the literal chart-templates paths come before the [id] ones, as SvelteKit matches them.
+  route('/api/v1/entities/chart-templates', () => import('../../../apps/web/src/routes/api/v1/entities/chart-templates/+server.ts')),
+  route('/api/v1/entities/chart-templates/[key]', () => import('../../../apps/web/src/routes/api/v1/entities/chart-templates/[key]/+server.ts')),
+  route('/api/v1/entities/[id]/copy-preview', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/copy-preview/+server.ts')),
   route('/api/v1/entities/[id]/members', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/members/+server.ts')),
   route('/api/v1/entities/[id]/members/[userId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/members/[userId]/+server.ts')),
   route('/api/v1/entities/[id]/invitations', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/invitations/+server.ts')),

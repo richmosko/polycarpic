@@ -69,7 +69,8 @@ export function harness() {
     /** A trust with an owner, two managers and a viewer seated, and an outsider; each on a session with a fresh step-up. */
     async world(w: WebApi): Promise<World> {
       const owner = w.signedIn(db); const manager = w.signedIn(db); const manager2 = w.signedIn(db); const viewer = w.signedIn(db); const outsider = w.signedIn(db);
-      const made = await w.api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } });
+      // POLY-209: bare keeps this fixture's chart as before 0060
+      const made = await w.api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
       expect(made.status, made.text).toBe(201);
       const e: string = made.body.id;
       must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${manager.id}', 'manager'), ('${e}', '${manager2.id}', 'manager'), ('${e}', '${viewer.id}', 'viewer')`, db);

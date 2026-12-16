@@ -3,7 +3,7 @@
 // The drawn texts and accessible names are the contract; selectors live in SEL, the one place to adjust once the markup lands. Titles end [red if: <mutation>].
 // Red until the page exists. Cases run in file order and build on each other (each names its own accounts: letters only, no digit runs).
 import { expect, type Page } from '@playwright/test';
-import { base, seed, test } from './support.ts';
+import { base, seed, test, expandAll } from './support.ts';
 import type { SeededChart } from './chart-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/chart-${who}.json` });
@@ -18,6 +18,7 @@ const SEL = {
 async function open(page: Page, entity: string): Promise<void> {
   await page.goto(`${base}/general-ledger?entity=${entity}`);
   await page.waitForLoadState('networkidle');
+  await expandAll(page); // POLY-209: parents start closed
 }
 const sent = (page: Page, entity: string, method: string, tail: string) => {
   const got: number[] = [];
@@ -264,6 +265,7 @@ test.describe('the No branch tells the number and lists the places  [D1, D2]', (
     const d = SEL.dialog(page);
     await d.getByRole('radio', { name: /^No/ }).check();
     await d.getByRole('combobox', { name: /under/i }).click();
+    await page.keyboard.type('1'); // POLY-209 §5: options show once something is typed; '1' (a number's start) lists the asset places
     const opts = page.getByRole('option');
     await expect(opts.first()).toBeVisible();
     // D2: the list is a box inside the dialog body; clipped by it, the options exist but cannot be seen or reached. Each place must lie inside the dialog's own box, and one must choose.
@@ -276,7 +278,13 @@ test.describe('the No branch tells the number and lists the places  [D1, D2]', (
     expect(hit, 'the first option is what a click on it would reach (not clipped by the dialog body)').toBe(true);
     const names = (await opts.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
     expect(names.length).toBeGreaterThan(5);
-    for (const want of [/^1000 Assets/, /^2000 Liabilities/, /^3000 Equity/, /^4000 Income/, /^1100 Cash and cash equivalents/]) expect(names.some((t) => want.test(t)), String(want)).toBe(true);
+    for (const want of [/^1000 Assets/, /^1100 Cash and cash equivalents/]) expect(names.some((t) => want.test(t)), String(want)).toBe(true);
+    // POLY-209 §5: a number matches from its start, so each other place is found by its own number
+    for (const [n, want] of [['2000', /^\s*2000 Liabilities/], ['3000', /^\s*3000 Equity/], ['4000', /^\s*4000 Income/]] as const) {
+      await page.getByLabel('Search by name').fill(n);
+      await expect(opts.filter({ hasText: want }).first(), String(want)).toBeVisible();
+    }
+    await page.getByLabel('Search by name').fill('2000');
     await opts.filter({ hasText: /^\s*2000 Liabilities/ }).first().click();
     await expect(d.getByRole('combobox', { name: /under/i })).toContainText(/2000 Liabilities/);
   });

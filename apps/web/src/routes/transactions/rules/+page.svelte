@@ -2,7 +2,7 @@
   import type { PickerItem } from '../../../lib/accounts/CategoryPicker.svelte';
   import BankView from '../../../lib/accounts/BankView.svelte';
   import type { BankList } from '../../../lib/accounts/bank';
-  import { GROUP_NAMES } from '../../../lib/accounts/copy';
+  import { placeIn } from '../../../lib/accounts/picker';
   import { TXN_SECTIONS } from '../../../lib/accounts/sections';
   import SectionNav from '../../../lib/connections/SectionNav.svelte';
   import EmptyState from '../../../lib/shell/EmptyState.svelte';
@@ -14,11 +14,14 @@
   let shown = $state.raw<{ entityId: string; list: BankList; accounts: PickerItem[] } | null>(null);
   let failedFor = $state<string | null>(null);
 
-  /** The categories a mapping may point at: postable categories, by name, with the group they sit in. */
+  /** The categories a mapping may point at: postable categories, under the group they sit in (its stored name), grouped (POLY-209 ruling §5). */
   function pickable(chart: ChartTree): PickerItem[] {
     return chart.accounts
       .filter((a) => a.postable && a.group !== null && a.taxTag !== null)
-      .map((a) => ({ id: a.id, number: a.number, name: a.name, path: GROUP_NAMES[a.group!], tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null }));
+      .map((a) => {
+        const place = placeIn(chart.accounts, a);
+        return { id: a.id, number: a.number, name: a.name, path: `${place.group.number} ${place.group.name}`, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, ...place };
+      });
   }
   $effect(() => {
     const { bank, entityId } = data;

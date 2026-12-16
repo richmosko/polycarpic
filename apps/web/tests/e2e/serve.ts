@@ -75,7 +75,8 @@ await auth.signIn(EMAIL, PASSWORD);
 const OWNER_ID = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Grace Owner', 'owner@e2e.test', true) RETURNING id`, db).rows[0]![0]!;
 must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${OWNER_ID}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${OWNER_ID}'; COMMIT;`, db);
 const SHARED = must(`BEGIN; ${asUserSql(OWNER_ID, db)}
-  INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Shared Co', 'business_pass_through');
+  -- POLY-209: bare keeps this fixture's chart as before 0060
+  INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Shared Co', 'business_pass_through', 'bare');
   SELECT id FROM public.entity WHERE name = 'Shared Co'; COMMIT;`, db, { role: 'poly_app' }).rows.at(-1)![0]!;
 // A manager with no second step, seated by a superuser statement (R1.3 as amended). On its own that user is only locked (POLY-166).
 const addManager = (name: string, email: string): string => {
@@ -287,6 +288,14 @@ writeSecret('dashboard.json', await seedDash({ db, must, asUserSql, users: dashU
 writeSecret('custodial.json', await seedCustodial({ db, must, asUserSql, users: custUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('export.json', await seedExport({ db, must, asUserSql, users: exportUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('chart.json', await seedChart({ db, must, asUserSql, users: chartUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+// POLY-209 (chart-templates.spec.ts): its own owner and viewer and six entities nobody else lists (chart-templates-fixtures.ts).
+const { seedTplUsers, seedTpl } = await import('./chart-templates-fixtures.ts');
+const tplUsers = seedTplUsers({ db, hash, must });
+for (const key of ['owner', 'viewer'] as const) {
+  const f = await enrolTotp(`tpl-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `tpl-${key}.json`), JSON.stringify(state(f.verified)));
+}
+writeSecret('chart-templates.json', await seedTpl({ db, must, asUserSql, users: tplUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('review.json', await seedReview({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 // POLY-211 (journal-entry.spec.ts): Journal Trust, the review owner's, with the review viewer as a viewer (journal-fixtures.ts).
 const { seedJournal } = await import('./journal-fixtures.ts');

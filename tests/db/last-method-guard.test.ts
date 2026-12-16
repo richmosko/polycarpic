@@ -27,7 +27,8 @@ const count = (sql: string) => e.count(sql);
 async function seatOnShared(uid: string, role: 'manager' | 'viewer'): Promise<string> {
   const owner = await fx.user({ enrolled: true });
   const name = `LM-${++seq}-${owner.id}`;
-  await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [name]));
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through', 'bare')`, [name]));
   const ent = must(`SELECT id FROM public.entity WHERE name = '${name}'`, e.db).rows[0]![0]!;
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${ent}', '${uid}', '${role}')`, e.db);
   return ent;

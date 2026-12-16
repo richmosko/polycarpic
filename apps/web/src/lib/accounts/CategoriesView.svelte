@@ -16,7 +16,7 @@
   import ActionsMenu from './ActionsMenu.svelte';
   import AddDialog from './AddDialog.svelte';
   import { ENTRY_MENU as J } from '../journal/copy';
-  import { ACCT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
+  import { ACCT_COPY as C, FIND_COPY as F, tagGloss, tagName } from './copy';
   import { dayBefore } from '../custodial/feed';
   import { CUSTODIAL_ADDED, INACTIVE_COPY as I, TYPE_HELP, TYPE_HELP_GENERAL } from './copy-manage';
   import InactiveDialog from './InactiveDialog.svelte';
@@ -24,7 +24,8 @@
   import EditDialog from './EditDialog.svelte';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
-  import { groupHasChildren, isBare, pathOf, rowsOf, tagsFor } from './view';
+  import { groupHasChildren, isBare, marked as markParts, matchSpans, pathOf, rowsOf, tagsFor } from './view';
+  import { allClosed, countsUnder, keepClosed, keptClosed, startClosed, visibleRows } from './tree';
 
   let {
     list,
@@ -37,6 +38,33 @@
   const rows = $derived(list ? rowsOf(list) : []);
   const bare = $derived(list ? isBare(list) : false);
   const groups = $derived(list ? list.accounts.filter((a) => a.isGroup).sort((a, b) => (a.number < b.number ? -1 : 1)) : []);
+
+  // Long lists (DESIGN § Chart templates): disclosures, counts and Find. Open and closed are kept per entity while the page is open;
+  // a search shows everything open, and what is closed during it is forgotten when the text changes.
+  const under = $derived(countsUnder(rows));
+  let closed = $state<Set<string>>(new Set());
+  let closedIn = $state<string | null>(null);
+  $effect.pre(() => {
+    if (closedIn === entity.id || rows.length === 0) return;
+    closed = keptClosed(entity.id) ?? startClosed(rows);
+    closedIn = entity.id;
+  });
+  let query = $state('');
+  let searchClosed = $state<Set<string>>(new Set());
+  const searching = $derived(query.trim() !== '');
+  const view = $derived(visibleRows(rows, searching ? searchClosed : closed, query));
+  const isOpen = (id: string) => !(searching ? searchClosed : closed).has(id);
+  function toggle(id: string) {
+    const next = new Set(searching ? searchClosed : closed);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    if (searching) searchClosed = next;
+    else keepClosed(entity.id, (closed = next));
+  }
+  /** Depth indents the name, never the number: none for a root or an account directly under one, then `first` for the next level and `step` for each after. */
+  const indent = (r: { parentId: string | null; depth: number }, first: number, step: number) => (r.parentId === null || r.depth === 0 ? 0 : first + (r.depth - 1) * step);
+  const setAll = (next: Set<string>) => keepClosed(entity.id, (closed = next));
+  const parts = (r: { number: string; name: string }) => markParts(r.name, searching ? matchSpans(r, query) : null);
 
   let adding = $state<{ parentId: string | null } | null>(null);
   let custodial = $state<{ types: CustodialType[]; row: CategoryAccount | null; known: Set<string> } | null>(null);
@@ -155,29 +183,56 @@
   {#if toast}<p role={toast.refused ? 'alert' : 'status'} class="m-0 text-sm {toast.refused ? 'text-destructive' : ''}">{#if toast.refused}<strong>{I.activeRefusedLead}</strong> {/if}{toast.text}{#if offered?.canOpen}{' '}<button type="button" aria-haspopup="dialog" class="underline" onclick={(e) => open(e, () => ((opening = offered), (offer = null)))}>{J.setOpening}</button>{/if}</p>{/if}
   {#if note}{#key note}<JournalToast bind:note href={entryHref(note.entryId)} ondismiss={() => (note = null)} />{/key}{/if}
 
-  <div class="border-border bg-card overflow-hidden rounded-xl border">
+  {#if list}
+    <div class="flex items-center gap-2 max-md:flex-wrap">
+      <input type="search" bind:value={query} oninput={() => (searchClosed = new Set())} autocomplete="off" aria-label={F.label} placeholder={F.label} class="border-input bg-card focus-visible:ring-ring w-full max-w-[420px] rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:max-w-none" />
+      {#if !searching}
+        <div class="ml-auto flex gap-1 max-md:-ml-2">
+          <button type="button" class={btn} onclick={() => setAll(new Set())}>{F.expandAll}</button>
+          <button type="button" class={btn} onclick={() => setAll(allClosed(rows))}>{F.collapseAll}</button>
+        </div>
+      {/if}
+    </div>
+    <!-- A live region, not role status: the page's toast is its status. -->
+    <p aria-live="polite" class="text-muted-foreground m-0 -mt-2 text-[13px] {searching ? '' : 'sr-only'}">
+      {#if searching && view.matches > 0}{F.matches(view.matches, query.trim())}{:else if searching}{F.noneLead(query.trim())}<button type="button" class="text-foreground underline underline-offset-2" onclick={() => (query = '')}>{F.noneClear}</button>{F.noneRest}{/if}
+    </p>
+  {/if}
+
+  <div class="border-border bg-card overflow-hidden rounded-xl border {searching && view.matches === 0 ? 'hidden' : ''}">
     {#if !list}
       <div role="status" aria-busy="true" class="flex flex-col gap-3 p-4" data-testid="loading">
         <span class="sr-only">{C.loading}</span>
         {#each [0, 1, 2, 3, 4, 5] as n (n)}<div class="bg-muted h-6 animate-pulse rounded"></div>{/each}
       </div>
     {:else}
-      <table class="w-full text-sm" data-testid="category-table" aria-label="{entity.name}’s chart of accounts, by number">
+      <table class="w-full text-sm" data-testid="category-table" aria-label={searching ? F.tableFiltered(entity.name) : `${entity.name}’s chart of accounts, by number`}>
         <thead class="text-muted-foreground border-border border-b text-left text-xs max-md:sr-only">
           <tr><th scope="col" class="px-4 py-2 text-left font-medium">Number</th><th scope="col" class="px-2 py-2 text-left font-medium">Account</th><th scope="col" class="px-2 py-2 text-left font-medium">Tax treatment</th><th scope="col" class="w-px px-4 py-2"><span class="sr-only">Actions</span></th></tr>
         </thead>
         <tbody>
-          {#each rows as r (r.id)}
+          {#each view.shown as { row: r, context } (r.id)}
             {@const note = lock(r)}
-            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}">
+            {@const count = under.get(r.id) ?? 0}
+            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
-              <th scope="row" class="{r.parentId === null && !r.inactive ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
-              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-1" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
-                {r.name}
+              <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
+              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
+                <span class="flex min-w-0 items-start gap-1.5">
+                {#if count > 0}
+                  <button type="button" class="cat-toggle text-muted-foreground hover:bg-accent focus-visible:ring-ring -ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none" aria-expanded={isOpen(r.id)} aria-label="{isOpen(r.id) ? F.collapse : F.expand} {r.number} {r.name}" onclick={() => toggle(r.id)}><Icon name={isOpen(r.id) ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
+                {:else if r.parentId === null || r.depth === 0}
+                  <span class="-ml-1 size-6 shrink-0" aria-hidden="true"></span>
+                {/if}
+                <span class="min-w-0 pt-0.5">
+                {#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}
+                {#if count > 0 && !isOpen(r.id)}<span class="text-muted-foreground ml-1.5 text-xs font-normal whitespace-nowrap">{F.count(count)}</span>{/if}
                 {#if r.contra}<span class="ml-1.5"><ContraBadge side={r.normalSide} cls={r.class} /></span>{/if}
                 {#if r.inactive}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={I.badgeTip}>{I.badge}<span class="sr-only">. {I.badgeTip}</span></span>{/if}
                 {#if r.custodial}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal"><Icon name="landmark" class="size-3" />{r.custodial.name}</span>{/if}
                 {#if r.isGroup && !groupHasChildren(list, r.group)}<span class="text-muted-foreground block text-xs font-normal">{canManage ? C.emptyGroup : C.emptyGroupViewer}</span>{/if}
+                </span>
+                </span>
               </td>
               <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:empty:hidden">
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
@@ -214,7 +269,7 @@
       <summary class="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden"><Icon name="info" class="size-4" />{C.disclosure}</summary>
       <p class="text-muted-foreground mt-2">{C.disclosureIntro}</p>
       {#each groups as g (g.id)}
-        <h3 class="mt-3 text-sm font-semibold">{GROUP_NAMES[g.group] ?? `${g.number} ${g.name}`}</h3>
+        <h3 class="mt-3 text-sm font-semibold">{g.number} {g.name}</h3>
         <dl class="m-0 mt-1 flex flex-col gap-2">
           {#each tagsFor(list.tags, g.group) as t (t.code)}
             <div><dt class="font-medium">{tagName(t.code)}</dt><dd class="text-muted-foreground m-0">{tagGloss(t.code)}</dd></div>

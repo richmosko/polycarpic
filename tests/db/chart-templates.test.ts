@@ -63,10 +63,11 @@ describe('chart_template data (§1, §5)', () => {
     for (const r of FILE) expect(grp.get(r.tag), r.number).toBe(rootGroup[r.number[0]!]);
   });
   // Mutant: the type map wrong (a household or trust on the wrong template, a user type with no row).
-  it('chart_template_for_type maps person and household to person, trust, business and holding to bare', () => {
+  // POLY-209 (ruling §1.2): trust and business have their own templates since 0060; holding stays bare. Old pin moved, recorded in POLY-209's test-seam.md.
+  it('chart_template_for_type maps person and household to person, trust to trust, business to corporation, holding to bare', () => {
     const m = Object.fromEntries(must(`SELECT system_key, template_key FROM public.chart_template_for_type WHERE system_key IS NOT NULL`, f.db).rows.map((r) => [r[0]!, r[1]!]));
-    expect(m).toEqual({ person: 'person', household: 'person', trust: 'bare', business: 'bare', holding: 'bare' });
-    expect(must(`SELECT key FROM public.chart_template ORDER BY key`, f.db).rows.map((r) => r[0])).toEqual(['bare', 'base', 'person']);
+    expect(m).toEqual({ person: 'person', household: 'person', trust: 'trust', business: 'corporation', holding: 'bare' });
+    expect(must(`SELECT key FROM public.chart_template ORDER BY key`, f.db).rows.map((r) => r[0])).toEqual(['bare', 'base', 'corporation', 'person', 'trust']);
   });
 });
 

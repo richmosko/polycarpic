@@ -21,7 +21,8 @@ const post = (var_: string, lines: Array<[string, string]>, extra = '') => `
 function entitySql(name: string, body: string): string {
   return `DO $seed$ DECLARE e uuid; cash uuid; sales uuid; fees uuid; en uuid; rv uuid; rp uuid; BEGIN
   INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, 'session');
-  INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through') RETURNING id INTO e;
+  -- POLY-209: bare keeps this fixture's chart as before 0060
+  INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through', 'bare') RETURNING id INTO e;
   -- the entity trigger seeds the base chart; cash is its Suspense (an asset that takes postings), Sales and Fees are categories under the income and
   -- investment-expense groups (a group root takes no postings), each with a tag valid for its group
   SELECT id INTO cash FROM public.ledger_account WHERE entity_id = e AND system_key = 'suspense';

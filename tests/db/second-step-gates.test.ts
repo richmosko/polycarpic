@@ -59,7 +59,8 @@ async function committed(user: string, fn: (q: (t: string, v?: unknown[]) => Pro
 }
 /** A shared business entity owned by an ENROLLED `owner`; returns its id. */
 async function shared(owner: string, name: string): Promise<string> {
-  await committed(owner, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [name]));
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  await committed(owner, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through', 'bare')`, [name]));
   return must(`SELECT id FROM public.entity WHERE name = '${name}'`, db).rows[0]![0]!;
 }
 

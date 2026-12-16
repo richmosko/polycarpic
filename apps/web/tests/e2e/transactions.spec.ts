@@ -2,7 +2,7 @@
 // styled-screens/import-review.html; seceng D58, tests 44 to 46). The drawn texts and accessible names are the contract; apostrophes are
 // typographic, written as escapes. The books are review-fixtures.ts's. Cases in `Review Trust` run in file order and build on each other.
 import { expect, type Page, type Route } from '@playwright/test';
-import { base, seed, test } from './support.ts';
+import { base, seed, test, typeToFind } from './support.ts';
 import { BULK_ROWS, type SeededReview } from './review-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer' | 'lone' | 'nobody') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
@@ -14,6 +14,7 @@ const EXPENSES = 'Non-deductible living expenses › Office supplies';
 /** Choose a line's account in the searchable category picker (the control is a combobox button, not a select). */
 const chooseAccount = async (page: Page, line: number, option: RegExp) => {
   await dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();
+  await typeToFind(page, option); // POLY-209 §5: the grouped picker shows options once something is typed
   await page.getByRole('option', { name: option }).click();
 };
 

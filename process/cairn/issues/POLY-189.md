@@ -103,3 +103,18 @@ From POLY-216: (1) the provider-reported balance is not stored, so Adjust balanc
 ### @team-lead — 2026-12-15
 
 From POLY-218's inventory, both on guarded ledger paths and so not for a Light loop: C11, the Posted read's two extra queries (entryTrails, bankLinesOf) — ruled "watch in the suite-time delta, no threshold"; C15, fold the two amount parsers (import-ungroup.ts units() and pair.ts unitsOf()).
+
+### @team-lead — 2026-12-15
+
+Follow-up from POLY-209 (seceng, seceng-209-read.md @ f0ba2d53): an account name may hold a zero-width space. The name rule refuses the characters that reorder text (T-109) but lets U+200B through, so a lookalike name passes the sibling-name unique index. Accepted for POLY-209: only a manager or owner of the entity can write it, and it reaches no other entity.
+To do: refuse U+200B, U+2060, U+FEFF, U+00AD and U+180E in the route rule and in the CHECK (added NOT VALID, after counting stored rows), keep ZWNJ and ZWJ, and widen `TEXT_CONTROLS` to match.
+
+### @team-lead — 2026-12-15
+
+From POLY-209 (architect, ruling Addendum 8 @ 8f57e8b3): an active account can sit under an inactive one. Mark the child inactive, then the parent, then reactivate the child: the lifecycle rule L4 (POLY-210) reactivates with no condition on the parent. POLY-209's chart copy skips such an account with its parent. To decide here: refuse the reactivation while the parent is inactive, or reactivate the parent with it; and what the chart shows for rows already in that state.
+
+### @team-lead — 2026-12-15
+
+From POLY-209's CI run 49716897884 (backend-lead's reading): a race in ungroup, from POLY-222, not from POLY-209. `ungroupImportEntry` (packages/ledger/src/import-ungroup.ts) reads `reversed` at step 3 and the drafts at step 4 in separate READ COMMITTED statements. When the other caller commits between them, the loser gets 422 `ungroup_groups` ("the groups don't split this entry") where 409 `already_corrected` is right. Nothing is written and no data is wrong; only the refusal is.
+It shows as a rare red of tests/db/ungroup-routes.test.ts:100 ([201, 422] for [201, 409]).
+Smallest fix: before throwing `ungroup_groups` or `ungroup_unmatched`, read again whether a reversal of the entry exists, and if so throw `already_corrected`. Wider: take the lock that serializes the two calls before step 3, as import-correct does.

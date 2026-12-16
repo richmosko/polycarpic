@@ -26,7 +26,9 @@ CREATE FUNCTION pg_temp.reason_exemptions() RETURNS text[] LANGUAGE sql AS $f$
     'app.credential_public_key:rls_disabled', 'app.credential_public_key:not_forced', 'app.credential_public_key:no_policy', 'app.credential_public_key:pk_not_uuid',
     -- POLY-65 (S5, S19; seceng to review this diff): the chart's system tables are reference data a migration owns. Their keys are text codes (a tag code, a template key,
     -- an entity-type system_key), not uuids, and the tag list's one SELECT policy is open to every poly_app session on purpose (poly_app reads it; no login role writes it).
-    'tax_tag:pk_not_uuid', 'tax_tag:policy_trivial_for_app', 'chart_template:pk_not_uuid', 'chart_template_for_type:pk_not_uuid'] -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
+    'tax_tag:pk_not_uuid', 'tax_tag:policy_trivial_for_app', 'chart_template:pk_not_uuid', 'chart_template_for_type:pk_not_uuid',
+    'chart_template:policy_trivial_for_app', 'chart_template_account:policy_trivial_for_app', 'chart_template_for_type:policy_trivial_for_app'] -- POLY-209 ruling §1.5 and W1 (seceng-209-read § Allowlists @ 0fb4c685): system template data, SELECT only; safe while the W3 catalog test stays in the battery
+    -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
 $f$;
 
 CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
@@ -46,6 +48,7 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'insert:public.ledger_account.currency', 'update:public.ledger_account.name', 'update:public.ledger_account.parent_id', 'update:public.ledger_account.inactive_at', -- POLY-210 K3.1
     -- POLY-108 (seceng S0.5, S3; build run 1): ledger_account INSERT gains exactly three columns; custodial_account takes five INSERT columns and name UPDATE. No exemption.
     'insert:public.ledger_account.nature_class', 'insert:public.ledger_account.custodial_account_id', 'insert:public.ledger_account.tax_tag',
+    'insert:public.entity.chart_template', -- POLY-209 ruling §1.5 and W1: written once at creation, no UPDATE for any role
     -- POLY-215 (ruling §2.3): contra on INSERT and UPDATE; no UPDATE of normal_side.
     'insert:public.ledger_account.contra', 'update:public.ledger_account.contra',
     'insert:public.custodial_account.entity_id', 'insert:public.custodial_account.name', 'insert:public.custodial_account.institution',
@@ -113,7 +116,7 @@ $f$;
 -- per-reason list: each entry names a real relation, the list is the one entry, and each entry hides a gap that really fires
 -- (a listed-but-unneeded entry fails). The xid8 key of the identity marker is the one gap, by design.
 SELECT ok(to_regclass(split_part(e, ':', 1)) IS NOT NULL, 'reason exemption names a real relation: ' || e) FROM unnest(pg_temp.reason_exemptions()) e;
-SELECT is(cardinality(pg_temp.reason_exemptions()), 13, 'the per-reason list is exactly thirteen entries (POLY-65: the four of the chart system tables; POLY-205: the four of app.credential_public_key, ruled OQ5; earlier: POLY-169, seceng: the reset code''s FOR ALL policy; POLY-149: the record''s bigint key and the streak''s FOR ALL policy; POLY-150: the step-up pending table''s xid8 key, each ruled)');
+SELECT is(cardinality(pg_temp.reason_exemptions()), 16, 'the per-reason list is exactly sixteen entries (POLY-209: the three template reads, seceng-209-read § Allowlists; POLY-65: the four of the chart system tables; POLY-205: the four of app.credential_public_key, ruled OQ5; earlier: POLY-169, seceng: the reset code''s FOR ALL policy; POLY-149: the record''s bigint key and the streak''s FOR ALL policy; POLY-150: the step-up pending table''s xid8 key, each ruled)');
 SELECT ok(EXISTS (SELECT 1 FROM pg_temp.battery_gaps(pg_temp.exemptions(), pg_temp.col_allow(), '{}') g WHERE g.rel::text || ':' || g.reason = e), 'reason exemption is needed, it hides a gap that fires: ' || e) FROM unnest(pg_temp.reason_exemptions()) e;
 SELECT is((SELECT coalesce(array_agg(rel::text || ':' || reason), '{}') FROM pg_temp.battery_gaps(pg_temp.exemptions(), pg_temp.col_allow(), '{}') WHERE rel::text = 'app.tx_identity'), ARRAY['app.tx_identity:pk_not_uuid'], 'the marker table fires exactly pk_not_uuid without the reason list (the TRUNCATE trigger exists, every other check passes)');
 

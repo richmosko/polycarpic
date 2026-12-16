@@ -299,7 +299,8 @@ describe('R3.5 a held method does not count as a remaining method', () => {
   it('R3.10.8 a manager with one working TOTP and one held passkey cannot remove the TOTP: 42501 second_step_required, the row stays; once the passkey is released the removal passes [red if: a planted method satisfies the last-method rule]', async () => {
     const owner = await fx.user({ enrolled: true });
     const u = await fx.user({ enrolled: true });
-    await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [`H137-${owner.id}`]));
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through', 'bare')`, [`H137-${owner.id}`]));
     const ent = must(`SELECT id FROM public.entity WHERE name = 'H137-${owner.id}'`, e.db).rows[0]![0];
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${ent}', '${u.id}', 'manager')`, e.db);
     const sid = (await freshCookie(e, auth, u.id)).id;

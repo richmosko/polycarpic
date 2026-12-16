@@ -15,9 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-215 (Contra accounts) merged 2026-12-16 via PR [#244](https://github.com/richmosko/polycarpic/pull/244) — ARCH 1.62.0, SECURITY 1.56.0, DESIGN 0.53.4, migration 0059; follow-ups on POLY-206 and POLY-187. The staging count (seceng's S13) was not run before the merge, by the Principal's decision; the staging read-back is owed._
+_None. POLY-209 (Chart templates and chooser) merged 2026-12-16 via PR [#245](https://github.com/richmosko/polycarpic/pull/245) — ARCH 1.63.0, SECURITY 1.57.0, DESIGN 0.54.6, migration 0060; follow-ups on POLY-206, POLY-233, POLY-189 and POLY-187; staging read-back owed._
 
-- **Next:** POLY-209 (Chart templates and chooser, Standard), already open on branch `feature/poly-209-chart-templates`: design, ruling and failing tests are done, the build (migration 0060) starts once 0059 is on `main`. POLY-212 beside POLY-206 follow. All on the Principal's grant of milestone `POLY-M2a` (2026-12-15, merges included).
+- **Next:** POLY-212 (Account move and renumber) beside POLY-206 (General Ledger screens), the last two of `POLY-M2a`, on the Principal's grant of the milestone (2026-12-15, merges included).
+
+- **Before it:** POLY-215 (Contra accounts) merged 2026-12-16 via PR [#244](https://github.com/richmosko/polycarpic/pull/244) — ARCH 1.62.0, SECURITY 1.56.0, DESIGN 0.53.4, migration 0059; follow-ups on POLY-206 and POLY-187; read back on staging 2026-12-16 (c868053c, 60 migrations).
 
 - **Before it:** POLY-218 (POLY-211 follow-ups) merged 2026-12-15 via PR [#243](https://github.com/richmosko/polycarpic/pull/243) — ARCH 1.61.1, SECURITY 1.55.1, DESIGN 0.52.2, no migration; follow-ups on POLY-206, POLY-189 and POLY-187. Before it the same day: POLY-232 (M2a inputs: lists and wording) via PR [#242](https://github.com/richmosko/polycarpic/pull/242), no doc changes, the Principal's picks recorded on POLY-209 and POLY-215; POLY-227 (Recent activity: hand entries) via PR [#241](https://github.com/richmosko/polycarpic/pull/241), DESIGN 0.52.1, no migration.
 

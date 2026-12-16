@@ -1,6 +1,7 @@
 <script lang="ts" module>
   /** `contra`: the account's stored side and class, for its badge after the name (POLY-215); null on a plain account; required, so no builder can drop it. */
-  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string; contra: { side: 'debit' | 'credit'; cls: 'asset' | 'liability' | 'equity' | 'income' | 'expense' } | null };
+  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string; contra: { side: 'debit' | 'credit'; cls: 'asset' | 'liability' | 'equity' | 'income' | 'expense' } | null } & Pick<Groupable, 'group' | 'depth' | 'trail'>;
+  import type { Groupable } from './picker';
 </script>
 
 <script lang="ts">
@@ -9,9 +10,10 @@
   import type { Snippet } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import ContraBadge from './ContraBadge.svelte';
-  import { place } from '../shell/place';
+  import { fitInBox } from './fit-in-box';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
-  import { leadFirst, searchAccounts } from './view';
+  import { leadFirst, marked, matchSpans, searchAccounts } from './view';
+  import { entries, isGrouped, startOpen, type Entry } from './picker';
 
   let {
     items,
@@ -34,7 +36,6 @@
     leadId = null,
     trigger,
     triggerClass,
-    flip = false,
     popClass,
   }: {
     items: readonly PickerItem[];
@@ -67,8 +68,6 @@
     /** Drawn inside the button instead of the chosen item (Posted's Category cell, POLY-219 D1): the cell is then a plain button that opens the list, as drawn; `triggerClass` replaces the button's own look. */
     trigger?: Snippet;
     triggerClass?: string;
-    /** Open above the button when there is no room below (DESIGN § Correcting an imported entry, Placement). */
-    flip?: boolean;
     /** Replaces the list's width and placement classes. */
     popClass?: string;
   } = $props();
@@ -80,16 +79,43 @@
   let search = $state<HTMLInputElement | null>(null);
 
   const chosen = $derived(items.find((i) => i.id === value) ?? (current && current.id === value ? current : null));
-  const shown = $derived(leadFirst(searchAccounts(items, query), leadId));
+  // Grouped (ruling §5) when every item carries its group: headers with nothing typed, one flat list with paths when typing.
+  const grouped = $derived(isGrouped(items));
+  let open_ = $state<Set<string>>(new Set());
+  let showBalance = $state(false);
+  const lines = $derived<Entry<PickerItem>[]>(
+    grouped
+      ? (() => {
+          const all = entries(items, { query, open: open_, showBalance });
+          if (!query.trim() || !leadId) return all;
+          const opts = all.filter((e): e is Extract<Entry<PickerItem>, { kind: 'opt' }> => e.kind === 'opt');
+          const order = leadFirst(opts.map((e) => e.item), leadId);
+          return order.map((it) => opts.find((e) => e.item.id === it.id)!);
+        })()
+      : leadFirst(searchAccounts(items, query), leadId).map((item) => ({ kind: 'opt', key: item.id, item, depth: 0, path: item.path ?? '' })),
+  );
+  const options = $derived(lines.filter((e) => e.kind === 'opt').length);
   // The clear option, when there is one, is entry 0 of the keyboard order.
-  const count = $derived(shown.length + (clearLabel ? 1 : 0));
+  const count = $derived(lines.length + (clearLabel ? 1 : 0));
 
   function show() {
     if (disabled) return;
     open = true;
     query = '';
     active = 0;
-    queueMicrotask(() => search?.focus());
+    ({ open: open_, showBalance } = startOpen(items, value));
+    // Grouped, the chosen account is the active line (its group is open), so the highlight starts where the value is.
+    if (grouped) {
+      const at = entries(items, { query: '', open: open_, showBalance }).findIndex((e) => e.kind === 'opt' && e.item.id === value);
+      if (at >= 0) active = at + (clearLabel ? 1 : 0);
+    }
+    queueMicrotask(() => {
+      search?.focus();
+      // Its value's row shows when the list opens (DESIGN 0.54.4).
+      const list = document.getElementById(`${id}-list`);
+      const at = document.getElementById(`${id}-opt-${active}`);
+      if (value !== null && list && at) list.scrollTop += at.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2;
+    });
   }
   // An outside click closes the list (DESIGN § Correcting an imported entry, Dismissing): nothing is chosen, focus stays where it went.
   let root = $state<HTMLElement | null>(null);
@@ -109,11 +135,20 @@
     const clear = clearLabel !== undefined;
     if (clear && i === 0) onchoose(null);
     else {
-      const it = shown[clear ? i - 1 : i];
-      if (!it) return;
-      onchoose(it.id);
+      const e = lines[clear ? i - 1 : i];
+      if (!e) return;
+      // A header opens or closes its group and the balance-sheet line shows its groups; neither chooses.
+      if (e.kind === 'grp') return toggleGroup(e.group.number);
+      if (e.kind === 'sect') return void (showBalance = true);
+      onchoose(e.item.id);
     }
     close();
+  }
+  function toggleGroup(n: string) {
+    const next = new Set(open_);
+    if (next.has(n)) next.delete(n);
+    else next.add(n);
+    open_ = next;
   }
   function key(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') (e.preventDefault(), (active = Math.min(active + 1, count - 1)));
@@ -152,7 +187,7 @@
     {#if !trigger}<Icon name="chevronDown" class="text-muted-foreground size-4 shrink-0" />{/if}
   </button>
   {#if open}
-    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} rounded-md border shadow-lg" role="presentation" use:place={{ gap: 4, enabled: flip && !inline }}>
+    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} flex flex-col rounded-md border shadow-lg" role="presentation" use:fitInBox={!inline}>
       <input
         bind:this={search}
         bind:value={query}
@@ -164,33 +199,48 @@
         placeholder={searchHint}
         aria-controls="{id}-list"
         aria-activedescendant="{id}-opt-{active}"
-        class="border-border w-full border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
+        class="border-border w-full shrink-0 border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
       />
-      <ul id="{id}-list" role="listbox" aria-label={listLabel} class="max-h-64 overflow-y-auto py-1">
+      <ul id="{id}-list" role="listbox" aria-label={listLabel} class="{grouped ? 'max-h-80' : 'max-h-64'} min-h-0 overflow-y-auto py-1">
         {#if clearLabel}
           <li role="option" id="{id}-opt-0" aria-selected={value === null} class:bg-accent={active === 0}>
             <button type="button" tabindex="-1" class={row} onclick={() => choose(0)} onmousemove={() => (active = 0)}>{clearLabel}</button>
           </li>
         {/if}
-        {#each shown as it, n (it.id)}
+        {#each lines as line, n (line.key)}
           {@const idx = clearLabel ? n + 1 : n}
+          {#if line.kind === 'sect'}
+            <li role="presentation" id="{id}-opt-{idx}" class="text-muted-foreground px-3 pt-2 pb-1 text-xs font-medium {active === idx ? 'bg-accent' : ''}">{PICKER_COPY.balanceLine(line.count)}<button type="button" tabindex="-1" class="text-foreground underline underline-offset-2" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>{PICKER_COPY.balanceShow}</button></li>
+          {:else if line.kind === 'grp'}
+            <li role="presentation" class="bg-card sticky top-0 z-[1]">
+              <button type="button" tabindex="-1" id="{id}-opt-{idx}" aria-expanded={line.open} class="{row} items-start! font-semibold {active === idx ? 'bg-accent' : ''}" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
+                <Icon name={line.open ? 'chevronDown' : 'chevronRight'} class="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                <span class="w-24 shrink-0 text-left font-mono">{line.group.number}</span>{' '}<span class="min-w-0 flex-1">{line.group.name}</span>
+                <span class="text-muted-foreground shrink-0 text-xs font-normal">{line.count}</span>
+              </button>
+            </li>
+          {:else}
+          {@const it = line.item}
+          {@const parts = marked(it.name, query.trim() ? matchSpans(it, query) : null)}
           <li role="option" id="{id}-opt-{idx}" aria-selected={it.id === value} class:bg-accent={active === idx}>
             <button type="button" tabindex="-1" class={row} onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
               <span class="w-4 shrink-0">{#if it.id === value}<Icon name="check" class="size-4" />{/if}</span>
-              <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block">{it.name}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
-                {#if it.path}<span class="text-muted-foreground block text-xs">{it.path}</span>{/if}
+              <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>{' '}<span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
+                <span class="block">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
+                {#if line.path}<span class="text-muted-foreground block text-xs">{line.path}</span>{/if}
+                <!-- On a phone the tax badge sits in the name column, under the path (DESIGN § Chart templates, "The picker, grouped"). -->
+                {#if it.tag}<span class="text-muted-foreground block text-xs md:hidden">{tagName(it.tag)}</span>{/if}
                 {#if it.note}<span class="text-muted-foreground block text-xs italic">{it.note}</span>{/if}
               </span>
-              {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs max-md:basis-full max-md:pl-6">{tagName(it.tag)}</span>{/if}
+              {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs max-md:hidden">{tagName(it.tag)}</span>{/if}
               {#if badge}<span class="shrink-0">{@render badge(it)}</span>{/if}
             </button>
           </li>
+          {/if}
         {/each}
-        {#if shown.length === 0}<li class="text-muted-foreground px-3 py-2 text-sm">{#if empty}{@render empty(query)}{:else}{ACCT_COPY.noMatch(query)}{/if}</li>{/if}
+        {#if options === 0 && (query.trim() || !grouped)}<li class="text-muted-foreground px-3 py-2 text-sm">{#if empty}{@render empty(query)}{:else if grouped}{PICKER_COPY.none(query.trim())}{:else}{ACCT_COPY.noMatch(query)}{/if}</li>{/if}
       </ul>
-      {#if foot}<p class="text-muted-foreground border-border m-0 border-t px-3 py-2 text-xs">{foot}</p>{/if}
+      {#if foot}<p class="text-muted-foreground border-border m-0 shrink-0 border-t px-3 py-2 text-xs">{foot}</p>{/if}
     </div>
   {/if}
 </div>

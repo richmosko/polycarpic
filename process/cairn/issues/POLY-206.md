@@ -44,3 +44,9 @@ From POLY-215 (the Principal's pick, 2026-12-15): in balances, a contra account 
 ### @team-lead — 2026-12-15
 
 From POLY-215: its criterion 6 is deferred here. The balances and the register show a contra account under its parent as "Less: …" with the correct sign (the Principal's display pick is above; the `#tree` state in `docs/DESIGN/styled-screens/contra-accounts.html` is the drawing). Also owed here: one e2e case that opens a Transactions picker (Change category or Correct entry) on a contra option and sees its badge; POLY-215 proves that badge at the data level only.
+
+### @team-lead — 2026-12-15
+
+From POLY-209 (the lead's look at the built grouped picker, accepted there by the designer), two improvements to weigh with the General Ledger screens:
+1. In New journal entry on desktop the list stays inside the dialog and opens above, and then shows three group headers with no sign that more follow. Options: draw the list outside the dialog's clipping box, or add a cue that the list scrolls; the foot text ("Not listed: …") also takes four lines of that room.
+2. When a picker holds only a handful of accounts, the fold costs more than it saves: the second line of the entry that follows `before_opening` offers one account, behind "Assets and Liabilities: 1 account, show" and then its group. Option: no folding below a small number of accounts.

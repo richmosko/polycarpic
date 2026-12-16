@@ -5,7 +5,8 @@
   import Icon from '../shell/Icon.svelte';
   import Frame from '../connections/Frame.svelte';
   import { createAccount, type AccountAnswer } from './api';
-  import { ACCT_COPY as C, CONTRA_COPY as K, GROUP_NAMES, tagGloss, tagName } from './copy';
+  import { ACCT_COPY as C, CONTRA_COPY as K, tagGloss, tagName } from './copy';
+  import { placeIn } from './picker';
   import ContraField from './ContraField.svelte';
   import { COUNTS_COPY, HELD_COPY, NATURE_NAMES } from './copy-manage';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
@@ -45,7 +46,7 @@
   let held = $state<'yes' | 'no' | null>(asked ? (start?.add?.preselect === 'custodial' ? 'yes' : start?.add?.preselect === 'ledger' ? 'no' : null) : 'no');
   let under = $state<string | null>(start?.id ?? null);
   const parent = $derived(all.accounts.find((a) => a.id === under) ?? null);
-  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null }));
+  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, ...placeIn(all.accounts, a) }));
 
   let name = $state('');
   let tag = $state<string | null>(null);
@@ -68,7 +69,8 @@
   });
   const contra = $derived(parent?.contra ? true : chosen);
   const contraLock = $derived(parent?.contra ? { lead: K.underContraLead(parent.number), rest: K.underContraRest } : null);
-  const groupLabel = $derived(parent ? (GROUP_NAMES[parent.group] ?? '') : '');
+  // The group's stored name: a Corporation's 5000 reads Operating expenses (POLY-209).
+  const groupLabel = $derived(((g) => (g ? `${g.number} ${g.name}` : ''))(parent ? all.accounts.find((a) => a.isGroup && a.group === parent.group) : undefined));
   const faults = { empty: C.nameEmpty, long: C.nameLong, chars: C.nameChars } as const;
   const counts = $derived(countsFor(parent));
   const ready = $derived(parent !== null && (!needsTag || tag !== null));
@@ -177,7 +179,7 @@
                 <p class="text-muted-foreground m-0 mt-1 text-xs">{C.taxOnly(groupLabel)}</p>
               </div>
             {:else}
-              <p class="text-muted-foreground text-xs">{C.taxFits(groupLabel)}{#if parent?.taxTag && !parent.isGroup} {C.taxStart}{/if}</p>
+              <p class="text-muted-foreground text-xs">{C.taxFits(groupLabel)}{#if parent?.taxTag && !parent.isGroup}{' '}{C.taxStart}{/if}</p>
               {#each offered as t (t.code)}
                 <label class={card}>
                   <input type="radio" name="cat-tag" value={t.code} bind:group={tag} class="mt-1" />

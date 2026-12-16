@@ -91,7 +91,8 @@ describe('C6 reset_second_step (R6)', () => {
   it('leaves memberships unchanged, and the user\'s next require-second-step state is true for a manager (sign-in meets the gate) [red if: reset removes memberships or second_step_at stays set]', async () => {
     const u = await enrolled();
     const owner = await f.user({ enrolled: true });
-    const ent = await f.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [`rs${u.id}`]));
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const ent = await f.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through', 'bare')`, [`rs${u.id}`]));
     void ent;
     const eid = must(`SELECT id FROM public.entity WHERE name = 'rs${u.id}'`, db).rows[0]![0]!;
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${eid}', '${u.id}', 'manager')`, db);

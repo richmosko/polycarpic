@@ -40,10 +40,12 @@ export async function seedChart(o: { db: string; must: Must; asUserSql: (uid: st
   const asOwner = (sql: string) => must(`BEGIN; ${o.asUserSql(u.owner, db)}\n${sql}\nCOMMIT;`, db, { role: 'poly_app' });
   const one = (sql: string) => must(sql, db).rows[0]![0]!;
   asOwner(`INSERT INTO public.entity (type_id, name, self_user_id) SELECT id, 'Chart Person', '${u.owner}' FROM public.entity_type WHERE system_key = 'person';`);
-  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Chart Trust', 'trust_grantor');`);
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Chart Trust', 'trust_grantor', 'bare');`);
   const person = one(`SELECT id FROM public.entity WHERE name = 'Chart Person'`);
   const trust = one(`SELECT id FROM public.entity WHERE name = 'Chart Trust'`);
-  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Accounts Co', 'business_c_corp');`);
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Accounts Co', 'business_c_corp', 'bare');`);
   const accounts = one(`SELECT id FROM public.entity WHERE name = 'Accounts Co'`);
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${trust}', '${u.viewer}', 'viewer'), ('${person}', '${u.viewer}', 'viewer'), ('${accounts}', '${u.viewer}', 'viewer')`, db);
 

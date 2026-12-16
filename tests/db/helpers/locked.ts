@@ -57,7 +57,8 @@ export async function company(db: string): Promise<{ owner: string; entity: stri
   const owner = enrolledUser(db).id;
   const name = `qa-lk-${tag()}`;
   const entity = await commit(db, owner, async (q) => {
-    await q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [name]);
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through', 'bare')`, [name]);
     return (await q('SELECT id FROM public.entity WHERE name = $1', [name])).rows[0].id as string;
   });
   return { owner, entity };

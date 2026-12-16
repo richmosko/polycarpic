@@ -22,8 +22,10 @@ export async function seedExport(o: { db: string; must: Must; asUserSql: (uid: s
   const { db, must, users: u, tenant, L } = o;
   const asOwner = (sql: string) => must(`BEGIN; ${o.asUserSql(u.owner, db)}\n${sql}\nCOMMIT;`, db, { role: 'poly_app' });
   const idOf = (name: string) => must(`SELECT id FROM public.entity WHERE name = '${name}'`, db).rows[0]![0]!;
-  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Harbor Co', 'business_pass_through');`);
-  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Harbor Empty', 'trust_grantor');`);
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Harbor Co', 'business_pass_through', 'bare');`);
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Harbor Empty', 'trust_grantor', 'bare');`);
   const [co, empty] = ['Harbor Co', 'Harbor Empty'].map(idOf) as [string, string];
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${co}', '${u.coowner}', 'owner'), ('${co}', '${u.manager}', 'manager'), ('${co}', '${u.viewer}', 'viewer')`, db);
   const checking = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: co, name: 'Harbor Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: '4242' })).id);

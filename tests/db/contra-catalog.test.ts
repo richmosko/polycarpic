@@ -113,6 +113,6 @@ describe('S12: standing lists', () => {
   it('the migration is the 60th: 0059_contra_accounts in the journal', () => {
     const j = JSON.parse(readFileSync(join(ROOT, 'packages/db/migrations/meta/_journal.json'), 'utf8'));
     expect(j.entries.map((e: any) => e.tag)).toContain('0059_contra_accounts');
-    expect(j.entries).toHaveLength(60);
+    expect(j.entries.length).toBeGreaterThanOrEqual(60); // POLY-209: later migrations follow 0059 (0060 is chart templates); 0059 stays in the journal
   });
 });

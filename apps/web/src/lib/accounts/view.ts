@@ -62,14 +62,49 @@ export function nameFault(raw: string): NameFault {
   return null;
 }
 
-/** The picker's search: any word of the name, case-insensitive, in number order; the number also matches. An empty query keeps all. */
-export function searchAccounts<T extends { number: string; name: string }>(items: readonly T[], query: string): T[] {
+/** Where a name breaks into words for search: spaces and hyphens (DESIGN § Chart templates @ f0bd8d48). */
+const BREAK = /[\s\-\u2010\u2011\u2013\u2014]/u;
+
+/**
+ * The one account search (Find on a chart, Preview and every picker): each word of the query starts a word of the name, ignoring case,
+ * or starts the number. Returns the spans of the name it marks (empty when only the number matched), or null when it doesn't match.
+ */
+export function matchSpans(it: { number: string; name: string }, query: string): [number, number][] | null {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const hit = (it: T): boolean => {
-    const name = it.name.toLowerCase().split(/\s+/);
-    return words.every((w) => name.some((n) => n.startsWith(w)) || it.number.startsWith(w));
-  };
-  return [...items].filter(hit).sort(byNumber);
+  if (words.length === 0) return null;
+  const name = it.name.toLowerCase();
+  const spans: [number, number][] = [];
+  for (const w of words) {
+    let at = -1;
+    for (let i = name.indexOf(w); i !== -1; i = name.indexOf(w, i + 1)) if (i === 0 || BREAK.test(name[i - 1]!)) {
+      at = i;
+      break;
+    }
+    if (at !== -1) spans.push([at, at + w.length]);
+    else if (!it.number.startsWith(w)) return null;
+  }
+  return spans;
+}
+export const isMatch = (it: { number: string; name: string }, query: string): boolean => matchSpans(it, query) !== null;
+
+/** A name cut into plain and marked parts for the matched text; one plain part when nothing is marked. */
+export function marked(name: string, spans: readonly [number, number][] | null): { text: string; hit: boolean }[] {
+  const sorted = [...(spans ?? [])].sort((a, b) => a[0] - b[0]);
+  const out: { text: string; hit: boolean }[] = [];
+  let at = 0;
+  for (const [s, e] of sorted) {
+    if (e <= at) continue;
+    if (s > at) out.push({ text: name.slice(at, s), hit: false });
+    out.push({ text: name.slice(Math.max(s, at), e), hit: true });
+    at = e;
+  }
+  if (at < name.length || out.length === 0) out.push({ text: name.slice(at), hit: false });
+  return out;
+}
+
+/** The picker's search: the one matcher above, in number order. An empty query keeps all. */
+export function searchAccounts<T extends { number: string; name: string }>(items: readonly T[], query: string): T[] {
+  return query.trim() ? [...items].filter((it) => isMatch(it, query)).sort(byNumber) : [...items].sort(byNumber);
 }
 
 /** The matches with one account (by id) moved to the front, the rest in their order; unchanged when it is absent. */

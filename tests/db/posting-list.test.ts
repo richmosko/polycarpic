@@ -160,9 +160,9 @@ describe('For review', () => {
     const w = await world(db);
     const seen = (await load(w, 'manager')).accounts;
     expect([...seen].sort((a: any, b: any) => a.number.localeCompare(b.number))).toEqual([
-      { id: w.suspense, number: acct(db, w.e, 'suspense').number, path: `${acct(db, w.e, 'assets').name} › Suspense`, class: 'asset', taxTag: null, contra: false, normalSide: 'debit' }, // POLY-215 §3: + contra, normalSide
-      { id: w.income, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.income}'`), path: `${acct(db, w.e, 'income').name} › Wages`, class: 'income', taxTag: 'ordinary_income', contra: false, normalSide: 'credit' },
-      { id: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), path: `${acct(db, w.e, 'living_expense').name} › Groceries`, class: 'expense', taxTag: 'not_deductible', contra: false, normalSide: 'debit' },
+      { id: w.suspense, number: acct(db, w.e, 'suspense').number, path: `${acct(db, w.e, 'assets').name} › Suspense`, class: 'asset', taxTag: null, contra: false, normalSide: 'debit', groupNumber: acct(db, w.e, 'assets').number, groupName: acct(db, w.e, 'assets').name, depth: 1 }, // POLY-215 §3: + contra, normalSide; POLY-209 §5: + group and depth
+      { id: w.income, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.income}'`), path: `${acct(db, w.e, 'income').name} › Wages`, class: 'income', taxTag: 'ordinary_income', contra: false, normalSide: 'credit', groupNumber: acct(db, w.e, 'income').number, groupName: acct(db, w.e, 'income').name, depth: 1 },
+      { id: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), path: `${acct(db, w.e, 'living_expense').name} › Groceries`, class: 'expense', taxTag: 'not_deductible', contra: false, normalSide: 'debit', groupNumber: acct(db, w.e, 'living_expense').number, groupName: acct(db, w.e, 'living_expense').name, depth: 1 },
     ]);
     const viewer = await load(w, 'viewer');
     expect([viewer.accounts, viewer.canPost]).toEqual([[], false]);

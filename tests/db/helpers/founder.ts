@@ -92,7 +92,8 @@ export function business(db: string): { owner: string; entity: string } {
 export async function businessOf(db: string, user: string): Promise<string> {
   const name = `qa-b-${tag()}`;
   return committed(db, { role: 'poly_app', user }, async (q) => {
-    await q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_c_corp')`, [name]);
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_c_corp', 'bare')`, [name]);
     return (await q('SELECT id FROM public.entity WHERE name = $1', [name])).rows[0].id as string;
   });
 }

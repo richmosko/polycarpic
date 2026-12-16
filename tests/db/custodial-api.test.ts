@@ -34,7 +34,8 @@ async function world() {
   const manager = signedIn(db);
   const viewer = signedIn(db);
   const outsider = signedIn(db);
-  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  const made = await api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
   expect(made.status, made.text).toBe(201);
   const e: string = made.body.id;
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${manager.id}', 'manager'), ('${e}', '${viewer.id}', 'viewer')`, db);
@@ -119,7 +120,8 @@ describe('POST: who may create (S6 row 10, 9.1 item 16)', () => {
   });
   it('a manager of A who is a viewer of B posts to B: 404 and B is unchanged; the same manager posts to A (positive) [red if: the role is read from another entity]', async () => {
     const w = await world();
-    const other = await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `B ${w.e.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } });
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const other = await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `B ${w.e.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
     const B: string = other.body.id;
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${B}', '${w.manager.id}', 'viewer')`, db);
     expect(refusal(await post(w.manager.handle, B, good()))).toEqual(refused(404, 'not_found'));
@@ -163,7 +165,8 @@ describe('GET: the list', () => {
     await post(w.owner.handle, w.e, good());
     const out = await get(w.outsider.handle, w.e);
     expect([out.status, out.body]).toEqual([200, []]);
-    const empty = await get(w.owner.handle, (await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `E ${w.e.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } })).body.id);
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const empty = await get(w.owner.handle, (await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `E ${w.e.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } })).body.id);
     expect([empty.status, empty.body]).toEqual([200, []]);
   });
   it('tax authorities are not in the list [red if: the list is the raw table]', async () => {

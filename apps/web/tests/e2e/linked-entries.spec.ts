@@ -4,7 +4,7 @@
 // Cases run in file order. Held, not here: A2 (an import dated before an opening: #for-review-before-opening), D12 (no step-up) and D7/D8 refusals of an
 // opening with no imports. Not built, so asserted absent: "Match to that entry" (O2, #review-match; the Principal's pick) and Resolve transfer (POLY-71). Built and asserted: the duplicate warning's "Match to that transaction instead".
 import { expect, type Page } from '@playwright/test';
-import { base, seed, test } from './support.ts';
+import { base, seed, test, typeToFind } from './support.ts';
 import type { SeededLinked } from './linked-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
@@ -146,8 +146,14 @@ test.describe('Adjust balance (#adjust, #adjust-filled, #adjust-invalid, #adjust
     await openAdjust(page);
     await dialog(page).getByRole('combobox', { name: 'Other side' }).click();
     const list = page.getByRole('listbox');
+    // POLY-209 §5: options show once something is typed, so each closed account is searched by its own words (an empty list proves nothing)
+    await typeToFind(page, 'Reconciliation adjustments');
     await expect(list.getByRole('option', { name: /Reconciliation adjustments/ })).toBeVisible();
-    for (const closed of [/Opening Balance Equity/, /Cash in Transit/, /realized/i]) await expect(list.getByRole('option', { name: closed })).toHaveCount(0);
+    for (const [closed, words] of [[/Opening Balance Equity/, 'Opening Balance Equity'], [/Cash in Transit/, 'Cash in Transit'], [/realized/i, 'realized']] as const) {
+      await page.getByLabel('Search by name').fill(words);
+      await expect(page.getByLabel('Search by name')).toHaveValue(words); // the positive control above shows options render once typed
+      await expect(list.getByRole('option', { name: closed })).toHaveCount(0);
+    }
   });
   test('the brokerage adjusts its cash only, and says so [red if: the sentence is missing or the dialog offers holdings]', async ({ page }) => {
     await openCards(page);
@@ -284,6 +290,10 @@ test.describe('before_opening answers on the page (stubbed)', () => {
     await page.getByRole('button', { name: /^Review Feb 20 · Comcast, −\$42\.00/ }).click();
     const d = dialog(page);
     await d.getByRole('combobox', { name: 'Account, line 2' }).click();
+    // POLY-209 §5: with nothing typed the grouped picker shows closed group headers; open the first, then take its first account
+    const list = page.getByRole('listbox', { name: 'Account, line 2' });
+    if (await list.getByRole('button', { name: 'show', exact: true }).count()) await list.getByRole('button', { name: 'show', exact: true }).click(); // the folded balance-sheet groups
+    await list.getByRole('button', { expanded: false }).first().click();
     await page.getByRole('option').first().click();
     await d.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(d.getByText('Not posted.')).toBeVisible();

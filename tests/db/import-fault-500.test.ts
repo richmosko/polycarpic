@@ -54,7 +54,8 @@ async function world() {
   const owner = w.signedIn(db);
   const manager = w.signedIn(db);
   const viewer = w.signedIn(db);
-  const made = await w.api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } });
+  // POLY-209: bare keeps this fixture's chart as before 0060
+  const made = await w.api('POST', '/api/v1/entities', { handle: owner.handle, body: { name: `Trust ${owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
   expect(made.status, made.text).toBe(201);
   const e: string = made.body.id;
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${manager.id}', 'manager'), ('${e}', '${viewer.id}', 'viewer')`, db);
@@ -126,7 +127,8 @@ describe('the map route: a server-side refusal is a logged 500', () => {
     const pa = seedAccount(db, t.e, connection, 'fake-1', 'Fake Checking');
     const row = () => JSON.stringify(must(`SELECT coalesce(custodial_account_id::text, 'NULL'), tracked FROM public.provider_account WHERE id = '${pa}'`, db).rows[0]);
     const patch = (handle: string, body: unknown) => w.api('PATCH', `/api/v1/entities/${t.e}/provider-accounts/${pa}`, { handle, body });
-    const e2 = (await w.api('POST', '/api/v1/entities', { handle: t.owner.handle, body: { name: `Other ${t.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } })).body.id as string;
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const e2 = (await w.api('POST', '/api/v1/entities', { handle: t.owner.handle, body: { name: `Other ${t.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } })).body.id as string;
     const foreign = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${e2}', 'Foreign', 'Bank Y', 'checking') RETURNING id`);
     const own = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${t.e}', 'Own', 'Bank Y', 'checking') RETURNING id`);
     const before = row();

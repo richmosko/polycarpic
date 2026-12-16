@@ -229,3 +229,24 @@ export async function iconIn(where: Locator): Promise<string | null> {
   }
   return null;
 }
+
+/**
+ * POLY-209 ruling §5: a grouped picker opens on closed group headers, and options show only once something is typed (or a group opens).
+ * The search box takes focus as the picker opens, so this types the longest literal run of an option's name pattern (word starts match,
+ * DESIGN § Chart templates @ f0bd8d48). Call it after the click that opens the picker and before the option is read or clicked.
+ */
+export const searchFor = (re: RegExp | string): string => {
+  const src = typeof re === 'string' ? re : re.source;
+  const runs = src.replace(/\\[dswbDSWB]/g, ' ').replace(/\\(.)/g, '$1').split(/[.*+?^${}()|[\]]+/).map((s) => s.trim()).filter((s) => /[A-Za-z]/.test(s));
+  return runs.sort((a, b) => b.length - a.length)[0] ?? '';
+};
+export async function typeToFind(page: Page, re: RegExp | string): Promise<void> {
+  const text = searchFor(re);
+  if (!text) throw new Error(`typeToFind: no literal text in ${String(re)}`);
+  await page.keyboard.type(text);
+}
+/** POLY-209 (DESIGN § Chart templates): a chart opens with every account that has accounts under it closed. Opens them all, when there are any. */
+export async function expandAll(page: Page): Promise<void> {
+  const b = page.getByRole('button', { name: 'Expand all', exact: true });
+  if (await b.count()) await b.first().click();
+}

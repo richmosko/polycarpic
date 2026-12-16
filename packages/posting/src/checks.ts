@@ -182,6 +182,10 @@ export interface EntryAccountDTO {
   contra: boolean;
   takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
   systemKey: string | null;
+  /** POLY-209 §2 picker data: the class root's number and stored name (the group header), and the depth below it (root 0, its child 1). */
+  groupNumber: string;
+  groupName: string;
+  depth: number;
 }
 
 export interface PostedRow {
@@ -227,6 +231,10 @@ export interface PostableAccount {
   contra: boolean;
   /** The stored `normal_side`. */
   normalSide: 'debit' | 'credit';
+  /** POLY-209 §2 picker data: the class root's number and stored name (the group header), and the depth below it (root 0, its child 1). */
+  groupNumber: string;
+  groupName: string;
+  depth: number;
 }
 
 export interface ReviewList {

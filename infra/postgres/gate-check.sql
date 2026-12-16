@@ -125,7 +125,7 @@ WITH logins AS (
          -- POLY-205: the key replacement's audit
          ('app.audit_credential_key_replaced()', 'poly_govern'),
          -- POLY-65: the chart template writer, the journal line's postability check, and the category and bank-category audits
-         ('app.apply_chart_template(uuid,text)', 'poly_journal'), ('app.seed_chart()', 'poly_journal'), ('app.journal_line_postable()', 'poly_journal'),
+         ('app.apply_chart_template(uuid,text,text)', 'poly_journal'), ('app.seed_chart()', 'poly_journal'), ('app.journal_line_postable()', 'poly_journal'),
          ('app.audit_provider_category_map()', 'poly_govern'), ('app.audit_account_change()', 'poly_govern'),
          -- POLY-210: the lifecycle trigger and the one remove path
          ('app.ledger_account_lifecycle()', 'poly_journal'),

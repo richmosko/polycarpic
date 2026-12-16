@@ -33,8 +33,9 @@ export async function seedTenancy({ db, tenant, q, provisionPerson }: Ctx): Prom
     must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${id}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${id}'; COMMIT;`, db);
   // O creates E (a Business, so the owner can edit a classification); the creator trigger seats O as owner
   const e = await tenant(u.owner, async (tx) => {
-    await q(tx, `INSERT INTO public.entity (type_id, name, tax_classification)
-      VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-fixture-E', 'business_pass_through')`);
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await q(tx, `INSERT INTO public.entity (type_id, name, tax_classification, chart_template)
+      VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-fixture-E', 'business_pass_through', 'bare')`);
     const id = (await q(tx, `SELECT id FROM public.entity WHERE name = 'qa-fixture-E'`))[0].id as string;
     await q(tx, `INSERT INTO public.entity_type (name, kind, owner_user_id) VALUES ('Club', 'base', $1)`, [u.owner]);
     return id;

@@ -1,6 +1,6 @@
 // Every /api/v1 route (POLY-129 R3): scripts/openapi.ts builds apps/web/openapi/openapi.json from this list, and registry.test.ts fails when
 // a +server.ts under routes/api/v1 has a method that is not here.
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   accepted,
   accountChanged,
@@ -13,6 +13,12 @@ import {
   putProviderCategoryBody,
   patchAccountBody,
   createEntityBody,
+  chartChoices,
+  chartPreview,
+  chartTemplateParams,
+  copied,
+  copyRowRefused,
+  copyTooLarge,
   created,
   createCustodialBody,
   custodialAccount,
@@ -279,9 +285,37 @@ export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'POST',
     path: '/api/v1/entities',
-    summary: 'Create an entity; the caller becomes its founder and owner',
+    summary: "Create an entity; the caller becomes its founder and owner. Its chart is a named template (chartTemplate), a copy of another entity's chart the caller manages (copyFrom), or with neither the type's template",
     request: { body: createEntityBody },
-    responses: { 201: ok('Created', created), 400: refusal('invalid'), ...changing, 409: refusal('name_taken'), 415: notJson },
+    responses: {
+      201: ok('Created: the id; a copy also carries the copied counts (categories, others)', z.union([created, copied])),
+      400: refusal('invalid'),
+      ...changing,
+      404: refusal('copy_source: the copy source is unknown, purged, or not one the caller manages (one answer for all)'),
+      409: refusal('name_taken'),
+      415: notJson,
+      422: ok('copy_too_large (with the cap) or copy_row (the source row that could not be copied, and why); nothing is created', z.union([copyTooLarge, copyRowRefused])),
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/chart-templates',
+    summary: "The chart chooser's data: the four built-in templates (counts, the types each preselects for) and the entities whose chart the caller may copy (manager or owner)",
+    responses: { 200: ok('The templates and the copy sources', chartChoices), 401: unauthenticated, 403: gated },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/chart-templates/{key}',
+    summary: "Preview of a built-in template: base with the template's group names, and its rows, flat in number order",
+    request: { params: chartTemplateParams },
+    responses: { 200: ok('The Preview', chartPreview), 401: unauthenticated, 403: gated, 404: refusal('not_found: not one of the four templates') },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/copy-preview',
+    summary: "Copy Preview: the chart a copy of this entity gives (its system rows and the rows the copy takes); only a source the caller manages",
+    request: { params: entityParams },
+    responses: { 200: ok('The Preview', chartPreview), 401: unauthenticated, 403: gated, 404: refusal('copy_source: unknown, purged, or not one the caller manages (one answer for all)') },
   },
   {
     method: 'GET',

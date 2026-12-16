@@ -15,6 +15,10 @@ export interface PostableAccount {
   contra: boolean;
   /** The stored `normal_side`. */
   normalSide: 'debit' | 'credit';
+  /** POLY-209 §2 picker data: the class root's number and stored name (the group header), and the depth below it (a root's child is 1). */
+  groupNumber: string;
+  groupName: string;
+  depth: number;
 }
 
 export type EntryLineSummary = {
@@ -44,10 +48,12 @@ const list = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uui
 /** Every account of the entity with its path. */
 const tree = (entityId: string) => sql`
   WITH RECURSIVE tree AS (
-    SELECT a.id, a.number, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at, a.contra, a.normal_side
+    SELECT a.id, a.number, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at, a.contra, a.normal_side,
+           a.number AS group_number, a.name AS group_name, 0 AS depth
       FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
     UNION ALL
-    SELECT c.id, c.number, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at, c.contra, c.normal_side
+    SELECT c.id, c.number, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at, c.contra, c.normal_side,
+           tree.group_number, tree.group_name, tree.depth + 1
       FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id
      WHERE c.entity_id = ${entityId}::uuid
   )`;
@@ -65,13 +71,13 @@ export async function accountPaths(tx: Tx, entityId: string, accountIds: readonl
  * realized-gains accounts or the legacy group. app.check_import_entry() holds the database to the same predicate.
  */
 export async function postableAccounts(tx: Tx, entityId: string): Promise<PostableAccount[]> {
-  const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class']; tax_tag: string | null; contra: boolean; normal_side: 'debit' | 'credit' }>(sql`${tree(entityId)}
-    SELECT id, number, path, class, tax_tag, contra, normal_side FROM tree
+  const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class']; tax_tag: string | null; contra: boolean; normal_side: 'debit' | 'credit'; group_number: string; group_name: string; depth: number }>(sql`${tree(entityId)}
+    SELECT id, number, path, class, tax_tag, contra, normal_side, group_number, group_name, depth FROM tree
      WHERE custodial_account_id IS NULL AND parent_id IS NOT NULL AND inactive_at IS NULL
        AND ((class IN ('income', 'expense') AND system_key IS NULL AND tax_tag IS NOT NULL)
          OR (class IN ('asset', 'liability', 'equity') AND (system_key IS NULL OR system_key = 'suspense')))
      ORDER BY number COLLATE "C"`);
-  return res.rows.map((r) => ({ id: r.id, number: r.number, path: r.path, class: r.class, taxTag: r.tax_tag, contra: r.contra, normalSide: r.normal_side }));
+  return res.rows.map((r) => ({ id: r.id, number: r.number, path: r.path, class: r.class, taxTag: r.tax_tag, contra: r.contra, normalSide: r.normal_side, groupNumber: r.group_number, groupName: r.group_name, depth: r.depth }));
 }
 
 /**

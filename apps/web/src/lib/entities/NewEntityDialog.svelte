@@ -6,8 +6,11 @@
   import { invalidateAll } from '$app/navigation';
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
-  import { send } from './api';
+  import { chartChoices, createEntity, previewRows } from './api';
   import { CHOOSE_TYPE, FAILED, TAX_INFO, TYPE_INFO, nameTaken, orderTax, type CreatableType, type TaxClassification } from './copy';
+  import TemplateField from './TemplateField.svelte';
+  import TemplatePreview from './TemplatePreview.svelte';
+  import { TEMPLATE_NAMES, TPL_COPY, createdToast, ownTemplate, previewSubtitle, refusalText, type Choice, type CopySource, type Template } from './templates';
 
   let {
     types,
@@ -17,6 +20,7 @@
     resetCodeNeeded,
     returnFocus,
     onclose,
+    oncreated,
   }: {
     /** The creatable types and each one's tax classifications, from the server's own lists. */
     types: readonly { type: CreatableType; tax: readonly TaxClassification[] }[];
@@ -26,6 +30,8 @@
     resetCodeNeeded: boolean;
     returnFocus: () => HTMLElement | null;
     onclose: () => void;
+    /** After 201: the created toast's words and the new entity's id, for Open its chart. */
+    oncreated: (text: string, id: string | null) => void;
   } = $props();
 
   const taxOf = (t: CreatableType) => orderTax(types.find((x) => x.type === t)?.tax ?? []);
@@ -40,12 +46,41 @@
   let nameError = $state('');
   let error = $state('');
   let nameEl = $state<HTMLInputElement | null>(null);
+  let box = $state<HTMLElement | null>(null);
 
+  // The chart template (POLY-209): the type's own is chosen to start; changing Type changes it only until the person picks one.
+  // The four built-in templates and the entities whose chart the person may copy, read as the dialog opens. If the read fails the
+  // field stays away and Create sends no choice: the server gives the type's own template.
+  let templates = $state<Template[]>([]);
+  let sources = $state<CopySource[]>([]);
+  let choicesRead = $state(false);
+  $effect(() => {
+    void chartChoices().then((c) => {
+      if (!c) return;
+      templates = c.templates;
+      sources = c.sources;
+      choicesRead = true;
+      if (type && !picked) choice = { kind: 'template', key: ownTemplate(type, templates) };
+    });
+  });
+  let choice = $state<Choice | null>(null);
+  let picked = $state(false);
+  let refusal = $state('');
+  let previewing = $state<{ choice: Choice; opener: HTMLElement } | null>(null);
   function choose(t: CreatableType) {
     if (t === type) return;
     type = t;
     tax = taxOf(t)[0]!;
+    if (!picked) choice = { kind: 'template', key: ownTemplate(t, templates) };
   }
+  function pickChoice(c: Choice) {
+    choice = c;
+    picked = true;
+    refusal = '';
+  }
+  const sourceOf = (c: Choice | null) => (c?.kind === 'copy' ? (sources.find((s) => s.id === c.id) ?? null) : null);
+  const templateOf = (c: Choice | null) => (c?.kind === 'template' ? (templates.find((t) => t.key === c.key) ?? null) : null);
+
   /** Arrow keys move the choice, as a radio group does: only the checked card is in the tab order. */
   function chooseByKey(e: KeyboardEvent) {
     const move = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -63,15 +98,33 @@
     busy = true;
     nameError = '';
     error = '';
+    refusal = '';
     const sent = name.trim();
-    const r = await send('POST', '/api/v1/entities', { name: sent, type, taxClassification: tax });
+    const sentChoice = choice;
+    const chart = !choicesRead ? {} : sentChoice?.kind === 'copy' ? { copyFrom: sentChoice.id } : sentChoice ? { chartTemplate: sentChoice.key } : {};
+    const r = await createEntity({ name: sent, type, taxClassification: tax, ...chart });
     if (r.status === 401) return location.assign('/sign-in');
     if (r.status === 201) {
+      const src = sourceOf(sentChoice);
+      const tpl = templateOf(sentChoice);
+      const text = src
+        ? createdToast(sent, { source: src, categories: r.categories ?? src.categories, others: r.others ?? src.others })
+        : tpl
+          ? createdToast(sent, { template: tpl })
+          : '';
       await invalidateAll(); // the card and the switcher entry
+      oncreated(text, r.id);
       onclose();
       return;
     }
     busy = false;
+    // A copy refusal: the drawn "Not created" box above the form, the choice kept, nothing created.
+    if (r.refusal) {
+      refusal = refusalText(r.refusal, sourceOf(sentChoice)?.name ?? '');
+      await tick();
+      box?.focus();
+      return;
+    }
     if (r.status === 403 && r.code === 'second_step_required') {
       step = 'setup';
       return;
@@ -135,6 +188,12 @@
       >
         <Dialog.Title class="text-lg font-semibold">New entity</Dialog.Title>
         <Dialog.Description class="text-muted-foreground mb-5 text-[13px]">Each entity keeps its own books. You can share it with others once it exists.</Dialog.Description>
+        {#if refusal}
+          <div bind:this={box} role="alert" tabindex="-1" class="border-destructive/50 mb-4 rounded-md border bg-[color-mix(in_srgb,var(--destructive)_8%,var(--card))] px-3 py-2.5 text-[13px] outline-none">
+            <p class="text-destructive m-0 font-semibold">{TPL_COPY.notCreated}</p>
+            <p class="m-0 mt-1">{refusal}</p>
+          </div>
+        {/if}
         <form onsubmit={submit} class="flex flex-col gap-4">
           <div class="flex flex-col gap-1">
             <label for="ne-name" class="text-[13px] font-medium">Name</label>
@@ -169,16 +228,32 @@
               </select>
               <p id="ne-tax-help" class="text-muted-foreground mt-0.5 text-[13px]">{tax ? TAX_INFO[tax]?.help : ''}</p>
             </div>
+            {#if choice && choicesRead}
+              <TemplateField {type} {name} {templates} {sources} {choice} onchoose={pickChoice} disabled={busy} onpreview={(opener) => (previewing = { choice: choice!, opener })} />
+            {/if}
           {/if}
           <p class="text-muted-foreground text-[13px]">You’ll be its owner and its founder.</p>
           {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
           {#if !type}<p id="ne-why" class="text-muted-foreground -mb-2 text-right text-xs">{CHOOSE_TYPE}</p>{/if}
           <div class="mt-1 flex justify-end gap-2">
             <button type="button" class="hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none" onclick={onclose}>Cancel</button>
-            <button type="submit" aria-disabled={busy || !type ? 'true' : undefined} aria-describedby={type ? undefined : 'ne-why'} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50">Create entity</button>
+            <button type="submit" aria-disabled={busy || !type ? 'true' : undefined} aria-describedby={type ? undefined : 'ne-why'} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50">{busy ? TPL_COPY.creating : 'Create entity'}</button>
           </div>
         </form>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
+  {#if previewing}
+    {@const pv = previewing}
+    {@const src = sourceOf(pv.choice)}
+    {@const tpl = templateOf(pv.choice)}
+    <TemplatePreview
+      title={src ? TPL_COPY.copyOf(src.name) : pv.choice.kind === 'template' ? `${TEMPLATE_NAMES[pv.choice.key]} template` : ''}
+      subtitle={src ? previewSubtitle(name, { source: src }) : tpl ? previewSubtitle(name, { template: tpl }) : ''}
+      foot={src ? TPL_COPY.previewFootCopy : TPL_COPY.previewFoot}
+      load={() => previewRows(pv.choice)}
+      onback={() => ((previewing = null), pv.opener.focus())}
+      onuse={() => (pickChoice(pv.choice), (previewing = null), pv.opener.focus())}
+    />
+  {/if}
 {/if}

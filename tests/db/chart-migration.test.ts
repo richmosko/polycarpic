@@ -243,17 +243,19 @@ describe('S33 + S35 + S36 on a migrated database', () => {
       expect(must(`SELECT has_table_privilege('poly_journal', 'public.${t}', 'SELECT'), has_table_privilege('poly_journal', 'public.${t}', 'INSERT')`, f.db).rows[0], t).toEqual(['t', 'f']);
     expect(must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.entity_type'::regclass AND a.attnum > 0 AND NOT a.attisdropped
       AND has_column_privilege('poly_journal', 'public.entity_type', a.attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['id', 'system_key']);
-    for (const role of ['poly_app', 'poly_worker', 'poly_auth', 'poly_operator'])
+    // POLY-209 ruling §1.5: 0060 grants poly_app SELECT on the three template tables (system data); the other login roles still read none.
+    for (const role of ['poly_worker', 'poly_auth', 'poly_operator'])
       for (const t of ['chart_template', 'chart_template_account', 'chart_template_for_type'])
         expect(must(`SELECT has_table_privilege('${role}', 'public.${t}', 'SELECT')`, f.db).rows[0]![0], `${role} ${t}`).toBe('f');
   });
   it('all nine tables are RLS-enabled and forced', () => { expect(forcedBad(f.db)).toEqual([]); });
   // Mutant: apply_chart_template reachable by a login role or by the owner after 0050 (S36 EXECUTE), or not a definer with an empty search_path.
-  it('app.apply_chart_template(uuid,text): owner poly_journal, definer, search_path empty, EXECUTE held by no role', () => {
-    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig = ARRAY['search_path=""'] FROM pg_proc WHERE oid = 'app.apply_chart_template(uuid,text)'::regprocedure`, f.db).rows[0])
+  // POLY-209 ruling §1.6: 0060 replaced the two-argument signature.
+  it('app.apply_chart_template(uuid,text,text): owner poly_journal, definer, search_path empty, EXECUTE held by no role', () => {
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig = ARRAY['search_path=""'] FROM pg_proc WHERE oid = 'app.apply_chart_template(uuid,text,text)'::regprocedure`, f.db).rows[0])
       .toEqual(['poly_journal', 't', 't']);
     for (const role of ['poly_owner', 'poly_app', 'poly_worker', 'poly_govern', 'poly_auth', 'poly_operator', 'poly_backup', 'poly_migrator'])
-      expect(must(`SELECT has_function_privilege('${role}', 'app.apply_chart_template(uuid,text)', 'EXECUTE')`, f.db).rows[0]![0], role).toBe('f');
+      expect(must(`SELECT has_function_privilege('${role}', 'app.apply_chart_template(uuid,text,text)', 'EXECUTE')`, f.db).rows[0]![0], role).toBe('f');
   });
   it('definers.json records apply_chart_template with owner poly_journal and execute []', () => {
     const j = JSON.parse(readFileSync(join(__dirname, '../../packages/db/sql/definers.json'), 'utf8')) as { function: string; owner: string; execute: string[] }[];
@@ -262,7 +264,7 @@ describe('S33 + S35 + S36 on a migrated database', () => {
   it('gate-check.sql lists the nine forced tables and the five new definers', () => {
     const g = readFileSync(join(__dirname, '../../infra/postgres/gate-check.sql'), 'utf8');
     for (const t of FORCED) expect(g, t).toContain(t);
-    for (const d of ['app.apply_chart_template(uuid,text)', 'app.seed_chart()', 'app.journal_line_postable()', 'app.audit_provider_category_map()', 'app.audit_account_change()']) expect(g.replace(/\s/g, ''), d).toContain(d);
+    for (const d of ['app.apply_chart_template(uuid,text,text)', 'app.seed_chart()', 'app.journal_line_postable()', 'app.audit_provider_category_map()', 'app.audit_account_change()']) expect(g.replace(/\s/g, ''), d).toContain(d);
   });
   // Mutant: an unknown template inserts nothing silently; an unresolved parent_number inserts a stray root (S36).
   it('an unknown template raises 22023 "chart template nope does not exist"', () => {

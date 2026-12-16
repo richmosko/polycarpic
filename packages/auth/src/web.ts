@@ -31,6 +31,7 @@ import {
   myEntityMembers as membersOf,
   removeMember,
   TAX_BY_TYPE,
+  type ChartChoice,
   type CreatableType,
   type EntityMember,
   type EntityRefusal,
@@ -102,8 +103,13 @@ export const myEntityMembers = (handle: string, entityId?: string): Promise<Enti
 /** The switcher's list and the member rows behind the avatar cluster, in one session (POLY-133 R2). */
 export const myShell = (handle: string): Promise<{ entities: EntitySummary[]; members: EntityMember[] }> =>
   withSession(handle, async (tx) => ({ entities: await entitiesOf(tx), members: await membersOf(tx) }));
-export const createMyEntity = (handle: string, args: { name: string; type: CreatableType; tax: TaxClassification }): Promise<{ id: string }> =>
+export const createMyEntity = (handle: string, args: { name: string; type: CreatableType; tax: TaxClassification; chart?: ChartChoice }): Promise<{ id: string }> =>
   refusals(withSession(handle, (tx) => createEntity(tx, args)));
+/**
+ * POLY-209: the entity commands' refusals (name_taken and the rest) for a creation another package runs in the request's session, the chart
+ * copy of @poly/ledger. The ledger's own refusals pass through as thrown.
+ */
+export const entityRefusals = <T>(work: Promise<T>): Promise<T> => refusals(work);
 /**
  * Step-up for a lower or a remove (SECURITY 4.2; seceng S13): the database says whether this session confirmed it's you in the last
  * 5 minutes. It is the first statement of the write's own transaction, so nothing of the target is read before it, and the window

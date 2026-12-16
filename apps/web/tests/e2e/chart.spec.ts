@@ -2,7 +2,7 @@
 // Books are chart-fixtures.ts's. The drawn texts and accessible names are the contract; selectors live in SEL, the one place to adjust once the
 // markup lands. Titles end [red if: <mutation>]. Red until the page exists. Cases in `Chart Person` run in file order and build on each other.
 import { expect, type Page } from '@playwright/test';
-import { base, seed, test } from './support.ts';
+import { base, seed, test, expandAll } from './support.ts';
 import type { SeededChart } from './chart-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/chart-${who}.json` });
@@ -16,6 +16,7 @@ const SEL = {
 async function open(page: Page, entity: string): Promise<void> {
   await page.goto(`${base}/general-ledger?entity=${entity}`);
   await page.waitForLoadState('networkidle');
+  await expandAll(page); // POLY-209: parents start closed
 }
 /** The statuses of one kind of call to the entity's API, collected as they happen. */
 const sent = (page: Page, entity: string, method: string, tail: string) => {

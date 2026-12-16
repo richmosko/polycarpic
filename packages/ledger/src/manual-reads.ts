@@ -62,16 +62,19 @@ export async function duplicateCandidates(
  * of the answer: custodial, then inactive, then securities, then `yes` on the postable predicate, else `kept`.
  */
 export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAccount[]> {
-  const res = await tx.execute<{ id: string; number: string; name: string; path: string; class: AccountClass; normalSide: EntrySide; contra: boolean; takes: EntryTakes; systemKey: string | null; lockedAccount: boolean; feedRanges: { start: string; end: string | null }[] }>(sql`
+  const res = await tx.execute<EntryAccount & Record<string, unknown>>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name, a.name::text AS path, a.class, a.normal_side, a.contra, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at
+      SELECT a.id, a.number, a.name, a.name::text AS path, a.class, a.normal_side, a.contra, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at,
+             a.number AS group_number, a.name AS group_name, 0 AS depth
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
-      SELECT c.id, c.number, c.name, tree.path || ' › ' || c.name, c.class, c.normal_side, c.contra, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at
+      SELECT c.id, c.number, c.name, tree.path || ' › ' || c.name, c.class, c.normal_side, c.contra, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at,
+             tree.group_number, tree.group_name, tree.depth + 1
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id
        WHERE c.entity_id = ${entityId}::uuid
     )
     SELECT tree.id, tree.number, tree.name, tree.path, tree.class, tree.normal_side AS "normalSide", tree.contra, tree.system_key AS "systemKey",
+           tree.group_number AS "groupNumber", tree.group_name AS "groupName", tree.depth,
            (locked.is_locked AND tree.inactive_at IS NULL) AS "lockedAccount",
            -- POLY-220 H1: an active locked account takes a hand entry on a day no feed covers; the dialog reads its ranges to mark the days.
            CASE WHEN locked.is_locked AND tree.inactive_at IS NULL THEN 'yes'

@@ -93,6 +93,10 @@ export interface EntryAccount {
   lockedAccount: boolean;
   /** The system key the picker words its texts by (`#picker-*`), or null. */
   systemKey: string | null;
+  /** POLY-209 §2 picker data: the class root's number and stored name (the group header), and the depth below it (a root's child is 1). */
+  groupNumber: string;
+  groupName: string;
+  depth: number;
 }
 /** The two routes' bodies. Set opening balance names its account; its correction does not (the account is the original's). */
 export type PostBody =
@@ -201,3 +205,44 @@ export interface ProviderCategoryPut {
 }
 /** 200 `{ mapId, mapVersion }` on a set, 200 `{}` on a clear. */
 export type ProviderCategoryPutAnswer = { mapId: string; mapVersion: number } | Record<string, never>;
+
+// POLY-209 ruling §2, §4: chart templates and the copy of another entity's chart.
+/** §4: the most copyable rows one copy takes; the copy_too_large refusal names it. */
+export const COPY_ROW_CAP = 500;
+/** Addendum 1 §3: why one source row could not be copied (the UI words each). */
+export const COPY_ROW_REASONS = ['bad_number', 'duplicate', 'bad_name', 'other'] as const;
+export type CopyRowReason = (typeof COPY_ROW_REASONS)[number];
+/** A built-in template as the chooser lists it: the rows it adds beyond base (categories = income and expense; others), and the types it suggests. */
+export interface ChartTemplateOption {
+  key: 'person' | 'trust' | 'corporation' | 'bare';
+  categories: number;
+  others: number;
+  /** Entity-type system keys that preselect it. */
+  suggests: string[];
+  /** Every one of its other (non-category) accounts is under Equity, so the option line can say "equity accounts". False when it has none. */
+  othersEquity: boolean;
+}
+/** An entity whose chart the caller may copy (manager or owner, not purged), with its copyable counts. */
+export interface CopySource {
+  id: string;
+  name: string;
+  /** The type's system key; null for a user's own type. */
+  type: string | null;
+  categories: number;
+  others: number;
+}
+/** One row of a Preview, flat in number order. `system` rows are every chart's own (the groups and their kin); the rest are what the choice adds. */
+export interface ChartPreviewRow {
+  number: string;
+  name: string;
+  depth: number;
+  class: AccountClass;
+  contra: boolean;
+  taxTag: string | null;
+  system: boolean;
+}
+export interface ChartPreview {
+  rows: ChartPreviewRow[];
+  categories: number;
+  others: number;
+}

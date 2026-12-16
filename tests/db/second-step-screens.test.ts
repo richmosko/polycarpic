@@ -311,7 +311,8 @@ describe('R2 app.my_second_step()', () => {
     const u = await fresh({ enrolled: true });
     expect((await read(u.id, u.sid))[0].needs_a_method).toBe(false);
     const owner = await fresh({ enrolled: true });
-    await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Shared-150', 'business_pass_through')`));
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Shared-150', 'business_pass_through', 'bare')`));
     const ent = must(`SELECT id FROM public.entity WHERE name = 'Shared-150'`, e.db).rows[0]![0];
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${ent}', '${u.id}', 'manager')`, e.db);
     expect((await read(u.id, u.sid))[0].needs_a_method).toBe(true);
@@ -321,7 +322,8 @@ describe('R2 app.my_second_step()', () => {
     const v = await fresh({ enrolled: true });
     const owner = await fresh({ enrolled: true });
     const name = `Shared-169-${owner.id}`;
-    await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [name]));
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through', 'bare')`, [name]));
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ((SELECT id FROM public.entity WHERE name = '${name}'), '${v.id}', 'viewer')`, e.db);
     expect((await read(v.id, v.sid))[0].needs_a_method).toBe(true);
   });

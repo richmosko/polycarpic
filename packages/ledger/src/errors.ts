@@ -3,7 +3,7 @@
 /** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
 export type Decimal = string;
 
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable' | 'not_adjustable' | 'before_feed' | 'in_feed_range' | 'hand_entry_after' | 'import_posted' | 'in_hand_range' | 'feed_overlap' | 'feed_open' | 'link_unavailable' | 'step_up_required' | 'ungroup_groups' | 'ungroup_unmatched' | 'bad_range' | 'bad_limit' | 'combine_entries' | 'invalid' | 'contra_has_entries' | 'contra_has_children' | 'contra_parent';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'inactive_account' | 'not_postable' | 'future_date' | 'opening_exists' | 'not_correctable' | 'not_adjustable' | 'before_feed' | 'in_feed_range' | 'hand_entry_after' | 'import_posted' | 'in_hand_range' | 'feed_overlap' | 'feed_open' | 'link_unavailable' | 'step_up_required' | 'ungroup_groups' | 'ungroup_unmatched' | 'bad_range' | 'bad_limit' | 'combine_entries' | 'invalid' | 'contra_has_entries' | 'contra_has_children' | 'contra_parent' | 'bad_number' | 'copy_source' | 'copy_too_large' | 'copy_row';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   /** 1-based line of a hand entry that a step-5 refusal names (POLY-211 §2.1). */
@@ -22,7 +22,11 @@ export class LedgerInputError extends Error {
   group?: number;
   /** The original a combine refusal names (`already_corrected`, POLY-223 §4): read by the route for `by` and `at`, never sent. */
   entryId?: string;
-  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string; feedStart?: string; feedEnd?: string; date?: string; bound?: 'feed' | 'entry'; group?: number; entryId?: string }) {
+  /** The source row a copy could not make (`copy_row`, POLY-209 Addendum 1 §1): its number, name and reason code. */
+  row?: { number: string; name: string; reason: 'bad_number' | 'duplicate' | 'bad_name' | 'other' };
+  /** The copy's row cap (`copy_too_large`). */
+  cap?: number;
+  constructor(code: LedgerInputCode, message: string, extra?: { line?: number; journalNumber?: string; feedStart?: string; feedEnd?: string; date?: string; bound?: 'feed' | 'entry'; group?: number; entryId?: string; row?: LedgerInputError['row']; cap?: number }) {
     super(message);
     this.name = 'LedgerInputError';
     this.code = code;
@@ -34,6 +38,8 @@ export class LedgerInputError extends Error {
     if (extra?.date !== undefined) this.date = extra.date;
     if (extra?.group !== undefined) this.group = extra.group;
     if (extra?.entryId !== undefined) this.entryId = extra.entryId;
+    if (extra?.row !== undefined) this.row = extra.row;
+    if (extra?.cap !== undefined) this.cap = extra.cap;
   }
 }
 

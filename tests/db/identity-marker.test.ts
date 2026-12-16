@@ -72,7 +72,8 @@ beforeAll(async () => {
     INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${U}', true);
     UPDATE public."user" SET two_factor_enabled = true WHERE id = '${U}';
     INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, 'session');
-    INSERT INTO public.entity (id, type_id, name, tax_classification) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-147-job', 'business_pass_through');
+    -- POLY-209: bare keeps this fixture's chart as before 0060
+    INSERT INTO public.entity (id, type_id, name, tax_classification, chart_template) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-147-job', 'business_pass_through', 'bare');
     DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
     DELETE FROM public.two_factor WHERE user_id = '${U}';
     UPDATE public."user" SET two_factor_enabled = false WHERE id = '${U}';
@@ -359,7 +360,8 @@ describe('J1/J3 the wrappers write the marker, each definer its own kind', () =>
       UPDATE public."user" SET two_factor_enabled = true WHERE id = '${U}';
       INSERT INTO app.tx_identity (xid, user_id, session_id, kind${kind.startsWith('system:') ? ', job_entity_id, job_connection_id' : ''}) VALUES (pg_current_xact_id(), '${U}', NULL, '${kind}'${kind.startsWith('system:') ? `, '${E}', '${C}'` : ''});
       SELECT set_config('app.actor', 'forged', true);
-      INSERT INTO public.entity (id, type_id, name, tax_classification) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-147-${kind.replace(/\W/g, '')}', 'business_pass_through') ON CONFLICT DO NOTHING;
+      -- POLY-209: bare keeps this fixture's chart as before 0060
+      INSERT INTO public.entity (id, type_id, name, tax_classification, chart_template) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-147-${kind.replace(/\W/g, '')}', 'business_pass_through', 'bare') ON CONFLICT DO NOTHING;
       INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${W}', 'viewer') ON CONFLICT DO NOTHING;
       SELECT actor FROM public.audit_event WHERE subject_user_id = '${W}' AND kind = 'membership.created'; ROLLBACK;`, db);
     const job = seat('system:import_poll');

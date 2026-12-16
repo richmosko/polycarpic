@@ -33,7 +33,8 @@ export function seedOwnerEntity(db: string, tag = Math.random().toString(36).sli
   must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${ownerId}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${ownerId}'; COMMIT;`, db);
   const r = must(
     `BEGIN; ${asUserSql(ownerId, db)}
-     INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through');
+     -- POLY-209: bare keeps this fixture's chart as before 0060
+     INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through', 'bare');
      SELECT id FROM public.entity WHERE name = '${name}'; COMMIT;`,
     db,
     { role: 'poly_app' },

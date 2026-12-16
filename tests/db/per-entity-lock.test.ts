@@ -309,6 +309,10 @@ const unguarded = (database: string): string[] =>
   must(`SELECT schemaname || '.' || tablename || '.' || policyname FROM pg_policies
     WHERE roles && ARRAY['poly_app', 'poly_worker']::name[] AND policyname <> 'tx_identity_own' -- the marker's own row, no entity data
       AND NOT (tablename = 'tax_tag' AND policyname = 'tax_tag_select') -- POLY-65 S5: the system tag list, reference data with no entity column
+      -- POLY-209 ruling §1.5 and W1 (seceng-209-read § Allowlists @ 0fb4c685): the system template data, no entity column; safe while W3's catalog test stays
+      AND NOT (tablename = 'chart_template' AND policyname = 'chart_template_app_select')
+      AND NOT (tablename = 'chart_template_account' AND policyname = 'chart_template_account_app_select')
+      AND NOT (tablename = 'chart_template_for_type' AND policyname = 'chart_template_for_type_app_select')
       AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ '(has_role|role_entities|visible_entities|current_user_id)' ORDER BY 1`, database).rows.map((r) => r[0]!);
 
 describe('T10: no third path to entity rows', () => {

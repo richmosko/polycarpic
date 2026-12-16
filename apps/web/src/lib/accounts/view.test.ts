@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countsFor, heldTypes, isBare, listOf, menuReasons, nameFault, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
+import { countsFor, heldTypes, isBare, listOf, marked, matchSpans, menuReasons, nameFault, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
 import type { CategoryAccount, CategoryList, ChartRow } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
@@ -80,6 +80,19 @@ describe('searchAccounts', () => {
     expect(searchAccounts(items, 'out').map((i) => i.number)).toEqual(['7100']);
     expect(searchAccounts(items, '').length).toBe(3);
     expect(searchAccounts(items, 'zzz')).toEqual([]);
+  });
+  // POLY-209 (DESIGN § Chart templates @ f0bd8d48): one matcher for Find and every picker; words split at spaces and hyphens.
+  it('a word after a hyphen starts a word; a match inside a word does not count  [red if: "trustee" misses Co-trustee, or "boat" finds Sailboat]', () => {
+    const t = [{ number: '5210', name: 'Co-trustee fees' }, { number: '1000-001', name: 'Sailboat' }];
+    expect(searchAccounts(t, 'trustee').map((i) => i.number)).toEqual(['5210']);
+    expect(searchAccounts(t, 'boat')).toEqual([]);
+    expect(searchAccounts(t, '1000').map((i) => i.number)).toEqual(['1000-001']);
+  });
+  it('marks each matched word start; a number match marks nothing', () => {
+    expect(matchSpans({ number: '5210', name: 'Co-trustee fees' }, 'TRUSTEE fe')).toEqual([[3, 10], [11, 13]]);
+    expect(matchSpans({ number: '5210', name: 'Co-trustee fees' }, '52')).toEqual([]);
+    expect(marked('Co-trustee fees', [[3, 10]])).toEqual([{ text: 'Co-', hit: false }, { text: 'trustee', hit: true }, { text: ' fees', hit: false }]);
+    expect(marked('Rent', null)).toEqual([{ text: 'Rent', hit: false }]);
   });
 });
 

@@ -27,7 +27,8 @@ export async function seedCustodial(o: { db: string; must: Must; asUserSql: (uid
   const asOwner = (sql: string) => must(`BEGIN; ${o.asUserSql(u.owner, db)}\n${sql}\nCOMMIT;`, db, { role: 'poly_app' });
   const idOf = (name: string) => must(`SELECT id FROM public.entity WHERE name = '${name}'`, db).rows[0]![0]!;
   for (const name of ['Custodial Empty', 'Custodial Full', 'Custodial Tax Only'])
-    asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor');`);
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    asOwner(`INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor', 'bare');`);
   const [empty, full, taxOnly] = ['Custodial Empty', 'Custodial Full', 'Custodial Tax Only'].map(idOf) as [string, string, string];
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${empty}', '${u.viewer}', 'viewer'), ('${full}', '${u.viewer}', 'viewer'), ('${taxOnly}', '${u.viewer}', 'viewer')`, db);
 

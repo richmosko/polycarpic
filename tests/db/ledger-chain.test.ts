@@ -131,8 +131,9 @@ describe('the counter guard: the head moves forward by one, with its hash, never
   it('poly_journal can create a counter only at 0 with the seed; poly_app cannot create one at all', async () => {
     const id = '00000000-0000-4000-8000-000000109001';
     const insert = (last: number, head: number, hash: string) => runAs(f.db, null, `BEGIN; ALTER TABLE public.entity DISABLE TRIGGER USER;
-      INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id)
-        VALUES ('${id}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-chain-bare', 'business_c_corp', '${O}');
+      -- POLY-209: bare keeps this fixture's chart as before 0060
+      INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id, chart_template)
+        VALUES ('${id}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-chain-bare', 'business_c_corp', '${O}', 'bare');
       SET LOCAL ROLE poly_journal;
       INSERT INTO public.entity_journal_counter (entity_id, last_number, head_number, head_hash) VALUES ('${id}', ${last}, ${head}, ${hash}); ROLLBACK;`);
     const SEED = `decode('${seedHex(id)}', 'hex')`;

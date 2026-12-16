@@ -19,7 +19,9 @@ INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner
   ('${L1}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Live One', 'business_pass_through', '${U}'),
   ('${L2}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Live Two', 'business_pass_through', '${U}'),
   ('${T}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Gone', 'business_pass_through', '${U}');
-UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${T}';`;
+UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${T}';
+-- POLY-209: the founder holds owner, as the product seats them (the replica plant skips the creator trigger); 0060 re-checks it on every live Business
+INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${L1}', '${U}', 'owner'), ('${L2}', '${U}', 'owner');`;
 
 /** A database at 0032 holding SEED; `mutate` rewrites a copy of 0034 before the last two migrations run. */
 /**

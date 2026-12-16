@@ -35,7 +35,8 @@ export function seedJobTarget(db: string, entity: string, user: string, name = `
     INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${user}', true);
     UPDATE public."user" SET two_factor_enabled = true WHERE id = '${user}';
     INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${user}', NULL, 'session');
-    INSERT INTO public.entity (id, type_id, name, tax_classification) VALUES ('${entity}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through');
+    -- POLY-209: bare keeps this fixture's chart as before 0060
+    INSERT INTO public.entity (id, type_id, name, tax_classification, chart_template) VALUES ('${entity}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through', 'bare');
     DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
     DELETE FROM public.two_factor WHERE user_id = '${user}';
     UPDATE public."user" SET two_factor_enabled = false WHERE id = '${user}';

@@ -3571,3 +3571,72 @@ ol.backup-codes { margin-top: 0; }
 .contra-reg-row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-top: 6px; font-size: 14px; }
 .contra-reg-row abbr { text-decoration: none; }
 .contra-reg-row > .mono { white-space: nowrap; }
+/* ── Chart templates and long account lists (styled-screens/chart-templates.html; design-system-spec.md § Chart templates) ── */
+/* Collapsible rows: a group, class or parent row leads its name with a disclosure; collapsed, it states how many accounts sit under it. */
+.chart-templates .cat-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chart-templates .cat-name-text { min-width: 0; }
+.cat-toggle, .cat-toggle-spacer { flex: none; width: 24px; height: 24px; }
+.cat-toggle { display: inline-flex; align-items: center; justify-content: center; margin-left: -4px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.cat-toggle:hover { background: var(--accent); color: var(--accent-foreground); }
+.cat-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.cat-toggle-spacer { margin-left: -4px; }
+.cat-count { flex: none; font-family: var(--font-sans); font-weight: 400; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.cat-row.is-context .cat-name-text, .cat-row.is-context .cat-num { color: var(--muted-foreground); }
+.cat-row mark, .combo-opt mark { background: color-mix(in srgb, var(--brand-2, var(--primary)) 22%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+.cat-lock { color: var(--muted-foreground); }
+/* Find, above the table. */
+.cat-find { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cat-find-search { flex: 1; max-width: 420px; margin-bottom: 0; }
+.cat-find-btns { display: flex; gap: 4px; margin-left: auto; }
+.cat-find-count { margin: 0 0 12px; font-size: 13px; color: var(--muted-foreground); }
+.cat-find-count a { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
+.cat-head-btns { display: flex; gap: 8px; flex: none; }
+/* Grouped picker: group headers collapse; a search shows one flat list with each match's path. */
+.combo-list--grouped { max-height: 320px; }
+.combo-sect { padding: 8px 8px 4px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.combo-sect-btn { padding: 0; height: auto; font-size: 12px; }
+.combo-grp { position: sticky; top: 0; z-index: 1; background: var(--popover); }
+.combo-grp-btn { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.combo-grp-btn:hover { background: var(--accent); color: var(--accent-foreground); }
+.combo-grp-count { font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
+.combo-sublist { list-style: none; margin: 0 0 4px; padding: 0; }
+.combo-depth-2 .combo-opt-name { padding-left: 16px; }
+.btn-link { background: transparent; border: 0; padding: 0 2px; height: auto; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; font-weight: 500; }
+/* The template field in New entity. */
+.tpl-combo { height: auto; min-height: 52px; padding-top: 6px; padding-bottom: 6px; }
+.tpl-value { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.tpl-value-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tpl-field .combo-opt { grid-template-columns: 16px 0 minmax(0, 1fr) auto; }
+.tpl-preview-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
+.tpl-note { margin: 10px 0 0; }
+.modal-layer .je-modal.tpl-preview { max-width: 760px; }
+.tpl-preview .cat-card { margin-bottom: 8px; }
+.tpl-foot { margin: 0 0 4px; }
+@media (max-width: 760px) {
+  .cat-find { flex-wrap: wrap; }
+  .cat-find-search { max-width: none; flex-basis: 100%; }
+  .cat-find-btns { margin-left: -8px; }
+  .cat-head-btns { flex-direction: column-reverse; align-items: stretch; }
+  .cat-head-btns .btn { justify-content: center; }
+  .modal-layer:has(.tpl-preview) { padding: 0; }
+  .modal-layer .je-modal.tpl-preview { max-height: 100dvh; height: 100dvh; border-radius: 0; }
+}
+.tpl-preview-table .cat-row { grid-template-columns: 9ch minmax(0, 1fr) minmax(140px, 240px); }
+.tpl-preview-table .cat-act { display: none; }
+.modal-layer .je-modal.tpl-picker { min-height: min(720px, calc(100vh - 48px)); }
+.tpl-field { position: relative; }
+.tpl-field .combo-pop { top: auto; bottom: calc(100% - 22px); }
+@media (max-width: 760px) {
+  .tpl-preview-table .cat-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num name" ". tag"; }
+}
+.tpl-list { max-height: none; }
+.chart-templates .cat-depth-2 .cat-name { padding-left: 42px; }
+.chart-templates .cat-depth-3 .cat-name { padding-left: 62px; }
+.tpl-preview-table .cat-head > :last-child { display: none; }
+@media (max-width: 760px) {
+  .chart-templates .cat-depth-2 .cat-name { padding-left: 40px; }
+  .chart-templates .cat-depth-3 .cat-name { padding-left: 56px; }
+}
+.combo-list--grouped .combo-num { min-width: 5ch; }
+.tpl-list .combo-opt.is-disabled { cursor: default; color: var(--muted-foreground); }
+.tpl-list .combo-opt.is-disabled:hover { background: transparent; color: var(--muted-foreground); }

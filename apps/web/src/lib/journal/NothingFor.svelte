@@ -1,15 +1,17 @@
 <script lang="ts">
   // What a picker search answers when only an account that takes no hand entry matches (DESIGN § Journal entries by hand, § Entries on linked accounts).
   import type { EntryAccount } from './types';
+  import { PICKER_COPY } from '../accounts/copy';
+  import { isMatch } from '../accounts/view';
 
   let { query, unlisted }: { query: string; unlisted: readonly EntryAccount[] } = $props();
-  const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
-  const hit = $derived(unlisted.find((a) => words.length > 0 && words.every((w) => a.name.toLowerCase().split(/\s+/).some((p) => p.startsWith(w)) || a.number.startsWith(w))));
+  // The pickers' one matcher (POLY-209); with no unlisted match, the grouped picker's line (DESIGN § Chart templates, "The picker, grouped").
+  const hit = $derived(unlisted.find((a) => isMatch(a, query)));
   const key = $derived(hit?.systemKey ?? (hit?.number === '3100' ? 'opening_balance_equity' : null));
 </script>
 
 {#if !hit}
-  Nothing matches “{query}”. Search by an account’s name.
+  {PICKER_COPY.none(query.trim())}
 {:else if hit.takes === 'inactive'}
   Nothing to choose for “{query}”. <span class="font-mono">{hit.number}</span> {hit.name} is inactive, so it takes no new entries. Make it active on the <a class="underline" href="/general-ledger">Chart of accounts</a> to use it.
 {:else if hit.takes === 'custodial'}

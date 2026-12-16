@@ -114,3 +114,15 @@ From POLY-218: (1) custodial-create.spec.ts:270 failed once in a whole local e2e
 ### @team-lead — 2026-12-15
 
 From POLY-215, two tooling follow-ups. (1) Restore drill: a generic check that the migration record matches the schema's head. DR9 cross-checks only 0058; a record lowered to 59 hides a missing `ledger_account_46_contra`. Seceng ruled that gap bounded (the side CHECK then refuses every contra change, so it fails closed); the generic check belongs here. (2) A migration that adds a trigger or a definer function touches standing lists that no single place names: `infra/backup/restore-lib.sh`, `infra/postgres/gate-check.sql`, `packages/ledger/export/lists.json`, `packages/db/sql/definers.json`, the trigger-to-table map in `tests/db/ledger-numbering.test.ts`, the `@poly/ledger` export pin, and the drill-sc7 world builder. Four of these surfaced only as reds; write the list down once (ARCH or a test that names them).
+
+### @team-lead — 2026-12-15
+
+Two tooling follow-ups, 2026-12-16:
+1. From POLY-209 (Addendum 2 point 2): 50 test fixtures create a Trust or Business with their own SQL or API call, and each had to be edited to name the `bare` template. One shared fixture helper for creating an entity would make the next such change one edit.
+2. `process/cairn/metrics/` in the main checkout is a plain folder, no longer a worktree of the `metrics` branch (last synced 2026-12-09, bedfc2c6). `/finish-feature` then skips the sync without saying so, and the numbers since then exist on one machine only. To do: re-attach the worktree, merge the local lines in (union, no duplicates), push, and make the skill print a warning when the folder is not a worktree.
+
+### @team-lead — 2026-12-15
+
+Two test-harness findings from POLY-209, 2026-12-16:
+1. `apps/web/tests/e2e/client-address.ts` gives each Playwright worker index 4096 addresses of a /15, so 32 indexes. A worker restarts with a new index after each failure, so a run with more than about 31 reds turns every later test red with "address outside the 198.18.0.0/15 range" (26 of 57 reds in one run). A smaller stride fixes it. `parallelIndex` does not: a restarted worker would reuse addresses that already spent their rate limit.
+2. CI run 49716897884, `cairn` job: test_otel_receiver_hardening.py `test_a_spawn_that_never_binds_is_reported_distinctly_from_a_held_port` failed once (`--status` returned 0). Likely a race, not proven: the test frees the held port before it asks for the status, and a slow child may bind then. Asking while the port is still held would close it.

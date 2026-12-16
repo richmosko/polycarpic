@@ -2,7 +2,7 @@
 // the blocked card on For review. Books are chart-fixtures.ts's. The drawn texts and names are the contract; selectors live in SEL.
 // Titles end [red if: <mutation>]. Red until the page exists. Cases run in file order and build on each other.
 import { expect, type Page } from '@playwright/test';
-import { base, seed, test } from './support.ts';
+import { base, seed, test, typeToFind } from './support.ts';
 import type { SeededChart } from './chart-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/chart-${who}.json` });
@@ -50,6 +50,7 @@ test.describe('an owner reads and maps the bank categories', () => {
     await open(page, person);
     const sentPuts = puts(page, person);
     await SEL.picker(page, unmapped.bank).click();
+    await typeToFind(page, other.name); // POLY-209 §5
     await page.getByRole('option', { name: new RegExp(`${other.number}.*${other.name}`) }).click();
     await expect.poll(() => sentPuts).toEqual([200]);
     await expect(SEL.picker(page, unmapped.bank)).toContainText(other.name);
@@ -65,6 +66,7 @@ test.describe('an owner reads and maps the bank categories', () => {
       await route.fulfill({ status: 422, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify({ code: 'bad_account' }) });
     });
     await SEL.picker(page, mapped.bank).click();
+    await typeToFind(page, other.name); // POLY-209 §5
     await page.getByRole('option', { name: new RegExp(`${other.number}.*${other.name}`) }).click();
     const alert = SEL.row(page, mapped.bank).getByRole('alert');
     await expect(alert).toContainText(`Not saved. ${other.number} ${other.name} can’t be used as a category`);
@@ -114,7 +116,8 @@ test.describe('saving one bank category several times without a reload', () => {
     const { person, rapid, other, mapped } = ids();
     await open(page, person);
     const sent = puts(page, person);
-    const pick = async (name: RegExp) => { await SEL.picker(page, rapid.bank).click(); await page.getByRole('option', { name }).click(); };
+    // POLY-209 §5: type before an account option; "Not mapped" is the picker's own choice, not an account, so nothing is typed for it
+    const pick = async (name: RegExp) => { await SEL.picker(page, rapid.bank).click(); if (!/Not mapped/.test(name.source)) await typeToFind(page, name); await page.getByRole('option', { name }).click(); };
     await pick(new RegExp(`${other.number}.*${other.name}`));
     await pick(new RegExp(`${mapped.number}.*${mapped.name}`));
     await pick(/^Not mapped/);

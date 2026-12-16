@@ -58,7 +58,8 @@ describe('R4 the table and its rows', () => {
 describe('Addendum 3 the sequence row exists before any exported row of a new entity is written  [red: the row-creating trigger named _91, firing after entity_90_journal_counter and entity_91_seed_chart]', () => {
   it('a newly created entity\'s seq is above 0: it equals the statements that wrote exported rows in its creation (the counter row, the seeded chart)', async () => {
     const { api } = await import('./helpers/web-api');
-    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'fresh seq', type: 'trust', taxClassification: 'trust_grantor' } });
+    // POLY-209: bare keeps this fixture's chart as before 0060
+    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'fresh seq', type: 'trust', taxClassification: 'trust_grantor', chartTemplate: 'bare' } });
     expect(made.status, made.text).toBe(201);
     expect(seq(made.body.id), 'the counter insert and the chart seed each bumped it').toBeGreaterThan(0n);
   });

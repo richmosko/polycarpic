@@ -156,7 +156,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -238,7 +241,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -269,6 +275,20 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "chartTemplate": {
+                        "enum": [
+                          "person",
+                          "trust",
+                          "corporation",
+                          "bare"
+                        ],
+                        "type": "string"
+                      },
+                      "copyFrom": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
@@ -296,6 +316,20 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "chartTemplate": {
+                        "enum": [
+                          "person",
+                          "trust",
+                          "corporation",
+                          "bare"
+                        ],
+                        "type": "string"
+                      },
+                      "copyFrom": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
@@ -324,6 +358,20 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "chartTemplate": {
+                        "enum": [
+                          "person",
+                          "trust",
+                          "corporation",
+                          "bare"
+                        ],
+                        "type": "string"
+                      },
+                      "copyFrom": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
@@ -352,6 +400,20 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "chartTemplate": {
+                        "enum": [
+                          "person",
+                          "trust",
+                          "corporation",
+                          "bare"
+                        ],
+                        "type": "string"
+                      },
+                      "copyFrom": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
@@ -380,6 +442,20 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "chartTemplate": {
+                        "enum": [
+                          "person",
+                          "trust",
+                          "corporation",
+                          "bare"
+                        ],
+                        "type": "string"
+                      },
+                      "copyFrom": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
@@ -415,22 +491,52 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "id": {
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                      "type": "string"
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "categories": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "others": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "categories",
+                        "others"
+                      ],
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "id"
-                  ],
-                  "type": "object"
+                  ]
                 }
               }
             },
-            "description": "Created"
+            "description": "Created: the id; a copy also carries the copied counts (categories, others)"
           },
           "400": {
             "content": {
@@ -500,7 +606,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -582,7 +691,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -664,7 +776,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -677,6 +792,91 @@
               }
             },
             "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "copy_source: the copy source is unknown, purged, or not one the caller manages (one answer for all)"
           },
           "409": {
             "content": {
@@ -746,7 +946,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -828,7 +1031,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -841,6 +1047,67 @@
               }
             },
             "description": "unsupported_media_type: the body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cap": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "code": {
+                          "const": "copy_too_large",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "cap"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "const": "copy_row",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "enum": [
+                            "bad_number",
+                            "duplicate",
+                            "bad_name",
+                            "other"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "number",
+                        "name",
+                        "reason"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "copy_too_large (with the cap) or copy_row (the source row that could not be copied, and why); nothing is created"
           }
         },
         "security": [
@@ -848,7 +1115,652 @@
             "session": []
           }
         ],
-        "summary": "Create an entity; the caller becomes its founder and owner"
+        "summary": "Create an entity; the caller becomes its founder and owner. Its chart is a named template (chartTemplate), a copy of another entity's chart the caller manages (copyFrom), or with neither the type's template"
+      }
+    },
+    "/api/v1/entities/chart-templates": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "sources": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "categories": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "others": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "type": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "type",
+                          "categories",
+                          "others"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "templates": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "categories": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "key": {
+                            "enum": [
+                              "person",
+                              "trust",
+                              "corporation",
+                              "bare"
+                            ],
+                            "type": "string"
+                          },
+                          "others": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "othersEquity": {
+                            "type": "boolean"
+                          },
+                          "suggests": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "categories",
+                          "others",
+                          "suggests",
+                          "othersEquity"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "templates",
+                    "sources"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The templates and the copy sources"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The chart chooser's data: the four built-in templates (counts, the types each preselects for) and the entities whose chart the caller may copy (manager or owner)"
+      }
+    },
+    "/api/v1/entities/chart-templates/{key}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "person",
+                "trust",
+                "corporation",
+                "bare"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "categories": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "others": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "class": {
+                            "enum": [
+                              "asset",
+                              "liability",
+                              "equity",
+                              "income",
+                              "expense"
+                            ],
+                            "type": "string"
+                          },
+                          "contra": {
+                            "type": "boolean"
+                          },
+                          "depth": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "system": {
+                            "type": "boolean"
+                          },
+                          "taxTag": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "name",
+                          "depth",
+                          "class",
+                          "contra",
+                          "taxTag",
+                          "system"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "categories",
+                    "others"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The Preview"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: not one of the four templates"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Preview of a built-in template: base with the template's group names, and its rows, flat in number order"
       }
     },
     "/api/v1/entities/{id}/accounts": {
@@ -992,7 +1904,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1074,7 +1989,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1156,7 +2074,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1238,7 +2159,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1320,7 +2244,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1402,7 +2329,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1484,7 +2414,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1566,7 +2499,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1685,7 +2621,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1767,7 +2706,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1849,7 +2791,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -1931,7 +2876,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2013,7 +2961,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2095,7 +3046,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2177,7 +3131,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2259,7 +3216,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2447,7 +3407,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2529,7 +3492,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2611,7 +3577,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2693,7 +3662,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2775,7 +3747,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2857,7 +3832,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -2939,7 +3917,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -3021,7 +4002,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -3473,7 +4457,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -3555,7 +4542,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -3637,7 +4627,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -3997,7 +4990,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4079,7 +5075,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4161,7 +5160,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4393,7 +5395,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4475,7 +5480,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4557,7 +5565,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4639,7 +5650,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4721,7 +5735,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4803,7 +5820,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -4885,7 +5905,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5027,7 +6050,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5109,7 +6135,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5191,7 +6220,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5273,7 +6305,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5294,6 +6329,364 @@
           }
         ],
         "summary": "Unlink a connection: stop its imports and ask the provider to revoke access; what was imported stays (owners, and managers on their own links, with a fresh confirmation)"
+      }
+    },
+    "/api/v1/entities/{id}/copy-preview": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "categories": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "others": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "class": {
+                            "enum": [
+                              "asset",
+                              "liability",
+                              "equity",
+                              "income",
+                              "expense"
+                            ],
+                            "type": "string"
+                          },
+                          "contra": {
+                            "type": "boolean"
+                          },
+                          "depth": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "system": {
+                            "type": "boolean"
+                          },
+                          "taxTag": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "name",
+                          "depth",
+                          "class",
+                          "contra",
+                          "taxTag",
+                          "system"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "categories",
+                    "others"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The Preview"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "copy_source: unknown, purged, or not one the caller manages (one answer for all)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Copy Preview: the chart a copy of this entity gives (its system rows and the rows the copy takes); only a source the caller manages"
       }
     },
     "/api/v1/entities/{id}/custodial-accounts": {
@@ -5476,7 +6869,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5558,7 +6954,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5640,7 +7039,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5810,7 +7212,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5892,7 +7297,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -5974,7 +7382,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6056,7 +7467,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6138,7 +7552,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6364,7 +7781,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6446,7 +7866,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6528,7 +7951,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6610,7 +8036,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6692,7 +8121,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6915,7 +8347,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -6997,7 +8432,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7079,7 +8517,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7161,7 +8602,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7243,7 +8687,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7404,7 +8851,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7486,7 +8936,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7568,7 +9021,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7650,7 +9106,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7789,7 +9248,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -7895,7 +9357,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -7977,7 +9442,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -8059,7 +9527,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -8235,7 +9706,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -8317,7 +9791,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -8399,7 +9876,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -8481,7 +9961,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -8563,7 +10046,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -8921,7 +10407,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -9003,7 +10492,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -9085,7 +10577,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -9167,7 +10662,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -9249,7 +10747,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -9352,7 +10853,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -9434,7 +10938,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -9537,7 +11044,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -9930,7 +11440,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10012,7 +11525,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10094,7 +11610,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10176,7 +11695,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10258,7 +11780,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10340,7 +11865,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10560,7 +12088,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10642,7 +12173,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10724,7 +12258,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10806,7 +12343,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10888,7 +12428,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -10970,7 +12513,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11052,7 +12598,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11134,7 +12683,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11243,7 +12795,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11325,7 +12880,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11407,7 +12965,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11489,7 +13050,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11571,7 +13135,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11653,7 +13220,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -11951,7 +13521,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12033,7 +13606,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12115,7 +13691,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12197,7 +13776,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12279,7 +13861,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12361,7 +13946,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12443,7 +14031,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12629,7 +14220,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12711,7 +14305,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12793,7 +14390,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -12946,7 +14546,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13028,7 +14631,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13110,7 +14716,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13192,7 +14801,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13274,7 +14886,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13356,7 +14971,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13438,7 +15056,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13733,7 +15354,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13815,7 +15439,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13897,7 +15524,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -13979,7 +15609,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -14118,7 +15751,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -14224,7 +15860,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -14306,7 +15945,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -14445,7 +16087,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -14551,7 +16196,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -14792,7 +16440,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -14874,7 +16525,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -14956,7 +16610,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -15038,7 +16695,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -15177,7 +16837,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -15283,7 +16946,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -15365,7 +17031,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -15504,7 +17173,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -15610,7 +17282,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -15995,7 +17670,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -16077,7 +17755,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -16159,7 +17840,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -16241,7 +17925,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -16380,7 +18067,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -16486,7 +18176,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -16568,7 +18261,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -16707,7 +18403,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -16813,7 +18512,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -17039,7 +18741,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -17121,7 +18826,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -17203,7 +18911,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -17285,7 +18996,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -17424,7 +19138,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -17530,7 +19247,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -17612,7 +19332,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -17751,7 +19474,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -17857,7 +19583,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18008,7 +19737,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18090,7 +19822,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18172,7 +19907,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18319,7 +20057,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18401,7 +20142,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18483,7 +20227,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18565,7 +20312,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18647,7 +20397,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18842,7 +20595,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -18924,7 +20680,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19006,7 +20765,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19088,7 +20850,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19170,7 +20935,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19252,7 +21020,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19408,7 +21179,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19490,7 +21264,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19572,7 +21349,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19654,7 +21434,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19736,7 +21519,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19818,7 +21604,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -19900,7 +21689,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -20115,7 +21907,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -20197,7 +21992,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -20279,7 +22077,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -20361,7 +22162,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -20500,7 +22304,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     },
@@ -20606,7 +22413,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -20688,7 +22498,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -20770,7 +22583,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -20990,7 +22806,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21072,7 +22891,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21154,7 +22976,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21338,7 +23163,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21420,7 +23248,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21502,7 +23333,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21584,7 +23418,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21666,7 +23503,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21748,7 +23588,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21830,7 +23673,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -21912,7 +23758,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22031,7 +23880,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22113,7 +23965,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22195,7 +24050,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22277,7 +24135,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22359,7 +24220,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22441,7 +24305,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22523,7 +24390,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22678,7 +24548,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22760,7 +24633,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22842,7 +24718,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -22924,7 +24803,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23091,7 +24973,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23173,7 +25058,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23296,7 +25184,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23378,7 +25269,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23460,7 +25354,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23542,7 +25439,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23709,7 +25609,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23791,7 +25694,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -23946,7 +25852,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24028,7 +25937,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24110,7 +26022,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24192,7 +26107,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24274,7 +26192,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24356,7 +26277,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24505,7 +26429,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24587,7 +26514,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24669,7 +26599,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24751,7 +26684,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24833,7 +26769,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -24915,7 +26854,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -25036,7 +26978,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -25118,7 +27063,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -25200,7 +27148,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -25282,7 +27233,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -25364,7 +27318,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
@@ -25446,7 +27403,10 @@
                         "combine_entries",
                         "contra_has_entries",
                         "contra_has_children",
-                        "contra_parent"
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
                       ],
                       "type": "string"
                     }
