@@ -108,28 +108,6 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(dialog(page).getByText('Normal balance Dr')).toBeVisible();
   });
 
-  test('POLY-235: the account list says more follow with a shadow at its foot, then under its header once scrolled; "Not listed" is one closed line that opens  [red if: a list that scrolls shows no cue, or the foot takes the list\'s room]', async ({ page }) => {
-    await transactions(page);
-    await button(page, 'New journal entry').click();
-    await dialog(page).getByRole('combobox', { name: 'Account, line 1' }).click();
-    const list = page.getByTestId('combo-list');
-    const box = page.getByRole('listbox', { name: 'Accounts' });
-    // Every group open, so the list is longer than its room.
-    await box.getByRole('button', { name: 'show' }).click();
-    for (const h of await box.locator('button[aria-expanded="false"]').all()) await h.click();
-    expect(await box.evaluate((u) => u.scrollHeight > u.clientHeight), 'the open list scrolls').toBe(true);
-    await expect(list).toHaveClass(/combo-list--more-below/);
-    await expect(list).not.toHaveClass(/combo-list--more-above/);
-    await box.evaluate((u) => u.scrollTo({ top: u.scrollHeight }));
-    await expect(list).toHaveClass(/combo-list--more-above/);
-    await expect(list).not.toHaveClass(/combo-list--more-below/);
-    const why = page.getByTestId('picker-why');
-    await expect(why.locator('summary')).toHaveText(/Why some accounts aren.t listed/);
-    await expect(why.getByText(/Not listed: bank, brokerage and card accounts/)).toBeHidden();
-    expect((await why.boundingBox())!.height, 'closed, the foot is one line').toBeLessThan(40);
-    await why.locator('summary').click();
-    await expect(why.getByText(/Not listed: bank, brokerage and card accounts/)).toBeVisible();
-  });
   test('POLY-218: "Debit and credit, in plain words" opens its own popover over the lines; the dialog does not move, and a press outside closes it; its label is one line  [red if: it expands in place and pushes the lines down, or the label wraps]', async ({ page }) => {
     await transactions(page);
     await button(page, 'New journal entry').click();

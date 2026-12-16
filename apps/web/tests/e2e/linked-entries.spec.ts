@@ -290,11 +290,8 @@ test.describe('before_opening answers on the page (stubbed)', () => {
     await page.getByRole('button', { name: /^Review Feb 20 · Comcast, −\$42\.00/ }).click();
     const d = dialog(page);
     await d.getByRole('combobox', { name: 'Account, line 2' }).click();
-    // POLY-209 §5: with nothing typed the grouped picker shows closed group headers; open the first, then take its first account
-    const list = page.getByRole('listbox', { name: 'Account, line 2' });
-    if (await list.getByRole('button', { name: 'show', exact: true }).count()) await list.getByRole('button', { name: 'show', exact: true }).click(); // the folded balance-sheet groups
-    await list.getByRole('button', { expanded: false }).first().click();
-    await page.getByRole('option').first().click();
+    // POLY-235: this picker offers 8 accounts or fewer, so it opens unfolded; take its first account
+    await page.getByRole('listbox', { name: 'Account, line 2' }).getByRole('option').first().click();
     await d.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(d.getByText('Not posted.')).toBeVisible();
     await expect(d.getByText(/Primary Checking has an opening balance dated on or after this transaction, which already counts it, so nothing was saved\. To post it, use Correct entry on the opening balance with an earlier date\./)).toBeVisible();

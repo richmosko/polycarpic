@@ -284,6 +284,30 @@ test.describe('a viewer', () => {
 
 test.describe('the grouped picker (ruling §5)', () => {
   test.use(state('owner'));
+  test('POLY-235: the account list says more follow with a shadow at its foot, then under its header once scrolled; "Not listed" is one closed line that opens  [red if: a list that scrolls shows no cue, or the foot takes the list\'s room]', async ({ page }) => {
+    await page.goto(`${base}/transactions?entity=${ids().source}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
+    await page.getByRole('dialog').getByRole('combobox', { name: 'Account, line 1' }).click();
+    const list = page.getByTestId('combo-list');
+    const box = page.getByRole('listbox', { name: 'Accounts' });
+    // Groups opened one at a time until the list is longer than its room.
+    await box.getByRole('button', { name: 'show' }).click();
+    const closed = box.locator('button[aria-expanded="false"]');
+    while (!(await box.evaluate((u) => u.scrollHeight > u.clientHeight)) && (await closed.count()) > 0) await closed.first().click();
+    expect(await box.evaluate((u) => u.scrollHeight > u.clientHeight), 'the open list scrolls').toBe(true);
+    await expect(list).toHaveClass(/combo-list--more-below/);
+    await expect(list).not.toHaveClass(/combo-list--more-above/);
+    await box.evaluate((u) => u.scrollTo({ top: u.scrollHeight }));
+    await expect(list).toHaveClass(/combo-list--more-above/);
+    await expect(list).not.toHaveClass(/combo-list--more-below/);
+    const why = page.getByTestId('picker-why');
+    await expect(why.locator('summary')).toHaveText(/Why some accounts aren.t listed/);
+    await expect(why.getByText(/Not listed: bank, brokerage and card accounts/)).toBeHidden();
+    expect((await why.boundingBox())!.height, 'closed, the foot is one line').toBeLessThan(40);
+    await why.locator('summary').click();
+    await expect(why.getByText(/Not listed: bank, brokerage and card accounts/)).toBeVisible();
+  });
   test('New journal entry\'s account picker: search first; group headers with counts; typing gives one flat list with paths; none: the drawn line  [red if: the list is flat with nothing typed, or a path or text differs]', async ({ page }) => {
     await page.goto(`${base}/transactions?entity=${ids().source}`);
     await page.waitForLoadState('networkidle');
