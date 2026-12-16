@@ -38,6 +38,8 @@ Notes:
 - F15/F16: a one-seat caller's array equals the policy's set (`visible_entities()`, which the planner uses as an index condition), so a
   dropped array changes no row read. The fixture also seats the caller as viewer in a tombstoned entity that keeps its rows: the policy
   shows it, the composer's array (`purged_at IS NULL`) leaves it out. The real purge never leaves that state; it is a test device only.
+- offers-signup SC 7.3 (owner link) failed once with step_up_required in the full run and passes alone. The file took 12.9 s and
+  the step-up window is 300 s, so expiry does not explain it; cause not found. CI runs the same file in the same db-parallel pool.
 - F10: the logger keeps only fields that log.schema.json allows, so a `q` in a field is dropped before output. The one free path is the
   event name (any dotted lower-case word), which the plant uses.
 
@@ -50,7 +52,10 @@ Notes:
 | `search.spec.ts` + type labels and the foot by the selector's labels | 1c3907a7a | 22 passed, 1 red: one-seat foot; DESIGN @ e63f42b7c rules it plain, repinned, to rerun |
 | search db files (7) | 6153c59af | 173 passed, 47 s |
 | `search.spec.ts` (1280, 390) | 6153c59af | 23 passed, 1.6 min |
-| every tests/db file (this loop adds migration 0062) | final sha | pending |
+| lint, typecheck, layers (1,348), web unit (1,385) | 710e7010d | all green |
+| every tests/db file (this loop adds migration 0062) | 710e7010d | 5,750 passed, 6 failed, 1 skipped; 746 s (db job cap 15 min, within 20%) |
+| the 6: five pins 0062 broke (journal tag, three column lists, chain field list), repinned from ruling §2 / §6 @ 4e5864647 (fields-v1.json by backend @ 4d17a67fb); offers-signup SC 7.3 owner case under load | after | 6 changed files green, 164 passed; offers-signup alone green |
+| `search.spec.ts` + `dashboard-rows.spec.ts` | 710e7010d | 45 passed |
 
 ## search-timing size
 

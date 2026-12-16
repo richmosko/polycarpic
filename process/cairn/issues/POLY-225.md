@@ -18,9 +18,9 @@ Split from POLY-63 on 2026-12-15 (the lead's decision under the POLY-M2 grant). 
 Needs before the build: the screens designed first (ux-designer); a full-text migration; the architect's ruling on what a viewer sees. ARCH places search at POLY-M3. Source: process/cairn/reviews/POLY-63/inventory.md §2.
 
 ## Acceptance criteria
-- [ ] A member finds an account, a posted entry or a transaction not posted yet by text from the header, in the entities they hold a seat in and no other.
-- [ ] A viewer sees only what the ruling allows, with an account's last four characters as on Custodial Accounts; the refusal cases are tested red on a planted fault.
-- [ ] The screens are designed first, with phone width and the empty and no-result states.
+- [x] A member finds an account, a posted entry or a transaction not posted yet by text from the header, in the entities they hold a seat in and no other. Proved by `tests/db/search-reads.test.ts`, `search-rls.test.ts` (scope, SC1 plant, locked seat, SC2) and `apps/web/tests/e2e/search.spec.ts` at 1280 and 390.
+- [x] A viewer sees only what the ruling allows, with an account's last four characters as on Custodial Accounts; the refusal cases are tested red on a planted fault. Proved by `search-reads.test.ts` SC7 (viewer = manager, last four from number_mask) and `search-rls.test.ts`; plants P1–P5 and F1–F18 each red, in `reviews/POLY-225/validation.md`.
+- [x] The screens are designed first, with phone width and the empty and no-result states. DESIGN § Search (ux-designer, 0.60.1 @ 1cb9c47bc); `search.spec.ts` checks #open, #no-match and the foot at 390.
 
 ## Comments
 

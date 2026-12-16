@@ -35,11 +35,12 @@ describe('the tables (0033)', () => {
       WHERE table_schema = 'public' AND table_name = '${t}' ORDER BY column_name`, f.db).rows.map((r) => r[0]);
     expect(cols('journal_entry')).toEqual([
       'actor_id:uuid:NO', 'actor_kind:text:NO', 'created_at:timestamp with time zone:NO', 'created_txid:xid8:NO', 'description:text:NO',
+      'description_search:tsvector:YES', // POLY-225 ruling.md §2: generated from description, 'simple'
       'entity_id:uuid:NO', 'id:uuid:NO', 'journal_number:bigint:NO', 'posting_date:date:NO', 'replaces_entry_id:uuid:YES',
       'reverses_entry_id:uuid:YES', 'source_ref:text:YES']);
     expect(cols('journal_line')).toEqual([
       'account_id:uuid:NO', 'base_amount:numeric:NO', 'currency:text:NO', 'entity_id:uuid:NO', 'entry_id:uuid:NO', 'fx_rate:numeric:YES',
-      'id:uuid:NO', 'line_no:integer:NO', 'memo:text:YES', 'native_amount:numeric:NO']);
+      'id:uuid:NO', 'line_no:integer:NO', 'memo:text:YES', 'memo_search:tsvector:YES', 'native_amount:numeric:NO']); // memo_search: POLY-225 §2
   });
   it('amount columns have the ruled precision: numeric(20,4) amounts, numeric(20,10) rate', () => {
     const p = must(`SELECT attname, format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = 'public.journal_line'::regclass

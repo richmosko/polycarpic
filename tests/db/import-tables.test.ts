@@ -50,7 +50,7 @@ describe('the tables (0037)', () => {
       'range_from:date:NO', 'range_to:date:NO', 'started_at:timestamp with time zone:NO', 'status:text:NO']);
     expect(cols('public', 'raw_transaction')).toEqual([
       'amount:numeric:NO', 'batch_id:uuid:NO', 'connection_id:uuid:NO', 'currency:text:NO', 'dedup_hash:bytea:NO', 'entity_id:uuid:NO', 'id:uuid:NO',
-      'memo:text:YES', 'payee:text:NO', 'posted_date:date:NO', 'provider_account_id:uuid:NO', 'provider_category:text:YES', 'provider_txn_id:text:YES', 'status:text:NO']);
+      'memo:text:YES', 'payee:text:NO', 'payee_search:tsvector:YES', 'posted_date:date:NO', 'provider_account_id:uuid:NO', 'provider_category:text:YES', 'provider_txn_id:text:YES', 'status:text:NO']);
   });
   it('raw_transaction_payload and app.job_grant carry exactly the ruled columns', () => {
     expect(cols('public', 'raw_transaction_payload')).toEqual(['entity_id:uuid:NO', 'payload:jsonb:NO', 'raw_transaction_id:uuid:NO']);
