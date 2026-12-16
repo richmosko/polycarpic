@@ -14,6 +14,7 @@
   import { originalNoun } from './posted';
   import Icon from '../shell/Icon.svelte';
   import { entryLink } from '../gl/journal';
+  import { tagName } from '../accounts/copy';
 
   let {
     row,
@@ -36,9 +37,9 @@
 
 {#snippet legs(list: ManualLeg[], struck = false)}
   {#each list as leg, i (i)}
-    <div class="trail-row" class:struck>
+    <div class="trail-row" class:struck class:has-tag={leg.taxTag !== null}>
       <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
-      <span class="leg-acct"><AcctPath path={leg.path} />{#if leg.inactive}{' '}<span class="leg-inactive text-muted-foreground text-xs" title={INACTIVE_COPY.badgeTip}>(inactive)</span>{/if}</span>
+      <span class="leg-acct"><AcctPath path={leg.path} />{#if leg.inactive}{' '}<span class="leg-inactive text-muted-foreground text-xs" title={INACTIVE_COPY.badgeTip}>(inactive)</span>{/if}{#if leg.taxTag}<span class="acct-tag-line">{leg.number}{' · '}{tagName(leg.taxTag)}</span>{/if}</span>
       <span>{money(cents(leg.amount))}</span>
     </div>
   {/each}
