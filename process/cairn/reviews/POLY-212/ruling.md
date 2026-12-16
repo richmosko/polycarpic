@@ -57,7 +57,7 @@ One migration, `0061_account_move.sql`, written by hand.
 
      The two counts must be equal, or the move raises as above. A row the lock skips is caught this way (SC14).
    - Each level is read in a new statement, after the level above it is locked, so it sees every child that has committed. Once a row is locked, no child can be added under it: an add waits in `lockParent`, and FOR UPDATE blocks the KEY SHARE the parent foreign key needs. The set is therefore complete without a retry, under read committed (step 2) **(unmeasured; R3, R5)**.
-   - The count includes the account. When it passes 500, the walk stops at the 501st row and refuses `too_many`, so a large subtree is never fully locked (SC10).
+   - The count includes the account. When it passes 500, the walk stops at the 501st row and refuses `move_too_large`, so a large subtree is never fully locked (SC10).
 7. **Checks.** §3, in its order.
 8. **Plan.** `SELECT … FROM app.ledger_account_move_plan(p_entity, p_account, p_parent)` (§4).
    - If the plan's `to_number` list, in plan order, differs from `p_expect`, refuse with `preview_stale`.
@@ -97,7 +97,7 @@ One migration, `0061_account_move.sql`, written by hand.
   1. 42501 unless `app.has_role(p_entity, 'manager')` holds;
   2. the account in `p_entity`, else 42501;
   3. the target in `p_entity`, else 42501;
-  4. the subtree count, refusing `too_many` above 500 before any numbering (SC10);
+  4. the subtree count, refusing `move_too_large` above 500 before any numbering (SC10);
   5. §3's checks, with the same messages as the move.
 
   The plan does not check names, because `poly_journal` holds no SELECT on `name` and never gets it: its SELECT policy reads every tenant. The preview read checks the name instead, as `poly_app`, right after the plan returns rows (§6). A refusal from the plan always comes first.
@@ -168,7 +168,7 @@ So every role is refused a reparent of a custodial, system or root row. Hand-add
 **When the chart changes between preview and Save.**
 - The move runs every check again, under its locks.
 - A change that makes the move illegal gets its own code. For example: the target removed → `not_found`; the target made inactive → `bad_parent`; a same-named account added under the target → `duplicate`.
-- A change that leaves the move legal but changes any number gets `preview_stale` (409), and nothing is written. A subtree that has grown past 500 gets `too_many`. Examples: another add or move under the target, or an account added under the moving one.
+- A change that leaves the move legal but changes any number gets `preview_stale` (409), and nothing is written. A subtree that has grown past 500 gets `move_too_large`. Examples: another add or move under the target, or an account added under the moving one.
 - On `preview_stale` the dialog fetches the preview again and shows the new numbers. The manager saves again.
 - A change elsewhere in the chart that leaves the numbers the same does not refuse.
 
@@ -184,7 +184,7 @@ So every role is refused a reparent of a custodial, system or root row. Hand-add
 | `wrong_class` | 422 | R1's `ledger account % class % differs from its parent's class %` | M5, guard |
 | `bad_tag` | 422 | R3's `… under a category group needs a tax tag`; R4's `… tax tag % does not belong to its group` | M6, guard |
 | `contra_parent` | 422 | R7's `ledger account % is under a contra account and must be contra too` | M7, guard |
-| `too_many` | 422 | `ledger account % moves more than 500 accounts` | plan, step 6 |
+| `move_too_large` | 422 | `ledger account % moves more than 500 accounts` | plan, step 6 |
 | `range_full` | 422 | `ledger account % has no numbers left under account %` | plan |
 | `too_deep` | 422 | `ledger account % would be nested too deep` (and the guard walk's `… is nested too deep`) | plan, add (§7) |
 | `preview_stale` | 409 | `ledger account % move preview is out of date`; 23505 on `ledger_account_entity_id_number_key` | step 8, step 9 |
@@ -211,11 +211,11 @@ So every role is refused a reparent of a custodial, system or root row. Hand-add
     8. `bad_tag`: the account is a category and the row is outside its group;
     9. `contra_parent`: it is contra and the account is not;
     10. `duplicate`: a child of it already has the account's name.
-  - `too_deep`, `range_full` and `too_many` are left to the preview.
+  - `too_deep`, `range_full` and `move_too_large` are left to the preview.
 
   The preview has the last word.
 
-**ChartTree.** Each row gains `canMove: boolean`. It is true for a manager on any row with no `system_key` and no custodial account, whether active or inactive. A viewer gets false.
+**ChartTree.** Each row gains `systemKey: string | null`, the stored key, for every reader, viewers included (seceng-212: the column is already readable at the database, and it holds fixed seed keys only; re-ask if POLY-233 ever lets a user's text reach `system_key`). It is a hint: `moveTargets` uses it for `kept`, and for `legacy` by walking `parentId` up to `legacy_expenses`; the preview and the definer decide. Each row also gains `canMove: boolean`. It is true for a manager on any row with no `system_key` and no custodial account, whether active or inactive. A viewer gets false.
 
 ## 7. The number-level limit (F1)
 
@@ -295,7 +295,7 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
 - **P1. The parent lock.** Inside a rolled-back transaction, the superuser disables `30_shape` and tries to reparent a system row, a root and a custodial row. Each gets `40_parent_lock`'s own text. A tagged row and a nature-classed hand-added row both pass (SC5).
 - **L1. The cap.** For both the preview and the move:
   - 500 accounts pass;
-  - 501 gets `too_many` before any numbering (plant: remove the cap, and the preview answers 200);
+  - 501 gets `move_too_large` before any numbering (plant: remove the cap, and the preview answers 200);
   - an `expect` of 501 items is `invalid`, and so is an item of 21 characters.
 
   qa times the 500-account move, and a figure over 2 s goes to the lead (SC10).
@@ -354,7 +354,7 @@ What changed from 568da8bb. It comes from the lead's ruling on the `expect` gap 
 2. **MF4 — the order.** The manager check, then isolation, the counter, the account, the target, the subtree and the checks. The plan reads the account and the target in `p_entity` before any check that reads the target (§2, §4).
 3. **MF3 — isolation.** Outside read committed the definer raises 40001, which answers `busy`, and R5 tests it (§2 step 2).
 4. **MF2 — the parent lock.** F2 starts from 0054's body and keeps the system-and-root refusal (§5).
-5. **`too_many`.** A move of more than 500 accounts, the moved one included, is refused before any numbering, both in the plan and in the step 6 walk, which stops at the 501st row. `expect` takes 1 to 500 items of 1 to 20 characters (§2, §4, §6, L1).
+5. **`move_too_large`.** A move of more than 500 accounts, the moved one included, is refused before any numbering, both in the plan and in the step 6 walk, which stops at the 501st row. `expect` takes 1 to 500 items of 1 to 20 characters (§2, §4, §6, L1).
 6. **The rest.**
    - `moved_account_id` is added to `account.renumbered` (§8).
    - A 23505 on the number key gives `preview_stale` (§2, §6).
@@ -375,3 +375,5 @@ What changed from 1e5c4968, as the lead approved: ux's two asks, qa's two gaps, 
 6. SC14: the step 6 count compares an unlocked read with the locked one (§2, R6).
 
 The ruling is frozen at this commit.
+
+**Correction after the freeze (the lead's).** The 422 cap code is `move_too_large`, matching `copy_too_large`; `too_many` is already the rate limit's 429. ChartRow gains `systemKey` (§6).
