@@ -291,12 +291,21 @@ export const MOVE_REFUSALS = ['invalid', 'not_found', 'not_editable', 'same_pare
   'too_deep', 'too_many', 'preview_stale', 'duplicate', 'busy'] as const;
 export type MoveRefusal = (typeof MOVE_REFUSALS)[number];
 
+/** POLY-212 §6 (Addendum 2): why `moveTargets` leaves a row out, the first that applies, in this order. */
+export const MOVE_REASONS = ['same_parent', 'cycle', 'custodial', 'kept', 'legacy', 'inactive', 'wrong_class', 'bad_tag', 'contra_parent', 'duplicate'] as const;
+export type MoveReason = (typeof MOVE_REASONS)[number];
+export interface MoveTargets {
+  /** The rows Move's picker offers, in tree order. */
+  offered: string[];
+  /** Every other row but the account itself, in tree order, with the first reason that applies. */
+  left: { id: string; reason: MoveReason }[];
+}
+
 /**
- * POLY-212 §6: the ids Move's picker offers for `accountId`, in tree order. A hint for a manager's tree; the preview has the last word. A target has
- * the account's class and group, is neither the account, anything under it, nor its current parent, takes children (M4 (a)–(c) and the number
- * length), is contra only if the account is, and is inactive only if the account is. Empty when the row cannot move.
+ * POLY-212 §6: where `accountId` may move, as a hint for a manager's tree; the preview has the last word (`too_deep`, `range_full` and
+ * `too_many` are left to it). Every row of the tree but the account is either offered or left with its reason.
  */
-export function moveTargets(tree: ChartTree, accountId: string): string[] {
+export function moveTargets(tree: ChartTree, accountId: string): MoveTargets {
   void tree;
   void accountId;
   throw new Error('POLY-212: moveTargets is not built yet');

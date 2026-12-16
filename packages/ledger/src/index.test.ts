@@ -103,6 +103,7 @@ test('the export list is exactly the ruled one', () => {
       'moveAccount',
       'moveTargets',
       'MOVE_MAX_ACCOUNTS',
+      'MOVE_REASONS',
       'MOVE_REFUSALS',
     ].sort(),
   );

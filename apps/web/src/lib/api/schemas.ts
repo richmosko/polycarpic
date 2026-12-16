@@ -438,9 +438,9 @@ export const providerCategoryList = z.strictObject({
 /** A set answers `{ mapId, mapVersion }`; a clear answers `{}`. */
 export const providerCategoryMapped = z.union([z.strictObject({ mapId: z.uuid(), mapVersion: z.int() }), z.strictObject({})]);
 export const accountChanged = z.strictObject({ id: z.uuid() });
-// Move account (POLY-212 §6, Addendum 1 §5). A parentId that is not a string, or an `expect` that is not an array of at most 500 strings of at most 20
-// characters, is `invalid`; a parentId that is a string but not a uuid is the one 404, as every malformed id is.
-export const moveAccountBody = z.strictObject({ parentId: z.string(), expect: z.array(z.string().max(20)).max(500) });
+// Move account (POLY-212 §6). A parentId that is not a string, or an `expect` that is not an array of 1 to 500 strings of 1 to 20 characters, is
+// `invalid`; a parentId that is a string but not a uuid is the one 404, as every malformed id is.
+export const moveAccountBody = z.strictObject({ parentId: z.string(), expect: z.array(z.string().min(1).max(20)).min(1).max(500) });
 export const movePreviewQuery = z.strictObject({ parentId: z.string() });
 const natureClass = z.enum(['cash', 'fixed_income', 'marketable', 'alternative']);
 const moveEnd = z.strictObject({ id: z.uuid(), number: z.string(), name: z.string() });

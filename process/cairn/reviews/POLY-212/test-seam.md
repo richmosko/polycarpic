@@ -1,6 +1,6 @@
 # POLY-212 test seam
 
-backend-lead-212. The names, shapes, paths and codes qa and frontend build against. Bodies throw `POLY-212: … is not built yet` until the build; the routes are complete and answer a 500 until then. Ruling and Addendum 1 govern; where this file and the ruling differ, say so to architect-212.
+backend-lead-212. The names, shapes, paths and codes qa and frontend build against. Bodies throw `POLY-212: … is not built yet` until the build; the routes are complete and answer a 500 until then. The frozen ruling (58b9e544, Addenda 1 and 2) governs; where this file and the ruling differ, say so to architect-212.
 
 ## Ledger (`@poly/ledger`)
 
@@ -8,9 +8,10 @@ backend-lead-212. The names, shapes, paths and codes qa and frontend build again
 |---|---|---|
 | `moveAccountPreview` | `chart.ts` | `(tx, entityId, accountId, parentId) => Promise<MovePreview>` |
 | `moveAccount` | `chart.ts` | `(tx, entityId, accountId, parentId, expect: string[]) => Promise<MoveDone>` |
-| `moveTargets` | `chart-types.ts` (re-exported by `chart.ts` and `index.ts`) | `(tree: ChartTree, accountId: string) => string[]`, tree order |
+| `moveTargets` | `chart-types.ts` (re-exported by `chart.ts` and `index.ts`) | `(tree: ChartTree, accountId: string) => MoveTargets` — `{ offered: string[]; left: { id, reason: MoveReason }[] }`, tree order |
 | `MOVE_MAX_ACCOUNTS` | `chart-types.ts` | `500` |
 | `MOVE_REFUSALS` | `chart-types.ts` | the 15 codes below |
+| `MOVE_REASONS` | `chart-types.ts` | `same_parent, cycle, custodial, kept, legacy, inactive, wrong_class, bad_tag, contra_parent, duplicate` (§6 order) |
 | `ChartRow.canMove` | `chart-types.ts`, last field | `manager && system_key IS NULL && no custodial` (live now) |
 
 `moveTargets` sits in `chart-types.ts`, not `chart.ts`, because the dialog runs it in the browser and `chart.ts` never loads there (`@poly/ledger/chart` imports nothing).
@@ -30,13 +31,13 @@ Refusals are `LedgerInputError` with `code` among `not_editable, same_parent, cy
 | Route | Body / query | 200 schema (`schemas.ts`) |
 |---|---|---|
 | `GET /api/v1/entities/{id}/accounts/{accountId}/move-preview` | `?parentId=` (`movePreviewQuery`) | `movePreview` |
-| `POST /api/v1/entities/{id}/accounts/{accountId}/move` | `moveAccountBody` `{ parentId: string, expect: string[] ≤500, each ≤20 }` | `accountMoved` `{ rows }` |
+| `POST /api/v1/entities/{id}/accounts/{accountId}/move` | `moveAccountBody` `{ parentId: string, expect: string[] 1–500, each 1–20 }` | `accountMoved` `{ rows }` |
 
 Both draw on the `account` rate bucket. Mapping: `apps/web/src/lib/server/account-move.ts` (`answerMoveRefusal`), one table for both routes.
 
 | HTTP | Codes |
 |---|---|
-| 400 | `invalid`: body not that shape (parentId not a string; expect not an array of ≤500 strings of ≤20); preview with no `parentId` |
+| 400 | `invalid`: body not that shape (parentId not a string; expect not an array of 1–500 strings of 1–20 characters); preview with no `parentId` |
 | 404 | `not_found`: viewer, non-member, locked seat, malformed entity/account/parent id, unseen or foreign account or target |
 | 409 | `preview_stale`, `duplicate`, `busy` |
 | 422 | `not_editable`, `same_parent`, `cycle`, `bad_parent`, `wrong_class`, `bad_tag`, `contra_parent`, `range_full`, `too_deep`, `too_many` |
@@ -50,7 +51,12 @@ An add under a parent whose number is longer than 16 characters throws `LedgerIn
 
 ## Pins touched by the seam
 
-- `packages/ledger/src/index.test.ts`: the five new exports.
+- `packages/ledger/src/index.test.ts`: the six new exports.
 - `apps/web/src/lib/api/manual-contract.test.ts`: `ERROR_CODES` 64 → 70, the six new codes by name.
 - `apps/web/src/lib/api/openapi-contract.test.ts`: the two routes; `openapi.json` regenerated.
 - `apps/web/src/lib/accounts/view.test.ts`: fixtures gain `canMove: false` (type-only).
+
+## Open with architect-212
+
+- `moveTargets` needs each row's system key (for `kept` and `legacy`); `ChartRow` has none. Proposed: `ChartRow.systemKey: string | null`, last field. The type may still change by that answer.
+- seceng's F-A (the plan's name check cannot run as `poly_journal`): the build follows architect's answer.

@@ -4283,9 +4283,11 @@
                   "expect": {
                     "items": {
                       "maxLength": 20,
+                      "minLength": 1,
                       "type": "string"
                     },
                     "maxItems": 500,
+                    "minItems": 1,
                     "type": "array"
                   },
                   "parentId": {
