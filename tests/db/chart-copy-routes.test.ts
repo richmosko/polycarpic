@@ -44,7 +44,7 @@ describe('the body (ruling §2: chartTemplate or copyFrom, at most one, strict)'
     const u = signedIn(db);
     const r = await create(u.handle, {});
     expect(r.status, r.text).toBe(201);
-    expect(val(`SELECT coalesce(chart_template, '') FROM public.entity WHERE id = '${r.body.id}'`)).toBe('');
+    expect(val(`SELECT coalesce(chart_template, 'NULL') FROM public.entity WHERE id = '${r.body.id}'`)).toBe('NULL'); // psql drops an empty single-cell row
   });
   it.each([
     ['both fields', { chartTemplate: 'trust', copyFrom: MISSING }],

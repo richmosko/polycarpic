@@ -25,7 +25,7 @@ const seeded = (e: string): TplRow[] => rows(`SELECT a.number, a.name, p.number,
 const templateData = (key: TplKey): TplRow[] => rows(`SELECT number, name, parent_number, class, normal_side, contra, coalesce(tax_tag, '')
     FROM public.chart_template_account WHERE template_key = '${key}' AND system_key IS NULL ORDER BY number COLLATE "C"`)
   .map(([number, name, parent, cls, side, contra, tag]) => ({ number: number!, name: name!, parent: parent!, cls: cls!, side: side!, contra: contra === 't', tag: tag! }));
-const chartTemplateOf = (e: string) => rows(`SELECT coalesce(chart_template, '') FROM public.entity WHERE id = '${e}'`)[0]![0];
+const chartTemplateOf = (e: string) => rows(`SELECT coalesce(chart_template, 'NULL') FROM public.entity WHERE id = '${e}'`)[0]![0];
 
 describe('the approved file itself', () => {
   // Guards the parser: a file the test cannot read makes every equality below vacuous.
@@ -64,7 +64,7 @@ describe('T2: each type created through createEntity as poly_app, no chart chose
   // Mutant: the seed run as the definer only in a test (the guard skipped); a row inserted twice; a template applied to the wrong type.
   it.each([['trust', 'trust'], ['business', 'corporation']] as const)('%s: base + the %s template, every row equal to the file; chart_template stays NULL [red if: a row differs, the count is off, or NULL is written as a key]', async (type, key) => {
     const e = await createAs(f, O, type);
-    expect(chartTemplateOf(e)).toBe('');
+    expect(chartTemplateOf(e)).toBe('NULL');
     expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}'`)).toBe(BASE_COUNT + TPL_COUNT[key]);
     expect(seeded(e)).toEqual(FILE[key]);
   });

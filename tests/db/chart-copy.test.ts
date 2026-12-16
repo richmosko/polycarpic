@@ -73,7 +73,7 @@ describe('T3: copy fidelity, row for row', () => {
   });
   it('the source\'s system rows (group names) are the target\'s, and the target records the source\'s effective template [red if: group names are not copied, or chart_template is not the source\'s]', () => {
     expect(groupNames(t.id).map((r) => [r[0], r[2]])).toEqual(groupNames(s).map((r) => [r[0], r[2]]));
-    expect(val(`SELECT coalesce(chart_template, '') FROM public.entity WHERE id = '${t.id}'`)).toBe('trust');
+    expect(val(`SELECT coalesce(chart_template, 'NULL') FROM public.entity WHERE id = '${t.id}'`)).toBe('trust');
   });
   it('nothing custodial, nothing inactive and no 5180 or 7065 in the target [red if: a skipped row is copied, or a removed template row is left]', () => {
     expect(val(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${t.id}' AND (custodial_account_id IS NOT NULL OR inactive_at IS NOT NULL)`)).toBe('0');
