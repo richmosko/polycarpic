@@ -16,7 +16,7 @@
     onentry,
     onopening,
     onadjust,
-    onrename,
+    onedit,
     oninactive,
     onactive,
     onremove,
@@ -30,7 +30,8 @@
     onopening: () => void;
     /** Adjust balance, on a linked account's cash or liability line (POLY-216). */
     onadjust: () => void;
-    onrename: () => void;
+    /** Edit account: the name and the contra switch (POLY-215). */
+    onedit: () => void;
     oninactive: () => void;
     onactive: () => void;
     onremove: () => void;
@@ -98,8 +99,8 @@
           {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="plus" class="text-muted-foreground size-4 shrink-0" />{M.addUnder}</MenuAction>{/snippet}
         </DropdownMenu.Item>
       {/if}
-      <DropdownMenu.Item onSelect={() => pick(onrename)} class={item}>
-        {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="pencil" class="text-muted-foreground size-4 shrink-0" />{M.rename}</MenuAction>{/snippet}
+      <DropdownMenu.Item onSelect={() => pick(onedit)} class={item}>
+        {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="pencil" class="text-muted-foreground size-4 shrink-0" />{M.edit}</MenuAction>{/snippet}
       </DropdownMenu.Item>
       <DropdownMenu.Separator class="bg-border my-1 h-px" />
       {#if account.inactive}

@@ -139,5 +139,6 @@
   { "function": "app.move_feed_start(p_entity uuid, p_custodial uuid, p_start date, p_reason text)", "owner": "poly_journal", "execute": ["poly_app"] },
   { "function": "app.end_connection_feeds()", "owner": "poly_journal", "execute": [] },
   { "function": "app.check_import_feed()", "owner": "poly_journal", "execute": [] },
-  { "function": "app.audit_feed_range()", "owner": "poly_govern", "execute": [] }
+  { "function": "app.audit_feed_range()", "owner": "poly_govern", "execute": [] },
+  { "function": "app.ledger_account_contra()", "owner": "poly_journal", "execute": [] }
 ]

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { REAL_MIGRATIONS, freshDb, journalOf, migrateCli, setJournal } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
+import { must } from './helpers/pg';
 import { fedWorld } from './helpers/feeds';
 import { debit, rowsOf, type World } from './helpers/posting';
 import { correctRoute, line, pair, posted } from './helpers/manual';
@@ -43,6 +44,9 @@ beforeAll(async () => {
   setJournal(dir, { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0058') });
   const first = migrateCli(db, dir);
   if (first.code !== 0) throw new Error(`migrate to 0057 failed: ${first.err}${first.out}`);
+  // POLY-215 Addendum 3 point 3: a schema shim at the cut. HEAD's code reads and writes ledger_account.contra (0059); the shim supplies only that, with
+  // the value 0059 gives every existing row, and is dropped before the migration under test, so it and then 0059 run on the schema they were written for.
+  must('ALTER TABLE public.ledger_account ADD COLUMN contra boolean NOT NULL DEFAULT false; GRANT INSERT (contra) ON public.ledger_account TO poly_app;', db);
   connect(db);
   w = await fedWorld(db);
   A = await grouped(w, [{ amount: '-10.00', payee: 'Before A' }]);
@@ -59,6 +63,7 @@ beforeAll(async () => {
   if (c.status !== 201) throw new Error(`hand correction at 0057: ${c.status} ${c.text}`);
   before = snapshot();
   expect(full.entries.some((e: { tag: string }) => e.tag.startsWith('0058_')), 'the chain has 0058').toBe(true);
+  must('ALTER TABLE public.ledger_account DROP COLUMN contra;', db); // POLY-215 Addendum 3 point 3: the shim is gone before the second migrate
   setJournal(dir, full);
   run = migrateCli(db, dir);
 }, 300_000);
@@ -116,5 +121,14 @@ describe('after the cut-over (SC1; §8.2; AC 5)', () => {
   it('verify-v1.sql on the mixed chain: unknown_alg at the first v2 row (an old verifier never passes a v2 row)', () => {
     const first = Number(rowsOf(db, `SELECT min(journal_number)::text FROM public.journal_chain WHERE entity_id = '${w.e}' AND alg_version = 2`)[0]![0]);
     expect(verifyWithFile(db, 'verify-v1.sql', w.e).slice(0, 2)).toEqual(['unknown_alg', String(first)]);
+  });
+});
+
+describe('0059 after the migration under test (POLY-215 Addendum 3 point 3; seceng S13)', () => {
+  it('ledger_account.contra exists, NOT NULL, false on every row: 0059\'s CHECK validated a populated ledger  [red if: the shim outlives the cut or 0059 aborts]', () => {
+    expect(run.code, run.err + run.out).toBe(0);
+    expect(rowsOf(db, `SELECT attnotnull::text FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attname = 'contra' AND NOT attisdropped`)).toEqual([['true']]);
+    expect(rowsOf(db, `SELECT count(*)::text, count(*) FILTER (WHERE contra)::text FROM public.ledger_account`)[0]![1]).toBe('0');
+    expect(Number(rowsOf(db, `SELECT count(*)::text FROM public.ledger_account`)[0]![0])).toBeGreaterThan(0);
   });
 });

@@ -97,12 +97,13 @@
   const pickItems = $derived<PickerItem[]>(
     listed.map((a) => {
       const parts = a.path.split(' › ');
-      return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag };
+      return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null };
     }),
   );
   const asItem = (id: string, number: string | null, path: string | null): PickerItem => {
     const parts = (path ?? '').split(' › ');
-    return { id, number: number ?? '', name: parts.at(-1) ?? '', path: parts.slice(0, -1).join(' › ') || undefined };
+    const a = accounts.find((x) => x.id === id);
+    return { id, number: number ?? '', name: parts.at(-1) ?? '', path: parts.slice(0, -1).join(' › ') || undefined, contra: a?.contra ? { side: a.normalSide, cls: a.class } : null };
   };
   /** Accounts refused since the dialog opened, so an entry keeps showing a category the picker no longer lists. */
   const known = $derived(accounts.filter((a) => stale.has(a.id)).map((a) => asItem(a.id, a.number, a.path)));

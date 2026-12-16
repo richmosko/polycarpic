@@ -5,13 +5,13 @@ export type EntryClass = 'asset' | 'liability' | 'equity' | 'income' | 'expense'
 export type EntryTakes = 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
 
 /** One account of the chart with the class its line sentence needs, and why it takes no hand entry when it does not. */
-export type EntryAccount = { id: string; number: string; name: string; path: string; class: EntryClass; normalSide: Side; takes: EntryTakes; systemKey?: string | null; /** POLY-220 addendum 5 §7: a locked custodial account (kept by hand where no feed covers). */ lockedAccount: boolean; /** POLY-220: the feed ranges of a locked account; empty for every other. */ feedRanges: { start: string; end: string | null }[] };
+export type EntryAccount = { id: string; number: string; name: string; path: string; class: EntryClass; normalSide: Side; /** POLY-215: a contra account; its normal side is the opposite of its class's. */ contra: boolean; takes: EntryTakes; systemKey?: string | null; /** POLY-220 addendum 5 §7: a locked custodial account (kept by hand where no feed covers). */ lockedAccount: boolean; /** POLY-220: the feed ranges of a locked account; empty for every other. */ feedRanges: { start: string; end: string | null }[] };
 
 /** The one account Adjust balance leads its Other side list with (ruling R2). */
 export const ADJUSTMENTS_KEY = 'reconciliation_adjustments';
 
 /** A leg of a hand entry, with the account's stored normal side and whether the account is inactive now (ruling Addendum 2). */
-export type ManualLeg = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: Side; inactive: boolean };
+export type ManualLeg = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: Side; /** POLY-215 Addendum 2 §6: the account's class and contra flag, read beside its stored side. */ class: EntryClass; contra: boolean; inactive: boolean };
 /** `replacedBy`: on an original, the entries that replaced it (POLY-222 D10); empty on a reversal. */
 export type TrailEntry = {
   journalNumber: string;

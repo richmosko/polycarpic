@@ -12,10 +12,10 @@ import { FEED_DEFINERS, FEED_FN, FEED_GUARD, FEED_TABLE, FEED_TRIGGERS, FEED_VIE
 let db: string;
 beforeAll(() => { db = cloneMigrated(); });
 
-describe('definers.json (141 since POLY-223) against the catalog', () => {
-  it('141 entries (POLY-219 adds two, POLY-222 one, POLY-223 one); the five new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
+describe('definers.json (142 since POLY-215) against the catalog', () => {
+  it('142 entries (POLY-219 adds two, POLY-222 one, POLY-223 one, POLY-215 one); the five new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
     const allow = loadAllow();
-    expect(allow).toHaveLength(141); // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts; POLY-223 0058: check_entry_original
+    expect(allow).toHaveLength(142); // POLY-215 0059: ledger_account_contra. // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts; POLY-223 0058: check_entry_original
     const by = (sig: string) => allow.find((a) => a.function === sig);
     expect(by('app.route_import_drafts(p_successor uuid, p_drafts uuid[])'), 'the mover (POLY-222 §2.3)').toMatchObject({ owner: 'poly_journal', execute: ['poly_app'] });
     for (const sig of ['app.map_provider_account(p_entity uuid, p_pa uuid, p_custodial uuid, p_start date)', 'app.move_feed_start(p_entity uuid, p_custodial uuid, p_start date, p_reason text)']) {
@@ -113,7 +113,7 @@ describe('the triggers (§3.9): nine new names, each ENABLE ALWAYS; the deferred
     const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
     const list = (/^LEDGER_TRIGGERS='([^']*)'/m.exec(sh)?.[1] ?? '').split(/\s+/).filter(Boolean);
     for (const t of FEED_TRIGGERS) expect(list, t).toContain(t.replace('public.', 'public.'));
-    expect(list).toHaveLength(147); // POLY-219 0056 adds three; POLY-223 0058 nine, each tagged @59
+    expect(list).toHaveLength(148); // POLY-215 0059: ledger_account_46_contra@60. // POLY-219 0056 adds three; POLY-223 0058 nine, each tagged @59
     expect(sh, 'the drill checks the overlap and the second open range too').toMatch(/custodial_feed_(range|current)/);
   });
 });
@@ -179,9 +179,9 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 });
 
 describe('one source of truth for the db package files', () => {
-  it('the journal and the snapshot carry 0058 (POLY-223)', () => {
+  it('the journal and the snapshot carry 0059 (POLY-215)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0058_/);
+    expect(journal.at(-1)!.tag).toMatch(/^0059_/); // POLY-215
   });
 });
 

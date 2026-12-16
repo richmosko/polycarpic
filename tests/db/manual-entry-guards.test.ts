@@ -321,7 +321,7 @@ describe('SC4.10, Q1 pin, SC5, catalog', () => {
   it('SC5: poly_journal holds exactly the ruled ledger_account column set (currency from 0053); poly_app gains none', () => {
     const cols = rowsOf(db, `SELECT column_name FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND privilege_type = 'SELECT' ORDER BY 1`).map((r) => r[0]);
     // the grants standing after 0036 to 0052 plus 0053's currency, exactly. `number` is NOT held: 0036:93 granted it and 0036:133 revoked it again (read from the migrated database).
-    expect(cols).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
+    expect(cols).toEqual(['class', 'contra', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']); /* POLY-215 §2.6: poly_journal SELECT gains contra */
     // 0036:49 already grants poly_journal INSERT on currency; what 0053 must not add is any way to change it: nobody gets UPDATE on the column
     expect(rowsOf(db, `SELECT grantee FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND column_name = 'currency' AND privilege_type = 'UPDATE' AND grantee IN ('poly_journal', 'poly_app', 'poly_auth', 'poly_worker')`), 'no UPDATE on currency').toEqual([]);
   });

@@ -14,6 +14,7 @@
   import { journalId } from '../transactions/requests';
   import { dayBefore, dateOk, localToday, openingSentence, splitAmount } from './model';
   import NormalBadge from './NormalBadge.svelte';
+  import ContraBadge from '../accounts/ContraBadge.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
   import { sendCorrection, sendEntry, type JournalAnswer, type Summary } from './requests';
   import type { Side } from '../transactions/types';
@@ -32,7 +33,7 @@
     entityId: string;
     entity: string;
     /** The account the balance is for: an asset or a liability. */
-    account: { id: string; number: string; name: string; path: string; class: Extract<EntryClass, 'asset' | 'liability'>; normalSide: Side; inactive: boolean };
+    account: { id: string; number: string; name: string; path: string; class: Extract<EntryClass, 'asset' | 'liability'>; normalSide: Side; inactive: boolean; /** POLY-215: a contra account (never a custodial one); required, so no caller falls back to the plain sentence. */ contra: boolean };
     /** Set for Correct opening balance: the live opening entry. */
     original?: ManualRow | null;
     /** Set on a linked account (POLY-216): its custodial account, and the day its imports start, which the opening balance must precede. */
@@ -53,6 +54,7 @@
   const mask = $derived(maskOf(linked?.last4 ?? null));
   const jid = $derived(original ? journalId(original.journalNumber) : '');
   const asset = $derived(account.class === 'asset');
+  const contra = $derived(account.contra);
 
   const start = untrack(() => ({ amount: original ? decimal(centsOf(original.amount)) : '', date: original ? original.postedDate : linked?.feedStart ? dayBefore(linked.feedStart) : today }));
   let amount = $state(start.amount);
@@ -77,18 +79,11 @@
   const hint = $derived(beforeFeed && feedStart ? `Choose a date before ${longDate(feedStart)} to post.` : !valid ? 'Enter the balance to post.' : correcting && !moved ? 'Change the balance or the date to post a correction.' : '');
   const shown = $derived(cents === null ? '—' : money(cents));
   const accountLine = $derived(`${account.number} ${account.name}`);
-  // An asset is debited and Opening Balance Equity credited; a liability the other way round.
-  const rows = $derived(
-    account.normalSide === 'debit'
-      ? [
-          { side: 'DR', title: 'Debit', path: account.path, group: 'Assets' },
-          { side: 'CR', title: 'Credit', path: 'Equity › Opening Balance Equity', group: 'Equity' },
-        ]
-      : [
-          { side: 'CR', title: 'Credit', path: account.path, group: 'Liabilities' },
-          { side: 'DR', title: 'Debit', path: 'Equity › Opening Balance Equity', group: 'Equity' },
-        ],
-  );
+  // The account takes its stored side and Opening Balance Equity the other: an asset is debited, a liability credited.
+  // A contra account's lines list the debit first (DESIGN #opening-contra, #opening-contra-liability).
+  const own = $derived(account.normalSide === 'debit' ? { side: 'DR', title: 'Debit', path: account.path } : { side: 'CR', title: 'Credit', path: account.path });
+  const obe = $derived(account.normalSide === 'debit' ? { side: 'CR', title: 'Credit', path: 'Equity › Opening Balance Equity' } : { side: 'DR', title: 'Debit', path: 'Equity › Opening Balance Equity' });
+  const rows = $derived(contra && account.normalSide === 'credit' ? [obe, own] : [own, obe]);
 
   async function post() {
     if (working || !canPost || cents === null) return;
@@ -167,7 +162,7 @@
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => (about = !about)}><span class="icon icon-sm"><Icon name="info" class="" /></span></button></span>{:else}<span class="combo-num mono">{account.number}</span> {account.name}{#if linked}{' · '}{linked.custodialName}{mask ? ` ${mask}` : ''}, {linked.institution}{:else} · {asset ? 'Assets' : 'Liabilities'}{/if}{/if}
+            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => (about = !about)}><span class="icon icon-sm"><Icon name="info" class="" /></span></button></span>{:else}<span class="combo-num mono">{account.number}</span> {account.name}{#if linked}{' · '}{linked.custodialName}{mask ? ` ${mask}` : ''}, {linked.institution}{:else}{' · '}{asset ? 'Assets' : 'Liabilities'}{#if contra}{' '}<ContraBadge side={account.normalSide} cls={account.class} />{/if}{/if}{/if}
           </Dialog.Description>
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
@@ -191,10 +186,10 @@
             {#if badAmount}
               <div class="row-meta" id="ob-amt-err">Enter an amount above $0.00, in dollars and cents.</div>
             {:else}
-              <div class="row-meta" id="ob-amt-help">{linked ? (card ? 'What you owed on the card at the end of that day.' : `What ${linked.institution} showed at the end of that day.`) : asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
+              <div class="row-meta" id="ob-amt-help">{linked ? (card ? 'What you owed on the card at the end of that day.' : `What ${linked.institution} showed at the end of that day.`) : contra ? (asset ? 'What it takes off Assets on that date: for accumulated depreciation, the depreciation taken so far.' : 'What it takes off what you owe on that date.') : asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
             {/if}
             <div class="ob-side" aria-live="polite">
-              Normal balance <NormalBadge side={account.normalSide} />{#each [splitAmount(openingSentence(account.class, account.name, cents === null ? null : shown))] as p}{#if p}{' · '}{p[0]}<strong class="mono">{p[1]}</strong>{p[2]}{/if}{/each}
+              Normal balance <NormalBadge side={account.normalSide} />{#each [splitAmount(openingSentence(account.class, account.name, cents === null ? null : shown, { normalSide: account.normalSide, contra }))] as p}{#if p}{' · '}{p[0]}<strong class="mono">{p[1]}</strong>{p[2]}{/if}{/each}
             </div>
           </div>
           <div class="field">

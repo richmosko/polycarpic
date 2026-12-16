@@ -96,7 +96,7 @@ describe('passing cases: an account anywhere in the chart', () => {
     const ev = row(`SELECT payload::text FROM public.audit_event WHERE kind = 'account.created' AND payload->>'account_id' = '${a.id}'`);
     expect(ev.length).toBe(1);
     const p = JSON.parse(ev[0]![0]!);
-    expect(Object.keys(p).sort()).toEqual(['account_id', 'class', 'number', 'parent_id', 'tax_tag']);
+    expect(Object.keys(p).sort()).toEqual(['account_id', 'class', 'contra', 'number', 'parent_id', 'tax_tag']); // POLY-215 §2.6: created gains contra
     expect(ev[0]![0]).not.toMatch(/Secret Name Zed/);
     expect(row(`SELECT count(*) FROM public.audit_event WHERE kind = 'category.created' AND payload->>'account_id' = '${a.id}'`)[0]![0]).toBe('0');
   });

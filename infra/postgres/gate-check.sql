@@ -136,7 +136,9 @@ WITH logins AS (
          -- POLY-220: the connection's feed end, the import's feed check, the feed range audit
          ('app.end_connection_feeds()', 'poly_journal'), ('app.check_import_feed()', 'poly_journal'), ('app.audit_feed_range()', 'poly_govern'),
          -- POLY-223: the combine link row's check
-         ('app.check_entry_original()', 'poly_journal')
+         ('app.check_entry_original()', 'poly_journal'),
+         -- POLY-215: the contra change
+         ('app.ledger_account_contra()', 'poly_journal')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'), ('app.remove_ledger_account(uuid,uuid)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),

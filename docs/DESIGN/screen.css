@@ -3546,6 +3546,31 @@ ol.backup-codes { margin-top: 0; }
 }
 .cb-dialog .je-modal-subtitle .mono, .cb-nw, .combine-entries .toast .mono, .combine-entries .ci-corrected-by .mono { white-space: nowrap; }
 
+/* Contra accounts (design-system-spec.md § Contra accounts): the switch in Add an account and Edit account, and the list badge. */
+.contra-field { margin-bottom: 16px; }
+.contra-row { display: flex; align-items: flex-start; gap: 12px; }
+.contra-row .switch { margin-top: 1px; }
+.contra-text { min-width: 0; }
+.contra-label { display: block; font-size: 14px; font-weight: 500; }
+.contra-term { font-weight: 400; color: var(--muted-foreground); }
+.contra-help { margin: 2px 0 0; font-size: 12px; color: var(--muted-foreground); }
+.contra-lock { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: 12px; color: var(--muted-foreground); }
+.contra-lock .icon { flex: none; margin-top: 1px; }
+.contra-lock strong { color: var(--foreground); font-weight: 600; }
+.contra-field .ob-side { margin: 8px 0 0 48px; }
+.switch[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.cat-dialog .contra-change-note { margin: 0 0 16px; }
+.contra-badge { white-space: nowrap; }
+.contra-badge abbr { text-decoration: none; font-family: var(--font-mono); }
+.combo-opt-name .contra-badge { margin-left: 6px; vertical-align: 1px; }
+@media (max-width: 760px) {
+  .contra-field .ob-side { margin-left: 0; }
+}
+.contra-less { color: var(--muted-foreground); }
+.contra-reg-note { margin-top: 16px; padding: 12px 16px; }
+.contra-reg-row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-top: 6px; font-size: 14px; }
+.contra-reg-row abbr { text-decoration: none; }
+.contra-reg-row > .mono { white-space: nowrap; }
 /* ── Chart templates and long account lists (styled-screens/chart-templates.html; design-system-spec.md § Chart templates) ── */
 /* Collapsible rows: a group, class or parent row leads its name with a disclosure; collapsed, it states how many accounts sit under it. */
 .chart-templates .cat-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -3566,8 +3591,6 @@ ol.backup-codes { margin-top: 0; }
 .cat-find-count { margin: 0 0 12px; font-size: 13px; color: var(--muted-foreground); }
 .cat-find-count a { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
 .cat-head-btns { display: flex; gap: 8px; flex: none; }
-/* Contra badge, after the name (wording owned by the contra-accounts design). */
-.contra-badge abbr { text-decoration: none; font-family: var(--font-mono); }
 /* Grouped picker: group headers collapse; a search shows one flat list with each match's path. */
 .combo-list--grouped { max-height: 320px; }
 .combo-sect { padding: 8px 8px 4px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }

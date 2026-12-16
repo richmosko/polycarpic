@@ -20,7 +20,6 @@ let h: HandAccounts;
 let r3200: string;
 let second: { custodial: string; account: string; providerAccount: string }; // a second linked account: a second locked line
 let inactiveLocked: string;
-let contra: { custodial: string; account: string; providerAccount: string }; // a locked account whose stored side (credit) differs from its class (asset)
 beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
@@ -42,12 +41,7 @@ beforeAll(async () => {
   // reached any other way. The plant disables that one trigger on this throwaway clone, inside one transaction, and enables it ALWAYS again before the commit; the
   // afterAll below pins tgenabled = 'A'. The line guards under test are never touched.
   must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle; UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${gone.account}'; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_45_lifecycle; COMMIT;`, db);
-  // POLY-211 Addendum 2 point 2 (architect-216, ruling §10.2): the sign follows the account's stored normal_side, which only an account whose side differs from its
-  // class can tell from a build that signs by class. The plant is a superuser write no login role can make (poly_app has no UPDATE on normal_side); the shape guard
-  // fires on BEFORE INSERT only, so it stays armed (seceng §13). One transaction on this throwaway clone.
-  contra = await linked(w, 'contra');
-  feedRowOn(w, contra.providerAccount, '2020-01-01');
-  must(`BEGIN; UPDATE public.ledger_account SET normal_side = 'credit' WHERE id = '${contra.account}'; COMMIT;`, db);
+  // POLY-215 Addendum 3 point 1: the stored-side plant (a custodial asset made credit) is retired; R8 and C1 pin side = class for every custodial account.
 }, 120_000);
 afterAll(async () => {
   const t = rowsOf(db, `SELECT tgname, tgenabled FROM pg_trigger WHERE tgname IN ('ledger_account_45_lifecycle', 'ledger_account_30_shape') AND NOT tgisinternal ORDER BY tgname`);
@@ -247,20 +241,5 @@ describe('3200 is closed to every other marker and to children (SC5, ruling R2)'
     expect(r.ok).toBe(false);
     expect(r.sqlstate).toBe('23514');
     expect(r.err).toContain(`ledger account ${r3200} is a system or custodial account; it cannot be made inactive`);
-  });
-});
-
-describe('the direction follows the stored normal_side, not the class (POLY-211 Addendum 2 point 2, ruling §10.2)', () => {
-  // Mutant: the writer reads class (asset: a decrease credits it). Here the asset account is credit-normal, so a decrease debits it and 3200 takes the credit.
-  it('decrease 10.00 on a locked asset account whose normal_side is credit: the account line is the debit and 3200 the credit [red if: the writer reads class]', async () => {
-    expect(rowsOf(db, `SELECT class, normal_side FROM public.ledger_account WHERE id = '${contra.account}'`)).toEqual([['asset', 'credit']]);
-    const lines = await asUser(w.manager, async (q, tx) => {
-      await postAdjustment(tx, w.e, { custodialAccountId: contra.custodial, direction: 'decrease', amount: '10.00', postingDate: '2026-01-15', reason: 'Contra side check', offsetAccountId: null });
-      return q(`SELECT a.number, l.native_amount::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id JOIN public.ledger_account a ON a.id = l.account_id
-        WHERE e.entity_id = $1 AND e.description = 'Contra side check' ORDER BY l.line_no`, [w.e]);
-    });
-    const byAccount = Object.fromEntries((lines as any[]).map((r) => [r.number ?? r[0], r.native_amount ?? r[1]]));
-    expect(byAccount[rowsOf(db, `SELECT number FROM public.ledger_account WHERE id = '${contra.account}'`)[0]![0]!]).toBe(D);
-    expect(byAccount['3200']).toBe(NEG);
   });
 });

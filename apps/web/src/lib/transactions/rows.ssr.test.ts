@@ -146,7 +146,7 @@ describe('For review: dated before the opening balance', () => {
 });
 
 describe('Posted: a reconciliation adjustment', () => {
-  const leg = (side: 'debit' | 'credit', path: string) => ({ accountId: path, side, amount: '37.18', memo: null, path, number: '1', normalSide: side, inactive: false });
+  const leg = (side: 'debit' | 'credit', path: string) => ({ accountId: path, side, amount: '37.18', memo: null, path, number: '1', normalSide: side, inactive: false, class: (side === 'debit' ? 'asset' : 'liability') as 'asset' | 'liability', contra: false }); // POLY-215: type-only fixture change (ManualLineDTO gains class, contra)
   const adjustment = {
     kind: 'manual' as const, entryId: 'e245', journalNumber: '245', postedDate: '2026-09-14', description: 'Bank fee of Aug 30 that the feed never sent.', source: 'adjustment' as const, amount: '37.18', currency: 'USD',
     postedAt: '2026-09-14T21:20:00.000Z', postedBy: { kind: 'manager' as const }, lines: [leg('credit', 'Assets › Cash and cash equivalents › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,

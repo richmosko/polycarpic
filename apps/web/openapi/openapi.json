@@ -153,7 +153,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -232,7 +235,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -491,7 +497,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -570,7 +579,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -649,7 +661,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -728,7 +743,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -807,7 +825,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -850,6 +871,9 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "contra": {
+                    "type": "boolean"
+                  },
                   "name": {
                     "maxLength": 400,
                     "type": "string"
@@ -965,7 +989,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1044,7 +1071,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1123,7 +1153,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1202,7 +1235,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1281,7 +1317,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1293,7 +1332,7 @@
                 }
               }
             },
-            "description": "duplicate, stale, has_children or in_use"
+            "description": "duplicate, stale, has_children, in_use, contra_has_entries or contra_has_children"
           },
           "415": {
             "content": {
@@ -1360,7 +1399,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1439,7 +1481,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1451,7 +1496,7 @@
                 }
               }
             },
-            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance"
+            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable, has_balance or contra_parent"
           },
           "429": {
             "content": {
@@ -1518,7 +1563,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1634,7 +1682,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1713,7 +1764,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1792,7 +1846,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1871,7 +1928,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1950,7 +2010,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -1962,7 +2025,7 @@
                 }
               }
             },
-            "description": "duplicate, stale, has_children or in_use"
+            "description": "duplicate, stale, has_children, in_use, contra_has_entries or contra_has_children"
           },
           "415": {
             "content": {
@@ -2029,7 +2092,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2108,7 +2174,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2120,7 +2189,7 @@
                 }
               }
             },
-            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance"
+            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable, has_balance or contra_parent"
           },
           "429": {
             "content": {
@@ -2187,7 +2256,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2259,6 +2331,23 @@
                     },
                     "required": [
                       "inactive"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contra": {
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "maxLength": 400,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "contra"
                     ],
                     "type": "object"
                   }
@@ -2355,7 +2444,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2434,7 +2526,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2513,7 +2608,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2592,7 +2690,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2671,7 +2772,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2683,7 +2787,7 @@
                 }
               }
             },
-            "description": "duplicate, stale, has_children or in_use"
+            "description": "duplicate, stale, has_children, in_use, contra_has_entries or contra_has_children"
           },
           "415": {
             "content": {
@@ -2750,7 +2854,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2829,7 +2936,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2841,7 +2951,7 @@
                 }
               }
             },
-            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance"
+            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable, has_balance or contra_parent"
           },
           "429": {
             "content": {
@@ -2908,7 +3018,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -2928,7 +3041,7 @@
             "session": []
           }
         ],
-        "summary": "Rename an account, or make it inactive or active again; exactly one of name or inactive (managers and owners)"
+        "summary": "Rename an account, make it inactive or active again, or edit its name and contra flag together; exactly one of name, inactive, or name with contra (managers and owners)"
       }
     },
     "/api/v1/entities/{id}/chart": {
@@ -3028,6 +3141,24 @@
                               "expense"
                             ],
                             "type": "string"
+                          },
+                          "contra": {
+                            "type": "boolean"
+                          },
+                          "contraLock": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "parent",
+                                  "entries",
+                                  "children"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "custodial": {
                             "anyOf": [
@@ -3213,6 +3344,8 @@
                           "canReactivate",
                           "canRemove",
                           "normalSide",
+                          "contra",
+                          "contraLock",
                           "canEnter",
                           "opening",
                           "canOpen",
@@ -3337,7 +3470,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -3416,7 +3552,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -3495,7 +3634,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -3852,7 +3994,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -3931,7 +4076,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4010,7 +4158,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4239,7 +4390,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4318,7 +4472,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4397,7 +4554,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4476,7 +4636,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4555,7 +4718,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4634,7 +4800,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4713,7 +4882,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4852,7 +5024,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -4931,7 +5106,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5010,7 +5188,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5089,7 +5270,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5289,7 +5473,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5368,7 +5555,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5447,7 +5637,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5614,7 +5807,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5693,7 +5889,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5772,7 +5971,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5851,7 +6053,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -5930,7 +6135,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6153,7 +6361,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6232,7 +6443,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6311,7 +6525,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6390,7 +6607,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6469,7 +6689,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6689,7 +6912,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6768,7 +6994,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6847,7 +7076,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -6926,7 +7158,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7005,7 +7240,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7163,7 +7401,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7242,7 +7483,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7321,7 +7565,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7400,7 +7647,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7536,7 +7786,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -7639,7 +7892,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7718,7 +7974,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7797,7 +8056,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -7970,7 +8232,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8049,7 +8314,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8128,7 +8396,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8207,7 +8478,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8286,7 +8560,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8641,7 +8918,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8720,7 +9000,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8799,7 +9082,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8878,7 +9164,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -8957,7 +9246,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -9057,7 +9349,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -9136,7 +9431,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -9236,7 +9534,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -9626,7 +9927,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -9705,7 +10009,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -9784,7 +10091,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -9863,7 +10173,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -9942,7 +10255,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10021,7 +10337,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10238,7 +10557,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10317,7 +10639,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10396,7 +10721,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10475,7 +10803,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10554,7 +10885,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10633,7 +10967,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10712,7 +11049,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10791,7 +11131,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10897,7 +11240,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -10976,7 +11322,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11055,7 +11404,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11134,7 +11486,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11213,7 +11568,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11292,7 +11650,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11587,7 +11948,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11666,7 +12030,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11745,7 +12112,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11824,7 +12194,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11903,7 +12276,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -11982,7 +12358,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12061,7 +12440,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12244,7 +12626,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12323,7 +12708,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12402,7 +12790,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12552,7 +12943,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12631,7 +13025,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12710,7 +13107,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12789,7 +13189,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12868,7 +13271,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -12947,7 +13353,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -13026,7 +13435,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -13318,7 +13730,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -13397,7 +13812,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -13476,7 +13894,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -13555,7 +13976,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -13691,7 +14115,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -13794,7 +14221,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -13873,7 +14303,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -14009,7 +14442,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -14112,7 +14548,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -14350,7 +14789,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -14429,7 +14871,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -14508,7 +14953,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -14587,7 +15035,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -14723,7 +15174,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -14826,7 +15280,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -14905,7 +15362,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -15041,7 +15501,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -15144,7 +15607,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -15526,7 +15992,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -15605,7 +16074,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -15684,7 +16156,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -15763,7 +16238,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -15899,7 +16377,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -16002,7 +16483,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -16081,7 +16565,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -16217,7 +16704,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -16320,7 +16810,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -16543,7 +17036,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -16622,7 +17118,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -16701,7 +17200,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -16780,7 +17282,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -16916,7 +17421,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -17019,7 +17527,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -17098,7 +17609,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -17234,7 +17748,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -17337,7 +17854,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -17485,7 +18005,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -17564,7 +18087,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -17643,7 +18169,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -17787,7 +18316,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -17866,7 +18398,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -17945,7 +18480,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18024,7 +18562,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18103,7 +18644,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18295,7 +18839,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18374,7 +18921,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18453,7 +19003,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18532,7 +19085,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18611,7 +19167,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18690,7 +19249,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18843,7 +19405,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -18922,7 +19487,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19001,7 +19569,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19080,7 +19651,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19159,7 +19733,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19238,7 +19815,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19317,7 +19897,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19529,7 +20112,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19608,7 +20194,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19687,7 +20276,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19766,7 +20358,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -19902,7 +20497,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     },
@@ -20005,7 +20603,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20084,7 +20685,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20163,7 +20767,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20380,7 +20987,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20459,7 +21069,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20538,7 +21151,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20719,7 +21335,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20798,7 +21417,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20877,7 +21499,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -20956,7 +21581,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21035,7 +21663,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21047,7 +21678,7 @@
                 }
               }
             },
-            "description": "duplicate, stale, has_children or in_use"
+            "description": "duplicate, stale, has_children, in_use, contra_has_entries or contra_has_children"
           },
           "415": {
             "content": {
@@ -21114,7 +21745,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21193,7 +21827,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21205,7 +21842,7 @@
                 }
               }
             },
-            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance"
+            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable, has_balance or contra_parent"
           },
           "429": {
             "content": {
@@ -21272,7 +21909,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21388,7 +22028,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21467,7 +22110,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21546,7 +22192,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21625,7 +22274,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21704,7 +22356,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21783,7 +22438,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -21862,7 +22520,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22014,7 +22675,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22093,7 +22757,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22172,7 +22839,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22251,7 +22921,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22415,7 +23088,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22494,7 +23170,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22614,7 +23293,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22693,7 +23375,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22772,7 +23457,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -22851,7 +23539,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23015,7 +23706,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23094,7 +23788,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23246,7 +23943,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23325,7 +24025,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23404,7 +24107,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23483,7 +24189,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23562,7 +24271,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23641,7 +24353,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23787,7 +24502,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23866,7 +24584,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -23945,7 +24666,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24024,7 +24748,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24103,7 +24830,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24182,7 +24912,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24300,7 +25033,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24379,7 +25115,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24458,7 +25197,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24537,7 +25279,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24616,7 +25361,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }
@@ -24695,7 +25443,10 @@
                         "import_check",
                         "ungroup_groups",
                         "ungroup_unmatched",
-                        "combine_entries"
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent"
                       ],
                       "type": "string"
                     }

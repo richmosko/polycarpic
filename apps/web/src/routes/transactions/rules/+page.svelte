@@ -18,7 +18,7 @@
   function pickable(chart: ChartTree): PickerItem[] {
     return chart.accounts
       .filter((a) => a.postable && a.group !== null && a.taxTag !== null)
-      .map((a) => ({ id: a.id, number: a.number, name: a.name, path: GROUP_NAMES[a.group!], tag: a.taxTag }));
+      .map((a) => ({ id: a.id, number: a.number, name: a.name, path: GROUP_NAMES[a.group!], tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null }));
   }
   $effect(() => {
     const { bank, entityId } = data;

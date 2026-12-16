@@ -674,7 +674,7 @@
   <OpeningDialog
     {entityId}
     {entity}
-    account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.normalSide === 'debit' ? 'asset' : 'liability', normalSide: leg.normalSide, inactive: leg.inactive }}
+    account={{ id: leg.accountId, number: leg.number, name: leg.path.split(' › ').at(-1) ?? leg.path, path: leg.path, class: leg.class as 'asset' | 'liability', normalSide: leg.normalSide, contra: leg.contra, inactive: leg.inactive }}
     original={hand.row}
     linked={hand.row.custodial ? { custodialName: hand.row.custodial.name, institution: hand.row.custodial.institution, last4: hand.row.custodial.last4, accountType: hand.row.custodial.accountType, feedStart: null } : null}
     onclose={() => (hand = null)}

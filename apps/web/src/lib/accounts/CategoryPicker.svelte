@@ -1,5 +1,6 @@
 <script lang="ts" module>
-  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string };
+  /** `contra`: the account's stored side and class, for its badge after the name (POLY-215); null on a plain account; required, so no builder can drop it. */
+  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string; contra: { side: 'debit' | 'credit'; cls: 'asset' | 'liability' | 'equity' | 'income' | 'expense' } | null };
 </script>
 
 <script lang="ts">
@@ -7,6 +8,7 @@
   // the number, the name, its group path and its tax treatment. Arrow keys move, Enter chooses, Esc closes. Plain text only: bank-supplied text never reaches here.
   import type { Snippet } from 'svelte';
   import Icon from '../shell/Icon.svelte';
+  import ContraBadge from './ContraBadge.svelte';
   import { place } from '../shell/place';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { leadFirst, searchAccounts } from './view';
@@ -177,7 +179,7 @@
               <span class="w-4 shrink-0">{#if it.id === value}<Icon name="check" class="size-4" />{/if}</span>
               <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>
               <span class="min-w-0 flex-1">
-                <span class="block">{it.name}</span>
+                <span class="block">{it.name}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
                 {#if it.path}<span class="text-muted-foreground block text-xs">{it.path}</span>{/if}
                 {#if it.note}<span class="text-muted-foreground block text-xs italic">{it.note}</span>{/if}
               </span>
