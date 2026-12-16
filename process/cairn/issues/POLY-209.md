@@ -1,7 +1,7 @@
 ---
 id: POLY-209
 title: Chart templates and chooser
-status: in-review
+status: done
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-65, POLY-232]
@@ -109,3 +109,7 @@ Both builders run each touched package's own vitest and the whole web unit suite
 ### @team-lead — 2026-12-15
 
 PR opened: https://github.com/richmosko/polycarpic/pull/245. qa validate green at 822ab515; architect, seceng and designer pass. Awaiting CI.
+
+### @team-lead — 2026-12-15
+
+Validate passed (qa green at 822ab515; CI run 49721074843 green on every job at f55269e9a); merging via PR #245 on the Principal's POLY-M2a grant. Closing.
