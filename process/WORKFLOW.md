@@ -91,7 +91,7 @@ How far a `/drive`-aimed [goal-driven loop](#goal-driven-loop-drive) runs before
   2. QA writes failing tests against acceptance criteria
   3. Lead writes the implementation; tests go green
   4. Peer review: another implementation specialist reads the diff via `SendMessage`. **If only one implementation lead is active for this project, the `architect` reviews instead.**
-  5. `/finish-feature` — commits, pushes, opens PR, flips the issue to in-review
+  5. `/finish-feature` — commits, pushes, opens PR, flips the issue to done on the branch before CI runs (in-review while Validate is still open)
 - **Tiered test gating** (PT-93, PT-94 C9): a teammate runs the touched module(s) plus any
   guard modules, never the full suite, mid-loop: `python3 scripts/cairn/run_tests.py -p
   "test_<area>*.py"` (from `scripts/cairn/`; `-p` is repeatable). The full suite runs at the
@@ -370,7 +370,7 @@ Because the shared task list and mailbox are transient, the **lead promotes dura
 `STATE.md` no longer carries Completed / In-Flight / Backlog feature tables — they dissolved into the tracker when cairn replaced Linear (ruled 2026-08-19; see `process/TRACKER.md` → Relationship to STATE.md). Done issues *are* the completed table; the board renders them; git history and [GitHub Releases](https://github.com/<owner>/<repo>/releases) carry the summary that outlives everything — the [Releases](STATE.md#releases) row in this file is a one-row pointer to the latest tag, not a log (ruled 2026-09-02, PT-75; see `TEMPLATE_DECISIONS.md`).
 
 What remains at milestone close is a small lead duty:
-1. Set the closing milestone file's `status: done` (`process/cairn/milestones/<name>.md`, via `scripts/cairn/cairn set <id> status=done`) — folded into the closing PR's final commit by `/merge-pr` step 2, so it lands atomically with the merge (never as a direct edit on `main`).
+1. Set the closing milestone file's `status: done` (`process/cairn/milestones/<name>.md`, via `scripts/cairn/cairn set <id> status=done`) — folded into the closing PR's final commit by `/finish-feature` step 3, so it lands atomically with the merge (never as a direct edit on `main`).
 2. If it shipped a release, **replace** the [Releases](STATE.md#releases) row with the new tag (never append — the row holds only the latest release).
 3. If it shipped a release, archive the milestone at release close (policy — Mosko, 2026-08-24): `scripts/cairn/cairn archive --milestone <id>` on the release-prep doc branch, after tagging. `--done-before <date>` remains available as broader hygiene — never a quota.
 
@@ -687,7 +687,7 @@ Sections that already have comments show a `💬 N` count badge next to the head
 - **Enforce at GitHub-level.** Skills and docs are advisory — the **hard enforcement layer** is GitHub branch protection on `main` (Settings → Branches → Add rule → require pull request before merging). Enable this at first-run; without it, the workflow's "no direct pushes" rule is bypassable.
 - **SSH-key setup once per repo.** Run `/setup-claude-deploy-key` on first bootstrap — it generates a passphrase-less Ed25519 key (`~/.ssh/id_ed25519_claude_<repo>`), helps you register it as a GitHub deploy key with write access, and pins the repo's git to use it via `core.sshCommand`. This eliminates `Permission denied (publickey)` failures that occur when Claude Code can't unlock your main passphrase-protected SSH key from its non-TTY bash.
 - **Commits** include the cairn issue ID when applicable: `feat(PT-14): add login flow`.
-- **PRs** reference the cairn issue in the body (`Tracker: PT-14 — process/cairn/issues/PT-14.md`), written by `/finish-feature`; `/merge-pr` lands the `done` flip as the branch's final commit.
+- **PRs** reference the cairn issue in the body (`Tracker: PT-14 — process/cairn/issues/PT-14.md`), written by `/finish-feature`; it also makes the `done` flip the branch's final commit, before the CI run the merge rests on, and nothing is pushed between the Principal's yes and the merge.
 - **The tracker is cairn** — files in git under `process/cairn/`, per-repo, no accounts, no caps, no MCP (full spec: [`TRACKER.md`](TRACKER.md)). Set up via `/setup-tracker` on first session; view via `/cairn` (the board at `localhost:8766`). Agents read and write the issue files directly, or via the `scripts/cairn/cairn` CLI for the two operations plain edits can't do safely (race-free ID allocation, frontmatter-only rewrites) and for context-economical listing.
 
 ### Estimation

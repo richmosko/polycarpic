@@ -36,28 +36,19 @@ python3 scripts/cairn/check_feature_branch_invariant.py \
 
 A `worktree-*` branch reaching origin between `/finish-feature` and now is the failure this catches — it is what would produce a second PR.
 
-### 2. Close the issue on the branch, then merge
+### 2. Merge, with nothing pushed first
 
-The status flip rides the PR itself — it's the branch's **final commit**, so the merge lands the feature and its `done` status atomically. (If the merge aborts, the flip dies with the branch — nothing to unwind.)
+The closing commit (`done` flip, STATE.md clear, milestone flip) is already on the branch: `/finish-feature` step 3 puts it in before the CI run the Principal's question rests on. **Push nothing between their yes and the merge**; a new commit restarts every check. Confirm it before asking, not after:
+
+```bash
+git show origin/<branch>:process/cairn/issues/<ID>.md | grep -E '^status: done'
+```
+
+If the flip is missing, make the closing commit of `/finish-feature` step 3, wait for green, and only then ask.
 
 **The lead commits only from the main checkout, never inside a teammate's worktree.** A worktree's `config.worktree` holds that teammate's `user.name`, so any commit made there is authored as the teammate: `git -C <worktree> commit` takes that worktree's identity, so it does not count as committing from the main checkout. This is how the POLY-80 done-flip came to be authored `devops-engineer`. Run every command below from the main checkout. If a done-flip lands under another name, stop and tell the Principal.
 
-```bash
-git checkout feature/<id>-<slug>       # or gh pr checkout <pr-num>
-scripts/cairn/cairn set <ID> status=done
-scripts/cairn/cairn comment <ID> --author team-lead --body - <<'EOF'
-Validate passed; merging via PR #<n>. Closing.
-EOF
-git add process/cairn/issues/<ID>.md process/STATE.md
-git commit -m "chore(<ID>): tracker → done"   # + standard trailer
-git push
-```
-
-**The STATE.md clear rides this same commit.** Edit `## Active Feature` to `_None. <ID> (<title>) merged <date> via PR [#n](<url>) — <doc versions>; follow-ups on <IDs>._` plus one `- **Next:** …` line *before* committing, and `git add` it alongside the issue file. Step 4 below is then already done. Why here: after the merge `main` is protected, so a clear made afterwards has no branch to ride and ends up smuggled into the next feature's start commit (happened on POLY-82 → POLY-83).
-
-**If this merge closes the milestone** (this issue was its last open one — check `cairn ls --milestone <m>`), fold the milestone flip into the same commit: `scripts/cairn/cairn set <milestone-id> status=done` and `git add` the milestone file alongside the issue file. This is the only branch the flip can legally ride — after the merge there is no branch, and a direct push to `main` is forbidden.
-
-**Wait for the head to settle before merging.** GitHub recomputes mergeability asynchronously after the push, and the strict `cairn` check runs again on the new head (`UNKNOWN` → `BLOCKED` → `CLEAN`, about a minute for a full run). Merging before that settles fails with `Pull Request is not mergeable`. Poll until the PR head is the pushed commit and the state is clean:
+**The head must be settled before you ask.** GitHub recomputes mergeability after a push, and the strict `cairn` check runs again on the new head (`UNKNOWN` → `BLOCKED` → `CLEAN`). Merging before that fails with `Pull Request is not mergeable`. Ask once the PR head is the pushed commit and the state is clean. If `main` moved since (`BEHIND`), the branch needs `main` merged in and one more run; tell the Principal so.
 
 ```bash
 SHA=$(git rev-parse --short HEAD)
@@ -94,7 +85,7 @@ Major-line completion isn't auto-tracked: when a line EOLs, the lead runs `scrip
 
 ### 4. Update process/STATE.md
 
-- `## Active Feature` was already cleared in the step-2 commit; confirm it reads `_None. …_` on `main` after the pull. If it does not, the clear has to wait for the next branch — never push it to `main` directly.
+- `## Active Feature` was already cleared in the closing commit (`/finish-feature` step 3); confirm it reads `_None. …_` on `main` after the pull. If it does not, the clear has to wait for the next branch — never push it to `main` directly.
 - Do **not** add session narrative to STATE.md — it keeps no history. Anything worth recording goes to the cairn issue as a comment (or the decision ledger).
 - **If this feature completed a milestone**: the milestone flip already rode the final branch commit (step 2). **Policy (Mosko, 2026-08-24): archive the shipped milestone at release close** — after tagging (step 5), run `scripts/cairn/cairn archive --milestone <id>` (moves its done/cancelled issues and the milestone file; preview with `--dry-run`) on the release-prep doc branch so the move rides a PR. An archived milestone (and its issues) then appears only behind the board's Show-archived toggle — the default view drops its lane entirely; a done-but-unarchived milestone keeps a ✓ Done lane in the default view. Archive when the milestone no longer needs default-view presence. `cairn archive --done-before <date>` remains available as broader hygiene — never a quota, there is no cap.
 
