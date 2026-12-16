@@ -78,3 +78,11 @@ Lead's plan, second part, on seceng-206-read.md @ 7f431dafc:
 ### @team-lead — 2026-12-15
 
 The Principal, 2026-12-16, on Q-P2: year to date. Income and Expenses on the chart of accounts, totals and rows alike, run from 1 January to `asOf`, so Income minus Expenses equals the Net income line; the label reads "year to date". Passed over: month to date, as first drawn, which would show two figures that do not match. Q-P3 (the reserved names) is still open.
+
+### @team-lead — 2026-12-15
+
+Lead's plan, third part (design @ f79263be2, DESIGN 0.55.0), following from the Principal's year-to-date choice:
+1. **The register of an income or expense account.** It lists every year's rows. Its running balance starts again at zero on each 1 January, so the header balance and the newest figure match the chart's year-to-date figure. When the current year has no rows, the header reads zero. The other classes run without a restart. The drawing marks each year's start.
+2. **Reversed pairs in that register.** A reversed entry and its reversal are hidden only when both are dated on or before `asOf` AND, for an income or expense account, in the same calendar year. A pair that crosses 1 January is shown as two rows, "Reversed" and "Reversal", in their own years: the chart counts each in its own year, so hiding them would make the register disagree with it. `RegisterRow.status` gains `reversed` and `reversal`.
+3. **"Open in General Ledger"** is drawn and built in the Posted popover on Transactions, for hand entries and imported rows alike (POLY-211's comment of 2026-12-12). The spec's line that says otherwise goes.
+Passed over on point 1: all-time running balances (the register would not agree with the chart); current-year rows only (criterion 2 asks for the account's lines).
