@@ -26,3 +26,29 @@ None.
 ## Note for the architect (functional, not security)
 
 §2.5(b) can fail in a case T3 does not test. Take a source account X that has been made contra and has accounts under it (added after the flip). In the target, X matches a template row that already has template children. `editAccount` must flip that row, and 0059's C3 refuses it. The result is `copy_row`, and the whole copy rolls back. T3's "flipped one contra" should include a contra account that has children.
+
+## Addendum 4 (the 0060 backfill, read @ c87b4ec0)
+
+Read against ruling Addendum 4 §2–§5 with its corrected order, `packages/db/src/migrate.ts`, `app.check_entity` (0003), `app.founder_holds_owner` and `entity_z91_founder_holds_owner` (0023), the entity policies (0003, 0007, 0014, 0023, 0034, 0042, 0044, 0050, 0055) and the brackets of 0023 and 0054.
+
+### Verdict
+
+Safe with one must-fix line (A4-1). The corrected order (named `SET CONSTRAINTS … IMMEDIATE`, then `DEFERRED`, then FORCE) is right. Reasons:
+
+- **The bracket cannot be left open.** The runner applies every pending migration in one transaction, so any error (the postcondition, a 23514 from the founder check, 55006) rolls back the NO FORCE with everything else. Nothing in 0060 may issue COMMIT, and nothing does today.
+- **Nothing else reads or writes the tables while FORCE is off.** `ALTER TABLE … NO FORCE` takes ACCESS EXCLUSIVE on `entity` and `entity_type` until the run commits, by which point FORCE is back. App and worker sessions wait. FORCE affects only the table owner, so it widens only statements that run as poly_owner in 0060's bracket. poly_backup is BYPASSRLS either way.
+- **The two definers do not change under the migrator.** Both are owned by poly_authz, not the table owner. They read through poly_authz's own `USING (true)` SELECT policies (`entity_authz_read`, `entity_type_authz_read`, `membership_authz_read`), which hold with or without FORCE. `check_entity` re-validates and refills only a NULL `tax_classification`, which no stored row holds. `founder_holds_owner` only raises: on a Trust or Business whose founder no longer holds owner, the deploy fails with 23514 and rolls back. That is an availability case, not a security one.
+- **`entity_type` needs the bracket.** poly_owner has no policy on `entity` or `entity_type`. Under FORCE, the UPDATE's `type_id IN (SELECT … FROM entity_type …)` reads zero rows, and the UPDATE writes nothing and raises nothing.
+- **`SET CONSTRAINTS` must name the trigger, never ALL.** On a fresh database every migration runs in the same transaction, so ALL would also fire deferred events queued by earlier migrations (for example 0054's `check_import_opening`) before their own transaction is done. The ruling names the trigger and restores DEFERRED; keep both.
+
+### Must-fix
+
+- **A4-1 (§3, the postcondition can pass on a wrong result).** All three checks read through the same `entity_type` join. If `entity_type` is still FORCE (bracket missing, misordered or reverted), the count before is 0, the row count is 0 and no row is left. 0 = 0, so the backfill passes having done nothing. Production has no planted test to catch it. Add to the DO block, before the UPDATE: RAISE unless exactly 2 `entity_type` rows have `system_key IN ('trust','business')`, and unless every live entity's `type_id` matches a visible `entity_type` row (`count(*) FROM entity WHERE purged_at IS NULL` equals that count joined to `entity_type`).
+
+### Tests (qa)
+
+- **A4-T1 (55006).** §4's planted Trust and Business go through the real runner (one transaction, poly_migrator with SET ROLE poly_owner). The Trust has a founder seated as owner, so the founder check passes. Red on a build without the IMMEDIATE (55006), or with IMMEDIATE placed after FORCE.
+- **A4-T2 (blind backfill).** The same plant, with 0060's `entity_type` bracket removed: the migration raises A4-1's error. Red on a build without A4-1 (it commits, and §4's `'bare'` assertion fails). This is the plant that shows A4-1 is live.
+- **A4-T3 (bracket closed).** After the migration, the catalog has `relforcerowsecurity` true on `entity` and `entity_type`. Red on a build that drops either closing FORCE. Skip it if a FORCE catalog test already covers every RLS table.
+- **A4-T4 (founder check fires).** Plant a live Business whose founder's owner row was lowered, bypassing the trigger as superuser. The migration fails with 23514 and the database is left at 0059, with FORCE still on. Red on a build that drops the `SET CONSTRAINTS … IMMEDIATE`, where the error would be 55006 instead.
+- **A4-T5 (source pin).** 0060 holds `SET CONSTRAINTS public.entity_z91_founder_holds_owner DEFERRED` after its IMMEDIATE, holds no `SET CONSTRAINTS ALL`, and nothing but the UPDATE, its DO block and the two SET CONSTRAINTS sits between NO FORCE and FORCE. Red on a build that uses ALL, leaves the trigger IMMEDIATE, or adds a statement inside the bracket.
