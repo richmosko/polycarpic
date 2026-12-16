@@ -533,7 +533,7 @@
   .search-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 8px; }
   .search-foot {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
     gap: 12px;
     padding: 8px 14px;
@@ -541,7 +541,8 @@
     font-size: 12px;
     color: var(--muted-foreground);
   }
-  .search-scope { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The only place that names what was searched: it wraps, never cut (DESIGN § Search, Its entity). */
+  .search-scope { min-width: 0; overflow-wrap: anywhere; }
   .search-keys { display: inline-flex; align-items: center; gap: 4px; flex: none; }
   .search-keys .kbd:not(:first-child) { margin-left: 6px; }
   .search-keys .kbd + .kbd:nth-child(2) { margin-left: 2px; }
