@@ -22,12 +22,12 @@ Facts (architect, POLY-211 ruling, "Lead's question 1"): `ledger_account.normal_
 Tier: Full (rewrites the account shape guard and how balances are signed; seceng reviews the guard). Confirmed by the Principal, 2026-12-15.
 
 ## Acceptance criteria
-- [ ] Add account offers a contra toggle, with a plain explanation and the standard term.
-- [ ] The database allows `normal_side` to differ from the class only for an account marked contra; the shape guard is rewritten and seceng reviews it.
-- [ ] The Dr/Cr badge, the opening balance's sign and the per-line sentences are right for a contra account.
-- [ ] A contra account shows a badge wherever accounts are listed.
-- [ ] Whether an existing account can be changed to or from contra once it has entries is ruled, and enforced.
-- [ ] POLY-206's balances and register show a contra account under its parent with the correct sign.
+- [x] Add account offers a contra toggle, with a plain explanation and the standard term. — apps/web/tests/e2e/contra.spec.ts: "#add-asset-off -> #add-asset-on under 1000" (and #add-liability-on, #add-equity-off/on, #cat-off/#cat-on, #cat-expense-on, #add-no-under, #add-under-contra)
+- [x] The database allows `normal_side` to differ from the class only for an account marked contra; the shape guard is rewritten and seceng reviews it. — tests/db/contra-guard.test.ts: "S4 / A10: the CHECKs bind every role on both tables", "A1 through the product path: createAccount with contra", "A11 / R7", "A12 / S3 / R8", "S8"; each guard red on its plant (process/cairn/reviews/POLY-215/planted-faults.md)
+- [x] The Dr/Cr badge, the opening balance's sign and the per-line sentences are right for a contra account. — tests/db/contra-routes.test.ts: "a contra asset: its line is the credit (-6000.00), Opening Balance Equity the debit", "a contra liability: its line is the debit (+900.00), …"; apps/web/src/lib/journal/contra-sentences.test.ts: "the drawn examples in full, lead included"; apps/web/tests/e2e/contra.spec.ts: "#opening-contra", "#je-contra-asset", "#je-contra-equity and #je-contra-income"
+- [x] A contra account shows a badge wherever accounts are listed. — apps/web/tests/e2e/contra.spec.ts: the chart ("a contra asset reads \"Contra · Cr\" and a contra equity \"Contra · Dr\"…", the viewer's "sees the badges…"), the Under picker ("#picker-under"), the journal-entry picker ("#picker-je"); tests/db/contra-routes.test.ts: "postableAccounts and entryAccounts carry contra and the stored side…" (the data behind Transactions' pickers)
+- [x] Whether an existing account can be changed to or from contra once it has entries is ruled, and enforced. — tests/db/contra-change.test.ts: "A3: an account with one line and no children: raw SET contra = true as poly_app ends in C4", "S10: …reversed entry and its reversal ends in C4"; tests/db/contra-race.test.ts: "a line on X posted uncommitted, the flip of X blocks…"; tests/db/contra-routes.test.ts: "has entries -> 409 contra_has_entries…"; apps/web/tests/e2e/contra.spec.ts: "#edit-locked", "#edit-refused"
+- [ ] POLY-206's balances and register show a contra account under its parent with the correct sign. — deferred to POLY-206
 
 ## Comments
 
