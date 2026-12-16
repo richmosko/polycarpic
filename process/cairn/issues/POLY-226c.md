@@ -17,4 +17,4 @@ updated: 2026-12-16
 Red tests first for the read and the screen, then the validate run.
 
 ## Acceptance criteria
-- [ ] The part of POLY-226 named above is done, with the tests that prove it green on the pushed sha.
+- [x] The part of POLY-226 named above is done, with the tests that prove it green on the pushed sha. Green @ 30fdfc756: reviews/POLY-226/validation.md.

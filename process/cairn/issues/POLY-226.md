@@ -16,9 +16,9 @@ updated: 2026-12-16
 Cut from POLY-63 on 2026-12-15. Source: process/cairn/reviews/POLY-63/inventory.md §1 rows 9 and 10.
 
 ## Acceptance criteria
-- [ ] Each cash, savings and card row on the dashboard (and a loan row, once loans are listed) shows a sparkline of its balance over the chosen range; an investment row shows none until market values exist (POLY-M4). Names stay readable at phone width.
-- [ ] Each fed account shows when it was last fed; a hand-added account shows none.
-- [ ] Designed first (ux-designer), with phone width.
+- [x] Each cash, savings and card row on the dashboard (and a loan row, once loans are listed) shows a sparkline of its balance over the chosen range; an investment row shows none until market values exist (POLY-M4). Names stay readable at phone width. Proved @ 30fdfc756: tests/db/dashboard-rows.test.ts (rowSeries), apps/web/src/lib/dashboard/rows.test.ts, apps/web/tests/e2e/dashboard-rows.spec.ts (1280 and 390); reviews/POLY-226/validation.md.
+- [x] Each fed account shows when it was last fed; a hand-added account shows none. Proved @ 30fdfc756: tests/db/dashboard-rows.test.ts (lastFed, failed batch never fresh), rows.test.ts, dashboard-rows.spec.ts (stale, Not fed yet, hand card); reviews/POLY-226/validation.md.
+- [x] Designed first (ux-designer), with phone width. Drawn in DESIGN 0.60.0 §5.2 and styled-screens/dashboard.html#rows before the build (POLY-225a).
 
 ## Comments
 
