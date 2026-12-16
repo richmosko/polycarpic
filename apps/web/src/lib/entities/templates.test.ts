@@ -29,6 +29,7 @@ describe('the chooser', () => {
   it('the created toasts  [red if: the counts or their words differ]', () => {
     expect(createdToast('Family Trust', { template: T.trust! })).toBe('Created Family Trust with the Trust template: 49 categories and 6 equity accounts.');
     expect(createdToast('Acme', { template: T.corporation! })).toBe('Created Acme with the Corporation template: 64 categories and 6 balance-sheet accounts.');
+    expect(createdToast('Holdco', { template: T.bare! })).toBe('Created Holdco. It starts with the four category groups, empty: add categories on its Chart of accounts.');
     expect(createdToast('Family Trust', { source: SRC, categories: 64, others: 6 })).toBe('Created Family Trust with a copy of Mosko Consulting Inc.’s chart: 64 categories and 6 other accounts, numbers kept.');
   });
   it('Preview subtitles as drawn', () => {

@@ -253,5 +253,7 @@ export const FIND_COPY = {
   noneLead: (q: string) => `No account matches “${q}”. `,
   noneClear: 'Clear the search',
   noneRest: ' to see every account, or add one.',
+  /** In Preview nothing can be added (spec @ 4fa905c4). */
+  noneRestPreview: ' to see every account.',
   tableFiltered: (entity: string) => `${entity}’s chart of accounts, filtered`,
 } as const;

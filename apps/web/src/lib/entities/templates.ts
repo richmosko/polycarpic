@@ -48,7 +48,7 @@ export const TPL_COPY = {
   previewFoot: 'Retained earnings and this year’s net income are worked out from the books; they’re never accounts.',
   previewFootCopy: 'Not copied: custodial accounts, inactive accounts, balances, entries, rules and bank-category mappings.',
   previewLoading: 'Loading accounts',
-  /** Not drawn: the read behind Preview failed (asked of ux-designer-209). */
+  /** The read behind Preview failed (spec @ 4fa905c4). */
   previewFailed: 'The accounts couldn’t be read. Go back and try again.',
   back: 'Back',
   use: 'Use this template',
@@ -74,7 +74,9 @@ export const copyCounts = (s: CopySource): string => `${s.others === 0 ? cats(s.
 export function createdToast(name: string, choice: { template: Template } | { source: CopySource; categories: number; others: number }): string {
   if ('template' in choice) {
     const t = choice.template;
-    const counts = t.categories === 0 && t.others === 0 ? 'the four groups, empty' : t.others === 0 ? cats(t.categories) : `${cats(t.categories)} and ${othersWord(t)}`;
+    // Bare groups only (spec @ 4fa905c4).
+    if (t.categories === 0 && t.others === 0) return `Created ${name}. It starts with the four category groups, empty: add categories on its Chart of accounts.`;
+    const counts = t.others === 0 ? cats(t.categories) : `${cats(t.categories)} and ${othersWord(t)}`;
     return `Created ${name} with the ${TEMPLATE_NAMES[t.key]} template: ${counts}.`;
   }
   const counts = choice.others === 0 ? cats(choice.categories) : `${cats(choice.categories)} and ${plural(choice.others, 'other account', 'other accounts')}`;
