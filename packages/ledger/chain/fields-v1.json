@@ -1,10 +1,13 @@
 {
   "journal_entry": {
     "encoded": ["entity_id", "journal_number", "id", "posting_date", "description", "actor_kind", "actor_id", "reverses_entry_id", "replaces_entry_id", "source_ref", "created_at"],
-    "excluded": { "created_txid": "internal transaction id; not a fact of the entry" }
+    "excluded": {
+      "created_txid": "internal transaction id; not a fact of the entry",
+      "description_search": "derived: to_tsvector of the encoded description (POLY-225)"
+    }
   },
   "journal_line": {
     "encoded": ["line_no", "id", "entry_id", "entity_id", "account_id", "currency", "native_amount", "base_amount", "fx_rate", "memo"],
-    "excluded": {}
+    "excluded": { "memo_search": "derived: to_tsvector of the encoded memo (POLY-225)" }
   }
 }

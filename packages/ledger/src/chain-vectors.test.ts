@@ -15,13 +15,13 @@ const named = (name: string): Vector => {
 };
 
 describe('fields-v1.json is the ruled field list', () => {
-  it('E2 to E12 and L1 to L10 in order, with created_txid the one exclusion  [red if: a column is moved, added or dropped from the encoding]', () => {
+  it('E2 to E12 and L1 to L10 in order; excluded: created_txid and the derived *_search columns (POLY-225 §6 @ 4e5864647)  [red if: a column is moved, added or dropped from the encoding]', () => {
     expect(fields()).toEqual({
       journal_entry: {
         encoded: ['entity_id', 'journal_number', 'id', 'posting_date', 'description', 'actor_kind', 'actor_id', 'reverses_entry_id', 'replaces_entry_id', 'source_ref', 'created_at'],
-        excluded: { created_txid: 'internal transaction id; not a fact of the entry' },
+        excluded: { created_txid: 'internal transaction id; not a fact of the entry', description_search: 'derived: to_tsvector of the encoded description (POLY-225)' },
       },
-      journal_line: { encoded: ['line_no', 'id', 'entry_id', 'entity_id', 'account_id', 'currency', 'native_amount', 'base_amount', 'fx_rate', 'memo'], excluded: {} },
+      journal_line: { encoded: ['line_no', 'id', 'entry_id', 'entity_id', 'account_id', 'currency', 'native_amount', 'base_amount', 'fx_rate', 'memo'], excluded: { memo_search: 'derived: to_tsvector of the encoded memo (POLY-225)' } },
     });
   });
 });
@@ -171,6 +171,7 @@ describe('the version-1 files are frozen', () => {
   it('verify-v1.sql, vectors.json and fields-v1.json hash as at the ruling  [red if: any byte of them changes]', () => {
     expect(fileHash('verify-v1.sql')).toBe('d0bb58f1698fb958aba143a4263050b75f527a3669b57d011c74db5c99df660d');
     expect(fileHash('vectors.json')).toBe('33cf386bdec6e0d9cb787e3f9c2b81aa0d9cc4ef899a70089f9a8f0e86880118');
-    expect(fileHash('fields-v1.json')).toBe('08a7bcda0b6d39f967fc08971bc9c2d07e7666ac7cfb78f1ff0a67af73adda8b');
+    // POLY-225 §6 @ 4e5864647: the two derived *_search columns listed as excluded; the encoded lists, and so every hash of the chain, are unchanged.
+    expect(fileHash('fields-v1.json')).toBe('339ec645e268496bfa250f6268ecc8e7c46a76efbd9a9f955072a2544d385187');
   });
 });

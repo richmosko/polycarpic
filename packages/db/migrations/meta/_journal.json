@@ -435,6 +435,13 @@
       "when": 1797399683389,
       "tag": "0061_account_move",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797453481306,
+      "tag": "0062_search",
+      "breakpoints": true
     }
   ]
 }

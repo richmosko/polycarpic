@@ -15,11 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**Feature:** milestone `POLY-M2d`: header search (Full)  
-**Issue:** `POLY-225` (cairn)  
-**Started:** 2026-12-16  
-**Goal:** find an account, a posted entry or a transaction not posted yet from the header.  
-**Status:** In Progress. Drawn and chosen by the Principal 2026-12-16 (DESIGN 0.60.0); the branch is `feature/poly-225-header-search`.
+_None. POLY-225 (Header search) merged 2026-12-16 via PR [#255](https://github.com/richmosko/polycarpic/pull/255) — ARCH 1.67.0, SECURITY 1.60.0, DESIGN 0.60.1, migration 0062; it closed milestone `POLY-M2d`; follow-ups on POLY-238, POLY-189 and POLY-187._
+
+- **Next:** the Principal picks; the lead proposes POLY-238 (the dashboard reads' timing) first.
 
 - **Before it:** POLY-226 (Dashboard rows: sparklines and last fed) merged 2026-12-16 via PR [#254](https://github.com/richmosko/polycarpic/pull/254) — ARCH 1.66.0, DESIGN 0.60.0, no migration; investment-row charts on POLY-237.
 

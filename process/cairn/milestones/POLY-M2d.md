@@ -3,7 +3,7 @@ id: POLY-M2d
 name: Search & Dashboard Detail
 kind: product
 major: POLY-V1
-status: in-progress
+status: done
 target_tag: null
 ga: false
 ---

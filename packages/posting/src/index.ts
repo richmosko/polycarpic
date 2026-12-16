@@ -13,3 +13,5 @@ export { confirm, confirmRow, removeRule, save, type Basis, type DialogEntry, ty
 export { ungroupEntry } from './ungroup.ts';
 export { combineEntries } from './combine.ts';
 export { recentActivity, RECENT_DEFAULT, RECENT_MAX, type RecentRow } from './recent.ts';
+// POLY-225: header search, the composer and its query rules.
+export { search, searchQuery, searchTokens, tsqueryOf, normalizeQuery, JOURNAL_ID, SEARCH_LIMITS, SEARCH_TIMEOUT_MS, type SearchGroup, type SearchInput, type SearchQuery, type SearchAnswer, type SearchAccountRow, type SearchPostedRow, type SearchUnpostedRow, type SearchJournalRow } from './search.ts';

@@ -259,6 +259,13 @@ for (const key of ['owner', 'viewer'] as const) {
   const f = await enrolTotp(`move-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `move-${key}.json`), JSON.stringify(state(f.verified)));
 }
+// POLY-225 (search.spec.ts): its own owner, viewer and one-seat user (search-fixtures.ts), enrolled and signed in here; four entities nobody else lists.
+const { seedSearchUsers, seedSearch } = await import('./search-fixtures.ts');
+const searchUsers = seedSearchUsers({ db, hash, must });
+for (const key of ['owner', 'viewer', 'single'] as const) {
+  const f = await enrolTotp(`srch-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `srch-${key}.json`), JSON.stringify(state(f.verified)));
+}
 // POLY-191 (transactions.spec.ts): its own owner and viewer and three entities nobody else lists (review-fixtures.ts).
 const { seedReviewUsers, seedReview } = await import('./review-fixtures.ts');
 const reviewUsers = seedReviewUsers({ db, hash, must });
@@ -328,6 +335,8 @@ writeSecret('gl.json', await seedGl({ db, must, asUserSql, users: reviewUsers, t
 writeSecret('contra.json', await seedContra({ db, must, asUserSql, users: contraUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 // POLY-212 (move.spec.ts): Move Co's accounts, through the ledger package in its owner's session.
 writeSecret('move.json', await seedMove({ db, must, asUserSql, users: moveUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+// POLY-225 (search.spec.ts): Seeker Works, Trust, Holdings and Solo, through the ledger package in their owners' sessions.
+writeSecret('search.json', await seedSearch({ db, must, asUserSql, users: searchUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 await dbStart.close();
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));

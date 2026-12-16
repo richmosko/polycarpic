@@ -3,13 +3,13 @@
 // request whose address does not resolve counts per account only: unresolved requests never share a bucket.
 import { clientAddressKey, HttpError, UNRESOLVED } from '@poly/auth/web';
 
-export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup' | 'link' | 'unlink' | 'map' | 'post' | 'post_selected' | 'save' | 'rule_remove' | 'export' | 'export_recheck' | 'account' | 'bank_category' | 'entry' | 'ledger_read';
+export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup' | 'link' | 'unlink' | 'map' | 'post' | 'post_selected' | 'save' | 'rule_remove' | 'export' | 'export_recheck' | 'account' | 'bank_category' | 'entry' | 'ledger_read' | 'search';
 
 export const WINDOW_MS = 60_000;
 export const PER_ACCOUNT = 10;
 export const PER_ADDRESS = 30;
-/** POLY-191 (D42, D45, D52): the posting actions are daily work, so each has its own account limit; its address limit keeps the same ratio. POLY-206 G10: the four General Ledger GETs share `ledger_read`, 120 and 360. */
-const POSTING_PER_ACCOUNT: Partial<Record<LimitedAction, number>> = { post: 60, post_selected: 6, save: 120, rule_remove: 30, export: 2, account: 60, bank_category: 60, entry: 60, ledger_read: 120 };
+/** POLY-191 (D42, D45, D52): the posting actions are daily work, so each has its own account limit; its address limit keeps the same ratio. POLY-206 G10: the four General Ledger GETs share `ledger_read`, 120 and 360. POLY-225 §4: header search, `search`, 120 and 360. */
+const POSTING_PER_ACCOUNT: Partial<Record<LimitedAction, number>> = { post: 60, post_selected: 6, save: 120, rule_remove: 30, export: 2, account: 60, bank_category: 60, entry: 60, ledger_read: 120, search: 120 };
 
 export function createRateLimiter(now: () => number = () => Date.now()) {
   let window = -1;

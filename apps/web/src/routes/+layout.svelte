@@ -14,6 +14,8 @@
   import EmptyState from '../lib/shell/EmptyState.svelte';
   import { NAV, pageTitle } from '../lib/shell/nav';
   import MenuSheet from '../lib/shell/MenuSheet.svelte';
+  import SearchDialog from '../lib/search/SearchDialog.svelte';
+  import { isApple, shortcutHit } from '../lib/search/view';
   import Sidebar from '../lib/shell/Sidebar.svelte';
   import TopBar from '../lib/shell/TopBar.svelte';
 
@@ -42,6 +44,23 @@
   let collapsed = $state(false);
   let menuOpen = $state(false);
 
+  // Search (DESIGN § Search): one dialog from the sidebar row, the phone's button and ⌘K (Ctrl K off Apple platforms). Focus goes back to
+  // whatever opened it.
+  let searchOpen = $state(false);
+  let searchOpener = $state<HTMLElement | null>(null);
+  let apple = $state(true);
+  function openSearch(opener: HTMLElement | null) {
+    searchOpener = opener;
+    menuOpen = false;
+    searchOpen = true;
+  }
+  function onshortcut(e: KeyboardEvent) {
+    if (!data.session || bare || e.defaultPrevented || !shortcutHit(e, apple)) return;
+    e.preventDefault();
+    if (searchOpen) searchOpen = false;
+    else openSearch(document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
+  }
+
   // The last-viewed entity is a per-device hint, written here for the resolved id only (POLY-133 R5): never for a held user, who has none.
   $effect(() => {
     if (data.current) writeEntityHint(data.current);
@@ -49,6 +68,7 @@
 
   onMount(() => {
     collapsed = readSidebar();
+    apple = isApple(navigator.platform || navigator.userAgent);
   });
 
   function toggleCollapsed() {
@@ -57,15 +77,18 @@
   }
 </script>
 
+<svelte:window onkeydown={onshortcut} />
+
 {#snippet more()}<ExportMoreMenu />{/snippet}
 {#snippet dashboardMore()}<DashboardMoreMenu />{/snippet}
 
 {#if data.session && !bare}
   <div class="bg-background text-foreground flex min-h-screen">
-    <Sidebar session={data.session} {collapsed} ontoggle={toggleCollapsed} />
+    <Sidebar session={data.session} {collapsed} ontoggle={toggleCollapsed} onsearch={openSearch} shortcut={apple ? '⌘K' : 'Ctrl K'} />
     <MenuSheet bind:open={menuOpen} session={data.session} />
+    <SearchDialog bind:open={searchOpen} opener={searchOpener} seats={data.switcher ?? []} />
     <main id="main" class="flex min-w-0 flex-1 flex-col">
-      <TopBar onmenu={() => (menuOpen = true)} {menuOpen} more={page.status >= 400 ? undefined : page.url.pathname === '/general-ledger' ? more : page.url.pathname === '/dashboard' && data.current ? dashboardMore : undefined} />
+      <TopBar onmenu={() => (menuOpen = true)} {menuOpen} onsearch={openSearch} more={page.status >= 400 ? undefined : page.url.pathname === '/general-ledger' ? more : page.url.pathname === '/dashboard' && data.current ? dashboardMore : undefined} />
       <div class="flex-1 p-6 max-md:px-4 max-md:pt-3 max-md:pb-[calc(env(safe-area-inset-bottom,0px)+24px)]">
         {#if lockedSetUp.unlocked > 0 && !data.locked}
           <UnlockedLine count={lockedSetUp.unlocked} ondismiss={() => (lockedSetUp.unlocked = 0)} />

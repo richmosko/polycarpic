@@ -123,3 +123,7 @@ Smallest fix: before throwing `ungroup_groups` or `ungroup_unmatched`, read agai
 
 From POLY-206 (qa-measure.md): the chart read misses the 150 ms guard on a ledger of 100,000 lines. `chartTree` took 149 ms at p50 and 154 ms at its slowest, read as a manager; a viewer's read was not measured. Two manager-only checks that predate POLY-206 take 66.6 and 50.5 ms, each a full pass over `journal_line`; the balances take 47 ms. An index would not help, since every one reads every line.
 To do: have the two checks share the balances' one pass, then re-measure on the same bench. Not urgent: no ledger is near that size.
+
+### @team-lead — 2026-12-16
+
+From POLY-225's architecture verdict: search signs hand-entry amounts with one linkedLegs read per entity on the page (packages/ledger/src/search.ts, decorate). Bounded by a page of at most 50 rows; one statement over the bound entity list would make it constant.

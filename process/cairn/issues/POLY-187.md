@@ -132,3 +132,10 @@ Two test-harness findings from POLY-209, 2026-12-16:
 From POLY-234 and POLY-212, 2026-12-16:
 1. `rclone` is built from source in `infra/backup/tools.Dockerfile`, because release v1.76.1 still has `golang.org/x/net` v0.62.0. It runs in the image job, each backup shard and `build.yml`, about 55 s each on the Mac. Go back to the release zip when a release carries x/net 0.64.0 and Go 1.27.5 or later. The image job took 8 min 45 s of its 20-minute cap.
 2. Token costs look misfiled when two loops run side by side: POLY-212f (the whole move dialog) shows $0.60 and POLY-206e $38. Check how the receiver picks the issue for a teammate whose loop is not the one checked out in the main folder.
+
+### @team-lead — 2026-12-16
+
+From POLY-225 (2026-12-16):
+- tests/db/offers-signup.test.ts, the SC 7.3 owner case, failed once with step_up_required in a full local tests/db run and passed alone. Not expiry: the file took 12.9 s against a 300 s window. Cause unknown; watch for it in CI.
+- process/cairn/metrics is not a linked worktree on the Mac Mini, so finish-feature skips the metrics push; nothing has been pushed there since 2026-12-08.
+- Docker Hub refused the hosted runners' shared login on 2026-12-16 (about 20:15 to 21:35 UTC, actions/runner-images#15549): three CI runs failed. A fallback registry for the base images is worth weighing if it returns.

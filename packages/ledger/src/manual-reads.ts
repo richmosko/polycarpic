@@ -192,19 +192,7 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
 
   const byEntry = await linesFor(tx, entityId, live);
   const trails = await entryTrails(tx, entityId, live);
-  // An adjustment's or an opening's custodial account and the signed amount of its line on the locked account (the one line of a custodial account's locked kind).
-  const adj = main.rows.filter((m) => m.source_ref === 'adjustment' || m.source_ref === 'opening').map((m) => m.id);
-  const custodial = new Map<string, { custodial: LinkedCustodial; signed: string }>();
-  if (adj.length > 0) {
-    const cr = await tx.execute<{ entry_id: string; id: string; name: string; institution: string; last4: string | null; account_type: LinkedCustodial['accountType']; signed: string }>(sql`
-      SELECT l.entry_id, c.id, c.name, c.institution, c.number_mask AS last4, c.account_type, l.native_amount::text AS signed
-        FROM public.journal_line l
-        JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
-        JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
-       WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(adj)})
-         AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
-    for (const r of cr.rows) custodial.set(r.entry_id, { custodial: { id: r.id, name: r.name, institution: r.institution, last4: r.last4, accountType: r.account_type }, signed: r.signed });
-  }
+  const custodial = await linkedLegs(tx, entityId, main.rows);
   const linesOf = (id: string): ManualEntryLine[] => byEntry.get(id)?.lines ?? [];
 
   const rows = main.rows.map((m): ManualEntry => {
@@ -229,6 +217,25 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
     };
   });
   return rows.sort((a, b) => (a.postingDate === b.postingDate ? Number(BigInt(b.journalNumber) - BigInt(a.journalNumber)) : a.postingDate < b.postingDate ? 1 : -1));
+}
+
+/**
+ * An adjustment's or an opening's custodial account and the signed amount of its line on the locked account (the one line of a custodial
+ * account's locked kind), by entry id. Other entries are not read. Posted (manualEntries) and header search (POLY-225) share it.
+ */
+export async function linkedLegs(tx: Tx, entityId: string, entries: readonly { id: string; source_ref: string | null }[]): Promise<Map<string, { custodial: LinkedCustodial; signed: string }>> {
+  const adj = entries.filter((m) => m.source_ref === 'adjustment' || m.source_ref === 'opening').map((m) => m.id);
+  const custodial = new Map<string, { custodial: LinkedCustodial; signed: string }>();
+  if (adj.length === 0) return custodial;
+  const cr = await tx.execute<{ entry_id: string; id: string; name: string; institution: string; last4: string | null; account_type: LinkedCustodial['accountType']; signed: string }>(sql`
+    SELECT l.entry_id, c.id, c.name, c.institution, c.number_mask AS last4, c.account_type, l.native_amount::text AS signed
+      FROM public.journal_line l
+      JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
+      JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
+     WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(adj)})
+       AND ((c.account_type = 'credit_card' AND a.class = 'liability') OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
+  for (const r of cr.rows) custodial.set(r.entry_id, { custodial: { id: r.id, name: r.name, institution: r.institution, last4: r.last4, accountType: r.account_type }, signed: r.signed });
+  return custodial;
 }
 
 /** Each entry's lines in line order, with the account's path, number, stored normal side and whether it is inactive now. */

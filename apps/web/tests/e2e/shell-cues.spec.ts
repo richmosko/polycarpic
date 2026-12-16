@@ -59,6 +59,8 @@ for (const mode of ['light', 'dark'] as const) {
     test('keyboard focus does the same  [red if: the cue is hover-only]', async ({ page }) => {
       await page.getByTestId('sidebar').getByRole('link', { name: 'Dashboard', exact: true }).focus();
       await page.keyboard.press('Shift+Tab');
+      await expect(page.getByTestId('search-open'), 'POLY-225: Search sits between the toggle and Dashboard').toBeFocused();
+      await page.keyboard.press('Shift+Tab');
       await expect(page.getByTestId('sidebar-toggle')).toBeFocused();
       await expect(openIcon(page)).toBeVisible();
       await expect(page.getByTestId('brand-mark')).toBeHidden();

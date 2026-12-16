@@ -60,6 +60,7 @@ const TABLE: Route[] = [
   route('/api/v1/entities/[id]/journal-entries/[entryId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/journal-entries/[entryId]/+server.ts')),
   route('/api/v1/entities/[id]/accounts/[accountId]/register', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/accounts/[accountId]/register/+server.ts')),
   route('/api/v1/invitations/[id]',() =>import('../../../apps/web/src/routes/api/v1/invitations/[id]/+server.ts')),
+  route('/api/v1/me/search', () => import('../../../apps/web/src/routes/api/v1/me/search/+server.ts')), // POLY-225 §4
   route('/api/v1/me/notices', () => import('../../../apps/web/src/routes/api/v1/me/notices/+server.ts')),
   route('/api/v1/me/notices/read', () => import('../../../apps/web/src/routes/api/v1/me/notices/read/+server.ts')),
   route('/api/v1/me/offers',() => import('../../../apps/web/src/routes/api/v1/me/offers/+server.ts')),
@@ -85,6 +86,8 @@ export type Opts = {
   headers?: Record<string, string | null>;
   /** POLY-110: return the Response with its body unread (`response`), for a test that reads part of a stream or cancels it. */
   stream?: boolean;
+  /** POLY-225 SC5: the request's abort signal, as a browser that gives up on a fetch sends it (request.signal). */
+  signal?: AbortSignal;
 };
 export type Answer = { status: number; body: any; text: string; headers: Headers; response?: Response };
 
@@ -112,7 +115,7 @@ export async function api(method: Method, path: string, o: Opts = {}): Promise<A
   if (o.handle) headers.set('cookie', `${HANDLE_COOKIE}=${o.handle}`);
   for (const [k, v] of Object.entries(o.headers ?? {})) v === null ? headers.delete(k) : headers.set(k, v);
 
-  const request = new Request(url, { method, headers, ...(sent === undefined ? {} : { body: sent }) });
+  const request = new Request(url, { method, headers, ...(sent === undefined ? {} : { body: sent }), ...(o.signal ? { signal: o.signal } : {}) });
   // Request adds a content type to a string body on its own; a removed one stays removed.
   if (o.headers && o.headers['content-type'] === null) request.headers.delete('content-type');
 
