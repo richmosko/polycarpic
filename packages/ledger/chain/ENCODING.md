@@ -14,7 +14,8 @@ The encoded columns and their order are in [`fields-v1.json`](fields-v1.json), t
   - E2 to E12, the entry's encoded columns;
   - E13, the line count;
   - then, for each line in `line_no` ascending, L1 to L10.
-- **Excluded:** `journal_entry.created_txid`, an internal transaction id and not a fact of the entry. Every other column of the two tables is encoded. A column added to either table must be added to `fields-v1.json` (encoded or excluded, with its reason) and needs a new `alg_version` if it is encoded.
+- **Excluded:** `journal_entry.created_txid`, an internal transaction id and not a fact of the entry; `journal_entry.description_search` and
+  `journal_line.memo_search`, derived (`to_tsvector` of the encoded `description` and `memo`, POLY-225). Every other column of the two tables is encoded. A column added to either table must be added to `fields-v1.json` (encoded or excluded, with its reason) and needs a new `alg_version` if it is encoded.
 
 ## Text forms
 
