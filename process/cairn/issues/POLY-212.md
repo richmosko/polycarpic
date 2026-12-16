@@ -19,9 +19,9 @@ Tier: Full (changes the account shape guard and moves accounts that hold posted 
 
 ## Acceptance criteria
 
-- [ ] A hand-added, untagged account can be moved to another parent within its class; posted lines are untouched and the hash chain rechecks unchanged.
-- [ ] A tagged category cannot move to a group where its tax tag is not valid; custodial and system accounts cannot be moved.
-- [ ] Numbers stay in tree order after a move; whether a user may choose a number is ruled before the build.
+- [x] A hand-added, untagged account can be moved to another parent within its class; posted lines are untouched and the hash chain rechecks unchanged. — tests/db/account-move.test.ts: an account moved under a P-NNN parent takes P-001: 1000-002 -> 1000-001-001; tests/db/account-move.test.ts: an account that holds lines (and a child with lines) moves: line count, ids, account_ids, the chain, the head and verify_chain are unchanged; template-made accounts (the Principal's widening): tests/db/account-move-copy.test.ts: the moves numbered as §4 rules: 5200 -> 5181, 5205 -> 5181-001, 5210 -> 5181-002; 3305 -> 3000-001
+- [x] A tagged category cannot move to a group where its tax tag is not valid; custodial and system accounts cannot be moved. — tests/db/account-move.test.ts: M6 bad_tag: a living-expense category under the deductible group (R4's text); tests/db/account-move.test.ts: M1 not_editable: a system row (Cash) and a custodial sub-account; a hand account moves
+- [x] Numbers stay in tree order after a move; whether a user may choose a number is ruled before the build. — tests/db/account-move.test.ts: a three-level subtree moved from 6000 into a level-2 slot: 6100 -> 6051, 6101 -> 6051-001, 6101-001 -> 6051-001-001 (each N1 case checks text order equals tree order); ruled in process/cairn/reviews/POLY-212/ruling.md §4 (the books give the number), shown by tests/db/account-move.test.ts: N2: parity with an add (a leaf previews the number createAccount gives at the same moment)
 
 ## Comments
 
