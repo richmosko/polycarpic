@@ -3849,15 +3849,7 @@ ol.backup-codes { margin-top: 0; }
 .search-msg .search-msg-title { font-size: 14px; font-weight: 600; color: var(--foreground); }
 .search-msg .btn { margin-top: 10px; }
 .search-dialog.is-error .search-msg > .icon { color: var(--destructive); }
-/* The open decision drawn side by side (#viewer); a phone stacks them. */
-.search-layer--compare { overflow-y: auto; padding: 6vh 24px 24px; }
-.search-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 560px)); gap: 20px; justify-content: center; width: 100%; }
-.search-compare .search-dialog { max-width: none; max-height: none; }
-.compare-label { display: inline-block; margin: 0 0 8px; padding: 4px 10px; border-radius: var(--radius-md); background: var(--popover); color: var(--popover-foreground); font-size: 13px; }
 .dark .search-dialog { box-shadow: 0 16px 48px oklch(0 0 0 / 60%); }
-@media (max-width: 1100px) {
-  .search-compare { grid-template-columns: minmax(0, 640px); }
-}
 @media (max-width: 760px) {
   /* Tier 2: the page title, and Search at its right end (44x44). */
   .topbar .search-trigger { display: flex; order: 4; width: 44px; height: 44px; margin-right: -6px; }
@@ -3868,10 +3860,6 @@ ol.backup-codes { margin-top: 0; }
   .search-esc, .search-keys { display: none; }
   .search-cancel { display: inline-flex; }
   .srch-entity { max-width: 120px; }
-  .search-layer--compare { padding: 16px 0 0; }
-  .search-compare { gap: 24px; }
-  .search-compare .search-dialog { height: auto; }
-  .compare-label { margin-left: 12px; }
 }
 .search-layer[hidden] { display: none; }
 @media (max-width: 760px) {
