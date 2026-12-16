@@ -32,6 +32,11 @@ export function cleanAccountName(name: unknown): string {
   return n;
 }
 
+/** The Principal's (POLY-212, from POLY-206): names an equity account may not be given, compared after cleaning, by case and runs of spaces. */
+const RESERVED_EQUITY_NAMES: readonly string[] = ['retained earnings', 'net income'];
+const reservedFor = (cls: ChartRow['class'], cleaned: string): boolean => cls === 'equity' && RESERVED_EQUITY_NAMES.includes(cleaned.toLowerCase().replace(/ +/g, ' '));
+const RESERVED = (): LedgerInputError => new LedgerInputError('reserved_name', 'an equity account cannot take that name');
+
 type PgErr = { code?: unknown; constraint?: unknown; message?: unknown; cause?: unknown };
 function pgError(e: unknown): PgErr | null {
   for (let x = e as PgErr | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as PgErr | undefined, i++) {
@@ -194,6 +199,7 @@ async function addAccount(tx: Tx, entityId: string, i: CreateAccountInput, at: s
     if (at !== null && parent.number.length > CHILD_PARENT_MAX) throw new LedgerInputError('too_deep', 'this account is nested too deep for a child');
     if (at !== null && !numberFits(parent, at)) throw new LedgerInputError('bad_number', 'the number does not fit under this parent');
     const number = at ?? (grouped ? await nextCategoryNumber(tx, entityId, parent) : await nextChildNumber(tx, entityId, parent.number));
+    if (at === null && reservedFor(parent.class, name)) throw RESERVED();
     const contra = parent.contra || (i.contra ?? false);
     const side = sideOf(parent.class, contra);
     try {
@@ -215,12 +221,13 @@ export async function renameAccount(tx: Tx, entityId: string, accountId: string,
   if (typeof accountId !== 'string' || !UUID.test(accountId)) throw new LedgerInputError('bad_id', 'accountId is not a uuid');
   const name = cleanAccountName(rawName);
   return guarded(async () => {
-    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null }>(sql`
-      SELECT a.system_key, a.custodial_account_id FROM public.ledger_account a
+    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null; class: ChartRow['class']; name: string }>(sql`
+      SELECT a.system_key, a.custodial_account_id, a.class, a.name FROM public.ledger_account a
        WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
     const a = found.rows[0];
     if (!a) throw new LedgerRefused();
     if (a.system_key !== null || a.custodial_account_id !== null) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
+    if (name !== a.name && reservedFor(a.class, name)) throw RESERVED();
     try {
       await tx.execute(sql`UPDATE public.ledger_account SET name = ${name} WHERE entity_id = ${entityId}::uuid AND id = ${accountId}::uuid`);
     } catch (e) {
@@ -255,12 +262,13 @@ export async function editAccount(tx: Tx, entityId: string, accountId: string, i
   if (typeof i.contra !== 'boolean') throw new LedgerInputError('invalid', 'contra is true or false');
   const name = cleanAccountName(i.name);
   return guarded(async () => {
-    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null; name: string; contra: boolean }>(sql`
-      SELECT a.system_key, a.custodial_account_id, a.name, a.contra FROM public.ledger_account a
+    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null; name: string; contra: boolean; class: ChartRow['class'] }>(sql`
+      SELECT a.system_key, a.custodial_account_id, a.name, a.contra, a.class FROM public.ledger_account a
        WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
     const a = found.rows[0];
     if (!a) throw new LedgerRefused();
     if (a.system_key !== null || a.custodial_account_id !== null) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
+    if (name !== a.name && reservedFor(a.class, name)) throw RESERVED();
     try {
       if (name !== a.name) {
         await tx.execute(sql`UPDATE public.ledger_account SET name = ${name} WHERE entity_id = ${entityId}::uuid AND id = ${accountId}::uuid`);
