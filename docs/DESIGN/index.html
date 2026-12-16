@@ -28,7 +28,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.59.0</span>
+    <span><strong>Version:</strong> 0.60.0</span>
     <span><strong>Last updated:</strong> 2026-12-16</span>
   </div>
 </header>
@@ -1297,6 +1297,27 @@ flowchart TD
     <li><strong>The deepest numbers take no accounts under them.</strong> A number holds at most 20 characters. On an account whose number is that long, Add account under it stays in the menu, disabled, with the reason; Add an account refuses it the same way if the parent is moved deeper while the dialog is open.</li>
     <li><strong>The result:</strong> the dialog closes, the row is marked in its new place, and a toast gives the new number. <strong>A viewer</strong> sees the chart with no menus, so no Move.</li>
   </ul>
+  <h3 id="flow-search">5.31 Search</h3>
+  <p class="section-hint"><strong>Story:</strong> a member finds an account or a posted entry by typing, in every entity they hold a seat in, and opens it. Screen: <a href="styled-screens/search.html">styled-screens/search.html</a> (every state listed in its header). Every word: design-system-spec.md § Search.</p>
+  <pre class="mermaid">
+flowchart TD
+  any([Any signed-in page]) -- "Search in the sidebar,\n⌘K, or the phone's\nsearch button" --> dlg[Search dialog:\nfield focused, hint]
+  dlg -- "two characters or more" --> wait[Skeleton rows,\nafter 300ms]
+  wait --> res[Accounts, then posted entries,\neach naming its entity]
+  wait -- "nothing found" --> none([Nothing matches:\nwhat is searched;\nOpen For review])
+  wait -- "failed" --> err([Search didn't finish:\nTry again])
+  res -- "more than shown" --> more[Show all: up to 50,\nand a line to narrow it]
+  res -- "an account" --> reg([Its register,\nin its entity])
+  res -- "a posted entry" --> posted([Transactions › Posted,\nthe entry open, in its entity])
+  dlg -- "a Journal ID" --> one[That entry alone] --> posted
+  </pre>
+  <ul>
+    <li><strong>One dialog, three ways in.</strong> Search sits at the top of the sidebar with its shortcut, ⌘K works on every signed-in page, and a phone has a search button at the right of the page title. Why: the top row stays clear (§ 5.10), and a search that is a keystroke away is used. The other form, a field always shown in the top row, was weighed and not drawn: it puts back the persistent header the shell leaves out.</li>
+    <li><strong>Two kinds of result.</strong> Accounts by name or number, and posted entries by payee, description, memo or Journal ID. Drafts in For review are not searched: a result is something the books hold, and the no-match state points to For review.</li>
+    <li><strong>Every result names its entity,</strong> because search crosses every entity the person holds a seat in, and opening one switches to that entity. With one seat, no names show.</li>
+    <li><strong>A long list stays short.</strong> 5 accounts and 8 entries first, a Show row for the rest, up to 50, and a line that says how to narrow it.</li>
+    <li><strong>A viewer</strong> sees the same results; whether a custodial account's masked number shows is open (§ 8).</li>
+  </ul>
 </section>
 
 <section id="screens" data-section="screens">
@@ -1320,6 +1341,7 @@ flowchart TD
     <figure class="screen-card"><a href="styled-screens/account-move.html"><img src="styled-screens/thumbs/account-move.png" alt="Moving an account"></a><figcaption><a href="styled-screens/account-move.html">Moving an account</a><span><a href="styled-screens/account-move.html#menu">Move</a> in a row’s menu, <a href="styled-screens/account-move.html#menu-nowhere">disabled with its reason</a>; <a href="styled-screens/account-move.html#move-picker">only the places it can go</a>, and <a href="styled-screens/account-move.html#move-search">why another isn’t listed</a>; <a href="styled-screens/account-move.html#move-preview">the new number</a> and <a href="styled-screens/account-move.html#move-group">21 of them</a>; <a href="styled-screens/account-move.html#move-alloc">the Allocation notice</a>; <a href="styled-screens/account-move.html#refused-numbers">refusals</a>; <a href="styled-screens/account-move.html#moved">the result</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/custodial-feeds.html"><img src="styled-screens/thumbs/custodial-feeds.png" alt="Custodial accounts and their feeds"></a><figcaption><a href="styled-screens/custodial-feeds.html">Custodial accounts and their feeds</a><span>Each card says where its entries come from; <a href="styled-screens/custodial-feeds.html#link-map">the feed start picked at linking</a>, after the latest entry by hand; <a href="styled-screens/custodial-feeds.html#move-earlier">Move feed start</a> with a reason; <a href="styled-screens/custodial-feeds.html#je-fed">entries by hand before the feed start</a>; <a href="styled-screens/custodial-feeds.html#unlink-confirm">unlinking</a> and <a href="styled-screens/custodial-feeds.html#card-after-unlink">the card after</a>; <a href="styled-screens/custodial-feeds.html#fr-held">bank transactions not offered</a>; <a href="styled-screens/custodial-feeds.html#added-custodial">an account added by hand, usable at once</a>.</span></figcaption></figure>
 
+    <figure class="screen-card"><a href="styled-screens/search.html"><img src="styled-screens/thumbs/search.png" alt="Search screen"></a><figcaption><a href="styled-screens/search.html">Search</a><span>One dialog from the sidebar, ⌘K or the phone's search button: accounts and posted entries across every entity held, each naming its entity; nothing typed, loading, no match, error, a long list, one seat, a Journal ID, and the viewer's two forms side by side.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/account-register.html"><img src="styled-screens/thumbs/account-register.png" alt="Account register screen"></a><figcaption><a href="styled-screens/account-register.html">Account register</a><span>Drill-down from the GL: multi-crumb breadcrumb, Journal ID plus Dr/Cr/running-balance table, each line expanding to its full entry; a contra account on its own side, an account with no entries, two-line rows on a phone.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/custodial-accounts.html"><img src="styled-screens/thumbs/custodial-accounts.png" alt="Custodial Accounts screen"></a><figcaption><a href="styled-screens/custodial-accounts.html">Custodial Accounts</a><span>Totals card, a group-by toggle (Institution or Account type), then per-account cards under group headers: link-health and reconciliation badges in the header, market value, book value and cash side by side, reconciliation details and a lots sub-card behind a chevron; the section row to Connections; <a href="styled-screens/custodial-accounts.html#create">New account</a> (<a href="styled-screens/custodial-accounts.html#create-invalid">its messages</a>, <a href="styled-screens/custodial-accounts.html#created">saved</a>).</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/connections.html"><img src="styled-screens/thumbs/connections.png" alt="Custodial Accounts: Connections screen"></a><figcaption><a href="styled-screens/connections.html">Custodial Accounts: Connections</a><span>One card per connection with its state, last sync and where each account goes; <a href="styled-screens/connections.html#connect-provider">New connection</a> (<a href="styled-screens/connections.html#connect-many">many providers</a>, <a href="styled-screens/connections.html#connect-map">choosing accounts</a>), <a href="styled-screens/connections.html#sync-result">Sync now</a>, <a href="styled-screens/connections.html#unlink-confirm">Unlink</a>, the import schedule line, the <a href="styled-screens/connections.html#viewer">viewer</a> and <a href="styled-screens/connections.html#empty">empty</a> states.</span></figcaption></figure>
@@ -1375,6 +1397,7 @@ flowchart TD
   <p class="section-hint">Unresolved design decisions and assumptions that could be wrong. Batched to team-lead for relay to the Principal — not blocking.</p>
   <ul>
     <li><strong>Avatar cluster overflow:</strong> the "+N" fold for 4th+ members is specified but not yet shown live in either reference screen (both currently have ≤2 members) — worth a quick visual check once a real multi-member entity exists.</li>
+    <li><strong>Search, what a viewer sees of an account number</strong> (§ Search, <code>search.html#viewer</code>): A, no number; B, the masked number (the last four characters, as a member sees). For the Principal.</li>
     <li>Native iOS/macOS token export format (kickoff §2.10) — not yet decided, non-blocking for web.</li>
   </ul>
 </section>

@@ -317,7 +317,7 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 - **Breadcrumbs are the only place a page's title renders** — screens do not repeat it as an on-page heading. Most screens have a single crumb; the account register is the multi-crumb example ("General Ledger **>** Bank Y checking").
 - **AI/agent, search, notifications, and a settings gear are not in this row.** They are not deleted as product surfaces — ARCH §2.4 keeps Search and Notifications as real screens/overlays and Settings as a real screen — only their *entry point in the top row* is absent. **Where they go instead is proposed, not decided:**
   - **Settings, Notifications** — items in the avatar popover (see § Sidebar).
-  - **Search** — proposed via a keyboard shortcut, plus a "Search…" entry in the "more" menu where relevant. No specific key combination chosen yet. Whatever surface ships, a Journal ID is a search key (§ General Ledger: tree & register).
+  - **Search** — a Search row at the top of the sidebar, ⌘K (Ctrl K off Apple platforms) from any signed-in page, and on a phone a search button at the right of the page title. All three open the same dialog (§ Search).
   - **AI/agent** — no entry point proposed; no icon or disabled placeholder exists anywhere.
 - **The "more" menu is contextual per page view** — its contents are that page's global actions, not a fixed list. Defined per screen:
 
@@ -356,7 +356,7 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 
 **Composition, top to bottom:**
 1. **Brand row** (`.sidebar-top`) — the seedling mark + "Polycarpic" wordmark, plus the expand/collapse control (below). Collapses to the mark alone in the icon rail.
-2. **Nav** (`.sidebar-nav`) — eight flat items (see § Sidebar information architecture). Settings is not a sidebar item; its entry point is an avatar-popover item.
+2. **Nav** (`.sidebar-nav`) — **Search** first (`.nav-search`: Lucide `search`, "Search", and its shortcut `⌘K` as a quiet key cap at the right; a button that opens the search dialog, never a page, so it is never the active item; the icon rail shows the icon alone), then eight flat items (see § Sidebar information architecture). Settings is not a sidebar item; its entry point is an avatar-popover item.
 3. **Avatar trigger** (`.sidebar-bottom`) — opens a user-menu popover to its right (see below). Collapses to the avatar circle alone in the icon rail.
 
 **Expand/collapse cue — in the brand row (the gemini.google.com pattern).** The expand/contract icon sits on the right of the sidebar, inline with the logo; when contracted, the rail shows just the logo, and on hover that logo switches to the expand icon.
@@ -410,7 +410,7 @@ At **760px and below** the docked sidebar folds away and the app shell becomes a
 | Tier | Contents |
 |---|---|
 | 1 (48px) | **Open menu** button left (Lucide `menu`, 44×44 target). Right: entity selector, then the **More actions** button (44×44) when the page has actions. The vertical separator is dropped. |
-| 2 | The page title as a large title: `--font-heading`, 26/34px, semibold, truncating on one line. A drill-down page shows only its last crumb as the title; the crumb above it becomes a back link over the title (`.crumb-back`: Lucide `chevron-left` + the parent's name, `--secondary-foreground`). |
+| 2 | The page title as a large title: `--font-heading`, 26/34px, semibold, truncating on one line; at its right end the **Search** button (Lucide `search`, 44×44, `.search-trigger`), which opens the search dialog. A drill-down page shows only its last crumb as the title; the crumb above it becomes a back link over the title (`.crumb-back`: Lucide `chevron-left` + the parent's name, `--secondary-foreground`). |
 
 Room at 390px: menu button 44 + entity selector at most 252 (name capped at 136px, a cluster of 3 + "+N", chevron) + "more" 44, inside 12px side padding, is 364px of the 390px. The page title cannot share that line, which is why it takes its own tier.
 
@@ -1689,6 +1689,36 @@ See `styled-screens/entities.html`, `styled-screens/settings.html`, `styled-scre
 
 ---
 
+## Search
+
+Drawn in `styled-screens/search.html`, every state at desktop and at phone width. Flow: `index.html` 5.31. A person finds an account or a posted entry by typing, in every entity they hold a seat in, and opens it.
+
+**How it opens.** One dialog, from three places: the **Search** row at the top of the sidebar (with its `⌘K` key cap), **⌘K** (Ctrl K off Apple platforms) from any signed-in page, and on a phone the search button at the right end of the page title. The dialog sits over the page, 640px wide and 12% from the top, the field focused; on a phone it takes the whole screen and its field row ends in **Cancel**. Esc, Cancel, a click on the scrim or ⌘K again closes it and returns focus to what opened it; the query is kept until the page changes. *The other form considered:* a search field always shown in the top row, results in a popover under it. It is found without a shortcut, but it puts back a persistent control the top row deliberately leaves out (§ Header → "Top row"), and on a phone it needs a second tier anyway.
+
+**What it searches.** From two characters typed, 200ms after the last keystroke:
+- **Accounts**, by a word of the name starting with the text (as Find in the chart, ignoring case, words split at spaces and hyphens) or the number starting with it. Inactive accounts are found and carry the Inactive badge.
+- **Posted entries**, by a word of the payee, the description or a line's memo (full-text, prefix of a word), or an exact **Journal ID** ("JE-000212", "je-212": case and leading zeros ignored), which returns that entry alone under the heading **Journal entry**.
+- **Not drafts.** Imported entries still in For review, and draft lines, are not searched. Why: a result is something the books hold, and opening it lands on a posted row; a draft lives one tab away in For review, which has its own list, and it changes or disappears when posted. The no-match state says so and offers For review.
+- One character shows the empty state's hint; nothing is sent.
+
+**Results, by kind.** Two groups, each with a sticky heading and its count: **Accounts** (by number, up to 5 shown) then **Posted entries** (newest first, up to 8 shown). The matched text is marked (`mark`: semibold on `--warning` at 24%). The first row is active; ↑/↓ move through every row and Show row, Enter opens.
+- **An account row:** an icon (Lucide `landmark` for a bank, brokerage or card account, `book` for any other), the name; under it the number in mono, then for a custodial account its type, mask and institution ("1100-001 · Checking ··4821 · Bank Y", the mask titled "Account number ending 4821"), for any other account its path ("7130 · Non-deductible living expenses › Bills & Utilities"). Enter opens its register (`account-register.html`).
+- **A posted entry row:** the payee, or the description when there is no payee; under it the category and, when the memo matched, the memo in italic quotes ("Groceries · “paid from the bank card by mistake”"), or "entry by hand" for a hand entry with no payee; then the date, the Journal ID in mono and the account on its bank or card leg. At the right, the amount as Transactions' Posted tab shows it (signed, mono, `--positive` for money in). Enter opens it on Transactions › Posted (`?posted=` or `?entry=`, as Recent activity does).
+- **Its entity.** Results cross every entity the person holds a seat in, so each row names its entity at the right, under the amount (a 16px initial avatar and the entity's name, truncated at 150px); on a phone it takes its own line under the row's text. A person with one seat sees no entity names. Opening a result in another entity switches the current entity to it, as the entity selector would; the row's accessible name ends "in <entity>". The foot says what was searched: "Searching Mosko (Person), Mosko household and Family Trust" (or the one entity), and on a wide screen the keys (↑ ↓ move, Enter open, Esc close).
+- **A long list.** A group with more than it shows ends in a **Show** row: "Show all 14 accounts", "Show more posted entries". Pressed, that group lists up to 50 in the dialog, newest first, and a line under it says "Showing the newest 50 of 212. Add a word, or search by Journal ID, to narrow it." The counts are the server's.
+
+**States.**
+- **Nothing typed** (`#open`): "Find an account or a posted entry", and "Type an account's name or number, or a payee, description, memo or Journal ID." No recent searches are kept.
+- **Loading** (`#loading`): the first answer for a query shows skeleton rows shaped as result rows, after 300ms (a faster answer shows no skeleton); a later keystroke keeps the previous results until the new ones arrive. The list carries `aria-busy`; a polite status says "Searching…".
+- **No match** (`#no-match`): "Nothing matches “yacht”", what search looks at, "Imported entries still in For review aren't searched until they're posted.", and **Open For review** (the current entity's).
+- **Error** (`#error`): "Search didn't finish", "The connection dropped or the server didn't answer. Your search is still in the box.", **Try again** (outline), which reruns the query. An alert role announces it.
+
+**What a viewer sees** — open for the Principal; both forms are drawn side by side in `#viewer`. The rule applies per result, by the seat the person holds in that result's entity. Either way a viewer sees the same rows, names, paths, payees and amounts as a member, and never a raw provider payload.
+- **A.** A viewer sees no account number: a custodial account's line reads "1100-001 · Checking · Bank Z".
+- **B.** A viewer sees the masked number, as a member does: "1100-001 · Checking ··7710 · Bank Z". The mask is the last four characters the database holds; the full number is never stored.
+
+**Accessibility.** The field is a `combobox` controlling a `listbox` of `option`s in `group`s labelled by their headings; the active row is `aria-activedescendant`, so focus stays in the field. The dialog is `aria-modal`, labelled "Search", and traps focus. The sidebar's Search row and the phone's button carry `aria-haspopup="dialog"`; the shortcut is announced by `aria-keyshortcuts`.
+
 ## Component inventory
 
 Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@latest add <name>`.
@@ -1761,7 +1791,7 @@ Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@lates
 | Locked leg indicator (review dialog, Split grid) | `lock` | § Transactions workflow |
 | Correct entry / edit account (inline) | `pencil` | |
 | Link-health warning banner; potential-duplicate warning | `triangle-alert` | |
-| Search *(proposed entry point, not in the top row)* | `search` | Reserved for the keyboard-shortcut / "more"-menu entry point, § Header |
+| Search | `search` | The sidebar's Search row, the phone's search button, the search field and the no-match state (§ Search) |
 | GL tree group disclosure; lots security pull-down; Journal entries row | `chevron-down` (open) / `chevron-right` (closed) | Same pair for every disclosure row |
 | Journal ID: copy / copied | `copy` / `check` | `check` for 1.2s after the click |
 | Manual journal entry source line (Transactions Posted) | `pen-line` | Stands where `landmark` names a bank source |
@@ -1820,7 +1850,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Breadcrumbs | **Breadcrumb** | Direct reuse — single-crumb pages render a one-item Breadcrumb |
 | Top row separator | **Separator**, vertical orientation | One, before the "more" menu |
 | "More" menu (top row) | **DropdownMenu**, triggered by an `ellipsis-vertical` icon button | Same primitive as the avatar popover, different trigger and contents (per-page global actions, not the user menu) |
-| Search *(proposed entry point)* | **Command** (the `⌘K`-style command palette primitive) | Not a top-row icon — proposed as a keyboard shortcut + a "more"-menu entry, opening the same Command dialog either way; the keyword/account/report-view search domains are three command groups within it |
+| Search | **Command** in a **Dialog** (`Command.Dialog`: input, list, groups) | One dialog from the sidebar's Search row, ⌘K / Ctrl K and the phone's search button; Accounts and Posted entries are two `Command.Group`s; filtering is the server's, so the primitive's own filter is off (`shouldFilter={false}`) |
 | Notification centre | `custom` | No official shadcn-svelte notification-center block exists; built from **Popover** (container) + **Badge** (unread count) + plain list markup. Its entry point is the avatar popover |
 | Settings | **Button** (icon variant), inside the avatar popover | A plain nav affordance (page link, not a menu) nested inside the avatar `DropdownMenu` |
 | AI/Agent | — | No entry point proposed yet — not a component-mapping question until there's a surface to map |
@@ -1891,6 +1921,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Custodial accounts and their feeds | `custodial-feeds.html` | sidebar (Custodial Accounts, Transactions or General Ledger, by the page behind); phone at 390px; `?dark` for dark | states `#cards`, `#menu-fed`, `#menu-unfed`, `#menu-new`, `#menu-ended`, `#card-moved`, `#card-after-unlink`, `#card-held`, `#viewer`, `#ca-empty`, `#link-map`, `#link-map-empty`, `#link-map-error`, `#link-map-refused`, `#link-map-future`, `#link-map-none`, `#change-ended`, `#change-untrack`, `#change-mfa`, `#change-untrack-mfa`, `#unlink-confirm`, `#unlinked`, `#fr-held`, `#fr-refused-review`, `#fr-refused-row`, `#fr-post-selected`, `#add-held-yes`, `#added-custodial`, `#move`, `#move-earlier`, `#move-earlier-blocked`, `#move-later`, `#move-later-blocked`, `#move-no-reason`, `#move-nothing-held`, `#move-mfa`, `#move-moving`, `#move-refused-hand`, `#move-refused-posted`, `#move-refused-role`, `#move-refused-network`, `#moved`, `#je-fed`, `#je-fed-date-error`, `#je-fed-refused`, `#je-unfed`, `#je-picker`, `#je-line-in-feed`, `#je-linked-meanwhile`, `#opening-unfed` |
 | Transactions › Rules (Bank categories) | `rules.html` | sidebar; phone at 390px; `?dark` for dark | states `#bank`, `#bank-viewer`, `#bank-empty`, `#bank-map`, `#bank-saved`, `#bank-stale`, `#bank-stale-cleared`, `#bank-bad-account`, `#bank-save-failed`, `#bank-save-error` |
 | General Ledger | `general-ledger.html` | sidebar | three tabs by hash: chart (manager, viewer, net loss, nothing posted), map (net loss, empty), journal entries (viewer, date range open, empty range, nothing posted, loading, error) |
+| Search | `search.html` | sidebar (Dashboard behind); phone at 390px; `?dark` for dark | states `#closed`, `#open`, `#results`, `#single-entity`, `#journal-id`, `#loading`, `#error`, `#no-match`, `#long`, `#show-all`, `#viewer` (the open decision, A and B side by side) |
 | Account register | `account-register.html` | sidebar (multi-crumb) | by hash: register (viewer, entry loading, entry error, contra account, no entries); expanded register line |
 | Custodial Accounts | `custodial-accounts.html` | sidebar | group-by toggle (Institution on, Account type headers as a reference), card details (Primary Checking and Brokerage open, the rest collapsed), lots sub-card (AAPL pulled down), the section row to Connections; by hash: `#empty`, `#empty-viewer`, `#no-prices`, `#viewer` |
 | Custodial Accounts › Connections | `connections.html` | sidebar; phone at 390px; `?dark` for dark | states `#list`, `#viewer`, `#loading`, `#empty`, `#empty-viewer`, `#no-providers`, `#link-off`, `#link-off-unlinking`, `#link-off-viewer`, `#link-off-empty`, `#link-off-empty-viewer`, `#connect-provider`, `#connect-many`, `#step-up`, `#connect-discovering`, `#connect-map`, `#connect-saving`, `#connect-none-found`, `#connect-error`, `#connect-unavailable`, `#connect-too-many`, `#connected`, `#sync-running`, `#sync-result`, `#sync-nothing`, `#sync-rate-limited`, `#sync-failed`, `#unlink-confirm`, `#unlink-failed`, `#unlink-too-many`, `#unlink-gone`, `#unlinking`, `#slow-unlink`, `#revoke-failing`, `#unlinked`, `#attention-principal`, `#attention-key`, `#unmapped`, `#connect-save-failed`, `#change-save-failed`, `#change-accounts` |
@@ -2160,5 +2191,6 @@ polycarpic's own `cairn` tracker (`scripts/cairn/`) is a separate shadcn-svelte 
 
 ## Open questions
 
+- Search: what a viewer sees of a custodial account's number, A (none) or B (the masked number), § Search; drawn side by side in `search.html#viewer`. For the Principal.
 - Native iOS/macOS token export format (kickoff §2.10) — not yet decided, non-blocking for web.
 - Compare `styled-screens/dashboard.html` against Monarch Money's Accounts screen (https://www.monarchmoney.com) component-by-component once frontend-lead builds the real screen.
