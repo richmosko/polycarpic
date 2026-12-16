@@ -1,9 +1,10 @@
 // The /api/v1 request and response shapes (POLY-129 R3): the routes validate with them and openapi.ts publishes them. Server only:
 // it reads the creatable types from @poly/tenancy. Zod stays in apps/web. Imports carry .ts so scripts/openapi.ts runs under node.
 import { LINKABLE_PROVIDERS, type LinkableProviderId } from '@poly/import';
-import { ACCOUNT_TYPES, MANUAL_MAX_LINES } from '@poly/ledger';
+import { ACCOUNT_TYPES, COPY_ROW_REASONS, MANUAL_MAX_LINES } from '@poly/ledger';
 import { CHECK_CODES, GATES, MAX_GROUP_ROWS, MAX_MANAGER_LINES, MAX_SELECTED_ROWS, hasControls, lineAmountOk, MAX_MEMO } from '@poly/posting/checks';
 import {
+  CHART_TEMPLATES,
   CREATABLE_TYPES,
   TAX_BY_TYPE,
   TAX_CLASSIFICATIONS,
@@ -24,11 +25,47 @@ const role = z.enum(['viewer', 'manager', 'owner']);
  */
 const entityName = z.string().trim().min(1).max(80).regex(/^[^\p{Cc}\u202A-\u202E\u2066-\u2069]*$/u);
 
+/** POLY-209 §2: the chart a new entity starts with. Any type may name any of the four; absent, the type's template. */
+export const chartTemplateKey = z.enum(CHART_TEMPLATES);
 const createOf = <T extends CreatableType>(type: T) =>
-  z.strictObject({ name: entityName, type: z.literal(type), taxClassification: z.enum(TAX_BY_TYPE[type]) });
+  z.strictObject({
+    name: entityName,
+    type: z.literal(type),
+    taxClassification: z.enum(TAX_BY_TYPE[type]),
+    chartTemplate: chartTemplateKey.optional(),
+    copyFrom: z.uuid().optional(),
+  });
 const [first, ...rest] = CREATABLE_TYPES;
-/** One shape per creatable type, each with its own tax classifications; any other key is refused. */
-export const createEntityBody = z.discriminatedUnion('type', [createOf(first), ...rest.map(createOf)]);
+/** One shape per creatable type, each with its own tax classifications; any other key is refused. A template or a copy, never both. */
+export const createEntityBody = z
+  .discriminatedUnion('type', [createOf(first), ...rest.map(createOf)])
+  .refine((b) => b.chartTemplate === undefined || b.copyFrom === undefined, { message: 'chartTemplate or copyFrom, not both' });
+
+/** POLY-209 §2 reads: the chooser's options (each with the types it preselects for) and the entities whose chart the caller may copy. */
+const chartCounts = { categories: z.int().min(0), others: z.int().min(0) };
+export const chartChoices = z.strictObject({
+  templates: z.array(z.strictObject({ key: chartTemplateKey, ...chartCounts, suggests: z.array(z.string()) })),
+  sources: z.array(z.strictObject({ id: z.uuid(), name: z.string(), type: z.string().nullable(), ...chartCounts })),
+});
+export const chartTemplateParams = z.strictObject({ key: chartTemplateKey });
+/** A Preview: the chart the choice gives, flat in number order. `system` rows are every chart's own; the counts are the rest. */
+export const chartPreview = z.strictObject({
+  rows: z.array(
+    z.strictObject({
+      number: z.string(),
+      name: z.string(),
+      depth: z.int().min(0),
+      class: z.enum(['asset', 'liability', 'equity', 'income', 'expense']),
+      contra: z.boolean(),
+      taxTag: z.string().nullable(),
+      system: z.boolean(),
+    }),
+  ),
+  ...chartCounts,
+});
+/** The copy's two refusals that carry more than a code (Addendum 1 §1). `copy_source` is a plain error body (404). */
+export const copyTooLarge = z.strictObject({ code: z.literal('copy_too_large'), cap: z.int().min(1) });
+export const copyRowRefused = z.strictObject({ code: z.literal('copy_row'), number: z.string(), name: z.string(), reason: z.enum(COPY_ROW_REASONS) });
 
 /** Lower only: owner is not a value here (a raise is an offer the member accepts, POLY-174). */
 export const lowerMemberBody = z.strictObject({ role: z.enum(['viewer', 'manager']) });
@@ -247,6 +284,10 @@ export const ERROR_CODES = [
   'contra_has_entries',
   'contra_has_children',
   'contra_parent',
+  // POLY-209 ruling §2: the copy of another entity's chart
+  'copy_source',
+  'copy_too_large',
+  'copy_row',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */

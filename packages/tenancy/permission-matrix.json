@@ -273,7 +273,6 @@
     },
     {
       "id": "read-chart-templates",
-      "noGrant": true,
       "action": "Read the chart templates (the seed rows a new entity is built from)",
       "tables": [
         "public.chart_template",
@@ -281,28 +280,31 @@
         "public.chart_template_for_type"
       ],
       "cells": {
-        "viewer": "deny",
-        "manager": "deny",
-        "owner": "deny"
+        "viewer": "allow",
+        "manager": "allow",
+        "owner": "allow"
       },
       "probe": [
         {
           "op": "select",
           "table": "public.chart_template",
-          "sql": "select key from public.chart_template"
+          "sql": "select key from public.chart_template",
+          "actors": ["viewer", "manager", "owner"]
         },
         {
           "op": "select",
           "table": "public.chart_template_account",
-          "sql": "select number from public.chart_template_account"
+          "sql": "select number from public.chart_template_account",
+          "actors": ["viewer", "manager", "owner"]
         },
         {
           "op": "select",
           "table": "public.chart_template_for_type",
-          "sql": "select system_key from public.chart_template_for_type"
+          "sql": "select system_key from public.chart_template_for_type",
+          "actors": ["viewer", "manager", "owner"]
         }
       ],
-      "note": "enforced by: SELECT is granted to poly_journal alone (app.apply_chart_template reads them); no poly_app grant (POLY-65 S5)."
+      "note": "enforced by: SELECT policies chart_template_app_select, chart_template_account_app_select and chart_template_for_type_app_select, open to every poly_app session on purpose: the rows are system data a migration owns, with no entity column; no login role writes them (POLY-209 ruling §1.5, seceng W1)."
     },
     {
       "id": "upload-csv-ofx",

@@ -421,6 +421,13 @@
       "when": 1797375030327,
       "tag": "0059_contra_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797391534560,
+      "tag": "0060_chart_templates",
+      "breakpoints": true
     }
   ]
 }

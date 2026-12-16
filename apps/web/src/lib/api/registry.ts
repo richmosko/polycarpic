@@ -1,6 +1,6 @@
 // Every /api/v1 route (POLY-129 R3): scripts/openapi.ts builds apps/web/openapi/openapi.json from this list, and registry.test.ts fails when
 // a +server.ts under routes/api/v1 has a method that is not here.
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   accepted,
   accountChanged,
@@ -13,6 +13,8 @@ import {
   putProviderCategoryBody,
   patchAccountBody,
   createEntityBody,
+  copyRowRefused,
+  copyTooLarge,
   created,
   createCustodialBody,
   custodialAccount,
@@ -279,9 +281,17 @@ export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'POST',
     path: '/api/v1/entities',
-    summary: 'Create an entity; the caller becomes its founder and owner',
+    summary: "Create an entity; the caller becomes its founder and owner. Its chart is a named template (chartTemplate), a copy of another entity's chart the caller manages (copyFrom), or with neither the type's template",
     request: { body: createEntityBody },
-    responses: { 201: ok('Created', created), 400: refusal('invalid'), ...changing, 409: refusal('name_taken'), 415: notJson },
+    responses: {
+      201: ok('Created', created),
+      400: refusal('invalid'),
+      ...changing,
+      404: refusal('copy_source: the copy source is unknown, purged, or not one the caller manages (one answer for all)'),
+      409: refusal('name_taken'),
+      415: notJson,
+      422: ok('copy_too_large (with the cap) or copy_row (the source row that could not be copied, and why); nothing is created', z.union([copyTooLarge, copyRowRefused])),
+    },
   },
   {
     method: 'GET',

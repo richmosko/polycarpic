@@ -27,6 +27,8 @@ export { correctImportEntry, type ImportCorrectBody } from './import-correct.ts'
 export { ungroupImportEntry, type ImportUngroupBody, type ImportUngrouped } from './import-ungroup.ts';
 export { combineImportEntries, type ImportCombineBody, type ImportCombined } from './import-combine.ts';
 export { pairBankLines, type PairLine, type PairRow } from './pair.ts';
+// POLY-209 ruling §2, §4: the chooser's reads, the copy and its cap.
+export { COPY_ROW_CAP, COPY_ROW_REASONS, type ChartPreview, type ChartPreviewRow, type ChartTemplateOption, type CopyRowReason, type CopySource } from './chart-types.ts';
 export { duplicateCandidates, entryAccounts, manualEntries, manualEntryCount, correctionOf, entryTrails, bankLinesOf, type BankLine, type ManualEntry, type ManualEntryLine, type TrailEntry, type TrailSuccessor } from './manual-reads.ts';
 import type { Decimal } from './errors.ts';
 

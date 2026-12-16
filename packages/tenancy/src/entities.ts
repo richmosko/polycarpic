@@ -7,6 +7,12 @@ import type { TaxClassification } from './index.ts';
 export const CREATABLE_TYPES = ['person', 'trust', 'business', 'household', 'holding'] as const;
 export type CreatableType = (typeof CREATABLE_TYPES)[number];
 
+/** POLY-209 ruling §2: the templates a new entity may name (any type may take any of them). `base` is every chart's own part, never a choice. */
+export const CHART_TEMPLATES = ['person', 'trust', 'corporation', 'bare'] as const;
+export type ChartTemplateKey = (typeof CHART_TEMPLATES)[number];
+/** The chart a new entity starts with: a named template. Absent: the type's template (entity.chart_template NULL). */
+export type ChartChoice = { template: ChartTemplateKey };
+
 /** The tax classifications each creatable type offers; the database's entity trigger admits no other. */
 export const TAX_BY_TYPE: Record<CreatableType, readonly [TaxClassification, ...TaxClassification[]]> = {
   person: ['individual'],
@@ -136,7 +142,10 @@ export async function myEntityMembers(tx: Tx, entityId?: string): Promise<Entity
  * no self_user_id: a created Person is not the caller's own Person. The name must differ from every entity the caller holds a
  * role on; the check reads no other entity, and two concurrent creates may both pass it (accepted, R2).
  */
-export async function createEntity(tx: Tx, args: { name: string; type: CreatableType; tax: TaxClassification }): Promise<{ id: string }> {
+export async function createEntity(tx: Tx, args: { name: string; type: CreatableType; tax: TaxClassification; chart?: ChartChoice }): Promise<{ id: string }> {
+  // POLY-209 §2: a key outside the four never reaches the INSERT (the CHECK and the foreign key would refuse it there too).
+  const template = args.chart === undefined ? null : args.chart.template;
+  if (template !== null && !(CHART_TEMPLATES as readonly string[]).includes(template)) throw new EntityRefused('invalid');
   const taken = await tx.execute(sql`
     SELECT 1 FROM public.entity e
     JOIN public.membership m ON m.entity_id = e.id AND m.user_id = app.current_user_id()
@@ -146,8 +155,8 @@ export async function createEntity(tx: Tx, args: { name: string; type: Creatable
   try {
     // No RETURNING, for provisionPerson's reason: the new row's SELECT policy cannot see the AFTER trigger's membership.
     await tx.execute(sql`
-      INSERT INTO public.entity (type_id, name, tax_classification)
-      SELECT t.id, ${args.name}::text, ${args.tax}::text FROM public.entity_type t WHERE t.system_key = ${args.type}::text`);
+      INSERT INTO public.entity (type_id, name, tax_classification, chart_template)
+      SELECT t.id, ${args.name}::text, ${args.tax}::text, ${template}::text FROM public.entity_type t WHERE t.system_key = ${args.type}::text`);
   } catch (e) {
     throw named(e, CREATE_RULES);
   }
