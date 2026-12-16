@@ -180,3 +180,25 @@ array besides RLS, the derived columns, M2d. ARCH is 1.67.0.
 - **`memoMatch`:** the first line memo, in line order, that matches the query and differs from the row's label. Both are compared after the
   same cleaning, ignoring case. It is null otherwise, so a row found by its payee alone, whose bank line's memo is that payee, shows no
   quoted memo. DESIGN's text rules ("when the memo matched"); the drawing's unmarked memo on a row it did not match is not shown.
+
+## Addendum 1 (named by the lead): SC6 re-issued, the plan of every searched read
+
+Measured: `measure/seceng-sc6.md` § Final run @ 928756c26. With the array on only some reads, the planner still read whole tables. It
+read `draft` by Seq Scan, and at the heavy caller `journal_entry` read 538k entries and rejected 359k of other entities. With the array on
+every read but no planner settings, it fell back to Seq Scans at a 50 % share and on a small instance. With both changes below there was no
+Seq Scan in any case, every row it rejected was the caller's own, and time was equal to or under the build's everywhere. The residual is page
+sharing, about 2 ms per 245k foreign rows when loading is fully mixed.
+
+1. **The array on every read of every searched statement.** Every table read in a group's statement carries `entity_id = ANY($ids::uuid[])`
+   besides its join keys, including `draft d`, the final `journal_entry j` and `rv` in `live()` in `searchPosted`
+   (`packages/ledger/src/search.ts:106, 125, 137` @ 298c854be). Joins inside the decoration reads stay keyed by `(entity_id, id)`.
+2. **The settings, all transaction-local, in one first statement.** §3 step 1 becomes
+   `SELECT pg_catalog.set_config('statement_timeout', '3000', true), pg_catalog.set_config('enable_seqscan', 'off', true), pg_catalog.set_config('jit', 'off', true)`.
+   They reach every later statement of the search transaction and end with it.
+3. **Tests.** In `tests/db/search-timing.test.ts`, on a small fixture (a caller's few thousand rows beside foreign rows of several
+   entities), run `EXPLAIN (ANALYZE, FORMAT JSON)` as `poly_app` on each statement of all four groups (accounts, posted, not posted yet,
+   Journal ID). Use the composer's own SQL, with the settings of step 2 applied. The plan has no Seq Scan on `raw_transaction`, `draft`,
+   `journal_entry` or `journal_line`, and no node rejects a row of an entity outside the array. Small tables with no usable index, such as
+   `entity`, `custodial_account` and `provider_account`, are not pinned. Red on a planted build that drops the array from any one of those
+   reads, and on one that leaves out step 2's settings. `tests/db/search-cost.test.ts`: after a search, the next query on the same pooled
+   connection reads `statement_timeout`, `enable_seqscan` and `jit` at their defaults. Red on a planted session-level `SET`.
