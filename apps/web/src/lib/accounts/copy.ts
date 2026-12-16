@@ -21,6 +21,24 @@ export const TAG_NAMES: Record<string, string> = {
   state_local_tax: 'State and local taxes (SALT)',
   medical: 'Medical and dental expenses',
   not_deductible: 'Not deductible',
+  // POLY-209: the 17 tags the Trust and Corporation templates use (template-rows.md @ f78bc359, the product-manager's list).
+  fiduciary_fee: 'Fiduciary fees',
+  professional_fees: 'Professional fees',
+  cost_of_goods: 'Cost of goods sold',
+  compensation: 'Salaries and wages',
+  officer_compensation: 'Compensation of officers',
+  repairs_expense: 'Repairs and maintenance',
+  bad_debt: 'Bad debts',
+  rent_expense: 'Rent',
+  taxes_licenses: 'Taxes and licenses',
+  business_interest: 'Business interest',
+  depreciation: 'Depreciation',
+  amortization: 'Amortization',
+  advertising: 'Advertising',
+  employee_benefits: 'Employee benefit programs',
+  pension_plan: 'Pension and profit-sharing plans',
+  meals_50: 'Meals (50%)',
+  section_1231: 'Section 1231 gain',
 };
 
 export const TAG_GLOSS: Record<string, string> = {
@@ -44,6 +62,23 @@ export const TAG_GLOSS: Record<string, string> = {
   state_local_tax: 'Property tax on your home and other state and local taxes you pay. Deductible if you itemize, up to a yearly cap.',
   medical: 'Care, prescriptions and health insurance you pay for yourself. Deductible if you itemize, above a share of your income.',
   not_deductible: 'Everyday living costs. They never reduce your tax.',
+  fiduciary_fee: 'What a trust pays its trustee or other fiduciary to administer it; deductible only for the part that would not arise if an individual owned the property.',
+  professional_fees: 'Fees to lawyers, accountants and tax preparers; for a trust, those for the trust’s own tax returns and administration are the deductible ones.',
+  cost_of_goods: 'What it cost to buy or make the goods you sold: opening inventory, purchases, direct labor and other direct costs.',
+  compensation: 'Pay to employees other than officers, before employment credits.',
+  officer_compensation: 'Pay to the corporation’s officers; reported with Form 1125-E.',
+  repairs_expense: 'Costs of keeping business property in working order, not of improving it.',
+  bad_debt: 'Money owed to the business that it has written off as uncollectable.',
+  rent_expense: 'Rent paid for business property.',
+  taxes_licenses: 'Payroll, franchise and other business taxes and license fees; not federal income tax.',
+  business_interest: 'Interest on money the business borrowed for its operations; limits can apply.',
+  depreciation: 'The yearly share of the cost of equipment and buildings the business is allowed to deduct.',
+  amortization: 'The yearly share of the cost of intangible assets, such as acquired goodwill, written off over time; entered through Form 4562.',
+  advertising: 'Costs of promoting the business.',
+  employee_benefits: 'Health insurance and similar programs for employees, apart from pension plans.',
+  pension_plan: 'Contributions the business makes to employees’ retirement plans.',
+  meals_50: 'Business meals, where only part of the cost is deductible (generally half).',
+  section_1231: 'Gain on selling property used in the business, such as equipment or a building held over a year; reported on Form 4797.',
 };
 
 /** The four groups: fixed names and numbers (spec "The four groups"). */
@@ -140,7 +175,14 @@ export const BANK_COPY = {
   emptyLink: 'Custodial Accounts › Connections',
 } as const;
 
-export const PICKER_COPY = { search: 'Search by name', placeholder: 'Choose a category…' } as const;
+export const PICKER_COPY = {
+  search: 'Search by name',
+  placeholder: 'Choose a category…',
+  /** The grouped picker (DESIGN § Chart templates, "The picker, grouped"). */
+  balanceLine: (n: number) => `Assets and Liabilities: ${n === 1 ? '1 account' : `${n} accounts`}, `,
+  balanceShow: 'show',
+  none: (q: string) => `No account matches “${q}”.`,
+} as const;
 
 type Cls = 'asset' | 'liability' | 'equity' | 'income' | 'expense';
 type Side = 'debit' | 'credit';
@@ -197,4 +239,19 @@ export const CONTRA_COPY = {
     `${number} ${name} is under ${parentNumber} ${parentName}, a contra account, so it must be one too, and nothing was saved.`,
   refusedEntries: (number: string, name: string) => `${number} ${name} got its first entry after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again.`,
   refusedChildren: (number: string, name: string) => `${number} ${name} got an account under it after this opened, so it can’t change to or from contra now and nothing was saved. The name wasn’t saved either; close and rename it again.`,
+} as const;
+
+/** Find and the disclosures on every chart (DESIGN § Chart templates, "Long lists, on every chart"). */
+export const FIND_COPY = {
+  label: 'Find an account by name or number',
+  expandAll: 'Expand all',
+  collapseAll: 'Collapse all',
+  expand: 'Expand',
+  collapse: 'Collapse',
+  count: (n: number) => (n === 1 ? '1 account' : `${n} accounts`),
+  matches: (n: number, q: string) => (n === 1 ? `1 account matches “${q}”. The accounts it sits under are shown, dimmed.` : `${n} accounts match “${q}”. The accounts they sit under are shown, dimmed.`),
+  noneLead: (q: string) => `No account matches “${q}”. `,
+  noneClear: 'Clear the search',
+  noneRest: ' to see every account, or add one.',
+  tableFiltered: (entity: string) => `${entity}’s chart of accounts, filtered`,
 } as const;
