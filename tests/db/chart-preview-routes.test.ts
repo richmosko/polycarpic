@@ -2,9 +2,15 @@
 // gap list): GET /api/v1/entities/chart-templates, GET /api/v1/entities/chart-templates/{key}, GET /api/v1/entities/{id}/copy-preview.
 // copy-preview reads another entity's accounts, so it refuses every source the caller may not copy with the copy's one answer (T4, W5's form).
 // Titles end [red if: <wrong build>].
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
+import { clearLog, logLines, logStream, rawLog } from './helpers/web-log';
+
+vi.mock('../../packages/config/src/log.ts', async (orig) => {
+  const m = await orig<typeof import('../../packages/config/src/log.ts')>();
+  return { ...m, createLogger: (o: Parameters<typeof m.createLogger>[0]) => m.createLogger({ ...o, stream: logStream() }) };
+});
 import { lockOnly } from './helpers/locked';
 import { must } from './helpers/pg';
 import { tplName } from './helpers/chart-templates';
@@ -103,7 +109,7 @@ describe('GET {id}/copy-preview: only a source the caller may copy answers', () 
       return { id, who: caller };
     }],
   ];
-  it('all five answer 404 {"code":"copy_source"}, no-store, byte-equal, and leak no account name [red if: the check is membership only, or absent, or one case differs by a byte]', async () => {
+  it('all six (five sources and a malformed id) answer 404 {"code":"copy_source"}, no-store, byte-equal to one another and to the copy\'s 404 [red if: sourceTemplate is dropped, \'viewer\' stands for \'manager\', or one case differs by a byte]', async () => {
     const answers: { label: string; status: number; text: string; cache: string | null }[] = [];
     for (const [label, setUp] of cases) {
       const { id, who } = await setUp();
@@ -112,12 +118,42 @@ describe('GET {id}/copy-preview: only a source the caller may copy answers', () 
       expect(refusal(r), label).toEqual(refused(404, 'copy_source'));
       expect(r.text, label).not.toContain('Trustee fees');
     }
+    // seceng f057498f: the malformed id is in the same set, and every body equals the copy's own 404
+    const bad = await api('GET', '/api/v1/entities/not-a-uuid/copy-preview', { handle: caller.handle });
+    answers.push({ label: 'a malformed id', status: bad.status, text: bad.text, cache: bad.headers.get('cache-control') });
+    const copy = await api('POST', '/api/v1/entities', { handle: caller.handle, body: { name: tplName('Preview Copy'), type: 'trust', taxClassification: 'trust_grantor', copyFrom: MISSING } });
+    answers.push({ label: 'the copy\'s own 404', status: copy.status, text: copy.text, cache: copy.headers.get('cache-control') });
     for (const a of answers) expect([a.status, a.text, a.cache], a.label).toEqual([answers[0]!.status, answers[0]!.text, answers[0]!.cache]);
   });
-  it('a non-uuid id is the same 404 copy_source [red if: it is a 400 or a 500]', async () => {
-    expect(refusal(await api('GET', '/api/v1/entities/not-a-uuid/copy-preview', { handle: caller.handle }))).toEqual(refused(404, 'copy_source'));
-  });
 
+  it('the owner and a manager get 200; an upper-case id answers as the lower-case one [red if: owner or manager is refused, or the id\'s case changes the answer]', async () => {
+    const id = await trust(owner);
+    seat(id, caller.id, 'manager');
+    const o = await api('GET', `/api/v1/entities/${id}/copy-preview`, { handle: owner.handle });
+    const m = await api('GET', `/api/v1/entities/${id}/copy-preview`, { handle: caller.handle });
+    const up = await api('GET', `/api/v1/entities/${id.toUpperCase()}/copy-preview`, { handle: caller.handle });
+    expect([o.status, m.status, up.status]).toEqual([200, 200, 200]);
+    expect(up.text).toBe(m.text);
+    expect(o.text).toBe(m.text);
+  });
+  it('no row of another entity the caller manages, and the log holds no account name and no `dropped` key [red if: rows leak across entities, or the read logs a dropped list]', async () => {
+    const id = await trust(owner);
+    seat(id, caller.id, 'manager');
+    const other = await trust(caller);
+    const MARK = `Other entity row ${other.slice(0, 8)}`;
+    const assets = val(`SELECT id FROM public.ledger_account WHERE entity_id = '${other}' AND system_key = 'assets'`);
+    const add = await api('POST', `/api/v1/entities/${other}/accounts`, { handle: caller.handle, body: { parentId: assets, name: MARK } });
+    expect(add.status, add.text).toBe(201);
+    clearLog();
+    const r = await api('GET', `/api/v1/entities/${id}/copy-preview`, { handle: caller.handle });
+    expect(r.status, r.text).toBe(200);
+    expect(r.text).not.toContain(MARK);
+    const want = rowsOf(`SELECT number FROM public.ledger_account WHERE entity_id = '${id}' AND system_key IS NULL AND custodial_account_id IS NULL AND inactive_at IS NULL ORDER BY number COLLATE "C"`).map((x) => x[0]);
+    expect((r.body.rows as Row[]).filter((x) => !x.system).map((x) => x.number).sort()).toEqual(want);
+    expect(rawLog()).not.toContain(MARK);
+    expect(rawLog()).not.toContain('Trustee fees');
+    for (const l of logLines()) expect(Object.keys(l), l.event).not.toContain('dropped');
+  });
   it('a manager gets exactly the copyable rows: no custodial, inactive or non-base system row; base rows marked system [red if: a row the copy skips is shown as copied]', async () => {
     const id = await trust(owner);
     seat(id, caller.id, 'manager');
