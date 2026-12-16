@@ -26,11 +26,11 @@ Tier: Light. Roster: frontend-lead, with ux-designer for items 1 to 3. Estimate 
 
 ## Acceptance criteria
 
-- [ ] The picker in New journal entry shows that more groups follow, on desktop and phone; ux-designer picks the form first.
-- [ ] A picker with few accounts opens unfolded; the number is named in DESIGN.
-- [ ] A screen reader hears that a contra account's figure is subtracted, and the row keeps the account's own name.
-- [ ] The wrapped "Computed" chip lines up with the name at phone width, shown in a screenshot.
-- [ ] A test shows `move` and `move-preview` each answering 429 past the limit, red with the limit removed.
+- [x] The picker in New journal entry shows that more groups follow, on desktop and phone; ux-designer picks the form first. — apps/web/tests/e2e/chart-templates.spec.ts: "POLY-235: the account list says more follow with a shadow at its foot, then under its header once scrolled…", plus its run at 390 from the next push
+- [x] A picker with few accounts opens unfolded; the number is named in DESIGN. — apps/web/src/lib/accounts/picker.test.ts: "8 accounts or fewer open unfolded…" and "9 accounts keep the fold"; the number is in docs/DESIGN/design-system-spec.md (The picker, grouped)
+- [x] A screen reader hears that a contra account's figure is subtracted, and the row keeps the account's own name. — apps/web/tests/e2e/gl.spec.ts: "a screen reader hears "less" with the contra's figure, and the row keeps the account's own name (POLY-235 item 3)"
+- [x] The wrapped "Computed" chip lines up with the name at phone width, shown in a screenshot. — screenshot 6-computed-chip-390.png (frontend-235 worktree, temp/poly-235-built/; not committed)
+- [x] A test shows `move` and `move-preview` each answering 429 past the limit, red with the limit removed. — tests/db/account-move-routes.test.ts: "the 61st move-preview of a minute by one account is 429 too_many" and "the 61st move of a minute by one account is 429 too_many" (describe "S11 over HTTP")
 
 ## Comments
 

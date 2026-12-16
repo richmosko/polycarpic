@@ -17,4 +17,4 @@ updated: 2026-12-16
 loop-helper's work for the lead on this loop: CI watching, tracker text, the PR body, the teardown list. It merges, approves and rules on nothing.
 
 ## Acceptance criteria
-- [ ] The criteria of POLY-235 are ticked with the tests frontend-lead names, and the closing tracker text is ready before the CI run the merge rests on.
+- [x] The criteria of POLY-235 are ticked with the tests frontend-lead names, and the closing tracker text is ready before the CI run the merge rests on. — process/cairn/issues/POLY-235.md: its five ticked criteria; PR body and closing text prepared by loop-helper
