@@ -32,8 +32,18 @@ The lead runs on the most expensive model and takes many small steps; each one r
 
 ## Acceptance criteria
 
-- [ ] The trial's answers are recorded here: does the hook run on a teammate's idle notice, and does a block avoid the lead's step?
+- [x] The trial's answers are recorded here: does the hook run on a teammate's idle notice, and does a block avoid the lead's step?
 - [ ] If both are yes: the hook is in `.claude/hooks/` with tests. Errors, failed turns, a stop without a report, shutdown notices, mixed deliveries and unreadable input always pass. The settings line is the Principal's commit.
 - [ ] The agent files, the lead's role file and WORKFLOW state when a teammate messages the lead; a test pins the text.
 - [ ] The helper's role, its model and what it may not do are in WORKFLOW.
 - [ ] The next full loop is measured against this one: lead's steps, dollars and share, and idle-only steps.
+
+## Comments
+
+### @team-lead — 2026-12-16
+
+Hook trial, 2026-12-16, Claude Code 2.1.347/348, one tmux teammate:
+- A `UserPromptSubmit` hook on the lead's side does NOT run on teammate traffic. Loaded and proven on the Principal's own message at 17:46:18Z; the teammate's direct message and its idle notice that followed left nothing in its log. So part 3 cannot be built this way, and criterion 2 falls. The trial settings file is deleted.
+- An idle notice carries the teammate's closing text whole: eight lines, about 1,000 characters, arrived complete with no `SendMessage`.
+
+Proposal in place of part 3, for the Principal: one delivery per turn. A teammate's report to the lead IS its closing text (8 lines, 1,200 characters); `SendMessage` to the lead only for something needed while the turn goes on. It would replace the 500-character closing rule of 2026-12-14. Teammates still message each other as now.
