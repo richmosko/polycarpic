@@ -173,34 +173,16 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
 // ---- the register (inventory §3.2; the lead's plan Q-A1, Q-A2) -----------------------------------------------------------------------------
 
 /**
- * The entries with a line on the account dated on or before `asOf`, as CTEs `ent` (every one, summed per side) and `kept` (the register's rows):
- * an original and its reversal are left out together when both are in `ent` and, on an income or expense account (`yearly`), in one calendar
- * year. `paired` marks an original whose reversal is in `ent` (it shows `reversed` when the pair crosses 1 January).
- */
-const registerEntries = (entityId: string, accountId: string, asOf: string, yearly: boolean) => {
-  // Fixed fragments only (G8): no sql.raw.
-  const sameYearO = yearly ? sql` AND date_part('year', o.posting_date) = date_part('year', x.posting_date)` : sql``;
-  const sameYearR = yearly ? sql` AND date_part('year', r.posting_date) = date_part('year', x.posting_date)` : sql``;
-  return sql`
-    WITH ent AS (
-      SELECT e.id, e.journal_number, e.posting_date, e.description, e.reverses_entry_id, e.replaces_entry_id,
-             coalesce(sum(l.base_amount) FILTER (WHERE l.base_amount > 0), 0) AS d,
-             coalesce(-sum(l.base_amount) FILTER (WHERE l.base_amount < 0), 0) AS c,
-             sum(l.base_amount) AS net
-        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
-       WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date
-       GROUP BY e.id),
-    kept AS (
-      SELECT x.*, EXISTS (SELECT 1 FROM ent r WHERE r.reverses_entry_id = x.id) AS paired FROM ent x
-       WHERE NOT (x.reverses_entry_id IS NOT NULL AND EXISTS (SELECT 1 FROM ent o WHERE o.id = x.reverses_entry_id${sameYearO}))
-         AND NOT EXISTS (SELECT 1 FROM ent r WHERE r.reverses_entry_id = x.id${sameYearR}))`;
-};
-
-/**
  * One account's register at `asOf` (default UTC today): one row per entry with a line on the account dated on or before `asOf`, newest first
- * (the lead's rules on POLY-206 @ 16ae4221a). A reversal dated after `asOf` has not happened yet, so its original stays a row. On an income or
- * expense account every year's rows are listed and the running balance restarts at zero each 1 January; `balance` is then the year to date, as
- * the chart reads it. On any other account `balance` is every line dated on or before `asOf`.
+ * (the lead's rules on POLY-206 @ 16ae4221a). An original and its reversal are left out together when both are dated on or before `asOf` and, on
+ * an income or expense account, in one calendar year; otherwise each is a row, the original `reversed` once its reversal is dated, the reversal
+ * `reversal`. A reversal dated after `asOf` has not happened yet, so its original stays a row. On an income or expense account every year's rows
+ * are listed, the running balance restarts at zero each 1 January, `balance` is the year to date as the chart reads it, and `lastOfYear` marks
+ * the newest row of each year before asOf's. On any other account `balance` is every line dated on or before `asOf`.
+ *
+ * One statement (the lead's ruling on qa-measure.md): the account's entries are read once (`ent`, materialized); the pairs are found by a hash
+ * join, not a probe per row; the running balance and `lastOfYear` share one window sort; the count, the balance and the page come from that one
+ * pass, and the count row is always returned, so a page past the end still carries the total.
  */
 export async function accountRegister(tx: Tx, entityId: string, accountId: string, q: RegisterQuery, asOf: string = utcToday()): Promise<AccountRegister> {
   await gate(tx, entityId);
@@ -227,52 +209,82 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
   if (!isDay(asOf)) invalid('asOf');
   const sign = a.normal_side === 'debit' ? sql`1` : sql`-1`;
   const yearly = a.class === 'income' || a.class === 'expense';
-  // The chart's figure: income and expense from 1 January of asOf's year (CATEGORY_PERIOD is the year), anything else from the first line.
-  const since = yearly ? sql` AND e.posting_date >= ${`${asOf.slice(0, 4)}-01-01`}::date` : sql``;
+  const yearStart = `${asOf.slice(0, 4)}-01-01`;
+  // Fixed fragments only (G8): no sql.raw.
+  const sameYear = yearly ? sql` AND date_part('year', o.posting_date) = date_part('year', x.posting_date)` : sql``;
   const year = yearly ? sql`date_part('year', k.posting_date)` : sql`0`;
+  // The chart's figure: income and expense from 1 January of asOf's year (CATEGORY_PERIOD is the year), anything else from the first line.
+  const inBalance = yearly ? sql`e.posting_date >= ${yearStart}::date` : sql`true`;
+  const lastOfYear = yearly ? sql`(r.next_id IS NULL AND r.posting_date < ${yearStart}::date)` : sql`false`;
 
-  const bal = await tx.execute<{ s: string }>(sql`
-    SELECT coalesce(sum(l.base_amount), 0)::numeric(24,4)::text AS s
-      FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
-     WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date${since}`);
-
-  const rows = await tx.execute<{
-    entry_id: string; journal_number: string; posting_date: string; description: string; status: LedgerEntryStatus;
-    debit: string; credit: string; balance: string; last_of_year: boolean;
+  const res = await tx.execute<{
+    n: number; s: string;
+    entry_id: string | null; journal_number: string | null; posting_date: string | null; description: string | null; status: LedgerEntryStatus | null;
+    debit: string | null; credit: string | null; balance: string | null; last_of_year: boolean | null;
+    link_number: string | null; link_date: string | null;
   }>(sql`
-    ${registerEntries(entityId, accountId, asOf, yearly)},
+    WITH ent AS MATERIALIZED (
+      SELECT e.id, e.journal_number, e.posting_date, e.description, e.reverses_entry_id, e.replaces_entry_id,
+             coalesce(sum(l.base_amount) FILTER (WHERE l.base_amount > 0), 0) AS d,
+             coalesce(-sum(l.base_amount) FILTER (WHERE l.base_amount < 0), 0) AS c,
+             sum(l.base_amount) AS net, ${inBalance} AS in_balance
+        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+       WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date
+       GROUP BY e.id),
+    -- Every reversal whose original is also in ent: that original reads reversed; the pair is hidden when the year rule allows (one hash join).
+    pair AS MATERIALIZED (
+      SELECT x.id AS rid, o.id AS oid, (true${sameYear}) AS hide
+        FROM ent x JOIN ent o ON o.id = x.reverses_entry_id),
+    hidden AS (
+      SELECT rid AS id FROM pair WHERE hide UNION ALL SELECT oid FROM pair WHERE hide),
+    kept AS MATERIALIZED (
+      SELECT k.*, rp.oid IS NOT NULL AS paired
+        FROM ent k
+        LEFT JOIN pair rp ON rp.oid = k.id
+        LEFT JOIN hidden h ON h.id = k.id
+       WHERE h.id IS NULL),
     run AS (
-      SELECT k.*, sum(k.net) OVER (PARTITION BY ${year} ORDER BY k.posting_date, k.journal_number ROWS UNBOUNDED PRECEDING) AS after,
-             row_number() OVER (PARTITION BY ${year} ORDER BY k.posting_date DESC, k.journal_number DESC) AS newest FROM kept k)
-    SELECT r.id AS entry_id, r.journal_number::text, r.posting_date::text, r.description,
-           CASE WHEN r.reverses_entry_id IS NOT NULL THEN 'reversal'
+      SELECT k.*, sum(k.net) OVER w AS after, lead(k.id) OVER w AS next_id
+        FROM kept k
+      WINDOW w AS (PARTITION BY ${year} ORDER BY k.posting_date, k.journal_number ROWS UNBOUNDED PRECEDING)),
+    pg AS (
+      SELECT r.* FROM run r ORDER BY r.posting_date DESC, r.journal_number DESC LIMIT ${size} OFFSET ${(page - 1) * size})
+    SELECT t.n, t.s, r.id AS entry_id, r.journal_number::text, r.posting_date::text, r.description,
+           CASE WHEN r.id IS NULL THEN NULL
+                WHEN r.reverses_entry_id IS NOT NULL THEN 'reversal'
                 WHEN r.paired THEN 'reversed'
                 WHEN r.replaces_entry_id IS NOT NULL
                   OR EXISTS (SELECT 1 FROM public.journal_entry_original g WHERE g.entity_id = ${entityId}::uuid AND g.entry_id = r.id) THEN 'corrected'
                 ELSE 'posted' END AS status,
            round(r.d, 2)::text AS debit, round(r.c, 2)::text AS credit, round(r.after * ${sign}, 2)::text AS balance,
-           ${yearly ? sql`(r.newest = 1 AND r.posting_date < ${`${asOf.slice(0, 4)}-01-01`}::date)` : sql`false`} AS last_of_year
-      FROM run r
-     ORDER BY r.posting_date DESC, r.journal_number DESC
-     LIMIT ${size} OFFSET ${(page - 1) * size}`);
-  const count = await tx.execute<{ n: number }>(sql`${registerEntries(entityId, accountId, asOf, yearly)} SELECT count(*)::int AS n FROM kept`);
+           ${lastOfYear} AS last_of_year,
+           lk.journal_number::text AS link_number, lk.posting_date::text AS link_date
+      FROM (SELECT (SELECT count(*) FROM kept)::int AS n,
+                   (SELECT coalesce(sum(net) FILTER (WHERE in_balance), 0) FROM ent)::numeric(24,4)::text AS s) t
+      LEFT JOIN pg r ON true
+      LEFT JOIN LATERAL (
+        SELECT j.journal_number, j.posting_date FROM public.journal_entry j
+         WHERE j.entity_id = ${entityId}::uuid
+           AND ((r.reverses_entry_id IS NOT NULL AND j.id = r.reverses_entry_id)
+             OR (r.reverses_entry_id IS NULL AND r.paired AND j.reverses_entry_id = r.id))) lk ON true
+     ORDER BY r.posting_date DESC, r.journal_number DESC`);
+  const head = res.rows[0]!;
   return {
     account: {
       id: a.id, number: a.number, name: a.name, path: a.path, class: a.class, normalSide: a.normal_side, contra: a.contra, inactive: a.inactive,
       custodial: a.c_id === null ? null : { id: a.c_id, name: a.c_name!, institution: a.c_institution!, accountType: a.c_type!, numberLast4: a.c_mask },
     },
     asOf,
-    balance: money(onSide(toScaled(bal.rows[0]!.s), a.normal_side)),
-    rows: rows.rows.map((r): RegisterRow => ({
-      entryId: r.entry_id, journalNumber: r.journal_number, postingDate: r.posting_date, description: r.description, status: r.status,
-      debit: twoPlaces(r.debit), credit: twoPlaces(r.credit), balance: twoPlaces(r.balance),
-      lastOfYear: r.last_of_year,
-      // POLY-206 SEAM: filled in the build.
-      link: null,
+    balance: money(onSide(toScaled(head.s), a.normal_side)),
+    rows: res.rows.filter((r) => r.entry_id !== null).map((r): RegisterRow => ({
+      entryId: r.entry_id!, journalNumber: r.journal_number!, postingDate: r.posting_date!, description: r.description!, status: r.status!,
+      debit: twoPlaces(r.debit!), credit: twoPlaces(r.credit!), balance: twoPlaces(r.balance!),
+      lastOfYear: r.last_of_year === true,
+      link: r.link_number === null ? null : { journalNumber: r.link_number, postingDate: r.link_date! },
     })),
     page,
     size,
-    total: count.rows[0]?.n ?? 0,
+    total: head.n,
   };
 }
 
@@ -329,6 +341,8 @@ export async function journalEntries(tx: Tx, entityId: string, q: JournalQuery):
      ORDER BY ${ORDER[sort]}
      LIMIT ${size} OFFSET ${(page - 1) * size}`);
   const total = res.rows[0]?.total ?? (await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n ${base}`)).rows[0]?.n ?? 0;
+  // Every entry of the entity, any date (no asOf): the same entity filter as the list (G3); the (entity_id, journal_number) key serves it.
+  const all = await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid`);
   const by = await postedByOf(tx, entityId, manager);
   return {
     rows: res.rows.map((r): JournalRow => {
@@ -340,8 +354,7 @@ export async function journalEntries(tx: Tx, entityId: string, q: JournalQuery):
       };
     }),
     from, to, sort, page, size, total,
-    // POLY-206 SEAM: filled in the build.
-    allTotal: 0,
+    allTotal: all.rows[0]?.n ?? 0,
   };
 }
 
