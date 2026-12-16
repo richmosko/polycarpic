@@ -74,7 +74,8 @@ export async function seedTpl(o: { db: string; must: Must; asUserSql: (uid: stri
     await tenant(u.owner, (tx) => L.renameAccount(tx, swapped, idOf(swapped, `number = '${num}'`), name));
   }
   const hidden = create(u.owner, TPL_NAMES.hidden, 'trust', 'trust_grantor');
-  must(`UPDATE public.ledger_account SET name = 'Trustee' || chr(8206) || 'fees' WHERE entity_id = '${hidden}' AND number = '5205'`, db);
+  // a pre-0050 row: 0050's name CHECK is NOT VALID, so it is dropped, the row written, and the CHECK re-added NOT VALID in one transaction
+  must(`BEGIN; ALTER TABLE public.ledger_account DROP CONSTRAINT ledger_account_name_text_check; UPDATE public.ledger_account SET name = 'Trustee' || chr(8206) || 'fees' WHERE entity_id = '${hidden}' AND number = '5205'; ALTER TABLE public.ledger_account ADD CONSTRAINT ledger_account_name_text_check CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]') NOT VALID; COMMIT;`, db);
 
   return { db, source, empty, viewed, gone, big, broken, swapped, hidden };
 }

@@ -138,11 +138,11 @@ describe('copy_row (Addendum 1 §3): each ruled reason names the source row, and
     await as((tx) => L.renameAccount(tx, s, idOf(s, '5205'), 'Co-trustee and special trustee fees'));
     await refusedRow(s, 'trust', { number: '5205', name: 'Co-trustee and special trustee fees', reason: 'duplicate' });
   });
-  // bad_name: a source name today's rule refuses. Superuser fixture (the product refuses to write it): a left-to-right mark (U+200E, in NAME_CONTROLS) in 5205's name; U+200B is not refused by today's rule.
+  // bad_name: a source name today's rule refuses. Superuser fixture (the product refuses to write it): a left-to-right mark (U+200E) in 5205's name. 0050's CHECK is NOT VALID, so a row written before 0050 can hold one: the plant drops the CHECK, writes, and re-adds it NOT VALID in one transaction, as 0050 left it.
   it('bad_name: a source row whose name holds a hidden character [red if: the name is copied, or another reason is named]', async () => {
     const s = await createAs(f, O, 'trust');
     const hidden = `Trustee${String.fromCodePoint(0x200e)}fees`;
-    const r = runAs(f.db, null, `UPDATE public.ledger_account SET name = 'Trustee' || chr(8206) || 'fees' WHERE entity_id = '${s}' AND number = '5205';`);
+    const r = runAs(f.db, null, `BEGIN; ALTER TABLE public.ledger_account DROP CONSTRAINT ledger_account_name_text_check; UPDATE public.ledger_account SET name = 'Trustee' || chr(8206) || 'fees' WHERE entity_id = '${s}' AND number = '5205'; ALTER TABLE public.ledger_account ADD CONSTRAINT ledger_account_name_text_check CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]') NOT VALID; COMMIT;`);
     expect(r.ok, `fixture: the superuser rename: ${r.err}`).toBe(true);
     await refusedRow(s, 'trust', { number: '5205', name: hidden, reason: 'bad_name' });
   });
