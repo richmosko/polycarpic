@@ -1,0 +1,180 @@
+ load 
+------
+ 
+(1 row)
+
+own 5000 foreign 245000 | posted_a | a | median 21.425 (min 20.678, max 64.015) | jit 0  | seq [ 1 Seq Scan on draft;] | removed 255065
+own 5000 foreign 245000 | posted_a | b | median 161.365 (min 159.880, max 167.219) | jit 0  | seq [] | removed 14952
+own 5000 foreign 245000 | posted_a | b1 | median 14.246 (min 13.789, max 14.325) | jit 0  | seq [] | removed 14952
+own 5000 foreign 245000 | posted_a | b2 | median 16.222 (min 15.773, max 19.003) | jit 0  | seq [] | removed 14937
+own 5000 foreign 245000 | posted_a | b3 | median 16.197 (min 15.611, max 16.430) | jit 0  | seq [] | removed 14937
+own 5000 foreign 245000 | balance | a | median 22.780 (min 21.894, max 23.624) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 244185
+own 5000 foreign 245000 | balance | b | median 93.723 (min 91.947, max 98.051) | jit 0  | seq [] | removed 1
+own 5000 foreign 245000 | balance | b1 | median 12.994 (min 12.795, max 13.196) | jit 0  | seq [] | removed 1
+own 5000 foreign 245000 | balance | b2 | median 20.214 (min 19.206, max 23.123) | jit 0  | seq [] | removed 0
+own 5000 foreign 245000 | balance | b3 | median 19.655 (min 19.538, max 20.242) | jit 0  | seq [] | removed 0
+ load 
+------
+ 
+(1 row)
+
+own 5000 foreign 490000 | posted_a | a | median 34.484 (min 33.675, max 72.666) | jit 0  | seq [ 1 Seq Scan on draft;] | removed 495179
+own 5000 foreign 490000 | posted_a | b | median 233.411 (min 222.755, max 235.334) | jit 0  | seq [] | removed 14938
+own 5000 foreign 490000 | posted_a | b1 | median 38.702 (min 32.785, max 42.238) | jit 0  | seq [] | removed 14938
+own 5000 foreign 490000 | posted_a | b2 | median 32.286 (min 28.620, max 38.438) | jit 0  | seq [] | removed 14938
+own 5000 foreign 490000 | posted_a | b3 | median 35.452 (min 26.306, max 36.314) | jit 0  | seq [] | removed 14938
+own 5000 foreign 490000 | balance | a | median 34.915 (min 34.746, max 41.793) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 488369
+own 5000 foreign 490000 | balance | b | median 98.440 (min 96.144, max 103.839) | jit 0  | seq [] | removed 1
+own 5000 foreign 490000 | balance | b1 | median 13.372 (min 13.093, max 13.536) | jit 0  | seq [] | removed 1
+own 5000 foreign 490000 | balance | b2 | median 20.655 (min 20.246, max 26.151) | jit 0  | seq [] | removed 0
+own 5000 foreign 490000 | balance | b3 | median 21.548 (min 21.206, max 22.254) | jit 0  | seq [] | removed 0
+ load 
+------
+ 
+(1 row)
+
+own 5000 foreign 57500 | posted_a | a | median 10.656 (min 10.471, max 10.798) | jit 0  | seq [ 1 Seq Scan on draft;] | removed 71308
+own 5000 foreign 57500 | posted_a | b | median 202.660 (min 199.368, max 204.156) | jit 0  | seq [] | removed 14953
+own 5000 foreign 57500 | posted_a | b1 | median 9.193 (min 9.053, max 9.543) | jit 0  | seq [] | removed 14953
+own 5000 foreign 57500 | posted_a | b2 | median 11.294 (min 11.256, max 11.444) | jit 0  | seq [ 1 Seq Scan on draft;] | removed 71308
+own 5000 foreign 57500 | posted_a | b3 | median 10.366 (min 10.283, max 10.559) | jit 0  | seq [] | removed 14953
+own 5000 foreign 57500 | balance | a | median 10.913 (min 10.793, max 11.137) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 57313
+own 5000 foreign 57500 | balance | b | median 92.653 (min 88.766, max 93.365) | jit 0  | seq [] | removed 1
+own 5000 foreign 57500 | balance | b1 | median 8.999 (min 8.983, max 9.613) | jit 0  | seq [] | removed 1
+own 5000 foreign 57500 | balance | b2 | median 12.297 (min 12.047, max 12.365) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 57313
+own 5000 foreign 57500 | balance | b3 | median 10.401 (min 10.178, max 10.766) | jit 0  | seq [] | removed 1
+ load 
+------
+ 
+(1 row)
+
+own 5000 foreign 115000 | posted_a | a | median 14.938 (min 14.737, max 22.907) | jit 0  | seq [ 1 Seq Scan on draft;] | removed 127662
+own 5000 foreign 115000 | posted_a | b | median 158.994 (min 155.576, max 161.583) | jit 0  | seq [] | removed 14952
+own 5000 foreign 115000 | posted_a | b1 | median 11.922 (min 11.610, max 12.119) | jit 0  | seq [] | removed 14952
+own 5000 foreign 115000 | posted_a | b2 | median 12.198 (min 11.879, max 12.425) | jit 0  | seq [] | removed 14952
+own 5000 foreign 115000 | posted_a | b3 | median 11.976 (min 11.872, max 12.520) | jit 0  | seq [] | removed 14952
+own 5000 foreign 115000 | balance | a | median 15.020 (min 14.867, max 15.179) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 114621
+own 5000 foreign 115000 | balance | b | median 93.090 (min 90.872, max 93.989) | jit 0  | seq [] | removed 1
+own 5000 foreign 115000 | balance | b1 | median 11.216 (min 11.090, max 11.461) | jit 0  | seq [] | removed 1
+own 5000 foreign 115000 | balance | b2 | median 14.939 (min 14.705, max 15.194) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 114621
+own 5000 foreign 115000 | balance | b3 | median 11.847 (min 11.753, max 12.059) | jit 0  | seq [] | removed 1
+ load 
+------
+ 
+(1 row)
+
+own 5000 foreign 11667 | posted_a | a | median 7.253 (min 7.190, max 7.328) | jit 0  | seq [ 1 Seq Scan on draft; 1 Seq Scan on journal_entry;] | removed 38018
+own 5000 foreign 11667 | posted_a | b | median 199.516 (min 195.702, max 199.702) | jit 0  | seq [] | removed 26581
+own 5000 foreign 11667 | posted_a | b1 | median 6.903 (min 6.896, max 6.956) | jit 0  | seq [] | removed 26581
+own 5000 foreign 11667 | posted_a | b2 | median 7.124 (min 7.072, max 7.198) | jit 0  | seq [ 1 Seq Scan on draft;] | removed 26390
+own 5000 foreign 11667 | posted_a | b3 | median 7.434 (min 7.253, max 7.551) | jit 0  | seq [] | removed 14953
+own 5000 foreign 11667 | balance | a | median 6.819 (min 6.668, max 6.845) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 11629
+own 5000 foreign 11667 | balance | b | median 87.887 (min 86.184, max 90.282) | jit 0  | seq [] | removed 1
+own 5000 foreign 11667 | balance | b1 | median 6.478 (min 6.441, max 6.717) | jit 0  | seq [] | removed 1
+own 5000 foreign 11667 | balance | b2 | median 8.072 (min 7.716, max 8.122) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 11629
+own 5000 foreign 11667 | balance | b3 | median 7.721 (min 7.500, max 8.343) | jit 0  | seq [] | removed 1
+ load 
+------
+ 
+(1 row)
+
+own 5000 foreign 23334 | posted_a | a | median 8.850 (min 8.714, max 8.863) | jit 0  | seq [ 1 Seq Scan on draft; 1 Seq Scan on journal_entry;] | removed 61077
+own 5000 foreign 23334 | posted_a | b | median 197.703 (min 195.953, max 200.254) | jit 0  | seq [] | removed 14953
+own 5000 foreign 23334 | posted_a | b1 | median 6.615 (min 6.466, max 6.715) | jit 0  | seq [] | removed 14953
+own 5000 foreign 23334 | posted_a | b2 | median 8.404 (min 8.318, max 8.790) | jit 0  | seq [] | removed 14953
+own 5000 foreign 23334 | posted_a | b3 | median 8.399 (min 8.358, max 8.846) | jit 0  | seq [] | removed 14953
+own 5000 foreign 23334 | balance | a | median 8.111 (min 8.004, max 8.989) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 23257
+own 5000 foreign 23334 | balance | b | median 89.724 (min 88.941, max 90.279) | jit 0  | seq [] | removed 1
+own 5000 foreign 23334 | balance | b1 | median 7.559 (min 7.346, max 7.796) | jit 0  | seq [] | removed 1
+own 5000 foreign 23334 | balance | b2 | median 9.335 (min 9.089, max 10.601) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 23257
+own 5000 foreign 23334 | balance | b3 | median 8.594 (min 8.314, max 9.042) | jit 0  | seq [] | removed 1
+ load 
+------
+ 
+(1 row)
+
+own 5000 foreign 556 | posted_a | a | median 4.301 (min 4.203, max 4.392) | jit 0  | seq [ 1 Seq Scan on draft; 2 Seq Scan on journal_entry; 1 Seq Scan on journal_line; 1 Seq Scan on raw_transaction;] | removed 18279
+own 5000 foreign 556 | posted_a | b | median 196.754 (min 192.195, max 199.545) | jit 0  | seq [] | removed 15509
+own 5000 foreign 556 | posted_a | b1 | median 4.622 (min 4.517, max 4.738) | jit 0  | seq [] | removed 15509
+own 5000 foreign 556 | posted_a | b2 | median 5.960 (min 5.928, max 6.091) | jit 0  | seq [] | removed 14953
+own 5000 foreign 556 | posted_a | b3 | median 5.877 (min 5.851, max 6.022) | jit 0  | seq [] | removed 14953
+own 5000 foreign 556 | balance | a | median 5.474 (min 5.302, max 5.945) | jit 0  | seq [ 1 Seq Scan on journal_entry; 1 Seq Scan on journal_line;] | removed 1669
+own 5000 foreign 556 | balance | b | median 87.648 (min 86.251, max 88.964) | jit 0  | seq [] | removed 1
+own 5000 foreign 556 | balance | b1 | median 5.926 (min 5.670, max 6.490) | jit 0  | seq [] | removed 1
+own 5000 foreign 556 | balance | b2 | median 6.702 (min 6.603, max 6.803) | jit 0  | seq [] | removed 1
+own 5000 foreign 556 | balance | b3 | median 6.587 (min 6.410, max 6.661) | jit 0  | seq [] | removed 1
+ load 
+------
+ 
+(1 row)
+
+own 5000 foreign 1112 | posted_a | a | median 4.710 (min 4.605, max 4.721) | jit 0  | seq [ 1 Seq Scan on draft; 2 Seq Scan on journal_entry; 1 Seq Scan on journal_line; 1 Seq Scan on raw_transaction;] | removed 21610
+own 5000 foreign 1112 | posted_a | b | median 197.607 (min 193.249, max 198.392) | jit 0  | seq [] | removed 16065
+own 5000 foreign 1112 | posted_a | b1 | median 4.996 (min 4.879, max 5.026) | jit 0  | seq [] | removed 16065
+own 5000 foreign 1112 | posted_a | b2 | median 6.908 (min 6.603, max 7.876) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 16065
+own 5000 foreign 1112 | posted_a | b3 | median 6.935 (min 6.754, max 6.994) | jit 0  | seq [] | removed 14953
+own 5000 foreign 1112 | balance | a | median 5.516 (min 5.435, max 5.734) | jit 0  | seq [ 1 Seq Scan on journal_entry; 1 Seq Scan on journal_line;] | removed 3337
+own 5000 foreign 1112 | balance | b | median 87.331 (min 85.921, max 88.594) | jit 0  | seq [] | removed 1
+own 5000 foreign 1112 | balance | b1 | median 5.883 (min 5.789, max 5.927) | jit 0  | seq [] | removed 1
+own 5000 foreign 1112 | balance | b2 | median 6.599 (min 6.473, max 6.657) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 1113
+own 5000 foreign 1112 | balance | b3 | median 7.066 (min 6.858, max 7.176) | jit 0  | seq [] | removed 1
+ load 
+------
+ 
+(1 row)
+
+own 180000 foreign 180000 | posted_a | a | median 267.213 (min 263.795, max 282.726) | jit 1 Total 15.930 ms | seq [ 1 Seq Scan on draft; 2 Seq Scan on journal_entry; 1 Seq Scan on journal_line; 1 Seq Scan on raw_transaction;] | removed 1612297
+own 180000 foreign 180000 | posted_a | b | median 479.139 (min 475.359, max 494.875) | jit 1 Total 16.138 ms | seq [] | removed 717722
+own 180000 foreign 180000 | posted_a | b1 | median 267.615 (min 261.552, max 270.026) | jit 0  | seq [] | removed 717722
+own 180000 foreign 180000 | posted_a | b2 | median 451.216 (min 447.861, max 468.369) | jit 0  | seq [] | removed 538322
+own 180000 foreign 180000 | posted_a | b3 | median 450.538 (min 441.583, max 463.950) | jit 0  | seq [] | removed 538322
+own 180000 foreign 180000 | balance | a | median 262.430 (min 260.119, max 279.257) | jit 0  | seq [ 1 Seq Scan on journal_entry; 1 Seq Scan on journal_line;] | removed 538200
+own 180000 foreign 180000 | balance | b | median 351.923 (min 341.566, max 353.849) | jit 0  | seq [] | removed 0
+own 180000 foreign 180000 | balance | b1 | median 269.334 (min 264.451, max 271.442) | jit 0  | seq [] | removed 0
+own 180000 foreign 180000 | balance | b2 | median 408.422 (min 400.689, max 417.082) | jit 0  | seq [] | removed 0
+own 180000 foreign 180000 | balance | b3 | median 407.458 (min 400.538, max 421.305) | jit 0  | seq [] | removed 0
+ load 
+------
+ 
+(1 row)
+
+own 180000 foreign 360000 | posted_a | a | median 323.940 (min 321.912, max 357.203) | jit 1 Total 15.990 ms | seq [ 1 Seq Scan on draft; 1 Seq Scan on journal_entry;] | removed 1249864
+own 180000 foreign 360000 | posted_a | b | median 516.184 (min 508.662, max 521.176) | jit 1 Total 16.472 ms | seq [] | removed 897122
+own 180000 foreign 360000 | posted_a | b1 | median 299.860 (min 296.164, max 302.065) | jit 0  | seq [] | removed 897122
+own 180000 foreign 360000 | posted_a | b2 | median 476.085 (min 464.816, max 486.015) | jit 1 Total 15.485 ms | seq [] | removed 538322
+own 180000 foreign 360000 | posted_a | b3 | median 429.168 (min 424.057, max 440.093) | jit 0  | seq [] | removed 538322
+own 180000 foreign 360000 | balance | a | median 312.676 (min 308.469, max 312.891) | jit 1 Total 5.196 ms | seq [ 1 Seq Scan on journal_entry;] | removed 358800
+own 180000 foreign 360000 | balance | b | median 378.997 (min 372.644, max 383.572) | jit 1 Total 5.385 ms | seq [] | removed 0
+own 180000 foreign 360000 | balance | b1 | median 290.606 (min 286.350, max 292.731) | jit 0  | seq [] | removed 0
+own 180000 foreign 360000 | balance | b2 | median 375.131 (min 367.461, max 403.122) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 358800
+own 180000 foreign 360000 | balance | b3 | median 457.185 (min 441.670, max 465.983) | jit 0  | seq [] | removed 0
+ load 
+------
+ 
+(1 row)
+
+own 4500 foreign 2000 | posted_a | a | median 4.630 (min 4.487, max 4.786) | jit 0  | seq [ 1 Seq Scan on draft; 2 Seq Scan on journal_entry; 1 Seq Scan on journal_line; 1 Seq Scan on raw_transaction;] | removed 25407
+own 4500 foreign 2000 | posted_a | b | median 149.683 (min 149.297, max 154.639) | jit 0  | seq [] | removed 15451
+own 4500 foreign 2000 | posted_a | b1 | median 4.630 (min 4.593, max 4.706) | jit 0  | seq [] | removed 15451
+own 4500 foreign 2000 | posted_a | b2 | median 5.679 (min 5.530, max 5.770) | jit 0  | seq [ 1 Seq Scan on draft; 1 Seq Scan on journal_entry;] | removed 17419
+own 4500 foreign 2000 | posted_a | b3 | median 6.034 (min 6.009, max 6.278) | jit 0  | seq [] | removed 13455
+own 4500 foreign 2000 | balance | a | median 5.332 (min 5.116, max 5.421) | jit 0  | seq [ 1 Seq Scan on journal_entry; 1 Seq Scan on journal_line;] | removed 5988
+own 4500 foreign 2000 | balance | b | median 86.418 (min 85.266, max 87.498) | jit 0  | seq [] | removed 0
+own 4500 foreign 2000 | balance | b1 | median 5.464 (min 5.409, max 5.740) | jit 0  | seq [] | removed 0
+own 4500 foreign 2000 | balance | b2 | median 6.309 (min 6.176, max 6.382) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 1996
+own 4500 foreign 2000 | balance | b3 | median 6.536 (min 6.355, max 6.745) | jit 0  | seq [] | removed 0
+ load 
+------
+ 
+(1 row)
+
+own 4500 foreign 4000 | posted_a | a | median 5.155 (min 5.018, max 5.400) | jit 0  | seq [ 1 Seq Scan on draft; 2 Seq Scan on journal_entry; 1 Seq Scan on journal_line; 1 Seq Scan on raw_transaction;] | removed 37332
+own 4500 foreign 4000 | posted_a | b | median 151.158 (min 147.985, max 152.337) | jit 0  | seq [] | removed 17443
+own 4500 foreign 4000 | posted_a | b1 | median 5.045 (min 4.901, max 5.178) | jit 0  | seq [] | removed 17443
+own 4500 foreign 4000 | posted_a | b2 | median 5.411 (min 5.255, max 5.501) | jit 0  | seq [ 1 Seq Scan on draft;] | removed 17380
+own 4500 foreign 4000 | posted_a | b3 | median 5.617 (min 5.525, max 5.748) | jit 0  | seq [] | removed 13455
+own 4500 foreign 4000 | balance | a | median 5.523 (min 5.421, max 5.693) | jit 0  | seq [ 1 Seq Scan on journal_entry; 1 Seq Scan on journal_line;] | removed 11964
+own 4500 foreign 4000 | balance | b | median 86.667 (min 85.299, max 88.563) | jit 0  | seq [] | removed 0
+own 4500 foreign 4000 | balance | b1 | median 5.642 (min 5.491, max 5.800) | jit 0  | seq [] | removed 0
+own 4500 foreign 4000 | balance | b2 | median 6.487 (min 6.227, max 6.587) | jit 0  | seq [ 1 Seq Scan on journal_entry;] | removed 3988
+own 4500 foreign 4000 | balance | b3 | median 6.495 (min 6.314, max 6.609) | jit 0  | seq [] | removed 0

@@ -25,3 +25,30 @@ a floor of about 150–200 ms at 5,000 own rows, against 4–36 ms; at a heavy c
 effect (21 → 37 ms as foreign rows double): instance volume is visible to any member through the dashboard today, independent of search.
 
 Caveat: qa-225 ran an e2e suite on this machine until about 21:37Z, which may have overlapped this run, so the absolute times may be noisy. The conclusions rest on plan facts: which plans scan whole tables, and the foreign rows read, which double as foreign rows double in (a) and (c). They also rest on the relative cost of (b): each case ran its variants back to back, 7 times each, with min close to median.
+
+## JIT and random_page_cost (second run, nothing beside it)
+
+`sc6/all2.sh` → `sc6/out2.txt` (5 runs each, median ms; "foreign read" = Rows Removed by Filter). (b) seqscan off; (b1) + jit off;
+(b2) random_page_cost 1.1; (b3) all three.
+
+| Own / foreign | (a) | (b) | (b1) | (b2) | (b3) | balance (a) | balance (b1) |
+|---|---|---|---|---|---|---|---|
+| 5k / 245k (2 %) | 21.4, seq, 255k | 161.4 | 14.2, no seq, 15k | 16.2 | 16.2 | 22.8, seq | 13.0 |
+| 5k / 490k | 34.5, seq, 495k | 233.4 | 38.7, no seq, 15k | 32.3 | 35.5 | 34.9, seq | 13.4 |
+| 5k / 57.5k (8 %) | 10.7, seq | 202.7 | 9.2 | 11.3, seq | 10.4 | 10.9, seq | 9.0 |
+| 5k / 115k | 14.9, seq | 159.0 | 11.9 | 12.2 | 12.0 | 15.0, seq | 11.2 |
+| 5k / 11.7k (30 %) | 7.3, seq | 199.5 | 6.9 | 7.1, seq | 7.4 | 6.8, seq | 6.5 |
+| 5k / 556 (90 %) | 4.3, seq | 196.8 | 4.6 | 6.0 | 5.9 | 5.5, seq | 5.9 |
+| 180k / 180k (heavy) | 267.2, seq, 1.61M | 479.1 | 267.6, no seq, 718k | 451.2 | 450.5 | 262.4, seq | 269.3 |
+| 180k / 360k | 323.9, seq, 1.25M | 516.2 | 299.9, no seq, 897k | 476.1 | 429.2 | 312.7, seq | 290.6 |
+| 4.5k / 2k (small) | 4.6, seq | 149.7 | 4.6 | 5.7, seq | 6.0 | 5.3, seq | 5.5 |
+| 4.5k / 4k | 5.2, seq | 151.2 | 5.0 | 5.4, seq | 5.6 | 5.5, seq | 5.6 |
+
+Read: (b)'s extra 150–200 ms is JIT. The seqscan penalty puts the plan cost above the JIT thresholds, and (b1), which differs from (b)
+only by jit off, gives the cost back. (b1) has no Seq Scan in any case, so its plan does not depend on statistics. Its time is equal to or
+under (a) everywhere but 5k / 490k (38.7 against 34.5). (b2) keeps Seq Scans at 8 %, 30 % and the small instance, so it depends on
+statistics; at the heavy caller it is 70 % slower. Rejected, and (b3) adds nothing to (b1).
+(b1) does not close the timing channel. At 2 % its time still grows from 14 to 39 ms as foreign rows double, although the foreign rows it
+evaluates stay at about 15k: the bitmap heap scans read every heap page that holds an own row, and with daily feeds interleaving the
+entities that is almost every page. At the heavy caller a node still evaluates foreign rows (718k → 897k); which node is unread
+(`sc6/run3.sh` saves the whole plan). The balance read under (b1) is flat at 2 % (13.0 / 13.4) and still grows at the heavy caller.
