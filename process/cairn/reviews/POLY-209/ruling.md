@@ -140,3 +140,12 @@ Group names per §1.3. The skipped-contra toast is not built: 0059 lets Add acco
    - `packages/ledger/export/lists.json` lists no `entity` columns, so it is unchanged.
    - No ledger trigger is added, so the drill list (`restore-lib.sh`) is unchanged.
 3. Order inside 0060: DROP the 2-argument function before the CREATE. While both exist, a 2-argument call is ambiguous. No poly_owner EXECUTE grant: 0060 runs no backfill through it.
+
+## Addendum 4 (to backend-lead-209 and qa-engineer-209; backend-lead-209's question on §1.4)
+
+1. **§1.4 corrected.** Its claim "NULL is the template each live entity was seeded with" does not hold once 0060 moves Trust and Business off `bare`. Option (a) is taken: 0060 sets `chart_template = 'bare'` on every live Trust and Business, so the copy reads each source's true template. After 0060, NULL means the type's own template under 0060's map; only Persons made by `provisionPerson` and Household/Holding/user types can hold it.
+2. **The statement.** One UPDATE, as poly_owner, inside a block that turns `entity` and `entity_type` to NO FORCE and back to FORCE in the next statements (0054's form): `UPDATE public.entity e SET chart_template = 'bare' WHERE e.purged_at IS NULL AND e.type_id IN (SELECT t.id FROM public.entity_type t WHERE t.system_key IN ('trust','business'))`.
+   - It fires `entity_check` (a definer that re-validates the row) and the deferred `entity_z91_founder_holds_owner` (a definer, at commit). Neither changes anything.
+   - No role gains UPDATE on the column.
+3. **Postcondition, in the same block.** Count the live trust and business rows before the UPDATE. The UPDATE's row count must equal it, and no live trust or business may be left with `chart_template IS DISTINCT FROM 'bare'`. Otherwise RAISE, and the migration rolls back.
+4. **Tests (qa).** A migration test plants a Trust, a Business and a Person before 0060 and migrates to head. It asserts `'bare'`, `'bare'` and NULL. Copying the planted Business gives the base group names and adds and removes no template rows. Red on a build without the backfill.
