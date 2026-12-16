@@ -52,3 +52,7 @@ The Principal, 2026-12-16, on Q3: option 1. Every ordinary account may move, tem
 The Principal, 2026-12-16, on Q4: allowed, with a notice. An asset may move into, out of or between the four nature parents. The preview says the account will count under its new type in Allocation, for past dates too, and that a real change of investment type is recorded as an entry, not as a move. Passed over: only while the account has no entries; never.
 Custodial accounts stay fixed. F2 follows from this: `40_parent_lock` is narrowed to custodial rows, and the moved subtree takes the new parent's `nature_class`.
 All of the inventory's questions are now answered; the ruling can be pushed.
+
+### @qa-engineer — 2026-12-15
+
+Validate (qa-engineer-212) on 37fb1ac6: green. The Principal's reserved Equity names (not a criterion) are proved by tests/db/reserved-names.test.ts: Add, rename and Edit in Equity answer 422 reserved_name in every folded spelling (case, spaces, ZWSP, soft hyphen, NBSP, full-width), and a case-only rename does too; outside Equity and '<name> 2020' pass; an existing reserved-named row edits without a rename, moves and copies. It went red under three plants (fold removed, fold to lower case only, class test removed) on a9b75432. A move and the GL figures: tests/db/account-move-balances.test.ts. Plants: process/cairn/reviews/POLY-212/qa-plants.md.
