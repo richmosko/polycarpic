@@ -116,11 +116,11 @@ const same = (a: string, b: string): boolean => cleanBankText(a, BANK_TEXT_MAX).
  * label after the same cleaning and ignoring case; else null (a bank line's memo is often the payee itself).
  */
 function clean<H extends SearchPostedHit>({ memoMatches, ...h }: H): Shown<H> {
-  const memo = memoMatches.find((m) => !same(m, h.label));
+  const shown = memoMatches.find((m) => !same(m, h.label));
   return {
     ...h,
     label: h.kind === 'bank' ? payeeOf(h.label) : h.label,
-    memoMatch: memo === undefined ? null : cleanBankText(memo, BANK_TEXT_MAX) || null,
+    memoMatch: shown === undefined ? null : cleanBankText(shown, BANK_TEXT_MAX) || null,
     amount: money(h.amount),
     signedAmount: h.signedAmount === null ? null : money(h.signedAmount),
   } as Shown<H>;
