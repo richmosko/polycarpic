@@ -209,6 +209,10 @@ test.describe('the chart: group names, Find and disclosures', () => {
     await find.first().fill('fee');
     await expect(page.getByText('6 accounts match “fee”. The accounts they sit under are shown, dimmed.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Expand all', exact: true })).toHaveCount(0);
+    // a mid-word match: "boat" finds Sailboat (spec: the name contains the text) [red if: Find matches only from the start of a word]
+    await find.first().fill('boat');
+    await expect(page.getByText('Sailboat', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText(/^No account matches/)).toHaveCount(0);
     // not "boat": the fixture's Sailboat contains it, and Find matches "name contains the text" (spec)
     await find.first().fill('yacht');
     await expect(page.getByText('No account matches “yacht”. Clear the search to see every account, or add one.', { exact: true })).toBeVisible();
