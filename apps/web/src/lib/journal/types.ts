@@ -11,7 +11,7 @@ export type EntryAccount = { id: string; number: string; name: string; path: str
 export const ADJUSTMENTS_KEY = 'reconciliation_adjustments';
 
 /** A leg of a hand entry, with the account's stored normal side and whether the account is inactive now (ruling Addendum 2). */
-export type ManualLeg = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: Side; /** POLY-215 Addendum 2 §6: the account's class and contra flag, read beside its stored side. */ class: EntryClass; contra: boolean; inactive: boolean };
+export type ManualLeg = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: Side; /** POLY-215 Addendum 2 §6: the account's class and contra flag, read beside its stored side. */ class: EntryClass; contra: boolean; inactive: boolean; /** POLY-206: the account's tax treatment, on income and expense legs. */ taxTag: string | null };
 /** `replacedBy`: on an original, the entries that replaced it (POLY-222 D10); empty on a reversal. */
 export type TrailEntry = {
   journalNumber: string;

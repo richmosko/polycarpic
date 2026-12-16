@@ -4,6 +4,7 @@
   import { page } from '$app/state';
   import type { ComponentProps } from 'svelte';
   import { journalId } from '../transactions/requests';
+  import { longDate } from '../transactions/format';
   import AdjustDialog from '../journal/AdjustDialog.svelte';
   import EntryDialog from '../journal/EntryDialog.svelte';
   import JournalToast, { type Note } from '../journal/JournalToast.svelte';
@@ -26,6 +27,8 @@
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
   import { groupHasChildren, isBare, marked as markParts, matchSpans, pathOf, rowsOf, tagsFor } from './view';
   import { allClosed, countsUnder, keepClosed, keptClosed, startClosed, visibleRows } from './tree';
+  import { CHART_COPY as G } from '../gl/copy';
+  import { chartFigure, computedFigure, computedLabels, equityExtra, equityTail, nothingPosted, rangeText } from '../gl/figures';
 
   let {
     list,
@@ -166,6 +169,18 @@
   const lock = (a: CategoryAccount): string | null => (a.canRename ? null : a.systemKey === 'legacy_expenses' ? C.lockedLegacy : a.systemKey ? C.lockedGains : null);
   const parentOf = (a: CategoryAccount) => list?.accounts.find((p) => p.id === a.parentId) ?? null;
   const muted = (a: CategoryAccount) => a.inactive || (a.group === '' && a.parentId !== null && !a.canRename);
+  // POLY-206: balances. Each row's figure is read under its parent by id; the two computed lines follow the last row under Equity.
+  const gl = $derived(list?.gl ?? null);
+  const byId = $derived(new Map((list?.accounts ?? []).map((a) => [a.id, a])));
+  const figureOf = (r: CategoryAccount) => chartFigure(r, r.parentId ? (byId.get(r.parentId) ?? null) : null, gl ? equityExtra(r, gl.equity) : 0n);
+  const tailRoot = $derived(rows.find((r) => r.parentId === null && r.class === 'equity')?.id ?? null);
+  // After the last row on screen under Equity, while Equity is open and no search narrows the list.
+  const tail = $derived(gl && !searching && tailRoot !== null && isOpen(tailRoot) ? equityTail(view.shown.map((v) => v.row)) : null);
+  const computed = $derived(gl ? (({ retained, net }) => [
+    { key: 'retained', name: G.retained, sub: retained, fig: computedFigure(gl.equity.retainedEarnings) },
+    { key: 'net', name: G.net, sub: net, fig: computedFigure(gl.equity.netIncome) },
+  ])(computedLabels(gl.asOf, gl.period)) : []);
+  const registerHref = (r: CategoryAccount) => withEntity(`/general-ledger/accounts/${r.id}`, entity.id);
   const btn = 'hover:bg-accent focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
 </script>
 
@@ -183,6 +198,12 @@
   {#if toast}<p role={toast.refused ? 'alert' : 'status'} class="m-0 text-sm {toast.refused ? 'text-destructive' : ''}">{#if toast.refused}<strong>{I.activeRefusedLead}</strong> {/if}{toast.text}{#if offered?.canOpen}{' '}<button type="button" aria-haspopup="dialog" class="underline" onclick={(e) => open(e, () => ((opening = offered), (offer = null)))}>{J.setOpening}</button>{/if}</p>{/if}
   {#if note}{#key note}<JournalToast bind:note href={entryHref(note.entryId)} ondismiss={() => (note = null)} />{/key}{/if}
 
+  {#if list && gl}
+    {#if nothingPosted(list.accounts, gl.equity)}
+      <p class="border-border bg-card m-0 rounded-md border px-3 py-2 text-sm" data-testid="gl-empty-note"><strong>{G.emptyLead}</strong>{G.emptyMid}<a class="underline" href={withEntity('/transactions', entity.id)}>{G.emptyLink}</a>{G.emptyOr}<strong>{G.emptyEntry}</strong>.</p>
+    {/if}
+    <p class="text-muted-foreground m-0 text-sm" data-testid="gl-asof">{G.asOfLead}<strong class="text-foreground">{longDate(gl.asOf)}</strong>{G.asOfMid}<strong class="text-foreground">{G.ytd}</strong>{G.asOfTail(rangeText(gl.period))}</p>
+  {/if}
   {#if list}
     <div class="flex items-center gap-2 max-md:flex-wrap">
       <input type="search" bind:value={query} oninput={() => (searchClosed = new Set())} autocomplete="off" aria-label={F.label} placeholder={F.label} class="border-input bg-card focus-visible:ring-ring w-full max-w-[420px] rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:max-w-none" />
@@ -208,16 +229,17 @@
     {:else}
       <table class="w-full text-sm" data-testid="category-table" aria-label={searching ? F.tableFiltered(entity.name) : `${entity.name}’s chart of accounts, by number`}>
         <thead class="text-muted-foreground border-border border-b text-left text-xs max-md:sr-only">
-          <tr><th scope="col" class="px-4 py-2 text-left font-medium">Number</th><th scope="col" class="px-2 py-2 text-left font-medium">Account</th><th scope="col" class="px-2 py-2 text-left font-medium">Tax treatment</th><th scope="col" class="w-px px-4 py-2"><span class="sr-only">Actions</span></th></tr>
+          <tr><th scope="col" class="px-4 py-2 text-left font-medium">Number</th><th scope="col" class="px-2 py-2 text-left font-medium">Account</th><th scope="col" class="px-2 py-2 text-left font-medium">Tax treatment</th>{#if gl}<th scope="col" class="px-2 py-2 text-right font-medium">{G.balance}</th>{/if}<th scope="col" class="w-px px-4 py-2"><span class="sr-only">Actions</span></th></tr>
         </thead>
         <tbody>
           {#each view.shown as { row: r, context } (r.id)}
             {@const note = lock(r)}
             {@const count = under.get(r.id) ?? 0}
+            {@const fig = gl ? figureOf(r) : null}
             <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
-              <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
-              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
+              <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:pr-0 max-md:pl-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
+              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pr-1 max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
                 <span class="flex min-w-0 items-start gap-1.5">
                 {#if count > 0}
                   <button type="button" class="cat-toggle text-muted-foreground hover:bg-accent focus-visible:ring-ring -ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none" aria-expanded={isOpen(r.id)} aria-label="{isOpen(r.id) ? F.collapse : F.expand} {r.number} {r.name}" onclick={() => toggle(r.id)}><Icon name={isOpen(r.id) ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
@@ -225,7 +247,8 @@
                   <span class="-ml-1 size-6 shrink-0" aria-hidden="true"></span>
                 {/if}
                 <span class="min-w-0 pt-0.5">
-                {#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}
+                <!-- "Less:" is drawn for the eye; the Contra badge says it to a screen reader, and the row keeps the account's own name. -->{#if fig?.less}<span class="text-muted-foreground" aria-hidden="true">{G.less}{' '}</span>{/if}
+                {#if gl && r.parentId !== null}<a class="hover:underline focus-visible:underline" href={registerHref(r)}>{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}</a>{:else}{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{/if}
                 {#if count > 0 && !isOpen(r.id)}<span class="text-muted-foreground ml-1.5 text-xs font-normal whitespace-nowrap">{F.count(count)}</span>{/if}
                 {#if r.contra}<span class="ml-1.5"><ContraBadge side={r.normalSide} cls={r.class} /></span>{/if}
                 {#if r.inactive}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={I.badgeTip}>{I.badge}<span class="sr-only">. {I.badgeTip}</span></span>{/if}
@@ -237,7 +260,10 @@
               <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:empty:hidden">
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
-              <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:row-span-2 max-md:px-2">
+              {#if fig}
+                <td class="px-2 py-2 text-right whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:pt-0 {r.parentId === null ? 'font-semibold' : ''} {fig.zero ? 'text-muted-foreground' : ''}" data-testid="balance">{fig.text}</td>
+              {/if}
+              <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:px-1 {fig ? '' : 'max-md:row-span-2'}">
                 {#if canManage && (r.canRename || r.canEnter || r.canAdjust)}
                   <ActionsMenu
                     {list}
@@ -258,6 +284,21 @@
                 {/if}
               </td>
             </tr>
+            {#if r.id === tail}
+              {#each computed as c (c.key)}
+                <tr class="border-border border-b max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start" data-testid="computed-line">
+                  <td class="px-4 py-2 max-md:pr-0 max-md:pl-3"></td>
+                  <!-- Level with 3100 and 3200: their toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
+                  <td class="py-2 pr-2 pl-[calc(0.5rem+1.625rem)] max-md:pr-1 max-md:col-start-2">
+                    <span class="block pt-0.5">{c.name}{' '}<span class="border-border text-muted-foreground ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={G.computedTip}><Icon name="calculator" class="size-3" />{G.computed}<span class="sr-only">. {G.computedTip}</span></span></span>
+                    <span class="text-muted-foreground block text-xs">{c.sub}</span>
+                  </td>
+                  <td class="px-2 py-2 max-md:hidden"></td>
+                  <td class="px-2 py-2 text-right whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:pt-0 {c.fig.zero ? 'text-muted-foreground' : ''}" data-testid="balance">{c.fig.text}</td>
+                  <td class="px-4 py-2 max-md:hidden"></td>
+                </tr>
+              {/each}
+            {/if}
           {/each}
         </tbody>
       </table>

@@ -1,41 +1,36 @@
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.je-copy');
-  if (!btn) return;
-  navigator.clipboard?.writeText(btn.dataset.id);
-  btn.classList.add('copied');
-  setTimeout(() => btn.classList.remove('copied'), 1200);
-});
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.je-toggle');
-  if (!btn) return;
-  const open = btn.getAttribute('aria-expanded') !== 'true';
-  btn.setAttribute('aria-expanded', open);
-  document.getElementById(btn.getAttribute('aria-controls')).hidden = !open;
-});
-const tabs = [...document.querySelectorAll('[role="tab"]')];
-function selectTab(panelId) {
-  tabs.forEach((tab) => {
-    const panel = tab.getAttribute('aria-controls');
-    tab.classList.toggle('active', panel === panelId);
-    tab.setAttribute('aria-selected', panel === panelId);
-    document.getElementById(panel).hidden = panel !== panelId;
+// General Ledger: states by URL hash; no hash = #chart. A #je-… hash opens #journal on that row.
+// ?dark renders the page in the dark theme.
+(function () {
+  if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
+  var states = ["chart", "chart-viewer", "chart-loss", "chart-empty", "map", "map-viewer", "map-loss", "map-empty", "journal", "journal-viewer", "date-range", "journal-none", "journal-empty", "journal-loading", "journal-error"];
+  var set = function () {
+    var h = location.hash.slice(1);
+    var je = /^je-\d{6}$/.test(h) ? h : null;
+    var s = je ? 'journal' : h;
+    if (states.indexOf(s) < 0) s = 'chart';
+    document.querySelectorAll('[data-in]').forEach(function (e) {
+      e.hidden = e.dataset.in.split(' ').indexOf(s) < 0;
+    });
+    var ent = document.querySelector('.state:not([hidden])');
+    if (ent) document.querySelector('.entity-selector-name').textContent = ent.dataset.entity;
+    if (je) {
+      var row = document.getElementById(je);
+      if (row) {
+        var t = row.querySelector('.je-toggle');
+        if (t && t.getAttribute('aria-expanded') !== 'true') t.click();
+        row.scrollIntoView({ block: 'center' });
+      }
+    }
+  };
+  addEventListener('DOMContentLoaded', set);
+  addEventListener('hashchange', set);
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('.je-copy');
+    if (c) { if (navigator.clipboard) navigator.clipboard.writeText(c.dataset.id); c.classList.add('copied'); setTimeout(function () { c.classList.remove('copied'); }, 1200); return; }
+    var b = e.target.closest('.je-toggle');
+    if (!b) return;
+    var open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', open);
+    document.getElementById(b.getAttribute('aria-controls')).hidden = !open;
   });
-}
-document.addEventListener('click', (e) => {
-  const tab = e.target.closest('[role="tab"]');
-  if (!tab) return;
-  selectTab(tab.getAttribute('aria-controls'));
-  history.replaceState(null, '', '#' + tab.getAttribute('aria-controls'));
-});
-function openFromHash() {
-  const target = location.hash && document.getElementById(location.hash.slice(1));
-  if (!target) return;
-  const panel = target.closest('[role="tabpanel"]');
-  if (panel) selectTab(panel.id);
-  const toggle = target.querySelector(':scope > .je-toggle-cell .je-toggle');
-  if (!toggle) return;
-  if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
-  target.scrollIntoView({ block: 'center' });
-}
-window.addEventListener('hashchange', openFromHash);
-openFromHash();
+})();

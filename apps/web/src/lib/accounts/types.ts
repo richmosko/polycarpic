@@ -16,4 +16,6 @@ export type CategoryAccount = Omit<ChartRow, 'group'> & {
   systemKey?: string | null;
 };
 
-export type CategoryList = { accounts: CategoryAccount[]; tags: TaxTag[]; pageCustodialTypes: CustodialType[] };
+/** POLY-206: the day and period the balances are read at, and the two computed equity lines (absent where a list is built without them). */
+export type ChartPeriod = Pick<ChartTree, 'asOf' | 'period' | 'equity'>;
+export type CategoryList = { accounts: CategoryAccount[]; tags: TaxTag[]; pageCustodialTypes: CustodialType[]; gl?: ChartPeriod };

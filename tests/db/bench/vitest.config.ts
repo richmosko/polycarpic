@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config';
 //        pnpm vitest run -c tests/db/bench/vitest.config.ts --exclude '.claude/**'
 // The control run is the same files copied into a git worktree of origin/main, against the same server.
 export default defineConfig({
+  // POLY-206: the GL bench builds its world through apps/web (as tests/db does); its tsconfig extends `$app/tsconfig`, which only
+  // `svelte-kit sync` writes, so the transform reads no tsconfig (tests/db/vitest.config.ts does the same).
+  oxc: { tsconfig: false } as never,
   test: {
     globalSetup: ['tests/db/bench/global-setup.ts'],
     include: ['tests/db/bench/**/*.bench.ts'],

@@ -113,3 +113,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/245. qa validate green a
 ### @team-lead — 2026-12-15
 
 Validate passed (qa green at 822ab515; CI run 49721074843 green on every job at f55269e9a); merging via PR #245 on the Principal's POLY-M2a grant. Closing.
+
+### @team-lead — 2026-12-15
+
+Staging read back 2026-12-16 05:14Z, read-only, on the Principal's go-ahead: 6bcae467 deployed, migrated and healthy at 05:12Z; 61 migrations. Templates: Trust 55 rows, Corporation 73 (70 and its 3 group labels). The one live Trust was recorded as `bare`; the 3 Persons stay NULL. poly_app holds INSERT and SELECT on `entity.chart_template`, not UPDATE. RLS forced on entity and ledger_account; the founder trigger is enabled; 4 ledgers verified; 294 accounts, as before the migration. Nothing is owed on this issue.

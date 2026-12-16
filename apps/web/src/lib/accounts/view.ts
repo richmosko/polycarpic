@@ -15,7 +15,7 @@ export function listOf(dto: ChartTreeDTO): CategoryList {
     const systemKey = inGroup && !a.canRename ? (a.taxTag === null ? 'legacy_expenses' : 'gain') : null;
     return { ...a, group: a.group ?? '', systemKey };
   });
-  return { accounts, tags: dto.tags, pageCustodialTypes: dto.pageCustodialTypes };
+  return { accounts, tags: dto.tags, pageCustodialTypes: dto.pageCustodialTypes, gl: { asOf: dto.asOf, period: dto.period, equity: dto.equity } };
 }
 
 /** Text order of the number is tree order (ruling Addendum 2): `-` sorts below every digit, so a plain code-unit compare is right. */

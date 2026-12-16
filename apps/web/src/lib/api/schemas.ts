@@ -368,6 +368,9 @@ export const patchAccountBody = z.union([
 ]);
 const custodialType = z.enum(['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card', 'tax_authority']);
 const chartGroup = z.enum(['income', 'investment_expense', 'deductible_expense', 'living_expense']);
+/** POLY-206: a signed amount at two decimals, as the GL reads send every figure. */
+const money2 = z.string().regex(/^-?[0-9]{1,16}\.[0-9]{2}$/);
+const unsigned2 = z.string().regex(/^[0-9]{1,16}\.[0-9]{2}$/);
 const chartRow = z.strictObject({
   id: z.uuid(),
   number: z.string(),
@@ -394,12 +397,138 @@ const chartRow = z.strictObject({
   canOpen: z.boolean(),
   canAdjust: z.boolean(),
   feedRanges: z.array(z.strictObject({ start: z.iso.date(), end: z.iso.date().nullable() })),
+  balance: money2,
+  total: money2,
 });
 export const chartTree = z.strictObject({
   accounts: z.array(chartRow),
   tags: z.array(z.strictObject({ code: z.string(), chartGroup: z.string() })),
   canEdit: z.boolean(),
   pageCustodialTypes: z.array(custodialType),
+  asOf: z.iso.date(),
+  period: z.strictObject({ from: z.iso.date(), to: z.iso.date() }),
+  // G13: two decimals and nothing that names an account.
+  equity: z.strictObject({ retainedEarnings: money2, netIncome: money2 }),
+});
+
+// ---- General Ledger reads (POLY-206; seceng G4, G6, G13). Every response is strict; a key the read adds that is not here is a 500. ------------
+const accountClass = z.enum(['asset', 'liability', 'equity', 'income', 'expense']);
+const side = z.enum(['debit', 'credit']);
+const ledgerPostedBy = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('member'), name: z.string() }),
+  z.strictObject({ kind: z.literal('former') }),
+  z.strictObject({ kind: z.literal('manager') }),
+]);
+const entryStatus = z.enum(['posted', 'corrected', 'reversed', 'reversal']);
+const glJournalNumber = z.string().regex(/^[1-9][0-9]{0,18}$/);
+const pageSize = z.union([z.literal(25), z.literal(50), z.literal(100)]);
+const pageNo = z.int().min(1).max(100000);
+export const ledgerAccountParams = accountParams;
+/** The query strings, for the OpenAPI document; the ledger read checks each value after its entity gate (400 `invalid`, G8). */
+export const registerQuery = z.strictObject({ page: z.string().optional(), size: z.enum(['25', '50', '100']).optional() });
+export const journalQuery = z.strictObject({
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  sort: z.enum(['date_desc', 'date_asc', 'amount_desc', 'amount_asc', 'jid_desc', 'jid_asc']).optional(),
+  page: z.string().optional(),
+  size: z.enum(['25', '50', '100']).optional(),
+  focus: z.uuid().optional(),
+});
+export const ledgerEntryParams = z.strictObject({ id: z.uuid(), entryId: z.uuid() });
+export const accountRegister = z.strictObject({
+  account: z.strictObject({
+    id: z.uuid(),
+    number: z.string(),
+    name: z.string(),
+    path: z.string(),
+    class: accountClass,
+    normalSide: side,
+    contra: z.boolean(),
+    inactive: z.boolean(),
+    custodial: z.strictObject({ id: z.uuid(), name: z.string(), institution: z.string(), accountType: z.string(), numberLast4: z.string().nullable() }).nullable(),
+  }),
+  asOf: z.iso.date(),
+  balance: money2,
+  rows: z.array(
+    z.strictObject({
+      entryId: z.uuid(),
+      journalNumber: glJournalNumber,
+      postingDate: z.iso.date(),
+      description: z.string(),
+      status: entryStatus,
+      debit: unsigned2,
+      credit: unsigned2,
+      balance: money2,
+      lastOfYear: z.boolean(),
+      link: z.strictObject({ journalNumber: glJournalNumber, postingDate: z.iso.date() }).nullable(),
+    }),
+  ),
+  page: pageNo,
+  size: pageSize,
+  total: z.int().min(0),
+});
+export const journalList = z.strictObject({
+  rows: z.array(
+    z.strictObject({
+      entryId: z.uuid(),
+      journalNumber: glJournalNumber,
+      postingDate: z.iso.date(),
+      description: z.string(),
+      postedBy: ledgerPostedBy,
+      status: entryStatus,
+      amount: unsigned2,
+      reverses: glJournalNumber.nullable(),
+      reversedBy: glJournalNumber.nullable(),
+      corrects: z.array(glJournalNumber),
+    }),
+  ),
+  from: z.iso.date(),
+  to: z.iso.date(),
+  sort: z.enum(['date_desc', 'date_asc', 'amount_desc', 'amount_asc', 'jid_desc', 'jid_asc']),
+  page: pageNo,
+  size: pageSize,
+  total: z.int().min(0),
+  allTotal: z.int().min(0),
+});
+const entryLeg = z.strictObject({
+  accountId: z.uuid(),
+  number: z.string(),
+  path: z.string(),
+  side,
+  amount: unsigned2,
+  memo: z.string().nullable(),
+  taxTag: z.string().nullable(),
+  class: accountClass,
+  normalSide: side,
+  contra: z.boolean(),
+  custodial: z.boolean(),
+});
+export const ledgerEntry = z.strictObject({
+  entryId: z.uuid(),
+  journalNumber: glJournalNumber,
+  postingDate: z.iso.date(),
+  description: z.string(),
+  postedBy: ledgerPostedBy,
+  postedAt: z.iso.datetime(),
+  status: entryStatus,
+  source: z.enum(['import', 'entry', 'opening', 'adjustment']),
+  amount: unsigned2,
+  lines: z.array(entryLeg),
+  trail: z.array(
+    z.strictObject({
+      journalNumber: glJournalNumber,
+      role: z.enum(['original', 'reversal']),
+      depth: z.int().min(1),
+      postingDate: z.iso.date(),
+      postedBy: ledgerPostedBy,
+      postedAt: z.iso.datetime(),
+      lines: z.array(entryLeg),
+      replacedBy: z.array(z.strictObject({ entryId: z.uuid(), journalNumber: glJournalNumber, rawTransactionId: z.uuid().nullable() })),
+    }),
+  ),
+  reverses: glJournalNumber.nullable(),
+  reversedBy: glJournalNumber.nullable(),
+  canCorrect: z.boolean(),
 });
 export const accountMade = z.strictObject({ id: z.uuid(), number: z.string() });
 export const providerCategoryParams = entityParams;
