@@ -6,7 +6,7 @@
   tr.cat-deep { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
   tr.cat-deep > :nth-child(1) { grid-column: 1; grid-row: 1; padding-bottom: 0; }
   tr.cat-deep > :nth-child(2) { grid-column: 1; grid-row: 2; padding-top: 0; padding-left: calc(0.75rem + var(--lvl, 0) * 12px); }
-  tr.cat-deep > :nth-child(3) { grid-column: 1; grid-row: 3; }
+  tr.cat-deep > :nth-child(3) { grid-column: 1; grid-row: 3; padding-top: 0; padding-left: calc(0.75rem + var(--lvl, 0) * 12px + 1.625rem); }
   tr.cat-deep > [data-testid='balance'] { grid-column: 2; grid-row: 3; }
   tr.cat-deep > :last-child:not([data-testid='balance']) { grid-column: 2; grid-row: 1 / span 2; }
   tr.cat-deep:not(:has(> [data-testid='balance'])) > :last-child { grid-row: 1 / span 3; }
