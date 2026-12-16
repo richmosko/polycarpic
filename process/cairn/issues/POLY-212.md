@@ -46,3 +46,9 @@ NOT decided, both the Principal's: Q3 (whether accounts that came from a templat
 ### @team-lead — 2026-12-15
 
 The Principal, 2026-12-16, on Q3: option 1. Every ordinary account may move, template-made ones included: no `system_key` and no `custodial_account_id`, the same set as rename, contra and remove. Passed over: hand-added accounts only, which needs a new record of where each account came from and a guess for existing rows. This widens criterion 1 ("a hand-added, untagged account"). Q4 is still open.
+
+### @team-lead — 2026-12-15
+
+The Principal, 2026-12-16, on Q4: allowed, with a notice. An asset may move into, out of or between the four nature parents. The preview says the account will count under its new type in Allocation, for past dates too, and that a real change of investment type is recorded as an entry, not as a move. Passed over: only while the account has no entries; never.
+Custodial accounts stay fixed. F2 follows from this: `40_parent_lock` is narrowed to custodial rows, and the moved subtree takes the new parent's `nature_class`.
+All of the inventory's questions are now answered; the ruling can be pushed.
