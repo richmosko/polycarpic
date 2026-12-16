@@ -98,8 +98,9 @@ One migration, `0061_account_move.sql`, written by hand.
   2. the account in `p_entity`, else 42501;
   3. the target in `p_entity`, else 42501;
   4. the subtree count, refusing `too_many` above 500 before any numbering (SC10);
-  5. §3's checks, with the same messages as the move;
-  6. the name: if a child of the target already has the account's name (`lower(name)`, among rows with no `system_key` and no custodial account, as `ledger_account_sibling_name_key` reads it), the plan refuses `duplicate`. Save still maps the index's 23505 for a clash that arrives after the preview.
+  5. §3's checks, with the same messages as the move.
+
+  The plan does not check names, because `poly_journal` holds no SELECT on `name` and never gets it: its SELECT policy reads every tenant. The preview read checks the name instead, as `poly_app`, right after the plan returns rows (§6). A refusal from the plan always comes first.
 
   So a preview of a refused move gets the move's own code, and nothing about another entity's account is ever reported.
 
@@ -187,7 +188,7 @@ So every role is refused a reparent of a custodial, system or root row. Hand-add
 | `range_full` | 422 | `ledger account % has no numbers left under account %` | plan |
 | `too_deep` | 422 | `ledger account % would be nested too deep` (and the guard walk's `… is nested too deep`) | plan, add (§7) |
 | `preview_stale` | 409 | `ledger account % move preview is out of date`; 23505 on `ledger_account_entity_id_number_key` | step 8, step 9 |
-| `duplicate` | 409 | `ledger account % has the same name as an account under account %` (plan); 23505 on `ledger_account_sibling_name_key` (step 9) | plan, step 9 |
+| `duplicate` | 409 | preview: `moveAccountPreview`'s own check, no database message; move: 23505 on `ledger_account_sibling_name_key` (step 9) | preview read, step 9 |
 | `busy` | 409 | 40P01 or 40001 | the lock races; step 2's isolation refusal |
 | `invalid` | 400 | a malformed body: `parentId` not a string, or `expect` not an array of 1–500 strings of 1–20 characters each | route |
 
@@ -195,6 +196,8 @@ So every role is refused a reparent of a custodial, system or root row. Hand-add
 
 **Ledger functions** (`chart.ts`):
 - `moveAccountPreview(tx, entityId, accountId, parentId)` and `moveAccount(tx, entityId, accountId, parentId, expect)`, both inside `guarded`.
+- After the plan returns rows, `moveAccountPreview` runs one query as `poly_app`, under row-level security. If a child of the target in `entityId` has no `system_key`, no custodial account, and a `lower(name)` equal to the account's `lower(name)`, the preview answers `duplicate`.
+- The move does not repeat this check. Its 23505 from the index answers `duplicate`.
 - A pure `moveTargets(tree, accountId): { offered: string[]; left: { id: string; reason: MoveReason }[] }` covers every row of the tree except the account itself.
   - The account's own subtree rows are left with reason `cycle`.
   - Every other row is either offered or left, and a left row carries the first reason that applies, in this order:
@@ -296,13 +299,14 @@ seceng rewrites T-113 and C-95 so that S8 reads: "no login role moves an account
   - an `expect` of 501 items is `invalid`, and so is an item of 21 characters.
 
   qa times the 500-account move, and a figure over 2 s goes to the lead (SC10).
-- **D1. The name at preview.** A target with a same-named child (case differs): the preview and the move both get `duplicate`. A clash added between the preview and Save gets `duplicate` from the 23505.
+- **D1. The name at preview.** A target with a same-named child (case differs): the preview gets `duplicate` from its own check, and the move gets it from the 23505. A clash added between the preview and Save also gets `duplicate` from the 23505.
 - **G3. No-op.** A superuser `UPDATE … SET parent_id = parent_id, name = …` on a system row passes `30_shape`. The existing no-op cases in custodial-ledger and system-parent-lock stay green. P7's text is reached through G2's plant.
-- **A2. The audit setting.** The caller sets `app.moved_account` to another entity's account id, then moves; every renumbered row carries the moved account's id. A superuser renumber outside the definer, with the setting empty or foreign, raises SC13's text. The setting is empty after the transaction (SC13).
+- **A2. The audit setting.** The caller sets `app.moved_account` to another entity's account id, then moves; every renumbered row carries the moved account's id. Through G1's planted writer (which passes `30_shape`), called with no `set_config`, and again with the setting holding a foreign id, the renumber raises SC13's text. The setting is empty after the transaction (SC13).
 - **N5. A number clash.** A planted 23505 on the number key gets `preview_stale`, not a 500 (SC12).
 
 **Catalog**
 - SC8's four pins (§2), in a file of their own so that a leaked planted writer turns them red.
+- `poly_journal` holds no SELECT on `ledger_account.name`.
 - The grants and the policy.
 - The definer's and the plan's owner, security type, search path and EXECUTE.
 - The event lists of `30_shape` and `50_audit_account_upd`.
@@ -364,7 +368,7 @@ What changed from 568da8bb. It comes from the lead's ruling on the `expect` gap 
 What changed from 1e5c4968, as the lead approved: ux's two asks, qa's two gaps, and seceng's SC13 and SC14 (seceng-212-read.md @ c801510a). Each is folded into its section; this is the list.
 
 1. `moveTargets` returns the left-out places, each with a reason key (§6).
-2. The plan refuses `duplicate` at the preview, and Save keeps its 23505 (§4, §6, D1).
+2. The preview refuses `duplicate`, and Save keeps its 23505 (§6, D1). Corrected after the freeze, by the lead's leave: the check lives in the preview read, run as `poly_app`, and not in the plan, because `poly_journal` cannot read `name` (seceng-212-read.md §7 F-A @ 7af9370c). A2's audit case runs through G1's planted writer (F-B).
 3. P2 and P4 use M4's text. P7 has its own text and is a backstop that answers 500 (§5).
 4. The guard's UPDATE branch returns at once when none of the three values changes (§5, G3).
 5. SC13: the audit's renumbered branch raises unless `app.moved_account` is an ancestor (§8, A2).
