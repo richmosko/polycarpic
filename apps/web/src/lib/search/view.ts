@@ -16,11 +16,12 @@ export type AccountHit = {
 };
 export type PostedHit = {
   entityId: string;
-  kind: 'imported' | 'manual';
+  /** 'bank': `id` is the raw transaction; 'hand': `id` is the entry (test-seam.md §2). */
+  kind: 'bank' | 'hand';
   id: string;
   entryId: string;
   postedDate: string;
-  journalNumber: number | string;
+  journalNumber: string;
   label: string | null;
   categories: string[];
   memoMatch: string | null;
@@ -39,7 +40,7 @@ export type UnpostedHit = {
   bankAccount: string | null;
 };
 /** A Journal ID's entry: a posted row; `live: false` for a reversal or a replaced entry, which opens on the General Ledger. */
-export type JournalHit = PostedHit & { live?: boolean };
+export type JournalHit = PostedHit & { live: boolean };
 
 export type SearchAnswer = {
   entities: { id: string; name: string }[];
@@ -73,7 +74,7 @@ const JOURNAL_ID = /^je-?0*([0-9]{1,18})$/i;
 export const journalQuery = (text: string): string | null => JOURNAL_ID.exec(normalise(text))?.[1] ?? null;
 
 /** "JE-000212". */
-export const journalId = (n: number | string): string => `JE-${String(n).padStart(6, '0')}`;
+export const journalId = (n: string): string => `JE-${String(n).padStart(6, '0')}`;
 
 export type Piece = { text: string; mark: boolean };
 /** The text with each word that starts with a token marked on that prefix (the longest token that fits). */
@@ -98,10 +99,10 @@ const q = (entity: string, extra: Record<string, string>) => new URLSearchParams
 /** Where a row opens. Every link names its entity, so opening a row in another entity switches to it as the selector would. */
 export const accountHref = (a: AccountHit): string => `/general-ledger/accounts/${encodeURIComponent(a.accountId)}?${q(a.entityId, {})}`;
 export const postedHref = (p: PostedHit): string =>
-  `/transactions?${q(p.entityId, p.kind === 'imported' ? { posted: p.id } : { entry: p.entryId })}`;
+  `/transactions?${q(p.entityId, p.kind === 'bank' ? { posted: p.id } : { entry: p.id })}`;
 export const unpostedHref = (u: UnpostedHit): string => `/transactions?${q(u.entityId, { review: u.rawTransactionId })}`;
 export const journalHref = (j: JournalHit): string =>
-  j.live === false ? `/general-ledger?${q(j.entityId, {})}#je-${String(j.journalNumber).padStart(6, '0')}` : postedHref(j);
+  j.live ? postedHref(j) : `/general-ledger?${q(j.entityId, {})}#je-${j.journalNumber.padStart(6, '0')}`;
 
 /** An account's second line after its number: the custodial type, mask and institution, or its path. */
 export function accountSub(a: AccountHit): { kind: 'custodial'; type: string; last4: string | null; institution: string | null } | { kind: 'path'; path: string } {
@@ -131,12 +132,9 @@ export function scopeLine(entities: readonly { name: string }[]): string {
   return `Searching ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
-/** The Show row's words for a group with more than it shows. */
-export function showLabel(group: SearchGroup, total: number): string {
-  if (group === 'accounts') return `Show all ${total} accounts`;
-  if (group === 'posted') return 'Show more posted entries';
-  return 'Show more not posted yet';
-}
+const KIND: Record<SearchGroup, string> = { accounts: 'accounts', posted: 'posted entries', unposted: 'transactions not posted yet' };
+/** The Show row's words for a group with more than it shows: "Show all <n> <kind>" up to 50, "Show more <kind>" past it (DESIGN § Search). */
+export const showLabel = (group: SearchGroup, total: number): string => (total <= 50 ? `Show all ${total} ${KIND[group]}` : `Show more ${KIND[group]}`);
 
 /** The line under a group shown up to 50 when more match. */
 export function capLine(group: SearchGroup, shown: number, total: number): string | null {
@@ -147,6 +145,9 @@ export function capLine(group: SearchGroup, shown: number, total: number): strin
 }
 
 export const GROUP_HEAD: Record<SearchGroup, string> = { accounts: 'Accounts', posted: 'Posted entries', unposted: 'Not posted yet' };
+
+/** A query with no token left (only punctuation) answers with no entities: the dialog shows the nothing-typed hint (ruling §6). */
+export const noTokens = (a: SearchAnswer): boolean => a.entities.length === 0 && noMatch(a);
 
 /** Every group empty and no Journal ID entry. */
 export const noMatch = (a: SearchAnswer): boolean => !a.journalEntry && a.accounts.length === 0 && a.posted.length === 0 && a.unposted.length === 0;

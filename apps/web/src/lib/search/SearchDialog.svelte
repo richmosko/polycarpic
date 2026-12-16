@@ -23,6 +23,7 @@
     journalQuery,
     marked,
     noMatch,
+    noTokens,
     postedHref,
     postedTitle,
     scopeLine,
@@ -188,7 +189,9 @@
   const toks = $derived(tokens(answered));
   const jnum = $derived(journalQuery(answered));
   const showSkeleton = $derived(pending && slow && !answer);
-  const phase = $derived(!sendable(text) ? 'open' : failed ? 'error' : showSkeleton ? 'loading' : answer ? (noMatch(answer) ? 'no-match' : 'results') : 'waiting');
+  const phase = $derived(
+    !sendable(text) ? 'open' : failed ? 'error' : showSkeleton ? 'loading' : answer ? (noTokens(answer) ? 'open' : noMatch(answer) ? 'no-match' : 'results') : 'waiting',
+  );
   const scope = $derived(answer ? scopeLine(answer.entities) : '');
 
   function moreIndex(group: SearchGroup): number {
@@ -312,7 +315,7 @@
         <span class="srch-main">
           <span class="srch-title">{@render marks(postedTitle(p), toks)}</span>
           <span class="srch-sub"
-            >{categoryText(p.categories)}{#if p.memoMatch}{' '}· <span class="srch-memo">“{@render marks(p.memoMatch, toks)}”</span>{:else if p.kind === 'manual'}{' '}· entry by hand{/if}</span
+            >{categoryText(p.categories)}{#if p.memoMatch}{' '}· <span class="srch-memo">“{@render marks(p.memoMatch, toks)}”</span>{:else if p.kind === 'hand'}{' '}· entry by hand{/if}</span
           >
           <span class="srch-meta"
             >{dateText(p.postedDate)} · <span class="mono">{#if item.kind === 'journal' && jnum}<mark>{journalId(p.journalNumber)}</mark>{:else}{journalId(p.journalNumber)}{/if}</span
@@ -392,12 +395,12 @@
         {#if phase === 'waiting'}
           <!-- Asked, not answered yet: nothing until 300ms, then the skeleton. -->
         {:else if phase === 'open'}
-          <div class="search-msg">
+          <div class="search-msg" data-testid="search-empty">
             <p class="search-msg-title">Find an account or a transaction</p>
             <p>Type an account’s name or number, or a payee, description, memo or Journal ID. Transactions waiting for review are found too.</p>
           </div>
         {:else if phase === 'loading'}
-          <div class="srch-group" data-testid="search-skeleton">
+          <div class="srch-group" data-testid="search-loading">
             <div class="srch-group-head"><span class="sk sk-line sk-sm w-[72px]"></span></div>
             {@render skeletonRow()}{@render skeletonRow()}{@render skeletonRow()}
           </div>
@@ -418,7 +421,7 @@
           <span class="sr-only" role="status">No results.</span>
         {:else}
           {#each view.sections as sec (sec.group)}
-            <div class="srch-group" role="group" aria-labelledby="{uid}-g-{sec.group}">
+            <div class="srch-group" role="group" aria-labelledby="{uid}-g-{sec.group}" data-testid="search-group-{sec.group}">
               <div class="srch-group-head" id="{uid}-g-{sec.group}">{sec.head} <span class="srch-count">{sec.total}</span></div>
               {#each sec.rows as r (r.i)}{@render row(r.item, r.i, r.hit)}{/each}
               {#if sec.show}
@@ -431,8 +434,7 @@
                   id={optId(mi)}
                   tabindex="-1"
                   aria-selected={mi === active}
-                  data-testid="search-more"
-                  data-group={sec.show}
+                  data-testid="search-show-{sec.show}"
                   onclick={() => choose(mi)}>{showLabel(sec.show, sec.total)}</button
                 >
               {/if}

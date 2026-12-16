@@ -56,7 +56,7 @@
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       onclick={(e) => onsearch(e.currentTarget)}
-      class="focus-visible:ring-ring -mr-1.5 ml-auto hidden size-11 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none max-md:order-4 max-md:flex"
+      class="search-trigger focus-visible:ring-ring -mr-1.5 ml-auto hidden size-11 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none max-md:order-4 max-md:flex"
     >
       <Icon name="search" class="size-5" />
     </button>

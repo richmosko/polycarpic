@@ -35,6 +35,7 @@
 <svelte:element
   this={sheet ? 'div' : 'aside'}
   data-testid={sheet ? 'sidebar-sheet' : 'sidebar'}
+  id={sheet ? undefined : 'app-sidebar'}
   aria-label={sheet ? undefined : 'Sidebar'}
   class={sheet
     ? 'flex h-full flex-col'
