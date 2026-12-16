@@ -17,7 +17,8 @@ import { defineConfig } from 'vitest/config';
 //   locked-routes  the same server, the same port (POLY-166)
 //   dashboard-timing the 2-second dashboard render (POLY-63 criterion 10), timed without contention
 //   contra-race    reads pg_stat_activity to build the contra lock orders (POLY-215 S6), as account-inactive-race
-export const SERIAL = ['tests/db/manual-entry-disabled.test.ts', 'tests/db/runner.test.ts', 'tests/db/template-clone.test.ts', 'tests/db/ops-hardening.test.ts', 'tests/db/pgtap-membership.test.ts', 'tests/db/gate-check-membership.test.ts', 'tests/db/gate-check-role-setting.test.ts', 'tests/db/web-server.test.ts', 'tests/db/web-server-start.test.ts', 'tests/db/web-server-limits.test.ts', 'tests/db/locked-routes.test.ts', 'tests/db/account-inactive-race.test.ts', 'tests/db/dashboard-timing.test.ts', 'tests/db/contra-race.test.ts'];
+//   account-move-race reads pg_stat_activity to build the move's lock orders (POLY-212 R3, R4), as contra-race
+export const SERIAL = ['tests/db/manual-entry-disabled.test.ts', 'tests/db/runner.test.ts', 'tests/db/template-clone.test.ts', 'tests/db/ops-hardening.test.ts', 'tests/db/pgtap-membership.test.ts', 'tests/db/gate-check-membership.test.ts', 'tests/db/gate-check-role-setting.test.ts', 'tests/db/web-server.test.ts', 'tests/db/web-server-start.test.ts', 'tests/db/web-server-limits.test.ts', 'tests/db/locked-routes.test.ts', 'tests/db/account-inactive-race.test.ts', 'tests/db/dashboard-timing.test.ts', 'tests/db/contra-race.test.ts', 'tests/db/account-move-race.test.ts'];
 
 export default defineConfig({
   // POLY-129: entities-api imports apps/web, whose tsconfig extends the `$app/tsconfig` that only `svelte-kit sync` writes; the

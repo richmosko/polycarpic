@@ -3670,6 +3670,50 @@ ol.backup-codes { margin-top: 0; }
 .contra-badge { white-space: nowrap; }
 .contra-badge abbr { text-decoration: none; font-family: var(--font-mono); }
 .combo-opt-name .contra-badge { margin-left: 6px; vertical-align: 1px; }
+/* Moving an account: places it can't go carry their reason; the preview lists every old and new number. */
+.mv-facts { margin-bottom: 16px; }
+.mv-dialog .combo-opt.is-disabled { cursor: default; color: var(--muted-foreground); }
+.mv-dialog .combo-opt.is-disabled:hover { background: transparent; color: var(--muted-foreground); }
+.mv-dialog .combo-opt.is-disabled .combo-opt-name { color: var(--muted-foreground); }
+.modal-layer .je-modal.mv-picking { min-height: min(720px, calc(100vh - 48px)); }
+.combo-opt-why { margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--muted-foreground); white-space: normal; }
+.mv-group { margin: -8px 0 16px; font-size: 13px; color: var(--muted-foreground); }
+.je-modal .mv-alloc { margin: 0 0 16px; }
+.mv-intro { margin: 0 0 8px; }
+.mv-count { margin: 0 0 6px; font-size: 13px; font-weight: 500; }
+.mv-table { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.mv-table.mv-scroll { max-height: 264px; overflow-y: auto; }
+.mv-row { display: grid; grid-template-columns: minmax(0, 1fr) 17ch 16px 17ch; gap: 8px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.mv-row:first-child { border-top: 0; }
+.mv-head { position: sticky; top: 0; z-index: 1; background: var(--muted); font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.mv-old { color: var(--muted-foreground); }
+.mv-new { font-weight: 600; }
+.mv-arrow { display: flex; color: var(--muted-foreground); }
+.mv-depth-1 .mv-name { padding-left: 16px; }
+.mv-depth-2 .mv-name { padding-left: 32px; }
+.mv-row.is-changed { background: color-mix(in srgb, var(--warning) 12%, var(--card)); }
+.mv-changed-badge { margin-left: 6px; }
+.mv-keep { margin: 8px 0 0; }
+.mv-cant { margin-bottom: 0; }
+.account-move .cat-depth-3 .cat-name { padding-left: 62px; }
+.account-move .cat-depth-4 .cat-name { padding-left: 82px; }
+/* A chart holding numbers deeper than one suffix widens its Number column to its longest number (up to 20 characters). */
+.cat-table.cat-table--deep .cat-row { grid-template-columns: var(--cat-num-w, 20ch) minmax(0, 1fr) minmax(160px, 260px) 148px; }
+@media (max-width: 760px) {
+  .mv-row { grid-template-columns: max-content 16px max-content minmax(0, 1fr); grid-template-areas: "name name name name" "old arrow new ."; gap: 2px 6px; }
+  .mv-old, .mv-new { white-space: nowrap; font-size: 12px; }
+  .mv-name { grid-area: name; }
+  .mv-old { grid-area: old; }
+  .mv-arrow { grid-area: arrow; }
+  .mv-new { grid-area: new; }
+  .mv-head { display: none; }
+  .mv-head + .mv-row { border-top: 0; }
+  .account-move .cat-depth-3 .cat-name { padding-left: 24px; }
+  .account-move .cat-depth-4 .cat-name { padding-left: 36px; }
+  .mv-table.mv-scroll { max-height: 320px; }
+  .cat-table.cat-table--deep .cat-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "num act" "name act" "tag act"; row-gap: 2px; }
+  .cat-table.cat-table--deep :is(.cat-group, .cat-ro, .cat-none) { grid-template-areas: "num act" "name act"; }
+}
 @media (max-width: 760px) {
   .contra-field .ob-side { margin-left: 0; }
 }

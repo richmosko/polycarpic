@@ -13,7 +13,7 @@ export function listOf(dto: ChartTreeDTO): CategoryList {
     if (key) return { ...a, group: key, isGroup: true };
     const inGroup = a.group !== null;
     const systemKey = inGroup && !a.canRename ? (a.taxTag === null ? 'legacy_expenses' : 'gain') : null;
-    return { ...a, group: a.group ?? '', systemKey };
+    return { ...a, group: a.group ?? '', systemKey, storedKey: a.systemKey };
   });
   return { accounts, tags: dto.tags, pageCustodialTypes: dto.pageCustodialTypes, gl: { asOf: dto.asOf, period: dto.period, equity: dto.equity } };
 }

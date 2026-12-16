@@ -1,0 +1,26 @@
+/* Move account's preview and notes (DESIGN screen.css .mv-*; spec § Moving an account, Phone). */
+/* While the picker is open the dialog is tall enough for its list (screen.css .mv-picking), which stays inside the dialog's body. */
+.mv:has([role='listbox']) { min-height: min(560px, calc(100svh - 12rem)); }
+.mv-refusal { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); font-size: 13px; background: color-mix(in srgb, var(--destructive) 10%, var(--card)); color: color-mix(in srgb, var(--destructive) 80%, var(--foreground)); }
+.dark .mv-refusal { color: var(--destructive); }
+.mv-alloc { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border)); border-radius: var(--radius-md); font-size: 13px; background: color-mix(in srgb, var(--warning) 10%, var(--card)); }
+.mv-table { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.mv-table.mv-scroll { max-height: 264px; overflow-y: auto; }
+.mv-row { display: grid; grid-template-columns: minmax(0, 1fr) 17ch 16px 17ch; gap: 8px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.mv-row:first-child { border-top: 0; }
+.mv-head { position: sticky; top: 0; z-index: 1; background: var(--muted); font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.mv-old { color: var(--muted-foreground); }
+.mv-new { font-weight: 600; }
+.mv-arrow { display: flex; color: var(--muted-foreground); }
+.mv-row.is-changed { background: color-mix(in srgb, var(--warning) 12%, var(--card)); }
+@media (max-width: 760px) {
+  .mv-row { grid-template-columns: max-content 16px max-content minmax(0, 1fr); grid-template-areas: "name name name name" "old arrow new ."; gap: 2px 6px; }
+  .mv-old, .mv-new { white-space: nowrap; font-size: 12px; }
+  .mv-name { grid-area: name; }
+  .mv-old { grid-area: old; }
+  .mv-arrow { grid-area: arrow; }
+  .mv-new { grid-area: new; }
+  .mv-head { display: none; }
+  .mv-head + .mv-row { border-top: 0; }
+  .mv-table.mv-scroll { max-height: 320px; }
+}

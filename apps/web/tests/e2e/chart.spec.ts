@@ -80,7 +80,7 @@ test.describe('an owner reads and edits the chart', () => {
   });
   test('the page line says a manager adds an account anywhere and links Custodial Accounts; the old "can\'t be added or renamed here yet" sentence is gone  [red if: the withdrawn sentence stays]', async ({ page }) => {
     await open(page, ids().person);
-    await expect(page.getByText(/A manager or owner adds an account anywhere in it\./)).toBeVisible();
+    await expect(page.getByText(/A manager or owner adds an account anywhere in it, and moves one with Move in its menu\./)).toBeVisible();
     await expect(page.getByText(/can.t be added or renamed here yet/)).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Custodial Accounts' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Add an account under 1000 / })).toBeVisible();

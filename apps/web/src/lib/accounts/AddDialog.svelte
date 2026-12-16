@@ -85,6 +85,8 @@
       const same = all.accounts.find((x) => x.parentId === parent?.id && x.name.toLowerCase() === want);
       nameError = C.nameTaken(same?.number ?? '', same?.name ?? name.trim(), parent?.number ?? '', parent?.name ?? '');
     } else if (a.code === 'bad_name') nameError = C.nameChars;
+    else if (a.code === 'reserved_name') nameError = C.nameReserved(name);
+    else if (a.code === 'too_deep') notAdded = C.tooDeep(`${parent?.number ?? ''} ${parent?.name ?? ''}`);
     else if (a.code === 'range_full') notAdded = C.rangeFull(`${parent?.number ?? ''} ${parent?.name ?? ''}`);
     else if (a.code === 'bad_tag') notAdded = C.badTag(groupLabel);
     else notAdded = C.badParent;

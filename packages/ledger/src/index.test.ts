@@ -106,6 +106,17 @@ test('the export list is exactly the ruled one', () => {
       'templateRows',
       'copySources',
       'copyPreview',
+      // POLY-212 §6 and Addendum 1: the move preview, the move, the picker's hint, the cap and the codes
+      'moveAccountPreview',
+      'moveAccount',
+      'moveTargets',
+      'MOVE_MAX_ACCOUNTS',
+      'MOVE_REASONS',
+      'MOVE_REFUSALS',
+      // POLY-212, the Principal's: the reserved equity names and their key
+      'RESERVED_EQUITY_NAMES',
+      'isReservedEquityName',
+      'reservedNameKey',
     ].sort(),
   );
 });

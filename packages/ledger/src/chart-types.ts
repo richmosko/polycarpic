@@ -57,6 +57,10 @@ export interface ChartRow {
   canAdjust: boolean;
   /** POLY-220: the current feed ranges of this locked account's custodial account, earliest first (a manager's screen); `end` null is the open range. Empty when none. */
   feedRanges: { start: string; end: string | null }[];
+  /** POLY-212 §6: a manager, and the row has no system_key and no custodial account, active or inactive. */
+  canMove: boolean;
+  /** POLY-212 §6: the stored system key, for every reader; a hint (Move's picker reads `kept` and `legacy` from it). */
+  systemKey: string | null;
   /** POLY-206: the account's own lines dated on or before `asOf` (income and expense: inside `period`), on its own `normalSide`, two decimals. */
   balance: string;
   /** POLY-206: `balance` plus every account under it (by parent id), summed debit-positive and shown on this row's own `normalSide`. */
@@ -335,9 +339,9 @@ export interface AccountMade {
   number: string;
 }
 
-/** The refusal codes of the account routes, as the body's `code` (invalid 400, not_found 404, duplicate, has_children, in_use, contra_has_entries and contra_has_children 409, the rest 422). */
+/** The refusal codes of the account routes, as the body's `code` (reserved_name 422: an equity account named Retained earnings or Net income; invalid 400, not_found 404, duplicate, has_children, in_use, contra_has_entries and contra_has_children 409, the rest 422). */
 export const ACCOUNT_REFUSALS = ['invalid', 'not_found', 'duplicate', 'bad_parent', 'bad_tag', 'bad_name', 'range_full', 'not_editable', 'has_children', 'has_balance', 'in_use',
-  'contra_has_entries', 'contra_has_children', 'contra_parent'] as const;
+  'contra_has_entries', 'contra_has_children', 'contra_parent', 'reserved_name'] as const;
 export type AccountRefusal = (typeof ACCOUNT_REFUSALS)[number];
 
 export interface ProviderCategoryAccount {
@@ -413,4 +417,120 @@ export interface ChartPreview {
   rows: ChartPreviewRow[];
   categories: number;
   others: number;
+}
+
+// POLY-212 ruling §4, §6 and Addendum 1: Move account. The app assigns every number; the preview shows them and Save sends them back as `expect`.
+/** The four nature parents' keys: an asset's class in Allocation. */
+export type NatureClass = 'cash' | 'fixed_income' | 'marketable' | 'alternative';
+/** Addendum 1 §5: the most accounts one move covers, the moved one included (`move_too_large` past it). */
+export const MOVE_MAX_ACCOUNTS = 500;
+/** The longest account number (`ledger_account.number`); an `expect` item past it is `invalid`. */
+export const ACCOUNT_NUMBER_MAX = 20;
+/** One account a move renumbers: depth 0 is the moved account, then its subtree by depth, then by old number. */
+export interface MoveRow {
+  id: string;
+  name: string;
+  depth: number;
+  from: string;
+  to: string;
+}
+export interface MoveEnd {
+  id: string;
+  number: string;
+  name: string;
+}
+/** `GET …/accounts/{accountId}/move-preview?parentId=` answers 200 with this. */
+export interface MovePreview {
+  account: MoveEnd;
+  /** The current parent. */
+  from: MoveEnd;
+  /** The target. */
+  to: MoveEnd;
+  rows: MoveRow[];
+  /** Non-null exactly when the moved account's class in Allocation changes (the Allocation notice); null in either side is "outside Allocation". */
+  nature: { from: NatureClass | null; to: NatureClass | null } | null;
+  /** The rows' `to`, in order; sent back on Save. */
+  expect: string[];
+}
+/** `POST …/accounts/{accountId}/move` with `{ parentId, expect }` answers 200 with this: the preview's rows as written. */
+export interface MoveDone {
+  rows: MoveRow[];
+}
+/** The move routes' refusal codes: invalid 400; not_found 404; preview_stale, duplicate, busy 409; the rest 422. */
+export const MOVE_REFUSALS = ['invalid', 'not_found', 'not_editable', 'same_parent', 'cycle', 'bad_parent', 'wrong_class', 'bad_tag', 'contra_parent', 'range_full',
+  'too_deep', 'move_too_large', 'preview_stale', 'duplicate', 'busy'] as const;
+export type MoveRefusal = (typeof MOVE_REFUSALS)[number];
+
+/** POLY-212 §6 (Addendum 2): why `moveTargets` leaves a row out, the first that applies, in this order. */
+export const MOVE_REASONS = ['same_parent', 'cycle', 'custodial', 'kept', 'legacy', 'inactive', 'wrong_class', 'bad_tag', 'contra_parent', 'duplicate'] as const;
+export type MoveReason = (typeof MOVE_REASONS)[number];
+export interface MoveTargets {
+  /** The rows Move's picker offers, in tree order. */
+  offered: string[];
+  /** Every other row but the account itself, in tree order, with the first reason that applies. */
+  left: { id: string; reason: MoveReason }[];
+}
+
+/**
+ * POLY-212 §6: where `accountId` may move, as a hint for a manager's tree; the preview has the last word (`too_deep`, `range_full` and
+ * `move_too_large` are left to it). Every row of the tree but the account is either offered or left with its reason; both are empty when the
+ * account cannot move (`canMove` false, as on a viewer's tree).
+ */
+export function moveTargets(tree: ChartTree, accountId: string): MoveTargets {
+  const rows = tree.accounts;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const account = byId.get(accountId);
+  if (account === undefined || !account.canMove) return { offered: [], left: [] };
+  /** The row and its ancestors, nearest first (bounded, as the chart is at most a dozen deep). */
+  const upFrom = (r: ChartRow): ChartRow[] => {
+    const out: ChartRow[] = [];
+    for (let x: ChartRow | undefined = r; x !== undefined && out.length < 16; x = x.parentId === null ? undefined : byId.get(x.parentId)) out.push(x);
+    return out;
+  };
+  const name = account.name.toLowerCase();
+  const takenUnder = new Set<string>();
+  for (const r of rows) {
+    if (r.parentId !== null && r.id !== accountId && r.systemKey === null && r.custodial === null && r.name.toLowerCase() === name) takenUnder.add(r.parentId);
+  }
+  const category = account.class === 'income' || account.class === 'expense';
+  const offered: string[] = [];
+  const left: { id: string; reason: MoveReason }[] = [];
+  for (const r of rows) {
+    if (r.id === accountId) continue;
+    const up = upFrom(r);
+    const reason: MoveReason | null =
+      r.id === account.parentId ? 'same_parent'
+      : up.some((x) => x.id === accountId) ? 'cycle'
+      : r.custodial !== null ? 'custodial'
+      : r.systemKey !== null && MOVE_KEPT_KEYS.includes(r.systemKey) ? 'kept'
+      : up.some((x) => x.systemKey === 'legacy_expenses') ? 'legacy'
+      : r.inactive && !account.inactive ? 'inactive'
+      : r.class !== account.class ? 'wrong_class'
+      : category && r.group !== account.group ? 'bad_tag'
+      : r.contra && !account.contra ? 'contra_parent'
+      : takenUnder.has(r.id) ? 'duplicate'
+      : null;
+    if (reason === null) offered.push(r.id);
+    else left.push({ id: r.id, reason });
+  }
+  return { offered, left };
+}
+
+/** M4 (b): the accounts the system posts to by key take no child (`kept`). */
+const MOVE_KEPT_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments'];
+
+// The Principal's (POLY-212, from POLY-206): an equity account may not be named Retained earnings or Net income. The server refuses `reserved_name`;
+// the page picks its text with the same key.
+/** The names `isReservedEquityName` refuses, as their keys. */
+export const RESERVED_EQUITY_NAMES = ['retained earnings', 'net income'] as const;
+/**
+ * seceng-212: the comparison key, never stored. NFKC, lower case, every default-ignorable code point dropped (zero-width characters, the soft
+ * hyphen), every run of white space (NBSP included) one space, trimmed. Mixed-script look-alikes are not folded.
+ */
+export function reservedNameKey(name: string): string {
+  return name.normalize('NFKC').toLowerCase().replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\p{White_Space}+/gu, ' ').trim();
+}
+/** True when `name`'s key is one of the reserved names. The caller checks the class (equity) and whether the name changed. */
+export function isReservedEquityName(name: string): boolean {
+  return (RESERVED_EQUITY_NAMES as readonly string[]).includes(reservedNameKey(name));
 }

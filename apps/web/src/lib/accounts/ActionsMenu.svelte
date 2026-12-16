@@ -8,6 +8,9 @@
   import { ENTRY_MENU as J } from '../journal/copy';
   import type { CategoryAccount, CategoryList } from './types';
   import { menuReasons } from './view';
+  import type { MoveTargets } from '@poly/ledger/chart';
+  import { MOVE_COPY as MV } from './copy-move';
+  import { menuBlock } from './move';
 
   let {
     list,
@@ -20,6 +23,8 @@
     oninactive,
     onactive,
     onremove,
+    onmove,
+    targets,
   }: {
     list: CategoryList;
     account: CategoryAccount;
@@ -35,6 +40,10 @@
     oninactive: () => void;
     onactive: () => void;
     onremove: () => void;
+    /** Move (POLY-212), on a row whose `canMove` is true. */
+    onmove: () => void;
+    /** Where it could go; read when the menu opens, never for every row of the chart. */
+    targets: () => MoveTargets;
   } = $props();
 
   const reasons = $derived(menuReasons(list, account));
@@ -44,6 +53,10 @@
   const offInactive = $derived(reasons.inactive !== null);
   const offRemove = $derived(reasons.remove !== null);
   const canAdd = $derived(!account.inactive && account.add !== null);
+  // A number as long as the chart allows takes no account under it: Add stays listed, disabled, with its reason (POLY-212 §7, #menu-add-deep).
+  const addDeep = $derived(!account.inactive && account.add === null && account.number.length > 16);
+  // Read only when the menu's content renders, that is when it opens.
+  const move = $derived(account.canMove ? menuBlock(list.accounts, account, targets()) : null);
   // An account that takes hand entries leads with New journal entry on it and, when it is an asset or a liability, Set opening balance (POLY-211).
   const canEnter = $derived(account.canEnter === true && !account.inactive);
   const linked = $derived(account.canAdjust === true);
@@ -74,7 +87,7 @@
         if (chose) e.preventDefault();
         chose = false;
       }}
-      class="bg-popover text-popover-foreground border-popover-border z-40 w-[288px] max-w-[calc(100vw-1.5rem)] rounded-md border p-1.5 text-left shadow-lg"
+      class="bg-popover text-popover-foreground border-popover-border z-40 max-h-[var(--bits-dropdown-menu-content-available-height)] w-[288px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-1.5 text-left shadow-lg"
     >
       {#if linked}
         <DropdownMenu.Item onSelect={() => pick(onadjust)} class={item}>
@@ -98,10 +111,21 @@
         <DropdownMenu.Item onSelect={() => pick(onadd)} class={item}>
           {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="plus" class="text-muted-foreground size-4 shrink-0" />{M.addUnder}</MenuAction>{/snippet}
         </DropdownMenu.Item>
+      {:else if addDeep}
+        <DropdownMenu.Item closeOnSelect={false} onSelect={() => pick(onadd, true)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={true} reasonId="{uid}-add-why"><Icon name="plus" class="text-muted-foreground size-4 shrink-0" />{M.addUnder}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+        <p id="{uid}-add-why" class={why}>{MV.addDeep}</p>
       {/if}
       <DropdownMenu.Item onSelect={() => pick(onedit)} class={item}>
         {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="pencil" class="text-muted-foreground size-4 shrink-0" />{M.edit}</MenuAction>{/snippet}
       </DropdownMenu.Item>
+      {#if account.canMove}
+        <DropdownMenu.Item closeOnSelect={move === null} onSelect={() => pick(onmove, move !== null)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={move !== null} reasonId="{uid}-move-why"><Icon name="corner-down-right" class="text-muted-foreground size-4 shrink-0" />{MV.item}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+        {#if move}<p id="{uid}-move-why" class={why}>{move.text}</p>{/if}
+      {/if}
       <DropdownMenu.Separator class="bg-border my-1 h-px" />
       {#if account.inactive}
         <DropdownMenu.Item closeOnSelect={!offActive} onSelect={() => pick(onactive, offActive)} class={item}>

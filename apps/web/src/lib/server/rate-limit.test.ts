@@ -1,7 +1,7 @@
 // POLY-174 R3, seceng O6: the offer routes' limits. Titles end [red if: <mutation>].
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { createRateLimiter, PER_ACCOUNT, PER_ADDRESS, WINDOW_MS } from './rate-limit.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createRateLimiter, PER_ACCOUNT, PER_ADDRESS, rateLimiter, WINDOW_MS } from './rate-limit.ts';
 
 const clock = () => {
   const t = { at: 10 * WINDOW_MS };
@@ -68,5 +68,22 @@ describe('the link and map actions', () => {
     expect(limiter.take('send', 'u1', '10.0.0.3'), 'send has its own bucket').toBe(true);
     for (let i = 1; i < PER_ACCOUNT; i++) limiter.take('map' as never, 'u1', '10.0.0.2');
     expect(limiter.take('map' as never, 'u1', '10.0.0.2')).toBe(false);
+  });
+});
+
+// POLY-212 (PR #247 CI, gl-routes G10): the default clock is read at each call, so a test that fakes and holds Date holds the limiter's window too.
+describe('the default clock', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('the routes\' limiter, made at load, follows a faked, held Date: the window stays while the clock is held and turns when it moves on a minute [red if: the default captures Date.now]', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 0, 30)));
+    const limiter = rateLimiter;
+    for (let i = 0; i < PER_ACCOUNT; i++) expect(limiter.take('send', 'held', '10.0.0.1'), String(i)).toBe(true);
+    expect(limiter.take('send', 'held', '10.0.0.1')).toBe(false);
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 1, 30)));
+    expect(limiter.take('send', 'held', '10.0.0.1')).toBe(true);
   });
 });

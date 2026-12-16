@@ -23,6 +23,10 @@
   import InactiveDialog from './InactiveDialog.svelte';
   import RemoveDialog from './RemoveDialog.svelte';
   import EditDialog from './EditDialog.svelte';
+  import MoveDialog from './MoveDialog.svelte';
+  import { moveTargets } from '@poly/ledger/chart';
+  import { numberWidth, treeOf } from './move';
+  import './chart-deep.css';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
   import { groupHasChildren, isBare, marked as markParts, matchSpans, pathOf, rowsOf, tagsFor } from './view';
@@ -75,6 +79,21 @@
   let editing = $state<CategoryAccount | null>(null);
   let deactivating = $state<CategoryAccount | null>(null);
   let removing = $state<CategoryAccount | null>(null);
+  // Move (POLY-212): the account and where it may go, read when its menu opens.
+  let moving = $state<CategoryAccount | null>(null);
+  const targetsOf = (a: CategoryAccount) => moveTargets(treeOf(list!), a.id);
+  const systemKeys = $derived(new Map(entryAccounts.map((e) => [e.id, e.systemKey ?? null])));
+  const numW = $derived(list ? numberWidth(list.accounts) : null);
+  /** After a move the moved row shows in its new place: every account above it is opened. */
+  // The new parent did not move, so the chart as read before the move knows every account above it.
+  async function moved(text: string, id: string, parentId: string) {
+    const byId = new Map((list?.accounts ?? []).map((a) => [a.id, a]));
+    const next = new Set(closed);
+    for (let p: string | null = parentId; p; p = byId.get(p)?.parentId ?? null) next.delete(p);
+    keepClosed(entity.id, (closed = next));
+    await invalidateAll();
+    done(text, id);
+  }
   // Hand entries (POLY-211): New journal entry on an account, Set opening balance, the toast after one posts, and the offer after Add account.
   let entering = $state<CategoryAccount | null>(null);
   let opening = $state<CategoryAccount | null>(null);
@@ -236,15 +255,16 @@
             {@const note = lock(r)}
             {@const count = under.get(r.id) ?? 0}
             {@const fig = gl ? figureOf(r) : null}
-            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined}>
+            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined} data-marked={marked === r.id ? 'true' : undefined} class:cat-deep={numW !== null} style:--lvl={r.parentId === null ? 0 : r.depth + 1}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
               <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:pr-0 max-md:pl-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
-              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pr-1 max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
+              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pr-1 max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 20, 20)}px" style:--ind-sm="{indent(r, 16, 16)}px">
                 <span class="flex min-w-0 items-start gap-1.5">
                 {#if count > 0}
                   <button type="button" class="cat-toggle text-muted-foreground hover:bg-accent focus-visible:ring-ring -ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none" aria-expanded={isOpen(r.id)} aria-label="{isOpen(r.id) ? F.collapse : F.expand} {r.number} {r.name}" onclick={() => toggle(r.id)}><Icon name={isOpen(r.id) ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
-                {:else if r.parentId === null || r.depth === 0}
-                  <span class="-ml-1 size-6 shrink-0" aria-hidden="true"></span>
+                {:else}
+                  <!-- DESIGN f7992b36: a row with nothing under it keeps the toggle's room, so a child never starts left of its parent's name. -->
+                  <span class="cat-toggle-spacer -ml-1 size-6 shrink-0" aria-hidden="true"></span>
                 {/if}
                 <span class="min-w-0 pt-0.5">
                 <!-- "Less:" is drawn for the eye; the Contra badge says it to a screen reader, and the row keeps the account's own name. -->{#if fig?.less}<span class="text-muted-foreground" aria-hidden="true">{G.less}{' '}</span>{/if}
@@ -257,7 +277,8 @@
                 </span>
                 </span>
               </td>
-              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:empty:hidden">
+              <!-- DESIGN 7f6d0e67: on a phone the second line starts at its name's edge (the indent and the toggle's room). -->
+              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:pl-[calc(0.5rem+var(--ind-sm)+1.625rem)] max-md:empty:hidden" style:--ind-sm="{indent(r, 16, 16)}px">
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
               {#if fig}
@@ -276,6 +297,8 @@
                     oninactive={() => fromMenu(`am-${r.id}-btn`, () => (deactivating = r))}
                     onactive={() => makeActive(r)}
                     onremove={() => fromMenu(`am-${r.id}-btn`, () => (removing = r))}
+                    onmove={() => fromMenu(`am-${r.id}-btn`, () => (moving = r))}
+                    targets={() => targetsOf(r)}
                   />
                 {:else if canManage && r.add}
                   <button type="button" aria-haspopup="dialog" class="{btn} max-md:px-1.5" aria-label={C.addUnder(`${r.number} ${r.name}`)} onclick={(e) => open(e, () => (adding = { parentId: r.id }))}><Icon name="plus" class="size-4" /><span class="max-md:sr-only">{C.add}</span></button>
@@ -286,7 +309,7 @@
             </tr>
             {#if r.id === tail}
               {#each computed as c (c.key)}
-                <tr class="border-border border-b max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start" data-testid="computed-line">
+                <tr class="border-border border-b max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start" data-testid="computed-line" class:cat-deep={numW !== null} class:cat-nonum={numW !== null} style:--lvl="1">
                   <td class="px-4 py-2 max-md:pr-0 max-md:pl-3"></td>
                   <!-- Level with 3100 and 3200: their toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
                   <td class="py-2 pr-2 pl-[calc(0.5rem+1.625rem)] max-md:pr-1 max-md:col-start-2">
@@ -340,6 +363,9 @@
 {/if}
 {#if deactivating}
   <InactiveDialog {entity} account={deactivating} returnFocus={back} onchanged={done} onclose={() => (deactivating = null)} />
+{/if}
+{#if moving && list}
+  <MoveDialog {entity} {list} account={moving} targets={targetsOf(moving)} {systemKeys} returnFocus={back} onmoved={moved} onclose={(reload) => ((moving = null), reload && invalidateAll())} />
 {/if}
 {#if removing}
   <RemoveDialog {entity} account={removing} returnFocus={back} onremoved={(t) => (toast = { text: t, refused: false })} onclose={() => (removing = null)} />

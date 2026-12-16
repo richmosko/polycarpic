@@ -4,14 +4,17 @@
 // clear codes sent before a statement is, and the codes the routes map. The number is computed here, with the parent row locked.
 import { sql, type Tx } from '@poly/db';
 import { LedgerInputError, LedgerRefused } from './errors.ts';
-import { guarded, nextChildNumber, refused } from './internal.ts';
+import { CHILD_PARENT_MAX, guarded, nextChildNumber, refused } from './internal.ts';
 
 import { CUSTODIAL_TYPES, GROUP_KEYS, type ChartAdd, type ChartRow, type ChartTree, type CustodialType, type GroupKey } from './chart-types.ts';
+import type { MoveDone, MoveEnd, MovePreview, MoveRow, NatureClass } from './chart-types.ts';
+import { isReservedEquityName } from './chart-types.ts';
 import { postableAccounts } from './reads.ts';
 import { liveOpenings } from './manual-reads.ts';
 import { chartBalances, utcToday } from './gl-reads.ts';
 
 export { GROUP_KEYS };
+export { moveTargets } from './chart-types.ts';
 export type { GroupKey };
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -30,6 +33,9 @@ export function cleanAccountName(name: unknown): string {
   if (NAME_CONTROLS.test(n)) throw new LedgerInputError('bad_name', 'name takes no control or bidirectional characters');
   return n;
 }
+
+const reservedFor = (cls: ChartRow['class'], cleaned: string): boolean => cls === 'equity' && isReservedEquityName(cleaned);
+const RESERVED = (): LedgerInputError => new LedgerInputError('reserved_name', 'an equity account cannot take that name');
 
 type PgErr = { code?: unknown; constraint?: unknown; message?: unknown; cause?: unknown };
 function pgError(e: unknown): PgErr | null {
@@ -190,8 +196,10 @@ async function addAccount(tx: Tx, entityId: string, i: CreateAccountInput, at: s
     } else if (i.taxTag !== undefined) {
       throw new LedgerInputError('bad_tag', 'a tax tag belongs only under a category group');
     }
+    if (at !== null && parent.number.length > CHILD_PARENT_MAX) throw new LedgerInputError('too_deep', 'this account is nested too deep for a child');
     if (at !== null && !numberFits(parent, at)) throw new LedgerInputError('bad_number', 'the number does not fit under this parent');
     const number = at ?? (grouped ? await nextCategoryNumber(tx, entityId, parent) : await nextChildNumber(tx, entityId, parent.number));
+    if (at === null && reservedFor(parent.class, name)) throw RESERVED();
     const contra = parent.contra || (i.contra ?? false);
     const side = sideOf(parent.class, contra);
     try {
@@ -213,12 +221,13 @@ export async function renameAccount(tx: Tx, entityId: string, accountId: string,
   if (typeof accountId !== 'string' || !UUID.test(accountId)) throw new LedgerInputError('bad_id', 'accountId is not a uuid');
   const name = cleanAccountName(rawName);
   return guarded(async () => {
-    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null }>(sql`
-      SELECT a.system_key, a.custodial_account_id FROM public.ledger_account a
+    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null; class: ChartRow['class']; name: string }>(sql`
+      SELECT a.system_key, a.custodial_account_id, a.class, a.name FROM public.ledger_account a
        WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
     const a = found.rows[0];
     if (!a) throw new LedgerRefused();
     if (a.system_key !== null || a.custodial_account_id !== null) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
+    if (name !== a.name && reservedFor(a.class, name)) throw RESERVED();
     try {
       await tx.execute(sql`UPDATE public.ledger_account SET name = ${name} WHERE entity_id = ${entityId}::uuid AND id = ${accountId}::uuid`);
     } catch (e) {
@@ -253,12 +262,13 @@ export async function editAccount(tx: Tx, entityId: string, accountId: string, i
   if (typeof i.contra !== 'boolean') throw new LedgerInputError('invalid', 'contra is true or false');
   const name = cleanAccountName(i.name);
   return guarded(async () => {
-    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null; name: string; contra: boolean }>(sql`
-      SELECT a.system_key, a.custodial_account_id, a.name, a.contra FROM public.ledger_account a
+    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null; name: string; contra: boolean; class: ChartRow['class'] }>(sql`
+      SELECT a.system_key, a.custodial_account_id, a.name, a.contra, a.class FROM public.ledger_account a
        WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
     const a = found.rows[0];
     if (!a) throw new LedgerRefused();
     if (a.system_key !== null || a.custodial_account_id !== null) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
+    if (name !== a.name && reservedFor(a.class, name)) throw RESERVED();
     try {
       if (name !== a.name) {
         await tx.execute(sql`UPDATE public.ledger_account SET name = ${name} WHERE entity_id = ${entityId}::uuid AND id = ${accountId}::uuid`);
@@ -461,7 +471,7 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
       custodial: r.c_id === null ? null : { id: r.c_id, name: r.c_name!, institution: r.c_institution!, accountType: r.c_type!, numberLast4: r.c_mask },
       postable: postable.has(r.id),
       inactive: r.inactive,
-      add: manager && !closed ? addFor(r.system_key) : null,
+      add: manager && !closed && r.number.length <= CHILD_PARENT_MAX ? addFor(r.system_key) : null,
       canRename: manager && own,
       canDeactivate: manager && own && !r.inactive && !hasActiveChild.has(r.id) && (category || !balanceHeld.has(r.id)),
       canReactivate: manager && own && r.inactive,
@@ -474,6 +484,8 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
       canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,
       canAdjust: locked && manager && !r.inactive && feedRanges.length > 0,
       feedRanges,
+      canMove: manager && own,
+      systemKey: r.system_key,
       // POLY-206: from the one aggregate query below (G9).
       balance: balances.byAccount.get(r.id)?.balance ?? '0.00',
       total: balances.byAccount.get(r.id)?.total ?? '0.00',
@@ -482,4 +494,123 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];
   return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes,
     asOf: balances.asOf, period: balances.period, equity: balances.equity };
+}
+
+const NATURES: readonly string[] = ['cash', 'fixed_income', 'marketable', 'alternative'];
+const natureOf = (n: string | null): NatureClass | null => (n !== null && NATURES.includes(n) ? (n as NatureClass) : null);
+
+/** POLY-212 §6: a move's database refusal as its code, read by how the message ends; null for anything else. */
+function moveRefusal(e: unknown): LedgerInputError | null {
+  const p = pgError(e);
+  if (p === null) return null;
+  if (p.code === '40P01' || p.code === '40001') return new LedgerInputError('busy', 'the chart is busy; try again');
+  if (p.code === '23505') {
+    if (p.constraint === 'ledger_account_sibling_name_key') return new LedgerInputError('duplicate', 'an account of that name is already under this parent');
+    if (p.constraint === 'ledger_account_entity_id_number_key') return new LedgerInputError('preview_stale', 'the numbers changed since the preview');
+    return null;
+  }
+  const m = messageOf(e, '23514');
+  if (m === null) return null;
+  const code: LedgerInputError['code'] | null =
+    m.endsWith('is a system or custodial account; it cannot be moved') ? 'not_editable'
+    : /is already under account [0-9a-f-]+$/.test(m) ? 'same_parent'
+    : m.endsWith('cannot move under itself or an account beneath it') ? 'cycle'
+    : /(cannot move under|cannot sit under) account [0-9a-f-]+$/.test(m) ? 'bad_parent'
+    : / differs from its parent's class [a-z]+$/.test(m) ? 'wrong_class'
+    : m.endsWith('under a category group needs a tax tag') || m.endsWith('does not belong to its group') ? 'bad_tag'
+    : m.endsWith('is under a contra account and must be contra too') ? 'contra_parent'
+    : m.endsWith('moves more than 500 accounts') ? 'move_too_large'
+    : /has no numbers left under account [0-9a-f-]+$/.test(m) ? 'range_full'
+    : m.endsWith('would be nested too deep') || m.endsWith('is nested too deep') ? 'too_deep'
+    : m.endsWith('move preview is out of date') ? 'preview_stale'
+    : null;
+  return code === null ? null : new LedgerInputError(code, m.replace(/^ledger account [0-9a-f-]+ /, ''));
+}
+
+function moveIds(entityId: string, accountId: string, parentId: string): void {
+  for (const [n, v] of [['entityId', entityId], ['accountId', accountId], ['parentId', parentId]] as const) {
+    if (typeof v !== 'string' || !UUID.test(v)) throw new LedgerInputError('bad_id', `${n} is not a uuid`);
+  }
+}
+
+type PlanRow = { id: string; depth: number; from_number: string; to_number: string; from_nature: string | null; to_nature: string | null };
+
+/**
+ * POLY-212 §6: what a move of `accountId` under `parentId` would do, as the signed-in manager (app.ledger_account_move_plan under RLS), then the
+ * name check the plan cannot make (F-A): a same-named child of the target is `duplicate`. A refused move throws its code (§6's table); a caller who
+ * is not a manager, an unseen account or target, or a malformed id is `not_found`.
+ */
+export async function moveAccountPreview(tx: Tx, entityId: string, accountId: string, parentId: string): Promise<MovePreview> {
+  moveIds(entityId, accountId, parentId);
+  return guarded(async () => {
+    let plan: PlanRow[];
+    try {
+      plan = (await tx.execute<PlanRow>(sql`
+        SELECT p.id, p.depth, p.from_number, p.to_number, p.from_nature, p.to_nature
+          FROM app.ledger_account_move_plan(${entityId}::uuid, ${accountId}::uuid, ${parentId}::uuid) WITH ORDINALITY AS p(id, depth, from_number, to_number, from_nature, to_nature, o)
+         ORDER BY p.o`)).rows;
+    } catch (e) {
+      throw moveRefusal(e) ?? e;
+    }
+    if (plan.length === 0) throw new LedgerRefused();
+    const clash = await tx.execute<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM public.ledger_account c
+       WHERE c.entity_id = ${entityId}::uuid AND c.parent_id = ${parentId}::uuid AND c.id <> ${accountId}::uuid
+         AND c.system_key IS NULL AND c.custodial_account_id IS NULL
+         AND lower(c.name) = (SELECT lower(a.name) FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid)`);
+    if ((clash.rows[0]?.n ?? 0) > 0) throw new LedgerInputError('duplicate', 'an account of that name is already under the target');
+    const ends = await tx.execute<{ role: 'account' | 'from' | 'to'; id: string; number: string; name: string }>(sql`
+      SELECT 'account' AS role, a.id, a.number, a.name FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid
+      UNION ALL
+      SELECT 'from', f.id, f.number, f.name FROM public.ledger_account a JOIN public.ledger_account f ON f.entity_id = a.entity_id AND f.id = a.parent_id
+       WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid
+      UNION ALL
+      SELECT 'to', t.id, t.number, t.name FROM public.ledger_account t WHERE t.entity_id = ${entityId}::uuid AND t.id = ${parentId}::uuid`);
+    const end = (role: 'account' | 'from' | 'to'): MoveEnd => {
+      const r = ends.rows.find((x) => x.role === role);
+      if (!r) throw new LedgerRefused();
+      return { id: r.id, number: r.number, name: r.name };
+    };
+    const rows = await namedRows(tx, entityId, plan);
+    const from = natureOf(plan[0]!.from_nature);
+    const to = natureOf(plan[0]!.to_nature);
+    return { account: end('account'), from: end('from'), to: end('to'), rows, nature: from === to ? null : { from, to }, expect: plan.map((p) => p.to_number) };
+  });
+}
+
+/** The plan's rows with their names, read under RLS; a row the caller cannot see is `not_found`. */
+async function namedRows(tx: Tx, entityId: string, plan: { id: string; depth: number; from_number: string; to_number: string }[]): Promise<MoveRow[]> {
+  const names = await tx.execute<{ id: string; name: string }>(sql`
+    SELECT a.id, a.name FROM public.ledger_account a
+     WHERE a.entity_id = ${entityId}::uuid AND a.id IN (${sql.join(plan.map((p) => sql`${p.id}::uuid`), sql`, `)})`);
+  const byId = new Map(names.rows.map((r) => [r.id, r.name]));
+  return plan.map((p) => {
+    const name = byId.get(p.id);
+    if (name === undefined) throw new LedgerRefused();
+    return { id: p.id, name, depth: p.depth, from: p.from_number, to: p.to_number };
+  });
+}
+
+/**
+ * POLY-212 §2: move `accountId` under `parentId` through app.move_ledger_account. `expect` is the preview's `expect`; numbers that differ now are
+ * `preview_stale` and nothing is written. Codes as the preview's, with `duplicate` from the sibling name index, and `busy` for a lock race or a
+ * transaction that is not read committed.
+ */
+export async function moveAccount(tx: Tx, entityId: string, accountId: string, parentId: string, expect: string[]): Promise<MoveDone> {
+  moveIds(entityId, accountId, parentId);
+  if (!Array.isArray(expect) || expect.some((x) => typeof x !== 'string')) throw new LedgerInputError('invalid', 'expect is a list of numbers');
+  return guarded(async () => {
+    let done: { id: string; depth: number; from_number: string; to_number: string }[];
+    try {
+      done = (await tx.execute<{ id: string; depth: number; from_number: string; to_number: string }>(sql`
+        SELECT m.id, m.depth, m.from_number, m.to_number
+          FROM app.move_ledger_account(${entityId}::uuid, ${accountId}::uuid, ${parentId}::uuid,
+                                       ${expect.length === 0 ? sql`ARRAY[]::text[]` : sql`ARRAY[${sql.join(expect.map((x) => sql`${x}`), sql`, `)}]::text[]`})
+               WITH ORDINALITY AS m(id, depth, from_number, to_number, o)
+         ORDER BY m.o`)).rows;
+    } catch (e) {
+      throw moveRefusal(e) ?? e;
+    }
+    return { rows: await namedRows(tx, entityId, done) };
+  });
 }

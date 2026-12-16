@@ -74,21 +74,21 @@ describe('S2: the contra definer', () => {
 
 describe('S7: the trigger catalog on ledger_account', () => {
   // Mutant: any BEFORE UPDATE trigger added beside these (a later one that writes NEW.contra or NEW.normal_side skips C1-C5); _46 on all columns.
-  it('BEFORE UPDATE row triggers are exactly _40_parent_lock, _45_lifecycle, _46_contra, all ENABLE ALWAYS', () => {
+  it('BEFORE UPDATE row triggers are exactly _30_shape (POLY-212: UPDATE OF parent_id, number, nature_class), _40_parent_lock, _45_lifecycle, _46_contra, all ENABLE ALWAYS', () => {
     expect(q(`SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.ledger_account'::regclass AND NOT tgisinternal
       AND (tgtype & 2) <> 0 AND (tgtype & 16) <> 0 AND (tgtype & 1) <> 0 ORDER BY tgname`)).toEqual([
-      ['ledger_account_40_parent_lock', 'A'], ['ledger_account_45_lifecycle', 'A'], ['ledger_account_46_contra', 'A']]);
+      ['ledger_account_30_shape', 'A'], ['ledger_account_40_parent_lock', 'A'], ['ledger_account_45_lifecycle', 'A'], ['ledger_account_46_contra', 'A']]);
   });
   it('_46_contra is BEFORE UPDATE OF contra only, FOR EACH ROW, on app.ledger_account_contra()', () => {
     const def = q(`SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgname = 'ledger_account_46_contra'`)[0]![0]!;
     expect(def).toMatch(/BEFORE UPDATE OF contra ON public\.ledger_account FOR EACH ROW EXECUTE FUNCTION app\.ledger_account_contra\(\)$/);
   });
   // Mutant (S1): OF widened but WHEN left on name and inactive_at.
-  it('_50_audit_account_upd is AFTER UPDATE OF name, inactive_at, contra with the ruled WHEN, ENABLE ALWAYS', () => {
+  it('_50_audit_account_upd is AFTER UPDATE OF name, inactive_at, contra (POLY-212: then parent_id, number, nature_class) with the ruled WHEN, ENABLE ALWAYS', () => {
     const r = q(`SELECT tgenabled, pg_get_triggerdef(oid) FROM pg_trigger WHERE tgname = 'ledger_account_50_audit_account_upd'`);
     expect(r[0]![0]).toBe('A');
     const def = r[0]![1]!;
-    expect(def).toMatch(/AFTER UPDATE OF name, inactive_at, contra ON public\.ledger_account FOR EACH ROW WHEN/);
+    expect(def).toMatch(/AFTER UPDATE OF name, inactive_at, contra, parent_id, number, nature_class ON public\.ledger_account FOR EACH ROW WHEN/);
     expect(def).toMatch(/new\.contra IS DISTINCT FROM old\.contra/i);
     expect(def).toMatch(/old\.system_key IS NULL/i);
     expect(def).toMatch(/old\.custodial_account_id IS NULL/i);

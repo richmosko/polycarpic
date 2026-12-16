@@ -1,12 +1,12 @@
 // The account writes (ruling §8). An error body is a code and nothing else; the page maps the code to the drawn words.
-export type AccountCode = 'duplicate' | 'bad_name' | 'range_full' | 'bad_parent' | 'bad_tag' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'contra_has_entries' | 'contra_has_children' | 'contra_parent';
+export type AccountCode = 'duplicate' | 'bad_name' | 'reserved_name' | 'range_full' | 'too_deep' | 'bad_parent' | 'bad_tag' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use' | 'contra_has_entries' | 'contra_has_children' | 'contra_parent';
 export type AccountAnswer =
   | { ok: true; id: string; number: string }
   | { ok: false; status: number; code: AccountCode | 'not_found' | 'sign_in' | 'failed' };
 /** Kept for the screens that named the answer after the categories. */
 export type CategoryAnswer = AccountAnswer;
 
-const KNOWN = new Set<string>(['duplicate', 'bad_name', 'range_full', 'bad_parent', 'bad_tag', 'not_editable', 'has_children', 'has_balance', 'in_use', 'contra_has_entries', 'contra_has_children', 'contra_parent']);
+const KNOWN = new Set<string>(['duplicate', 'bad_name', 'reserved_name', 'range_full', 'too_deep', 'bad_parent', 'bad_tag', 'not_editable', 'has_children', 'has_balance', 'in_use', 'contra_has_entries', 'contra_has_children', 'contra_parent']);
 
 async function call(method: 'POST' | 'PATCH' | 'DELETE', path: string, body: unknown, fetcher: typeof fetch): Promise<AccountAnswer> {
   try {

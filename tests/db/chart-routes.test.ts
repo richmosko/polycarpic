@@ -128,7 +128,7 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
     const dbRows = rowsOf(db, `SELECT id, number FROM public.ledger_account WHERE entity_id = '${w.e}' ORDER BY number COLLATE "C"`);
     expect(accounts.map((r) => [r.id, r.number])).toEqual(dbRows);
     for (const r of accounts) {
-      expect(Object.keys(r).sort(), r.number).toEqual(['add', 'balance', 'canAdjust', 'canDeactivate', 'canEnter', 'canOpen', 'canReactivate', 'canRemove', 'canRename', 'class', 'contra', 'contraLock', 'custodial', 'depth', 'feedRanges', 'group', 'id', 'inactive', 'name', 'natureClass', 'normalSide', 'number', 'opening', 'parentId', 'postable', 'taxTag', 'total']);
+      expect(Object.keys(r).sort(), r.number).toEqual(['add', 'balance', 'canAdjust', 'canDeactivate', 'canEnter', 'canMove', 'canOpen', 'canReactivate', 'canRemove', 'canRename', 'class', 'contra', 'contraLock', 'custodial', 'depth', 'feedRanges', 'group', 'id', 'inactive', 'name', 'natureClass', 'normalSide', 'number', 'opening', 'parentId', 'postable', 'systemKey', 'taxTag', 'total']);
       if (r.id === acct(db, w.e, 'suspense').id || r.parentId === null) expect([r.canRename, r.canRemove, r.canDeactivate], `${r.number} is kept by the books`).toEqual([false, false, false]);
     }
     expect(accounts.filter((r) => r.parentId === null).map((r) => r.number)).toEqual(['1000', '2000', '3000', '4000', '5000', '6000', '7000']);
@@ -150,9 +150,9 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
     const v = await get(w, 'viewer', '/chart');
     expect(v.status).toBe(200);
     // POLY-210 §8: the hints (add and the four flags) say what this caller's write would do, so a viewer's are off; everything else is the manager's.
-    const hint = ({ add, canRename, canDeactivate, canReactivate, canRemove, canEnter, canOpen, canAdjust, feedRanges, ...rest }: any) => rest; // POLY-216: canAdjust and feedStart are a manager's reads of a linked account
+    const hint = ({ add, canRename, canDeactivate, canReactivate, canRemove, canEnter, canOpen, canAdjust, feedRanges, canMove, ...rest }: any) => rest; // POLY-212: canMove is a manager's hint too // POLY-216: canAdjust and feedStart are a manager's reads of a linked account
     expect(v.body.accounts.map(hint)).toEqual(m.body.accounts.map(hint));
-    expect(v.body.accounts.every((r: any) => r.add === null && !r.canRename && !r.canDeactivate && !r.canReactivate && !r.canRemove && !r.canEnter && !r.canOpen && !r.canAdjust && Array.isArray(r.feedRanges) && r.feedRanges.length === 0)).toBe(true); // Addendum 5 section 9: an empty array on every row, never null; a viewer's ranges come from the card read
+    expect(v.body.accounts.every((r: any) => r.add === null && !r.canRename && !r.canDeactivate && !r.canReactivate && !r.canRemove && !r.canEnter && !r.canOpen && !r.canAdjust && !r.canMove && Array.isArray(r.feedRanges) && r.feedRanges.length === 0)).toBe(true); // Addendum 5 section 9: an empty array on every row, never null; a viewer's ranges come from the card read
     expect(v.body.tags).toEqual(m.body.tags);
     expect([m.body.canEdit, v.body.canEdit]).toEqual([true, false]);
     expect(JSON.stringify(v.body)).not.toMatch(/number_mask|numberMask|created_by|actor/i);

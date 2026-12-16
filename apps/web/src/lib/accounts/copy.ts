@@ -1,4 +1,5 @@
 // Every word on the category screens, from DESIGN spec § Categories and tax treatments (styled-screens/categories.html). Pure; straight quotes as the spec writes them.
+import { reservedNameKey } from '@poly/ledger/chart';
 
 export const TAG_NAMES: Record<string, string> = {
   ordinary_income: 'Ordinary income',
@@ -94,14 +95,14 @@ export const tagName = (code: string | null): string | null => (code === null ? 
 export const tagGloss = (code: string): string => TAG_GLOSS[code] ?? '';
 
 export const ACCT_COPY = {
-  pageLine: (entity: string) => `Every account in ${entity}’s books, in number order, with its balance. Open an account to see its register. A manager or owner adds an account anywhere in it. Each income and expense account carries a tax treatment; a bank, brokerage or card account also has a card on `,
+  pageLine: (entity: string) => `Every account in ${entity}’s books, in number order, with its balance. Open an account to see its register. A manager or owner adds an account anywhere in it, and moves one with Move in its menu. Each income and expense account carries a tax treatment; a bank, brokerage or card account also has a card on `,
   pageLink: 'Custodial Accounts',
   add: 'Add account',
   addUnder: (label: string) => `Add an account under ${label}`,
   empty: (entity: string) => `Every account in ${entity}’s books, in number order. A manager or owner adds an account anywhere in it. Its income and expense accounts, which transactions are sorted into, start empty: add them under the four groups.`,
   emptyGroup: 'No accounts yet. Add one to sort transactions into it.',
   emptyGroupViewer: 'No accounts yet. A manager or owner adds them.',
-  viewer: (entity: string) => `You can view ${entity}’s chart of accounts. A manager or owner adds and changes its accounts.`,
+  viewer: (entity: string) => `You can view ${entity}’s chart of accounts. A manager or owner adds, moves and changes its accounts.`,
   loading: 'Loading accounts',
   lockedGains: "Kept up by the books from your lot sales; it can’t be renamed.",
   lockedLegacy: "Holds expenses posted before the expense accounts existed. Nothing new posts here, and it can’t be renamed.",
@@ -113,6 +114,13 @@ export const ACCT_COPY = {
   nameEmpty: 'Enter a name for the account.',
   nameLong: 'Use 120 characters or fewer.',
   nameChars: 'Use letters, numbers, spaces and punctuation only. This name has a hidden character in it.',
+  /** 422 reserved_name (POLY-212): the page names which of the two by the shared key; "That name" when it can't tell. */
+  nameReserved: (typed: string) => {
+    const key = reservedNameKey(typed);
+    return key === 'retained earnings' ? 'Retained earnings is worked out from the books, so no account can have that name. Choose another name.'
+      : key === 'net income' ? 'Net income is worked out from the books, so no account can have that name. Choose another name.'
+        : 'That name is worked out from the books, so no account can have it. Choose another name.';
+  },
   nameTaken: (num: string, name: string, pNum: string, pName: string) => `${num} ${name} is already under ${pNum} ${pName}. Choose another name.`,
   underLabel: 'Under',
   underPlaceholder: 'Choose where it goes…',
@@ -135,6 +143,8 @@ export const ACCT_COPY = {
   saving: 'Adding…',
   cancel: 'Cancel',
   notAdded: 'Not added.',
+  /** POLY-212 §7 (account-move.html, add-too-deep): the parent was moved deeper after Add opened. */
+  tooDeep: (p: string) => `${p} was moved after this opened, and an account under it would now need a number longer than the chart allows. Choose a place higher up.`,
   rangeFull: (p: string) => `${p} has no numbers left. Add the account under one of its accounts instead.`,
   badParent: "That place can’t hold an account. Choose another.",
   badTag: (group: string) => `That tax treatment doesn’t fit ${group}. Choose one from the list.`,

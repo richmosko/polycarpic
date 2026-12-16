@@ -28,7 +28,7 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
     } catch (e) {
       if (e instanceof LedgerRefused) return refuse(404, 'not_found');
       if (e instanceof LedgerInputError) {
-        if (e.code === 'bad_parent' || e.code === 'bad_tag' || e.code === 'bad_name' || e.code === 'range_full') return refuse(422, e.code);
+        if (e.code === 'bad_parent' || e.code === 'bad_tag' || e.code === 'bad_name' || e.code === 'reserved_name' || e.code === 'range_full' || e.code === 'too_deep') return refuse(422, e.code);
         if (e.code === 'duplicate') return refuse(409, 'duplicate');
         if (e.code === 'bad_id') return refuse(404, 'not_found');
       }

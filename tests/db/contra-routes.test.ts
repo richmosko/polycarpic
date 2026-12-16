@@ -226,7 +226,12 @@ describe('PATCH …/accounts/{id} with { name, contra } (§3, S11)', () => {
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, db);
     const id = await made(w, 'assets');
     const statuses: number[] = [];
-    for (let i = 0; i < 61; i++) statuses.push((await api('PATCH', path(w, `/accounts/${id}`), { handle: u.handle, body: { name: 'Same', contra: i % 2 === 0 } })).status);
+    // the windows are fixed epoch minutes: Date is held 1 s into the next minute, so every request shares one window (PR #247: G10 crossed a minute)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime((Math.floor(Date.now() / 60_000) + 1) * 60_000 + 1_000);
+      for (let i = 0; i < 61; i++) statuses.push((await api('PATCH', path(w, `/accounts/${id}`), { handle: u.handle, body: { name: 'Same', contra: i % 2 === 0 } })).status);
+    } finally { vi.useRealTimers(); }
     expect(statuses.slice(0, 60).every((s) => s === 200), statuses.join(',')).toBe(true);
     expect(statuses[60]).toBe(429);
   });

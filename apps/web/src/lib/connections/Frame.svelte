@@ -14,6 +14,7 @@
     onclose,
     children,
     footer,
+    heading,
   }: {
     title: string;
     step?: string;
@@ -24,6 +25,8 @@
     onclose: () => void;
     children: Snippet;
     footer: Snippet;
+    /** Drawn as the title instead of `title`, for a title with markup (Move's number in mono). */
+    heading?: Snippet;
   } = $props();
   // svelte-ignore state_referenced_locally
   const focusBack = returnFocus;
@@ -42,13 +45,14 @@
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           {#if step}<span class="text-muted-foreground mb-0.5 block text-xs">{step}</span>{/if}
-          <Dialog.Title class="text-lg font-semibold break-words">{title}</Dialog.Title>
+          <Dialog.Title class="text-lg font-semibold break-words">{#if heading}{@render heading()}{:else}{title}{/if}</Dialog.Title>
         </div>
         <button type="button" aria-label="Close" aria-disabled={busy ? 'true' : undefined} onclick={() => !busy && onclose()} class="hover:bg-accent focus-visible:ring-ring -mt-1 -mr-1 rounded-md p-1.5 focus-visible:ring-2 focus-visible:outline-none">
           <Icon name="x" class="size-4" />
         </button>
       </div>
-      <div class="mt-2 min-h-0 flex-1 overflow-y-auto text-sm">{@render children()}</div>
+      <!-- 4px of room each side, so a field's focus ring is not clipped by the scrolling body; the content stays where it was. -->
+      <div class="-mx-1 mt-2 min-h-0 flex-1 overflow-y-auto px-1 text-sm">{@render children()}</div>
       <div class="mt-5 flex flex-wrap items-center justify-end gap-2 max-md:[&>span]:w-full">{@render footer()}</div>
     </Dialog.Content>
   </Dialog.Portal>

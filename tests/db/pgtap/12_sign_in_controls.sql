@@ -95,7 +95,8 @@ CREATE VIEW pg_temp.scope_fn AS
     AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e');
 -- 1. every current_setting call names one of four settings; the name is a literal
 SELECT is((SELECT coalesce(array_agg(DISTINCT sig || ' reads ' || m[1] ORDER BY sig || ' reads ' || m[1]), '{}') FROM pg_temp.scope_fn f, LATERAL regexp_matches(f.prosrc, 'current_setting\s*\(\s*''([^'']+)''', 'g') m
-  WHERE m[1] NOT IN ('app.actor','poly.client_ip','poly.user_agent','role') AND NOT (sig = 'app.begin_export(uuid)' AND m[1] = 'transaction_isolation')), /* POLY-110 J3: begin_export's one read of the built-in isolation level */ '{}'::text[], 'no function reads a setting other than app.actor, poly.client_ip, poly.user_agent and role (a clock override would be one)');
+  WHERE m[1] NOT IN ('app.actor','poly.client_ip','poly.user_agent','role') AND NOT (sig = 'app.begin_export(uuid)' AND m[1] = 'transaction_isolation') /* POLY-110 J3: begin_export's one read of the built-in isolation level */
+    AND NOT (sig, m[1]) IN (('app.ledger_account_shape()', 'app.moved_account'), ('app.audit_account_change()', 'app.moved_account'), ('app.move_ledger_account(uuid,uuid,uuid,text[])', 'transaction_isolation'))), /* POLY-212 (seceng-212-read.md §10, T-L5): the move's provenance mark and its isolation check */ '{}'::text[], 'no function reads a setting other than app.actor, poly.client_ip, poly.user_agent and role (a clock override would be one)');
 SELECT is((SELECT array_agg(sig ORDER BY sig) FROM pg_temp.scope_fn f WHERE prosrc ~* 'current_setting' AND (SELECT count(*) FROM regexp_matches(prosrc, 'current_setting', 'gi')) <> (SELECT count(*) FROM regexp_matches(prosrc, 'current_setting\s*\(\s*''[^'']+''', 'gi'))), NULL::text[],
   'every current_setting call has a literal name (no dynamic setting name)');
 -- 2. `role` is read by exactly the three POLY-89 commit-time trigger functions and the three POLY-137 trigger definers (each passes a superuser session that has not SET ROLE: fixtures, restores)
@@ -107,7 +108,12 @@ SELECT is((SELECT coalesce(array_agg(sig || ' reads ' || m[1] ORDER BY sig || ' 
   WHERE sig IN ('app.guard_second_step_lock()','app.guard_second_step_lock_delete()','app.record_session_sign_in()','app.sign_in_address(text)') AND m[1] NOT IN ('poly.client_ip','poly.user_agent')), '{}'::text[],
   'the guard, the delete guard, the record writer and sign_in_address read only poly.client_ip and poly.user_agent');
 -- 4. no set_config, no pg_settings, no pg_show_all_settings anywhere in scope; no dynamic EXECUTE in the four
-SELECT is((SELECT array_agg(sig ORDER BY sig) FROM pg_temp.scope_fn WHERE prosrc ~* 'set_config'), NULL::text[], 'no function calls set_config (a clock override would need it)');
+-- POLY-212 (seceng-212-read.md §10, T-L5): the one exception is app.move_ledger_account, and every set_config call in it is the literal
+-- set_config('app.moved_account', <value>, true): a one-transaction provenance mark, not a clock.
+SELECT is((SELECT array_agg(sig ORDER BY sig) FROM pg_temp.scope_fn WHERE prosrc ~* 'set_config'
+    AND NOT (sig = 'app.move_ledger_account(uuid,uuid,uuid,text[])'
+      AND (SELECT count(*) FROM regexp_matches(prosrc, 'set_config', 'gi')) = (SELECT count(*) FROM regexp_matches(prosrc, 'set_config\s*\(\s*''app\.moved_account''\s*,[^,]+,\s*true\s*\)', 'gi')))),
+  NULL::text[], 'no function calls set_config (a clock override would need it), but the move writer''s app.moved_account mark, local to its transaction');
 SELECT is((SELECT array_agg(sig ORDER BY sig) FROM pg_temp.scope_fn WHERE prosrc ~* 'pg_settings|pg_show_all_settings'), NULL::text[], 'no function reads pg_settings or pg_show_all_settings');
 SELECT is((SELECT array_agg(sig ORDER BY sig) FROM pg_temp.scope_fn WHERE prosrc ~* '\mexecute\M'), NULL::text[],
   'no function in scope contains a dynamic EXECUTE (a string run that way escapes every text scan; seceng review section 14)');

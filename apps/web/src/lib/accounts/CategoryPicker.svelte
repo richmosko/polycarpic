@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /** `contra`: the account's stored side and class, for its badge after the name (POLY-215); null on a plain account; required, so no builder can drop it. */
-  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string; contra: { side: 'debit' | 'credit'; cls: 'asset' | 'liability' | 'equity' | 'income' | 'expense' } | null } & Pick<Groupable, 'group' | 'depth' | 'trail'>;
+  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null; note?: string; contra: { side: 'debit' | 'credit'; cls: 'asset' | 'liability' | 'equity' | 'income' | 'expense' } | null; /** A place a search shows but never chooses: dimmed, with this reason as its third line (Move, POLY-212). */ why?: string; /** Drawn where the path goes when the list gives none ("The group itself"). */ own?: string } & Pick<Groupable, 'group' | 'depth' | 'trail'>;
   import type { Groupable } from './picker';
 </script>
 
@@ -12,8 +12,8 @@
   import ContraBadge from './ContraBadge.svelte';
   import { fitInBox } from './fit-in-box';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
-  import { leadFirst, marked, matchSpans, searchAccounts } from './view';
-  import { entries, isGrouped, startOpen, type Entry } from './picker';
+  import { isMatch, leadFirst, marked, matchSpans, searchAccounts } from './view';
+  import { entries, flatPath, isBalanceGroup, isGrouped, startOpen, type Entry } from './picker';
 
   let {
     items,
@@ -37,6 +37,8 @@
     trigger,
     triggerClass,
     popClass,
+    dimmed = [],
+    startGroup = null,
   }: {
     items: readonly PickerItem[];
     /** An account listed first among the matches, ahead of the number order (Adjust balance: 3200 Reconciliation adjustments). */
@@ -70,6 +72,10 @@
     triggerClass?: string;
     /** Replaces the list's width and placement classes. */
     popClass?: string;
+    /** Places a search lists after its matches, dimmed and `aria-disabled`, each with its `why` (Move's left-out places). */
+    dimmed?: readonly PickerItem[];
+    /** The group the list opens on when nothing is chosen yet (Move: the account's own class or group). */
+    startGroup?: string | null;
   } = $props();
 
   let open = $state(false);
@@ -94,9 +100,12 @@
         })()
       : leadFirst(searchAccounts(items, query), leadId).map((item) => ({ kind: 'opt', key: item.id, item, depth: 0, path: item.path ?? '' })),
   );
-  const options = $derived(lines.filter((e) => e.kind === 'opt').length);
+  // A search lists the left-out places that match after the places it offers, in the order given (the account itself first).
+  const dimLines = $derived<Entry<PickerItem>[]>(query.trim() && dimmed.length > 0 ? dimmed.filter((i) => isMatch(i, query)).map((item) => ({ kind: 'opt', key: `x${item.id}`, item, depth: 0, path: grouped ? flatPath(item) : (item.path ?? '') })) : []);
+  const allLines = $derived([...lines, ...dimLines]);
+  const options = $derived(allLines.filter((e) => e.kind === 'opt').length);
   // The clear option, when there is one, is entry 0 of the keyboard order.
-  const count = $derived(lines.length + (clearLabel ? 1 : 0));
+  const count = $derived(allLines.length + (clearLabel ? 1 : 0));
 
   function show() {
     if (disabled) return;
@@ -104,6 +113,10 @@
     query = '';
     active = 0;
     ({ open: open_, showBalance } = startOpen(items, value));
+    if (value === null && startGroup !== null) {
+      open_ = new Set([startGroup]);
+      showBalance = isBalanceGroup({ number: startGroup, name: '' });
+    }
     // Grouped, the chosen account is the active line (its group is open), so the highlight starts where the value is.
     if (grouped) {
       const at = entries(items, { query: '', open: open_, showBalance }).findIndex((e) => e.kind === 'opt' && e.item.id === value);
@@ -135,8 +148,10 @@
     const clear = clearLabel !== undefined;
     if (clear && i === 0) onchoose(null);
     else {
-      const e = lines[clear ? i - 1 : i];
+      const e = allLines[clear ? i - 1 : i];
       if (!e) return;
+      // A left-out place is there to say why; it chooses nothing and the list stays open.
+      if (e.kind === 'opt' && e.item.why) return;
       // A header opens or closes its group and the balance-sheet line shows its groups; neither chooses.
       if (e.kind === 'grp') return toggleGroup(e.group.number);
       if (e.kind === 'sect') return void (showBalance = true);
@@ -207,7 +222,7 @@
             <button type="button" tabindex="-1" class={row} onclick={() => choose(0)} onmousemove={() => (active = 0)}>{clearLabel}</button>
           </li>
         {/if}
-        {#each lines as line, n (line.key)}
+        {#each allLines as line, n (line.key)}
           {@const idx = clearLabel ? n + 1 : n}
           {#if line.kind === 'sect'}
             <li role="presentation" id="{id}-opt-{idx}" class="text-muted-foreground px-3 pt-2 pb-1 text-xs font-medium {active === idx ? 'bg-accent' : ''}">{PICKER_COPY.balanceLine(line.count)}<button type="button" tabindex="-1" class="text-foreground underline underline-offset-2" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>{PICKER_COPY.balanceShow}</button></li>
@@ -222,12 +237,13 @@
           {:else}
           {@const it = line.item}
           {@const parts = marked(it.name, query.trim() ? matchSpans(it, query) : null)}
-          <li role="option" id="{id}-opt-{idx}" aria-selected={it.id === value} class:bg-accent={active === idx}>
-            <button type="button" tabindex="-1" class={row} onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
+          <li role="option" id="{id}-opt-{idx}" aria-selected={it.id === value} aria-disabled={it.why ? 'true' : undefined} class:bg-accent={active === idx && !it.why}>
+            <button type="button" tabindex="-1" class="{row} {it.why ? 'text-muted-foreground cursor-default' : ''}" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
               <span class="w-4 shrink-0">{#if it.id === value}<Icon name="check" class="size-4" />{/if}</span>
-              <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>{' '}<span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
-                <span class="block">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
-                {#if line.path}<span class="text-muted-foreground block text-xs">{line.path}</span>{/if}
+              <span class="text-muted-foreground min-w-24 shrink-0 text-left font-mono whitespace-nowrap">{it.number}</span>{' '}<span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
+                <span class="block {it.why ? 'text-muted-foreground' : ''}">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
+                {#if line.path || it.own}<span class="text-muted-foreground block text-xs">{line.path || it.own}</span>{/if}
+                {#if it.why}<span class="text-muted-foreground mt-0.5 block text-xs leading-snug whitespace-normal">{it.why}</span>{/if}
                 <!-- On a phone the tax badge sits in the name column, under the path (DESIGN § Chart templates, "The picker, grouped"). -->
                 {#if it.tag}<span class="text-muted-foreground block text-xs md:hidden">{tagName(it.tag)}</span>{/if}
                 {#if it.note}<span class="text-muted-foreground block text-xs italic">{it.note}</span>{/if}

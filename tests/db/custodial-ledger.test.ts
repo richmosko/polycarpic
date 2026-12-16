@@ -67,7 +67,12 @@ describe('frozen columns: one refusal per column (S3.1, S6 row 3b)', () => {
 describe('the parent lock (S3.2, S6 row 7)', () => {
   const lock = (id: string) => `ledger account ${id} is a custodian sub-account; its parent cannot change`;
   // POLY-65 (ruling §4): poly_app holds no UPDATE on parent_id any more (chart-shape pins that), so the lock is proved where a role can still reach it: the superuser, whose trigger is ENABLE ALWAYS.
-  const reparent = async (_who: string, id: string, to: string) => { const r = runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${id}';`); expect(r.ok, 'expected a refusal').toBe(false); return { code: r.sqlstate, message: /ERROR:\s+[0-9A-Z]{5}:\s+(.*)/.exec(r.err)?.[1] ?? '' }; };
+  // POLY-212 (ruling §5): 30_shape now fires on UPDATE OF parent_id and refuses every role but poly_journal first (42501), so the lock is isolated by
+  // disabling 30_shape inside the statement's own transaction (seceng-212-read SC5). `alone` rolls back; `alonePass` re-arms ALWAYS and commits.
+  const alone = (sql: string, replica = false) => runAs(f.db, null, `BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape;\n${sql}\nROLLBACK;`, { replica });
+  const alonePass = (sql: string) => sup(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape; ${sql}; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; COMMIT;`);
+  const reparent = async (_who: string, id: string, to: string) => { const r = alone(`UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${id}';`); expect(r.ok, 'expected a refusal').toBe(false); return { code: r.sqlstate, message: /ERROR:\s+[0-9A-Z]{5}:\s+(.*)/.exec(r.err)?.[1] ?? '' }; };
+  const sysLock = (id: string) => `ledger account ${id} is a system account; its parent cannot change`;
   // Mutant 7 of S7: a trigger that tests custodial_account_id only, or nature_class only. Each column alone.
   it('re-parenting an account with custodial_account_id only (nature null) is refused 23514 and the parent is unchanged', async () => {
     const id = acct(E, { parent: cashParent(), cust: custodial() });
@@ -75,10 +80,11 @@ describe('the parent lock (S3.2, S6 row 7)', () => {
     expect([r.code, r.message]).toEqual(['23514', lock(id)]);
     expect(one(`SELECT parent_id FROM public.ledger_account WHERE id = '${id}'`)).toBe(cashParent());
   });
-  it('re-parenting an account with nature_class only (the seeded Fixed income, no custodian) is refused 23514', async () => {
+  // POLY-212 Addendum 1 MF2: the nature part of the first branch is gone; the seeded Fixed income is a system row, so the system-and-root branch refuses it.
+  it('re-parenting the seeded Fixed income (nature_class, system_key, no custodian) is refused 23514 by the system branch', async () => {
     const seeded = parentNo(E, '12');
     const r = await reparent(ID.manager, seeded, acct(E, { name: 'new parent' }));
-    expect([r.code, r.message]).toEqual(['23514', lock(seeded)]);
+    expect([r.code, r.message]).toEqual(['23514', sysLock(seeded)]);
     expect(one(`SELECT parent_id FROM public.ledger_account WHERE id = '${seeded}'`)).toBe(parentNo(E, '1'));
   });
   it('both set: refused as well', async () => {
@@ -91,7 +97,7 @@ describe('the parent lock (S3.2, S6 row 7)', () => {
   it('an account with both null re-parents (positive); a custodian sub-account renames (positive)', async () => {
     const plain = acct(E, { parent: parentNo(E, '1') });
     const to = acct(E, { parent: parentNo(E, '1'), name: 'other parent' });
-    sup(`UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${plain}'`);
+    alonePass(`UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${plain}'`);
     expect(one(`SELECT parent_id FROM public.ledger_account WHERE id = '${plain}'`)).toBe(to);
     const sub = acct(E, { parent: cashParent(), cust: custodial() });
     await f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET name = 'Bank Y checking ··1234' WHERE id = '${sub}'`));
@@ -100,6 +106,7 @@ describe('the parent lock (S3.2, S6 row 7)', () => {
   // Mutant: setting parent_id to its own value counts as a change (IS DISTINCT FROM, not <>).
   it('an UPDATE that leaves the parent unchanged is allowed on a custodian sub-account', async () => {
     const sub = acct(E, { parent: cashParent(), cust: custodial() });
+    // POLY-212 G3: run with 30_shape armed; its UPDATE branch returns at once when none of the three values changes.
     sup(`UPDATE public.ledger_account SET parent_id = parent_id, name = 'same parent' WHERE id = '${sub}'`);
     expect(one(`SELECT name FROM public.ledger_account WHERE id = '${sub}'`)).toBe('same parent');
   });
@@ -110,8 +117,13 @@ describe('the parent lock (S3.2, S6 row 7)', () => {
     expect(one(`SELECT tgfoid::regproc::text FROM pg_trigger WHERE tgname = 'ledger_account_40_parent_lock'`)).toBe('app.refuse_custodial_reparent');
     const sub = acct(E, { parent: cashParent(), cust: custodial() });
     const other = acct(E);
-    expectRefused(runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${other}' WHERE id = '${sub}';`, { replica: true }), '23514', lock(sub), 'replica');
-    expectRefused(runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${other}' WHERE id = '${sub}';`), '23514', lock(sub), 'superuser');
+    expectRefused(alone(`UPDATE public.ledger_account SET parent_id = '${other}' WHERE id = '${sub}';`, true), '23514', lock(sub), 'replica');
+    expectRefused(alone(`UPDATE public.ledger_account SET parent_id = '${other}' WHERE id = '${sub}';`), '23514', lock(sub), 'superuser');
+    // POLY-212: with 30_shape armed the superuser meets its 42501 first, in replica mode too (ENABLE ALWAYS).
+    const RLS_TEXT = 'new row violates row-level security policy for table "ledger_account"';
+    expectRefused(runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${other}' WHERE id = '${sub}';`, { replica: true }), '42501', RLS_TEXT, 'replica, 30_shape armed');
+    expectRefused(runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${other}' WHERE id = '${sub}';`), '42501', RLS_TEXT, 'superuser, 30_shape armed');
+    expect(one(`SELECT tgenabled FROM pg_trigger WHERE tgname = 'ledger_account_30_shape'`)).toBe('A');
   });
 });
 

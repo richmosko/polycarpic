@@ -20,7 +20,7 @@ const idsOf = (params: { id?: string; accountId?: string }): Ids | null => {
 function answer(e: unknown, removing: boolean): Response {
   if (e instanceof LedgerRefused) return refuse(404, 'not_found');
   if (e instanceof LedgerInputError) {
-    if (e.code === 'bad_name' || e.code === 'not_editable' || e.code === 'has_balance') return refuse(422, e.code);
+    if (e.code === 'bad_name' || e.code === 'reserved_name' || e.code === 'not_editable' || e.code === 'has_balance') return refuse(422, e.code);
     if (e.code === 'has_children') return refuse(removing ? 409 : 422, 'has_children');
     if (e.code === 'duplicate') return refuse(409, 'duplicate');
     if (e.code === 'in_use') return refuse(409, 'in_use');

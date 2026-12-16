@@ -11,6 +11,10 @@ import {
   registerQuery,
   accepted,
   accountChanged,
+  accountMoved,
+  moveAccountBody,
+  movePreview,
+  movePreviewQuery,
   chartTree,
   accountMade,
   accountParams,
@@ -152,11 +156,21 @@ const postingRefusals = {
 /** The category and bank-category routes (POLY-65 ruling §8, S22): a viewer, a non-member and an unknown id all answer 404 not_found. */
 const categoryRefusals = {
   400: refusal('invalid'),
-  422: refusal('bad_parent, bad_tag, bad_name, range_full, not_editable, has_balance or contra_parent'),
+  422: refusal('bad_parent, bad_tag, bad_name, reserved_name, range_full, too_deep, not_editable, has_balance or contra_parent'),
   ...changing,
   404: refusal('not_found: no such entity, parent or account, or the caller may not write here'),
   409: refusal('duplicate, stale, has_children, in_use, contra_has_entries or contra_has_children'),
   415: notJson,
+  429: refusal('too_many'),
+};
+
+/** The move routes (POLY-212 §6, Addendum 1): managers and owners; anyone else is the one 404. */
+const moveRefusals = {
+  400: refusal('invalid'),
+  ...changing,
+  404: refusal('not_found: no such entity, account or target, a malformed id, or the caller is not a manager'),
+  409: refusal('preview_stale, duplicate or busy'),
+  422: refusal('not_editable, same_parent, cycle, bad_parent, wrong_class, bad_tag, contra_parent, range_full, too_deep or move_too_large (more than 500 accounts)'),
   429: refusal('too_many'),
 };
 
@@ -282,6 +296,20 @@ export const ROUTES: readonly ApiRoute[] = [
     summary: 'Remove an account nothing has used (managers and owners)',
     request: { params: accountParams },
     responses: { 204: ok('Removed'), ...categoryRefusals },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/accounts/{accountId}/move-preview',
+    summary: "Move preview: every old and new number a move under ?parentId= gives, the Allocation notice, and the expect Save sends back; a refused move answers its code (managers and owners)",
+    request: { params: accountParams, query: movePreviewQuery },
+    responses: { 200: ok('The preview', movePreview), ...moveRefusals },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/accounts/{accountId}/move',
+    summary: "Move an account under another parent; the app renumbers it and everything under it. Numbers that changed since the preview are preview_stale and nothing is written (managers and owners)",
+    request: { params: accountParams, body: moveAccountBody },
+    responses: { 200: ok('Moved: the rows as written', accountMoved), ...moveRefusals, 415: notJson },
   },
   {
     method: 'GET',
