@@ -4,6 +4,7 @@
 // composer (app.visible_entities() in the same snapshot), never from a client. The query reaches to_tsquery as one bound parameter built of
 // letter-and-digit tokens only. No statement here names raw_transaction_payload or selects raw_transaction.memo.
 import { sql, type Tx } from '@poly/db';
+import { linkedLegs } from './manual-reads.ts';
 
 type SQL = ReturnType<typeof sql>;
 
@@ -39,6 +40,8 @@ export interface SearchPostedHit {
   memoMatch: string | null;
   /** The bank row's signed amount, or a hand entry's sum of debits. */
   amount: string;
+  /** A hand entry's linked leg, signed (debit positive), as Posted reads it (linkedLegs: an adjustment or an opening on a locked account); else null. */
+  signedAmount: string | null;
   currency: string;
   /** The custodial account's name (else the provider account's) for a bank row; for a hand entry, its first custodial line's. */
   bankAccount: string | null;
@@ -147,8 +150,8 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
   const rawIds = units.filter((u) => u.kind === 'bank').map((u) => u.id);
   const entryIds = [...new Set(units.map((u) => u.entry_id))];
   // Per entry: its non-custodial lines' account names, its first matching memo, its first custodial line's account, the sum of its debits.
-  const entries = await tx.execute<{ entry_id: string; description: string; debits: string; currency: string; custodial: string | null; categories: string[]; memo_match: string | null }>(sql`
-    SELECT e.id AS entry_id, e.description,
+  const entries = await tx.execute<{ entry_id: string; source_ref: string | null; entity_id: string; description: string; debits: string; currency: string; custodial: string | null; categories: string[]; memo_match: string | null }>(sql`
+    SELECT e.id AS entry_id, e.source_ref, e.entity_id, e.description,
            coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0)::text AS debits,
            min(l.currency) AS currency,
            (array_agg(c.name ORDER BY l.line_no) FILTER (WHERE c.id IS NOT NULL))[1] AS custodial,
@@ -159,8 +162,15 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
       JOIN public.ledger_account a ON a.entity_id = l.entity_id AND a.id = l.account_id
       LEFT JOIN public.custodial_account c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
      WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.id = ANY(${sql.param(entryIds)}::uuid[])
-     GROUP BY e.id, e.description`);
+     GROUP BY e.id, e.source_ref, e.entity_id, e.description`);
   const byEntry = new Map(entries.rows.map((r) => [r.entry_id, r]));
+  // Posted's own read of a hand entry's linked leg, per entity (a hand entry's id is its entry id).
+  const hand = new Set(units.filter((u) => u.kind === 'hand').map((u) => u.entry_id));
+  const signed = new Map<string, string>();
+  for (const entityId of new Set(entries.rows.filter((r) => hand.has(r.entry_id)).map((r) => r.entity_id))) {
+    const legs = await linkedLegs(tx, entityId, entries.rows.filter((r) => r.entity_id === entityId && hand.has(r.entry_id)).map((r) => ({ id: r.entry_id, source_ref: r.source_ref })));
+    for (const [id, l] of legs) signed.set(id, l.signed);
+  }
   const raws = rawIds.length === 0 ? new Map<string, { payee: string; amount: string; currency: string; bank_account: string }>() : new Map(
     (await tx.execute<{ id: string; payee: string; amount: string; currency: string; bank_account: string }>(sql`
       SELECT r.id, r.payee, r.amount::text, r.currency, coalesce(c.name, p.name) AS bank_account
@@ -186,6 +196,7 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
       categories: d.categories,
       memoMatch: d.memo_match,
       amount: d.amount,
+      signedAmount: u.kind === 'hand' ? (signed.get(u.entry_id) ?? null) : null,
       currency: d.currency,
       bankAccount: d.bank_account,
     };

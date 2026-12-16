@@ -711,6 +711,7 @@ const searchPostedFields = {
   categories: z.array(z.string()),
   memoMatch: z.string().nullable(),
   amount: z.string(),
+  signedAmount: z.string().nullable(),
   currency: z.string(),
   bankAccount: z.string().nullable(),
 };

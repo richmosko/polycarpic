@@ -112,6 +112,7 @@ const clean = <H extends SearchPostedHit>(h: H): H => ({
   label: h.kind === 'bank' ? payeeOf(h.label) : h.label,
   memoMatch: h.memoMatch === null ? null : cleanBankText(h.memoMatch, BANK_TEXT_MAX) || null,
   amount: money(h.amount),
+  signedAmount: h.signedAmount === null ? null : money(h.signedAmount),
 });
 
 /**
