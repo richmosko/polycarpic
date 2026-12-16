@@ -1,5 +1,6 @@
 // The chart's long-list logic (DESIGN § Chart templates, "Long lists, on every chart"): which rows hold others and how many,
-// what starts closed, what Find matches and marks, and which rows show. Pure; the page keeps the open and closed state.
+// what starts closed, and which rows show for a Find (its matcher is view.ts's, shared with the pickers). Pure; the page keeps the open and closed state.
+import { isMatch } from './view';
 
 export type TreeRow = { id: string; parentId: string | null; number: string; name: string };
 
@@ -20,25 +21,6 @@ export const startClosed = (rows: readonly TreeRow[]): Set<string> => {
 /** Collapse all: every row with accounts under it, the roots included. */
 export const allClosed = (rows: readonly TreeRow[]): Set<string> => new Set(countsUnder(rows).keys());
 
-/**
- * Where Find (and the grouped picker) matches a name: the text at the start of a word, ignoring case, words split at spaces and
- * hyphens (spec @ f0bd8d48). Returns the matched span, or null. A word start keeps "boat" from matching inside "Sailboat".
- */
-export function nameHit(name: string, query: string): [number, number] | null {
-  const q = query.trim().toLowerCase();
-  if (!q) return null;
-  const n = name.toLowerCase();
-  for (let at = n.indexOf(q); at !== -1; at = n.indexOf(q, at + 1)) {
-    if (at === 0 || /[\s\-‐‑–—]/u.test(n[at - 1]!)) return [at, at + q.length];
-  }
-  return null;
-}
-
-/** A Find match: the name matches at a word start, or the number starts with the text. */
-export const isMatch = (r: { number: string; name: string }, query: string): boolean => {
-  const q = query.trim();
-  return q !== '' && (nameHit(r.name, q) !== null || r.number.startsWith(q));
-};
 
 export type Shown<T> = { row: T; context: boolean };
 

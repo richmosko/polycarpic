@@ -1,6 +1,6 @@
 // POLY-129 R4: changes go to /api/v1 as JSON, and only a status and a code come back to the page (seceng S7).
 import { describe, expect, it, vi } from 'vitest';
-import { outcomeOf, send, sendChange } from './api';
+import { createEntity, outcomeOf, send, sendChange } from './api';
 
 const answering = (status: number, body: string | null) => vi.fn<typeof fetch>(async () => new Response(body, { status }));
 
@@ -50,5 +50,21 @@ describe('outcomeOf', () => {
   });
   it('applies on 200 and 204, signs in on 401, and fails otherwise', () => {
     expect([of(200), of(204, null, true), of(401), of(404, 'not_found'), of(409, 'multi_owner'), of(0)]).toEqual(['applied', 'applied', 'sign-in', 'failed', 'failed', 'failed']);
+  });
+});
+
+// POLY-209: createEntity reads the new id, the copy's counts and a copy refusal by name; nothing else of the body.
+describe('createEntity', () => {
+  const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+  it('201: the id and the counts, and no stray field  [red if: another field of the body is returned]', async () => {
+    const r = await createEntity({ name: 'X' }, answer(201, { id: 'e1', categories: 50, others: 7, secret: 'no' }));
+    expect(r).toEqual({ status: 201, code: null, id: 'e1', categories: 50, others: 7, refusal: null });
+  });
+  it('a copy_row refusal is read by its fields; a network fault is status 0', async () => {
+    const r = await createEntity({}, answer(422, { code: 'copy_row', number: '1605', name: 'Accumulated depreciation', reason: 'bad_number' }));
+    expect(r.refusal).toEqual({ code: 'copy_row', number: '1605', name: 'Accumulated depreciation', reason: 'bad_number' });
+    expect(r.id).toBeNull();
+    const f = await createEntity({}, (async () => { throw new Error('down'); }) as unknown as typeof fetch);
+    expect(f.status).toBe(0);
   });
 });

@@ -24,8 +24,8 @@
   import EditDialog from './EditDialog.svelte';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
-  import { groupHasChildren, isBare, pathOf, rowsOf, tagsFor } from './view';
-  import { allClosed, countsUnder, keepClosed, keptClosed, nameHit, startClosed, visibleRows } from './tree';
+  import { groupHasChildren, isBare, marked, matchSpans, pathOf, rowsOf, tagsFor } from './view';
+  import { allClosed, countsUnder, keepClosed, keptClosed, startClosed, visibleRows } from './tree';
 
   let {
     list,
@@ -64,10 +64,7 @@
   /** Depth indents the name, never the number: none for a root or an account directly under one, then `first` for the next level and `step` for each after. */
   const indent = (r: { parentId: string | null; depth: number }, first: number, step: number) => (r.parentId === null || r.depth === 0 ? 0 : first + (r.depth - 1) * step);
   const setAll = (next: Set<string>) => keepClosed(entity.id, (closed = next));
-  const split = (name: string) => {
-    const hit = searching ? nameHit(name, query) : null;
-    return hit ? [name.slice(0, hit[0]), name.slice(hit[0], hit[1]), name.slice(hit[1])] : [name, '', ''];
-  };
+  const parts = (r: { number: string; name: string }) => marked(r.name, searching ? matchSpans(r, query) : null);
 
   let adding = $state<{ parentId: string | null } | null>(null);
   let custodial = $state<{ types: CustodialType[]; row: CategoryAccount | null; known: Set<string> } | null>(null);
@@ -216,7 +213,6 @@
           {#each view.shown as { row: r, context } (r.id)}
             {@const note = lock(r)}
             {@const count = under.get(r.id) ?? 0}
-            {@const [before, hit, after] = split(r.name)}
             <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
               <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
@@ -228,7 +224,7 @@
                   <span class="-ml-1 size-6 shrink-0" aria-hidden="true"></span>
                 {/if}
                 <span class="min-w-0 pt-0.5">
-                {before}{#if hit}<mark class="bg-[color-mix(in_srgb,var(--warning)_30%,transparent)] text-foreground rounded-sm">{hit}</mark>{after}{/if}
+                {#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}
                 {#if count > 0 && !isOpen(r.id)}<span class="text-muted-foreground ml-1.5 text-xs font-normal whitespace-nowrap">{F.count(count)}</span>{/if}
                 {#if r.contra}<span class="ml-1.5"><ContraBadge side={r.normalSide} cls={r.class} /></span>{/if}
                 {#if r.inactive}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={I.badgeTip}>{I.badge}<span class="sr-only">. {I.badgeTip}</span></span>{/if}

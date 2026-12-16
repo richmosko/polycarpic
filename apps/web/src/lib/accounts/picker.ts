@@ -1,8 +1,7 @@
 // The grouped picker's logic (ruling §5; DESIGN § Chart templates, "The picker, grouped"). Pure. An item that carries its group
 // (the class root's or category group's number and stored name), its depth below that root and the names between them can be
 // listed under a header; with text typed, every match is one flat list with its path.
-import { isMatch } from './tree';
-import { byNumber } from './view';
+import { byNumber, isMatch } from './view';
 
 export type PickerGroup = { number: string; name: string };
 /** What the grouped picker needs of an item. `depth`: 0 directly under the root, -1 for the root itself; `trail`: the names between the root and the item. */

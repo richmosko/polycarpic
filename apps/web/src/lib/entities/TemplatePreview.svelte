@@ -11,8 +11,8 @@
   import Icon from '../shell/Icon.svelte';
   import ContraBadge from '../accounts/ContraBadge.svelte';
   import { FIND_COPY as F, tagName } from '../accounts/copy';
-  import { allClosed, countsUnder, nameHit, startClosed, visibleRows } from '../accounts/tree';
-  import { byNumber } from '../accounts/view';
+  import { allClosed, countsUnder, startClosed, visibleRows } from '../accounts/tree';
+  import { byNumber, marked, matchSpans } from '../accounts/view';
   import { TPL_COPY as T } from './templates';
 
   let {
@@ -60,10 +60,7 @@
     else closed = next;
   }
   const indent = (r: { parentId: string | null; depth: number }, first: number, step: number) => (r.parentId === null || r.depth <= 0 ? 0 : first + (r.depth - 1) * step);
-  const split = (name: string) => {
-    const hit = searching ? nameHit(name, query) : null;
-    return hit ? [name.slice(0, hit[0]), name.slice(hit[0], hit[1]), name.slice(hit[1])] : [name, '', ''];
-  };
+  const parts = (r: { number: string; name: string }) => marked(r.name, searching ? matchSpans(r, query) : null);
   const btn = 'hover:bg-accent focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
 </script>
 
@@ -105,7 +102,6 @@
             <tbody>
               {#each view.shown as { row: r, context } (r.id)}
                 {@const count = under.get(r.id) ?? 0}
-                {@const [before, hit, after] = split(r.name)}
                 <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {context ? 'text-muted-foreground' : ''}">
                   <th scope="row" class="{r.parentId === null && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3">{r.number}</th>
                   <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
@@ -116,7 +112,7 @@
                         <span class="-ml-1 size-6 shrink-0" aria-hidden="true"></span>
                       {/if}
                       <span class="min-w-0 pt-0.5">
-                        {before}{#if hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{hit}</mark>{after}{/if}
+                        {#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}
                         {#if r.contra}<span class="ml-1.5"><ContraBadge side={r.normalSide} cls={r.class} /></span>{/if}
                         {#if count > 0 && !isOpen(r.id)}<span class="text-muted-foreground ml-1.5 text-xs font-normal whitespace-nowrap">{F.count(count)}</span>{/if}
                       </span>

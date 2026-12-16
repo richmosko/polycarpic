@@ -6,11 +6,11 @@
   import { invalidateAll } from '$app/navigation';
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
-  import { send } from './api';
+  import { createEntity } from './api';
   import { CHOOSE_TYPE, FAILED, TAX_INFO, TYPE_INFO, nameTaken, orderTax, type CreatableType, type TaxClassification } from './copy';
   import TemplateField from './TemplateField.svelte';
   import TemplatePreview, { type PreviewRow } from './TemplatePreview.svelte';
-  import { TEMPLATE_NAMES, TPL_COPY, createdToast, ownTemplate, previewSubtitle, readRefusal, refusalText, type Choice, type CopySource, type Template } from './templates';
+  import { TEMPLATE_NAMES, TPL_COPY, createdToast, ownTemplate, previewSubtitle, refusalText, type Choice, type CopySource, type Template } from './templates';
 
   let {
     types,
@@ -74,7 +74,7 @@
   }
   const sourceOf = (c: Choice | null) => (c?.kind === 'copy' ? (sources.find((s) => s.id === c.id) ?? null) : null);
   const templateOf = (c: Choice | null) => (c?.kind === 'template' ? (templates.find((t) => t.key === c.key) ?? null) : null);
-  const countOf = (body: unknown, key: 'categories' | 'others', fallback: number) => (body && typeof body === 'object' && typeof (body as Record<string, unknown>)[key] === 'number' ? ((body as Record<string, number>)[key] as number) : fallback);
+
   /** Arrow keys move the choice, as a radio group does: only the checked card is in the tab order. */
   function chooseByKey(e: KeyboardEvent) {
     const move = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -96,27 +96,25 @@
     const sent = name.trim();
     const sentChoice = choice;
     const chart = sentChoice?.kind === 'copy' ? { copyFrom: sentChoice.id } : sentChoice ? { chartTemplate: sentChoice.key } : {};
-    const r = await send('POST', '/api/v1/entities', { name: sent, type, taxClassification: tax, ...chart });
+    const r = await createEntity({ name: sent, type, taxClassification: tax, ...chart });
     if (r.status === 401) return location.assign('/sign-in');
     if (r.status === 201) {
-      const body = r.body as { id?: unknown } | null;
       const src = sourceOf(sentChoice);
       const tpl = templateOf(sentChoice);
       const text = src
-        ? createdToast(sent, { source: src, categories: countOf(r.body, 'categories', src.categories), others: countOf(r.body, 'others', src.others) })
+        ? createdToast(sent, { source: src, categories: r.categories ?? src.categories, others: r.others ?? src.others })
         : tpl
           ? createdToast(sent, { template: tpl })
           : '';
       await invalidateAll(); // the card and the switcher entry
-      oncreated(text, typeof body?.id === 'string' ? body.id : null);
+      oncreated(text, r.id);
       onclose();
       return;
     }
     busy = false;
     // A copy refusal: the drawn "Not created" box above the form, the choice kept, nothing created.
-    const refused = readRefusal(r.status, r.body);
-    if (refused) {
-      refusal = refusalText(refused, sourceOf(sentChoice)?.name ?? '');
+    if (r.refusal) {
+      refusal = refusalText(r.refusal, sourceOf(sentChoice)?.name ?? '');
       await tick();
       box?.focus();
       return;

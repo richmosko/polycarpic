@@ -12,9 +12,8 @@
   import ContraBadge from './ContraBadge.svelte';
   import { place } from '../shell/place';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
-  import { leadFirst, searchAccounts } from './view';
+  import { leadFirst, marked, matchSpans, searchAccounts } from './view';
   import { entries, isGrouped, startOpen, type Entry } from './picker';
-  import { nameHit } from './tree';
 
   let {
     items,
@@ -215,13 +214,13 @@
             </li>
           {:else}
           {@const it = line.item}
-          {@const hit = grouped && query.trim() ? nameHit(it.name, query) : null}
+          {@const parts = marked(it.name, query.trim() ? matchSpans(it, query) : null)}
           <li role="option" id="{id}-opt-{idx}" aria-selected={it.id === value} class:bg-accent={active === idx}>
             <button type="button" tabindex="-1" class={row} onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
               <span class="w-4 shrink-0">{#if it.id === value}<Icon name="check" class="size-4" />{/if}</span>
               <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>
               <span class="min-w-0 flex-1" style:padding-left={line.depth > 0 ? `${line.depth}rem` : undefined}>
-                <span class="block">{#if hit}{it.name.slice(0, hit[0])}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{it.name.slice(hit[0], hit[1])}</mark>{it.name.slice(hit[1])}{:else}{it.name}{/if}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
+                <span class="block">{#each parts as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
                 {#if line.path}<span class="text-muted-foreground block text-xs">{line.path}</span>{/if}
                 {#if it.note}<span class="text-muted-foreground block text-xs italic">{it.note}</span>{/if}
               </span>

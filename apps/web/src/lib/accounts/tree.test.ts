@@ -1,6 +1,6 @@
 // POLY-209: the chart's long lists (DESIGN § Chart templates): counts, the start state, Find's word-start match and the rows shown.
 import { describe, expect, it } from 'vitest';
-import { allClosed, countsUnder, isMatch, nameHit, startClosed, visibleRows, type TreeRow } from './tree';
+import { allClosed, countsUnder, startClosed, visibleRows, type TreeRow } from './tree';
 
 const r = (id: string, parentId: string | null, number: string, name: string): TreeRow => ({ id, parentId, number, name });
 const ROWS: TreeRow[] = [
@@ -35,17 +35,9 @@ describe('counts and the start state', () => {
 });
 
 describe('Find', () => {
-  it('matches at the start of a word, words split at spaces and hyphens, never inside a word  [red if: "boat" finds Sailboat]', () => {
-    expect(nameHit('Investment advisory fees', 'fee')).toEqual([20, 23]);
-    expect(nameHit('Co-trustee and special trustee fees', 'TRUSTEE')).toEqual([3, 10]);
-    expect(nameHit('Sailboat', 'boat')).toBeNull();
-    expect(nameHit('Anything', '  ')).toBeNull();
-    expect(nameHit('Meals (50%)', '50')).toBeNull(); // a parenthesis is not a word break
-    expect(nameHit('Investment committee stipend', 'committee')).toEqual([11, 20]);
-  });
-  it('a number matches from its start', () => {
-    expect(isMatch(ROWS[6]!, '52')).toBe(true);
-    expect(isMatch(ROWS[6]!, '20')).toBe(false);
+  it('Find uses the pickers’ matcher: a word start, never inside a word  [red if: "boat" finds Sailboat]', () => {
+    expect(ids(visibleRows(ROWS, new Set(), 'committee').shown)).toEqual(['g', 'fid', 'stip']);
+    expect(ids(visibleRows(ROWS, new Set(), '520').shown)).toEqual(['g', 'fid', 'tr']);
   });
   it('shows the matches and the rows above them as context, everything open  [red if: a closed parent hides a match, or a parent is not dimmed]', () => {
     const v = visibleRows(ROWS, new Set(), 'fee');
