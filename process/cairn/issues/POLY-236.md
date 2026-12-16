@@ -36,7 +36,7 @@ The lead runs on the most expensive model and takes many small steps; each one r
 - [x] One report per turn (replaces the hook, the Principal 2026-12-16): the three Reporting bullets of `process/cairn/reviews/POLY-236/ruling.md` §1 open every agent file, no tracked instruction still says the opposite, and tests pin both. Proved by `tests/workflow/test_poly236_report_rule_text.py` (`ReportingSectionTests`, `OldRuleIsGoneTests`).
 - [x] The agent files, the lead's role file and WORKFLOW state when a teammate messages the lead; a test pins the text. Proved by the same file (`ReportingSectionTests`, `LeadTextTests`).
 - [x] The helper's role, its model and what it may not do are in WORKFLOW. Proved by the same file (`LoopHelperTests`).
-- [ ] The next full loop is measured against this one: lead's steps, dollars and share, and idle-only steps.
+- [ ] The next full loop is measured against this one: lead's steps, dollars and share, and idle-only steps. — deferred to POLY-225
 
 ## Comments
 
