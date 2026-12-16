@@ -1,6 +1,6 @@
 ---
 name: finish-feature
-description: Closes a feature — commits, pushes, opens a PR linked to the active cairn issue, updates the issue (status → in-review, pr → URL), and prepares the Validate handoff. Use when the implementation is complete, tests are green, and the feature is ready to merge. No arguments needed; reads feature state from process/STATE.md and the issue file.
+description: Closes a feature — commits, pushes, opens a PR linked to the active cairn issue, closes the issue on the branch before CI runs (status → done, pr → URL), and prepares the Validate handoff and the merge question. Use when the implementation is complete, tests are green, and the feature is ready to merge. No arguments needed; reads feature state from process/STATE.md and the issue file.
 ---
 
 # finish-feature
@@ -144,20 +144,28 @@ python3 scripts/cairn/check_feature_branch_invariant.py \
 
 A pushed `worktree-*` branch is the failure that matters — it is what would produce a second PR for this issue. Do not proceed past a failure; find and delete the stray branch on origin, then re-run.
 
-### 3. Update the issue
+### 3. The closing commit, before the CI run that counts
+
+The `done` flip goes in with the branch's last commit, before CI runs on it. The Principal is asked to merge only when that head is green, so the merge follows their word at once: a commit pushed after it restarts every check.
+
+As soon as the PR is open (the issue needs its URL), in one commit from the main checkout:
 
 ```bash
-scripts/cairn/cairn set <ID> status=in-review pr=<PR-URL>
+scripts/cairn/cairn set <ID> status=done pr=<PR-URL>
 scripts/cairn/cairn comment <ID> --author team-lead --body - <<'EOF'
-PR opened: <PR-URL>. Awaiting Validate.
+PR opened: <PR-URL>. Closes when it merges.
 EOF
 ```
 
-Run `scripts/cairn/cairn check` (it prints `ok`) before pushing: one bad field fails the PR's `cairn` job and costs a full run. Commit this tracker edit as a final chore commit on the branch (`chore(PT-14): tracker → in-review`) and push — the PR then carries its own status change.
+- **STATE.md, same commit:** `## Active Feature` becomes `_None. <ID> (<title>) merged <date> via PR [#n](<url>) — <doc versions>; follow-ups on <IDs>._` plus one `- **Next:** …` line. After the merge `main` is protected, so a clear made then has no branch to ride.
+- **If this closes the milestone** (its last open issue: `cairn ls --milestone <m>`), add `scripts/cairn/cairn set <milestone-id> status=done` and the milestone file.
+- Run `scripts/cairn/cairn check` (it prints `ok`) before pushing: one bad field fails the PR's `cairn` job and costs a full run. Commit as `chore(<ID>): tracker → done` and push.
 
-### 4. Update process/STATE.md
+### 4. When the flip waits, or comes back
 
-Update the `## Active Feature` block: Status → "In Review", add the PR URL. (The board's in-review column shows the same fact — STATE.md keeps only the active-feature pointer, per the table dissolution ruled in `process/TRACKER.md`.)
+- **Validate or a review is still open:** set `status=in-review` in place of `done`, leave STATE at "In Review" with the PR URL, and make step 3's closing commit together with the last commit that settles it.
+- **A fix is needed after the flip** (CI red, or the Principal wants a change): push the fix on top. `done` stays on the branch and reaches `main` only with the merge. Correct the date in STATE in the same push if it changed.
+- **The PR is dropped or parked:** set `status=in-progress` again and restore the Active Feature block on the branch.
 
 ### 5. Head-match, then the validation handshake
 

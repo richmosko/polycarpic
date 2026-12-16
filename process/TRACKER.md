@@ -384,7 +384,7 @@ board and CLI keep working (the board renders an unknown status via its label fa
 | `backlog` | Scoped, not queued | 1 |
 | `todo` | Queued for this milestone | 2 |
 | `in-progress` | A feature branch is open (`/start-feature` sets it) | 3 |
-| `in-review` | PR open, awaiting QA + merge (`/finish-feature` sets it) | 4 |
+| `in-review` | PR open with Validate or a review still to finish (`/finish-feature` step 4) | 4 |
 | `done` | Merged (`/merge-pr` sets it) | 5 |
 | `cancelled` | Dropped | hidden behind a filter |
 
