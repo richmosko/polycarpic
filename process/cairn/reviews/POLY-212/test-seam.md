@@ -53,6 +53,10 @@ An add under a parent whose number is longer than 16 characters throws `LedgerIn
 ## Pins touched by the seam
 
 - `packages/ledger/src/index.test.ts`: the six new exports.
-- `apps/web/src/lib/api/manual-contract.test.ts`: `ERROR_CODES` 64 → 71, the seven new codes by name.
+- `apps/web/src/lib/api/manual-contract.test.ts`: `ERROR_CODES` 64 → 72, the seven move codes and `reserved_name` by name.
 - `apps/web/src/lib/api/openapi-contract.test.ts`: the two routes; `openapi.json` regenerated.
 - `apps/web/src/lib/accounts/view.test.ts`: fixtures gain `canMove: false` (type-only).
+
+## Reserved names (the Principal's, from POLY-206)
+
+An equity account may not be added as, renamed to, or edited to "Retained earnings" or "Net income": compared after `cleanAccountName`, ignoring case and runs of spaces. `LedgerInputError('reserved_name')`; the add route and PATCH answer 422 `reserved_name`, and the name is not echoed. An account that already has the name keeps it: an Edit that leaves the name unchanged passes, as do a move and a chart copy. No migration. `ERROR_CODES` 71 → 72; `ACCOUNT_REFUSALS` gains `reserved_name`.

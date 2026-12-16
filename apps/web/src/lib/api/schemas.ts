@@ -298,6 +298,8 @@ export const ERROR_CODES = [
   'move_too_large',
   'preview_stale',
   'busy',
+  // POLY-212 (the Principal, from POLY-206): an equity account may not be named Retained earnings or Net income
+  'reserved_name',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */

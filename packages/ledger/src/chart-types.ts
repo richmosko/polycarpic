@@ -171,9 +171,9 @@ export interface AccountMade {
   number: string;
 }
 
-/** The refusal codes of the account routes, as the body's `code` (invalid 400, not_found 404, duplicate, has_children, in_use, contra_has_entries and contra_has_children 409, the rest 422). */
+/** The refusal codes of the account routes, as the body's `code` (reserved_name 422: an equity account named Retained earnings or Net income; invalid 400, not_found 404, duplicate, has_children, in_use, contra_has_entries and contra_has_children 409, the rest 422). */
 export const ACCOUNT_REFUSALS = ['invalid', 'not_found', 'duplicate', 'bad_parent', 'bad_tag', 'bad_name', 'range_full', 'not_editable', 'has_children', 'has_balance', 'in_use',
-  'contra_has_entries', 'contra_has_children', 'contra_parent'] as const;
+  'contra_has_entries', 'contra_has_children', 'contra_parent', 'reserved_name'] as const;
 export type AccountRefusal = (typeof ACCOUNT_REFUSALS)[number];
 
 export interface ProviderCategoryAccount {

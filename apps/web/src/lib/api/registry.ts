@@ -149,7 +149,7 @@ const postingRefusals = {
 /** The category and bank-category routes (POLY-65 ruling §8, S22): a viewer, a non-member and an unknown id all answer 404 not_found. */
 const categoryRefusals = {
   400: refusal('invalid'),
-  422: refusal('bad_parent, bad_tag, bad_name, range_full, too_deep, not_editable, has_balance or contra_parent'),
+  422: refusal('bad_parent, bad_tag, bad_name, reserved_name, range_full, too_deep, not_editable, has_balance or contra_parent'),
   ...changing,
   404: refusal('not_found: no such entity, parent or account, or the caller may not write here'),
   409: refusal('duplicate, stale, has_children, in_use, contra_has_entries or contra_has_children'),
