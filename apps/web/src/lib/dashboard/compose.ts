@@ -1,5 +1,7 @@
 // The dashboard's cards from the reads (POLY-63 view seam § compose.ts; DESIGN §5.2 #dashboard-book). Pure: no I/O, no clock, no float on
 // money. The input shapes are the read seam's (reads-seam.md), written structurally so this module carries no package import.
+import { formatMoney } from '../format/money';
+import { fedView, type FedIn, type FedView } from './fed';
 import { institutionInitial, segmentWidths } from './view';
 
 type Decimal = string;
@@ -81,41 +83,90 @@ export function chartDates(first: string, last: string): { first: string; last: 
   return { first: f, last: l, label: `Net worth at book value, ${f} to ${l}` };
 }
 
+export type SparkWord = 'Balance' | 'Owed';
+export interface SparkPoint { date: string; value: Decimal }
+
+/** A row's sparkline name: "Balance, Nov 14 to Dec 14: from $15,820.00 to $17,634.75"; '' under two points, where nothing is drawn. */
+export function sparkLabel(word: SparkWord, points: readonly SparkPoint[]): string {
+  if (points.length < 2) return '';
+  const a = points[0]!;
+  const b = points[points.length - 1]!;
+  const { first, last } = chartDates(a.date, b.date);
+  return `${word}, ${first} to ${last}: from ${formatMoney(a.value)} to ${formatMoney(b.value)}`;
+}
+
 export type GroupKey = NatureClass | 'credit_card';
-export interface AccountRowView { key: string; name: string; subtype: string; initial: string; book: Decimal; to: 'custodial' | 'ledger' }
+export type Range = '1m' | '1y';
+/** A row's series per range, and the word its accessible name starts with; null on a row that carries no sparkline (investment rows). */
+export type SparkView = { word: SparkWord } & Record<Range, SparkPoint[]>;
+export interface AccountRowView { key: string; name: string; subtype: string; initial: string; book: Decimal; to: 'custodial' | 'ledger'; spark: SparkView | null; fed: FedView | null }
 export interface AccountGroupView { key: GroupKey; label: string; book: Decimal; accounts: AccountRowView[] }
 
-const row = (a: { custodialId: string; name: string; institution: string; accountType: AccountType; book: Decimal }): AccountRowView => ({
+/** One row's balance series from the read: a nature row keyed `${custodialId}:${nature}`, a Credit cards row by its account id. */
+export interface SeriesIn { key: string; points: readonly { date: string; balance: Decimal }[] }
+
+/** Natures whose ledger balance is the real balance, so their rows carry a sparkline at book value (DESIGN §5.2). */
+const SPARK_NATURES: ReadonlySet<NatureClass> = new Set(['cash']);
+
+type SeriesByRange = Readonly<Record<Range, readonly SeriesIn[]>>;
+
+function rowsLookup(series: SeriesByRange, fedIn: readonly FedIn[], now: Date): { spark: (key: string, word: SparkWord) => SparkView; fed: (custodialId: string | null) => FedView | null } {
+  const byRange = (r: Range): Map<string, SparkPoint[]> => new Map(series[r].map((s) => [s.key, s.points.map((p) => ({ date: p.date, value: p.balance }))]));
+  const m = byRange('1m');
+  const y = byRange('1y');
+  const fed = new Map(fedIn.map((f) => [f.custodialId, f]));
+  return {
+    spark: (key, word) => ({ word, '1m': m.get(key) ?? [], '1y': y.get(key) ?? [] }),
+    fed: (id) => (id === null ? null : fedView(fed.get(id), now)),
+  };
+}
+type Lookup = ReturnType<typeof rowsLookup>;
+
+const row = (a: { custodialId: string; name: string; institution: string; accountType: AccountType; book: Decimal }, nature: NatureClass, look: Lookup): AccountRowView => ({
   key: a.custodialId,
   name: a.name,
   subtype: `${TYPE_LABEL[a.accountType]} · ${a.institution}`,
   initial: institutionInitial(a.institution),
   book: a.book,
   to: 'custodial',
+  spark: SPARK_NATURES.has(nature) ? look.spark(`${a.custodialId}:${nature}`, 'Balance') : null,
+  fed: look.fed(a.custodialId),
 });
 
-/** A row under Credit cards: a card account as any custodial row; one added by hand carries its own name's initial and goes to General Ledger. */
-const cardRow = (c: LiabilityAccountIn): AccountRowView =>
-  c.custodialId !== null && c.institution !== null && c.accountType !== null
-    ? { ...row({ custodialId: c.custodialId, name: c.name, institution: c.institution, accountType: c.accountType, book: negate(c.owed) }), key: c.accountId }
-    : { key: c.accountId, name: c.name, subtype: 'Added by hand', initial: institutionInitial(c.name), book: negate(c.owed), to: 'ledger' };
+/** A row under Credit cards: a card account as any custodial row; one added by hand carries its own name's initial and goes to General Ledger.
+ *  Each carries a sparkline of what it owes. */
+const cardRow = (c: LiabilityAccountIn, look: Lookup): AccountRowView => {
+  const base =
+    c.custodialId !== null && c.institution !== null && c.accountType !== null
+      ? { key: c.accountId, name: c.name, subtype: `${TYPE_LABEL[c.accountType]} · ${c.institution}`, initial: institutionInitial(c.institution), to: 'custodial' as const }
+      : { key: c.accountId, name: c.name, subtype: 'Added by hand', initial: institutionInitial(c.name), to: 'ledger' as const };
+  return { ...base, book: negate(c.owed), spark: look.spark(c.accountId, 'Owed'), fed: look.fed(c.custodialId) };
+};
 
 /** Owed (positive) as the ledger's sign for a liability on screen: negative. */
 const negate = (d: Decimal): Decimal => (d.startsWith('-') ? d.slice(1) : s4(d) === 0n ? d : `-${d}`);
 
 /** The Accounts card: four nature groups in order, then Credit cards from liabilityAccounts in its own order (owed descending, then name),
  *  each shown owed as a negative, the header total being balanceSheet's credit_cards group negated. A group with no account is left out. */
-export function accountCard(groups: readonly NatureGroupIn[], cards: readonly LiabilityAccountIn[], sheet: BalanceSheetIn): AccountGroupView[] {
+export function accountCard(
+  groups: readonly NatureGroupIn[],
+  cards: readonly LiabilityAccountIn[],
+  sheet: BalanceSheetIn,
+  series: SeriesByRange,
+  fed: readonly FedIn[],
+  now: Date,
+): AccountGroupView[] {
+  const look = rowsLookup(series, fed, now);
   const out: AccountGroupView[] = [];
   for (const n of NATURES) {
     const g = groups.find((x) => x.nature === n);
     // Left out only with no row and a $0.00 total (DESIGN §5.2): a class held outside custodial accounts still shows its book.
     if (!g || (g.accounts.length === 0 && zeroAtCents(g.book))) continue;
-    out.push({ key: n, label: GROUP_LABEL[n], book: g.book, accounts: g.accounts.map(row) });
+    out.push({ key: n, label: GROUP_LABEL[n], book: g.book, accounts: g.accounts.map((a) => row(a, n, look)) });
   }
   if (cards.length > 0) {
     const owed = sheet.liabilities.find((l) => l.systemKey === 'credit_cards')?.book ?? '0.0000';
-    out.push({ key: 'credit_card', label: GROUP_LABEL.credit_card, book: negate(owed), accounts: cards.map(cardRow) });
+    out.push({ key: 'credit_card', label: GROUP_LABEL.credit_card, book: negate(owed), accounts: cards.map((c) => cardRow(c, look)) });
   }
   return out;
 }

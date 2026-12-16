@@ -11,7 +11,16 @@
     change,
     hasEntries,
     series,
-  }: { entity: string; figure: string; change: { amount: string; percent: string | null } | null; hasEntries: boolean; series: { '1m': Point[]; '1y': Point[] } } = $props();
+    range = $bindable('1m'),
+  }: {
+    entity: string;
+    figure: string;
+    change: { amount: string; percent: string | null } | null;
+    hasEntries: boolean;
+    series: { '1m': Point[]; '1y': Point[] };
+    /** The chosen range; the Accounts card's sparklines follow it. */
+    range?: '1m' | '1y';
+  } = $props();
 
   const W = 600;
   const H = 160;
@@ -19,7 +28,6 @@
     { key: '1m', label: '1 month' },
     { key: '1y', label: '1 year' },
   ] as const;
-  let range = $state<'1m' | '1y'>('1m');
   const points = $derived(series[range]);
   const paths = $derived(seriesPaths(points, W, H));
   const dates = $derived(points.length > 0 ? chartDates(points[0]!.date, points[points.length - 1]!.date) : null);
