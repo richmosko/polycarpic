@@ -51,9 +51,12 @@ Order inside every read: `has_role(entity,'viewer')` first (G1) → `LedgerRefus
 - `asOf` = UTC today by default. A line counts when `posting_date ≤ asOf`.
 - Income/expense rows, and their class totals, count `period` = [1 Jan of asOf's year, asOf] (CATEGORY_PERIOD `year`); so Income total − Expenses total = `equity.netIncome`. Balance-sheet rows count everything ≤ asOf.
 - RE = income − expense dated before 1 Jan of asOf's year; NI = income − expense dated 1 Jan … asOf (credit-positive).
-- Register (Q-A1, the lead's case): an original and its reversal are left out together **only when both are dated ≤ asOf**; a reversal dated
-  after asOf has not happened, so its original is a row (status `posted`, or `corrected` if it replaces one) and counts. Hence the first
-  row's `balance` (newest) = `AccountRegister.balance` = the chart's `balance` for that account at the same asOf, always.
+- Register (Q-A1, the lead's case): an original and its reversal are left out together **only when both are dated ≤ asOf** — and, on an
+  income or expense account, **in the same calendar year**. Otherwise each one dated ≤ asOf is a row: the original `reversed` when its
+  reversal is dated ≤ asOf (a pair crossing 1 January), else `posted`/`corrected`; the reversal `reversal`. A reversal dated after asOf has not
+  happened. Hence the first row's `balance` (newest) = `AccountRegister.balance` = the chart's `balance` for that account at the same asOf, always.
+- Income and expense accounts: every year's rows are listed, and the running `balance` restarts at zero on each 1 January, so the header and
+  the newest figure equal the chart's year-to-date figure. Balance-sheet accounts run from the first line.
   Each row's `balance` is the account's balance after that row on its own normal side. `debit`/`credit` are unsigned sums of that entry's lines on the account.
 - Journal list: every entry dated in range is a row, reversals included; `amount` = sum of debits; `status` is read with no asOf (a reversal on any date counts).
 - `ledgerEntry.canCorrect`: manager and the entry is live (not a reversal, not reversed); false for a viewer (G5).

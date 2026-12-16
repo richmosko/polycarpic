@@ -191,18 +191,23 @@ export type JournalSort = (typeof JOURNAL_SORTS)[number];
  */
 export type LedgerEntryStatus = 'posted' | 'corrected' | 'reversed' | 'reversal';
 
-/** One row of an account register: one entry (Q-A2), its lines on this account summed per side. */
+/**
+ * One row of an account register: one entry (Q-A2), its lines on this account summed per side. An original and its reversal are hidden together
+ * when both are dated on or before `asOf` (and, on an income or expense account, in the same calendar year); otherwise each shown is a row, the
+ * original `reversed` when its reversal is dated on or before `asOf`, the reversal `reversal`.
+ */
 export interface RegisterRow {
   entryId: string;
   journalNumber: string;
   postingDate: string;
   description: string;
+  /** `posted`, `corrected` (it replaces or combines another), `reversed` or `reversal`, all read at `asOf`. */
   status: LedgerEntryStatus;
   /** Sum of this entry's debit lines on the account, two decimals; "0.00" when none. */
   debit: string;
   /** Sum of this entry's credit lines on the account, two decimals, positive; "0.00" when none. */
   credit: string;
-  /** The account's balance after this row, on its own normal side. */
+  /** The account's balance after this row, on its own normal side. On an income or expense account it restarts at zero each 1 January. */
   balance: string;
 }
 export interface AccountRegister {
@@ -219,7 +224,7 @@ export interface AccountRegister {
     custodial: ChartCustodial | null;
   };
   asOf: string;
-  /** Equals the chart's `balance` for this account at the same `asOf` (its own lines; the register has no children). */
+  /** Equals the chart's `balance` for this account at the same `asOf` (its own lines; the register has no children): year to date on an income or expense account. */
   balance: string;
   /** Newest first: posting date, then journal number, descending. */
   rows: RegisterRow[];
