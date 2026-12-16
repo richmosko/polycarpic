@@ -43,7 +43,7 @@ describe('R7: nothing in the Caddy build disables Go checksum verification', () 
       expect(code.includes(tok), tok).toBe(false); // red: any of these added to the Dockerfile (mutation run: GOFLAGS=-mod=mod)
     });
   it('the build still stages xcaddy with the x/net replacement (the mechanism the property test lets us remove later)', () => {
-    expect(read('infra/caddy/Dockerfile')).toMatch(/xcaddy build v2\.11\.9 --replace golang\.org\/x\/net=golang\.org\/x\/net@v0\.62\.0/);
+    expect(read('infra/caddy/Dockerfile')).toMatch(/xcaddy build v2\.11\.9 --replace golang\.org\/x\/net=golang\.org\/x\/net@v0\.64\.0 /); // red: a lower x/net (CVE-2026-97044, CVE-2026-97047)
   });
   it('the build also replaces klauspost/compress with v1.20.2 (CVE-2026-116591)', () => {
     const code = lines('infra/caddy/Dockerfile').filter((l) => !l.trim().startsWith('#')).join('\n');
@@ -53,8 +53,8 @@ describe('R7: nothing in the Caddy build disables Go checksum verification', () 
 
 describe('Addendum 2: the Caddy FROM lines take the re-pushed 2.11.9 digests', () => {
   const froms = () => lines('infra/caddy/Dockerfile').filter((l) => l.startsWith('FROM '));
-  it('builder FROM is caddy:2.11.9-builder@sha256:f9beaa5d…', () => {
-    expect(froms()[0]).toBe('FROM caddy:2.11.9-builder@sha256:f9beaa5ddbe7df6f26ebbcf9cbf44e05a1917b9bba464f0c3229038d7e2e6e13 AS build'); // red: still 1b828679…
+  it('builder FROM is caddy:2.11.9-builder@sha256:409a9e51… (the re-push carrying Go 1.27.5)', () => {
+    expect(froms()[0]).toBe('FROM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb AS build'); // red: still f9beaa5d… (Go 1.27.4)
   });
   it('runtime FROM is caddy:2.11.9@sha256:4851e54a…', () => {
     expect(froms()[1]).toBe('FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b'); // red: still 0c2243ef…

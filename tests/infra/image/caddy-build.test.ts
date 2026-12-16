@@ -1,5 +1,6 @@
 // POLY-138 R7 (ruling d5ead294): the property behind the xcaddy rebuild, not the mechanism, so these survive its removal.
-//  - the built Caddy's EFFECTIVE golang.org/x/net (the `=>` replacement when there is one) is >= 0.62.0, and klauspost/compress >= 1.20.2;
+//  - the built Caddy's EFFECTIVE golang.org/x/net (the `=>` replacement when there is one) is >= 0.64.0, klauspost/compress >= 1.20.2,
+//    and it is compiled with Go >= 1.27.5;
 //  - the pinned builder verifies Go module checksums (sum.golang.org, nothing private, insecure or excluded).
 // The parsers are pure and have their own red/green cases, so each assertion is shown able to fail without a rebuild.
 // Runs in the `image` job (needs a Docker daemon; the builder image is the one the Caddy Dockerfile already pulls).
@@ -25,6 +26,8 @@ const atLeast = (v: string, min: string) => {
   for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
   return true;
 };
+/** `go version -m` output -> the Go release the binary was compiled with (its first line, `<path>: go1.27.5`), or null. */
+const goVersion = (out: string): string | null => /^\S.*: go(\d+\.\d+(?:\.\d+)?)/.exec(out)?.[1] ?? null;
 /** `go env -json` output -> the checksum-weakening settings found. */
 const weakChecksums = (env: Record<string, string>): string[] => {
   const bad: string[] = [];
@@ -45,6 +48,12 @@ describe('the parsers (pure): each assertion can be red', () => {
     expect(atLeast('v1.20.1', 'v1.20.2')).toBe(false);
     expect(atLeast('v1.20.2', 'v1.20.2')).toBe(true);
   });
+  it('the Go release is read from the first line; 1.27.4 is below the fix, 1.27.5 is not; absent is null', () => {
+    expect(goVersion(`/b/caddy: go1.27.4\n${dep}`)).toBe('1.27.4');
+    expect(goVersion(dep)).toBeNull();
+    expect(atLeast('1.27.4', '1.27.5')).toBe(false);
+    expect(atLeast('1.27.5', '1.27.5')).toBe(true);
+  });
   it('no x/net at all is null (the test then fails, it does not pass)', () => expect(effectiveXNet('\tdep\tgolang.org/x/text\tv0.1.0')).toBeNull());
   it('0.60.0 is below the fix; 0.62.0 and 0.63.1 are not', () => {
     expect(atLeast('v0.60.0', 'v0.62.0')).toBe(false);
@@ -62,7 +71,7 @@ describe('the built Caddy and its builder', () => {
   const df = readFileSync(join(ROOT, 'infra', 'caddy', 'Dockerfile'), 'utf8');
   const BUILDER = (/^FROM (caddy:\S+-builder@sha256:[0-9a-f]{64}) AS build/m.exec(df) ?? [])[1] ?? '';
   const IMG = 'poly138-caddy-build:test';
-  it('the effective golang.org/x/net in /usr/bin/caddy is >= 0.62.0', { timeout: 300_000 }, () => {
+  it('/usr/bin/caddy: Go >= 1.27.5, effective x/net >= 0.64.0, klauspost/compress >= 1.20.2', { timeout: 300_000 }, () => {
     expect(BUILDER, 'the pinned builder FROM line').not.toBe('');
     const b = sh('docker', ['build', '-t', IMG, join(ROOT, 'infra', 'caddy')]);
     expect(b.code, b.err.slice(-400)).toBe(0);
@@ -74,9 +83,12 @@ describe('the built Caddy and its builder', () => {
       expect(cp.code, cp.err).toBe(0);
       const v = sh('docker', ['run', '--rm', '-v', `${dir}:/b:ro`, '--entrypoint', 'go', BUILDER, 'version', '-m', '/b/caddy']);
       expect(v.code, v.err).toBe(0);
+      const go = goVersion(v.out);
+      expect(go, 'the binary names its Go release').not.toBeNull();
+      expect.soft(atLeast(go!, '1.27.5'), `Go ${go}`).toBe(true); // red: a builder carrying 1.27.4 or earlier
       const eff = effectiveXNet(v.out);
       expect(eff, 'the binary lists golang.org/x/net').not.toBeNull();
-      expect(atLeast(eff!, 'v0.62.0'), `effective x/net ${eff}`).toBe(true); // red: no replacement (the stock binary bundles 0.60.0)
+      expect.soft(atLeast(eff!, 'v0.64.0'), `effective x/net ${eff}`).toBe(true); // red: the replace at 0.62.0, or none
       const kc = effectiveMod(v.out, 'github.com/klauspost/compress');
       expect(kc, 'the binary lists klauspost/compress').not.toBeNull();
       expect(atLeast(kc!, 'v1.20.2'), `effective klauspost/compress ${kc}`).toBe(true); // red: no replacement (the stock binary bundles 1.20.1)
