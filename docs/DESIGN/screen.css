@@ -1913,6 +1913,10 @@ table.data-table tr.opening td { color: var(--muted-foreground); font-style: ita
 .tm-equity { background: var(--cat-3); color: var(--cat-3-foreground); }
 .tm-note { margin-top: 10px; font-size: 12px; color: var(--muted-foreground); line-height: 1.5; }
 .tm-note a { color: var(--primary); }
+.tm-list-head { margin-top: 4px; }
+.tm-list { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted-foreground); line-height: 1.6; }
+.tm-list a { color: var(--primary); }
+.tm-list .mono { color: var(--foreground); }
 
 /* ---------- Entity roll-up map (Entities). The build uses LayerChart's
    Pack (d3.pack); this static mock draws the same picture with flex
