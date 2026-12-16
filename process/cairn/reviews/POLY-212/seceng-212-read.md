@@ -114,3 +114,18 @@ MF1–MF4 and SC1–SC14 are met. Two findings on the Addendum 2 items:
   - Fix: the name check runs only in the preview, as `poly_app` under RLS, either in `moveAccountPreview` or in the plan behind a check that `poly_app` is the caller. The move keeps the 23505 on `ledger_account_sibling_name_key` → `duplicate`.
   - Catalog pin: `poly_journal` holds no SELECT on `name`.
 - **F-B (test). A2's second case cannot reach SC13's text as written.** A superuser renumber meets `30_shape`'s 42501 before the AFTER audit trigger runs. Run that case through G1's planted `poly_journal` writer, without `set_config`.
+
+## 8. Build read: 0061 and the move code at 735f06f1 (tests at b7d75ffa)
+
+Read, not run. **No must-fix.** Every item below was checked against the frozen ruling and its corrections.
+
+- **Grants and policy.** `poly_journal` gains exactly `SELECT (number)` and `UPDATE (parent_id, number, nature_class)`. The policy's `USING` names the manager only; `WITH CHECK` carries the system and custodial filter (MF1). `poly_app` gains nothing. CREATE on `app` is granted to `poly_journal` and `poly_govern` for the migration and revoked at its end.
+- **The definer.** The steps run in MF4's order: the manager, isolation (40001), the counter, the account, the target, and the subtree. Every lock and UPDATE checks its row count. The step 6 walk compares an unlocked count with a locked one (SC14) and refuses `move_too_large` before it locks a level that would pass 500 (SC10). The plan's row count must equal the locked total. `expect` is compared whole, and a NULL or empty one is stale. The setting is written before step 9 and cleared after it. EXECUTE is held by `poly_app` alone. `definers.json` and both gate-check lists are updated.
+- **The plan.** It is an invoker, and every read names `p_entity`. Its order is the manager, the account, the target, the count, and then M1–M7, so no fact about a target is reported before the target is found in `p_entity` (SC3, SC4). M1 covers the whole subtree (SC2). It reads no `name`.
+- **The guard.** A no-op returns first. Otherwise only `poly_journal` passes (42501). The SC13 walk runs under `NEW.entity_id`. The branch refuses a system or custodial row, a cycle, R1–R8, P2 and P4 (with M4's text) and P7 (a backstop). It reads parents with `entity_id = NEW.entity_id`.
+- **The parent lock.** It matches MF2 exactly: custodial, then system or root, each with its text unchanged.
+- **The audit.** `account.moved` and `account.renumbered` carry no name. `renumbered` raises when the setting is empty or not a uuid. The trigger's WHEN and its OF list both name all six columns.
+- **Routes.** Both routes use the `account` bucket, after the body is parsed, as the existing account PATCH does. A malformed id answers `not_found`. 42501 answers 404 through `guarded`. Refusals map by message ending, and P7's text, SC13's text and "parent is not visible" stay unmapped (500), as ruled. The success log carries `entity_id`, `outcome` and a count, never a name. The preview's name check runs as `poly_app` under RLS (F-A).
+- **Tests.** Each of SC1–SC14 is cited by a file in `tests/db/account-move*` or `system-parent-lock`. A test's red on its plant is evidence qa gives at the green gate, and I check it there.
+
+Note (no change asked). The SC13 walk starts at the row itself, as SC13 asked. So a renumber-only write whose setting holds its own id would pass. Only `poly_journal` code can make that write, and SC8 pins the mover as the one function that writes `ledger_account`.
