@@ -26,10 +26,18 @@ named for it goes red, and the tree is clean again after the edit back. P1–P5 
 | F11 | SC5 route | the route calls the composer without `searchSlots.run` | `search-cost.test.ts` per account, abort, process cap, pool, busy | red, 5 |
 | F12 | §3 timeout local | `set_config('statement_timeout', '3000', false)` | `search-rls.test.ts` statement order; `search-routes.test.ts` 503; `search-cost.test.ts` "no pooled connection keeps a 3 s limit" | red, 3 |
 | F13 | SC4 browser | the dialog writes `?q=` with `history.replaceState` | `search.spec.ts` SC4 canary ("results shown: href") | red, 1 |
+| F14 | Add. 1 settings | `packages/posting/src/search.ts`: first statement sets only `statement_timeout` | `search-timing.test.ts` SC6 cases (Seq Scan on journal_entry, raw_transaction) | red, 8 |
+| F15 | Add. 1 array, driving read | `packages/ledger/src/search.ts:119`: `e.entity_id = ANY(…)` dropped | `search-timing.test.ts` SC6 cases (journal_entry read 600 per loop, caller holds 300) | red, 9 |
+| F16 | Add. 1 array, join read | `packages/ledger/src/search.ts:125`: `d.entity_id = ANY(…)` dropped | `search-timing.test.ts` SC6 cases (draft) | red, 9 |
+| F17 | Add. 1 session SET | `set_config('jit', 'off', false)` | `search-cost.test.ts` "Addendum 1 item 3" (jit off on the next connection) | red, 1 |
+| F18 | Add. 1 every read | each of the 16 reads without the array, on the build before 037c3e264 | `tests/layers/poly-225-search-array.test.ts` | red, 16 |
 
 Notes:
 - F3: the build returns early at three layers (composer on `visible`, composer on `entities`, each ledger read). Removing one changes no
   result; the plant removes both composer returns, and the unposted statement then runs with an empty array.
+- F15/F16: a one-seat caller's array equals the policy's set (`visible_entities()`, which the planner uses as an index condition), so a
+  dropped array changes no row read. The fixture also seats the caller as viewer in a tombstoned entity that keeps its rows: the policy
+  shows it, the composer's array (`purged_at IS NULL`) leaves it out. The real purge never leaves that state; it is a test device only.
 - F10: the logger keeps only fields that log.schema.json allows, so a `q` in a field is dropped before output. The one free path is the
   event name (any dotted lower-case word), which the plant uses.
 
@@ -40,11 +48,12 @@ Notes:
 | search db files + pgtap + posting-post + export-lists | 3585fb870 | 254 passed |
 | `search.spec.ts` (1280, 390) | 298c854be | 23 passed |
 | `search.spec.ts` + type labels and the foot by the selector's labels | 1c3907a7a | 22 passed, 1 red: one-seat foot; DESIGN @ e63f42b7c rules it plain, repinned, to rerun |
+| search db files (7) | 6153c59af | 173 passed, 47 s |
+| `search.spec.ts` (1280, 390) | 6153c59af | 23 passed, 1.6 min |
 | every tests/db file (this loop adds migration 0062) | final sha | pending |
 
 ## search-timing size
 
-79 s locally, nearly all fixture load. Smaller foreign counts were measured on the unplanted build: at 50,000 and at 100,000 foreign
-posted rows the planner chose a Seq Scan on journal_entry with the bound array present (own rows 8% and 4.3% of the table), so the
-correct build is red. The fixture stays at 200,000 (2.2%), where the build is green and F1 is red. The plan choice is cost-based, so
-CI statistics could flip it; the first CI result is to be read against this.
+Addendum 1 @ aaedb2cef: three small fixtures (own 300 of 3,300; 4,500 of 9,000; 20 of 40; foreign rows in three entities), the plan read
+in the composer's own transaction with its settings. 14 s locally (was 79 s at 200,000 foreign). With enable_seqscan off the plan no
+longer depends on the share, so CI statistics should not flip it (unmeasured until the first CI run).
