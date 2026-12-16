@@ -309,7 +309,44 @@ export interface MoveTargets {
  * account cannot move (`canMove` false, as on a viewer's tree).
  */
 export function moveTargets(tree: ChartTree, accountId: string): MoveTargets {
-  void tree;
-  void accountId;
-  throw new Error('POLY-212: moveTargets is not built yet');
+  const rows = tree.accounts;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const account = byId.get(accountId);
+  if (account === undefined || !account.canMove) return { offered: [], left: [] };
+  /** The row and its ancestors, nearest first (bounded, as the chart is at most a dozen deep). */
+  const upFrom = (r: ChartRow): ChartRow[] => {
+    const out: ChartRow[] = [];
+    for (let x: ChartRow | undefined = r; x !== undefined && out.length < 16; x = x.parentId === null ? undefined : byId.get(x.parentId)) out.push(x);
+    return out;
+  };
+  const name = account.name.toLowerCase();
+  const takenUnder = new Set<string>();
+  for (const r of rows) {
+    if (r.parentId !== null && r.id !== accountId && r.systemKey === null && r.custodial === null && r.name.toLowerCase() === name) takenUnder.add(r.parentId);
+  }
+  const category = account.class === 'income' || account.class === 'expense';
+  const offered: string[] = [];
+  const left: { id: string; reason: MoveReason }[] = [];
+  for (const r of rows) {
+    if (r.id === accountId) continue;
+    const up = upFrom(r);
+    const reason: MoveReason | null =
+      r.id === account.parentId ? 'same_parent'
+      : up.some((x) => x.id === accountId) ? 'cycle'
+      : r.custodial !== null ? 'custodial'
+      : r.systemKey !== null && MOVE_KEPT_KEYS.includes(r.systemKey) ? 'kept'
+      : up.some((x) => x.systemKey === 'legacy_expenses') ? 'legacy'
+      : r.inactive && !account.inactive ? 'inactive'
+      : r.class !== account.class ? 'wrong_class'
+      : category && r.group !== account.group ? 'bad_tag'
+      : r.contra && !account.contra ? 'contra_parent'
+      : takenUnder.has(r.id) ? 'duplicate'
+      : null;
+    if (reason === null) offered.push(r.id);
+    else left.push({ id: r.id, reason });
+  }
+  return { offered, left };
 }
+
+/** M4 (b): the accounts the system posts to by key take no child (`kept`). */
+const MOVE_KEPT_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments'];
