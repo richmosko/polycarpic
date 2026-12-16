@@ -15,7 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**POLY-212 — Account move and renumber** (cairn), milestone `POLY-M2a`, branch `feature/poly-212-account-move-renumber`, started 2026-12-16, status In Progress, tier Full. Goal: a manager moves a hand-added account, with everything under it, to another place in the chart, and the numbers follow. It is the last issue of `POLY-M2a`, on the Principal's grant of the milestone (2026-12-15, merges included).
+**POLY-212 — Account move and renumber** (cairn), milestone `POLY-M2a`, branch `feature/poly-212-account-move-renumber`, started 2026-12-16, status In Review, PR [#247](https://github.com/richmosko/polycarpic/pull/247), tier Full. Goal: a manager moves a hand-added account, with everything under it, to another place in the chart, and the numbers follow. It is the last issue of `POLY-M2a`, on the Principal's grant of the milestone (2026-12-15, merges included).
 
 - **Before it:** POLY-206 (General Ledger screens) merged 2026-12-16 via PR [#246](https://github.com/richmosko/polycarpic/pull/246) — ARCH 1.64.0, SECURITY 1.58.0, DESIGN 0.58.1, no migration; follow-ups to be filed once POLY-212 has merged.
 

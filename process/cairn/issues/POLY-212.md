@@ -1,16 +1,16 @@
 ---
 id: POLY-212
 title: Account move and renumber
-status: in-progress
+status: in-review
 milestone: POLY-M2a
 parent: null
 blocked_by: [POLY-210]
 assignee: null
 labels: []
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/247
 created: 2026-12-10
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 A manager moves a hand-added account to another parent, and account numbers can be changed. Filed from POLY-210 by the Principal's decision of 2026-12-10; until it is built a misplaced account is removed (when unused) and added again. Source: POLY-210's inventory §5.
@@ -56,3 +56,9 @@ All of the inventory's questions are now answered; the ruling can be pushed.
 ### @qa-engineer — 2026-12-15
 
 Validate (qa-engineer-212) on 37fb1ac6: green. The Principal's reserved Equity names (not a criterion) are proved by tests/db/reserved-names.test.ts: Add, rename and Edit in Equity answer 422 reserved_name in every folded spelling (case, spaces, ZWSP, soft hyphen, NBSP, full-width), and a case-only rename does too; outside Equity and '<name> 2020' pass; an existing reserved-named row edits without a rename, moves and copies. It went red under three plants (fold removed, fold to lower case only, class test removed) on a9b75432. A move and the GL figures: tests/db/account-move-balances.test.ts. Plants: process/cairn/reviews/POLY-212/qa-plants.md.
+
+### @team-lead — 2026-12-16
+
+PR opened: https://github.com/richmosko/polycarpic/pull/247. QA "validate green" at 37fb1ac6 and the full database suite green at 760bac14 (tests only after 37fb1ac6); seceng pass to 37fb1ac6 and the ruling on the two pgTAP guards (seceng-212-read.md §10); design check passed. CI runs now.
+
+Follow-ups to file after the merge: the wrapped "Computed" chip on a phone sits 4px right of the name (ux: a gap on the row in place of the chip's margin).
