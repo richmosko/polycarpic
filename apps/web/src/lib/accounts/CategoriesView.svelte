@@ -277,7 +277,8 @@
                 </span>
                 </span>
               </td>
-              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:empty:hidden">
+              <!-- DESIGN 7f6d0e67: on a phone the second line starts at its name's edge (the indent and the toggle's room). -->
+              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:pl-[calc(0.5rem+var(--ind-sm)+1.625rem)] max-md:empty:hidden" style:--ind-sm="{indent(r, 16, 16)}px">
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
               {#if fig}
