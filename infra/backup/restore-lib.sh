@@ -332,7 +332,7 @@ public.journal_entry_original:journal_entry_original_49_count@59 public.journal_
 public.journal_entry_original:journal_entry_original_91_no_truncate@59 public.journal_entry_original:journal_entry_original_95_write_seq_ins@59
 public.journal_entry_original:journal_entry_original_95_write_seq_upd@59 public.journal_entry_original:journal_entry_original_95_write_seq_del@59
 public.journal_chain:journal_chain_10_version@59
-public.ledger_account:ledger_account_46_contra@60'
+public.ledger_account:ledger_account_46_contra@61'
 # ledger_exists <container>: 1 when any ledger table is in the catalog
 ledger_exists() { # an unreadable catalog counts as "a ledger is there", so a broken instance never reads as an empty one
   local out
