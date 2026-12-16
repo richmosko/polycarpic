@@ -17,11 +17,11 @@ Split from POLY-65 (Principal, 2026-12-10). The General Ledger page beyond what 
 
 ## Acceptance criteria
 
-- [ ] The Chart of accounts tab shows each account's balance, and each account links to its register. The `ChartTree` read from POLY-65 gains the balance; it is not replaced.
-- [ ] The account register lists the lines on one account in date order with a running balance, each linking to its full entry with any correction trail, and a breadcrumb back.
-- [ ] The Balance sheet map and Journal entries tabs replace POLY-65's "Not available yet" placeholders, per DESIGN.
+- [x] The Chart of accounts tab shows each account's balance, and each account links to its register. The `ChartTree` read from POLY-65 gains the balance; it is not replaced. — tests/db/gl-totals.test.ts: at 2026-03-31: assets, liabilities, posted equity, RE and NI are the worked figures, and A = L + E + RE + NI; apps/web/tests/e2e/gl.spec.ts: criteria › a chart account name links to its register, which shows its balance and a "General Ledger" breadcrumb back to the chart
+- [x] The account register lists the lines on one account in date order with a running balance, each linking to its full entry with any correction trail, and a breadcrumb back. — tests/db/gl-totals.test.ts: Petty cash at 2026-03-31: M6, M5', M4, M2, M1 with balances 1758.51, 1788.51, 1718.51, 718.51, 1000.00; apps/web/tests/e2e/gl.spec.ts: the register › Petty cash (an asset, overdrawn): six rows W26, G26', H, U25, W25, O, header -830.00; gl.spec.ts: the register › the Journal ID links to the Journal entries tab with focus and #je-; gl.spec.ts: criteria › a chart account name links to its register … breadcrumb back to the chart
+- [x] The Balance sheet map and Journal entries tabs replace POLY-65's "Not available yet" placeholders, per DESIGN. — apps/web/tests/e2e/gl.spec.ts: an entity with nothing posted (Register Empty Trust) › the chart shows the nothing-posted note, Journal entries the empty state, the map its empty state; gl.spec.ts: G12 › the balance sheet map labels the canary tile as text and holds no img; gl.spec.ts: G12 › the Journal entries row shows the bidi description literally
 - [ ] The entry popover shows a posted entry's category and tax treatment (moved here from POLY-65's criteria, 2026-12-10).
-- [ ] A non-member, an unknown entity and a locked seat get the same 404 on every new route.
+- [x] A non-member, an unknown entity and a locked seat get the same 404 on every new route. — tests/db/gl-routes.test.ts: %s: every refused case answers 404 {"code":"not_found"}, application/json, no-store, byte-identical (chart, register, list, entry); tests/db/gl-reads-gate.test.ts: G1 (a locked seat, a non-member and an unknown entity each throw LedgerRefused, on all four reads)
 
 ## Comments
 
