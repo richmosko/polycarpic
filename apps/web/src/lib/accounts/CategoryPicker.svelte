@@ -302,7 +302,7 @@
   .combo-list::before {
     top: var(--head, 0px);
     bottom: 0;
-    z-index: 0;
+    z-index: 2;
     box-shadow: inset 0 14px 12px -10px color-mix(in srgb, var(--foreground) var(--shade-at), transparent);
   }
   .combo-list::after {
