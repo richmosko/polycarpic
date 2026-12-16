@@ -138,9 +138,11 @@ describe('R1 over HTTP: one code per refusal, the preview and the move alike, no
     expect(refusal(await preview(w.manager, w.e, a, t))).toEqual(refused(409, 'duplicate'));
     expect(refusal(await move(w.manager, w.e, a, { parentId: t, expect: ['1000-001-002'] }))).toEqual(refused(409, 'duplicate'));
     const t2 = hand(w, keyId(w, 'assets'), '1000-003');
+    const other = hand(w, t2, '1000-003-001', { name: 'Skiff' });
     const p = await preview(w.manager, w.e, a, t2);
     expect(p.status, p.text).toBe(200);
-    hand(w, t2, '1000-003-001', { name: 'BOAT' });
+    // A rename, not an add: an added child would change the plan's numbers and answer preview_stale first.
+    must(`UPDATE public.ledger_account SET name = 'BOAT' WHERE id = '${other}'`, db);
     const before = chartRows(db, w.e);
     expect(refusal(await move(w.manager, w.e, a, { parentId: t2, expect: p.body.expect }))).toEqual(refused(409, 'duplicate'));
     expect(chartRows(db, w.e)).toEqual(before);
