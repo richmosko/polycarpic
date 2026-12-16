@@ -55,3 +55,7 @@ Gate 1, ruling: process/cairn/reviews/POLY-225/ruling.md (measurements in measur
 ### @seceng — 2026-12-16
 
 Security conditions on ruling @ fb96861f5: process/cairn/reviews/POLY-225/security.md (SC1–SC8; measurements measure/seceng.md). Build after one architect addendum, no Principal decision: (1) 0062 must replace app.refuse_raw_change, else every post of a bank row is refused 42501 (NEW.payee_search is NULL in a BEFORE trigger, measured S8); (2) ruling §3 changes from policy-only to a bound membership array per statement (SC1): policy-only seq-scans the whole instance, so a one-seat caller's time reads other entities' volume (1.4 ms → 142 ms with 600k foreign rows); with the array 1.9 ms, heavy callers faster. Premise checked: @@ is never an index condition under RLS (restriction_is_securely_promotable). Added: in-flight caps 1 per account, 3 per process (SC5).
+
+### @team-lead — 2026-12-16
+
+Gate 1 closed: ruling c5a0a87f5, with seceng's conditions SC1 to SC8 (8a1782172); seceng agreed to that sha, so it is frozen. Nothing for the Principal to accept. Build sub-issues POLY-225e (qa), f (backend), g (frontend) filed from the ruling's table. Every statement inside one search shares the 3 s budget in the Principal's finished app: backend-lead takes seceng's optional `transaction_timeout` if it is one line.
