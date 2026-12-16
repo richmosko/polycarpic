@@ -124,6 +124,34 @@ describe('T5 (400 half): Add account takes no number', () => {
   });
 });
 
+// Addendum 6 @ e4210369: asRow turns only refusals into copy_row. A forced 40001 (a superuser trigger that raises it on one marked row's INSERT,
+// planted after the source holds that row) is a fault, not a refusal: the route takes its generic 500 path and nothing commits.
+describe('Addendum 6: a fault inside the copy is not copy_row', () => {
+  it('a 40001 raised while a source row is made: 500, not copy_row, no entity, membership or account written [red if: asRow maps every error to copy_row]', async () => {
+    const owner = signedIn(db);
+    const id = await source(owner);
+    const MARK = `Fault row ${id.slice(0, 8)}`;
+    const assets = val(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND system_key = 'assets'`);
+    const add = await api('POST', `/api/v1/entities/${id}/accounts`, { handle: owner.handle, body: { parentId: assets, name: MARK } });
+    expect(add.status, add.text).toBe(201);
+    const fn = `qa_fault_${id.slice(0, 8)}`;
+    must(`CREATE FUNCTION public.${fn}() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN
+        IF NEW.name = '${MARK}' AND NEW.entity_id <> '${id}' THEN RAISE EXCEPTION 'qa forced serialization failure' USING ERRCODE = '40001'; END IF; RETURN NEW; END $f$;
+      CREATE TRIGGER ${fn} BEFORE INSERT ON public.ledger_account FOR EACH ROW EXECUTE FUNCTION public.${fn}();`, db);
+    try {
+      await api('GET', '/api/v1/entities', { handle: owner.handle }); // the caller's own Person exists before the count
+      const before = counts();
+      const r = await create(owner.handle, { copyFrom: id });
+      expect(r.status, r.text).toBe(500);
+      expect(r.text).not.toContain('copy_row');
+      expect(r.text).not.toContain(MARK);
+      expect(counts()).toEqual(before);
+    } finally {
+      must(`DROP TRIGGER ${fn} ON public.ledger_account; DROP FUNCTION public.${fn}();`, db);
+    }
+  });
+});
+
 describe('W6: the copy\'s log line', () => {
   it('entity.created carries entity_id and outcome ok; the log holds no source account name and no `dropped` key [red if: a source row name or a dropped list is logged]', async () => {
     const owner = signedIn(db);
