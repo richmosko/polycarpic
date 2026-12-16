@@ -23,3 +23,5 @@ rows: about 0.06 ms per 1,000 foreign bank rows at 2 %. (c) does not stop it (th
 slower at small shares. (b) is the only variant whose time does not follow foreign rows (201 vs 204 ms, 188 vs 181, 154 vs 155): it costs
 a floor of about 150–200 ms at 5,000 own rows, against 4–36 ms; at a heavy caller it is unmeasured. The dashboard balance read shows the same
 effect (21 → 37 ms as foreign rows double): instance volume is visible to any member through the dashboard today, independent of search.
+
+Caveat: qa-225 ran an e2e suite on this machine until about 21:37Z, which may have overlapped this run, so the absolute times may be noisy. The conclusions rest on plan facts: which plans scan whole tables, and the foreign rows read, which double as foreign rows double in (a) and (c). They also rest on the relative cost of (b): each case ran its variants back to back, 7 times each, with min close to median.
