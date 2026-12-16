@@ -41,7 +41,8 @@
     type UnpostedHit,
   } from './view';
 
-  let { open = $bindable(false), opener = null }: { open: boolean; opener?: HTMLElement | null } = $props();
+  // `seats`: the shell's entity list, so the foot says what will be searched before the first answer names it (DESIGN § Search).
+  let { open = $bindable(false), opener = null, seats = [] }: { open: boolean; opener?: HTMLElement | null; seats?: readonly { name: string }[] } = $props();
 
   let input = $state<HTMLInputElement | null>(null);
   let text = $state('');
@@ -192,7 +193,7 @@
   const phase = $derived(
     !sendable(text) ? 'open' : failed ? 'error' : showSkeleton ? 'loading' : answer ? (noTokens(answer) ? 'open' : noMatch(answer) ? 'no-match' : 'results') : 'waiting',
   );
-  const scope = $derived(answer ? scopeLine(answer.entities) : '');
+  const scope = $derived(scopeLine(answer && answer.entities.length ? answer.entities : seats));
 
   function moreIndex(group: SearchGroup): number {
     return view.items.findIndex((it) => it.kind === 'more' && it.group === group);

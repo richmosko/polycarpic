@@ -86,7 +86,7 @@
   <div class="bg-background text-foreground flex min-h-screen">
     <Sidebar session={data.session} {collapsed} ontoggle={toggleCollapsed} onsearch={openSearch} shortcut={apple ? '⌘K' : 'Ctrl K'} />
     <MenuSheet bind:open={menuOpen} session={data.session} />
-    <SearchDialog bind:open={searchOpen} opener={searchOpener} />
+    <SearchDialog bind:open={searchOpen} opener={searchOpener} seats={data.switcher ?? []} />
     <main id="main" class="flex min-w-0 flex-1 flex-col">
       <TopBar onmenu={() => (menuOpen = true)} {menuOpen} onsearch={openSearch} more={page.status >= 400 ? undefined : page.url.pathname === '/general-ledger' ? more : page.url.pathname === '/dashboard' && data.current ? dashboardMore : undefined} />
       <div class="flex-1 p-6 max-md:px-4 max-md:pt-3 max-md:pb-[calc(env(safe-area-inset-bottom,0px)+24px)]">
