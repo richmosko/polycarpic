@@ -1,7 +1,7 @@
 ---
 id: POLY-234
 title: Caddy image: Go and x/net CVEs
-status: in-review
+status: done
 milestone: POLY-M2a
 parent: null
 blocked_by: []
@@ -29,7 +29,7 @@ Tier: Light with seceng's review of the exact sha, as POLY-213. Roster: devops-e
 
 - [x] The Caddy binary is built with `golang.org/x/net` at v0.64.0 or later and with Go 1.27.5 or later, each pinned; the Dockerfile's comment says why and when to drop each. — infra/caddy/Dockerfile @ 7327f04d0 (builder re-push digest 409a9e51 for Go 1.27.5, x/net v0.64.0); tests/infra/image/caddy-build.test.ts reads both out of the binary
 - [x] Trivy on the built Caddy image reports no fixable critical or high finding, shown locally with the pinned Trivy; the other images we build are scanned too, and any finding in them is named. — `bash infra/ci/image.sh scan` with Trivy 0.76.2 (local arm64): before, Caddy 7 HIGH and tools 7 HIGH (rclone), app 0, postgres 0 on a --no-cache build; after, Caddy 0 and tools 0
-- [ ] The rclone binary in the tools image has the same two fixes, each input pinned by checksum, and the backup and restore tests pass with it. — infra/backup/tools.Dockerfile builds rclone v1.76.0 from source (golang 1.27.5 by digest, source SHA-256, x/net v0.64.0 by module hash); tests/infra/image/tools-build.test.ts green. Open: the backup and restore tests run only in CI (they cannot run on this machine)
+- [x] The rclone binary in the tools image has the same two fixes, each input pinned by checksum, and the backup and restore tests pass with it. — infra/backup/tools.Dockerfile builds rclone v1.76.0 from source (golang 1.27.5 by digest, source SHA-256, x/net v0.64.0 by module hash); tests/infra/image/tools-build.test.ts green. Open: the backup and restore tests run only in CI (they cannot run on this machine)
 - [x] The tests that pin the build line and the binary's versions are updated, with a case for the Go version that goes red on 1.27.4. — tests/infra/edge-static.test.ts, tests/infra/image/caddy-build.test.ts and tools-build.test.ts (Go >= 1.27.5, red on 1.27.4 and 1.27.3 before the fixes), tests/infra/shipped-apt.test.ts (the planted upgrade moved to the build stage; the unzip allowance removed)
 - [x] seceng reviews the exact sha, and says what the running Caddy on staging is exposed to until an edge tag is deployed. — process/cairn/reviews/POLY-234/security-review.md: PASS on 90c808122, merge on a green PR `image` job (within its cap) and green backup and restore jobs; edge tag due by 2026-12-23 08:43Z
 - [ ] After the merge the `build` run on `main` is green and staging deploys it.
@@ -44,3 +44,7 @@ Feature started. Branch: `feature/poly-234-caddy-go-cves`. Tier: Light with sece
 ### @team-lead — 2026-12-16
 
 PR opened: https://github.com/richmosko/polycarpic/pull/248. CI runs now; seceng reviews 90c808122. The merge waits for the Principal's word.
+
+### @team-lead — 2026-12-16
+
+CI run 49761130422 green on c4d27caee: the image job in 8 min 45 s (cap 20), all four backup shards, provision and deploy-real. That run is criterion 3's proof. seceng passed 90c808122. Merging via PR #248 on the Principal's word (2026-12-16). Closing; the build on main and the edge tag (criteria 5 and 6) are noted here on the next branch.
