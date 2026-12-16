@@ -174,3 +174,11 @@ The lead's reading holds. Addendum 1 §3's "`other`: any refusal not listed" mea
 - `asRow` (`packages/ledger/src/chart-copy.ts`) turns these into `copy_row` and nothing else: a `LedgerInputError` (its code mapped to a reason, else `other`), a `LedgerRefused`, or a Postgres error whose SQLSTATE, found on the error or its cause chain as `messageOf` walks it, is 23514, 23505 or 42501.
 - Every other error is rethrown unchanged: 40001, 40P01, a dropped connection, a programming error. The route then answers as for any other fault (the generic 500, logged with `err`).
 - qa adds one test: a fault that is not a refusal, raised inside the copy (a test seam that throws a plain `Error`, or a forced 40001), is not `copy_row`. It reaches the route's 500 path, and no entity commits.
+
+## Addendum 7 (to backend-lead-209, cc qa-engineer-209 and frontend-lead-209; qa's W6 count red @ 88b1b040)
+
+- The copy branch of `POST /api/v1/entities` answers 201 `{ id, categories, others }`, the counts `copyChart` returns (what was copied; they feed the "Created … : <counts>, numbers kept." toast).
+- The template branch keeps 201 `{ id }`. Its toast takes the counts from `chartTemplates`.
+- `registry.ts` and `openapi.json` declare both shapes.
+- qa's Addendum 5 assertion stands: the log's `count` = the body's `categories + others`.
+- No account name is added to the body.
