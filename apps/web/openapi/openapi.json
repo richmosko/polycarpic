@@ -4028,6 +4028,694 @@
         "summary": "Rename an account, make it inactive or active again, or edit its name and contra flag together; exactly one of name, inactive, or name with contra (managers and owners)"
       }
     },
+    "/api/v1/entities/{id}/accounts/{accountId}/register": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "enum": [
+                "25",
+                "50",
+                "100"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "account": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "class": {
+                          "enum": [
+                            "asset",
+                            "liability",
+                            "equity",
+                            "income",
+                            "expense"
+                          ],
+                          "type": "string"
+                        },
+                        "contra": {
+                          "type": "boolean"
+                        },
+                        "custodial": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "accountType": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "institution": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "numberLast4": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "institution",
+                                "accountType",
+                                "numberLast4"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "inactive": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "normalSide": {
+                          "enum": [
+                            "debit",
+                            "credit"
+                          ],
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "number",
+                        "name",
+                        "path",
+                        "class",
+                        "normalSide",
+                        "contra",
+                        "inactive",
+                        "custodial"
+                      ],
+                      "type": "object"
+                    },
+                    "asOf": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
+                    "balance": {
+                      "pattern": "^-?[0-9]{1,16}\\.[0-9]{2}$",
+                      "type": "string"
+                    },
+                    "page": {
+                      "maximum": 100000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "balance": {
+                            "pattern": "^-?[0-9]{1,16}\\.[0-9]{2}$",
+                            "type": "string"
+                          },
+                          "credit": {
+                            "pattern": "^[0-9]{1,16}\\.[0-9]{2}$",
+                            "type": "string"
+                          },
+                          "debit": {
+                            "pattern": "^[0-9]{1,16}\\.[0-9]{2}$",
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "journalNumber": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "type": "string"
+                          },
+                          "postingDate": {
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "posted",
+                              "corrected",
+                              "reversed",
+                              "reversal"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entryId",
+                          "journalNumber",
+                          "postingDate",
+                          "description",
+                          "status",
+                          "debit",
+                          "credit",
+                          "balance"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "size": {
+                      "anyOf": [
+                        {
+                          "const": 25,
+                          "type": "number"
+                        },
+                        {
+                          "const": 50,
+                          "type": "number"
+                        },
+                        {
+                          "const": 100,
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "account",
+                    "asOf",
+                    "balance",
+                    "rows",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The register page"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity or account, or the caller is not a member"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "One account's register: its live entries newest first, each with its debit, credit and the balance after it (members)"
+      }
+    },
     "/api/v1/entities/{id}/chart": {
       "get": {
         "parameters": [
@@ -4094,6 +4782,10 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "balance": {
+                            "pattern": "^-?[0-9]{1,16}\\.[0-9]{2}$",
+                            "type": "string"
                           },
                           "canAdjust": {
                             "type": "boolean"
@@ -4307,6 +4999,10 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "total": {
+                            "pattern": "^-?[0-9]{1,16}\\.[0-9]{2}$",
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -4334,14 +5030,39 @@
                           "opening",
                           "canOpen",
                           "canAdjust",
-                          "feedRanges"
+                          "feedRanges",
+                          "balance",
+                          "total"
                         ],
                         "type": "object"
                       },
                       "type": "array"
                     },
+                    "asOf": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
                     "canEdit": {
                       "type": "boolean"
+                    },
+                    "equity": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "netIncome": {
+                          "pattern": "^-?[0-9]{1,16}\\.[0-9]{2}$",
+                          "type": "string"
+                        },
+                        "retainedEarnings": {
+                          "pattern": "^-?[0-9]{1,16}\\.[0-9]{2}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "retainedEarnings",
+                        "netIncome"
+                      ],
+                      "type": "object"
                     },
                     "pageCustodialTypes": {
                       "items": {
@@ -4356,6 +5077,26 @@
                         "type": "string"
                       },
                       "type": "array"
+                    },
+                    "period": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "from": {
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                          "type": "string"
+                        },
+                        "to": {
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "type": "object"
                     },
                     "tags": {
                       "items": {
@@ -4381,13 +5122,16 @@
                     "accounts",
                     "tags",
                     "canEdit",
-                    "pageCustodialTypes"
+                    "pageCustodialTypes",
+                    "asOf",
+                    "period",
+                    "equity"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "The chart"
+            "description": "The chart, with each account's balance and total and the computed equity lines"
           },
           "401": {
             "content": {
@@ -4643,6 +5387,91 @@
               }
             },
             "description": "not_found: no such entity, or the caller is not a member"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
           }
         },
         "security": [
@@ -15083,6 +15912,716 @@
       }
     },
     "/api/v1/entities/{id}/journal-entries": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "date_desc",
+                "date_asc",
+                "amount_desc",
+                "amount_asc",
+                "jid_desc",
+                "jid_asc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "enum": [
+                "25",
+                "50",
+                "100"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "focus",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
+                    "page": {
+                      "maximum": 100000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "pattern": "^[0-9]{1,16}\\.[0-9]{2}$",
+                            "type": "string"
+                          },
+                          "corrects": {
+                            "items": {
+                              "pattern": "^[1-9][0-9]{0,18}$",
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "journalNumber": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "type": "string"
+                          },
+                          "postedBy": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "member",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "name"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "former",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "manager",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "postingDate": {
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                            "type": "string"
+                          },
+                          "reversedBy": {
+                            "anyOf": [
+                              {
+                                "pattern": "^[1-9][0-9]{0,18}$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reverses": {
+                            "anyOf": [
+                              {
+                                "pattern": "^[1-9][0-9]{0,18}$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "enum": [
+                              "posted",
+                              "corrected",
+                              "reversed",
+                              "reversal"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entryId",
+                          "journalNumber",
+                          "postingDate",
+                          "description",
+                          "postedBy",
+                          "status",
+                          "amount",
+                          "reverses",
+                          "reversedBy",
+                          "corrects"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "size": {
+                      "anyOf": [
+                        {
+                          "const": 25,
+                          "type": "number"
+                        },
+                        {
+                          "const": 50,
+                          "type": "number"
+                        },
+                        {
+                          "const": 100,
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "sort": {
+                      "enum": [
+                        "date_desc",
+                        "date_asc",
+                        "amount_desc",
+                        "amount_asc",
+                        "jid_desc",
+                        "jid_asc"
+                      ],
+                      "type": "string"
+                    },
+                    "to": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "from",
+                    "to",
+                    "sort",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The journal page"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, or the caller is not a member"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The entity's journal entries dated in a range, every entry a row, sorted and paged (members)"
+      },
       "post": {
         "parameters": [
           {
@@ -17306,6 +18845,810 @@
           }
         ],
         "summary": "Combine imported entries of one date: a reversal of each and one entry holding all their bank transactions and the manager's lines (never an edit)"
+      }
+    },
+    "/api/v1/entities/{id}/journal-entries/{entryId}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amount": {
+                      "pattern": "^[0-9]{1,16}\\.[0-9]{2}$",
+                      "type": "string"
+                    },
+                    "canCorrect": {
+                      "type": "boolean"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "entryId": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "journalNumber": {
+                      "pattern": "^[1-9][0-9]{0,18}$",
+                      "type": "string"
+                    },
+                    "lines": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "amount": {
+                            "pattern": "^[0-9]{1,16}\\.[0-9]{2}$",
+                            "type": "string"
+                          },
+                          "class": {
+                            "enum": [
+                              "asset",
+                              "liability",
+                              "equity",
+                              "income",
+                              "expense"
+                            ],
+                            "type": "string"
+                          },
+                          "contra": {
+                            "type": "boolean"
+                          },
+                          "custodial": {
+                            "type": "boolean"
+                          },
+                          "memo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "normalSide": {
+                            "enum": [
+                              "debit",
+                              "credit"
+                            ],
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "side": {
+                            "enum": [
+                              "debit",
+                              "credit"
+                            ],
+                            "type": "string"
+                          },
+                          "taxTag": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "number",
+                          "path",
+                          "side",
+                          "amount",
+                          "memo",
+                          "taxTag",
+                          "class",
+                          "normalSide",
+                          "contra",
+                          "custodial"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "postedAt": {
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                      "type": "string"
+                    },
+                    "postedBy": {
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "member",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "former",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "manager",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "postingDate": {
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "type": "string"
+                    },
+                    "reversedBy": {
+                      "anyOf": [
+                        {
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reverses": {
+                      "anyOf": [
+                        {
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "enum": [
+                        "import",
+                        "entry",
+                        "opening",
+                        "adjustment"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "posted",
+                        "corrected",
+                        "reversed",
+                        "reversal"
+                      ],
+                      "type": "string"
+                    },
+                    "trail": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "depth": {
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "journalNumber": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "type": "string"
+                          },
+                          "lines": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "accountId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "amount": {
+                                  "pattern": "^[0-9]{1,16}\\.[0-9]{2}$",
+                                  "type": "string"
+                                },
+                                "class": {
+                                  "enum": [
+                                    "asset",
+                                    "liability",
+                                    "equity",
+                                    "income",
+                                    "expense"
+                                  ],
+                                  "type": "string"
+                                },
+                                "contra": {
+                                  "type": "boolean"
+                                },
+                                "custodial": {
+                                  "type": "boolean"
+                                },
+                                "memo": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "normalSide": {
+                                  "enum": [
+                                    "debit",
+                                    "credit"
+                                  ],
+                                  "type": "string"
+                                },
+                                "number": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "string"
+                                },
+                                "side": {
+                                  "enum": [
+                                    "debit",
+                                    "credit"
+                                  ],
+                                  "type": "string"
+                                },
+                                "taxTag": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "accountId",
+                                "number",
+                                "path",
+                                "side",
+                                "amount",
+                                "memo",
+                                "taxTag",
+                                "class",
+                                "normalSide",
+                                "contra",
+                                "custodial"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "postedAt": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                            "type": "string"
+                          },
+                          "postedBy": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "member",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "name"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "former",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "manager",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "postingDate": {
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                            "type": "string"
+                          },
+                          "replacedBy": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "entryId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "journalNumber": {
+                                  "pattern": "^[1-9][0-9]{0,18}$",
+                                  "type": "string"
+                                },
+                                "rawTransactionId": {
+                                  "anyOf": [
+                                    {
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "entryId",
+                                "journalNumber",
+                                "rawTransactionId"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "role": {
+                            "enum": [
+                              "original",
+                              "reversal"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "journalNumber",
+                          "role",
+                          "depth",
+                          "postingDate",
+                          "postedBy",
+                          "postedAt",
+                          "lines",
+                          "replacedBy"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "entryId",
+                    "journalNumber",
+                    "postingDate",
+                    "description",
+                    "postedBy",
+                    "postedAt",
+                    "status",
+                    "source",
+                    "amount",
+                    "lines",
+                    "trail",
+                    "reverses",
+                    "reversedBy",
+                    "canCorrect"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The entry"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity or entry, or the caller is not a member"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "One journal entry: every leg with its tax treatment, its correction trail and who posted it as the caller may see it (members)"
       }
     },
     "/api/v1/entities/{id}/journal-entries/{entryId}/correct": {

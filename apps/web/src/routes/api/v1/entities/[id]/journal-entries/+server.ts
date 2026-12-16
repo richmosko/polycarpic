@@ -3,10 +3,11 @@
 import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';
 import { withSession } from '@poly/db';
-import { postAdjustment, postManualEntry, postOpeningBalance } from '@poly/ledger';
-import { readCappedBody, reply, withHandle } from '../../../../../../lib/api/respond.ts';
-import { entityParams, JOURNAL_BODY_MAX_BYTES, journalPostBody } from '../../../../../../lib/api/schemas.ts';
+import { journalEntries, postAdjustment, postManualEntry, postOpeningBalance } from '@poly/ledger';
+import { readCappedBody, refuse, reply, withHandle } from '../../../../../../lib/api/respond.ts';
+import { entityParams, JOURNAL_BODY_MAX_BYTES, journalList, journalPostBody } from '../../../../../../lib/api/schemas.ts';
 import { answerJournalRefusal } from '../../../../../../lib/server/journal.ts';
+import { answerLedgerRead, q } from '../../../../../../lib/server/ledger-read.ts';
 import { limit } from '../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -33,5 +34,22 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       const answer = await answerJournalRefusal(e, handle, entityId);
       if (answer) return answer;
       throw e;
+    }
+  });
+
+// The General Ledger's Journal entries tab (POLY-206 inventory §3.3; seceng G1–G11): viewer and up, every entry dated in [from, to] (reversals
+// included), sorted and paged; `focus` returns the page holding that entry of this entity, anything else is ignored. The read gates on the
+// entity before it checks a query value (a bad one is 400 `invalid`). A successful read logs nothing.
+export const GET: RequestHandler = ({ locals, params, request, url }) =>
+  withHandle(locals, async (handle) => {
+    limit('ledger_read', locals, request);
+    const ids = entityParams.safeParse({ id: (params.id ?? '').toLowerCase() });
+    if (!ids.success) return refuse(404, 'not_found');
+    const query = { from: q(url, 'from'), to: q(url, 'to'), sort: q(url, 'sort'), page: q(url, 'page'), size: q(url, 'size'), focus: q(url, 'focus') };
+    try {
+      const list = await withSession(handle, (tx) => journalEntries(tx, ids.data.id, query));
+      return reply(200, journalList.parse(list));
+    } catch (e) {
+      return answerLedgerRead(e);
     }
   });

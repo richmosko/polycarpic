@@ -2,6 +2,13 @@
 // a +server.ts under routes/api/v1 has a method that is not here.
 import { z } from 'zod';
 import {
+  accountRegister,
+  journalList,
+  journalQuery,
+  ledgerAccountParams,
+  ledgerEntry,
+  ledgerEntryParams,
+  registerQuery,
   accepted,
   accountChanged,
   chartTree,
@@ -232,7 +239,28 @@ export const ROUTES: readonly ApiRoute[] = [
     path: '/api/v1/entities/{id}/chart',
     summary: "The entity's whole chart, flat in number order, with the system tax-tag list and whether the caller may edit (members)",
     request: { params: entityParams },
-    responses: { 200: ok('The chart', chartTree), 401: unauthenticated, 403: gated, 404: refusal('not_found: no such entity, or the caller is not a member') },
+    responses: { 200: ok('The chart, with each account\'s balance and total and the computed equity lines', chartTree), 401: unauthenticated, 403: gated, 404: refusal('not_found: no such entity, or the caller is not a member'), 429: refusal('too_many') },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/accounts/{accountId}/register',
+    summary: "One account's register: its live entries newest first, each with its debit, credit and the balance after it (members)",
+    request: { params: ledgerAccountParams, query: registerQuery },
+    responses: { 200: ok('The register page', accountRegister), 400: refusal('invalid'), 401: unauthenticated, 403: gated, 404: refusal('not_found: no such entity or account, or the caller is not a member'), 429: refusal('too_many') },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/journal-entries',
+    summary: "The entity's journal entries dated in a range, every entry a row, sorted and paged (members)",
+    request: { params: entityParams, query: journalQuery },
+    responses: { 200: ok('The journal page', journalList), 400: refusal('invalid'), 401: unauthenticated, 403: gated, 404: refusal('not_found: no such entity, or the caller is not a member'), 429: refusal('too_many') },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/journal-entries/{entryId}',
+    summary: 'One journal entry: every leg with its tax treatment, its correction trail and who posted it as the caller may see it (members)',
+    request: { params: ledgerEntryParams },
+    responses: { 200: ok('The entry', ledgerEntry), 401: unauthenticated, 403: gated, 404: refusal('not_found: no such entity or entry, or the caller is not a member'), 429: refusal('too_many') },
   },
   {
     method: 'POST',

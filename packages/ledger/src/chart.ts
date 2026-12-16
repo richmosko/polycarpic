@@ -9,6 +9,7 @@ import { guarded, nextChildNumber, refused } from './internal.ts';
 import { CUSTODIAL_TYPES, GROUP_KEYS, type ChartAdd, type ChartRow, type ChartTree, type CustodialType, type GroupKey } from './chart-types.ts';
 import { postableAccounts } from './reads.ts';
 import { liveOpenings } from './manual-reads.ts';
+import { utcToday } from './gl-reads.ts';
 
 export { GROUP_KEYS };
 export type { GroupKey };
@@ -357,7 +358,7 @@ function addFor(systemKey: string | null): ChartAdd {
  * screen draws; every write re-checks them. Any member reads the tree; a non-member, a malformed id and an unknown entity are one refusal (S38).
  * It runs as the caller under RLS and filters `entity_id` itself.
  */
-export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
+export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToday()): Promise<ChartTree> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerRefused();
   const role = await tx.execute<{ member: boolean; manager: boolean }>(
     sql`SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`,
@@ -471,8 +472,13 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       canOpen: canEnter && (r.class === 'asset' || r.class === 'liability') && opening === null,
       canAdjust: locked && manager && !r.inactive && feedRanges.length > 0,
       feedRanges,
+      // POLY-206 SEAM: chartBalances fills these in the build.
+      balance: '0.00',
+      total: '0.00',
     };
   });
   const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];
-  return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes };
+  // POLY-206 SEAM: asOf, period and equity come from chartBalances in the build.
+  return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes,
+    asOf, period: { from: asOf, to: asOf }, equity: { retainedEarnings: '0.00', netIncome: '0.00' } };
 }

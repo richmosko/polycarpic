@@ -4,6 +4,8 @@ import type { CategoryAccount, CategoryList, ChartRow } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
   name: o.id,
+  balance: '0.00',
+  total: '0.00',
   parentId: null,
   depth: 0,
   class: 'expense',
@@ -99,6 +101,8 @@ describe('searchAccounts', () => {
 describe('listOf', () => {
   const row = (o: Partial<ChartRow> & { id: string; number: string }): ChartRow => ({
     name: o.id,
+    balance: '0.00',
+    total: '0.00',
     parentId: null,
     depth: 0,
     class: 'expense',
@@ -137,6 +141,9 @@ describe('listOf', () => {
       tags: [],
       canEdit: true,
       pageCustodialTypes: [],
+      asOf: '2026-09-30',
+      period: { from: '2026-09-01', to: '2026-09-30' },
+      equity: { retainedEarnings: '0.00', netIncome: '0.00' },
     });
     expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null])).toEqual([
       ['1000', false, null],
