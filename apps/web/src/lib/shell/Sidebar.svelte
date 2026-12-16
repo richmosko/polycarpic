@@ -95,14 +95,14 @@
           <button
             type="button"
             data-testid="search-open"
-            aria-label="Search"
             aria-haspopup="dialog"
             aria-keyshortcuts="Meta+K Control+K"
             onclick={(e) => onsearch(e.currentTarget)}
             class="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring flex w-full items-center gap-3 rounded-md p-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
           >
             <Icon name="search" class="size-5 shrink-0" />
-            <span class="truncate rail:hidden">Search</span>
+            <!-- On the rail the word is hidden only from sight, so the button keeps its name from its own text (no aria-label to mismatch it). -->
+            <span class="truncate rail:sr-only">Search</span>
             <kbd aria-hidden="true" class="border-sidebar-foreground/30 ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-sm border px-1.5 text-[11px] leading-none font-medium whitespace-nowrap opacity-80 rail:hidden">{shortcut}</kbd>
           </button>
         </li>
