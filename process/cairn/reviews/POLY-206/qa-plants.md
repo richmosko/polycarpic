@@ -23,7 +23,7 @@ Final plain run of the three files: 106/106 green (after the G10 clock fix below
 | G13 | `equity.accountId` added | totals: equity holds two money strings only; routes: chart 200 (500) | yes |
 | §4.5.1 | inactive accounts' lines left out of the aggregate | totals: worked figures (NI), Income − Expenses with an inactive category, period pin | yes |
 | §4.5.2 | children counted twice in totals | totals: roll-up per row, Sailboat figures | yes |
-| §4.5.3 | chart reads `posting_date < asOf` | totals: Custodial Accounts / Dashboard agreement | **no** (see below) |
+| §4.5.3 | chart reads `posting_date < asOf` | totals: Custodial Accounts / Dashboard agreement at 2025-12-31 | yes (after the fix below) |
 | §4.5.4 | register running balance off by 1.00 | totals: first/last row checks on five accounts | yes |
 | §4.5.5 | only the reversal hidden, its original kept | totals: Σ live rows = Σ all lines | yes |
 | §4.5.6 | year start one day early | totals: worked figures at 2026-01-01 | yes |
@@ -36,7 +36,7 @@ Final plain run of the three files: 106/106 green (after the G10 clock fix below
 
 ## Findings
 
-- **§4.5.3 stayed green on its plant.** At 2026-03-31 no line is dated on asOf, so a chart that reads `< asOf` agrees with the other two screens. The worked figures at 2025-12-31 did go red on the same plant. Fix (qa, unrun): the agreement test also runs at 2025-12-31, which is I1's own date on checking: book 2400.00, net worth 48400.00. It needs one run to show green, and one with the plant to show red.
+- **§4.5.3 stayed green on its plant.** At 2026-03-31 no line is dated on asOf, so a chart that reads `< asOf` agrees with the other two screens. The worked figures at 2025-12-31 did go red on the same plant. Fix: the agreement test also runs at 2025-12-31, which is I1's own date on checking: book 2400.00, net worth 48400.00. Run 2026-12-16: unplanted, gl-totals is 45/45 green. With the plant, the 2025-12-31 agreement case goes red: the chart reads 0 against Custodial Accounts' 2400.00.
 - **Year restart and cross-year pair: first reading masked.** The first runs came before the lastOfYear build, while those tests were already red on `lastOfYear: false`. So both plants were run again on 45abb9972, where each was the only red: Groceries at 2026-01-31. That makes two extra invocations in the same slot.
 - The year-restart plant leaves Wages green by construction: its only row is in 2025, so the balance is the same with or without a restart. Groceries carries the rule.
 - **G10 test fault (fixed):** the first plain run had one red: the chart's 121st call answered 200, because the limiter's one-minute wall-clock window rolled over during the loop. The test now holds `Date` (vi fake timers, Date only) for its 121 calls, with no 122nd call. A second plain run was then 106/106.
