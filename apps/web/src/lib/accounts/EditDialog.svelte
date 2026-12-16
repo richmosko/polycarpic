@@ -86,6 +86,7 @@
     }
     else if (a.code === 'duplicate') nameError = C.nameTaken(acct.number, clean, up?.number ?? '', up?.name ?? '');
     else if (a.code === 'bad_name') nameError = C.nameChars;
+    else if (a.code === 'reserved_name') nameError = C.nameReserved(clean);
     else if (a.code === 'not_editable') notSaved = { lead: C.notRenamed, text: C.notEditableRename };
     else notSaved = { lead: K.refusedLead, text: a.code === 'not_found' ? C.forbidden(where.name) : C.badParent };
     if (notSaved) queueMicrotask(() => box?.focus());

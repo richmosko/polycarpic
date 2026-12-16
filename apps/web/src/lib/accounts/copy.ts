@@ -1,4 +1,5 @@
 // Every word on the category screens, from DESIGN spec § Categories and tax treatments (styled-screens/categories.html). Pure; straight quotes as the spec writes them.
+import { reservedNameKey } from '@poly/ledger/chart';
 
 export const TAG_NAMES: Record<string, string> = {
   ordinary_income: 'Ordinary income',
@@ -113,6 +114,13 @@ export const ACCT_COPY = {
   nameEmpty: 'Enter a name for the account.',
   nameLong: 'Use 120 characters or fewer.',
   nameChars: 'Use letters, numbers, spaces and punctuation only. This name has a hidden character in it.',
+  /** 422 reserved_name (POLY-212): the page names which of the two by the shared key; "That name" when it can't tell. */
+  nameReserved: (typed: string) => {
+    const key = reservedNameKey(typed);
+    return key === 'retained earnings' ? 'Retained earnings is worked out from the books, so no account can have that name. Choose another name.'
+      : key === 'net income' ? 'Net income is worked out from the books, so no account can have that name. Choose another name.'
+        : 'That name is worked out from the books, so no account can have it. Choose another name.';
+  },
   nameTaken: (num: string, name: string, pNum: string, pName: string) => `${num} ${name} is already under ${pNum} ${pName}. Choose another name.`,
   underLabel: 'Under',
   underPlaceholder: 'Choose where it goes…',

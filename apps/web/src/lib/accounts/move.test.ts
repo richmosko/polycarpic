@@ -3,6 +3,7 @@ import type { CategoryAccount } from './types';
 import { moveTargets, type ChartRow } from '@poly/ledger/chart';
 import { changedRows, chartOrder, menuBlock, movesWith, numberWidth, placesFor, previewMove, saveMove, treeOf } from './move';
 import { listOf } from './view';
+import { ACCT_COPY } from './copy';
 import { allocationNotice, previewRefusal, saveAgain, saveRefusal } from './copy-move';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
@@ -176,5 +177,13 @@ describe('the calls', () => {
       throw new TypeError('offline');
     });
     expect(await saveMove('e', 'a', 'p', ['1'], down as unknown as typeof fetch)).toEqual({ ok: false, code: 'no_answer' });
+  });
+});
+
+describe('reserved_name words', () => {
+  it('names the reserved name by the shared key, and says "That name" when it cannot tell', () => {
+    expect(ACCT_COPY.nameReserved('  RETAINED\u00a0 earnings')).toBe('Retained earnings is worked out from the books, so no account can have that name. Choose another name.');
+    expect(ACCT_COPY.nameReserved('Net\u200b income')).toBe('Net income is worked out from the books, so no account can have that name. Choose another name.');
+    expect(ACCT_COPY.nameReserved('Owner draws')).toBe('That name is worked out from the books, so no account can have it. Choose another name.');
   });
 });
