@@ -42,7 +42,7 @@ describe('search: statement order (ruling §3) and SC2', () => {
   it('the timeouts first, transaction-local; then the membership array; then the entity list with it bound', async () => {
     const { tx, calls } = fakeTx([E], [{ id: E, name: 'Mosko' }]);
     await search(tx, { q: 'bank' });
-    expect(calls[0]!.text).toBe("SELECT pg_catalog.set_config('statement_timeout', '3000', true)");
+    expect(calls[0]!.text).toBe("SELECT pg_catalog.set_config('statement_timeout', '3000', true), pg_catalog.set_config('enable_seqscan', 'off', true), pg_catalog.set_config('jit', 'off', true)");
     expect(calls[0]!.text).not.toContain('transaction_timeout');
     expect(calls[0]!.text).not.toMatch(/\bSET\b/);
     expect(calls[1]!.text).toContain('SELECT app.visible_entities()');

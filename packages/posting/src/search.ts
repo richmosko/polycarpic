@@ -133,7 +133,10 @@ function clean<H extends SearchPostedHit>({ memoMatches, ...h }: H): Shown<H> {
 export async function search(tx: Tx, input: SearchInput): Promise<SearchAnswer> {
   const query = searchQuery(input.q);
   if (query === null) return empty([]);
-  await tx.execute(sql`SELECT pg_catalog.set_config('statement_timeout', '3000', true)`);
+  // Addendum 1: the planner settings, transaction-local and for search only, in the same first statement as the 3 s limit.
+  await tx.execute(
+    sql`SELECT pg_catalog.set_config('statement_timeout', '3000', true), pg_catalog.set_config('enable_seqscan', 'off', true), pg_catalog.set_config('jit', 'off', true)`,
+  );
   const visible = (await tx.execute<{ ids: string[] | null }>(sql`SELECT app.visible_entities() AS ids`)).rows[0]?.ids ?? [];
   if (visible.length === 0) return empty([]);
   const entities = (
