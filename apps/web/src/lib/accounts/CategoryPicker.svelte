@@ -107,6 +107,11 @@
     query = '';
     active = 0;
     ({ open: open_, showBalance } = startOpen(items, value));
+    // Grouped, the chosen account is the active line (its group is open), so the highlight starts where the value is.
+    if (grouped) {
+      const at = entries(items, { query: '', open: open_, showBalance }).findIndex((e) => e.kind === 'opt' && e.item.id === value);
+      if (at >= 0) active = at + (clearLabel ? 1 : 0);
+    }
     queueMicrotask(() => search?.focus());
   }
   // An outside click closes the list (DESIGN § Correcting an imported entry, Dismissing): nothing is chosen, focus stays where it went.

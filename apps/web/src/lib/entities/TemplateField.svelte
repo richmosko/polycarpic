@@ -41,7 +41,8 @@
   const help = $derived(choice.kind === 'copy' ? T.helpCopy : holdingBare ? T.helpHolding : T.helpTemplate);
 
   let open = $state(false);
-  let up = $state(false);
+  /** Where the list opens: below the field, above it, or in the dialog's flow when neither side has room (the dialog then scrolls). */
+  let where = $state<'below' | 'above' | 'flow'>('below');
   let active = $state(0);
   let button = $state<HTMLButtonElement | null>(null);
   let list = $state<HTMLUListElement | null>(null);
@@ -50,14 +51,15 @@
   async function show() {
     if (disabled) return;
     open = true;
-    up = false;
+    where = 'below';
     active = Math.max(0, all.findIndex((o) => same(o.choice, choice)));
     await tick();
-    // Upward when the list would leave the dialog below the field, and there is more room above.
     const box = root?.closest('[role="dialog"]')?.getBoundingClientRect();
     const a = button?.getBoundingClientRect();
-    if (box && a && list && a.bottom + list.offsetHeight > box.bottom && a.top - box.top > box.bottom - a.bottom) up = true;
-    list?.focus();
+    if (box && a && list && a.bottom + list.offsetHeight > box.bottom) where = a.top - list.offsetHeight >= box.top ? 'above' : 'flow';
+    await tick();
+    list?.focus({ preventScroll: where !== 'flow' });
+    if (where === 'flow') list?.scrollIntoView({ block: 'nearest' });
   }
   function close(refocus = true) {
     open = false;
@@ -92,6 +94,7 @@
 
 <div class="relative flex flex-col gap-1" bind:this={root}>
   <span id="ne-tpl-l" class="text-[13px] font-medium">{T.label}</span>
+  <div class="relative">
   <button
     bind:this={button}
     type="button"
@@ -123,7 +126,7 @@
       aria-label={T.label}
       aria-activedescendant="ne-tpl-opt-{active}"
       onkeydown={key}
-      class="border-border bg-card absolute right-0 left-0 z-30 rounded-md border py-1 shadow-lg focus-visible:outline-none {up ? 'bottom-[calc(100%-1.25rem)]' : 'top-full mt-1'}"
+      class="border-border bg-card z-30 rounded-md border py-1 shadow-lg focus-visible:outline-none {where === 'flow' ? 'relative mt-1' : 'absolute right-0 left-0'} {where === 'above' ? 'bottom-full mb-1' : where === 'below' ? 'top-full mt-1' : ''}"
     >
       <li role="presentation" class={sect}>{T.builtIn}</li>
       {#each all as o, i (o.choice.kind === 'template' ? o.choice.key : o.choice.id)}
@@ -148,6 +151,7 @@
       {/each}
     </ul>
   {/if}
+  </div>
   <p id="ne-tpl-help" class="text-muted-foreground mt-0.5 text-[13px]">{help}</p>
   {#if !holdingBare && !(choice.kind === 'template' && choice.key === 'bare')}
     <button type="button" aria-haspopup="dialog" class="text-foreground hover:bg-accent focus-visible:ring-ring inline-flex items-center gap-1.5 self-start rounded-md px-1 py-1 text-[13px] font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none" onclick={(e) => onpreview(e.currentTarget)}
