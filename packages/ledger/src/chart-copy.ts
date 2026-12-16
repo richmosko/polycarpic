@@ -64,7 +64,15 @@ export async function templateRows(tx: Tx, key: ChartTemplateKey): Promise<Chart
   return preview(res.rows);
 }
 
-/** Every account of an entity with its parent's number and whether it is copyable (ruling §2 step 4). */
+/**
+ * Copyable (ruling §2 step 4, Addendum 8), for a child `c` of `t` in a recursive walk: its own terms (no system_key, no custodial account,
+ * active, not under legacy_expenses) and a parent that is a system row or itself copyable. An active row under an inactive one is reachable
+ * (reactivation does not check the parent), so the parent term is needed. One expression, read by copyChart, copySources and copyPreview.
+ */
+const COPYABLE = sql`(c.system_key IS NULL AND c.custodial_account_id IS NULL AND c.inactive_at IS NULL
+  AND NOT (t.legacy OR coalesce(c.system_key = 'legacy_expenses', false)) AND (t.system_key IS NOT NULL OR t.copyable))`;
+
+/** Every account of an entity with its parent's number and whether it is copyable. */
 type SourceRow = {
   id: string;
   number: string;
@@ -83,14 +91,13 @@ const accountsOf = async (tx: Tx, entityId: string): Promise<SourceRow[]> =>
   (await tx.execute<SourceRow>(sql`
     WITH RECURSIVE t AS (
       SELECT a.id, a.number, a.name, a.parent_id, NULL::text AS parent_number, NULL::text AS parent_key, a.class, a.contra, a.tax_tag, a.system_key,
-             a.custodial_account_id, a.inactive_at, 0 AS depth, (a.system_key = 'legacy_expenses') AS legacy
+             0 AS depth, coalesce(a.system_key = 'legacy_expenses', false) AS legacy, false AS copyable
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
       SELECT c.id, c.number, c.name, c.parent_id, t.number, t.system_key, c.class, c.contra, c.tax_tag, c.system_key,
-             c.custodial_account_id, c.inactive_at, t.depth + 1, t.legacy OR coalesce(c.system_key = 'legacy_expenses', false)
+             t.depth + 1, t.legacy OR coalesce(c.system_key = 'legacy_expenses', false), ${COPYABLE}
         FROM public.ledger_account c JOIN t ON c.parent_id = t.id WHERE c.entity_id = ${entityId}::uuid AND t.depth < 12)
-    SELECT id, number, name, parent_id, parent_number, parent_key, class, contra, tax_tag, system_key, depth,
-           (system_key IS NULL AND custodial_account_id IS NULL AND inactive_at IS NULL AND NOT coalesce(legacy, false)) AS copyable
+    SELECT id, number, name, parent_id, parent_number, parent_key, class, contra, tax_tag, system_key, depth, copyable
       FROM t ORDER BY depth, number COLLATE "C"`)).rows;
 
 /** The source's effective template (§1.4) when the caller manages it and it is not purged; anything else is the one `copy_source` refusal. */
@@ -121,16 +128,15 @@ export async function copySources(tx: Tx): Promise<CopySource[]> {
       SELECT e.id, e.name, t.system_key AS type FROM public.entity e LEFT JOIN public.entity_type t ON t.id = e.type_id
        WHERE e.purged_at IS NULL AND coalesce(app.has_role(e.id, 'manager'), false)),
     t AS (
-      SELECT a.entity_id, a.id, a.class, a.system_key, a.custodial_account_id, a.inactive_at, 0 AS depth, (a.system_key = 'legacy_expenses') AS legacy
+      SELECT a.entity_id, a.id, a.class, a.system_key, 0 AS depth, coalesce(a.system_key = 'legacy_expenses', false) AS legacy, false AS copyable
         FROM public.ledger_account a JOIN src ON a.entity_id = src.id WHERE a.parent_id IS NULL
       UNION ALL
-      SELECT c.entity_id, c.id, c.class, c.system_key, c.custodial_account_id, c.inactive_at, t.depth + 1, t.legacy OR coalesce(c.system_key = 'legacy_expenses', false)
+      SELECT c.entity_id, c.id, c.class, c.system_key, t.depth + 1, t.legacy OR coalesce(c.system_key = 'legacy_expenses', false), ${COPYABLE}
         FROM public.ledger_account c JOIN t ON c.entity_id = t.entity_id AND c.parent_id = t.id WHERE t.depth < 12)
     SELECT src.id, src.name, src.type,
            count(t.id) FILTER (WHERE t.class IN ('income', 'expense'))::int AS categories,
            count(t.id) FILTER (WHERE t.class NOT IN ('income', 'expense'))::int AS others
-      FROM src LEFT JOIN t ON t.entity_id = src.id
-       AND t.system_key IS NULL AND t.custodial_account_id IS NULL AND t.inactive_at IS NULL AND NOT coalesce(t.legacy, false)
+      FROM src LEFT JOIN t ON t.entity_id = src.id AND t.copyable
      GROUP BY src.id, src.name, src.type
      ORDER BY src.name, src.id`);
   return res.rows;
