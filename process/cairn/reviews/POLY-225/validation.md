@@ -1,31 +1,37 @@
-# POLY-225 validation (qa-225) — DRAFT
+# POLY-225 validation (qa-225)
 
 Sources: ruling.md @ c5a0a87f5 with the §6 clarifications (b27425256, b26fe5721, dfe8da894, cbdef5e95); security.md SC1–SC8.
 Each guard is shown red on its own planted fault, then the plant is edited back (never committed). A plant counts only when the test
-named for it goes red with the expected message, and the same file is green again after the edit back.
+named for it goes red, and the tree is clean again after the edit back. P1–P5 ran on build 7ff32654c, F1–F13 on 0cc8e819d.
 
 ## Planted faults
 
-| # | Guard | Plant (where, what) | Red expected in | Result |
+| # | Guard | Plant (where, what) | Red in | Result |
 |---|---|---|---|---|
-| P1 | SC5 per account | `search-slots.ts` `free()`: `perAccount + 99` | `search-slots.test.ts` "runs one at a time per account…" | red, 4 tests (local, build 7ff32654c) |
-| P2 | SC5 process queue | `search-slots.ts`: `processWaiting + 99` | `search-slots.test.ts` "with 3 running and 20 waiting the next is busy" | red, 1 test |
-| P3 | SC5 (a) abort | `search-slots.ts` `onAbort`: never leaves the queue | `search-slots.test.ts` "its fn is never called…", "…frees its waiting place" | red, 2 tests |
-| P4 | SC5 process cap | `search-slots.ts` `free()`: `process + 99` | `search-slots.test.ts` "a 4th account waits while 3 run" | red, 2 tests |
-| P5 | SC7 no bank memo | `packages/ledger/src/search.ts`: select `r.memo` | `tests/layers/poly-225-search-sql.test.ts` | red, 1 test |
-| F1 | SC1 bound array | `packages/ledger/src/search.ts`: drop `entity_id = ANY(…)` from the posted statement, with `qa_plant_open` USING (true) policies | `search-rls.test.ts` SC1 cases; `search-timing.test.ts` plan shape | pending |
-| F2 | SC1 Journal ID | the Journal ID statement without the array, under the plant | `search-rls.test.ts` "SC7: F's Journal ID answers byte-equal…" | pending |
-| F3 | SC2 early return | `packages/posting/src/search.ts`: no return on an empty entity list | `search-rls.test.ts` "no visible entity (composer…)" | pending |
-| F4 | 0043 locked seat | `app.visible_entities()` re-created without the `seat_locked` clause | `search-rls.test.ts` "L's locked seat in A…" | pending |
-| F5 | SC1 policy pin | pgTAP: `CREATE ROLE pin_grp; GRANT pin_grp TO poly_app;` and a USING (true) SELECT policy TO pin_grp on journal_line | `pgtap/02_rls_catalog.sql` SC1 set_eq | pending |
-| F6 | §1 simple config | `to_tsquery('english', …)` in the posted statement | `search-reads.test.ts` match cases ("the", "roasts") | pending |
-| F7 | SC3 no full-text index | `0062_search.sql`: `CREATE INDEX … USING gin (payee_search)` | `search-migration.test.ts` "no full-text index" | pending |
-| F8 | SC3 payee frozen | `0062_search.sql` compare also drops `'payee'` | `search-migration.test.ts` "an UPDATE of payee … is still 42501" | pending |
-| F9 | SC8 tokens | the composer passes the raw `q` to `to_tsquery` | `search-tsquery.test.ts` corpus and random strings | pending |
-| F10 | SC4 log | the route logs `q` in `search.done` | `search-routes.test.ts` canary cases | pending |
-| F11 | SC5 route | the route calls the composer without `searchSlots.run` | `search-cost.test.ts` per-account cases | pending |
-| F12 | §3 timeout local | `set_config('statement_timeout', '3000', false)` | `search-cost.test.ts` "no connection keeps 3s"; `search-rls.test.ts` statement order | pending |
-| F13 | SC4 browser | the dialog writes `?q=` with `history.replaceState` | `search.spec.ts` SC4 canary | pending |
+| P1 | SC5 per account | `search-slots.ts` `free()`: `perAccount + 99` | `search-slots.test.ts` "runs one at a time per account…" | red, 4 |
+| P2 | SC5 process queue | `search-slots.ts`: `processWaiting + 99` | `search-slots.test.ts` "with 3 running and 20 waiting the next is busy" | red, 1 |
+| P3 | SC5 (a) abort | `search-slots.ts` `onAbort`: never leaves the queue | `search-slots.test.ts` "its fn is never called…", "…frees its waiting place" | red, 2 |
+| P4 | SC5 process cap | `search-slots.ts` `free()`: `process + 99` | `search-slots.test.ts` "a 4th account waits while 3 run" | red, 2 |
+| P5 | SC7 no bank memo | `packages/ledger/src/search.ts`: select `r.memo` | `tests/layers/poly-225-search-sql.test.ts` | red, 1 |
+| F1 | SC1 bound array | `packages/ledger/src/search.ts`: `entity_id = ANY(…)` dropped from the four parts of the posted statement | `search-rls.test.ts` SC1 cases under the USING (true) plant (6, incl. seceng's linked-leg case and the statement pin); `search-timing.test.ts` plan shape (3, Seq Scan on journal_entry) | red, 9 |
+| F2 | SC1/SC7 Journal ID | the Journal ID statement without the array | `search-rls.test.ts` "SC7: F's Journal ID answers byte-equal…" | red, 1 |
+| F3 | SC2 early return | `packages/posting/src/search.ts`: both returns on an empty list (visible, entities) removed | `search-rls.test.ts` "no visible entity (composer…)" | red, 1 |
+| F4 | 0043 locked seat | `app.visible_entities()` without `AND NOT app.seat_locked(…)` | `search-rls.test.ts` "L's locked seat in A…" | red, 1 |
+| F5 | SC1 policy pin | as superuser before 02: role `qa_pin_grp` granted to poly_app, a USING (true) SELECT policy TO it on journal_line; dropped after 02 | `pgtap/02_rls_catalog.sql` SC1 set_eq and the visible_entities qual check | red, 2 |
+| F6 | §1 simple config | `to_tsquery('english', …)` in the ledger statements | `search-reads.test.ts` "roasts", "the", custodial name and institution | red, 3 |
+| F7 | SC3 no full-text index | `0062_search.sql`: `CREATE INDEX … USING gin (payee_search)` | `search-migration.test.ts` "no index of any kind names a *_search column…" | red, 1 |
+| F8 | SC3 payee frozen | `0062_search.sql`: the compare also drops `'payee'` | `search-migration.test.ts` payee 42501, replica mode, body equals 0040's | red, 3 |
+| F9 | SC8 tokens | the composer passes the raw `q` as the tsquery | `search-tsquery.test.ts` corpus and random strings | red, 16 |
+| F10 | SC4 log | the route logs the event `search.<first word of q>` | `search-routes.test.ts` search.done fields, 422, 429, 503 canary cases | red, 4 |
+| F11 | SC5 route | the route calls the composer without `searchSlots.run` | `search-cost.test.ts` per account, abort, process cap, pool, busy | red, 5 |
+| F12 | §3 timeout local | `set_config('statement_timeout', '3000', false)` | `search-rls.test.ts` statement order; `search-routes.test.ts` 503; `search-cost.test.ts` "no pooled connection keeps a 3 s limit" | red, 3 |
+| F13 | SC4 browser | the dialog writes `?q=` with `history.replaceState` | `search.spec.ts` SC4 canary ("results shown: href") | red, 1 |
+
+Notes:
+- F3: the build returns early at three layers (composer on `visible`, composer on `entities`, each ledger read). Removing one changes no
+  result; the plant removes both composer returns, and the unposted statement then runs with an empty array.
+- F10: the logger keeps only fields that log.schema.json allows, so a `q` in a field is dropped before output. The one free path is the
+  event name (any dotted lower-case word), which the plant uses.
 
 ## Suite results
 
@@ -35,7 +41,9 @@ named for it goes red with the expected message, and the same file is green agai
 | `search.spec.ts` (1280, 390) | 298c854be | 23 passed |
 | every tests/db file (this loop adds migration 0062) | final sha | pending |
 
-## Open
+## search-timing size
 
-- search-timing: 79 s locally, nearly all fixture load (200,000 foreign posted rows). A count of 50,000 is with seceng-225, on the
-  condition that F1 is red at that count.
+79 s locally, nearly all fixture load. Smaller foreign counts were measured on the unplanted build: at 50,000 and at 100,000 foreign
+posted rows the planner chose a Seq Scan on journal_entry with the bound array present (own rows 8% and 4.3% of the table), so the
+correct build is red. The fixture stays at 200,000 (2.2%), where the build is green and F1 is red. The plan choice is cost-based, so
+CI statistics could flip it; the first CI result is to be read against this.
