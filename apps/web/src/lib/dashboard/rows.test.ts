@@ -74,36 +74,37 @@ describe('accountCard: spark (DESIGN 5.2 Sparkline: cash and card rows only)', (
 
 describe('accountCard: fed (DESIGN 5.2 Last fed)', () => {
   it('a fed row carries the time, not stale, no attention', async () => {
-    expect(rowOf(await card(), 'cash', C1).fed).toEqual({ at: '2026-12-13T22:10:00.000Z', stale: false, attention: false });
+    expect(rowOf(await card(), 'cash', C1).fed).toEqual({ at: '2026-12-13T22:10:00.000Z', stale: false, attention: false, text: 'Fed 16 hours ago', title: 'Last fed Dec 13, 2026, 22:10 UTC' });
   });
   it('a brokerage listed under several groups says the same on each row', async () => {
     const out = await card();
-    const want = { at: '2026-12-13T22:10:00.000Z', stale: false, attention: false };
+    const want = { at: '2026-12-13T22:10:00.000Z', stale: false, attention: false, text: 'Fed 16 hours ago', title: 'Last fed Dec 13, 2026, 22:10 UTC' };
     for (const gk of ['cash', 'fixed_income', 'marketable']) expect(rowOf(out, gk, C2).fed, gk).toEqual(want);
   });
   it('a card row finds its feed by the card\'s custodial; a hand-made card has no line (null)', async () => {
     const out = await card();
-    expect(rowOf(out, 'credit_card', A1).fed).toEqual({ at: '2026-12-13T22:10:00.000Z', stale: false, attention: false });
+    expect(rowOf(out, 'credit_card', A1).fed).toEqual({ at: '2026-12-13T22:10:00.000Z', stale: false, attention: false, text: 'Fed 16 hours ago', title: 'Last fed Dec 13, 2026, 22:10 UTC' });
     expect(rowOf(out, 'credit_card', A2).fed).toBeNull();
   });
   it('a custodial no feed covers has no line (null)', async () => {
     expect(rowOf(await card(series, feeds.filter((f) => f.custodialId !== C1)), 'cash', C1).fed).toBeNull();
   });
   it('linked, not yet run: at null, not stale', async () => {
-    expect(rowOf(await card(), 'cash', C5).fed).toEqual({ at: null, stale: false, attention: false });
+    expect(rowOf(await card(), 'cash', C5).fed).toEqual({ at: null, stale: false, attention: false, text: 'Not fed yet', title: null });
   });
   it('not yet fed, and its only run failed: at null, stale (the attention makes it so)', async () => {
     const f = [{ custodialId: C5, lastFedAt: null, attention: true }];
-    expect(rowOf(await card(series, f), 'cash', C5).fed).toEqual({ at: null, stale: true, attention: true });
+    expect(rowOf(await card(series, f), 'cash', C5).fed).toEqual({ at: null, stale: true, attention: true, text: 'Not fed yet', title: null });
   });
   it.each([
-    ['exactly 3 days ago is not stale', '2026-12-11T14:10:00.000Z', false, false],
-    ['3 days and a second ago is stale', '2026-12-11T14:09:59.000Z', false, true],
-    ['9 days ago is stale', '2026-12-05T06:00:00.000Z', false, true],
-    ['an hour ago with a connection that needs attention is stale', '2026-12-14T13:10:00.000Z', true, true],
-  ])('%s', async (_t, at, attention, stale) => {
+    ['exactly 3 days ago is not stale', '2026-12-11T14:10:00.000Z', false, false, 'Fed 3 days ago', 'Last fed Dec 11, 2026, 14:10 UTC'],
+    ['3 days and a second ago is stale', '2026-12-11T14:09:59.000Z', false, true, 'Fed 3 days ago', 'Last fed Dec 11, 2026, 14:09 UTC'],
+    ['9 days ago is stale', '2026-12-05T06:00:00.000Z', false, true, 'Fed 9 days ago', 'Last fed Dec 5, 2026, 06:00 UTC'],
+    ['an hour ago with a connection that needs attention is stale', '2026-12-14T13:10:00.000Z', true, true, 'Fed 1 hour ago', 'Last fed Dec 14, 2026, 13:10 UTC. Its connection needs attention: Custodial Accounts › Connections.'],
+  ])('%s', async (_t, at, attention, stale, text, title) => {
     const f = [{ custodialId: C1, lastFedAt: at, attention }];
-    expect(rowOf(await card(series, f), 'cash', C1).fed).toEqual({ at, stale, attention });
+    // POLY-226 CI fix: the words are made on the server, against the load's clock, so the page data carries no clock of its own
+    expect(rowOf(await card(series, f), 'cash', C1).fed).toEqual({ at, stale, attention, text, title });
   });
 });
 

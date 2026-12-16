@@ -339,7 +339,9 @@ describe('the page carries both fields on each row (seam: AccountRowView.spark a
     const v = await visit(b.manager, b.e);
     const row = rowsOf(v.page).find((r) => r.key === id.bFed);
     expect(row, 'B\'s fed savings is listed').toBeTruthy();
-    expect(row.fed).toEqual({ at: '2026-03-09T20:03:47.000Z', stale: expect.any(Boolean), attention: false });
+    expect(row.fed).toEqual({ at: '2026-03-09T20:03:47.000Z', stale: expect.any(Boolean), attention: false, text: expect.stringMatching(/^Fed \d+ days ago$/), title: 'Last fed Mar 9, 2026, 20:03 UTC' });
+    // the words are made on the server against the load's clock; the page data carries no clock, so two loads of one minute agree
+    expect(v.page.dash).not.toHaveProperty('now');
     expect(v.wire).toContain('20:03:47');
   });
   it('every row has both keys; a cash or card row a spark with 1m and 1y, an investment row spark null; a row with no feed fed null', async () => {

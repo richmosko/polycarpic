@@ -35,7 +35,9 @@ A builder who needs a name changed says so once, to qa-226, before building on i
 - `AccountRowView` gains
   - `spark: { '1m': SparkPoint[]; '1y': SparkPoint[] } | null`, `SparkPoint { date: string; book: string }`. `null`: no slot (investment
     rows). `[]` or one point: the slot is kept, nothing drawn.
-  - `fed: { at: string | null; stale: boolean; attention: boolean } | null`. `null`: no line (no feed). `at: null`: "Not fed yet".
+  - `fed: { at: string | null; stale: boolean; attention: boolean; text: string; title: string | null } | null`. `null`: no line (no feed).
+    `text = fedText(at, now)` and `title = fedTitle(at, attention)` (`null` when `at` is null), made in `accountCard` on the server. `at: null`:
+    "Not fed yet". The page data carries no `now` (re-issued after CI on #254: a clock in the data made two loads differ).
 - `accountCard(groups, cards, sheet, series, feeds, now)` with `series: { '1m': RowSeries[]; '1y': RowSeries[] }`, `feeds: FeedState[]`,
   `now: Date`. Pure. `stale = attention || (at !== null && now - at > 3 days)` (exactly 3 days is not stale): "Not fed yet" is stale only with attention.
 - `view.ts`:
