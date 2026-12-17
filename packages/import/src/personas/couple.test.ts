@@ -87,7 +87,8 @@ describe('the three profiles', () => {
   it("each person's contribution leaves their own account and arrives in the joint account, every month of 2026 [red if: a contribution has one side]", async () => {
     const y = pairsIn({ from: '2026-01-01', to: '2026-12-31' });
     for (const who of [persona2a, persona2b]) {
-      const mine = y.filter((p) => p.out.provider === who.id && p.in.provider === persona2h.id);
+      // Contributions are the transfers into the joint checking account; the same-day transfer into joint savings is its own case.
+      const mine = y.filter((p) => p.out.provider === who.id && p.in.provider === persona2h.id && persona2h.accounts.find((a) => a.ref === p.in.accountRef)?.kind === 'checking');
       expect(new Set(mine.map((p) => p.out.date.slice(0, 7))).size, who.id).toBe(12);
       for (const p of mine) {
         expect(who.accounts.some((a) => a.ref === p.out.accountRef)).toBe(true);
@@ -151,7 +152,7 @@ describe('the expected pairs, checked against the rows', () => {
 describe('the hard cases, by name', () => {
   it('sameDay: a monthly transfer between two entities whose send and arrival share one bank date, on a business day [red if: it lags, or it stays inside one entity]', () => {
     const ps = pairOf(COUPLE_HARD_CASES.sameDay);
-    expect(ps.filter((p) => p.out.date.startsWith('2026-')).length).toBeGreaterThanOrEqual(12);
+    expect(new Set(ps.filter((p) => p.out.date.startsWith('2026-')).map((p) => p.out.date.slice(0, 7))).size, 'every month of 2026').toBe(12);
     for (const p of ps) {
       expect(p.in.date, `${p.out.date}`).toBe(p.out.date);
       expect(isWeekend(p.out.date), p.out.date).toBe(false);
@@ -160,9 +161,9 @@ describe('the hard cases, by name', () => {
     // Control: no other transfer settles on its send date.
     expect(pairsIn(W).filter((p) => p.transferId !== COUPLE_HARD_CASES.sameDay && p.in.date === p.out.date)).toHaveLength(0);
   });
-  it('acrossMonthEnd: a monthly transfer whose arrival falls in the month after its send, every month [red if: no pair spans a month end]', () => {
-    const ps = pairOf(COUPLE_HARD_CASES.acrossMonthEnd);
-    expect(ps.filter((p) => p.out.date.startsWith('2026-')).length).toBeGreaterThanOrEqual(12);
+  it('monthEnd: a monthly transfer whose arrival falls in the month after its send, every month [red if: no pair spans a month end]', () => {
+    const ps = pairOf(COUPLE_HARD_CASES.monthEnd);
+    expect(new Set(ps.filter((p) => p.out.date.startsWith('2026-')).map((p) => p.out.date.slice(0, 7))).size, 'every month of 2026').toBe(12);
     for (const p of ps) expect(p.in.date.slice(0, 7), `${p.out.date} -> ${p.in.date}`).not.toBe(p.out.date.slice(0, 7));
   });
   it('sameAmountOneWeek: two transfers of one amount between the same accounts within a week, both arriving [red if: one arrival is missing]', async () => {
@@ -221,15 +222,20 @@ describe('the hard cases, by name', () => {
 
 describe('what a matcher may and may not lean on', () => {
   it('interchangeable groups: pairs whose arrivals are identical rows (account, amount, payee) and could be swapped without an arrival before its send are in one group, and every group is such pairs [red if: the answer pins one pairing where the data cannot]', async () => {
-    const { pairs, interchangeable } = coupleExpected(W);
+    const { pairs, groups: g0 } = coupleExpected(W);
+    const interchangeable = g0.map((g) => g.pairs);
     const payeeIn = async (p: CouplePair) => (await at(p.in))[0]!.payee;
     const id = (p: CouplePair) => `${p.transferId}|${p.out.date}`;
     const groupOf = new Map<string, number>();
     interchangeable.forEach((g, i) => { expect(g.length, `group ${i}`).toBeGreaterThanOrEqual(2); for (const p of g) { expect(groupOf.has(id(p)), `${id(p)} in two groups`).toBe(false); groupOf.set(id(p), i); } });
     const swappable = async (p: CouplePair, q: CouplePair) => p.in.provider === q.in.provider && p.in.accountRef === q.in.accountRef && p.in.amountCents === q.in.amountCents
       && (await payeeIn(p)) === (await payeeIn(q)) && p.in.date >= q.out.date && q.in.date >= p.out.date;
-    // Every group is pairwise swappable.
-    for (const g of interchangeable) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) expect(await swappable(g[i]!, g[j]!), `${id(g[i]!)} ~ ${id(g[j]!)}`).toBe(true);
+    // Every member of a group is swappable with another member of it (a group is a connected set of swappable pairs).
+    for (const g of interchangeable) for (const p of g) {
+      let any = false;
+      for (const q of g) if (q !== p && (await swappable(p, q))) any = true;
+      expect(any, `${id(p)} is swappable with no other member of its group`).toBe(true);
+    }
     // Every swappable couple of pairs (an own reading over the pairs, sends within a week) shares a group.
     const sorted = [...pairs].sort((a, b) => (a.out.date < b.out.date ? -1 : 1));
     let found = 0;
