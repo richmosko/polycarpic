@@ -40,11 +40,14 @@ const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 // segments (`-<24 hex>.age`) are ordered, counted or deleted here. The drill's own LISTED_WAL also skips any name with a dot.
 const SEGMENT = /-[0-9A-F]{24}\.age$/;
 const ordered = (w: Files) => Object.keys(w).filter((n) => SEGMENT.test(n)).sort((a, b) => segOf(a).localeCompare(segOf(b)));
-function plant(wal: Files) {
+/** Plants the set and `wal`; returns each planted WAL object's fileId, by name. */
+function plant(wal: Files): Record<string, string> {
   const up = tsToMs(tsOf(Object.keys(SET)[0]!)) + 60_000;
   for (const [n, b] of Object.entries(SET)) plantObject(fake, s.major, 'dump', n, b, up);
-  for (const [n, b] of Object.entries(wal)) plantObject(fake, s.major, 'wal', n, b, up);
+  return Object.fromEntries(Object.entries(wal).map(([n, b]) => [n, plantObject(fake, s.major, 'wal', n, b, up).fileId]));
 }
+/** The fileIds the drill downloaded, from the fake's own request log (b2_download_file_by_id?fileId=…). */
+const downloaded = (): string[] => fake.log().flatMap((l) => { const m = /b2_download_file_by_id\?(?:.*&)?fileId=([^&\s]+)/.exec(l); return m ? [decodeURIComponent(m[1]!)] : []; });
 const drill = (before: string) => lap.run('drill.sh', ['--identity', lap.identity, '--read-credential', lap.credential, '--bucket', 'poly-test-bucket', '--box-credential', boxCred, '--instance', INSTANCE, '--before', before]);
 const dr4 = (out: string) => out.split('\n').flatMap((l) => { const m = /^(PASS|FAIL|SKIP) DR4 (.*)$/.exec(l); return m ? [{ kind: m[1]!, text: m[2]! }] : []; });
 const R = () => tsToMs(BEAT.replace(/[-:]/g, ''));
@@ -62,15 +65,16 @@ describe('C1: DR4 on a real drill', () => {
     expect(d[0]).toEqual({ kind: 'PASS', text: expect.stringMatching(new RegExp(`^the base recovered through the WAL and promoted; the newest WAL chosen \\(${newest}\\) is the newest listed; it replayed to ${BEAT.slice(0, 16)}:\\d\\dZ \\((0|1) min before ${T}, --before; limit 10 min\\)$`)) });
   }, CASE_MS);
   it('(c) --before = R + W + 5 s on the same set: part 3, 11 min before, and the run still chose the planted set  [red if: part 3 is removed, or the window reads the upload time]', () => {
-    plant(both());
-    const newest = segOf(ordered(both()).pop()!);
+    const ids = plant(both());
+    const newestName = ordered(both()).pop()!;
     const T = iso(R() + 605_000);
     const r = drill(T);
     const d = dr4(r.out);
     expect(d, r.out.slice(-1500)).toHaveLength(1);
     expect(d[0]!.kind).toBe('FAIL');
     expect(d[0]!.text).toMatch(new RegExp(`^it replayed to ${BEAT.slice(0, 16)}:\\d\\dZ, 11 min before ${T} \\(--before\\), beyond the 10-minute limit: recent WAL is missing, or the box committed nothing \\(heartbeat stopped\\)$`));
-    expect(r.out).toContain(newest);
+    // the run chose the planted set: the fake's log shows the drill downloading the newest planted segment
+    expect(downloaded(), 'the newest planted WAL segment was downloaded').toContain(ids[newestName]);
   }, CASE_MS);
   it('(d) the base with only the WAL up to its own switch (a checkpoint and a switch, no commit after the base): part 5  [red if: R is read from the newest object\'s upload time or name]', () => {
     plant(WALBARE);
