@@ -83,7 +83,7 @@ export const COUPLE_TRANSFERS: TransferBook = {
       schedule: { every: 'month', day: 15 },
     },
     // Sent and never received: a small share of a joint subscription, in an amount no other transfer has, every four weeks on a
-    // Wednesday, so every 30-day import holds one and each becomes an aged Cash in Transit item. A calendar month cannot do this: a
+    // Wednesday, so every 30-day import holds one (aged past 3 business days once it is old enough). A calendar month cannot do this: a
     // weekend roll can stretch the gap between two monthly sends to 33 days.
     {
       id: 'a-subscription-share-lost',
