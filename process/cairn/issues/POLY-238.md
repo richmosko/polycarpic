@@ -1,7 +1,7 @@
 ---
 id: POLY-238
 title: Dashboard reads: time no longer follows other entities' rows
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: null
 paths: [packages/ledger/**, packages/posting/**, packages/import/**, packages/db/**, apps/web/**, docs/SECURITY/**, docs/ARCH/**, tests/**, layers.json, eslint.config.js, infra/ci/**, process/cairn/reviews/POLY-238/**, process/cairn/issues/POLY-238.md]
 labels: [security]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/257
 created: 2026-12-16
 updated: 2026-12-16
 ---
@@ -52,3 +52,7 @@ Criterion 3 is closed by the Principal's decision, 2026-12-17: "yes, accept it a
 Accepted: with statistics present, the Dashboard goes from 54 to 71 ms and the account register from 16 to 19 ms on the half-share book; the Dashboard goes from 30 to 38 ms at 24 months and does not change at 12. The 2 s budget holds. Reason: the added time is small and follows the entity's own book, where the old reads followed every other entity's rows.
 
 Passed over: one more round to find the 17 ms, with more cost and no certain result. POLY-244 measures the Dashboard again on larger books.
+
+### @team-lead — 2026-12-16
+
+PR opened: https://github.com/richmosko/polycarpic/pull/257. Closes when it merges.

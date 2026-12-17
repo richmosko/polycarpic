@@ -1,7 +1,7 @@
 ---
 id: POLY-238c
 title: Page reads: the security review
-status: todo
+status: done
 milestone: POLY-M2c
 parent: POLY-238
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: seceng
 paths: [docs/SECURITY/**, tests/**, layers.json, eslint.config.js, infra/ci/**, process/cairn/reviews/POLY-238/**, process/cairn/issues/POLY-238.md]
 labels: [security]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/257
 created: 2026-12-16
 updated: 2026-12-16
 ---
