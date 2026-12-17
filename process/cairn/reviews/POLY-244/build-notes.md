@@ -13,3 +13,21 @@ form, so the CTE Scan over `me` runs once per posted bank row (rows × |me|). Wi
 **Fix, if the plan agrees:** split the OR into two arms that each have an index or a join to use: payee matches, and bank rows joined to
 `me`, combined with UNION (a row that matches both is kept once, as the OR kept it). No change to the rows, their order, the totals or the
 entity filters. To be confirmed or replaced by the plan.
+
+**What the parent's plans show** (qa-244's `diag/parent-{12,24,48}/search-register-plans-before.json`; my expectation above was wrong).
+Every estimate is 1 row. Two statements go wrong, and neither is the EXISTS over `me` (that subplan ran once):
+
+- `searchPosted` at 12 and 24 months: the planner puts the live `journal_entry j` outer (1,328 rows at 24 months, read by
+  `reverses_entry_id IS NULL`) and the whole `unit` arm inner, unparameterized, so the arm runs once per live entry: raw_transaction
+  1,328 × 1,328 loops and draft 1,763,584 lookups (1,275 ms). At 48 months the same statement drives from `unit` and takes 3 ms.
+- `decorate` at 48 months: `journal_line l` outer (the entity's 5,256 lines, one loop), and `journal_entry e` inner, by the
+  `(entity_id, journal_number)` index with `id = ANY(<returned ids>)` as a filter: 2,628 entries read per line (852 ms).
+
+**Cause:** the plan, not statistics alone. Each is a join of two table reads whose inner side does not depend on the outer row, so a
+wrong 1-row guess repeats a whole read per row. The query's form can rule that out without statistics.
+
+**Fix (query form only; no setting, no index):** each set is read once. `searchPosted`: `unit` is MATERIALIZED, and each unit's entry is
+looked up by key in a `LATERAL … OFFSET 0` (pkey or `(entity_id, id)`), with `live` inside the lookup; the hand entries' debits come from
+one pass over the lines of `me`'s entries (`entry_id = ANY(ARRAY(SELECT id FROM me))`), joined back, in place of a correlated sum per entry.
+`decorate`: entries, lines, accounts and custodial accounts are each a MATERIALIZED set read by the returned ids, then joined. Same rows,
+same order, same totals; every table read keeps its own `entity_id = ANY(<bound array>)` (tests/layers/poly-225-search-array green).
