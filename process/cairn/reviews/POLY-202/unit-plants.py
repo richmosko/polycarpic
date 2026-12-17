@@ -21,10 +21,17 @@ plants=[
  ('P10c amount shared', P+'couple-book.ts', "amountCents: 3_750,", "amountCents: 21_500,", C, 'neverArrives'),
  ('P11 between people', P+'couple-book.ts', "to: { persona: PERSONA_2B, accountRef: R.bChk, payee: 'Transfer from Partner - Car' }", "to: { persona: PERSONA_2H, accountRef: R.hChk, payee: 'Transfer from Partner - Car' }", C, 'betweenPeople'),
  ('P12 both same week', P+'couple-book.ts', "amountCents: 220_000,\n      schedule: { every: 'month', day: 1 },\n    },\n    // One person", "amountCents: 220_000,\n      schedule: { every: 'month', day: 12 },\n    },\n    // One person", C, 'bothToHousehold'),
- ('P13 arrival-only range', P+'generate.ts', "for (let t = from; t <= to; t += DAY) out.push(...rowsOn(profile, ref, iso(t)));", "for (let t = from; t <= to; t += DAY) out.push(...rowsOn(profile, ref, iso(t)).filter((r) => from !== to || (r.payload as any).kind !== 'cross-transfer'));", C, 'holds only the arrival'),
+ ('P13 arrival-only range', P+'generate.ts', "for (let t = from; t <= to; t += DAY) out.push(...rowsOn(profile, ref, iso(t)));", "for (let t = from; t <= to; t += DAY) out.push(...rowsOn(profile, ref, iso(t)).filter((r) => from !== to || !String((r.payload as any).key).startsWith('x-')));", C, 'holds only the arrival'),
  ('P14 range-dependent', P+'generate.ts', "for (let t = from; t <= to; t += DAY) out.push", "for (let t = from + DAY; t <= to; t += DAY) out.push", C, 'overlapping ranges'),
  ('P15a seed ignored', P+'calendar.ts', "update([seed, ...labels]", "update(['x', ...labels]", C, 'the same seed gives identical'),
  ('P15b random', P+'calendar.ts', "return d.readUIntBE(0, 6) / 2 ** 48;", "return Math.random();", C, 'the same seed gives identical'),
+ ('N1 same day lags', P+'couple-book.ts', "lagBusinessDays: 0,", "lagBusinessDays: 1,", C, 'sameDay:'),
+ ('N2 month end inside month', P+'couple-book.ts', "String(daysInMonth(y, m)).padStart(2, '0')", "'20'", C, 'monthEnd:'),
+ ('N3a groups missing', P+'couple.ts', "groups: Object.freeze(groupsOf(pairs, payeeOf))", "groups: Object.freeze([])", C, 'interchangeable groups'),
+ ('N3b group of strangers', P+'couple.ts', "  return out.sort((a, b) =>", "  out.push([pairs[Math.floor(pairs.length / 2)]!, pairs[Math.floor(pairs.length / 2) + 100]!]);\n  return out.sort((a, b) =>", C, 'interchangeable groups'),
+ ('N3c amount ignored', P+'couple.ts', "const k = `${p.in.provider}|${p.in.accountRef}|${p.in.amountCents}|${payeeOf.get(p)}`;", "const k = `${p.in.provider}|${p.in.accountRef}|${payeeOf.get(p)}`;", C, 'interchangeable groups'),
+ ('N4a shared key', P+'cross.ts', "update([book.seed, side, t.id, origin].join('|'))", "update([book.seed, t.id, origin].join('|'))", C, 'stored payload names'),
+ ('N4b id in key', P+'cross.ts', "`x-${createHash('sha256').update([book.seed, side, t.id, origin].join('|')).digest('hex').slice(0, 12)}`", "`x-${side}-${t.id}@${origin}`", C, 'stored payload names'),
  ('P16 drift', P+'persona-2h.ts', "amountCents: -265_000", "amountCents: -565_000", C, 'no account drifts'),
 ]
 res=[]
