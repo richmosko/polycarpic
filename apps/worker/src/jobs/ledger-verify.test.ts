@@ -170,7 +170,7 @@ describe('POLY-190 C12a: a tombstone during the run is not a break', () => {
   it('S12: B answers broken and is tombstoned before the end of the run: still broken, still mailed, not gone  [red if: the re-check is widened to every answer]', async () => {
     const log = logger();
     const mailer = sink();
-    lists([A, B], [A]);
+    lists([A, B], []); // both tombstoned by the re-read: A (unknown_entity) is gone; B's broken answer is not re-checked
     answers({ [A]: unknown, [B]: { verdict: 'hash_mismatch', journalNumber: '3', entries: 4 } });
     await (await job({ mailer, log })).run();
     expect(line(log).map((c) => c[1])).toEqual([{ live: 1, ok: 0, broken: 1, unreadable: 0, gone: 1 }]);
