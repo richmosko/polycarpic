@@ -23,7 +23,7 @@ export function coupleExpected(range: Range): { pairs: CouplePair[]; unmatched: 
 /** The hard cases, by transfer id in the couple fixture. */
 export const COUPLE_HARD_CASES: {
   sameAmountOneWeek: readonly [string, string]; // same sender account, same receiver account, same amount, sends within 7 days, both arrive
-  neverArrives: string;                          // sent, no other side in any profile
+  neverArrives: string;                          // a small monthly send, an amount no other transfer has, no other side in any profile
   betweenPeople: string;                         // 2a -> 2b or 2b -> 2a
   bothToHousehold: readonly [string, string];    // one from 2a, one from 2b, into 2h, same amount, same Mon-Sun week
 };
@@ -36,7 +36,7 @@ export const COUPLE_HARD_CASES: {
 - Rows come only through `personaAdapter(profile, opener).fetchTransactions` and `PERSONAS`; the pairs are checked against rows by (provider, accountRef, postedDate, amount), not by payload.
 - Cross-profile legs carry `providerCategory` `TRANSFER_OUT_ACCOUNT_TRANSFER` / `TRANSFER_IN_ACCOUNT_TRANSFER`. A profile's own `transfers` (same-day, inside one profile) are told apart by `payload.key` being one of that profile's `transfers[].id`; every other transfer-category row must be a leg in `coupleExpected`.
 - Lag: business days from out date to in date is 1, 2 or 3; at least two different lags occur over the history. No leg (out or in) is on a Saturday or Sunday.
-- `neverArrives`: its out date is more than 3 business days before 2026-12-17, and inside `historyFrom..historyTo` of its sender.
+- `neverArrives` (plan item 5 @ 428da7456): one unmatched entry per send; every worker window `lastDays(now, 30)` (now-30 through now, 31 days inclusive) from 2024-01-01 to 2027-12-31 holds a send; its amounts appear on no pair and no profile's own transfer, and no `TRANSFER_IN_*` row of them exists in any profile.
 - Balances: every non-card account's running balance (opening plus rows, day by day over the whole history) stays above -$1,000; each card's stays above -$10,000.
 - Joint account: `persona2h` has a checking account, no salary, a recurring rent (`RENT_AND_UTILITIES_RENT`), at least one other `RENT_AND_UTILITIES_*` payee and a `FOOD_AND_DRINK_GROCERIES` spend category. Each person has a salary, a card account and spend categories on it.
 - Persona 1: the sha256 of all its rows over its whole history and all its balances is pinned in `persona-1-pin.test.ts`; it must not move.

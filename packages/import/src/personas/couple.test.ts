@@ -22,7 +22,6 @@ const businessDays = (from: string, to: string) => { let n = 0; for (let t = ms(
 const monday = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 const cents = (s: string) => Math.round(Number(s) * 100);
 const TRANSFER = /^TRANSFER_(IN|OUT)_ACCOUNT_TRANSFER$/;
-const TODAY = '2026-12-17';
 // A window well inside every profile's history, so a pair is never cut by a history edge; legs are compared inside it.
 const W: Range = { from: '2024-01-01', to: '2027-12-31' };
 
@@ -155,22 +154,31 @@ describe('the hard cases, by name', () => {
     const inRows = (await history(profileOf(pa!.in.provider), pa!.in.accountRef)).filter((r) => r.postedDate >= lo && r.postedDate <= hi && cents(r.amount) === pa!.in.amountCents);
     expect(inRows).toHaveLength(2);
   });
-  it('neverArrives: sent, in the unmatched list and no pair, more than 3 business days old today, and no other side in any profile [red if: its arrival is generated, or it is too young to be aged]', async () => {
+  it('neverArrives: a small monthly send in an amount no other transfer has, in the unmatched list and no pair, one in every 30-day import, and no other side in any profile [red if: its arrival is generated, or a 30-day import can miss it]', async () => {
     const id = COUPLE_HARD_CASES.neverArrives;
     expect(pairOf(id)).toHaveLength(0);
-    const u = coupleExpected({ from: '2020-01-01', to: '2029-12-31' }).unmatched.filter((x) => x.transferId === id);
-    expect(u).toHaveLength(1);
-    const out = u[0]!.out;
-    expect(out.amountCents).toBeLessThan(0);
-    expect(await at(out), 'the out leg is a row').toHaveLength(1);
-    expect(businessDays(out.date, TODAY), 'aged on any run from today on').toBeGreaterThan(3);
-    // No incoming transfer of that amount anywhere in the couple within two weeks of the send (an own reading, not the list).
-    const horizon = addDays(out.date, 14);
-    const other = (await allRows()).filter(({ r }) => r.postedDate >= out.date && r.postedDate <= horizon && cents(r.amount) === -out.amountCents && /^TRANSFER_IN_/.test(r.providerCategory ?? ''));
+    const sends = coupleExpected({ from: addDays(W.from, -40), to: W.to }).unmatched.filter((x) => x.transferId === id).map((x) => x.out);
+    expect(sends.length).toBeGreaterThan(24);
+    for (const out of sends) {
+      expect(out.amountCents, out.date).toBeLessThan(0);
+      if (out.date >= W.from) expect(await at(out), `the out leg on ${out.date} is a row`).toHaveLength(1);
+    }
+    // Its amount is its own: no pair and no profile's own transfer carries it.
+    const amounts = new Set(sends.map((o) => -o.amountCents));
+    for (const p of pairsIn(W)) expect(amounts.has(p.in.amountCents), `${p.transferId} ${p.out.date}`).toBe(false);
+    for (const p of COUPLE) for (const t of p.transfers) expect(amounts.has(t.amountCents), `${p.id} ${t.id}`).toBe(false);
+    // Every worker window (lastDays(now, 30): now-30 through now) from W's start on holds a send.
+    const dates = sends.map((o) => o.date).sort();
+    for (let t = ms(W.from); t <= ms(W.to); t += DAY) {
+      const to = iso(t); const from = addDays(to, -30);
+      expect(dates.some((d) => d >= from && d <= to), `window ${from}..${to}`).toBe(true);
+    }
+    // No incoming transfer of any of its amounts anywhere in the couple, over the whole history (an own reading, not the list).
+    const other = (await allRows()).filter(({ r }) => /^TRANSFER_IN_/.test(r.providerCategory ?? '') && amounts.has(cents(r.amount)));
     expect(other).toHaveLength(0);
     // Control: the same reading finds the arrival of a matched pair.
     const p = pairsIn(W)[0]!;
-    expect((await allRows()).filter(({ r }) => r.postedDate >= p.out.date && r.postedDate <= addDays(p.out.date, 14) && cents(r.amount) === p.in.amountCents && /^TRANSFER_IN_/.test(r.providerCategory ?? '')).length).toBeGreaterThan(0);
+    expect((await allRows()).filter(({ r }) => /^TRANSFER_IN_/.test(r.providerCategory ?? '') && cents(r.amount) === p.in.amountCents).length).toBeGreaterThan(0);
   });
   it('betweenPeople: a pair from one person to the other [red if: every transfer goes to the household]', () => {
     const ps = pairOf(COUPLE_HARD_CASES.betweenPeople);
