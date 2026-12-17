@@ -62,7 +62,9 @@ Run 50009344887, against each job's 15-minute cap:
 | backup 1 to 5 | 7:40, 7:12, 6:09, killed at 15:00, 6:29 |
 | db 1 to 3 | 6:05, 8:02, 6:35 |
 
-The heartbeat fixture costs 11 to 12 s of a 168 to 232 s backup setup. Backup shard 1 (7:40) is over the ruling's 7 m 30 s guard (ruling §0, C15), and shard 4 has no time until its hang is fixed. C15 stays open on both counts.
+The heartbeat fixture costs 11 to 12 s of a 168 to 232 s backup setup. Backup shard 1 (7:40) is over the ruling's 7 m 30 s guard (ruling §0, C15).
+
+**C1 closed by run 50014414929 on 8707aa4dd:** backup (4) passed 36/36, drill-dr4 (a) 24.8 s, (c) 23.9 s, (d) 22.6 s, (e) 23.1 s. The run 50009344887 hang did not recur: each case now stops at 270 s, past the harness's 240 s run limit (d89ad634e), and (c) proves the planted set was chosen by the fake's download log. Backup (4) took 8:27 there, also over the 7 m 30 s guard: C15 stays open on shards 1 and 4, for devops-engineer's rebalance.
 
 ## What only CI runs
 

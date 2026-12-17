@@ -19,7 +19,7 @@ Follow-ups from the POLY-107 loop on the restore drill's ledger check (DR9, DR12
 
 The drill (POLY-190):
 
-- [ ] C1. DR9 no longer asks for an entry in the last 20 minutes (L5 goes, and D4 with it). DR4 checks the restore point instead: the replayed WAL end is within the archive timeout of T. A drill on a quiet ledger, an empty ledger and an idle server passes; one with recent WAL missing fails.
+- [x] C1. DR9 no longer asks for an entry in the last 20 minutes (L5 goes, and D4 with it). DR4 checks the restore point instead: the replayed WAL end is within the archive timeout of T. A drill on a quiet ledger, an empty ledger and an idle server passes; one with recent WAL missing fails. *(tests/infra/backup/drill-dr4 (a), (c), (d), (e), run 50014414929; tests/db/drill-restore-point, drill-ledger-check case (b))*
 - [x] C2. D3: the tombstone check also covers `journal_line`, and reports `ledger_account` as information. *(tests/db/drill-ledger-check.test.ts, C2)*
 - [x] C3. D5: a trigger on a ledger table that is not on the drill's list is reported. *(tests/db/drill-ledger-check.test.ts, C3)*
 - [x] C4. T2 to T4: tests for the other three L3 reads failing, one trigger read failing, the entity and line counts failing, and stderr still carrying the database's own message. The restore-lib queries carry a tag, and the tests match the tag. *(tests/db/drill-ledger-check.test.ts, C4; tests/infra/backup/ledger-read.test.ts)*
