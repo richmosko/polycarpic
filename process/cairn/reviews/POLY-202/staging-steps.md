@@ -64,6 +64,11 @@ The worker polls every hour and imports the last 30 days; the rows are then on *
 - Each entity holds its own rows: Ann's salary in Ann, Ben's in Ben, rent, utilities and groceries in the Household's joint account.
 - Each person's monthly contribution leaves their own checking and arrives in the joint account one to three business days later.
 - One small transfer every four weeks ($37.50) leaves Ann's checking and never arrives: the aged Cash in Transit item POLY-71 must find.
+- On the 10th (the next Monday when it falls on a weekend) the Household's joint checking pays Ann's checking $120.00, and both legs carry
+  the same date: the one transfer from the Household to a person, and the one that settles the same day.
+- On the last business day of each month Ben's checking sends the joint checking $185.00, which arrives in the next month.
+- Twice a month (around the 9th and the 13th) Ben's checking tops up the joint checking with $250.00.
+- Each month Ann's checking pays Ben's checking $215.00 (a car share).
 - Route B only: as A, B's own Person is not in the entity selector; as B, A's is not.
 
 ## Undoing it

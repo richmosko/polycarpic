@@ -17,11 +17,11 @@ Persona 2 of kickoff §2.11: a couple, as two Person entities plus a Household w
 
 ## Acceptance criteria
 
-- [x] A couple profile on the mechanism of POLY-201: two Person entities, each with their own accounts and salary, and a Household with a joint account. Proved by `couple.test.ts` › the three profiles (process/cairn/reviews/POLY-202/validation.md @ 1b3d3f3f9).
+- [x] A couple profile on the mechanism of POLY-201: two Person entities, each with their own accounts and salary, and a Household with a joint account. Proved by `couple.test.ts` › the three profiles (process/cairn/reviews/POLY-202/validation.md @ 6be560bc7).
 - [x] Transfers appear on both sides: each person's contribution leaves their own account and arrives in the joint account, with the dates offset by the settlement lag a real bank shows, so matching has real work to do. Proved by `couple.test.ts` › contributions, pairs against rows, lag, arrival-only range.
-- [x] The data includes the hard cases POLY-71 must handle: two transfers of the same amount in one week, a transfer whose other side never arrives (an aged Cash in Transit item), and a transfer between the two people. Proved by `couple.test.ts` › the four hard cases by name, and every transfer row is one expected leg.
+- [x] The data includes the hard cases POLY-71 must handle: two transfers of the same amount in one week, a transfer whose other side never arrives (an aged Cash in Transit item), and a transfer between the two people. Proved by `couple.test.ts` › the hard cases by name (with sameDay and monthEnd), every transfer row is one expected leg, interchangeable groups, no payload names its pair.
 - [x] Same seed and date range give identical rows across all three entities, and the two sides of every transfer agree in amount. Proved by `couple.test.ts` › seed, overlapping ranges, both sides agree; `persona-1-pin.test.ts`.
-- [ ] Staging can be populated with the couple: the steps to create the three entities and link each are written down and were run once. Written (`process/cairn/reviews/POLY-202/staging-steps.md`, routes A and B) and run once here through the real routes (`tests/db/import-couple-staging.test.ts`); not run on staging: that run is the Principal's, so this box stays open.
+- [ ] Staging can be populated with the couple: the steps to create the three entities and link each are written down and were run once. — deferred to POLY-71: the steps were run here in tests/db/import-couple-staging; the run on staging writes to staging and is the Principal's
 
 ## The lead's plan (Standard tier, 2026-12-17; it stands in place of a ruling)
 
