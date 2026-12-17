@@ -12,12 +12,14 @@ echo "sha $(git rev-parse --short=9 HEAD)" | tee "$OUT/summary.txt"
 
 clean() { # name, then the command
   local name=$1; shift
+  if [ -n "${ONLY:-}" ]; then return; fi
   "$@" > "$OUT/$name.log" 2>&1; local rc=$?
   echo "clean $name: exit=$rc $(grep -E '^ +Tests ' "$OUT/$name.log" | tail -1)" | tee -a "$OUT/summary.txt"
 }
 # plant name file perl-substitution expect-regex test-file...
 plant() {
   local name=$1 file=$2 subst=$3 expect=$4; shift 4
+  if [ -n "${ONLY:-}" ] && [ "$ONLY" != "$name" ]; then return; fi
   cp "$file" "$OUT/$name.orig"
   perl -0pi -e "$subst" "$file"
   if cmp -s "$file" "$OUT/$name.orig"; then echo "plant $name: DID NOT APPLY" | tee -a "$OUT/summary.txt"; return; fi
@@ -36,9 +38,11 @@ clean page-reads "${DB[@]}" tests/db/page-reads-plan.test.ts
 # P1 a dropped filter on balanceSheet's journal_entry (build c991bd8b4: CTE s)
 plant p1-balance-filter packages/ledger/src/dashboard.ts 's/(sum\(l\.base_amount\) AS s\s+FROM public\.journal_line l JOIN public\.journal_entry e ON )e\.entity_id = \$\{entityId\}::uuid AND /$1/' \
   'dashboard: no Seq Scan' tests/db/page-reads-plan.test.ts
-# P2 a dropped filter on a Transactions read: rawRead's draft join (build c991bd8b4)
-plant p2-rawread-draft packages/posting/src/list.ts 's/(LEFT JOIN public\.draft d ON )d\.entity_id = \$\{entityId\}::uuid AND /$1d.entity_id = r.entity_id AND /' \
-  'transactions: no Seq Scan' tests/db/page-reads-plan.test.ts
+# P2 a dropped filter on a Transactions read: reviewList's counts of raw_transaction (build c991bd8b4). A dropped filter in rawRead
+# (on r, or d.entity_id = r.entity_id on the draft join) survives the plan test at c991bd8b4: the joined tables' own filters keep every
+# scan on the page's rows, so no foreign row is read and no time follows them. The static check names those.
+plant p2-review-counts packages/posting/src/list.ts 's/(FROM public\.raw_transaction r) WHERE r\.entity_id = \$\{entityId\}::uuid`/$1 WHERE true`/' \
+  'transactions(-posted)?: no Seq Scan' tests/db/page-reads-plan.test.ts
 # P3 the settings removed (read-settings.ts entityReadSettings, PLANNER)
 plant p3-settings-off packages/db/src/read-settings.ts "s/(set_config\(\s*'(?:enable_seqscan|jit)'\s*,\s*)'off'/\${1}'on'/g" \
   'runs with enable_seqscan off' tests/db/page-reads-plan.test.ts

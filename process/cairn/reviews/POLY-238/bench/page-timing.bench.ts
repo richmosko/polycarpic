@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { ensureBootstrapLockDir } from '../../../../../tests/db/helpers/bootstrap-lock.ts';
 import { cloneMigrated } from '../../../../../tests/db/helpers/api';
 import { connect, disconnect } from '../../../../../tests/db/helpers/web-api';
 import { PAGES, pageWorld, SIZES, visitPage, type PageWorld } from '../../../../../tests/db/helpers/page-reads';
@@ -14,6 +15,7 @@ import { PAGES, pageWorld, SIZES, visitPage, type PageWorld } from '../../../../
 const ROUNDS = Number(process.env.BENCH_ROUNDS ?? 9);
 let pw: PageWorld;
 beforeAll(async () => {
+  ensureBootstrapLockDir();
   const db = cloneMigrated();
   connect(db);
   pw = await pageWorld(db, SIZES[1]!);
