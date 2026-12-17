@@ -81,4 +81,7 @@ in `packages/auth`, out of this loop's scope, and needs its own review.
 
 ## Verdict sha
 
-Pending: the push of recentHandEntries (local `f3729772d` in backend-244). Written on `2c203c0cf` plus that commit read by `git show`.
+**Pass on `f64378ee2`, no must-fix.** `git diff f3729772d f64378ee2 -- packages/ apps/web/src` is empty: the recentHandEntries read above
+landed unchanged (a rebase). ARCH 1.67.2's two lines (web's entry list and `packages/db`'s exports) state `withEntityRead` as built: a
+read entry that is `withSession` plus the settings, on every `GET` under `[id]` and the ledger page loads, writes on `withSession`. The
+`search.spec.ts` change is test-only. RP1 is filed as POLY-251.
