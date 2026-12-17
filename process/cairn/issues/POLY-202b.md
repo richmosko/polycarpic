@@ -17,4 +17,4 @@ updated: 2026-12-17
 The red tests, the steps for populating staging and their one run here, then the validate run.
 
 ## Acceptance criteria
-- [ ] Every criterion of POLY-202 has a test that was red first, and the validate run is recorded on one sha.
+- [x] Every criterion of POLY-202 has a test that was red first, and the validate run is recorded on one sha. (validation.md @ 1b3d3f3f9)
