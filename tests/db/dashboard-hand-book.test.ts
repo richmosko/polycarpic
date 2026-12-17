@@ -1,8 +1,8 @@
 // POLY-244 (the lead's plan, item 7; process/cairn/reviews/POLY-244/parent-findings.md §2, §5): the Dashboard on a book of hand entries
 // reads the entity's rows a bounded number of times, with statistics and without. On the parent, a 100,000-line book of manual entries with
 // no statistics took 43.8 s: recentHandEntries (dashboard.ts) joined each live hand entry to its lines through a BitmapAnd whose entity index
-// matched every line of the entity once per entry (4 x 10^9 index entries). Judged from plans, never from wall time: ENTRIES manual entries
-// of two lines each, the Dashboard visited as the manager, every read planned with EXPLAIN ANALYZE in its own transaction; for each scan of
+// matched every line of the entity once per entry (4 x 10^9 index entries). Judged from plans, never from wall time: two books of manual
+// entries of two lines each (BOOKS), the Dashboard visited as the manager, every read planned with EXPLAIN ANALYZE in its own transaction; for each scan of
 // raw_transaction, draft, journal_entry or journal_line (Bitmap Index Scan entries counted against their table): no Seq Scan, and no more
 // than TOTAL_BOUND x the entity's rows over all loops (at least TOTAL_FLOOR). First as loaded (no ANALYZE), then after ANALYZE.
 // Titles end [red if: <wrong build>].
@@ -19,51 +19,59 @@ import { recordPage, scansOf, visitPage, WATCHED, type Target } from './helpers/
 // page-reads-plan.test.ts's TOTAL_BOUND and TOTAL_FLOOR (not imported: importing a test file runs its tests here)
 const TOTAL_BOUND = 4;
 const TOTAL_FLOOR = 1_000;
-const ENTRIES = 2_000;
+/** The two shapes: near, every entry touches Petty cash (a listed account); far, 100,000 lines of accruals between two categories with one
+ * entry in a thousand touching Petty cash, so a walk for the recent hand entries on listed accounts visits nearly every entry. */
+const BOOKS = [
+  { label: 'near: 2,000 hand entries, each on Petty cash', entries: 2_000, near: () => true },
+  { label: 'far: 50,000 accruals between two categories (100,000 lines), one in a thousand on Petty cash', entries: 50_000, near: (i: number) => i % 1_000 === 0 },
+];
 
-let db: string;
-let w: World;
-let t: Target;
-const own: Record<string, number> = {};
+for (const book of BOOKS) {
+  describe(`POLY-244 the Dashboard, ${book.label}`, () => {
+    let db: string;
+    let w: World;
+    let t: Target;
+    const own: Record<string, number> = {};
 
-beforeAll(async () => {
-  db = cloneMigrated();
-  connect(db);
-  const L: any = await import('../../packages/ledger/src/index.ts');
-  w = await fedWorld(db);
-  const today = utcToday(db);
-  const assets = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets'`);
-  const petty = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-    VALUES ('${w.e}', '1460', 'Petty cash', 'asset', 'debit', 'USD', '${assets}') RETURNING id`);
-  const food = plantCategory(db, w.e, 'living_expense', 'Food', 'not_deductible');
-  const back = (d: number) => new Date(Date.parse(`${today}T00:00:00Z`) - d * 86_400_000).toISOString().slice(0, 10);
-  for (let b = 0; b < ENTRIES; b += 500) {
-    const es = [];
-    for (let i = b; i < b + 500; i++) {
-      const a = `${(i % 97) + 1}.00`;
-      es.push({ entityId: w.e, postingDate: back(i % 700), description: `hand ${i}`, sourceRef: 'manual',
-        lines: [{ accountId: food, currency: 'USD', nativeAmount: a, baseAmount: a }, { accountId: petty, currency: 'USD', nativeAmount: `-${a}`, baseAmount: `-${a}` }] });
-    }
-    await asUser(w.manager, (_q, tx) => L.postEntries(tx, es));
-  }
-  t = { entity: w.e, account: petty, postedRaw: '00000000-0000-0000-0000-000000000000' };
-  for (const x of WATCHED) own[x] = count(db, `SELECT count(*) FROM public.${x} WHERE entity_id = '${w.e}'`);
-}, 600_000);
-afterAll(async () => { await disconnect(); });
+    beforeAll(async () => {
+      db = cloneMigrated();
+      connect(db);
+      const L: any = await import('../../packages/ledger/src/index.ts');
+      w = await fedWorld(db);
+      const today = utcToday(db);
+      const assets = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets'`);
+      const petty = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+        VALUES ('${w.e}', '1460', 'Petty cash', 'asset', 'debit', 'USD', '${assets}') RETURNING id`);
+      const food = plantCategory(db, w.e, 'living_expense', 'Food', 'not_deductible');
+      const fees = plantCategory(db, w.e, 'income', 'Fees', 'ordinary_income');
+      const back = (d: number) => new Date(Date.parse(`${today}T00:00:00Z`) - d * 86_400_000).toISOString().slice(0, 10);
+      for (let b = 0; b < book.entries; b += 500) {
+        const es = [];
+        for (let i = b; i < b + 500; i++) {
+          const a = `${(i % 97) + 1}.00`;
+          es.push({ entityId: w.e, postingDate: back(i % 1_095), description: `hand ${i}`, sourceRef: 'manual',
+            lines: [{ accountId: food, currency: 'USD', nativeAmount: a, baseAmount: a }, { accountId: book.near(i) ? petty : fees, currency: 'USD', nativeAmount: `-${a}`, baseAmount: `-${a}` }] });
+        }
+        await asUser(w.manager, (_q, tx) => L.postEntries(tx, es));
+      }
+      t = { entity: w.e, account: petty, postedRaw: '00000000-0000-0000-0000-000000000000' };
+      for (const x of WATCHED) own[x] = count(db, `SELECT count(*) FROM public.${x} WHERE entity_id = '${w.e}'`);
+    }, 900_000);
+    afterAll(async () => { await disconnect(); });
 
-describe(`POLY-244 the Dashboard on ${ENTRIES} hand entries`, () => {
-  it.each([['as loaded'], ['analyzed']] as const)(`%s: no Seq Scan, and no read of the four tables over ${TOTAL_BOUND} x the entity's rows (at least ${TOTAL_FLOOR}) over its loops, index entries included  [red if: a Dashboard read joins each hand entry to its lines through the entity-wide index]`, async (state) => {
-    if (state === 'analyzed') must('ANALYZE public.journal_entry; ANALYZE public.journal_line; ANALYZE public.ledger_account', db);
-    else expect(one(db, "SELECT count(*) FROM pg_stat_user_tables WHERE relname IN ('journal_entry', 'journal_line') AND (last_analyze IS NOT NULL OR last_autoanalyze IS NOT NULL)"), 'the fixture: no statistics yet').toBe('0');
-    expect(own.journal_line, 'the fixture').toBe(2 * ENTRIES);
-    const { stmts } = await recordPage(() => visitPage(w.manager, 'dashboard', t), { explain: true });
-    expect(stmts.some((s) => s.plan && /dashboard\.ts:\d+ recentHandEntries$/.test(s.site)), 'recentHandEntries was planned').toBe(true);
-    const misses: string[] = [];
-    for (const s of stmts.filter((x) => x.plan)) for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
-      const max = Math.max(TOTAL_BOUND * own[x.relation]!, TOTAL_FLOOR);
-      if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}`);
-      else if (x.read > max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} x ${x.read / Math.max(x.perLoop, 1)} loops = ${x.read}, bound ${max}`);
-    }
-    expect(misses, state).toEqual([]);
-  }, 180_000);
-});
+    it.each([['as loaded'], ['analyzed']] as const)(`%s: no Seq Scan, and no read of the four tables over ${TOTAL_BOUND} x the entity's rows (at least ${TOTAL_FLOOR}) over its loops, index entries included  [red if: a Dashboard read joins each hand entry to its lines through the entity-wide index]`, async (state) => {
+      if (state === 'analyzed') must('ANALYZE public.journal_entry; ANALYZE public.journal_line; ANALYZE public.ledger_account', db);
+      else expect(one(db, "SELECT count(*) FROM pg_stat_user_tables WHERE relname IN ('journal_entry', 'journal_line') AND (last_analyze IS NOT NULL OR last_autoanalyze IS NOT NULL)"), 'the fixture: no statistics yet').toBe('0');
+      expect(own.journal_line, 'the fixture').toBe(2 * book.entries);
+      const { stmts } = await recordPage(() => visitPage(w.manager, 'dashboard', t), { explain: true });
+      expect(stmts.some((s) => s.plan && /dashboard\.ts:\d+ recentHandEntries$/.test(s.site)), 'recentHandEntries was planned').toBe(true);
+      const misses: string[] = [];
+      for (const s of stmts.filter((x) => x.plan)) for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
+        const max = Math.max(TOTAL_BOUND * own[x.relation]!, TOTAL_FLOOR);
+        if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}`);
+        else if (x.read > max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} x ${x.read / Math.max(x.perLoop, 1)} loops = ${x.read}, bound ${max}`);
+      }
+      expect(misses, state).toEqual([]);
+    }, 300_000);
+  });
+}
