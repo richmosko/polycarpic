@@ -49,7 +49,7 @@ function plant(o: { rename?: (n: string) => string; replace?: Record<string, Buf
   for (const [n, b] of Object.entries(wal)) plantObject(fake, s.major, 'wal', n, b, up);
 }
 const DRILL = (extra: string[] = []) => ['--identity', lap.identity, '--read-credential', lap.credential, '--bucket', 'poly-test-bucket', '--box-credential', boxCred, '--instance', INSTANCE, ...extra];
-/** `--before` two minutes after a set's <TS>: R15a's T. The seed's last entry is posted just before that set's backup, so it is inside the 20-minute window whatever the suite's wall clock. */
+/** `--before` two minutes after a set's <TS>: DR4's T (POLY-190). The WAL's last heartbeat commit follows that set's backup within seconds, so R is inside DR4's window whatever the suite's wall clock. */
 const beforeOf = (set: Files) => ['--before', new Date(tsToMs(tsOf(Object.keys(set)[0]!)) + 120_000).toISOString().replace(/\.\d+Z$/, 'Z')];
 /** every result line of one id, in order (DR9 has one per instance) */
 const lines = (out: string, id: string) => out.split('\n').flatMap((l) => { const m = new RegExp(`^(PASS|FAIL|SKIP) ${id} ?(.*)$`).exec(l); return m ? [{ kind: m[1]!, text: m[2]! }] : []; });
