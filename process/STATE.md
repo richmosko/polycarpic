@@ -17,7 +17,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 
 _None. POLY-225 (Header search) merged 2026-12-16 via PR [#255](https://github.com/richmosko/polycarpic/pull/255) — ARCH 1.67.0, SECURITY 1.60.0, DESIGN 0.60.1, migration 0062; it closed milestone `POLY-M2d`; follow-ups on POLY-238, POLY-189 and POLY-187._
 
-- **Next:** the Principal picks; the lead proposes POLY-238 (the dashboard reads' timing) first.
+- **Next:** the Principal picks; the lead proposes `POLY-M2c` next, opening with POLY-238 (the dashboard reads' timing).
 
 - **Before it:** POLY-226 (Dashboard rows: sparklines and last fed) merged 2026-12-16 via PR [#254](https://github.com/richmosko/polycarpic/pull/254) — ARCH 1.66.0, DESIGN 0.60.0, no migration; investment-row charts on POLY-237.
 
