@@ -4,10 +4,10 @@
 // S5: a caller with no seat never reaches a lock; the answer equals the unlocked answer and comes back at once.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { fedFrom, moveRoute } from './helpers/feeds';
+import { fedFrom, fedWorld, moveRoute } from './helpers/feeds';
 import { openSuper } from './helpers/ledger';
 import { pair, postEntryRoute } from './helpers/manual';
-import { asUser, count, debit, one, post, raw, rowRef, statusOf, world, type World } from './helpers/posting';
+import { asUser, count, debit, one, post, raw, rowRef, statusOf, type World } from './helpers/posting';
 import { must } from './helpers/pg';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
@@ -17,7 +17,7 @@ beforeAll(async () => {
   db = cloneMigrated();
   must(`ALTER ROLE poly_app IN DATABASE "${db}" SET lock_timeout = '200ms'`, db);
   connect(db);
-  w = await world(db);
+  w = await fedWorld(db); // a feed range over the bank row's day, so drafts/post reaches the lock (a bare world answers in_hand_range first)
 });
 afterAll(() => disconnect());
 

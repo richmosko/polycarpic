@@ -45,6 +45,7 @@ const NEW_TEXTS: [string, string][] = [['app.ledger_account_lifecycle()', 'ledge
 
 const FNS: [string, string[]][] = [['app.check_manual_line()', MANUAL_LINE], ['app.ledger_account_lifecycle()', LIFECYCLE], ['app.ledger_account_shape()', SHAPE]];
 const norm = (s: string) => s.replace(/''/g, "'");
+const occurrences = (body: string) => body.split("has a line outside its account's currency").length - 1;
 const src = (db: string, fn: string) => norm(must(`SELECT prosrc FROM pg_proc WHERE oid = '${fn}'::regprocedure`, db).rows.map((r) => r[0]).join('\n'));
 
 describe('S7: the replaced definers keep every earlier refusal', () => {
@@ -54,6 +55,9 @@ describe('S7: the replaced definers keep every earlier refusal', () => {
   });
   it.each(NEW_TEXTS)('%s carries 0063\'s text "%s"  [red if: the new rule is missing]', (fn, t) => {
     expect(src(cloneMigrated(), fn)).toContain(t);
+  });
+  it('check_manual_line raises the currency text twice: L2 (hand lines) and L2a (import lines, ruled to reuse L2\'s text)  [red if: either branch is dropped, since the text alone survives one deletion]', () => {
+    expect(occurrences(src(cloneMigrated(), 'app.check_manual_line()'))).toBe(2);
   });
   it('each keeps its kind (the two definers SECURITY DEFINER, the shape an invoker), search_path = \'\', its owner, and EXECUTE held by no one but the owner  [red if: a CREATE OR REPLACE drops an attribute or a grant is added]', () => {
     const db = cloneMigrated();
@@ -69,7 +73,7 @@ describe('S7: the replaced definers keep every earlier refusal', () => {
 });
 
 describe('S7: the pin is shown red on a weakened copy (rolled back)', () => {
-  it('check_manual_line with its L2 branch deleted: the pin reads the text as missing  [red if: the pin reads a stale copy, never the live body]', () => {
+  it('check_manual_line with one currency branch deleted: the count pin reads 1, not 2  [red if: the pin reads a stale copy, never the live body]', () => {
     const db = cloneMigrated();
     const r = psql(`BEGIN;
       DO $d$ DECLARE s text; BEGIN
@@ -80,7 +84,7 @@ describe('S7: the pin is shown red on a weakened copy (rolled back)', () => {
       SELECT prosrc FROM pg_proc WHERE oid = 'app.check_manual_line()'::regprocedure;
       ROLLBACK;`, db);
     expect(r.ok, r.err).toBe(true);
-    expect(norm(r.out)).not.toContain("has a line outside its account's currency");
+    expect(occurrences(norm(r.out))).toBe(occurrences(src(db, 'app.check_manual_line()')) - 1); // regexp_replace without 'g' drops the first branch only
     expect(norm(r.out)).toContain('is not an opening balance');
   });
 });

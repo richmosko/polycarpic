@@ -39,13 +39,15 @@ describe('C6: the role settings (ruling §2)', () => {
     for (const role of ['poly_app', 'poly_worker', 'poly_operator', 'poly_auth']) {
       const r = psql(`SHOW idle_in_transaction_session_timeout; SHOW lock_timeout;`, db, { role });
       expect(r.ok, `${role}: ${r.err}`).toBe(true);
-      expect(r.rows.map((x) => x[0]), role).toEqual([RULED[role]!.idle, RULED[role]!.lock]);
+      // SHOW prints a value in its largest whole unit: 60s reads as 1min (pg_db_role_setting keeps the text as written).
+      const shown = (v: string | null) => (v === '60s' ? '1min' : v);
+      expect(r.rows.map((x) => x[0]), role).toEqual([shown(RULED[role]!.idle), shown(RULED[role]!.lock)]);
     }
   });
 });
 
 describe('C6: the mechanism (ruling §2 Tests): an idle transaction that holds the counter is ended, and the waiter goes on', () => {
-  it('A holds the counter with idle_in_transaction_session_timeout = 1s and goes idle; B\'s counter update completes within 3 s; A\'s next statement errors  [red if: the server does not end an idle transaction]', async () => {
+  it('A holds the counter with idle_in_transaction_session_timeout = 1s and goes idle; B\'s counter lock is granted within 3 s; A\'s next statement errors  [red if: the server does not end an idle transaction]', async () => {
     const f = await ledgerFixture();
     const db = f.db;
     const s = server();

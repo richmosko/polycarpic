@@ -1,5 +1,5 @@
 // POLY-190 C8 (ruling §3 C8, seceng A5): an account name holds none of U+200B, U+2060, U+FEFF, U+00AD, U+180E, in the database
-// (ledger_account_name_text_check, added NOT VALID, then validated) and in the route (bad_name, 400); a custodial name (which becomes a
+// (ledger_account_name_text_check, added NOT VALID, then validated) and in the route (bad_name, 422 — the status every bad_name has today; lead's decision on the ruling's "400"); a custodial name (which becomes a
 // sub-account name) is refused at the route as a bidi name is, never a 500. ZWNJ (U+200C) and ZWJ (U+200D) stay allowed. Every character
 // in this file is written as an escape. Titles end [red if: <fault>].
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -44,17 +44,17 @@ describe('C8 in the database: ledger_account_name_text_check', () => {
 });
 
 describe('C8 in the route and the package', () => {
-  it.each(INVISIBLE)('POST …/accounts with %s in the name: 400 bad_name, nothing written  [red if: NAME_CONTROLS leaves the character out (the CHECK answers 500)]', async (_, ch) => {
+  it.each(INVISIBLE)('POST …/accounts with %s in the name: 422 bad_name, nothing written  [red if: NAME_CONTROLS leaves the character out (the CHECK answers 500)]', async (_, ch) => {
     const before = one(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`);
     const a = await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: liab(), name: `Boat${ch}Loan` } });
-    expect(refusal(a)).toEqual(refused(400, 'bad_name'));
+    expect(refusal(a)).toEqual(refused(422, 'bad_name'));
     expect(one(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`)).toBe(before);
   });
-  it.each(INVISIBLE)('PATCH …/accounts/{id} renaming to a name with %s: 400 bad_name, the name unchanged  [red if: the rename path does not share the rule]', async (_, ch) => {
+  it.each(INVISIBLE)('PATCH …/accounts/{id} renaming to a name with %s: 422 bad_name, the name unchanged  [red if: the rename path does not share the rule]', async (_, ch) => {
     const made = await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: liab(), name: `Rename ${++n}` } });
     expect(made.status, made.text).toBe(201);
     const a = await api('PATCH', `/api/v1/entities/${w.e}/accounts/${made.body.id}`, { handle: w.manager.handle, body: { name: `Re${ch}name` } });
-    expect(refusal(a)).toEqual(refused(400, 'bad_name'));
+    expect(refusal(a)).toEqual(refused(422, 'bad_name'));
     expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${made.body.id}'`)).toBe(`Rename ${n}`);
   });
   it('the package refusal reads "name takes no control, bidirectional or invisible characters", for an invisible and for a bidi character alike  [red if: the text is not the ruled one]', async () => {
