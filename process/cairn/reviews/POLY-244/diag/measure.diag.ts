@@ -28,6 +28,7 @@ const MONTHS = Number(process.env.DIAG_MONTHS ?? 12);
 const RUNS = Number(process.env.DIAG_RUNS ?? 10);
 const OUT = process.env.DIAG_OUT ?? `temp/diag-244-${BOOK}`;
 const AUTOVAC = process.env.DIAG_AUTOVAC === '1';
+const FAR = process.env.DIAG_FAR === '1';
 let seedStart = 0;
 let seedEnd = 0;
 let db: string;
@@ -52,11 +53,14 @@ async function linesBook(): Promise<{ w: World; petty: string; lines: number }> 
   ];
   const back = (d: number) => new Date(Date.parse(`${today}T00:00:00Z`) - d * 86_400_000).toISOString().slice(0, 10);
   const amt = (i: number) => (((i * 7919) % 100000) / 100 + 1).toFixed(2);
-  for (let b = 0; b < 40_000; b += 500) {
+  // DIAG_FAR=1: the far-walk book: 50,000 accruals Food -> Fees (100,000 lines), one in a thousand on Petty cash instead of Fees
+  for (let b = 0; b < (FAR ? 50_000 : 40_000); b += 500) {
     const es = [];
     for (let i = b; i < b + 500; i++) {
       const a = amt(i), o1 = others[i % others.length]!, o2 = others[(i * 3 + 1) % others.length]!, a2 = (Number(a) * 2).toFixed(2);
-      const lines = i % 2 === 0
+      const lines = FAR
+        ? [{ accountId: others[13]! /* Food */, nativeAmount: a, baseAmount: a }, { accountId: i % 1_000 === 0 ? petty : others[9]! /* Fees */, nativeAmount: `-${a}`, baseAmount: `-${a}` }]
+        : i % 2 === 0
         ? [{ accountId: petty, nativeAmount: a, baseAmount: a }, { accountId: o1, nativeAmount: `-${a}`, baseAmount: `-${a}` }]
         : [{ accountId: petty, nativeAmount: a, baseAmount: a }, { accountId: o1, nativeAmount: a, baseAmount: a }, { accountId: o2, nativeAmount: `-${a2}`, baseAmount: `-${a2}` }];
       es.push({ entityId: w.e, postingDate: back(i % 1095), description: `bench ${i}`, sourceRef: 'manual', lines: lines.map((l) => ({ ...l, currency: 'USD' })) });
