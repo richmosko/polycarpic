@@ -33,7 +33,10 @@ const tsOf = (n: string) => /-(\d{8}T\d{6}Z)\.age$/.exec(n)![1]!;
 const segOf = (n: string) => /-([0-9A-F]{24})\.age$/.exec(n)![1]!;
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 /** the WAL objects in segment order */
-const ordered = (w: Files) => Object.keys(w).sort((a, b) => segOf(a).localeCompare(segOf(b)));
+// The set also holds a base backup's `<seg>.<offset>.backup` object (upload.sh's re_wal admits it, `.partial` and `.history` too); only plain
+// segments (`-<24 hex>.age`) are ordered, counted or deleted here. The drill's own LISTED_WAL also skips any name with a dot.
+const SEGMENT = /-[0-9A-F]{24}\.age$/;
+const ordered = (w: Files) => Object.keys(w).filter((n) => SEGMENT.test(n)).sort((a, b) => segOf(a).localeCompare(segOf(b)));
 function plant(wal: Files) {
   const up = tsToMs(tsOf(Object.keys(SET)[0]!)) + 60_000;
   for (const [n, b] of Object.entries(SET)) plantObject(fake, s.major, 'dump', n, b, up);
