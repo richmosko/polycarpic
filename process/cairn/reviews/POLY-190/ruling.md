@@ -118,7 +118,7 @@ Each is a CREATE OR REPLACE of the latest body: check_manual_line at 0055, ledge
 
 **C8. Invisible characters in account names.** Drop and re-add `ledger_account_name_text_check` with the class widened by `­᠎​⁠﻿`. ZWNJ (200C) and ZWJ (200D) stay allowed. Add it NOT VALID, count first (a readable RAISE: `% account names hold an invisible character`), then `VALIDATE CONSTRAINT`.
 - Locks: SHARE UPDATE EXCLUSIVE for the validate scan, which does not block reads or writes. That is fine at 294 rows and at 10⁴.
-- Route: `packages/ledger/src/chart.ts` NAME_CONTROLS gains the same five. The message becomes `name takes no control, bidirectional or invisible characters` (code `bad_name`, 400).
+- Route: `packages/ledger/src/chart.ts` NAME_CONTROLS gains the same five. The message becomes `name takes no control, bidirectional or invisible characters` (code `bad_name`, 422, as every `bad_name` on both account routes).
 - `apps/web/src/lib/api/schemas.ts` `custodialText` gains the five, because a custodial name becomes a sub-account name through poly_journal, and otherwise the CHECK would surface as a 500.
 - The shared `TEXT_CONTROLS` (descriptions and memos) is **not** widened. Those fields have no uniqueness, so a lookalike gains nothing there.
 - Staging: 0 rows.
