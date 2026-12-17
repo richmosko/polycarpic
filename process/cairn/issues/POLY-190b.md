@@ -1,7 +1,7 @@
 ---
 id: POLY-190b
 title: Security: conditions and review
-status: todo
+status: done
 milestone: POLY-M2c
 parent: POLY-190
 blocked_by: []
@@ -11,10 +11,10 @@ labels: [security]
 priority: P2
 pr: null
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 Conditions on the pushed ruling sha, then the review of the build sha and SECURITY's text.
 
 ## Acceptance criteria
-- [ ] The conditions and the build review are recorded in `process/cairn/reviews/POLY-190/`, and SECURITY states the rules as built.
+- [x] The conditions and the build review are recorded in `process/cairn/reviews/POLY-190/`, and SECURITY states the rules as built.

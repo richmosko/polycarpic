@@ -1,14 +1,14 @@
 ---
 id: POLY-190
 title: Restore drill and database rules
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [infra, ledger, security]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/258
 created: 2026-12-04
 updated: 2026-12-17
 ---
@@ -73,3 +73,7 @@ The split stays. At 100 s setup the five shards project to under 7 min; on a slo
 C1: the backup (4) hang of run 50009344887 is NOT explained or solved. It did not recur in run 50012516295 (drill-dr4 drills 16 to 18 s; only the test harness differs between the two under infra, tests and .github).
 The two job logs compared: same runner version (2.338.2), image (ubuntu-26.04 20261129.15.1) and provisioner (20261111.635); no line in either for disk full, pull rate limit, docker daemon error, TLS or connection failure, or out of memory. The one difference found is speed, and it does not point to a slow runner for the hung run: stack up took 194 s there against 310 s in the good run, while ledger-check took 114 s against 57 s. No disk or memory figures are in either log.
 Now in place for a repeat: each harness run is limited to 240 s and prints its output and last docker calls (d89ad634e); a scratch Postgres that does not come up prints its last server messages (499632edd).
+
+### @team-lead — 2026-12-17
+
+PR opened: https://github.com/richmosko/polycarpic/pull/258. Closes when it merges.

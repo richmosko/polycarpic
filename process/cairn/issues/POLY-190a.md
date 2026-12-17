@@ -1,7 +1,7 @@
 ---
 id: POLY-190a
 title: Plan: ruling for the drill and rules
-status: todo
+status: done
 milestone: POLY-M2c
 parent: POLY-190
 blocked_by: []
@@ -11,10 +11,10 @@ labels: [ledger, infra]
 priority: P2
 pr: null
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 Gate 1, the ruling, then the build review.
 
 ## Acceptance criteria
-- [ ] `process/cairn/reviews/POLY-190/ruling.md` settles C1 to C15 with who builds what, and the build review is recorded on one sha.
+- [x] `process/cairn/reviews/POLY-190/ruling.md` settles C1 to C15 with who builds what, and the build review is recorded on one sha.

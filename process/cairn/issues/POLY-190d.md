@@ -1,7 +1,7 @@
 ---
 id: POLY-190d
 title: Build: migration, routes and verifier
-status: todo
+status: done
 milestone: POLY-M2c
 parent: POLY-190
 blocked_by: []
@@ -11,10 +11,10 @@ labels: [ledger, db]
 priority: P2
 pr: null
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 C6 to C9 and C12 to C13 of POLY-190, as ruled.
 
 ## Acceptance criteria
-- [ ] The ruled database and app items are built, with their tests green on the pushed sha.
+- [x] The ruled database and app items are built, with their tests green on the pushed sha.

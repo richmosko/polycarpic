@@ -1,16 +1,16 @@
 ---
 id: POLY-189
 title: Ledger follow-ups 1
-status: backlog
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [ledger, db, security]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/258
 created: 2026-12-04
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
@@ -137,3 +137,7 @@ Split by the Principal's approval of the cut list, 2026-12-17 ("approve, file th
 - **Own issues:** POLY-246 (double-post guard and Void), POLY-247 (chain-break notice), POLY-248 (export memory), POLY-249 (bank-reported balance), POLY-250 (export checker). The rules screen is POLY-197.
 - **POLY-245 (tidy-ups):** the rest. **POLY-187:** the CI items.
 - **Met since they were filed:** U2, the reversal wording, the db job's split (POLY-214), the `downgrade` tests (chain version 2, POLY-223). Dropped: the Posted read's two extra queries, ruled "watch" in POLY-218.
+
+### @team-lead — 2026-12-17
+
+Closed with POLY-190 (https://github.com/richmosko/polycarpic/pull/258); the other items moved to POLY-244 to POLY-250 and POLY-187.
