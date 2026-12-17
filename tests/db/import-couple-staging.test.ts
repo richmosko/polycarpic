@@ -1,5 +1,5 @@
 // POLY-202 criterion 5: the staging steps for the couple, run once here through the real routes (process/cairn/reviews/POLY-202/staging-steps.md).
-// Two users each create their own Person, the first creates the Household and seats the second through an invitation, each links their
+// Two users each hold their own Person (sign-up gives it), the first creates the Household and seats the second through an invitation, each links their
 // provider; then the worker's poll runs as the worker runs it (the schedule read, the sealed grant opened with the recipient key, withSystem,
 // ingest, the worker's 30-day window). Titles end [red if: <wrong build>]. Red today: fake-persona-2a/2b/2h are not registered.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,14 +28,28 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await H.close(); });
 
-const create = async (who: Who, name: string, type: 'person' | 'household', taxClassification: string) => {
+const create = async (who: Who, name: string, type: 'household', taxClassification: string) => {
   const r = await w.api('POST', '/api/v1/entities', { handle: who.handle, body: { name, type, taxClassification } });
   expect(r.status, r.text).toBe(201);
   return r.body.id as string;
 };
-const link = async (who: Who, entity: string, provider: string) => {
+const TYPE = { checking: 'checking', savings: 'savings', card: 'credit_card', brokerage: 'brokerage' } as const;
+/** Steps 4-5: a custodial account per persona account, the link, then each provider account mapped to its custodial account with a feed start. */
+const linkAndMap = async (who: Who, entity: string, provider: string, feedStart: string) => {
+  const p = profile(provider);
+  const custodial: Record<string, string> = {};
+  for (const a of p.accounts) {
+    const c = await w.api('POST', `/api/v1/entities/${entity}/custodial-accounts`, { handle: who.handle, body: { name: a.name, institution: 'Persona Bank', accountType: TYPE[a.kind], numberLast4: a.numberMask } });
+    expect(c.status, `${provider} ${a.ref}: ${c.text}`).toBe(201);
+    custodial[a.numberMask] = c.body.id;
+  }
   const r = await w.api('POST', base(entity), { handle: who.handle, body: { provider } });
   expect(r.status, `${provider}: ${r.text}`).toBe(201);
+  expect(r.body.accounts.length).toBe(p.accounts.length);
+  for (const pa of r.body.accounts as { id: string; numberMask: string }[]) {
+    const m = await w.api('PATCH', `/api/v1/entities/${entity}/provider-accounts/${pa.id}`, { handle: who.handle, body: { custodialAccountId: custodial[pa.numberMask], feedStart } });
+    expect(m.status, `${provider} ${pa.numberMask}: ${m.text}`).toBe(200);
+  }
   return r.body.connection.id as string;
 };
 
@@ -44,10 +58,16 @@ describe('the staging steps, through the routes', () => {
     for (const id of Object.values(ids)) profile(id); // red today: not registered
     const ann = w.signedIn(H.db, { name: 'Ann Couple' });
     const ben = w.signedIn(H.db, { name: 'Ben Couple' });
-    for (const u of [ann, ben]) expect((await w.api('GET', '/api/v1/entities', { handle: u.handle })).status).toBe(200);
-    // Step 1-2: each person creates their own Person; Ann creates the Household.
-    const personA = await create(ann, 'Ann', 'person', 'individual');
-    const personB = await create(ben, 'Ben', 'person', 'individual');
+    // Step 1: each person's account has its own Person from sign-up (the first request provisions it); Step 2: Ann creates the Household.
+    const own = async (u: Who) => {
+      const r = await w.api('GET', '/api/v1/entities', { handle: u.handle });
+      expect(r.status, r.text).toBe(200);
+      const mine = (r.body as { id: string; ownPerson: boolean }[]).filter((e) => e.ownPerson);
+      expect(mine).toHaveLength(1);
+      return mine[0]!.id;
+    };
+    const personA = await own(ann);
+    const personB = await own(ben);
     const household = await create(ann, 'Ann and Ben', 'household', 'parent_joint_filers');
     // Step 3: Ann invites Ben to the Household as a manager; Ben opens the mail's link and accepts. arm() stands in for the worker's mail.
     const sent = await w.api('POST', `/api/v1/entities/${household}/invitations`, { handle: ann.handle, body: { email: emailOf(H.db, ben.id), role: 'manager' } });
@@ -58,17 +78,17 @@ describe('the staging steps, through the routes', () => {
     const accepted = await w.api('POST', `/api/v1/me/offers/${sent.body.id}/accept`, { handle: ben.handle, body: {} });
     expect(accepted.status, accepted.text).toBe(200);
     expect(must(`SELECT user_id::text, role FROM public.membership WHERE entity_id = '${household}' ORDER BY role DESC`, H.db).rows).toEqual([[ann.id, 'owner'], [ben.id, 'manager']]);
-    // Step 4: each links the provider of their own Person; Ann links the Household's.
-    const conn = { [ids.a]: await link(ann, personA, ids.a), [ids.b]: await link(ben, personB, ids.b), [ids.h]: await link(ann, household, ids.h) };
-    // Step 5: the worker's poll, as importPoll runs it, with the recipient key in a test keyring instead of /run/secrets.
+    // Steps 4-5: each makes the custodial accounts, links the provider of their own Person and maps it; Ann does the Household's.
+    const { lastDays } = await import('../../apps/worker/src/jobs/import-poll.ts');
+    const range = lastDays(new Date(), 30);
+    const conn = { [ids.a]: await linkAndMap(ann, personA, ids.a, range.from), [ids.b]: await linkAndMap(ben, personB, ids.b, range.from), [ids.h]: await linkAndMap(ann, household, ids.h, range.from) };
+    // Step 6: the worker's poll, as importPoll runs it, with the recipient key in a test keyring instead of /run/secrets.
     const { configure } = await import('../../packages/db/src/startup.ts');
     configure({ app: dbEnv('poly_app', H.db), worker: dbEnv('poly_worker', H.db), max: 4 });
     const { readSchedule } = await import('../../packages/db/src/schedule.ts');
     const { withSystem } = await import('../../packages/db/src/index.ts');
     const { ingest } = await import('../../packages/import/src/ingest.ts');
     const { createOpener } = await import('../../packages/secrets/src/open.ts');
-    const { lastDays } = await import('../../apps/worker/src/jobs/import-poll.ts');
-    const range = lastDays(new Date(), 30);
     const ring = H.ring();
     const rows = await readSchedule();
     expect(rows.map((r) => r.provider).sort()).toEqual(Object.values(ids).sort());
