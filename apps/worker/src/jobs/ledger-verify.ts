@@ -35,7 +35,7 @@ export async function ledgerVerify(o: LedgerVerifyOptions): Promise<Fields> {
     throw e;
   }
 
-  const counts: { live: number; ok: number; broken: number; unreadable: number; gone?: number } = { live: targets.length, ok: 0, broken: 0, unreadable: 0 };
+  const counts = { live: targets.length, ok: 0, broken: 0, unreadable: 0, gone: 0 };
   let failures: ChainFailure[] = [];
   const unknown: string[] = [];
   for (const entityId of targets) {

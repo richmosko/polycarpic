@@ -103,7 +103,7 @@ describe('one run', () => {
     db.verifyChain.mockImplementation(async (id: string) => (id === A ? ok : { verdict: 'broken', journalNumber: 'J-7', entries: 3 }));
     await (await job({ mailer, log })).run();
     expect(db.verifyTargets).toHaveBeenCalledTimes(1);
-    expect(line(log).map((c) => c[1])).toEqual([{ live: 2, ok: 1, broken: 1, unreadable: 0 }]);
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 2, ok: 1, broken: 1, unreadable: 0, gone: 0 }]);
     expect(mailer.sent).toHaveLength(1);
     expect(mailer.sent[0].text).toContain(B);
   });
