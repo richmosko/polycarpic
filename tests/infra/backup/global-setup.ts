@@ -14,8 +14,12 @@ let fake: Fake | undefined;
 
 export default async function setup() {
   process.env.POLY99_PROJECT = PROJECT;
+  // POLY-190 C15: the two costs a shard's time depends on, printed so a CI log can tell a slow runner from a slow fixture
+  const began = Date.now();
+  const secs = (from: number) => Math.round((Date.now() - from) / 1000);
   try {
     s = up({ uploader: true });
+    console.log(`global-setup: stack up ${secs(began)} s`);
     fake = startFake(s);
     const fx = join(s.dir, 'fixtures');
     const put = (name: string, files: Record<string, Buffer>) => {
@@ -33,6 +37,7 @@ export default async function setup() {
     // POLY-190 C1 (drill-dr4.test.ts): WALH continues WAL with three segments, each closed by a switch after one heartbeat commit (the walbeat
     // unit's statement). The last commit's time is R; the last segment ends on a switch, so replay ends exactly on a segment boundary.
     let beat = '';
+    const beats = Date.now();
     for (let k = 0; k < 3; k++) {
       beat = s.superSql(`SELECT pg_catalog.pg_current_xact_id(); SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`).trim().split('\n').pop()!;
       const before = s.ls('wal').length;
@@ -40,6 +45,7 @@ export default async function setup() {
       for (let i = 0; i < 60; i++) { if (s.ls('wal').length > before) { sh('sleep', ['3']); break; } sh('sleep', ['2']); }
     }
     put('WALH', collect(s, 'wal')); s.clearSpool();
+    console.log(`global-setup: heartbeat segments ${secs(beats)} s`);
     const poison = `POISONED-${Math.random().toString(36).slice(2, 10)}`;
     s.superSql(`UPDATE public.canary_t SET v = '${poison}'`);
     nightly();
@@ -71,6 +77,7 @@ export default async function setup() {
     writeFileSync(join(fx, 'beat'), beat);
     writeFileSync(join(s.dir, 'stack.json'), JSON.stringify(s.info));
     writeFileSync(join(s.dir, 'fake.json'), JSON.stringify({ name: fake.name, nativeUrl: fake.nativeUrl }));
+    console.log(`global-setup: total ${secs(began)} s`);
     process.env.POLY99_INFO = join(s.dir, 'stack.json');
     process.env.POLY99_FAKE = join(s.dir, 'fake.json');
     process.env.POLY99_FIXTURES = fx;

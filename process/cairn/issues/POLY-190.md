@@ -10,7 +10,7 @@ labels: [infra, ledger, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 Follow-ups from the POLY-107 loop on the restore drill's ledger check (DR9, DR12). Sources: `security-review.md` "Drill review" and "Drill fix review", `security-conditions.md` R15 and R15a.
@@ -57,3 +57,13 @@ The Principal's answers for the overnight run, 2026-12-17:
 - **Staging:** read-only checks while the operator key is loaded.
 
 Loop 2 is POLY-244 (Standard, $25 to $40), loop 3 POLY-202 (Standard, $16 to $30).
+
+### @devops-engineer — 2026-12-17
+
+C15 backup job times, measured as before (whole job, startedAt to completedAt; the limit is 7 min 30 s).
+Run 49512516381 (the C15 figure): 6:09 to 6:58; setup (suite time minus test files) 100 to 121 s.
+Run 50005917379 (five shards): 8:52, 9:02, 8:43, 6:25, 7:44. Test files per shard 131 to 267 s, as usual; setup 219 to 259 s.
+Run 50004405448 (74c518c22, before the heartbeat fixture): setup 204, 232, 163, 235 s. The first nightly set was taken 141 to 210 s after the suite started, so the stack coming up is most of it.
+Other branches on 2026-12-16: 171 to 432 s in 49761130422 and 49764067895, 86 to 101 s in 49721074843. So the excess is the runner.
+Our part (three heartbeat segments, at least 9 s of fixed waits) is not separable in these logs; global-setup now prints it. Mean setup rose 201 to 237 s between the two POLY-190 runs, inside the spread of one run (163 to 235 s).
+The split stays. At 100 s setup the five shards project to under 7 min; on a slow setup no split fits, since one file alone takes up to 260 s.
