@@ -132,23 +132,38 @@ export async function recordPage<T>(fn: () => Promise<T>, o: { explain: boolean;
     if (r && typeof r.then === 'function') r.then(() => { s.ms = performance.now() - t0; }, () => { s.ms = performance.now() - t0; });
     return r;
   };
+  let result: T;
   try {
-    return { result: await fn(), stmts };
+    result = await fn();
   } finally {
     pg.Client.prototype.query = orig;
     Error.stackTraceLimit = limit;
   }
+  // Fail closed (POLY-244): a statement that names a public table but is neither a read nor a write was not planned and not checked; it
+  // fails here by its site, never passes unseen.
+  const unclassified = stmts.filter((x) => x.kind === 'other' && PUBLIC.test(x.text));
+  if (unclassified.length > 0) throw new Error(`recordPage: ${unclassified.length} statement(s) name a public table but are neither a read nor a write, so none was planned: ${unclassified.map((x) => `${x.site} | ${x.text.replace(/\s+/g, ' ').trim().slice(0, 80)}`).join(' ; ')}`);
+  return { result, stmts };
 }
 
-export type ScanNode = { type: string; relation: string; read: number; perLoop: number };
-/** Every scan node with its relation and the rows it read in one loop (returned plus removed by a filter or recheck), and over all loops. */
-export function scansOf(plan: any, out: ScanNode[] = []): ScanNode[] {
+/** `index`: a Bitmap Index Scan, counted in index entries (dead tuples included), so held to the bound over its loops but not to the per-loop own count. */
+export type ScanNode = { type: string; relation: string; read: number; perLoop: number; index?: boolean };
+/**
+ * Every scan node with its relation and the rows it read in one loop (returned plus removed by a filter or recheck), and over all loops.
+ * A Bitmap Index Scan has no relation of its own: it counts against the Bitmap Heap Scan above it, with the index entries it matched
+ * (POLY-244: a BitmapAnd whose entity-wide index matched every line of the entity once per outer row, while its heap node read 2 rows a loop).
+ */
+export function scansOf(plan: any, out: ScanNode[] = [], heap?: string): ScanNode[] {
+  const loops = plan['Actual Loops'] ?? 1;
   if (plan['Relation Name']) {
-    const loops = plan['Actual Loops'] ?? 1;
     const perLoop = (plan['Actual Rows'] ?? 0) + (plan['Rows Removed by Filter'] ?? 0) + (plan['Rows Removed by Index Recheck'] ?? 0);
     out.push({ type: plan['Node Type'], relation: plan['Relation Name'], read: perLoop * loops, perLoop });
+  } else if (plan['Node Type'] === 'Bitmap Index Scan' && heap) {
+    const perLoop = plan['Actual Rows'] ?? 0;
+    out.push({ type: `Bitmap Index Scan ${plan['Index Name']}`, relation: heap, read: perLoop * loops, perLoop, index: true });
   }
-  for (const p of plan.Plans ?? []) scansOf(p, out);
+  const below = plan['Node Type'] === 'Bitmap Heap Scan' ? plan['Relation Name'] : /^Bitmap(?:And|Or)$/.test(plan['Node Type']) ? heap : undefined;
+  for (const p of plan.Plans ?? []) scansOf(p, out, below);
   return out;
 }
 /** The public tables a statement names in FROM or JOIN. */

@@ -43,7 +43,7 @@ for (const months of [12, 24, 48]) {
       const misses: string[] = [];
       for (const s of reads) for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
         const max = Math.max(TOTAL_BOUND * own[x.relation]!, TOTAL_FLOOR);
-        if (x.perLoop > own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, own ${own[x.relation]}`);
+        if (!x.index && x.perLoop > own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, own ${own[x.relation]}`);
         else if (x.read > max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} x ${x.read / Math.max(x.perLoop, 1)} loops = ${x.read}, bound ${max}  | ${oneLine(s.text, 80)}`);
       }
       expect(misses, `"${q}" at ${months} months`).toEqual([]);
