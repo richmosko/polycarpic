@@ -264,15 +264,19 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
                 ELSE 'posted' END AS status,
            round(r.d, 2)::text AS debit, round(r.c, 2)::text AS credit, round(r.after * ${sign}, 2)::text AS balance,
            ${lastOfYear} AS last_of_year,
-           lk.journal_number::text AS link_number, lk.posting_date::text AS link_date
+           coalesce(lo.journal_number, lr.journal_number)::text AS link_number, coalesce(lo.posting_date, lr.posting_date)::text AS link_date
       FROM (SELECT (SELECT count(*) FROM kept)::int AS n,
                    (SELECT coalesce(sum(net) FILTER (WHERE in_balance), 0) FROM ent)::numeric(24,4)::text AS s) t
       LEFT JOIN pg r ON true
+      -- The link, one lookup per column so each is served by its own unique index (an "or" across the two is served by neither): a
+      -- reversal links to its original (journal_entry pkey); an original whose reversal is in ent links to it (reverses_entry_id, unique).
+      -- The two conditions exclude each other on r.reverses_entry_id, so at most one of lo and lr holds a row.
       LEFT JOIN LATERAL (
         SELECT j.journal_number, j.posting_date FROM public.journal_entry j
-         WHERE j.entity_id = ${entityId}::uuid
-           AND ((r.reverses_entry_id IS NOT NULL AND j.id = r.reverses_entry_id)
-             OR (r.reverses_entry_id IS NULL AND r.paired AND j.reverses_entry_id = r.id))) lk ON true
+         WHERE j.entity_id = ${entityId}::uuid AND j.id = r.reverses_entry_id OFFSET 0) lo ON true
+      LEFT JOIN LATERAL (
+        SELECT j.journal_number, j.posting_date FROM public.journal_entry j
+         WHERE j.entity_id = ${entityId}::uuid AND j.reverses_entry_id = r.id AND r.reverses_entry_id IS NULL AND r.paired OFFSET 0) lr ON true
      ORDER BY r.posting_date DESC, r.journal_number DESC`);
   const head = res.rows[0]!;
   return {
