@@ -3900,3 +3900,43 @@ ol.backup-codes { margin-top: 0; }
 }
 /* A transaction not posted yet: the same row, its icon on an outline, not a fill. */
 .srch-icon--pending { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--muted-foreground); }
+/* Connections: Create new account on a mapping row (index.html 5.19, connections.html #map-attach to #change-create). */
+.conn-create-dialog .je-modal-footer { align-items: center; flex-wrap: wrap; position: sticky; bottom: -28px; margin-bottom: -28px; padding: 12px 0 28px; background: var(--card); border-top: 1px solid var(--border); }
+.conn-src-type { display: block; font-size: 12px; }
+.conn-create { grid-column: 1 / -1; margin: 4px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.conn-create-head { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.conn-create-head > .icon { color: var(--muted-foreground); flex: none; }
+.conn-create-head .btn { margin-left: auto; flex: none; }
+.conn-create-sum { margin: 0; font-size: 13px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.conn-create-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 4px; }
+.conn-create-grid .cf { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.conn-create-grid .cf > label { font-size: 13px; font-weight: 500; color: var(--foreground); }
+.conn-create-grid .cf-wide { grid-column: 1 / -1; margin: 0; }
+.conn-create-grid .conn-last4 { max-width: 7rem; }
+.conn-create-grid .feed-start-field { margin: 0; background: var(--card); }
+.conn-shared-start { margin: 10px 0 2px; }
+.conn-row-refused { grid-column: 1 / -1; margin: 4px 0 0; }
+.conn-row-saved { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: color-mix(in srgb, var(--positive) 75%, var(--foreground)); }
+.dark .conn-row-saved { color: var(--positive); }
+.conn-map-row.is-saved .conn-dest { justify-self: start; }
+.conn-save-note { display: flex; align-items: flex-start; gap: 6px; margin: 12px 0 0; }
+.conn-save-note .icon { flex: none; margin-top: 2px; }
+.conn-create-dialog .conn-mfa { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
+@media (max-width: 760px) {
+  .conn-create-dialog .je-modal-footer { bottom: -20px; margin-bottom: -20px; padding-bottom: 20px; }
+  .conn-create-grid { grid-template-columns: 1fr; }
+  .conn-create-grid .conn-last4 { max-width: none; }
+  .conn-create-dialog .je-modal-footer .btn { flex: 1 1 0; }
+}
+.conn-opt { font-weight: 400; color: var(--muted-foreground); }
+.conn-create-grid .conn-date { max-width: 200px; }
+.conn-shared-start + .conn-map-head { margin-top: 12px; }
+@media (max-width: 760px) { .conn-create-grid .conn-date { max-width: none; } }
+.conn-create-grid .cf > label .conn-opt { display: inline; }
+.conn-create-grid .cf > label { display: block; white-space: nowrap; }
+.conn-foot-btns { display: flex; gap: 8px; flex: none; margin-left: auto; }
+.conn-create-dialog .je-modal-footer .footer-hint { flex: 1 1 16rem; min-width: 0; margin-right: 0; }
+@media (max-width: 760px) {
+  .conn-foot-btns { flex: 1 1 100%; }
+  .conn-create-dialog .je-modal-footer .footer-hint { flex: 1 1 100%; }
+}
