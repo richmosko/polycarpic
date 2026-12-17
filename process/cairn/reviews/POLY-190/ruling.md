@@ -169,7 +169,7 @@ The race. "Deactivate the parent" and "reactivate the child" each check the othe
   - Each is shown red on a weakened copy in a rolled-back transaction. The fixture is read from the migrations by hand, never regenerated from the catalog under test.
 - **C12.**
   - (a) `apps/worker/src/jobs/ledger-verify.ts`: when any answer is `unknown_entity`, call `verifyTargets()` once more after the loop. An id no longer listed is gone: it is counted in a new `gone` log field, sends no alert, and is left out of `live`. An id still listed stays `unreadable`.
-  - (b) `infra/ops/status/10_ledger.py`: with live = 0, `OK ledger <p> no live entities`; with live > 0 and none verified yet, `OK ledger <p> <n> live entities, none verified yet (each under 8 days old)`.
+  - (b) `infra/ops/status/10_ledger.py`: with live = 0, `OK ledger <p> no live entities`; with live > 0 and none verified yet, `OK ledger <p> <n> live entities, none verified yet (all under 8d old)`.
 - **C13.** Package-level confinement already exists: `allow` in layers.json lists `mail` for auth, auth-app and worker only, and `check.mjs` refuses an undeclared dependency. Add `tests/layers/mail-importers.test.ts`, pinning that set exactly. It is red when `mail` is added to web's allow. File-level confinement is not ruled.
 
 **ARCH (architect, this loop).** §3 poly_govern: "keyed … through a transaction-local GUC the definer sets itself" becomes "keyed to the signed-in user (`app.current_user_id()`) and the row's own columns". That is what 0003, 0007 and 0009 build.
