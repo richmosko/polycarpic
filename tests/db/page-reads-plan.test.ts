@@ -118,7 +118,9 @@ for (const fx of SIZES) {
     it('register: each link lookup on journal_entry reads at most one row a loop  [red if: the register\'s link lookup is an "or" across two columns]', async () => {
       const { stmts } = await recordPage(() => visitPage(pw.me.manager, 'register', pw.target), { explain: true });
       expect(stmts.some((s) => s.plan && /\baccountRegister$/.test(s.site)), 'the register was planned').toBe(true);
-      expect(registerLinkMisses(stmts)).toEqual([]);
+      // where the entity holds no more than TOTAL_FLOOR entries, either form reads them all through the policy's index (backend-244, the
+      // small instance: 21 a loop for the OR and for one lookup per column); tests/layers/poly-244-register-link.test.ts holds the form there
+      if (pw.own.journal_entry! > TOTAL_FLOOR) expect(registerLinkMisses(stmts)).toEqual([]);
     }, 180_000);
 
     it.each(PAGES)('%s: every read of the four tables runs with enable_seqscan off and jit off  [red if: the settings are removed]', async (page) => {
@@ -177,7 +179,7 @@ for (const months of [12, 24]) {
     it('register: each link lookup on journal_entry reads at most one row a loop  [red if: the register\'s link lookup is an "or" across two columns]', async () => {
       const { stmts } = await recordPage(() => visitPage(user, 'register', t), { explain: true });
       expect(stmts.some((s) => s.plan && /\baccountRegister$/.test(s.site)), 'the register was planned').toBe(true);
-      expect(registerLinkMisses(stmts)).toEqual([]);
+      if (own.journal_entry! > TOTAL_FLOOR) expect(registerLinkMisses(stmts)).toEqual([]);
     }, 180_000);
   });
 }
