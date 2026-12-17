@@ -160,10 +160,13 @@ export interface ManualEntry {
   trail: TrailEntry[];
 }
 
-/** A live hand entry: marked manual, opening or adjustment, not a reversal and not reversed. dashboard.ts shares it. */
+/**
+ * A live hand entry: marked manual, opening or adjustment, not a reversal and not reversed. dashboard.ts shares it. The caller writes
+ * `e.entity_id = ${entityId}::uuid` beside it, in its own text (POLY-238: every read carries the page's filter where it is read).
+ */
 export const LIVE = (entityId: string) => sql`
-  e.entity_id = ${entityId}::uuid AND e.source_ref IN ('manual', 'opening', 'adjustment') AND e.reverses_entry_id IS NULL
-  AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id)`;
+  e.source_ref IN ('manual', 'opening', 'adjustment') AND e.reverses_entry_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = e.id OFFSET 0)`;
 
 const list = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
 const ISO = (col: string) => sql.raw(`to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
@@ -176,11 +179,11 @@ type EntryCols = { id: string; journal_number: string; posting_date: string; des
  */
 export async function manualEntries(tx: Tx, entityId: string, o: { limit: number; focus?: string | undefined }): Promise<ManualEntry[]> {
   const top = await tx.execute<{ id: string }>(sql`
-    SELECT e.id FROM public.journal_entry e WHERE ${LIVE(entityId)}
+    SELECT e.id FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND ${LIVE(entityId)}
      ORDER BY e.posting_date DESC, e.journal_number DESC LIMIT ${o.limit}`);
   const ids = new Set(top.rows.map((r) => r.id));
   if (o.focus !== undefined && UUID.test(o.focus)) {
-    const f = await tx.execute<{ id: string }>(sql`SELECT e.id FROM public.journal_entry e WHERE ${LIVE(entityId)} AND e.id = ${o.focus}::uuid`);
+    const f = await tx.execute<{ id: string }>(sql`SELECT e.id FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND ${LIVE(entityId)} AND e.id = ${o.focus}::uuid`);
     for (const r of f.rows) ids.add(r.id);
   }
   if (ids.size === 0) return [];
@@ -289,7 +292,7 @@ export async function entryTrails(tx: Tx, entityId: string, liveIds: readonly st
     SELECT up.head, up.depth, 'original' AS role, o.journal_number::text AS owner_number, o.id, o.journal_number::text, o.posting_date::text, o.description,
            o.source_ref, o.actor_id, ${ISO('o.created_at')} AS posted_at, o.replaces_entry_id,
            (SELECT json_agg(json_build_object('entryId', s.id, 'journalNumber', s.journal_number::text,
-                     'rawTransactionId', (SELECT min(d.raw_transaction_id::text) FROM public.draft d WHERE d.entity_id = s.entity_id AND d.entry_id = s.id))
+                     'rawTransactionId', (SELECT min(d.raw_transaction_id::text) FROM public.draft d WHERE d.entity_id = ${entityId}::uuid AND d.entry_id = s.id))
                      ORDER BY s.journal_number)
               FROM public.journal_entry s
              WHERE s.entity_id = ${entityId}::uuid
@@ -355,7 +358,7 @@ export async function bankLinesOf(tx: Tx, entityId: string, entryIds: readonly s
 
 /** How many live hand entries the entity has (the Posted tab's count). */
 export async function manualEntryCount(tx: Tx, entityId: string): Promise<number> {
-  const res = await tx.execute<{ n: string }>(sql`SELECT count(*)::text AS n FROM public.journal_entry e WHERE ${LIVE(entityId)}`);
+  const res = await tx.execute<{ n: string }>(sql`SELECT count(*)::text AS n FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND ${LIVE(entityId)}`);
   return Number(res.rows[0]?.n ?? '0');
 }
 
@@ -372,7 +375,7 @@ export async function correctionOf(tx: Tx, entityId: string, entryId: string): P
 /** The live opening entry on each account of the entity: account id to the entry's id and number. */
 export async function liveOpenings(tx: Tx, entityId: string): Promise<Map<string, { entryId: string; journalNumber: string }>> {
   const res = await tx.execute<{ account_id: string; id: string; journal_number: string }>(sql`
-    SELECT l.account_id, e.id, e.journal_number::text FROM public.journal_entry e JOIN public.journal_line l ON l.entry_id = e.id
-     WHERE ${LIVE(entityId)} AND e.source_ref = 'opening'`);
+    SELECT l.account_id, e.id, e.journal_number::text FROM public.journal_entry e CROSS JOIN LATERAL (SELECT l.account_id FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = e.id OFFSET 0) l
+     WHERE e.entity_id = ${entityId}::uuid AND ${LIVE(entityId)} AND e.source_ref = 'opening'`);
   return new Map(res.rows.map((r) => [r.account_id, { entryId: r.id, journalNumber: r.journal_number }]));
 }

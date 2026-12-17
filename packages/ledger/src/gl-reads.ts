@@ -126,17 +126,24 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
   const yearStart = `${asOf.slice(0, 4)}-01-01`;
   const from = CATEGORY_PERIOD === 'year' ? yearStart : `${asOf.slice(0, 7)}-01`;
   const res = await tx.execute<{ id: string; parent_id: string | null; normal_side: EntrySide; s: string; re: string; ni: string }>(sql`
+    -- POLY-238: each account's sums read once, in one pass over the entity's lines, then joined: never the lines once per account.
+    WITH x AS MATERIALIZED (
+      SELECT l.account_id,
+             sum(l.base_amount) AS upto,
+             sum(l.base_amount) FILTER (WHERE e.posting_date >= ${from}::date) AS since_from,
+             sum(l.base_amount) FILTER (WHERE e.posting_date < ${yearStart}::date) AS before_year,
+             sum(l.base_amount) FILTER (WHERE e.posting_date >= ${yearStart}::date) AS in_year
+        FROM public.journal_line l
+        CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
+       WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date
+       GROUP BY l.account_id)
     SELECT a.id, a.parent_id, a.normal_side,
-           coalesce(sum(x.base_amount) FILTER (WHERE a.class IN ('asset', 'liability', 'equity') OR x.posting_date >= ${from}::date), 0)::numeric(24,4)::text AS s,
-           coalesce(sum(x.base_amount) FILTER (WHERE a.class IN ('income', 'expense') AND x.posting_date < ${yearStart}::date), 0)::numeric(24,4)::text AS re,
-           coalesce(sum(x.base_amount) FILTER (WHERE a.class IN ('income', 'expense') AND x.posting_date >= ${yearStart}::date), 0)::numeric(24,4)::text AS ni
+           coalesce(CASE WHEN a.class IN ('asset', 'liability', 'equity') THEN x.upto ELSE x.since_from END, 0)::numeric(24,4)::text AS s,
+           coalesce(CASE WHEN a.class IN ('income', 'expense') THEN x.before_year END, 0)::numeric(24,4)::text AS re,
+           coalesce(CASE WHEN a.class IN ('income', 'expense') THEN x.in_year END, 0)::numeric(24,4)::text AS ni
       FROM public.ledger_account a
-      LEFT JOIN (SELECT l.account_id, l.base_amount, e.posting_date
-                   FROM public.journal_line l
-                   JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
-                  WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
-     WHERE a.entity_id = ${entityId}::uuid
-     GROUP BY a.id`);
+      LEFT JOIN x ON x.account_id = a.id
+     WHERE a.entity_id = ${entityId}::uuid`);
   const own = new Map<string, bigint>();
   const children = new Map<string, string[]>();
   let re = 0n;
@@ -200,7 +207,7 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
            a.inactive_at IS NOT NULL AS inactive,
            k.id AS c_id, k.name AS c_name, k.institution AS c_institution, k.account_type AS c_type, k.number_mask AS c_mask
       FROM public.ledger_account a
-      LEFT JOIN public.custodial_account k ON k.entity_id = a.entity_id AND k.id = a.custodial_account_id
+      LEFT JOIN public.custodial_account k ON k.entity_id = ${entityId}::uuid AND k.id = a.custodial_account_id
      WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid`);
   const a = acct.rows[0];
   if (!a) throw new LedgerRefused();
@@ -229,9 +236,9 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
              coalesce(sum(l.base_amount) FILTER (WHERE l.base_amount > 0), 0) AS d,
              coalesce(-sum(l.base_amount) FILTER (WHERE l.base_amount < 0), 0) AS c,
              sum(l.base_amount) AS net, ${inBalance} AS in_balance
-        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+        FROM public.journal_line l CROSS JOIN LATERAL (SELECT e.id, e.journal_number, e.posting_date, e.description, e.reverses_entry_id, e.replaces_entry_id FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
        WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date
-       GROUP BY e.id),
+       GROUP BY e.id, e.journal_number, e.posting_date, e.description, e.reverses_entry_id, e.replaces_entry_id),
     -- An original and its reversal share one pair key (the original's id). A key held twice in ent is a pair both dated on or before asOf: the
     -- original reads reversed, and the pair is hidden when the year rule allows. A window, not a join, so no estimate grows past ent's rows.
     paired AS (

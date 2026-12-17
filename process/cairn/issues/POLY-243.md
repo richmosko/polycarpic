@@ -1,0 +1,29 @@
+---
+id: POLY-243
+title: Chart of accounts: five top levels
+status: backlog
+milestone: null
+parent: null
+blocked_by: []
+assignee: null
+labels: [ux, ledger, tax]
+priority: P2
+pr: null
+created: 2026-12-16
+updated: 2026-12-16
+---
+
+Requested by the Principal, 2026-12-17: the top level of the chart is too complicated. It should be Assets, Liabilities, Equity (Capital), Income and Expenses, with Investment Expenses, Deductible Expenses and Non-Deductible Expenses as accounts under Expenses.
+
+Today the three expense groups are roots of their own (5000, 6000, 7000; ARCH's chart table). A category's tax treatment belongs to its group, and the group keys are used by the chart tables, templates, account move and contra rules (migrations 0049 to 0061) and by the pickers.
+
+This touches the ledger's chart and tax treatment, so it is a Full loop with a migration, design first. It adds a level to every expense account, so it is best done before, or together with, the three indent and expansion issues filed the same day.
+
+Decisions for the Principal at its start: the number the Expenses level gets, and whether 5000, 6000 and 7000 keep theirs; whether the level reads "Equity" or "Equity (Capital)"; and what the Corporation template shows, since it names the three groups differently (Operating expenses, Deductible contributions, Non-deductible expenses).
+
+## Acceptance criteria
+- [ ] Every template and every existing entity shows exactly five top levels, with the three expense groups under Expenses.
+- [ ] Each category keeps its tax treatment, its account number unless the Principal decides otherwise, and its posted entries; no posted entry or hash changes.
+- [ ] The group rules still hold one level down: where a category may be added or moved, and which tax tags are allowed.
+- [ ] Balances and totals read the same before and after on every screen, with a total for Expenses.
+- [ ] Pickers, the balance sheet map, exports and drawings follow the new shape.

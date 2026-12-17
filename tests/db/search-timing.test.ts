@@ -20,6 +20,7 @@ import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
 import { fedWorld } from './helpers/feeds';
 import { must } from './helpers/sql';
+import { ANALYZE_ALL, bulkRows } from './helpers/bulk-rows';
 import { count, draftOf, one, type World } from './helpers/posting';
 import { composerPlans, postedBank, scansOf, searchRoute, seat, waiting, type Input } from './helpers/search';
 
@@ -32,59 +33,7 @@ let db: string;
 let vocab: string[];
 
 /** n copies of `tmplRaw` (posted: with its entry, lines and draft; unposted: the row alone) in the template's entity, dated across ten years. */
-const CHUNK = 10_000; // the sql helper answers each call within 60 s
-function bulk(tmplRaw: string, n: number, posted: boolean, seed: number, actor: string): void {
-  for (let from = 1; from <= n; from += CHUNK) bulkChunk(tmplRaw, from, Math.min(n, from + CHUNK - 1), posted, seed, actor);
-}
-function bulkChunk(tmplRaw: string, from: number, to: number, posted: boolean, seed: number, actor: string): void {
-  const words = `ARRAY[${vocab.map((v) => `'${v.replace(/'/g, "''")}'`).join(', ')}]::text[]`;
-  const cols = (t: string) => `(SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) FROM pg_attribute WHERE attrelid = '${t}'::regclass AND attnum > 0 AND NOT attisdropped AND attgenerated = '')`;
-  must(`BEGIN;
-SET LOCAL session_replication_role = replica;
-INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${actor}', NULL, 'session'); -- the ENABLE ALWAYS triggers want an acting user (helpers/job.ts)
--- Fixture load only: the per-row ENABLE ALWAYS triggers take over 10 ms a row (4,500 rows ran past 60 s), so this file's own database
--- loads with user triggers off and puts each trigger back in its own mode before COMMIT. Foreign keys stay on (internal triggers).
-CREATE TEMP TABLE trig_mode ON COMMIT DROP AS
-  SELECT tgrelid::regclass::text AS rel, tgname, tgenabled FROM pg_trigger
-   WHERE NOT tgisinternal AND tgrelid IN ('public.raw_transaction'::regclass, 'public.journal_entry'::regclass, 'public.journal_line'::regclass, 'public.draft'::regclass);
-ALTER TABLE public.raw_transaction DISABLE TRIGGER USER;
-ALTER TABLE public.journal_entry DISABLE TRIGGER USER;
-ALTER TABLE public.journal_line DISABLE TRIGGER USER;
-ALTER TABLE public.draft DISABLE TRIGGER USER;
-CREATE TEMP TABLE g ON COMMIT DROP AS
-  SELECT i, gen_random_uuid() AS raw_id, gen_random_uuid() AS entry_id, gen_random_uuid() AS draft_id,
-         (DATE '2016-09-12' + ((i * 7 + ${seed}) % 3650))::date AS d,
-         (${words})[1 + ((i * 7919 + ${seed}) % ${vocab.length})] AS payee,
-         (SELECT coalesce(max(journal_number), 0) FROM public.journal_entry WHERE entity_id = (SELECT entity_id FROM public.raw_transaction WHERE id = '${tmplRaw}')) + (i - ${from} + 1) AS jn
-  FROM generate_series(${from}, ${to}) i;
-DO $do$
-DECLARE c text; tmpl_entry uuid; tmpl_draft uuid;
-BEGIN
-  SELECT d.entry_id, d.id INTO tmpl_entry, tmpl_draft FROM public.draft d WHERE d.raw_transaction_id = '${tmplRaw}';
-  c := ${cols('public.raw_transaction')};
-  EXECUTE format('INSERT INTO public.raw_transaction (%1$s) SELECT %1$s FROM (SELECT (jsonb_populate_record(NULL::public.raw_transaction, to_jsonb(t) - ''payee_search'' || jsonb_build_object(''id'', g.raw_id, ''posted_date'', g.d, ''payee'', g.payee, ''provider_txn_id'', g.raw_id::text, ''dedup_hash'', chr(92) || ''x'' || encode(sha256(convert_to(g.raw_id::text, ''UTF8'')), ''hex'')))).* FROM public.raw_transaction t CROSS JOIN g WHERE t.id = %2$L) x', c, '${tmplRaw}');
-  IF ${posted ? 'true' : 'false'} THEN
-    c := ${cols('public.journal_entry')};
-    EXECUTE format('INSERT INTO public.journal_entry (%1$s) SELECT %1$s FROM (SELECT (jsonb_populate_record(NULL::public.journal_entry, to_jsonb(t) - ''description_search'' || jsonb_build_object(''id'', g.entry_id, ''journal_number'', g.jn, ''posting_date'', g.d, ''description'', g.payee))).* FROM public.journal_entry t CROSS JOIN g WHERE t.id = %2$L) x', c, tmpl_entry);
-    c := ${cols('public.journal_line')};
-    EXECUTE format('INSERT INTO public.journal_line (%1$s) SELECT %1$s FROM (SELECT (jsonb_populate_record(NULL::public.journal_line, to_jsonb(t) - ''memo_search'' || jsonb_build_object(''id'', gen_random_uuid(), ''entry_id'', g.entry_id))).* FROM public.journal_line t CROSS JOIN g WHERE t.entry_id = %2$L) x', c, tmpl_entry);
-    c := ${cols('public.draft')};
-    EXECUTE format('INSERT INTO public.draft (%1$s) SELECT %1$s FROM (SELECT (jsonb_populate_record(NULL::public.draft, to_jsonb(t) || jsonb_build_object(''id'', g.draft_id, ''raw_transaction_id'', g.raw_id, ''entry_id'', g.entry_id))).* FROM public.draft t CROSS JOIN g WHERE t.id = %2$L) x', c, tmpl_draft);
-  END IF;
-END
-$do$;
-DO $restore$
-DECLARE t record;
-BEGIN
-  FOR t IN SELECT * FROM trig_mode LOOP
-    EXECUTE format('ALTER TABLE %s %s TRIGGER %I', t.rel,
-      CASE t.tgenabled WHEN 'A' THEN 'ENABLE ALWAYS' WHEN 'R' THEN 'ENABLE REPLICA' WHEN 'D' THEN 'DISABLE' ELSE 'ENABLE' END, t.tgname);
-  END LOOP;
-END
-$restore$;
-DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
-COMMIT;`, db);
-}
+const bulk = (tmplRaw: string, n: number, posted: boolean, seed: number, actor: string): void => bulkRows(db, tmplRaw, n, { posted, seed, actor, words: vocab });
 
 const broad = (payee: string): string => payee.replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 2).toLowerCase();
 
@@ -136,7 +85,7 @@ for (const fx of FIXTURES) {
         bulk((await postedBank(them, vocab[0]!)).raw.id, posted - 1, true, 3 + 2 * k, them.manager.id);
         bulk(waiting(them, vocab[1]!).id, waits - 1, false, 4 + 2 * k, them.manager.id);
       }
-      must('ANALYZE public.raw_transaction; ANALYZE public.journal_entry; ANALYZE public.journal_line; ANALYZE public.draft; ANALYZE public.ledger_account;', db);
+      must(ANALYZE_ALL, db);
       for (const t of WATCHED) own[t] = count(db, `SELECT count(*) FROM public.${t} WHERE entity_id = '${me.e}'`);
       for (const t of WATCHED) {
         const foreign = count(db, `SELECT count(*) FROM public.${t} WHERE entity_id = ANY('{${themIds.join(',')}}'::uuid[])`);

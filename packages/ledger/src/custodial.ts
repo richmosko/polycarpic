@@ -265,10 +265,15 @@ export async function natureTotals(tx: Tx, entityId: string, asOf: string): Prom
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
   checkAsOf(asOf);
   const res = await tx.execute<{ nature: NatureClass; book: string }>(sql`
+    -- POLY-238: each account's book read once, then joined: no plan re-reads the entity's lines per account, with or without statistics.
+    WITH x AS MATERIALIZED (
+      SELECT l.account_id, sum(l.base_amount) AS base_amount
+        FROM public.journal_line l CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
+       WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date
+       GROUP BY l.account_id)
     SELECT a.nature_class AS nature, coalesce(sum(x.base_amount), 0)::numeric(24,4)::text AS book
     FROM public.ledger_account a
-    LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
-               WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+    LEFT JOIN x ON x.account_id = a.id
     WHERE a.entity_id = ${entityId}::uuid AND a.nature_class IS NOT NULL
     GROUP BY a.nature_class`);
   return res.rows.sort((p, q) => NATURE_CLASSES.indexOf(p.nature) - NATURE_CLASSES.indexOf(q.nature));

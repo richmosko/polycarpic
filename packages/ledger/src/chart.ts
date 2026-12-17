@@ -409,22 +409,25 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
       WITH RECURSIVE d(root, id) AS (
         SELECT a.id, a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
         UNION ALL
-        SELECT d.root, c.id FROM d JOIN public.ledger_account c ON c.entity_id = ${entityId}::uuid AND c.parent_id = d.id)
-      SELECT d.root AS id FROM d JOIN public.journal_line l ON l.entity_id = ${entityId}::uuid AND l.account_id = d.id
-       GROUP BY d.root HAVING sum(l.base_amount) <> 0`);
+        SELECT d.root, c.id FROM d JOIN public.ledger_account c ON c.entity_id = ${entityId}::uuid AND c.parent_id = d.id),
+      -- POLY-238: each account's sum read once, then rolled up: a line is never read once per ancestor.
+      s(account_id, s) AS MATERIALIZED (
+        SELECT l.account_id, sum(l.base_amount) FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid GROUP BY l.account_id)
+      SELECT d.root AS id FROM d JOIN s ON s.account_id = d.id
+       GROUP BY d.root HAVING sum(s.s) <> 0`);
     for (const r of bal.rows) balanceHeld.add(r.id);
     const refs = await tx.execute<{ id: string }>(sql`
       SELECT a.id FROM public.ledger_account a
        WHERE a.entity_id = ${entityId}::uuid AND (
-             EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = a.entity_id AND l.account_id = a.id)
-          OR EXISTS (SELECT 1 FROM public.draft_line d WHERE d.entity_id = a.entity_id AND d.account_id = a.id)
-          OR EXISTS (SELECT 1 FROM public.rule r WHERE r.entity_id = a.entity_id AND r.offset_account_id = a.id)
-          OR EXISTS (SELECT 1 FROM public.provider_category_map m WHERE m.entity_id = a.entity_id AND m.account_id = a.id))`);
+             EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.account_id = a.id OFFSET 0)
+          OR EXISTS (SELECT 1 FROM public.draft_line d WHERE d.entity_id = ${entityId}::uuid AND d.account_id = a.id OFFSET 0)
+          OR EXISTS (SELECT 1 FROM public.rule r WHERE r.entity_id = ${entityId}::uuid AND r.offset_account_id = a.id OFFSET 0)
+          OR EXISTS (SELECT 1 FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid AND m.account_id = a.id OFFSET 0))`);
     for (const r of refs.rows) used.add(r.id);
     // POLY-215 contraLock 'entries': any journal line, reversals included, as ledger_account_46_contra C4 counts them.
     const lined = await tx.execute<{ id: string }>(sql`
       SELECT a.id FROM public.ledger_account a
-       WHERE a.entity_id = ${entityId}::uuid AND EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = a.entity_id AND l.account_id = a.id)`);
+       WHERE a.entity_id = ${entityId}::uuid AND EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.account_id = a.id OFFSET 0)`);
     for (const r of lined.rows) hasLines.add(r.id);
   }
   const openings = manager ? await liveOpenings(tx, entityId) : new Map<string, { entryId: string; journalNumber: string }>();

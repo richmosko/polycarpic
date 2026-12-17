@@ -2,7 +2,7 @@
 // read runs in the caller's repeatable-read transaction: the timeouts, then the membership array from app.visible_entities(), then each group
 // with that array bound besides the policy. No entity id comes from the client and the server chooses none. A read and nothing else; no
 // statement here names raw_transaction_payload or selects raw_transaction.memo, and nothing differs by role.
-import { sql, type Tx } from '@poly/db';
+import { entityReadSettings, sql, type Tx } from '@poly/db';
 import { searchAccounts, searchJournal, searchPosted, type Found, type SearchAccountHit, type SearchJournalHit, type SearchMatch, type SearchPostedHit } from '@poly/ledger';
 import { decimalOf, scaled } from './checks.ts';
 import { BANK_TEXT_MAX, payeeOf } from './list.ts';
@@ -133,10 +133,8 @@ function clean<H extends SearchPostedHit>({ memoMatches, ...h }: H): Shown<H> {
 export async function search(tx: Tx, input: SearchInput): Promise<SearchAnswer> {
   const query = searchQuery(input.q);
   if (query === null) return empty([]);
-  // Addendum 1: the planner settings, transaction-local and for search only, in the same first statement as the 3 s limit.
-  await tx.execute(
-    sql`SELECT pg_catalog.set_config('statement_timeout', '3000', true), pg_catalog.set_config('enable_seqscan', 'off', true), pg_catalog.set_config('jit', 'off', true)`,
-  );
+  // Addendum 1: the planner settings, transaction-local, in the same first statement as search's own 3 s limit (POLY-238: the pages share them).
+  await entityReadSettings(tx, sql`pg_catalog.set_config('statement_timeout', '3000', true)`);
   const visible = (await tx.execute<{ ids: string[] | null }>(sql`SELECT app.visible_entities() AS ids`)).rows[0]?.ids ?? [];
   if (visible.length === 0) return empty([]);
   const entities = (

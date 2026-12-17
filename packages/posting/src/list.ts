@@ -91,17 +91,17 @@ const POSTED_ORDER = sql`r.posted_date DESC,
   d.entry_id ASC,
   r.payee ASC, r.amount ASC, r.id ASC`;
 
-const rawRead = (where: ReturnType<typeof sql>, order: ReturnType<typeof sql>, limit: number) => sql`
+const rawRead = (entityId: string, where: ReturnType<typeof sql>, order: ReturnType<typeof sql>, limit: number) => sql`
   SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, r.provider_category, r.provider_txn_id, p.custodial_account_id,
          coalesce(c.name, p.name) AS account_name, c.account_type, c.institution, n.provider, ${iso('b.started_at')} AS imported_at,
          d.id AS draft_id, d.version, d.memo, d.entry_id
     FROM public.raw_transaction r
-    JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-    JOIN public.provider_connection n ON n.entity_id = r.entity_id AND n.id = r.connection_id
-    JOIN public.import_batch b ON b.entity_id = r.entity_id AND b.id = r.batch_id
-    LEFT JOIN public.custodial_account c ON c.entity_id = r.entity_id AND c.id = p.custodial_account_id
-    LEFT JOIN public.draft d ON d.entity_id = r.entity_id AND d.raw_transaction_id = r.id
-   WHERE ${where}
+    JOIN public.provider_account p ON p.entity_id = ${entityId}::uuid AND p.id = r.provider_account_id
+    JOIN public.provider_connection n ON n.entity_id = ${entityId}::uuid AND n.id = r.connection_id
+    JOIN public.import_batch b ON b.entity_id = ${entityId}::uuid AND b.id = r.batch_id
+    LEFT JOIN public.custodial_account c ON c.entity_id = ${entityId}::uuid AND c.id = p.custodial_account_id
+    LEFT JOIN LATERAL (SELECT d.id, d.version, d.memo, d.entry_id FROM public.draft d WHERE d.entity_id = ${entityId}::uuid AND d.raw_transaction_id = r.id OFFSET 0) d ON true
+   WHERE r.entity_id = ${entityId}::uuid AND ${where}
    ORDER BY ${order}
    LIMIT ${limit}`;
 
@@ -122,7 +122,7 @@ export async function savedLines(tx: Tx, entityId: string, draftIds: readonly st
 }
 
 async function forReviewRows(tx: Tx, entityId: string, postable: readonly PostableAccount[]): Promise<ReviewRow[]> {
-  const raws = (await tx.execute<RawRead>(rawRead(sql`r.entity_id = ${entityId}::uuid AND r.status = 'unposted'`, FOR_REVIEW_ORDER, FOR_REVIEW_LIMIT))).rows;
+  const raws = (await tx.execute<RawRead>(rawRead(entityId, sql`r.status = 'unposted'`, FOR_REVIEW_ORDER, FOR_REVIEW_LIMIT))).rows;
   if (raws.length === 0) return [];
   const postableIds = new Set(postable.map((a) => a.id));
   const inactive = await inactiveAccounts(tx, entityId);
@@ -233,11 +233,11 @@ function pairedOf(bank: readonly BankLine[], rows: readonly RawRead[]): { ungrou
 }
 
 async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: string | undefined): Promise<PostedRow[]> {
-  const base = sql`r.entity_id = ${entityId}::uuid AND r.status = 'posted' AND d.entry_id IS NOT NULL`;
-  const raws = (await tx.execute<RawRead>(rawRead(base, POSTED_ORDER, POSTED_LIMIT))).rows;
+  const base = sql`r.status = 'posted' AND d.entry_id IS NOT NULL`;
+  const raws = (await tx.execute<RawRead>(rawRead(entityId, base, POSTED_ORDER, POSTED_LIMIT))).rows;
   // P1: `focus` is a filter on this entity's posted rows. Anything else, a malformed id included, adds nothing.
   if (focus !== undefined && UUID.test(focus) && !raws.some((r) => r.id === focus.toLowerCase())) {
-    raws.push(...(await tx.execute<RawRead>(rawRead(sql`${base} AND r.id = ${focus}::uuid`, POSTED_ORDER, 1))).rows);
+    raws.push(...(await tx.execute<RawRead>(rawRead(entityId, sql`${base} AND r.id = ${focus}::uuid`, POSTED_ORDER, 1))).rows);
   }
   if (raws.length === 0) return [];
   const entryIds = [...new Set(raws.map((r) => r.entry_id!))];
@@ -252,7 +252,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
   const short = [...count].filter(([id, n]) => n < (banks.get(id)?.length ?? 0)).map(([id]) => id);
   if (short.length > 0) {
     const ids = (xs: readonly string[]) => sql.join(xs.map((x) => sql`${x}::uuid`), sql`, `);
-    raws.push(...(await tx.execute<RawRead>(rawRead(sql`${base} AND d.entry_id IN (${ids(short)}) AND r.id NOT IN (${ids(raws.map((r) => r.id))})`, POSTED_ORDER, 2 * MAX_GROUP_ROWS))).rows);
+    raws.push(...(await tx.execute<RawRead>(rawRead(entityId, sql`${base} AND d.entry_id IN (${ids(short)}) AND r.id NOT IN (${ids(raws.map((r) => r.id))})`, POSTED_ORDER, 2 * MAX_GROUP_ROWS))).rows);
   }
   const loaded = new Map<string, RawRead[]>();
   for (const r of raws) loaded.set(r.entry_id!, [...(loaded.get(r.entry_id!) ?? []), r]);

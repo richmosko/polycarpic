@@ -1,5 +1,5 @@
 import { listMyEntities, listMyOffers, mySecondStep } from '@poly/auth/web';
-import { withSession } from '@poly/db';
+import { entityReadSettings, withSession } from '@poly/db';
 import { accountGroups, balanceSheet, lastFed, liabilityAccounts, netWorth, netWorthSeries, rowSeries } from '@poly/ledger';
 import { recentActivity } from '@poly/posting';
 import { error } from '@sveltejs/kit';
@@ -34,19 +34,23 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
   // One clock for the load: asOf here, and the "Fed N ago" lines on the rows.
   const now = new Date();
   const asOf = now.toISOString().slice(0, 10);
-  const r = await withSession(handle, async (tx) => ({
-    worth: await netWorth(tx, current, asOf),
-    month: await netWorthSeries(tx, current, asOf, '1m'),
-    year: await netWorthSeries(tx, current, asOf, '1y'),
-    sheet: await balanceSheet(tx, current, asOf),
-    groups: await accountGroups(tx, current, asOf),
-    cards: await liabilityAccounts(tx, current, asOf),
-    recent: await recentActivity(tx, current, RECENT_ROWS),
-    // POLY-226: each sparkline row's book over both ranges, and when each fed account was last fed; one query each for all rows.
-    rowMonth: await rowSeries(tx, current, asOf, '1m'),
-    rowYear: await rowSeries(tx, current, asOf, '1y'),
-    feeds: await lastFed(tx, current),
-  }));
+  // POLY-238: the read transaction's planner settings (SECURITY C-97), before its first table read.
+  const r = await withSession(handle, async (tx) => {
+    await entityReadSettings(tx);
+    return {
+      worth: await netWorth(tx, current, asOf),
+      month: await netWorthSeries(tx, current, asOf, '1m'),
+      year: await netWorthSeries(tx, current, asOf, '1y'),
+      sheet: await balanceSheet(tx, current, asOf),
+      groups: await accountGroups(tx, current, asOf),
+      cards: await liabilityAccounts(tx, current, asOf),
+      recent: await recentActivity(tx, current, RECENT_ROWS),
+      // POLY-226: each sparkline row's book over both ranges, and when each fed account was last fed; one query each for all rows.
+      rowMonth: await rowSeries(tx, current, asOf, '1m'),
+      rowYear: await rowSeries(tx, current, asOf, '1y'),
+      feeds: await lastFed(tx, current),
+    };
+  });
   const sum = summary(r.groups, r.sheet);
   return {
     ...base,
