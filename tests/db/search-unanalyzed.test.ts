@@ -1,6 +1,6 @@
 // POLY-244 (the lead's plan, item 2): header search on a book with no statistics (a first large import, before autovacuum's ANALYZE) reads
 // the entity's rows a bounded number of times. Judged from plans, never from wall time: Persona 1's own book as the product posts it
-// (helpers/persona-book.ts) at 12, 24 and 48 months, no ANALYZE, one search through the route per word, every statement planned with
+// (helpers/persona-book.ts) at 24 and 48 months, no ANALYZE, one search through the route per word, every statement planned with
 // EXPLAIN ANALYZE in its own transaction (helpers/page-reads.ts recordPage). For each scan of raw_transaction, draft, journal_entry or
 // journal_line: no more rows in one loop than the entity holds there, and no more than TOTAL_BOUND x the entity's rows over all its loops
 // (at least TOTAL_FLOOR), the bound page-reads-plan.test.ts holds the pages to.
@@ -21,7 +21,11 @@ const TOTAL_FLOOR = 1_000;
 /** Words that match Persona 1's rows at every size: a monthly payee, and a common prefix. */
 const WORDS = ['spo', 'pay'];
 
-for (const months of [12, 24, 48]) {
+// Two sizes, each for its own fault on the parent: at 24 months searchPosted (search.ts:117) read raw_transaction and draft own x own
+// (1,763,584; the slowest, 1,320 ms); at 48 months searchPosted is fine and decorate (search.ts:153) read journal_entry own lines x own
+// entries (13,807,512; 845 ms). The 12-month book fails as 24 does (searchPosted, 421,201) and stays in the diag harness only
+// (process/cairn/reviews/POLY-244/diag/), to keep this file's time down.
+for (const months of [24, 48]) {
   describe(`POLY-244 search on an unanalyzed book: Persona 1 over ${months} months, no ANALYZE`, () => {
     let db: string;
     let w: World;
