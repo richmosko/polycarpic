@@ -40,6 +40,10 @@ export interface ChartBalances {
   period: { from: string; to: string };
   byAccount: Map<string, { balance: string; total: string }>;
   equity: { retainedEarnings: string; netIncome: string };
+  /** Accounts whose own and descendants' lines, every date, sum to other than zero (a manager's balance-held hint; POLY-244: the same pass). */
+  held: Set<string>;
+  /** Accounts with at least one journal line, any date, reversals included (POLY-215 contraLock 'entries'; POLY-244: the same pass). */
+  lined: Set<string>;
 }
 
 /** Today in UTC, as the Dashboard and Custodial Accounts read it. */
@@ -125,19 +129,21 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
   if (!isDay(asOf)) throw new LedgerInputError('invalid', 'asOf');
   const yearStart = `${asOf.slice(0, 4)}-01-01`;
   const from = CATEGORY_PERIOD === 'year' ? yearStart : `${asOf.slice(0, 7)}-01`;
-  const res = await tx.execute<{ id: string; parent_id: string | null; normal_side: EntrySide; s: string; re: string; ni: string }>(sql`
+  const res = await tx.execute<{ id: string; parent_id: string | null; normal_side: EntrySide; lined: boolean; every: string; s: string; re: string; ni: string }>(sql`
     -- POLY-238: each account's sums read once, in one pass over the entity's lines, then joined: never the lines once per account.
+    -- POLY-244: the pass reads every date, so the manager's hints (every line, any date) come from it too; the asOf sums filter by date.
     WITH x AS MATERIALIZED (
       SELECT l.account_id,
-             sum(l.base_amount) AS upto,
-             sum(l.base_amount) FILTER (WHERE e.posting_date >= ${from}::date) AS since_from,
-             sum(l.base_amount) FILTER (WHERE e.posting_date < ${yearStart}::date) AS before_year,
-             sum(l.base_amount) FILTER (WHERE e.posting_date >= ${yearStart}::date) AS in_year
+             sum(l.base_amount) FILTER (WHERE e.posting_date <= ${asOf}::date) AS upto,
+             sum(l.base_amount) FILTER (WHERE e.posting_date <= ${asOf}::date AND e.posting_date >= ${from}::date) AS since_from,
+             sum(l.base_amount) FILTER (WHERE e.posting_date <= ${asOf}::date AND e.posting_date < ${yearStart}::date) AS before_year,
+             sum(l.base_amount) FILTER (WHERE e.posting_date <= ${asOf}::date AND e.posting_date >= ${yearStart}::date) AS in_year,
+             sum(l.base_amount) AS every
         FROM public.journal_line l
         CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
-       WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date
+       WHERE l.entity_id = ${entityId}::uuid
        GROUP BY l.account_id)
-    SELECT a.id, a.parent_id, a.normal_side,
+    SELECT a.id, a.parent_id, a.normal_side, x.account_id IS NOT NULL AS lined, coalesce(x.every, 0)::numeric(24,4)::text AS every,
            coalesce(CASE WHEN a.class IN ('asset', 'liability', 'equity') THEN x.upto ELSE x.since_from END, 0)::numeric(24,4)::text AS s,
            coalesce(CASE WHEN a.class IN ('income', 'expense') THEN x.before_year END, 0)::numeric(24,4)::text AS re,
            coalesce(CASE WHEN a.class IN ('income', 'expense') THEN x.in_year END, 0)::numeric(24,4)::text AS ni
@@ -145,17 +151,22 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
       LEFT JOIN x ON x.account_id = a.id
      WHERE a.entity_id = ${entityId}::uuid`);
   const own = new Map<string, bigint>();
+  const every = new Map<string, bigint>();
+  const lined = new Set<string>();
   const children = new Map<string, string[]>();
   let re = 0n;
   let ni = 0n;
   for (const r of res.rows) {
     own.set(r.id, toScaled(r.s));
+    every.set(r.id, toScaled(r.every));
+    if (r.lined) lined.add(r.id);
     re += toScaled(r.re);
     ni += toScaled(r.ni);
     if (r.parent_id !== null) children.set(r.parent_id, [...(children.get(r.parent_id) ?? []), r.id]);
   }
   // Post-order over the parent links, iteratively (a deep chart never meets the call stack).
   const total = new Map<string, bigint>();
+  const everyTotal = new Map<string, bigint>();
   const roots = res.rows.filter((r) => r.parent_id === null || !own.has(r.parent_id)).map((r) => r.id);
   for (const root of roots) {
     const stack: [string, boolean][] = [[root, false]];
@@ -163,6 +174,7 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
       const [id, done] = stack.pop()!;
       if (done) {
         total.set(id, (children.get(id) ?? []).reduce((n, c) => n + (total.get(c) ?? 0n), own.get(id) ?? 0n));
+        everyTotal.set(id, (children.get(id) ?? []).reduce((n, c) => n + (everyTotal.get(c) ?? 0n), every.get(id) ?? 0n));
         continue;
       }
       stack.push([id, true]);
@@ -174,7 +186,8 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
     byAccount.set(r.id, { balance: money(onSide(own.get(r.id)!, r.normal_side)), total: money(onSide(total.get(r.id) ?? own.get(r.id)!, r.normal_side)) });
   }
   // Credit-positive: income is stored as credits (negative), so a profit is the negated sum.
-  return { asOf, period: { from, to: asOf }, byAccount, equity: { retainedEarnings: money(-re), netIncome: money(-ni) } };
+  const held = new Set([...everyTotal].filter(([, v]) => v !== 0n).map(([id]) => id));
+  return { asOf, period: { from, to: asOf }, byAccount, equity: { retainedEarnings: money(-re), netIncome: money(-ni) }, held, lined };
 }
 
 // ---- the register (inventory §3.2; the lead's plan Q-A1, Q-A2) -----------------------------------------------------------------------------

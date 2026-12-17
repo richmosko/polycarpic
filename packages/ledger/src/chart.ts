@@ -401,35 +401,23 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
   const tags = await tx.execute<{ code: string; chart_group: string }>(sql`SELECT t.code, t.chart_group FROM public.tax_tag t ORDER BY t.chart_group, t.code`);
   const postable = new Set((await postableAccounts(tx, entityId)).map((p) => p.id));
 
-  // The hints that need the journal and the tables that point at an account: a manager's screen only, one query per kind for the whole tree.
-  const balanceHeld = new Set<string>();
-  const used = new Set<string>();
-  const hasLines = new Set<string>();
+  // POLY-206: every account's balance and total at asOf, and the computed equity lines; one query for the whole chart, any member. POLY-244:
+  // the same pass over the lines gives the manager's two journal hints (balance held, has lines), so no hint reads journal_line again.
+  const balances = await chartBalances(tx, entityId, asOf);
+
+  // The hints that need the tables that point at an account: a manager's screen only, one query for the whole tree.
+  const balanceHeld = manager ? balances.held : new Set<string>();
+  // POLY-215 contraLock 'entries': any journal line, reversals included, as ledger_account_46_contra C4 counts them.
+  const hasLines = manager ? balances.lined : new Set<string>();
+  const used = new Set<string>(hasLines);
   if (manager) {
-    const bal = await tx.execute<{ id: string }>(sql`
-      WITH RECURSIVE d(root, id) AS (
-        SELECT a.id, a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
-        UNION ALL
-        SELECT d.root, c.id FROM d JOIN public.ledger_account c ON c.entity_id = ${entityId}::uuid AND c.parent_id = d.id),
-      -- POLY-238: each account's sum read once, then rolled up: a line is never read once per ancestor.
-      s(account_id, s) AS MATERIALIZED (
-        SELECT l.account_id, sum(l.base_amount) FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid GROUP BY l.account_id)
-      SELECT d.root AS id FROM d JOIN s ON s.account_id = d.id
-       GROUP BY d.root HAVING sum(s.s) <> 0`);
-    for (const r of bal.rows) balanceHeld.add(r.id);
     const refs = await tx.execute<{ id: string }>(sql`
       SELECT a.id FROM public.ledger_account a
        WHERE a.entity_id = ${entityId}::uuid AND (
-             EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.account_id = a.id OFFSET 0)
-          OR EXISTS (SELECT 1 FROM public.draft_line d WHERE d.entity_id = ${entityId}::uuid AND d.account_id = a.id OFFSET 0)
+             EXISTS (SELECT 1 FROM public.draft_line d WHERE d.entity_id = ${entityId}::uuid AND d.account_id = a.id OFFSET 0)
           OR EXISTS (SELECT 1 FROM public.rule r WHERE r.entity_id = ${entityId}::uuid AND r.offset_account_id = a.id OFFSET 0)
           OR EXISTS (SELECT 1 FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid AND m.account_id = a.id OFFSET 0))`);
     for (const r of refs.rows) used.add(r.id);
-    // POLY-215 contraLock 'entries': any journal line, reversals included, as ledger_account_46_contra C4 counts them.
-    const lined = await tx.execute<{ id: string }>(sql`
-      SELECT a.id FROM public.ledger_account a
-       WHERE a.entity_id = ${entityId}::uuid AND EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.account_id = a.id OFFSET 0)`);
-    for (const r of lined.rows) hasLines.add(r.id);
   }
   const openings = manager ? await liveOpenings(tx, entityId) : new Map<string, { entryId: string; journalNumber: string }>();
   // POLY-220: the current feed ranges of each custodial account, for the locked rows of a manager's screen.
@@ -440,8 +428,6 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
         FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid ORDER BY f.starts_on`);
     for (const r of fr.rows) feeds.set(r.custodial, [...(feeds.get(r.custodial) ?? []), { start: r.start, end: r.end }]);
   }
-  // POLY-206: every account's balance and total at asOf, and the computed equity lines; one query for the whole chart, any member.
-  const balances = await chartBalances(tx, entityId, asOf);
   const hasChild = new Set<string>();
   const hasActiveChild = new Set<string>();
   const inactiveIds = new Set(rows.rows.filter((r) => r.inactive).map((r) => r.id));
