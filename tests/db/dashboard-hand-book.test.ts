@@ -1,8 +1,11 @@
 // POLY-244 (the lead's plan, item 7; process/cairn/reviews/POLY-244/parent-findings.md §2, §5): the Dashboard on a book of hand entries
 // reads the entity's rows a bounded number of times, with statistics and without. On the parent, a 100,000-line book of manual entries with
 // no statistics took 43.8 s: recentHandEntries (dashboard.ts) joined each live hand entry to its lines through a BitmapAnd whose entity index
-// matched every line of the entity once per entry (4 x 10^9 index entries). Judged from plans, never from wall time: two books of manual
-// entries of two lines each (BOOKS), the Dashboard visited as the manager, every read planned with EXPLAIN ANALYZE in its own transaction; for each scan of
+// matched every line of the entity once per entry (4 x 10^9 index entries). Judged from plans, never from wall time: one book of 2,000
+// manual entries of two lines each on Petty cash and a category. Petty cash is not an account the Dashboard counts (not custodial, not
+// nature-listed, not a card leaf), so the read for the recent hand entries walks every entry: the far walk, red on the parent at 500 x its
+// bound (an Index Scan of journal_line, 4,000 lines x 2,000 loops = 8,000,000, against 16,000). The near case (hand entries on counted accounts) rests on page-reads-plan.test.ts, whose
+// fixtures post to the custodial cash leg. Then the Dashboard visited as the manager, every read planned with EXPLAIN ANALYZE in its own transaction; for each scan of
 // raw_transaction, draft, journal_entry or journal_line (Bitmap Index Scan entries counted against their table): no Seq Scan, and no more
 // than TOTAL_BOUND x the entity's rows over all loops (at least TOTAL_FLOOR). First as loaded (no ANALYZE), then after ANALYZE.
 // Titles end [red if: <wrong build>].
@@ -19,11 +22,8 @@ import { recordPage, scansOf, visitPage, WATCHED, type Target } from './helpers/
 // page-reads-plan.test.ts's TOTAL_BOUND and TOTAL_FLOOR (not imported: importing a test file runs its tests here)
 const TOTAL_BOUND = 4;
 const TOTAL_FLOOR = 1_000;
-/** The two shapes: near, every entry touches Petty cash (a listed account); far, 10,000 lines of accruals between two categories with one
- * entry in a thousand touching Petty cash, so a walk for the recent hand entries on listed accounts visits nearly every entry. */
 const BOOKS = [
-  { label: 'near: 2,000 hand entries, each on Petty cash', entries: 2_000, near: () => true },
-  { label: 'far: 5,000 accruals between two categories (10,000 lines), one in a thousand on Petty cash', entries: 5_000, near: (i: number) => i % 1_000 === 0 },
+  { label: 'a far walk: 2,000 hand entries on Petty cash, an account the Dashboard does not count', entries: 2_000, near: () => true },
 ];
 
 for (const book of BOOKS) {
