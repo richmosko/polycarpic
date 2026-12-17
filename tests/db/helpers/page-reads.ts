@@ -146,26 +146,7 @@ export async function recordPage<T>(fn: () => Promise<T>, o: { explain: boolean;
   return { result, stmts };
 }
 
-/** `index`: a Bitmap Index Scan, counted in index entries (dead tuples included), so held to the bound over its loops but not to the per-loop own count. */
-export type ScanNode = { type: string; relation: string; read: number; perLoop: number; index?: boolean };
-/**
- * Every scan node with its relation and the rows it read in one loop (returned plus removed by a filter or recheck), and over all loops.
- * A Bitmap Index Scan has no relation of its own: it counts against the Bitmap Heap Scan above it, with the index entries it matched
- * (POLY-244: a BitmapAnd whose entity-wide index matched every line of the entity once per outer row, while its heap node read 2 rows a loop).
- */
-export function scansOf(plan: any, out: ScanNode[] = [], heap?: string): ScanNode[] {
-  const loops = plan['Actual Loops'] ?? 1;
-  if (plan['Relation Name']) {
-    const perLoop = (plan['Actual Rows'] ?? 0) + (plan['Rows Removed by Filter'] ?? 0) + (plan['Rows Removed by Index Recheck'] ?? 0);
-    out.push({ type: plan['Node Type'], relation: plan['Relation Name'], read: perLoop * loops, perLoop });
-  } else if (plan['Node Type'] === 'Bitmap Index Scan' && heap) {
-    const perLoop = plan['Actual Rows'] ?? 0;
-    out.push({ type: `Bitmap Index Scan ${plan['Index Name']}`, relation: heap, read: perLoop * loops, perLoop, index: true });
-  }
-  const below = plan['Node Type'] === 'Bitmap Heap Scan' ? plan['Relation Name'] : /^Bitmap(?:And|Or)$/.test(plan['Node Type']) ? heap : undefined;
-  for (const p of plan.Plans ?? []) scansOf(p, out, below);
-  return out;
-}
+export { scansOf, type ScanNode } from './plan-scans';
 /** The public tables a statement names in FROM or JOIN. */
 export const tablesOf = (text: string): string[] => [...new Set([...text.matchAll(/\b(?:FROM|JOIN)\s+public\.([a-z_]+)/gi)].map((m) => m[1]!.toLowerCase()))];
 export const oneLine = (t: string, n = 120): string => t.replace(/\s+/g, ' ').trim().slice(0, n);

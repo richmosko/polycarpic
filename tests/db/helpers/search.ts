@@ -143,20 +143,7 @@ export async function planAs(u: User, s: Sent): Promise<any> {
     return (typeof plan === 'string' ? JSON.parse(plan) : plan)[0].Plan;
   }, { isolation: 'repeatable read' });
 }
-export type ScanNode = { type: string; relation: string; read: number; perLoop: number };
-/**
- * Every scan node of a plan with its relation and the rows it read (returned plus removed by filter or recheck): `read` over all loops,
- * `perLoop` in one (EXPLAIN's row counts are per loop), so an inner scan repeated per outer row is not counted as one wide read.
- */
-export function scansOf(plan: any, out: ScanNode[] = []): ScanNode[] {
-  if (plan['Relation Name']) {
-    const loops = plan['Actual Loops'] ?? 1;
-    const perLoop = (plan['Actual Rows'] ?? 0) + (plan['Rows Removed by Filter'] ?? 0) + (plan['Rows Removed by Index Recheck'] ?? 0);
-    out.push({ type: plan['Node Type'], relation: plan['Relation Name'], read: perLoop * loops, perLoop });
-  }
-  for (const p of plan.Plans ?? []) scansOf(p, out);
-  return out;
-}
+export { scansOf, type ScanNode } from './plan-scans';
 
 // ---------------------------------------------------------------------------- seeding
 const lit = (v: string | null) => (v === null ? 'NULL' : `'${v.replace(/'/g, "''")}'`);

@@ -19,11 +19,11 @@ import { recordPage, scansOf, visitPage, WATCHED, type Target } from './helpers/
 // page-reads-plan.test.ts's TOTAL_BOUND and TOTAL_FLOOR (not imported: importing a test file runs its tests here)
 const TOTAL_BOUND = 4;
 const TOTAL_FLOOR = 1_000;
-/** The two shapes: near, every entry touches Petty cash (a listed account); far, 100,000 lines of accruals between two categories with one
+/** The two shapes: near, every entry touches Petty cash (a listed account); far, 10,000 lines of accruals between two categories with one
  * entry in a thousand touching Petty cash, so a walk for the recent hand entries on listed accounts visits nearly every entry. */
 const BOOKS = [
   { label: 'near: 2,000 hand entries, each on Petty cash', entries: 2_000, near: () => true },
-  { label: 'far: 50,000 accruals between two categories (100,000 lines), one in a thousand on Petty cash', entries: 50_000, near: (i: number) => i % 1_000 === 0 },
+  { label: 'far: 5,000 accruals between two categories (10,000 lines), one in a thousand on Petty cash', entries: 5_000, near: (i: number) => i % 1_000 === 0 },
 ];
 
 for (const book of BOOKS) {

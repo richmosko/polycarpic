@@ -111,8 +111,11 @@ for (const fx of FIXTURES) {
         const where = `${label}: ${text.replace(/\s+/g, ' ').slice(0, 110)}`;
         for (const x of scansOf(plan).filter((n) => WATCHED.includes(n.relation))) {
           expect(x.type, `${where}: ${x.relation}`).not.toBe('Seq Scan');
-          // per loop: an inner scan run once per outer row reads the caller's rows again, not another entity's
-          expect(x.perLoop, `${where}: rows one ${x.type} read in one loop from ${x.relation} (the caller holds ${own[x.relation]})`).toBeLessThanOrEqual(own[x.relation]!);
+          // per loop: an inner scan run once per outer row reads the caller's rows again, not another entity's (a Bitmap Index Scan counts
+          // index entries, dead tuples included, so it is held to the bound over its loops below instead)
+          if (!x.index) expect(x.perLoop, `${where}: rows one ${x.type} read in one loop from ${x.relation} (the caller holds ${own[x.relation]})`).toBeLessThanOrEqual(own[x.relation]!);
+          // POLY-244: over all loops, index entries included, at most 4 x the caller's rows (at least 1,000), page-reads-plan's bound
+          expect(x.read, `${where}: ${x.type} on ${x.relation} over its loops (the caller holds ${own[x.relation]})`).toBeLessThanOrEqual(Math.max(4 * own[x.relation]!, 1_000));
         }
       }
     }, 120_000);
