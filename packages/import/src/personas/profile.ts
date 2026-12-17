@@ -96,7 +96,7 @@ export interface CrossLeg {
 }
 
 /** The hard cases transfer matching (POLY-71) must handle, each named on the declaration that makes it. */
-export type CrossHardCase = 'same-amount-same-week' | 'never-arrives' | 'between-people' | 'both-same-amount' | 'same-day' | 'month-end';
+export type CrossHardCase = 'same-amount-same-week' | 'never-arrives' | 'between-people' | 'both-same-amount' | 'same-day' | 'across-month-end';
 
 /**
  * A transfer between two profiles, declared once: out of `from`, into `to`, 1 to 3 business days later (drawn), or after a fixed

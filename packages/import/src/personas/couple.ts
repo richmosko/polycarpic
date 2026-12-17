@@ -49,28 +49,25 @@ export const COUPLE_HARD_CASES: {
   readonly betweenPeople: string;
   readonly bothToHousehold: readonly [string, string];
   readonly sameDay: string;
-  readonly monthEnd: string;
+  readonly acrossMonthEnd: string;
 } = Object.freeze({
   sameAmountOneWeek: two(byHardCase('same-amount-same-week')),
   neverArrives: one(byHardCase('never-arrives')),
   betweenPeople: one(byHardCase('between-people')),
   bothToHousehold: two(byHardCase('both-same-amount')),
   sameDay: one(byHardCase('same-day')),
-  monthEnd: one(byHardCase('month-end')),
+  acrossMonthEnd: one(byHardCase('across-month-end')),
 });
 
 const leg = (side: CrossLeg, date: string, amountCents: number): CoupleLeg => Object.freeze({ provider: side.persona, accountRef: side.accountRef, date, amountCents });
 
-/**
- * Pairs whose legs are interchangeable: their in legs share provider, account, amount and payee, and each in leg is on or after the other
- * pair's out leg, so the rows cannot say which send each arrival belongs to. Any assignment of the group's in legs to its out legs that
- * keeps every in leg on or after its out leg is a right answer; `pairs` lists the generator's own assignment, which is one of them.
- */
-export interface CoupleGroup {
-  pairs: CouplePair[];
-}
+const swappable = (a: CouplePair, b: CouplePair): boolean => a.in.date >= b.out.date && b.in.date >= a.out.date;
 
-/** Connected components (2+ pairs) of the interchangeable relation, per receiving place: a sweep in out-date order over the pairs' windows. */
+/**
+ * Groups of interchangeable pairs: their in legs share provider, account, amount and payee, and each in leg is on or after the other
+ * pair's out leg, so the rows cannot say which send each arrival belongs to. Connected components (2+ pairs) of that relation per
+ * receiving place, by a sweep in out-date order over the pairs' windows; the build fails if a component is not pairwise swappable.
+ */
 function groupsOf(pairs: readonly CouplePair[], payeeOf: ReadonlyMap<CouplePair, string>): readonly (readonly CouplePair[])[] {
   const byPlace = new Map<string, CouplePair[]>();
   for (const p of pairs) {
@@ -95,6 +92,9 @@ function groupsOf(pairs: readonly CouplePair[], payeeOf: ReadonlyMap<CouplePair,
       lastIn = p.in.date;
     }
     if (cur.length > 1) out.push(cur);
+  }
+  for (const g of out) {
+    for (const a of g) for (const b of g) if (!swappable(a, b)) throw new Error(`couple: group at ${g[0]!.out.date} is not pairwise swappable`);
   }
   return out.sort((a, b) => a[0]!.out.date.localeCompare(b[0]!.out.date) || a[0]!.transferId.localeCompare(b[0]!.transferId)).map((g) => Object.freeze(g));
 }
@@ -129,10 +129,12 @@ function whole(): NonNullable<typeof all> {
 
 /**
  * The expected answer for POLY-71: every pair whose out leg falls in `range` (its in leg may fall after), every unmatched out leg in
- * `range`, and every group of interchangeable pairs (CoupleGroup) that has a pair with its out leg in `range`, whole.
+ * `range`, and `interchangeable`: every group (2+ pairs, each pair in at most one) of pairs whose arrivals are identical rows and could be
+ * swapped without an arrival before its send, returned whole when one of its pairs has its out leg in `range`. Any assignment of in legs
+ * to out legs within a group is a right answer; across groups it is wrong. `pairs` is one right assignment.
  */
-export function coupleExpected(range: Range): { pairs: CouplePair[]; unmatched: CoupleUnmatched[]; groups: CoupleGroup[] } {
+export function coupleExpected(range: Range): { pairs: CouplePair[]; unmatched: CoupleUnmatched[]; interchangeable: CouplePair[][] } {
   const w = whole();
   const inRange = (x: { out: CoupleLeg }): boolean => x.out.date >= range.from && x.out.date <= range.to;
-  return { pairs: w.pairs.filter(inRange), unmatched: w.unmatched.filter(inRange), groups: w.groups.filter((g) => g.some(inRange)).map((g) => ({ pairs: [...g] })) };
+  return { pairs: w.pairs.filter(inRange), unmatched: w.unmatched.filter(inRange), interchangeable: w.groups.filter((g) => g.some(inRange)).map((g) => [...g]) };
 }

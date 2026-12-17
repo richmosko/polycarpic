@@ -95,21 +95,22 @@ export const COUPLE_TRANSFERS: TransferBook = {
       amountCents: 21_500,
       schedule: { every: 'month', day: 15 },
     },
-    // Settles the same day: the first person's savings and the joint savings are at one bank, so both legs carry one bank date (POLY-71's
-    // single dated entry across two entities; POLY-111's one-bank-date groups).
+    // Settles the same day: the household reimburses the first person for shared purchases they put on their own card; the joint checking
+    // and the first person's checking are at one bank, so both legs carry one bank date (POLY-71's single dated entry across two
+    // entities; POLY-111's one-bank-date groups). It is also the one transfer from the household to a person (the other sign).
     {
-      id: 'a-to-household-savings',
+      id: 'household-to-a-reimbursement',
       hardCase: 'same-day',
-      from: { persona: PERSONA_2A, accountRef: R.aSav, payee: 'Transfer to Joint Emergency Savings' },
-      to: { persona: PERSONA_2H, accountRef: R.hSav, payee: 'Transfer from Savings 1207' },
-      amountCents: 30_000,
+      from: { persona: PERSONA_2H, accountRef: R.hChk, payee: 'Transfer to Everyday Checking 5583' },
+      to: { persona: PERSONA_2A, accountRef: R.aChk, payee: 'Transfer from Joint Checking 3361' },
+      amountCents: 12_000,
       schedule: { every: 'month', day: 10 },
       lagBusinessDays: 0,
     },
     // Sent on each month's last business day, so every arrival falls in the next month: Cash in Transit open at a month end.
     {
       id: 'b-utilities-share',
-      hardCase: 'month-end',
+      hardCase: 'across-month-end',
       from: { persona: PERSONA_2B, accountRef: R.bChk, payee: 'External Transfer to Joint Checking' },
       to: { persona: PERSONA_2H, accountRef: R.hChk, payee: JOINT_IN },
       amountCents: 18_500,

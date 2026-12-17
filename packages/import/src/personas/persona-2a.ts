@@ -40,7 +40,7 @@ export const persona2a: SalariedProfile = {
     { id: 'bike-2025', providerCategory: 'GENERAL_MERCHANDISE_SPORTING_GOODS', date: '2025-05-17', accountRef: CRD, payee: 'REI', amountCents: -84_900 },
   ],
   transfers: [
-    { id: 'to-savings', from: CHK, to: SAV, schedule: { every: 'month', day: 5 }, amountCents: 215_000, payeeOut: 'Transfer to Savings', payeeIn: 'Transfer from Checking' },
+    { id: 'to-savings', from: CHK, to: SAV, schedule: { every: 'month', day: 5 }, amountCents: 225_000, payeeOut: 'Transfer to Savings', payeeIn: 'Transfer from Checking' },
   ],
   cardPayment: { from: CHK, card: CRD, day: 26, payeeOut: 'Mastercard Autopay', payeeIn: 'Autopay Payment - Thank You' },
   crossTransfers: COUPLE_TRANSFERS,
