@@ -64,3 +64,11 @@ Scope: `git diff 86b3f8483..6291ca1ab`; the same probe re-run. **Verdict: approv
 
 Advice: `CoupleGroup`'s doc says any assignment within a group is right. That holds for groups of two. A chain of three or more can contain a
 pair of members that cannot swap, so if one ever appears, state the in ≥ out constraint as well. The household → person transfer also covers A1.
+
+Group rule against a correct matcher (same arrival account, amount and in-payee; swappable when each in leg is on or after the other's out
+leg): **it matches this data; it is neither too wide nor too narrow.** It is not too wide: every group has two pairs, and inside a group
+both assignments keep in ≥ out, which is all the rows can tell. It is not too narrow: the in-payee split never separates two candidates,
+because each receiving account gets each amount under one payee text. The sending account and out-payee rightly play no part, since
+neither tells which arrival is whose. The rule would widen wrongly only for a chain of three or more, where two members cannot swap. A
+matcher that ignores payee would be wrongly marked down only if an account ever received one amount under two payee texts. Neither
+happens in this data; if POLY-71 adds data, it should check both.
