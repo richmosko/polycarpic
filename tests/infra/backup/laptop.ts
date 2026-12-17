@@ -8,7 +8,7 @@
 //  - stdout, on success, ends with `scratch container: <name>` and `connect: docker exec -it <name> psql -U postgres`.
 //  - stderr: `restore.sh: <reason>`; the last stderr line is the refusal. `WARN ...` lines carry the ruled WARN text.
 //  - the read credential file is two lines (key id, application key); `POLY_B2_AUTH_URL` is the one endpoint override.
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT, sh, type Res, type Stack } from './stack.ts';
@@ -32,6 +32,9 @@ export type Laptop = {
   scratches: () => string[];
   cleanup: () => void;
 };
+
+const RUN_LIMIT_S = 240; // a real drill is about 30 s; the longest ruled wait is scratch_wait's 180 s
+const RUN_SLOW_S = 90;
 
 export function laptop(s: Stack, fake?: Fake): Laptop {
   const dir = mkdtempSync(join(tmpdir(), 'poly99-laptop-'));
@@ -90,7 +93,18 @@ export function laptop(s: Stack, fake?: Fake): Laptop {
         SHIM_LOG: log, BOX_BIN: boxbin, BOX_DIR: boxDir, ...(useList ? { BOX_LIST: read(join(dir, 'box.env')) } : {}),
         ...(fake ? { POLY_B2_AUTH_URL: fake.nativeUrl } : {}), ...(o.env ?? {}),
       };
-      const r = sh('bash', [join(o.infra ?? infra, script), ...args], { env, timeout: 600_000 });
+      // A time limit on every run (POLY-190: a shard was killed at its job cap with nothing printed). GNU timeout signals the whole process group, so
+      // a stuck child dies too; spawnSync's own limit would signal bash alone and wait on the child's open pipe. A run that hits it, or is slow,
+      // reports itself straight to the log: exit, output, and the last docker calls (the step it was on).
+      const began = Date.now();
+      const r = sh('timeout', ['-k', '10', String(RUN_LIMIT_S), 'bash', join(o.infra ?? infra, script), ...args], { env, timeout: (RUN_LIMIT_S + 60) * 1000 });
+      const took = Math.round((Date.now() - began) / 1000);
+      if (took >= RUN_SLOW_S || r.code === 124 || r.code === 137) {
+        const tail = (text: string, n: number) => text.trimEnd().split('\n').slice(-n).join('\n');
+        const calls = read(dockerLog).split('\n').filter(Boolean);
+        writeSync(2, [`${r.code === 124 || r.code === 137 ? 'TIMED OUT' : 'SLOW'}: ${script} ${args.filter((a) => a.startsWith('--')).join(' ')}: ${took} s, exit ${r.code}`,
+          '--- stdout', r.out, '--- stderr (last 40)', tail(r.err, 40), `--- docker calls: ${calls.length}, ${calls.filter((c) => c.includes('pg_is_in_recovery')).length} of them recovery polls; last 15`, tail(calls.join('\n').slice(-6000), 15), '--- end', ''].join('\n'));
+      }
       if (o.identityMode !== undefined) chmodSync(identity, 0o600);
       return { ...r, stdoutLines: r.out.split('\n').filter(Boolean) };
     },
