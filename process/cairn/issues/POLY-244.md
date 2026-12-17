@@ -1,14 +1,14 @@
 ---
 id: POLY-244
 title: Page reads: older loops over own rows
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [ledger, performance]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/259
 created: 2026-12-16
 updated: 2026-12-17
 ---
@@ -56,3 +56,7 @@ Grant: the Principal's overnight grant of 2026-12-17 covers this issue, and its 
 ### @team-lead — 2026-12-17
 
 Feature started. Branch: `feature/poly-244-page-reads-speed`. Standard tier; the lead's plan is in the body.
+
+### @team-lead — 2026-12-17
+
+PR opened: https://github.com/richmosko/polycarpic/pull/259. Closes when it merges.

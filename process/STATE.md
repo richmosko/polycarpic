@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Page and search speed
-- **Issue:** `POLY-244` (cairn), Standard tier
-- **Milestone:** `POLY-M2c`
-- **Branch:** `feature/poly-244-page-reads-speed`
-- **Started:** 2026-12-17
-- **Goal:** the register, search, chart and API reads stay fast on large books and books without statistics.
-- **Status:** In Progress. Overnight grant, 2026-12-17: POLY-244, then POLY-202, may be built and merged on green; a risk acceptance leaves that PR open; stop after POLY-202.
+_None. POLY-244 (Page and search speed) merged 2026-12-17 via PR [#259](https://github.com/richmosko/polycarpic/pull/259) — ARCH 1.67.2, SECURITY 1.63.0, no migration; follow-up on POLY-251._
+
+- **Next:** POLY-202 (Couple persona, Standard), the last issue of the overnight grant of 2026-12-17. Then stop for the Principal.
 
 - **Before it:** POLY-190 (Restore drill and database rules) merged 2026-12-17 via PR [#258](https://github.com/richmosko/polycarpic/pull/258), and POLY-189 closed with it — ARCH 1.67.1, SECURITY 1.62.0, migration 0063; follow-ups on POLY-245; staging needs the Principal's steps in `process/cairn/reviews/POLY-190/staging-steps.md`.
 
