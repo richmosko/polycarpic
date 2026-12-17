@@ -12,7 +12,7 @@ import { cloneMigrated } from './helpers/api';
 import { connect, disconnect } from './helpers/web-api';
 import { count, one, type World } from './helpers/posting';
 import { personaBook } from './helpers/persona-book';
-import { oneLine, recordPage, scansOf, WATCHED } from './helpers/page-reads';
+import { oneLine, recordPage, scansOf, WATCHED } from './helpers/page-plans';
 import { searchRoute } from './helpers/search';
 // page-reads-plan.test.ts's TOTAL_BOUND and TOTAL_FLOOR (not imported: importing a test file runs its tests here)
 const TOTAL_BOUND = 4;

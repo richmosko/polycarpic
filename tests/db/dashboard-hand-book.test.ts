@@ -17,7 +17,8 @@ import { plantCategory } from './helpers/chart';
 import { utcToday } from './helpers/manual';
 import { asUser, count, one, type World } from './helpers/posting';
 import { must } from './helpers/sql';
-import { recordPage, scansOf, visitPage, WATCHED, type Target } from './helpers/page-reads';
+import { recordPage, scansOf, WATCHED } from './helpers/page-plans';
+import { visitDashboard, type Target } from './helpers/page-visit';
 import { searchRoute } from './helpers/search';
 
 // page-reads-plan.test.ts's TOTAL_BOUND and TOTAL_FLOOR (not imported: importing a test file runs its tests here)
@@ -88,7 +89,7 @@ for (const book of BOOKS) {
       if (state === 'analyzed') must('ANALYZE public.journal_entry; ANALYZE public.journal_line; ANALYZE public.ledger_account', db);
       else expect(one(db, "SELECT count(*) FROM pg_stat_user_tables WHERE relname IN ('journal_entry', 'journal_line') AND (last_analyze IS NOT NULL OR last_autoanalyze IS NOT NULL)"), 'the fixture: no statistics yet').toBe('0');
       expect(own.journal_line, 'the fixture').toBe(2 * book.entries);
-      const { stmts } = await recordPage(() => visitPage(w.manager, 'dashboard', t), { explain: true });
+      const { stmts } = await recordPage(() => visitDashboard(w.manager, t), { explain: true });
       expect(stmts.some((s) => s.plan && /dashboard\.ts:\d+ recentHandEntries$/.test(s.site)), 'recentHandEntries was planned').toBe(true);
       const misses: string[] = [];
       for (const s of stmts.filter((x) => x.plan)) for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {

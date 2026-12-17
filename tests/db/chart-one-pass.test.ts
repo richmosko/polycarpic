@@ -16,7 +16,7 @@ import { fedWorld } from './helpers/feeds';
 import { plantCategory } from './helpers/chart';
 import { utcToday } from './helpers/manual';
 import { asUser, count, handDraft, one, raw, rowsOf, type User, type World } from './helpers/posting';
-import { recordPage, scansOf } from './helpers/page-reads';
+import { recordPage, scansOf } from './helpers/page-plans';
 import { must } from './helpers/sql';
 
 /** journal_line rows read over all loops, summed over chartTree's statements, as a multiple of the entity's own lines. */
