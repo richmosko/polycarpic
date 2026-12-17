@@ -1,5 +1,11 @@
 # POLY-244 build notes (backend-lead)
 
+## Item 1: register link
+
+The link is two lookups, one per column, each served by one of the two existing indexes: a reversal's original by `journal_entry_pkey`,
+an original's reversal by `journal_entry_reverses_entry_id_key`. No index was added. The two conditions exclude each other on
+`r.reverses_entry_id`, so at most one lookup returns a row and the link is the one the "or" gave.
+
 ## Item 2: header search on a book without statistics
 
 **Expectation before the run (written before any plan was read).** The slow statement is `searchPosted` (packages/ledger/src/search.ts),
