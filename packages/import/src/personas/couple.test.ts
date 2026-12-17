@@ -4,7 +4,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Opener, Sealed } from '@poly/secrets';
 import type { Range, RawTxn } from '../adapter.ts';
-import { COUPLE, COUPLE_HARD_CASES, coupleExpected, persona2a, persona2b, persona2h, type CoupleLeg, type CouplePair } from './couple.ts';
+import { COUPLE, persona2a, persona2b, persona2h } from './couple.ts';
+import { COUPLE_HARD_CASES, coupleExpected, type CoupleLeg, type CouplePair } from './couple-expected.ts';
 import { PERSONAS, personaAdapter } from './index.ts';
 import type { PersonaProfile } from './profile.ts';
 

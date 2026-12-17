@@ -4,7 +4,9 @@ The names the tests import. A change goes to qa-202 by message before the build;
 
 ## Module
 
-`packages/import/src/personas/couple.ts`, re-exported from `packages/import/src/personas/index.ts`.
+`packages/import/src/personas/couple.ts` (the three profiles, `COUPLE`, `COUPLE_TRANSFERS`; re-exported from `index.ts`) and
+`packages/import/src/personas/couple-expected.ts` (`coupleExpected`, the leg and pair types, `COUPLE_HARD_CASES`; in no index).
+`PersonaProfile.crossTransfers?: TransferBook` carries the cross-profile transfers (backend-lead's choice).
 
 ```ts
 export const persona2a: PersonaProfile;   // id 'fake-persona-2a', a Person
