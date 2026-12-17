@@ -2,7 +2,7 @@
 # POLY-238 planted-fault runs (reads.md "Tests and their red"). Run from the worktree root at the build sha, holding the lead's slot,
 # with a clean tree. Each plant edits one source file, checks the edit landed, runs the named test file, expects it red on the named
 # test titles, then restores the file. The clean runs (search-timing, page-reads-plan, the static check) come first and must be green.
-# Plants whose patterns name the build's text are finalised against the build sha before the run (FINALISE marks them).
+# Plant patterns name the build's text at c991bd8b4 (backend-238); each run checks its edit applied.
 set -u
 OUT=${OUT:-temp/plants}
 mkdir -p "$OUT"
@@ -33,22 +33,22 @@ clean static pnpm exec vitest run tests/layers/poly-238-page-filter.test.ts test
 clean search-timing "${DB[@]}" tests/db/search-timing.test.ts
 clean page-reads "${DB[@]}" tests/db/page-reads-plan.test.ts
 
-# P1 a dropped filter on balanceSheet's journal_entry (FINALISE: the build's text)
-plant p1-balance-filter packages/ledger/src/dashboard.ts 's/(JOIN public\.journal_entry e ON )e\.entity_id = \$\{entityId\}::uuid AND (e\.id = l\.entry_id\n       WHERE l\.entity_id = \$\{entityId\}::uuid AND e\.posting_date <= \$\{asOf\}::date\n       GROUP BY l\.account_id)/$1$2/' \
+# P1 a dropped filter on balanceSheet's journal_entry (build c991bd8b4: CTE s)
+plant p1-balance-filter packages/ledger/src/dashboard.ts 's/(sum\(l\.base_amount\) AS s\s+FROM public\.journal_line l JOIN public\.journal_entry e ON )e\.entity_id = \$\{entityId\}::uuid AND /$1/' \
   'dashboard: no Seq Scan' tests/db/page-reads-plan.test.ts
-# P2 a dropped filter on a Transactions read: rawRead's draft join (FINALISE)
+# P2 a dropped filter on a Transactions read: rawRead's draft join (build c991bd8b4)
 plant p2-rawread-draft packages/posting/src/list.ts 's/(LEFT JOIN public\.draft d ON )d\.entity_id = \$\{entityId\}::uuid AND /$1d.entity_id = r.entity_id AND /' \
   'transactions: no Seq Scan' tests/db/page-reads-plan.test.ts
-# P3 the settings removed (FINALISE: the shared function's body)
-plant p3-settings-off packages/db/src/read-settings.ts "s/set_config\('enable_seqscan', 'off', true\)/set_config('enable_seqscan', 'on', true)/; s/set_config\('jit', 'off', true\)/set_config('jit', 'on', true)/" \
+# P3 the settings removed (read-settings.ts entityReadSettings, PLANNER)
+plant p3-settings-off packages/db/src/read-settings.ts "s/(set_config\(\s*'(?:enable_seqscan|jit)'\s*,\s*)'off'/\${1}'on'/g" \
   'runs with enable_seqscan off' tests/db/page-reads-plan.test.ts
-# P4 the settings session-level (FINALISE)
-plant p4-session-level packages/db/src/read-settings.ts "s/(set_config\('(?:enable_seqscan|jit)', 'off', )true\)/\${1}false)/g" \
+# P4 the settings session-level
+plant p4-session-level packages/db/src/read-settings.ts "s/(set_config\(\s*'(?:enable_seqscan|jit)'\s*,\s*'off'\s*,\s*)true\)/\${1}false)/g" \
   'pooled connections' tests/db/page-reads-plan.test.ts
-# P5 the settings in every transaction: called from withSession (FINALISE: the call to insert and its import)
+# P5 the settings in every transaction: called from withSession (the same statement, sent from withSession)
 plant p5-every-tx packages/db/src/context.ts "s/(store\.marked = markedOf\(row\?\.xid\);)/\$1\n    await c.query(\"SELECT pg_catalog.set_config('enable_seqscan', 'off', true), pg_catalog.set_config('jit', 'off', true)\");/" \
   'no write transaction' tests/db/page-reads-plan.test.ts
 # P6 the static check: one filter dropped in source is a named miss
-plant p6-static packages/ledger/src/dashboard.ts 's/(JOIN public\.journal_entry e ON )e\.entity_id = \$\{entityId\}::uuid AND /$1/' \
+plant p6-static packages/ledger/src/dashboard.ts 's/(sum\(l\.base_amount\) AS s\s+FROM public\.journal_line l JOIN public\.journal_entry e ON )e\.entity_id = \$\{entityId\}::uuid AND /$1/' \
   'dashboard.ts:[0-9]+ balanceSheet' tests/layers/poly-238-page-filter.test.ts
 git status --porcelain -- packages apps tests | tee -a "$OUT/summary.txt"
