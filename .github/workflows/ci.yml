@@ -895,6 +895,17 @@ jobs:
       - name: Preflight (every backup test file is in exactly one shard, before any container starts)
         run: pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/backup-shards.test.ts
 
+      # POLY-190 C5: the `lint` job's eslint and type steps do not reach tests/infra/backup, and this job's filter does.
+      - name: Type check and lint the backup tests
+        env:
+          BACKUP_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          # once a run, in shard 1; no `if:` in this job (tests/ci/backup-job.test.ts)
+          [ "$BACKUP_SHARD" = 1 ] || exit 0
+          pnpm exec tsc -p tests/infra/backup
+          pnpm exec eslint tests/infra/backup
+
       - name: Backup, uploader, restore and drill container tests (this shard's files)
         env:
           BACKUP_SHARD: ${{ matrix.shard }}
