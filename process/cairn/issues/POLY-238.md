@@ -19,8 +19,8 @@ Found while measuring header search (POLY-225, process/cairn/reviews/POLY-225/me
 With the treatment search gets (the entity filter on every table read, enable_seqscan and jit off for the transaction only) the same read measured 12.0 to 13.2 ms.
 
 ## Acceptance criteria
-- [ ] Every read that backs the dashboard, General Ledger and Transactions pages is listed, with whether it scans a whole table at a small share, a half share and on a small instance.
-- [ ] No listed read scans raw_transaction, draft, journal_entry or journal_line whole, shown by a plan test that goes red on a planted removal of the filter.
+- [x] Every read that backs the dashboard, General Ledger and Transactions pages is listed, with whether it scans a whole table at a small share, a half share and on a small instance. (reads.md; tests/layers/poly-238-page-filter.test.ts; validation.md @ aaaceca70)
+- [x] No listed read scans raw_transaction, draft, journal_entry or journal_line whole, shown by a plan test that goes red on a planted removal of the filter. (tests/db/page-reads-plan.test.ts, red on plants P1, P2, P7; validation.md @ aaaceca70)
 - [ ] No page is slower than before at Persona 1's size, and the 2 s page budget holds.
 
 ## Comments
