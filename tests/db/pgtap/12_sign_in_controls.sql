@@ -31,11 +31,11 @@ SELECT is((SELECT count(*)::int FROM logins l WHERE r <> 'poly_backup' AND to_re
   'effective: poly_app, poly_auth, poly_worker, poly_operator and poly_migrator read nothing of sign_in_record (table or column)');
 SELECT is((SELECT count(*)::int FROM logins JOIN privs ON true JOIN pg_attribute a ON a.attrelid = to_regclass('app.sign_in_record') AND a.attnum > 0 AND NOT a.attisdropped
   WHERE p IN ('INSERT','UPDATE','REFERENCES') AND has_column_privilege(r, a.attrelid, a.attnum, p)), 0, 'effective: no login role holds a writing column privilege on sign_in_record');
-SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = to_regclass('app.sign_in_record') AND t.tgname = 'sign_in_record_10_immutable' AND NOT t.tgisinternal AND t.tgenabled = 'O'
-  AND t.tgtype & 1 = 1 AND t.tgtype & 2 = 2 AND t.tgtype & 8 = 8 AND t.tgtype & 16 = 16), 'sign_in_record_10_immutable is enabled, BEFORE UPDATE OR DELETE, FOR EACH ROW');
-SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = to_regclass('app.sign_in_record') AND t.tgname = 'sign_in_record_no_truncate' AND NOT t.tgisinternal AND t.tgenabled = 'O' AND t.tgtype & 32 = 32), 'sign_in_record_no_truncate is enabled, BEFORE TRUNCATE');
-SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = to_regclass('app.sign_in_record') AND t.tgname = 'sign_in_record_05_refuse' AND NOT t.tgisinternal AND t.tgenabled = 'O'
-  AND t.tgtype & 1 = 0 AND t.tgtype & 2 = 2 AND t.tgtype & 8 = 8 AND t.tgtype & 16 = 16), 'sign_in_record_05_refuse is enabled, BEFORE UPDATE OR DELETE, FOR EACH STATEMENT (Addendum 3: the owner is refused even when no row is visible)');
+SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = to_regclass('app.sign_in_record') AND t.tgname = 'sign_in_record_10_immutable' AND NOT t.tgisinternal AND t.tgenabled = 'A'
+  AND t.tgtype & 1 = 1 AND t.tgtype & 2 = 2 AND t.tgtype & 8 = 8 AND t.tgtype & 16 = 16), 'sign_in_record_10_immutable is ENABLE ALWAYS (POLY-190 C10), BEFORE UPDATE OR DELETE, FOR EACH ROW');
+SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = to_regclass('app.sign_in_record') AND t.tgname = 'sign_in_record_no_truncate' AND NOT t.tgisinternal AND t.tgenabled = 'A' AND t.tgtype & 32 = 32), 'sign_in_record_no_truncate is ENABLE ALWAYS (POLY-190 C10), BEFORE TRUNCATE');
+SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = to_regclass('app.sign_in_record') AND t.tgname = 'sign_in_record_05_refuse' AND NOT t.tgisinternal AND t.tgenabled = 'A'
+  AND t.tgtype & 1 = 0 AND t.tgtype & 2 = 2 AND t.tgtype & 8 = 8 AND t.tgtype & 16 = 16), 'sign_in_record_05_refuse is ENABLE ALWAYS (POLY-190 C10), BEFORE UPDATE OR DELETE, FOR EACH STATEMENT (Addendum 3: the owner is refused even when no row is visible)');
 SELECT is((SELECT p.prosecdef FROM pg_proc p WHERE p.oid = to_regprocedure('app.sign_in_record_immutable()')), false, 'sign_in_record_immutable is an invoker (so current_user is the deleting role)');
 SELECT is((SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = to_regprocedure('app.sign_in_record_immutable()')), 'poly_owner', 'sign_in_record_immutable is owned by poly_owner');
 SELECT ok(to_regprocedure('app.sign_in_record_immutable()') IS NOT NULL AND 'search_path=""' = ANY (coalesce((SELECT proconfig FROM pg_proc WHERE oid = to_regprocedure('app.sign_in_record_immutable()')), '{}')), 'sign_in_record_immutable pins search_path');
@@ -62,8 +62,8 @@ SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_trigger 
   ARRAY['failed_verification_count','locked_until'], 'two_factor_15_lock fires on UPDATE OF failed_verification_count, locked_until');
 SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = 'public.two_factor'::regclass AND t.tgname = 'two_factor_16_lock_delete' AND NOT t.tgisinternal AND t.tgenabled = 'O'
   AND t.tgtype & 1 = 1 AND t.tgtype & 2 = 2 AND t.tgtype & 8 = 8), 'two_factor_16_lock_delete exists, tgenabled = O, BEFORE DELETE, FOR EACH ROW');
-SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = 'public.session'::regclass AND t.tgname = 'session_80_sign_in_record' AND NOT t.tgisinternal AND t.tgenabled = 'O'
-  AND t.tgtype & 1 = 1 AND t.tgtype & 2 = 0 AND t.tgtype & 4 = 4), 'session_80_sign_in_record exists, tgenabled = O, AFTER INSERT, FOR EACH ROW on public.session');
+SELECT ok(EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = 'public.session'::regclass AND t.tgname = 'session_80_sign_in_record' AND NOT t.tgisinternal AND t.tgenabled = 'A'
+  AND t.tgtype & 1 = 1 AND t.tgtype & 2 = 0 AND t.tgtype & 4 = 4), 'session_80_sign_in_record exists, tgenabled = A (POLY-190 C10), AFTER INSERT, FOR EACH ROW on public.session');
 
 -- Function owners, kind, and EXECUTE (effective, PUBLIC included).
 CREATE TEMP TABLE want_fn (sig text, owner text, secdef boolean, exec text[]);

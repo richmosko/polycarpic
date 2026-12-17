@@ -30,11 +30,11 @@ export default [
     ignores: ['**/cli*.ts', '**/check-config*.ts', '**/*.test.ts'],
     rules: { 'no-console': 2 },
   },
-  // POLY-184 A5: the CI and database test directories are linted too. The code-from-string bans of the layer config (POLY-87 S7) apply to them as to
+  // POLY-184 A5 (and POLY-190 C5 for tests/infra/backup): the CI, database and backup test directories are linted too. The code-from-string bans of the layer config (POLY-87 S7) apply to them as to
   // every package; no security rule is turned off here, and a disable comment in them names its rule and its reason (tests/ci/lint-scope.test.ts).
   {
     name: 'poly/tests-ci-db',
-    files: ['tests/ci/**/*.{ts,mjs,js}', 'tests/db/**/*.{ts,mjs,js}'],
+    files: ['tests/ci/**/*.{ts,mjs,js}', 'tests/db/**/*.{ts,mjs,js}', 'tests/infra/backup/**/*.{ts,mjs,js}'],
     languageOptions: { parser: tseslint.parser },
     rules: { 'no-eval': 2, 'no-implied-eval': 2, 'no-new-func': 2 },
   },

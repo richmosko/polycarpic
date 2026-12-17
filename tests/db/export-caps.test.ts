@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { ROOT, psqlSession } from './helpers/pg';
+import { must, ROOT, psqlSession } from './helpers/pg';
 import { world } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
 import { bigRaw, exportEvents, exportMails, begunRows, freshOwner, parseExport } from './helpers/export';
@@ -77,7 +77,15 @@ describe('C3.1 the wall clock: a slow read and a slow consumer each hit the cap 
   }, 60_000);
   it('a slow read: a table lock held by another session stalls the read; the deadline cancels it (about the deadline, not minutes), nothing is written, and the fault fired (the stall lasted)  [red: statement_timeout not set to the time left]', async () => {
     const w = await world(db);
-    const holder = psqlSession(`BEGIN; LOCK TABLE public.journal_line IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(40);`, db);
+    // POLY-190 C6: the holder must end with its lock, or poly_app's lock_timeout (5 s) ends the positive control (and the next case) on it, and a
+    // killed psql leaves its backend asleep in pg_sleep. So the holder waits (up to 40 s) for a row in its own database's qa_release, then
+    // commits and exits at the end of its input; nothing here reads cluster-wide state (tests/ci db-harness C5).
+    must(`CREATE TABLE IF NOT EXISTS public.qa_release (x int); DELETE FROM public.qa_release;`, db);
+    const holder = psqlSession(`BEGIN; LOCK TABLE public.journal_line IN ACCESS EXCLUSIVE MODE;
+      DO $$ BEGIN FOR i IN 1..400 LOOP EXIT WHEN EXISTS (SELECT 1 FROM public.qa_release); PERFORM pg_sleep(0.1); END LOOP; END $$;
+      COMMIT;`, db);
+    holder.stdin.end();
+    const ended = new Promise<number | null>((r) => holder.on('exit', r));
     try {
       await new Promise((r) => setTimeout(r, 1500));
       const t0 = Date.now();
@@ -86,7 +94,12 @@ describe('C3.1 the wall clock: a slow read and a slow consumer each hit the cap 
       expect(took, 'it waited on the lock for about the deadline (the fault fired)').toBeGreaterThanOrEqual(1500);
       expect(took, 'and no longer').toBeLessThan(15_000);
       expect(e, 'a refusal, not a file').not.toBeNull();
-    } finally { holder.kill(); }
+    } finally {
+      must(`INSERT INTO public.qa_release VALUES (1)`, db);
+      expect(await ended, 'the holder committed and exited').toBe(0);
+    }
+    // the lock seen gone: a NOWAIT lock on journal_line is granted (it errors 55P03 while any conflicting lock is held)
+    must(`BEGIN; LOCK TABLE public.journal_line IN ACCESS EXCLUSIVE MODE NOWAIT; ROLLBACK;`, db);
     expect([exportEvents(db, w.e).length, exportMails(db, w.e).length]).toEqual([0, 0]);
     expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
     const ok = await startExport(freshOwner(w), w.e);

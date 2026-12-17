@@ -110,16 +110,8 @@ else
   # ---- two scratch restores (DR4 and the comparisons)
   if restore_dump; then SC_DUMP=$SC; else SC_DUMP=''; fi
   if restore_base; then SC_BASE=$SC; else SC_BASE=''; fi
-  if [ -n "$SC_BASE" ]; then
-    listed=$(awk '$5 ~ /\/wal\/wal-/ && $5 !~ /\.sha256$/ { n = $5; sub(/.*wal-[0-9][0-9]-[0-9]+-/, "", n); sub(/\.age$/, "", n); if (n !~ /\./) print n }' "$RECS" | sort | tail -1)
-    if [ "$NEWEST_WAL" = "$listed" ]; then
-      res PASS DR4 "the base recovered through the WAL and promoted; the newest WAL chosen (${NEWEST_WAL:-none}) is the newest listed"
-    else
-      res FAIL DR4 "the newest WAL chosen (${NEWEST_WAL:-none}) is not the newest listed (${listed:-none})"
-    fi
-  else
-    res FAIL DR4 "the base did not recover through the WAL"
-  fi
+  LISTED_WAL=$(awk '$5 ~ /\/wal\/wal-/ && $5 !~ /\.sha256$/ { n = $5; sub(/.*wal-[0-9][0-9]-[0-9]+-/, "", n); sub(/\.age$/, "", n); if (n !~ /\./) print n }' "$RECS" | sort | tail -1)
+  restore_point "$SC_BASE" "$LEDGER_T" "$LEDGER_TWHY"
   if [ -z "$SC_DUMP" ]; then res FAIL DR7 "the dump did not restore"; fi
 
   # ---- DR5, DR6: roles.sql is re-run on each instance (the restore keeps what a restore loses). On the DUMP instance the role check (DR6)
@@ -186,7 +178,7 @@ else
     if [ "$which" = dump ]; then c=$SC_DUMP; else c=$SC_BASE; fi
     if [ -z "$c" ]; then res FAIL DR9 "$which: no restored instance to check"
     elif [ "$hasl_dump" = 0 ] && [ "$hasl_base" = 0 ]; then res SKIP DR9 "$which: the schema has no ledger yet (balance, numbering and trigger checks)"
-    else ledger_check "$which" "$c" "$LEDGER_T" "$LEDGER_TWHY"; fi
+    else ledger_check "$which" "$c"; fi
   done
   chain=f
   for c in $SC_DUMP $SC_BASE; do

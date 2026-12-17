@@ -7,12 +7,13 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "pre-pr": "node infra/ci/pre-pr.mjs",
-    "lint": "node scripts/layers/check.mjs && eslint packages apps scripts/layers tests/ci tests/db && pnpm --filter @poly/db check-migrations"
+    "lint": "node scripts/layers/check.mjs && eslint packages apps scripts/layers tests/ci tests/db tests/infra/backup && tsc -p tests/infra/backup && pnpm --filter @poly/db check-migrations"
   },
   "devDependencies": {
     "@better-auth/utils": "0.5.1",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^10.0.1",
+    "@types/node": "26.6.6",
     "better-auth": "1.7.18",
     "eslint": "latest",
     "eslint-plugin-boundaries": "^7.4.2",

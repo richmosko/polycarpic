@@ -135,14 +135,16 @@ export function countsFor(parent: CategoryAccount | null): CountsKind {
   return null;
 }
 
-export type MenuKey = 'removeChildren' | 'removeUsed' | 'removeUsedInactive' | 'inactiveChildren' | 'inactiveBalance';
+export type MenuKey = 'removeChildren' | 'removeUsed' | 'removeUsedInactive' | 'inactiveChildren' | 'inactiveBalance' | 'activeParent';
 
 /** Which reason an unavailable action gets: the server says what each row can take, and the page picks the words from the rows under it (spec "The actions menu"). */
-export function menuReasons(list: CategoryList, a: CategoryAccount): { remove: MenuKey | null; inactive: MenuKey | null } {
+export function menuReasons(list: CategoryList, a: CategoryAccount): { remove: MenuKey | null; inactive: MenuKey | null; active: MenuKey | null } {
   const children = list.accounts.filter((c) => c.parentId === a.id);
   const remove = a.canRemove ? null : children.length > 0 ? 'removeChildren' : a.inactive ? 'removeUsedInactive' : 'removeUsed';
   const inactive = a.inactive || a.canDeactivate ? null : children.some((c) => !c.inactive) ? 'inactiveChildren' : 'inactiveBalance';
-  return { remove, inactive };
+  // POLY-190 C9: an inactive account under an inactive one is not made active until that one is.
+  const active = a.inactive && !a.canReactivate && list.accounts.some((p) => p.id === a.parentId && p.inactive) ? 'activeParent' : null;
+  return { remove, inactive, active };
 }
 
 /** The held-at question is asked when the row (or the page) offers a custodial type; from any other row the answer is No. */

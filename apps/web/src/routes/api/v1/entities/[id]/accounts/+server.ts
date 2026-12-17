@@ -5,6 +5,7 @@ import { withSession } from '@poly/db';
 import { createAccount, LedgerInputError, LedgerRefused } from '@poly/ledger';
 import { readBody, refuse, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { accountMade, createAccountBody, entityParams } from '../../../../../../lib/api/schemas.ts';
+import { isBusy } from '../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -26,6 +27,8 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       log.info('account.created', { outcome: 'ok', entity_id: entityId });
       return reply(201, accountMade.parse(made));
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       if (e instanceof LedgerRefused) return refuse(404, 'not_found');
       if (e instanceof LedgerInputError) {
         if (e.code === 'bad_parent' || e.code === 'bad_tag' || e.code === 'bad_name' || e.code === 'reserved_name' || e.code === 'range_full' || e.code === 'too_deep') return refuse(422, e.code);

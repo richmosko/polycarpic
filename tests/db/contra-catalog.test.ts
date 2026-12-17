@@ -100,9 +100,8 @@ describe('S7: the trigger catalog on ledger_account', () => {
 
 describe('S12: standing lists', () => {
   // Mutant: the trigger missing from DR9's list, or untagged (an older restore would then fail DR9).
-  it('restore-lib.sh LEDGER_TRIGGERS holds public.ledger_account:ledger_account_46_contra@60', () => {
-    const sh = readFileSync(join(ROOT, 'infra/backup/restore-lib.sh'), 'utf8');
-    const list = [...sh.matchAll(/^LEDGER_TRIGGERS='([^']*)'/gm)][0]![1]!.split(/\s+/);
+  it('the drill list (infra/backup/always-triggers.txt, POLY-190 C10) holds public.ledger_account:ledger_account_46_contra@60', () => {
+    const list = readFileSync(join(ROOT, 'infra/backup/always-triggers.txt'), 'utf8').split('\n');
     expect(list).toContain('public.ledger_account:ledger_account_46_contra@60');
   });
   // Mutant: the column missing from the export (a restore from an export drops which accounts are contra).

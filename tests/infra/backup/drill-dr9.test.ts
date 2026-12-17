@@ -48,7 +48,7 @@ function plant(o: { rename?: (n: string) => string; replace?: Record<string, Buf
   for (const [n, b] of Object.entries(wal)) plantObject(fake, s.major, 'wal', n, b, up);
 }
 const DRILL = (extra: string[] = []) => ['--identity', lap.identity, '--read-credential', lap.credential, '--bucket', 'poly-test-bucket', '--box-credential', boxCred, '--instance', INSTANCE, ...extra];
-/** `--before` two minutes after a set's <TS>: R15a's T. The seed's last entry is posted just before that set's backup, so it is inside the 20-minute window whatever the suite's wall clock. */
+/** `--before` two minutes after a set's <TS>: DR4's T (POLY-190). The WAL's last heartbeat commit follows that set's backup within seconds, so R is inside DR4's window whatever the suite's wall clock. */
 const beforeOf = (set: Files) => ['--before', new Date(tsToMs(tsOf(Object.keys(set)[0]!)) + 120_000).toISOString().replace(/\.\d+Z$/, 'Z')];
 /** every result line of one id, in order (DR9 has one per instance) */
 const lines = (out: string, id: string) => out.split('\n').flatMap((l) => { const m = new RegExp(`^(PASS|FAIL|SKIP) ${id} ?(.*)$`).exec(l); return m ? [{ kind: m[1]!, text: m[2]! }] : []; });
@@ -73,7 +73,7 @@ describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real r
       const l = inst(dr9, which);
       expect(l?.text, JSON.stringify(dr9)).toMatch(/\bL4\b/);
       expect(l?.text).toMatch(/journal_entry_90_append_only[^,;]*\bD\b/); // the mode found: the non-default mode travelled through the dump's post-data and the base backup
-      expect(l?.text).not.toMatch(/\bL[0-3]\b|\bL5\b/); // nothing else is wrong with the ledger
+      expect(l?.text).not.toMatch(/\bL[0-3]\b/); // nothing else is wrong with the ledger (POLY-190: no L5 any more)
       expect(l?.text).not.toMatch(/journal_entry_(05|91|10|20|30)_/); // and no other trigger is named
     }
     expect(c.DR4?.kind, `DR4: ${JSON.stringify(c.DR4)}`).toBe('PASS'); // the run selected the faulted set and recovered its base through its WAL

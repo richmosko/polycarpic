@@ -6,6 +6,7 @@ import { moveAccount } from '@poly/ledger';
 import { readBody, refuse, reply, withHandle } from '../../../../../../../../lib/api/respond.ts';
 import { accountMoved, accountParams, moveAccountBody } from '../../../../../../../../lib/api/schemas.ts';
 import { answerMoveRefusal } from '../../../../../../../../lib/server/account-move.ts';
+import { isBusy } from '../../../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -22,6 +23,8 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       log.info('account.moved', { outcome: 'ok', entity_id: ids.data.id, accounts: done.rows.length });
       return reply(200, accountMoved.parse(done));
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       const answer = answerMoveRefusal(e);
       if (answer) return answer;
       throw e;

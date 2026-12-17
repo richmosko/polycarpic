@@ -5,6 +5,7 @@ import { withSession } from '@poly/db';
 import { editAccount, LedgerInputError, LedgerRefused, removeAccount, renameAccount, setAccountInactive } from '@poly/ledger';
 import { readBody, refuse, reply, withHandle } from '../../../../../../../lib/api/respond.ts';
 import { accountParams, patchAccountBody } from '../../../../../../../lib/api/schemas.ts';
+import { isBusy } from '../../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -18,9 +19,11 @@ const idsOf = (params: { id?: string; accountId?: string }): Ids | null => {
 
 /** A ledger refusal as the route answers it; anything else is rethrown (a logged 500). */
 function answer(e: unknown, removing: boolean): Response {
+  // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter (the lifecycle trigger takes it first).
+  if (isBusy(e)) return refuse(409, 'busy');
   if (e instanceof LedgerRefused) return refuse(404, 'not_found');
   if (e instanceof LedgerInputError) {
-    if (e.code === 'bad_name' || e.code === 'reserved_name' || e.code === 'not_editable' || e.code === 'has_balance') return refuse(422, e.code);
+    if (e.code === 'bad_name' || e.code === 'reserved_name' || e.code === 'not_editable' || e.code === 'has_balance' || e.code === 'parent_inactive') return refuse(422, e.code);
     if (e.code === 'has_children') return refuse(removing ? 409 : 422, 'has_children');
     if (e.code === 'duplicate') return refuse(409, 'duplicate');
     if (e.code === 'in_use') return refuse(409, 'in_use');

@@ -1,29 +1,29 @@
 ---
 id: POLY-189
 title: Ledger follow-ups 1
-status: backlog
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [ledger, db, security]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/258
 created: 2026-12-04
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
 
 ## Acceptance criteria
 
-- [ ] U2: the database does not force a replacement entry to carry a matching reversal; decide whether to enforce it in a trigger, and build or record the decision.
+- [x] U2: the database does not force a replacement entry to carry a matching reversal; decide whether to enforce it in a trigger, and build or record the decision. — built since (0054, 0055, 0057); confirmed as POLY-190 C14
 - [x] U5: a lint that keeps journal SQL inside `packages/ledger`, so posting order is not left to raw SQL elsewhere. — done in POLY-108 (`poly/journal-sql-in-ledger`)
-- [ ] U5: an idle-in-transaction timeout (and a lock timeout) for `poly_app`, so an abandoned transaction cannot hold a journal counter lock.
-- [ ] ARCH line 348 describes `poly_govern` through a session setting that the settings pin does not allow; align the text with the build.
+- [x] U5: an idle-in-transaction timeout (and a lock timeout) for `poly_app`, so an abandoned transaction cannot hold a journal counter lock. — moved to POLY-190 C6
+- [x] ARCH line 348 describes `poly_govern` through a session setting that the settings pin does not allow; align the text with the build. — moved to the POLY-190 ruling
 - [x] `packages/ledger/src/index.test.ts` is a stub; give the package entry a real test or remove the stub (architect F4). — done in POLY-108
-- [ ] The reversal's description text ("Reversal of <uuid>") goes to ux-designer for wording (architect F5).
-- [ ] seceng's requirements for POLY-114 are carried onto that issue: the tombstone is one-way, it is set before the first delete, and the purge tests re-run through the purge function.
+- [x] The reversal's description text ("Reversal of <uuid>") goes to ux-designer for wording (architect F5). — done in POLY-211 ("Reversal of JE-…")
+- [x] seceng's requirements for POLY-114 are carried onto that issue: the tombstone is one-way, it is set before the first delete, and the purge tests re-run through the purge function. — carried onto POLY-114, 2026-12-17
 
 ## Comments
 
@@ -127,3 +127,17 @@ To do: have the two checks share the balances' one pass, then re-measure on the 
 ### @team-lead — 2026-12-16
 
 From POLY-225's architecture verdict: search signs hand-entry amounts with one linkedLegs read per entity on the page (packages/ledger/src/search.ts, decorate). Bounded by a page of at most 50 rows; one statement over the bound entity list would make it constant.
+
+### @team-lead — 2026-12-16
+
+Split by the Principal's approval of the cut list, 2026-12-17 ("approve, file the later items and start loop 1"). Every open item now has one home, and this issue closes with POLY-190.
+
+- **POLY-190 (loop 1, Full):** transaction timeouts, imported lines' currency, zero-width characters, reactivation under an inactive parent, the gate-check and ALWAYS guards, the policy and guard-source pins, the verifier's false break, the status line, the mail importers, the query tags.
+- **POLY-244 (loop 2, Standard):** the chart read's shared pass and the ungroup race, with POLY-238's follow-ups.
+- **Own issues:** POLY-246 (double-post guard and Void), POLY-247 (chain-break notice), POLY-248 (export memory), POLY-249 (bank-reported balance), POLY-250 (export checker). The rules screen is POLY-197.
+- **POLY-245 (tidy-ups):** the rest. **POLY-187:** the CI items.
+- **Met since they were filed:** U2, the reversal wording, the db job's split (POLY-214), the `downgrade` tests (chain version 2, POLY-223). Dropped: the Posted read's two extra queries, ruled "watch" in POLY-218.
+
+### @team-lead — 2026-12-17
+
+Closed with POLY-190 (https://github.com/richmosko/polycarpic/pull/258); the other items moved to POLY-244 to POLY-250 and POLY-187.

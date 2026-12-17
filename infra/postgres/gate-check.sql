@@ -26,9 +26,6 @@ WITH logins AS (
          ('public.two_factor'), ('public.passkey')
 ), trig(tbl, name) AS (
   VALUES ('public.two_factor', 'two_factor_15_lock'), ('public.two_factor', 'two_factor_16_lock_delete'),
-         ('public.session', 'session_80_sign_in_record'),
-         ('app.sign_in_record', 'sign_in_record_05_refuse'), ('app.sign_in_record', 'sign_in_record_10_immutable'),
-         ('app.sign_in_record', 'sign_in_record_no_truncate'),
          ('public.two_factor', 'two_factor_80_sync'), ('public.passkey', 'passkey_80_sync'),
          ('public.two_factor', 'two_factor_85_step_up_spent'), ('app.step_up_totp', 'step_up_totp_10_forward'),
          ('app.step_up_pending', 'step_up_pending_resolved'),
@@ -347,11 +344,15 @@ WITH logins AS (
   -- The standing control is the hold itself: an unsent notice keeps its method off (an undeliverable notice is a runbook case).
   UNION ALL
   SELECT 'FAIL mail: ' || n || ' notices unsent for over an hour' FROM cnt WHERE k = 'mail_unsent' AND n > 0
-  -- 21. poly_auth's idle-in-transaction timeout (roles.sql)
+  -- 21. the runtime roles' transaction timeouts (roles.sql; POLY-190 C6)
   UNION ALL
-  SELECT 'FAIL role poly_auth: idle_in_transaction_session_timeout is not 15s'
+  SELECT 'FAIL role ' || w.role || ': ' || w.setting || ' is not ' || w.v
+  FROM (VALUES ('poly_app', 'idle_in_transaction_session_timeout', '30s'), ('poly_app', 'lock_timeout', '5s'),
+               ('poly_worker', 'idle_in_transaction_session_timeout', '60s'), ('poly_worker', 'lock_timeout', '5s'),
+               ('poly_operator', 'idle_in_transaction_session_timeout', '60s'), ('poly_operator', 'lock_timeout', '5s'),
+               ('poly_auth', 'idle_in_transaction_session_timeout', '15s'), ('poly_auth', 'lock_timeout', '5s')) w(role, setting, v)
   WHERE NOT EXISTS (SELECT 1 FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
-                    WHERE r.rolname = 'poly_auth' AND s.setdatabase = 0 AND 'idle_in_transaction_session_timeout=15s' = ANY (s.setconfig))
+                    WHERE r.rolname = w.role AND s.setdatabase = 0 AND (w.setting || '=' || w.v) = ANY (s.setconfig))
   -- 22-24. a missed purge shows as rows past their purge age
   UNION ALL
   SELECT 'FAIL purge: app.tx_identity holds ' || 'rows older than 6 hours' FROM cnt WHERE k = 'tx_identity' AND n > 0
@@ -359,15 +360,21 @@ WITH logins AS (
   SELECT 'FAIL purge: app.sign_in_record holds ' || 'rows older than 401 days' FROM cnt WHERE k = 'sign_in_record' AND n > 0
   UNION ALL
   SELECT 'FAIL purge: app.mail_outbox holds ' || 'sent rows older than 31 days' FROM cnt WHERE k = 'mail_sent_old' AND n > 0
-  -- 27. (POLY-220) the feed triggers are ENABLE ALWAYS (tgenabled A, not O): missing or in any other mode is a FAIL
+  -- 27. (POLY-190 C10) every trigger of backup/always-triggers.txt exists and is ENABLE ALWAYS (tgenabled A). gate-check.sh passes the list as
+  -- :always_triggers, space-joined; run without it, this script is a psql error, so the gate fails closed.
   UNION ALL
   SELECT 'FAIL trigger ' || v.name || ' on ' || v.tbl || ': ' ||
          CASE WHEN g.oid IS NULL THEN 'missing' ELSE 'tgenabled = ' || g.tgenabled::text || ', not A' END
-  FROM (VALUES ('public.custodial_feed_range', 'custodial_feed_range_10_guard'), ('public.custodial_feed_range', 'custodial_feed_range_50_audit'),
-               ('public.provider_connection', 'provider_connection_46_feed_end'), ('public.journal_entry', 'journal_entry_48_import_feed'),
-               ('public.draft', 'draft_48_import_feed')) v(tbl, name)
+  FROM (SELECT split_part(e, ':', 1) AS tbl, split_part(e, ':', 2) AS name FROM string_to_table(:'always_triggers', ' ') e) v
   LEFT JOIN pg_trigger g ON g.tgrelid = to_regclass(v.tbl) AND g.tgname = v.name AND NOT g.tgisinternal
   WHERE g.oid IS NULL OR g.tgenabled <> 'A'
+  -- 30. (POLY-190 seceng S11b) a short list is caught too: a trigger on a ledger table that the list does not name must still be ENABLE ALWAYS
+  UNION ALL
+  SELECT 'FAIL trigger ' || g.tgname || ' on ' || n.nspname || '.' || c.relname || ': not on the list, tgenabled = ' || g.tgenabled::text || ', not A'
+  FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE NOT g.tgisinternal AND g.tgenabled <> 'A' AND n.nspname = 'public'
+    AND c.relname IN ('journal_entry', 'journal_line', 'ledger_account', 'entity_journal_counter', 'journal_chain', 'journal_entry_original')
+    AND (n.nspname || '.' || c.relname || ':' || g.tgname) <> ALL (string_to_array(:'always_triggers', ' '))
   -- 28. (POLY-220) the guard is a SECURITY INVOKER function owned by poly_owner
   UNION ALL
   SELECT 'FAIL function app.guard_feed_range(): ' || CASE WHEN p.prosecdef THEN 'is SECURITY DEFINER' ELSE 'owner is ' || pg_get_userbyid(p.proowner) || ', not poly_owner' END

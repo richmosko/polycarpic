@@ -283,17 +283,29 @@ done
 report H8 "spool contents" "$h8" "a stale or stray spool file means an interrupted writer: inspect it, move it out, and run the backup again (INFRA §6.1)"
 
 # ------------------------------------------------------------------ H16 backup units
-# The four unit files equal the bundle's copies. Whether the timers are enabled is the first deploy's line, not this check's.
+# The unit files equal the bundle's copies. Whether the backup and uploader timers are enabled is the first deploy's line, not this check's.
+# The WAL heartbeat timer is this check's too (POLY-190 S4): without it DR4 cannot tell an idle box from lost WAL. It runs for prod only.
 h16=''
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd / # G11: the caller's directory decides nothing (`here` is absolute)
-for u in polycarpic-backup.service polycarpic-backup.timer polycarpic-uploader.service polycarpic-uploader.timer; do
+prod_current=/var/lib/polycarpic/state/deploy/prod/current
+for u in polycarpic-backup.service polycarpic-backup.timer polycarpic-uploader.service polycarpic-uploader.timer polycarpic-walbeat.service polycarpic-walbeat.timer; do
   inst=/etc/systemd/system/$u
-  if [ ! -f "$inst" ]; then h16="$h16 $u is not installed;"; continue; fi
+  if [ ! -f "$inst" ]; then
+    # the heartbeat is prod's: a box with no prod release that has not had the host stage since the units were added lacks nothing yet
+    case "$u" in polycarpic-walbeat.*) [ -f "$prod_current" ] || continue ;; esac
+    h16="$h16 $u is not installed;"; continue
+  fi
   cmp -s "$here/backup/systemd/$u" "$inst" || h16="$h16 $u differs from the bundle copy;"
   [ "$(stat -c '%a %u:%g' "$inst")" = "644 0:0" ] || h16="$h16 $u is $(stat -c '%a %u:%g' "$inst") (want 644 0:0);"
 done
-report H16 "backup units" "$h16" "rerun: sudo bash provision.sh --stage host ... (installs the unit files from the bundle)"
+if [ -f "$prod_current" ]; then
+  systemctl is-enabled --quiet polycarpic-walbeat.timer 2> /dev/null || h16="$h16 polycarpic-walbeat.timer is not enabled;"
+  systemctl is-active --quiet polycarpic-walbeat.timer 2> /dev/null || h16="$h16 polycarpic-walbeat.timer is not active;"
+  # a beat that fails shows here, before a drill does (a unit that has not run yet reads success)
+  [ "$(systemctl show -p Result --value polycarpic-walbeat.service 2> /dev/null)" = success ] || h16="$h16 the last polycarpic-walbeat.service run failed (journalctl -u polycarpic-walbeat.service);"
+fi
+report H16 "backup units" "$h16" "rerun: sudo bash provision.sh --stage host ... (installs the unit files from the bundle); for the heartbeat: sudo systemctl enable --now polycarpic-walbeat.timer"
 
 # ------------------------------------------------------------------ H17 deploy units and policy (POLY-100 R11)
 h17=''

@@ -627,7 +627,8 @@ class Status(OpsTest):
         self.assertTrue(all(sql.startswith("SET default_transaction_read_only = on;") for _, sql in asked))
 
     def test_ledger_ok_when_no_entity_is_old_enough_to_have_been_checked(self):
-        self.assertEqual(self.ledger_line("3|0|0|\n"), line("OK", "ledger", "prod", "3 entities verified, none checked yet"))
+        self.assertEqual(self.ledger_line("3|0|0|\n"), line("OK", "ledger", "prod", "3 live entities, none verified yet (all under 8d old)"))
+        self.assertEqual(self.ledger_line("0|0|0|\n"), line("OK", "ledger", "prod", "no live entities"))
 
     def test_ledger_stale_is_red_with_the_counts_and_the_oldest_time(self):
         old = int((NOW - H(days=9)).timestamp())

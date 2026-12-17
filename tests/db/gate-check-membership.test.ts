@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
+import { gateSql } from './helpers/gate-sql';
 import { psql, ROOT, server } from './helpers/pg';
 
 const SCRIPT = join(ROOT, 'infra', 'postgres', 'gate-check.sh');
@@ -17,7 +18,7 @@ function gate(db: string) {
   return { code: r.status, out: r.stdout.trim() };
 }
 
-const GATE_SQL = readFileSync(join(ROOT, 'infra', 'postgres', 'gate-check.sql'), 'utf8');
+const GATE_SQL = gateSql(); // POLY-190: with the trigger list bound, as gate-check.sh binds it
 const memberPlants: [string, string, string][] = [
   ['poly_auth granted poly_govern WITH INHERIT FALSE, SET TRUE (SET ROLE reach no privilege check sees)', 'GRANT poly_govern TO poly_auth WITH INHERIT FALSE, SET TRUE', 'membership: poly_auth holds poly_govern'],
   ['poly_worker granted pg_write_all_data', 'GRANT pg_write_all_data TO poly_worker', 'membership: poly_worker holds pg_write_all_data'],

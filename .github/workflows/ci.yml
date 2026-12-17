@@ -282,7 +282,8 @@ jobs:
         run: pnpm audit --audit-level high
 
       - name: Audit exemption guards
-        if: needs.changes.outputs.node == 'true' || needs.changes.outputs.image == 'true'
+        # not when `ci` changed: the whole tests/ci suite in the next step runs this file
+        if: needs.changes.outputs.node == 'true' && needs.changes.outputs.ci != 'true' || needs.changes.outputs.image == 'true' && needs.changes.outputs.ci != 'true'
         run: pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/audit-exemption.test.ts
 
       - name: CI scripts and workflow-structure suite
@@ -839,7 +840,7 @@ jobs:
 
   # POLY-184 B1: the backup, uploader, restore and drill container tests run in a job of their own, in parallel with `image` (they build their own images and
   # use none of the image job's). Same gate as before (the backup key), contents: read, no secret, no cache, no step-level `if:`; `app` requires it.
-  # POLY-229: four shards side by side on four runners (infra/ci/backup-shards.mjs, balanced from measured per-file times); `needs.backup.result`
+  # POLY-229, POLY-190: five shards side by side on five runners (infra/ci/backup-shards.mjs, balanced from measured per-file times); `needs.backup.result`
   # of the matrix is red when any shard is red or cancelled, so the `app` aggregate covers all of them.
   backup:
     name: backup
@@ -850,7 +851,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     permissions:
       contents: read
     steps:
@@ -894,6 +895,17 @@ jobs:
 
       - name: Preflight (every backup test file is in exactly one shard, before any container starts)
         run: pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/backup-shards.test.ts
+
+      # POLY-190 C5: the `lint` job's eslint and type steps do not reach tests/infra/backup, and this job's filter does.
+      - name: Type check and lint the backup tests
+        env:
+          BACKUP_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          # once a run, in the lightest shard (5); no `if:` in this job (tests/ci/backup-job.test.ts)
+          [ "$BACKUP_SHARD" = 5 ] || exit 0
+          pnpm exec tsc -p tests/infra/backup
+          pnpm exec eslint tests/infra/backup
 
       - name: Backup, uploader, restore and drill container tests (this shard's files)
         env:

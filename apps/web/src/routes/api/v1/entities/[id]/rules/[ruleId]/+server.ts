@@ -3,8 +3,9 @@ import { HttpError } from '@poly/auth/web';
 import { withSession } from '@poly/db';
 import { refusalOf, removeRule } from '@poly/posting';
 import { answerRefusal } from '../../../../../../../lib/api/posting.ts';
-import { reply, withHandle } from '../../../../../../../lib/api/respond.ts';
+import { refuse, reply, withHandle } from '../../../../../../../lib/api/respond.ts';
 import { ruleParams, ruleVersion } from '../../../../../../../lib/api/schemas.ts';
+import { isBusy } from '../../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -19,6 +20,8 @@ export const DELETE: RequestHandler = ({ locals, params, request, url }) =>
       await withSession(handle, (tx) => removeRule(tx, ids.data.id, ids.data.ruleId, version.data));
       return reply(200, {});
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       const refusal = refusalOf(e);
       if (!refusal) throw e;
       return answerRefusal(refusal);

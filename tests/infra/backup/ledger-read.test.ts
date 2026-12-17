@@ -57,13 +57,14 @@ function checkWithFailure(inst: 'dump' | 'base', failOn: string, errexit: boolea
 describe('D1: a read that fails is a FAIL part, never a pass and never an abort (R15 6b, exact texts)', () => {
   // the SQL text that picks each sub-check's query out of the lib
   const READS: Array<{ id: string; failOn: string; text: (inst: string) => string }> = [
-    { id: 'L1', failOn: 'having count(l.id) < 2', text: (i) => `${i}: L1 could not be read; newest entry ${NEWEST}` },
-    { id: 'L2', failOn: 'from public.journal_line group by entity_id having sum(base_amount)', text: (i) => `${i}: L2 could not be read; newest entry ${NEWEST}` },
-    { id: 'L3', failOn: 'min(journal_number) <> 1', text: (i) => `${i}: L3 could not be read; newest entry ${NEWEST}` },
-    { id: 'L4', failOn: 'from pg_trigger', text: (i) => `${i}: L4 could not be read; newest entry ${NEWEST}` },
-    { id: 'L5', failOn: 'max(created_at)', text: (i) => `${i}: L5 could not be read; newest entry unknown` },
-    { id: 'L0 counts', failOn: 'select count(*) from public.journal_entry', text: (i) => `${i}: L0 could not be read; newest entry ${NEWEST}` },
-    { id: 'L0 tables', failOn: "to_regclass('public.journal_entry')", text: (i) => `${i}: L0 could not be read; newest entry unknown` },
+    // POLY-190 C4: each call is picked by its tag, never by its query text
+    { id: 'L1', failOn: '/* L1 */', text: (i) => `${i}: L1 could not be read; newest entry ${NEWEST}` },
+    { id: 'L2', failOn: '/* L2 */', text: (i) => `${i}: L2 could not be read; newest entry ${NEWEST}` },
+    { id: 'L3', failOn: '/* L3N */', text: (i) => `${i}: L3 could not be read; newest entry ${NEWEST}` },
+    { id: 'L4', failOn: '/* L4T */', text: (i) => `${i}: L4 could not be read; newest entry ${NEWEST}` },
+    { id: 'L0 newest', failOn: '/* L0N */', text: (i) => `${i}: L0 could not be read; newest entry unknown` }, // POLY-190: L5 removed, the newest entry is L0's information
+    { id: 'L0 counts', failOn: '/* L0J */', text: (i) => `${i}: L0 could not be read; newest entry ${NEWEST}` },
+    { id: 'L0 tables', failOn: '/* L0M */', text: (i) => `${i}: L0 could not be read; newest entry unknown` },
   ];
   for (const rd of READS) {
     for (const errexit of [true, false]) {
@@ -78,18 +79,18 @@ describe('D1: a read that fails is a FAIL part, never a pass and never an abort 
     }
   }
 
-  it('a REAL drill whose dump-instance newest-entry read fails: the dump line FAILs `L5 could not be read`, the base line still PASSES, DR10 to DR12 print, the report is written, `DRILL FAILED: DR9`, exit 1 (not 2)', () => {
+  it('a REAL drill whose dump-instance newest-entry read fails: the dump line FAILs `L0 could not be read`, the base line still PASSES, DR10 to DR12 print, the report is written, `DRILL FAILED: DR9`, exit 1 (not 2)', () => {
     const up = tsToMs(tsOf(Object.keys(SET)[0]!)) + 60_000;
     for (const [n, b] of Object.entries(SET)) plantObject(fake, s.major, 'dump', n, b, up);
     for (const [n, b] of Object.entries(WAL)) plantObject(fake, s.major, 'wal', n, b, up);
     const before = new Date(tsToMs(tsOf(Object.keys(SET)[0]!)) + 120_000).toISOString().replace(/\.\d+Z$/, 'Z');
     const report = join(lap.dir, 'unreadable-report.md');
     const r = lap.run('drill.sh', ['--identity', lap.identity, '--read-credential', lap.credential, '--bucket', 'poly-test-bucket', '--box-credential', boxCred, '--instance', INSTANCE, '--before', before, '--report', report],
-      { env: { POLY107_FAIL_ON: 'max(created_at)', POLY107_FAIL_NTH: '1' } });
+      { env: { POLY107_FAIL_ON: '/* L0N */', POLY107_FAIL_NTH: '1' } }); // POLY-190 C4: picked by its tag
     expect(existsSync(join(lap.dir, 'failn')), 'the docker shim saw a call containing the failing text').toBe(true);
     const dr9 = r.out.split('\n').flatMap((l) => { const m = /^(PASS|FAIL|SKIP) DR9 (.*)$/.exec(l); return m ? [{ kind: m[1]!, text: m[2]! }] : []; });
     expect(dr9.map((l) => l.kind), r.out.slice(-1800) + r.err.slice(-500)).toEqual(['FAIL', 'PASS']);
-    expect(dr9[0]!.text).toBe('dump: L5 could not be read; newest entry unknown');
+    expect(dr9[0]!.text).toBe('dump: L0 could not be read; newest entry unknown');
     for (const id of ['DR10', 'DR11', 'DR12']) expect(r.out, id).toMatch(new RegExp(`^(PASS|FAIL|SKIP) ${id}\\b`, 'm'));
     expect({ code: r.code, last: r.out.trim().split('\n').pop() }).toEqual({ code: 1, last: 'DRILL FAILED: DR9' });
     expect(existsSync(report)).toBe(true);
@@ -105,7 +106,7 @@ describe('L4: an answer that is not one known mode a listed trigger is unreadabl
     const shim = join(lap.dir, 'answershim'); sh('mkdir', ['-p', shim]);
     const real = sh('bash', ['-c', 'command -v docker']).out.trim();
     const fired = join(shim, 'fired'); rmSync(fired, { force: true });
-    writeFileSync(join(shim, 'docker'), `#!/bin/bash\nif [[ "$*" == *'from pg_trigger'* ]]; then echo fired >> '${fired}'; '${real}' "$@" | ${filter}; exit 0; fi\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    writeFileSync(join(shim, 'docker'), `#!/bin/bash\nif [[ "$*" == *'/* L4T */'* ]]; then echo fired >> '${fired}'; '${real}' "$@" | ${filter}; exit 0; fi\nexec '${real}' "$@"\n`, { mode: 0o755 });
     const script = `HERE='${infra}'; . "$HERE/backup/restore-lib.sh"; res() { printf '%s %s %s\\n' "$1" "$2" "$3"; }; LEDGER_DB=lr_base ledger_check dump ${pgContainer()} '${TB}'`;
     const r = sh('bash', ['-c', script], { env: { PATH: `${shim}:${process.env.PATH}` } });
     const m = /^(PASS|FAIL|SKIP) DR9 (.*)$/m.exec(r.out);

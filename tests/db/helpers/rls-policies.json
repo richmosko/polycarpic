@@ -1,0 +1,2804 @@
+{
+ "policies": [
+  {
+   "schema": "app",
+   "table": "connection_request",
+   "name": "connection_request_authz_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "connection_request",
+   "name": "connection_request_authz_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "connection_request",
+   "name": "connection_request_authz_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "email_challenge",
+   "name": "email_challenge_govern_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "email_challenge",
+   "name": "email_challenge_govern_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "email_challenge",
+   "name": "email_challenge_govern_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "email_challenge",
+   "name": "email_challenge_govern_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "enrolment_grant",
+   "name": "enrolment_grant_govern_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "enrolment_grant",
+   "name": "enrolment_grant_govern_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "enrolment_grant",
+   "name": "enrolment_grant_govern_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "enrolment_grant",
+   "name": "enrolment_grant_govern_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "entity_write_seq",
+   "name": "entity_write_seq_govern_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "entity_write_seq",
+   "name": "entity_write_seq_journal_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": null,
+   "with_check": "seq = 0"
+  },
+  {
+   "schema": "app",
+   "table": "entity_write_seq",
+   "name": "entity_write_seq_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "entity_write_seq",
+   "name": "entity_write_seq_journal_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "entity_write_seq",
+   "name": "entity_write_seq_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "entity_write_seq",
+   "name": "entity_write_seq_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "export_begun",
+   "name": "export_begun_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "export_begun",
+   "name": "export_begun_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "export_begun",
+   "name": "export_begun_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "instance_setting",
+   "name": "instance_setting_govern_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "job_grant",
+   "name": "job_grant_authz_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "job_grant",
+   "name": "job_grant_authz_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "job_grant",
+   "name": "job_grant_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "job_grant",
+   "name": "job_grant_authz_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "mail_outbox",
+   "name": "mail_outbox_govern_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "mail_outbox",
+   "name": "mail_outbox_govern_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "mail_outbox",
+   "name": "mail_outbox_govern_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "mail_outbox",
+   "name": "mail_outbox_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "mail_outbox",
+   "name": "mail_outbox_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "mail_outbox",
+   "name": "mail_outbox_verify_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": null,
+   "with_check": "kind = 'ledger_chain_break' AND to_address = (SELECT u.email FROM public.\"user\" u WHERE u.id = mail_outbox.user_id) AND EXISTS ( SELECT 1 FROM public.membership m WHERE m.user_id = mail_outbox.user_id AND m.role = 'owner' AND m.entity_id::text = mail_outbox.payload ->> 'entity_id')"
+  },
+  {
+   "schema": "app",
+   "table": "method_hold",
+   "name": "method_hold_govern_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "method_hold",
+   "name": "method_hold_govern_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "method_hold",
+   "name": "method_hold_govern_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "reset_code",
+   "name": "reset_code_govern",
+   "permissive": "PERMISSIVE",
+   "cmd": "ALL",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "second_step_streak",
+   "name": "second_step_streak_govern",
+   "permissive": "PERMISSIVE",
+   "cmd": "ALL",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "session_handle",
+   "name": "session_handle_attach",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "session_handle",
+   "name": "session_handle_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "sign_in_record",
+   "name": "sign_in_record_append",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "sign_in_record",
+   "name": "sign_in_record_purge",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "sign_in_record",
+   "name": "sign_in_record_purge_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "step_up_challenge",
+   "name": "step_up_challenge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "step_up_challenge",
+   "name": "step_up_challenge_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "step_up_challenge",
+   "name": "step_up_challenge_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "step_up_pending",
+   "name": "step_up_pending_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "step_up_pending",
+   "name": "step_up_pending_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "step_up_pending",
+   "name": "step_up_pending_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "step_up_totp",
+   "name": "step_up_totp_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "step_up_totp",
+   "name": "step_up_totp_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "step_up_totp",
+   "name": "step_up_totp_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "app",
+   "table": "tx_identity",
+   "name": "tx_identity_enter",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": null,
+   "with_check": "xid = pg_catalog.pg_current_xact_id()"
+  },
+  {
+   "schema": "app",
+   "table": "tx_identity",
+   "name": "tx_identity_own",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app",
+    "poly_auth",
+    "poly_authz",
+    "poly_govern",
+    "poly_graph",
+    "poly_journal",
+    "poly_purge",
+    "poly_rollup",
+    "poly_stake",
+    "poly_verify",
+    "poly_worker"
+   ],
+   "qual": "xid = pg_catalog.pg_current_xact_id_if_assigned()",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "tx_identity",
+   "name": "tx_identity_purge",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "created_at < pg_catalog.now() - interval '1 hour' AND pg_catalog.pg_xact_status(xid) IS DISTINCT FROM 'in progress'",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "tx_identity",
+   "name": "tx_identity_purge_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "audit_event",
+   "name": "audit_event_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "audit_event",
+   "name": "audit_event_second_step_govern",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "kind IN ('second_step.method_added', 'second_step.method_removed')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "audit_event",
+   "name": "audit_event_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = ANY (((SELECT app.role_entities('owner')))::uuid[]) OR(actor_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id)))",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "audit_event",
+   "name": "audit_event_verify_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": null,
+   "with_check": "actor = 'system' AND entity_id IS NOT NULL AND kind IN ('ledger.chain_break', 'ledger.chain_verified')"
+  },
+  {
+   "schema": "public",
+   "table": "audit_event",
+   "name": "audit_event_verify_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": "kind IN ('ledger.chain_break', 'ledger.chain_verified')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "chart_template",
+   "name": "chart_template_app_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "chart_template",
+   "name": "chart_template_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "chart_template_account",
+   "name": "chart_template_account_app_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "chart_template_account",
+   "name": "chart_template_account_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "chart_template_for_type",
+   "name": "chart_template_for_type_app_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "chart_template_for_type",
+   "name": "chart_template_for_type_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "custodial_account",
+   "name": "custodial_account_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "custodial_account",
+   "name": "custodial_account_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "custodial_account",
+   "name": "custodial_account_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "custodial_account",
+   "name": "custodial_account_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "custodial_account",
+   "name": "custodial_account_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "custodial_account",
+   "name": "custodial_account_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "custodial_feed_range",
+   "name": "custodial_feed_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "custodial_feed_range",
+   "name": "custodial_feed_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "custodial_feed_range",
+   "name": "custodial_feed_range_journal_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "custodial_feed_range",
+   "name": "custodial_feed_range_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "custodial_feed_range",
+   "name": "custodial_feed_range_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "draft",
+   "name": "draft_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "draft",
+   "name": "draft_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "draft",
+   "name": "draft_journal_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "draft",
+   "name": "draft_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "draft",
+   "name": "draft_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "draft_line",
+   "name": "draft_line_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "draft_line",
+   "name": "draft_line_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "draft_line",
+   "name": "draft_line_journal_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "draft_line",
+   "name": "draft_line_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "draft_line",
+   "name": "draft_line_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_govern_lock",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "false"
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_govern_lock_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.current_user_id() IS NOT NULL AND (self_user_id IS NULL OR self_user_id = app.current_user_id())"
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_provision_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "self_user_id = app.current_user_id()"
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_provision_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "self_user_id = app.current_user_id()",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_purge_tombstones",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "purged_at IS NOT NULL",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(id, 'owner')",
+   "with_check": "app.has_role(id, 'owner')"
+  },
+  {
+   "schema": "public",
+   "table": "entity",
+   "name": "entity_verify_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_journal_counter",
+   "name": "counter_govern_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_journal_counter",
+   "name": "counter_journal_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": null,
+   "with_check": "last_number = 0 AND head_number = 0 AND head_hash = pg_catalog.sha256(pg_catalog.convert_to('polycarpic.ledger.chain.seed.v1', 'UTF8') || pg_catalog.uuid_send(entity_id))"
+  },
+  {
+   "schema": "public",
+   "table": "entity_journal_counter",
+   "name": "counter_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_journal_counter",
+   "name": "counter_journal_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "entity_journal_counter",
+   "name": "counter_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_journal_counter",
+   "name": "counter_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_journal_counter",
+   "name": "counter_verify_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_journal_counter",
+   "name": "entity_journal_counter_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_type",
+   "name": "entity_type_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_type",
+   "name": "entity_type_govern_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "system_key = 'person'",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_type",
+   "name": "entity_type_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "system_key IS NULL AND owner_user_id = app.current_user_id()"
+  },
+  {
+   "schema": "public",
+   "table": "entity_type",
+   "name": "entity_type_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_type",
+   "name": "entity_type_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "owner_user_id IS NULL OR owner_user_id = app.current_user_id() OR id IN (SELECT type_id FROM public.entity)",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "import_batch",
+   "name": "import_batch_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "import_batch",
+   "name": "import_batch_worker_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": null,
+   "with_check": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "import_batch",
+   "name": "import_batch_worker_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "import_batch",
+   "name": "import_batch_worker_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')",
+   "with_check": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_bootstrap_revoke",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "issued_via = 'bootstrap' AND claimed_at IS NULL",
+   "with_check": "issued_via = 'bootstrap' AND claimed_at IS NULL AND revoked_at IS NOT NULL"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_arm",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "issued_via = 'owner' AND revoked_at IS NULL AND accepted_at IS NULL AND declined_at IS NULL",
+   "with_check": "issued_via = 'owner' AND token_hash IS NOT NULL AND revoked_at IS NULL"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_cap",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "issued_via = 'owner' AND claimed_at IS NULL AND revoked_at IS NULL AND declined_at IS NULL",
+   "with_check": "issued_via = 'owner' AND claimed_at IS NULL AND cap_refused_at IS NOT NULL"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_consent",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "issued_via = 'owner' AND revoked_at IS NULL AND accepted_at IS NULL AND declined_at IS NULL",
+   "with_check": "issued_via = 'owner' AND claimed_user_id = app.current_user_id() AND consented_at IS NOT NULL"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_decline",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "issued_via = 'owner' AND revoked_at IS NULL AND accepted_at IS NULL AND declined_at IS NULL AND app.current_user_id() IS NOT NULL",
+   "with_check": "issued_via = 'owner' AND declined_at IS NOT NULL"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_issue",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "issued_via = 'owner' AND entity_id IS NOT NULL AND inviter_user_id = app.current_user_id() AND token_hash IS NULL AND claimed_at IS NULL AND consented_at IS NULL AND accepted_at IS NULL AND revoked_at IS NULL AND declined_at IS NULL"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_signup",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "revoked_at IS NULL AND accepted_at IS NULL AND declined_at IS NULL",
+   "with_check": "signup_user_id = app.current_user_id()"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_transition_revoke",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "issued_via = 'owner' AND entity_id IS NOT NULL AND revoked_at IS NULL AND accepted_at IS NULL",
+   "with_check": "issued_via = 'owner' AND revoked_at IS NOT NULL"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": "claimed_user_id = app.current_user_id()"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_govern_withdraw",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "issued_via = 'owner' AND revoked_at IS NULL AND accepted_at IS NULL AND declined_at IS NULL",
+   "with_check": "issued_via = 'owner' AND revoked_at IS NOT NULL AND revoked_reason IN ('withdrawn', 'replaced')"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'owner') AND inviter_user_id = app.current_user_id()"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_operator_issue",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "entity_id IS NULL AND inviter_user_id IS NULL AND issued_via IN ('operator', 'bootstrap') AND role = 'viewer' AND app.current_user_id() IS NULL"
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'owner')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "invitation",
+   "name": "invitation_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'owner')",
+   "with_check": "app.has_role(entity_id, 'owner')"
+  },
+  {
+   "schema": "public",
+   "table": "journal_chain",
+   "name": "journal_chain_govern_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_chain",
+   "name": "journal_chain_journal_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "journal_chain",
+   "name": "journal_chain_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_chain",
+   "name": "journal_chain_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_chain",
+   "name": "journal_chain_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_chain",
+   "name": "journal_chain_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_chain",
+   "name": "journal_chain_verify_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry",
+   "name": "journal_entry_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry",
+   "name": "journal_entry_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry",
+   "name": "journal_entry_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry",
+   "name": "journal_entry_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry",
+   "name": "journal_entry_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry",
+   "name": "journal_entry_verify_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry_original",
+   "name": "journal_entry_original_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry_original",
+   "name": "journal_entry_original_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry_original",
+   "name": "journal_entry_original_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry_original",
+   "name": "journal_entry_original_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry_original",
+   "name": "journal_entry_original_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_entry_original",
+   "name": "journal_entry_original_verify_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_line",
+   "name": "journal_line_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "journal_line",
+   "name": "journal_line_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_line",
+   "name": "journal_line_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_line",
+   "name": "journal_line_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_line",
+   "name": "journal_line_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "journal_line",
+   "name": "journal_line_verify_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_journal_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "system_key IS NULL AND custodial_account_id IS NULL AND app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_journal_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": "system_key IS NULL AND custodial_account_id IS NULL AND app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_seed_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "ledger_account",
+   "name": "ledger_account_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'owner')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_govern_export_owners",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "role = 'owner' AND EXISTS ( SELECT 1 FROM app.export_begun b WHERE b.xid = pg_catalog.pg_current_xact_id_if_assigned() AND b.for_entity = membership.entity_id AND b.user_id = app.current_user_id())",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_govern_own_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "user_id = app.current_user_id()",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_raise_invited",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "user_id = app.current_user_id()",
+   "with_check": "user_id = app.current_user_id() AND EXISTS ( SELECT 1 FROM public.invitation i WHERE i.entity_id = membership.entity_id AND i.claimed_user_id = membership.user_id AND i.role = membership.role AND i.accepted_at = pg_catalog.now() AND i.revoked_at IS NULL)"
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_seat",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "user_id = app.current_user_id() AND role = 'owner' AND app.founder_seat_open(membership.entity_id)"
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_seat_invited",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "user_id = app.current_user_id() AND EXISTS ( SELECT 1 FROM public.invitation i WHERE i.entity_id = membership.entity_id AND i.claimed_user_id = membership.user_id AND i.role = membership.role AND i.accepted_at = pg_catalog.now() AND i.revoked_at IS NULL)"
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "(user_id = app.current_user_id() AND app.has_role(entity_id, 'viewer')) OR app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'owner')",
+   "with_check": "app.has_role(entity_id, 'owner')"
+  },
+  {
+   "schema": "public",
+   "table": "membership",
+   "name": "membership_verify_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": "role = 'owner'",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "notification",
+   "name": "notification_govern_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": null,
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "notification",
+   "name": "notification_govern_own_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "recipient_user_id = app.current_user_id()",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "notification",
+   "name": "notification_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "notification",
+   "name": "notification_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))",
+   "with_check": "recipient_user_id = app.current_user_id()"
+  },
+  {
+   "schema": "public",
+   "table": "notification",
+   "name": "notification_verify_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_verify"
+   ],
+   "qual": null,
+   "with_check": "kind = 'ledger.chain_break' AND EXISTS ( SELECT 1 FROM public.membership m WHERE m.entity_id = notification.entity_id AND m.user_id = notification.recipient_user_id AND m.role = 'owner')"
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
+   "name": "provider_account_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
+   "name": "provider_account_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
+   "name": "provider_account_journal_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
+   "name": "provider_account_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
+   "name": "provider_account_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
+   "name": "provider_account_worker_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": null,
+   "with_check": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
+   "name": "provider_account_worker_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
+   "name": "provider_account_worker_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')",
+   "with_check": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "provider_category_map",
+   "name": "provider_category_map_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_category_map",
+   "name": "provider_category_map_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "provider_category_map",
+   "name": "provider_category_map_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_category_map",
+   "name": "provider_category_map_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_category_map",
+   "name": "provider_category_map_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_category_map",
+   "name": "provider_category_map_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "provider_connection",
+   "name": "provider_connection_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_connection",
+   "name": "provider_connection_authz_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": "true"
+  },
+  {
+   "schema": "public",
+   "table": "provider_connection",
+   "name": "provider_connection_govern_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_connection",
+   "name": "provider_connection_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager') AND linked_by_user_id = app.current_user_id() AND app.recent_auth_ok()"
+  },
+  {
+   "schema": "public",
+   "table": "provider_connection",
+   "name": "provider_connection_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_connection",
+   "name": "provider_connection_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_connection",
+   "name": "provider_connection_worker_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": "entity_id = app.job_entity_id() AND id = app.job_connection_id() AND app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "raw_transaction",
+   "name": "raw_transaction_journal_flip",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "status = 'unposted'",
+   "with_check": "status = 'posted'"
+  },
+  {
+   "schema": "public",
+   "table": "raw_transaction",
+   "name": "raw_transaction_journal_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "raw_transaction",
+   "name": "raw_transaction_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "raw_transaction",
+   "name": "raw_transaction_worker_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": null,
+   "with_check": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "raw_transaction",
+   "name": "raw_transaction_worker_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": "entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "raw_transaction_payload",
+   "name": "raw_transaction_payload_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "raw_transaction_payload",
+   "name": "raw_transaction_payload_worker_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": null,
+   "with_check": "entity_id = app.job_entity_id() AND app.has_role(entity_id, 'manager') AND EXISTS (SELECT 1 FROM public.raw_transaction r WHERE r.entity_id = raw_transaction_payload.entity_id AND r.id = raw_transaction_payload.raw_transaction_id AND r.connection_id = app.job_connection_id())"
+  },
+  {
+   "schema": "public",
+   "table": "raw_transaction_payload",
+   "name": "raw_transaction_payload_worker_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_worker"
+   ],
+   "qual": "entity_id = app.job_entity_id() AND app.has_role(entity_id, 'manager') AND EXISTS (SELECT 1 FROM public.raw_transaction r WHERE r.entity_id = raw_transaction_payload.entity_id AND r.id = raw_transaction_payload.raw_transaction_id AND r.connection_id = app.job_connection_id())",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "rule",
+   "name": "rule_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "rule",
+   "name": "rule_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "rule",
+   "name": "rule_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "entity_id = any (((SELECT app.visible_entities()))::uuid[])",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "tax_tag",
+   "name": "tax_tag_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app",
+    "poly_journal"
+   ],
+   "qual": "true",
+   "with_check": null
+  }
+ ],
+ "tables": [
+  [
+   "app.connection_request",
+   "on",
+   "force"
+  ],
+  [
+   "app.credential_public_key",
+   "off",
+   "noforce"
+  ],
+  [
+   "app.email_challenge",
+   "on",
+   "force"
+  ],
+  [
+   "app.enrolment_grant",
+   "on",
+   "force"
+  ],
+  [
+   "app.entity_write_seq",
+   "on",
+   "force"
+  ],
+  [
+   "app.export_begun",
+   "on",
+   "force"
+  ],
+  [
+   "app.instance_setting",
+   "on",
+   "force"
+  ],
+  [
+   "app.job_grant",
+   "on",
+   "force"
+  ],
+  [
+   "app.mail_outbox",
+   "on",
+   "force"
+  ],
+  [
+   "app.method_hold",
+   "on",
+   "force"
+  ],
+  [
+   "app.reset_code",
+   "on",
+   "force"
+  ],
+  [
+   "app.second_step_streak",
+   "on",
+   "force"
+  ],
+  [
+   "app.session_handle",
+   "on",
+   "force"
+  ],
+  [
+   "app.sign_in_record",
+   "on",
+   "force"
+  ],
+  [
+   "app.step_up_challenge",
+   "on",
+   "force"
+  ],
+  [
+   "app.step_up_pending",
+   "on",
+   "force"
+  ],
+  [
+   "app.step_up_totp",
+   "on",
+   "force"
+  ],
+  [
+   "app.tx_identity",
+   "on",
+   "force"
+  ],
+  [
+   "public.account",
+   "off",
+   "noforce"
+  ],
+  [
+   "public.audit_event",
+   "on",
+   "force"
+  ],
+  [
+   "public.chart_template",
+   "on",
+   "force"
+  ],
+  [
+   "public.chart_template_account",
+   "on",
+   "force"
+  ],
+  [
+   "public.chart_template_for_type",
+   "on",
+   "force"
+  ],
+  [
+   "public.custodial_account",
+   "on",
+   "force"
+  ],
+  [
+   "public.custodial_feed_range",
+   "on",
+   "force"
+  ],
+  [
+   "public.draft",
+   "on",
+   "force"
+  ],
+  [
+   "public.draft_line",
+   "on",
+   "force"
+  ],
+  [
+   "public.entity",
+   "on",
+   "force"
+  ],
+  [
+   "public.entity_journal_counter",
+   "on",
+   "force"
+  ],
+  [
+   "public.entity_type",
+   "on",
+   "force"
+  ],
+  [
+   "public.import_batch",
+   "on",
+   "force"
+  ],
+  [
+   "public.invitation",
+   "on",
+   "force"
+  ],
+  [
+   "public.journal_chain",
+   "on",
+   "force"
+  ],
+  [
+   "public.journal_entry",
+   "on",
+   "force"
+  ],
+  [
+   "public.journal_entry_original",
+   "on",
+   "force"
+  ],
+  [
+   "public.journal_line",
+   "on",
+   "force"
+  ],
+  [
+   "public.ledger_account",
+   "on",
+   "force"
+  ],
+  [
+   "public.membership",
+   "on",
+   "force"
+  ],
+  [
+   "public.notification",
+   "on",
+   "force"
+  ],
+  [
+   "public.passkey",
+   "off",
+   "noforce"
+  ],
+  [
+   "public.provider_account",
+   "on",
+   "force"
+  ],
+  [
+   "public.provider_category_map",
+   "on",
+   "force"
+  ],
+  [
+   "public.provider_connection",
+   "on",
+   "force"
+  ],
+  [
+   "public.raw_transaction",
+   "on",
+   "force"
+  ],
+  [
+   "public.raw_transaction_payload",
+   "on",
+   "force"
+  ],
+  [
+   "public.rule",
+   "on",
+   "force"
+  ],
+  [
+   "public.session",
+   "off",
+   "noforce"
+  ],
+  [
+   "public.tax_tag",
+   "on",
+   "force"
+  ],
+  [
+   "public.two_factor",
+   "off",
+   "noforce"
+  ],
+  [
+   "public.user",
+   "off",
+   "noforce"
+  ],
+  [
+   "public.verification",
+   "off",
+   "noforce"
+  ]
+ ]
+}

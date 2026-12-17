@@ -14,7 +14,7 @@
 //   skip    a step named in SKIP below (with its reason), or a `run:` step whose `if:` is false;
 //   refuse  anything else: a `uses:` step not in SKIP, an `if:` the evaluator cannot read, a `${{ }}` it cannot resolve. A new CI step therefore
 //           either runs here or fails this check loudly until someone classifies it. It never drops out silently.
-// The `if:` grammar is the one ci.yml uses: `needs.changes.outputs.<key> == 'true'`, `steps.changes.outputs.run == '<v>'`, `always()`, joined by `||`.
+// The `if:` grammar is the one ci.yml uses: `needs.changes.outputs.<key> == 'true'`, `steps.changes.outputs.run == '<v>'`, `always()`, joined by `||`; `needs` terms may also be `!= 'true'` and joined by `&&` (which binds first; no parentheses).
 // A `${{ secrets.* }}` or `${{ github.token }}` is refused by name; nothing is ever filled in from the local environment.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -122,12 +122,17 @@ export function evalIf(expr, keys, cairnRun) {
   if (expr === undefined || expr === null) return true;
   if (typeof expr !== 'string') throw new Refusal(`an if: that is not a string (${JSON.stringify(expr)})`);
   let any = false;
-  for (const part of expr.split('||').map((p) => p.trim())) {
+  const term = (t) => {
     let m;
-    if (part === 'always()') any = true;
-    else if ((m = /^needs\.changes\.outputs\.([a-z0-9_]+) == 'true'$/.exec(part))) any = any || keys.has(m[1]);
-    else if ((m = /^steps\.changes\.outputs\.run == '(true|false|ledger)'$/.exec(part))) any = any || cairnRun === m[1];
-    else throw new Refusal(`an if: the evaluator cannot read: ${expr}`);
+    if (t === 'always()') return true;
+    if ((m = /^needs\.changes\.outputs\.([a-z0-9_]+) (==|!=) 'true'$/.exec(t))) return keys.has(m[1]) === (m[2] === '==');
+    if ((m = /^steps\.changes\.outputs\.run == '(true|false|ledger)'$/.exec(t))) return cairnRun === m[1];
+    throw new Refusal(`an if: the evaluator cannot read: ${expr}`);
+  };
+  for (const part of expr.split('||')) {
+    // every term is read, so an unreadable one refuses even when the answer is already known
+    const all = part.split('&&').map((t) => term(t.trim()));
+    any = any || all.every(Boolean);
   }
   return any;
 }

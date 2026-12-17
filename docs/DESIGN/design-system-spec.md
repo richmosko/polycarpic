@@ -871,6 +871,7 @@ An action the account can't take stays listed, `aria-disabled`, in muted ink, wi
 - Remove, otherwise: "It has been used: by entries, a transaction in For review, a rule or a bank's category. Make it inactive instead." (on an inactive account: "It has been used, so it stays in the books.")
 - Make inactive, with an active account under it: "Accounts under it are active. Make them inactive first."
 - Make inactive, otherwise (an asset, liability or equity account holding a balance): "It holds a balance. It can be made inactive at zero."
+- Make active, under an inactive account: "The account above it is inactive. Make that one active first." If the account above was made inactive after the page loaded, Make active is refused and the page shows "**Not made active** The account above <number> <name> was made inactive after this page loaded. Make that one active first." and reads the chart again.
 An income or expense account with no active account under it can always be made inactive.
 
 **Remove** (dialog, 480px). Title "Remove <number> <name>?"; "Nothing has used it. Removing it takes it out of the chart for good; to put it back, add it again." Footer: Cancel, **Remove** (destructive); while removing "Removing…" disabled. Success: the row goes and the toast says "Removed <number> <name>". If the server refuses, nothing is removed, the dialog shows the destructive result box with Close only, and the page then reads the chart again:

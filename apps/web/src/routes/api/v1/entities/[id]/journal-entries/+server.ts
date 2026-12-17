@@ -8,6 +8,7 @@ import { readCappedBody, refuse, reply, withHandle } from '../../../../../../lib
 import { entityParams, JOURNAL_BODY_MAX_BYTES, journalList, journalPostBody } from '../../../../../../lib/api/schemas.ts';
 import { answerJournalRefusal } from '../../../../../../lib/server/journal.ts';
 import { answerLedgerRead, q } from '../../../../../../lib/server/ledger-read.ts';
+import { isBusy } from '../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -31,6 +32,8 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       log.info('journal.manual_posted', { entity_id: entityId, entry_kind: body.kind, line_count: body.kind === 'entry' ? body.lines.length : 2 });
       return reply(201, posted);
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       const answer = await answerJournalRefusal(e, handle, entityId);
       if (answer) return answer;
       throw e;

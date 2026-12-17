@@ -139,3 +139,10 @@ From POLY-225 (2026-12-16):
 - tests/db/offers-signup.test.ts, the SC 7.3 owner case, failed once with step_up_required in a full local tests/db run and passed alone. Not expiry: the file took 12.9 s against a 300 s window. Cause unknown; watch for it in CI.
 - process/cairn/metrics is not a linked worktree on the Mac Mini, so finish-feature skips the metrics push; nothing has been pushed there since 2026-12-08.
 - Docker Hub refused the hosted runners' shared login on 2026-12-16 (about 20:15 to 21:35 UTC, actions/runner-images#15549): three CI runs failed. A fallback registry for the base images is worth weighing if it returns.
+
+### @team-lead — 2026-12-16
+
+2026-12-17, two notes.
+
+1. The metrics folder on the Mac Mini was reconnected to the `metrics` branch with `ensure_metrics_worktree.py`, and every record kept locally since 2026-12-09 is on origin (b23fe250). Still to do here: `/finish-feature` says so when the folder is not a worktree. Likely cause, not proven: the SessionStart hooks run side by side, so the receiver recreates the folder while the script has it moved aside, `git worktree add` refuses, and the hook sends its errors to /dev/null. Run the two in turn and keep the error.
+2. From POLY-189: `test_print_pdf_cleanup` failed once in run 47799009252 (DevTools endpoint, 20 s); a second time makes it a class. The staging runbook's Docker dry-run needs sudo on the simulated install (INFRA §8, if the step is written there).

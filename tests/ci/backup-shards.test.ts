@@ -18,10 +18,10 @@ describe('backup shards: a partition of tests/infra/backup', () => {
     expect([...all].sort()).toEqual(DISK);
     expect(new Set(all).size).toBe(all.length);
   });
-  it('the drill is in three files, one to a shard  [red if: the drill files pile into one shard]', async () => {
+  it('the drill is in four files, one to a shard  [red if: the drill files pile into one shard]', async () => {
     const { filesOf, SHARD_COUNT } = await mod();
     const per: number[] = Array.from({ length: SHARD_COUNT }, (_, i) => filesOf(i + 1).filter((f: string) => /\/drill[^/]*\.test\.ts$/.test(f)).length);
-    expect(per.reduce((x, y) => x + y, 0)).toBe(3);
+    expect(per.reduce((x, y) => x + y, 0)).toBe(4);
     expect(Math.max(...per)).toBeLessThanOrEqual(1);
   });
   it('the command line fails on a shard number out of range, and prints one shard\'s files otherwise', async () => {

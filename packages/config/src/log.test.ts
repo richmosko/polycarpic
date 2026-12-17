@@ -42,6 +42,8 @@ describe('the committed schema', () => {
       'gate', 'draft_count', 'requested', 'count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed',
       // POLY-109 ruling §5.4: ledger_verify.run, four counts
       'live', 'ok', 'broken', 'unreadable',
+      // POLY-190 C12a: ledger_verify.run's entities tombstoned during the run
+      'gone',
       // POLY-205 ruling §4, §9: credential_keyring.state, credential_keys.published and the web's link.key_state
       'key_id', 'key_ids', 'replaced', 'state', 'published', 'retired', 'flagged', 'restored',
       // POLY-211 ruling Addendum 3: journal.manual_posted and journal.manual_corrected

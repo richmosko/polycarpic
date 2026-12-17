@@ -250,6 +250,7 @@ describe('Addendum 1(a): sibling names among categories; P6 the name text check'
       expectRefused(r, '23514', /violates check constraint "ledger_account_name_text_check"/, JSON.stringify(bad));
     }
     expect(mk(e, ded.id, `${P + 300}`, 'Plain name').ok).toBe(true);
-    expect(must(`SELECT convalidated FROM pg_constraint WHERE conname = 'ledger_account_name_text_check'`, f.db).rows).toEqual([['f']]);
+    // POLY-190 C8: 0063 re-adds the check with the invisible characters and validates it (ruling §3 C8).
+    expect(must(`SELECT convalidated FROM pg_constraint WHERE conname = 'ledger_account_name_text_check'`, f.db).rows).toEqual([['t']]);
   });
 });

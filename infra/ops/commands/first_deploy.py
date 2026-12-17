@@ -27,7 +27,7 @@ def run(args, ctx):
         return code or 1
     units = ["polycarpic-deploy@%s.timer" % project]
     if project == "prod" and os.path.exists(ctx.p("/opt/polycarpic/images.env")):
-        units += ["polycarpic-backup.timer", "polycarpic-uploader.timer"]
+        units += ["polycarpic-backup.timer", "polycarpic-uploader.timer", "polycarpic-walbeat.timer"]
     for unit in units:
         c, _, _ = ctx.run(["systemctl", "enable", "--now", unit], timeout=60)
         if c != 0:

@@ -40,12 +40,14 @@ function pgError(err: unknown): { code: string; message: string } | null {
   return null;
 }
 /** The database's own refusals of begin_export and recheck_export; anything else is the caller's failure. */
-function refusal(err: unknown): ExportRefused | null {
+export function refusal(err: unknown): ExportRefused | null {
   const e = pgError(err);
   if (!e) return null;
   if (e.code === 'P0001' && e.message === 'not_found') return new ExportRefused('not_found');
   if (e.code === '42501' && e.message === 'step_up_required') return new ExportRefused('step_up_required');
-  if (e.code === '55P03') return new ExportRefused('too_many');
+  // POLY-190: too_many is begin_export's own refusal alone (another export of the entity holds its lock). Any other 55P03 is a lock wait past
+  // the role's lock_timeout in begin_export, a read or recheck_export; it is rethrown and ends as the deadline does (rolled back, 500).
+  if (e.code === '55P03' && e.message === 'export_in_progress') return new ExportRefused('too_many');
   return null;
 }
 

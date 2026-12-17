@@ -8,12 +8,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
+import { gateSql } from './helpers/gate-sql';
 import { ROOT, must, server } from './helpers/pg';
 import { connect, disconnect } from './helpers/web-api';
 import { custodialOf, world, type World } from './helpers/posting';
 import { plantRange } from './helpers/feeds';
 
-const GATE_SQL = readFileSync(join(ROOT, 'infra', 'postgres', 'gate-check.sql'), 'utf8').trim().replace(/;\s*$/, '');
+const GATE_SQL = gateSql().trim().replace(/;\s*$/, ''); // POLY-190: with the trigger list bound, as gate-check.sh binds it
 function runIn(db: string, script: string): string {
   const s = server();
   const argv = s.container
