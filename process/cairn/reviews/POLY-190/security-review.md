@@ -4,10 +4,10 @@ Against security-conditions.md S1 to S12 and the ruling at ca2ed45f0. Read only;
 
 | Cond. | Result | Evidence |
 |---|---|---|
-| S1 | met (function level) | restore_point part 8 on `pg_walfile_name(l - 1)` low 16 digits; drill-restore-point.test.ts part-8, boundary and timeline cases. Full-drill plant (e) still owed by qa. |
+| S1 | met (function level) | restore_point part 8 on `pg_walfile_name(l - 1)` low 16 digits; drill-restore-point.test.ts part-8, boundary and timeline cases. Full-drill (a), (c), (d), (e) in tests/infra/backup/drill-dr4.test.ts (7372c7c33). |
 | S2 | met | `^archive_timeout = ([0-9]{1,4})$` exactly once, 60..600; tests 600, 60, 601, 0, `5min`, two lines, none. |
 | S3 | met | conf path from drill's own HERE; T regex or `date -u`; pin test on POLY_/DRILL_ and the DR4R tag. |
-| S4 | **open** | units root:root 0644, fixed argv, `-d postgres`, hardening, no uploader coupling, H16 owner/mode/enabled/active on a prod box. Missing: the unit-file pin test (F1); argv has no `-f`, its run on the pinned compose is unmeasured (F2). Sent to devops-190. |
+| S4 | met @ 65165cbf5 | F1: tests/infra/walbeat-units.test.ts pins the exact directive set (1d947fe76). F2: exec with no compose file measured on compose 5.7.1, exit 0 (65165cbf5); not measured under systemd with ProtectHome, but the compose plugin sits outside /root and H16 now fails on a failed last beat, so a broken beat shows at provision-check. |
 | S5 | met | stamp has_role before the counter UPDATE (0042); busy-routes.test.ts non-member 404 within 1 s on a counter route and a write-sequence route, plus the DB-only case. |
 | S6 | met | 0063 shape body = 0061 + `inactive_at` in the FOR SHARE re-read (diffed); race test in account-inactive-race.test.ts. |
 | S7 | met | three bodies diffed against 0055:459, 0052:352 and 0061:17: only the ruled hunks; replaced-definers.test.ts pins every prior RAISE text and the attributes. |
@@ -19,4 +19,4 @@ Against security-conditions.md S1 to S12 and the ruling at ca2ed45f0. Read only;
 
 The heartbeat's other additions: first_deploy enables walbeat with the backup timers on prod only. H16 skips the walbeat units only when the box has no prod release (`deploy/prod/current` absent). With a release, a missing, changed, disabled or inactive timer is a FAIL, so H16 cannot hide a missing heartbeat on a live prod.
 
-Verdict: block until F1 and F2 land and qa's full-drill cases (c), (d), (e) and C2 to C4 are green.
+Verdict @ 65165cbf5: pass. S1 to S12 are met in the code and tests. The container cases (drill-dr4, drill-ledger-check) are CI-only on this machine; the pass holds when the backup shards are green on the build sha.
