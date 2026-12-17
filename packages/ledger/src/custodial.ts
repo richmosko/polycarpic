@@ -267,7 +267,7 @@ export async function natureTotals(tx: Tx, entityId: string, asOf: string): Prom
   const res = await tx.execute<{ nature: NatureClass; book: string }>(sql`
     SELECT a.nature_class AS nature, coalesce(sum(x.base_amount), 0)::numeric(24,4)::text AS book
     FROM public.ledger_account a
-    LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
+    LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
                WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
     WHERE a.entity_id = ${entityId}::uuid AND a.nature_class IS NOT NULL
     GROUP BY a.nature_class`);

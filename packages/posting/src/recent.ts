@@ -49,7 +49,7 @@ export async function recentActivity(tx: Tx, entityId: string, limit: number = R
         SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, d.entry_id,
                rank() OVER (ORDER BY r.posted_date DESC) AS rk
           FROM public.raw_transaction r
-          JOIN public.draft d ON d.entity_id = r.entity_id AND d.raw_transaction_id = r.id
+          JOIN public.draft d ON d.entity_id = ${entityId}::uuid AND d.raw_transaction_id = r.id
          WHERE r.entity_id = ${entityId}::uuid AND r.status = 'posted' AND d.entry_id IS NOT NULL) t
        -- every row of the boundary date is kept, so the cut below is taken in the final order
        WHERE rk <= ${limit}`)

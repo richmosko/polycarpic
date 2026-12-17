@@ -133,7 +133,7 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
       FROM public.ledger_account a
       LEFT JOIN (SELECT l.account_id, l.base_amount, e.posting_date
                    FROM public.journal_line l
-                   JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+                   JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
                   WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
      WHERE a.entity_id = ${entityId}::uuid
      GROUP BY a.id`);
@@ -200,7 +200,7 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
            a.inactive_at IS NOT NULL AS inactive,
            k.id AS c_id, k.name AS c_name, k.institution AS c_institution, k.account_type AS c_type, k.number_mask AS c_mask
       FROM public.ledger_account a
-      LEFT JOIN public.custodial_account k ON k.entity_id = a.entity_id AND k.id = a.custodial_account_id
+      LEFT JOIN public.custodial_account k ON k.entity_id = ${entityId}::uuid AND k.id = a.custodial_account_id
      WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid`);
   const a = acct.rows[0];
   if (!a) throw new LedgerRefused();
@@ -229,7 +229,7 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
              coalesce(sum(l.base_amount) FILTER (WHERE l.base_amount > 0), 0) AS d,
              coalesce(-sum(l.base_amount) FILTER (WHERE l.base_amount < 0), 0) AS c,
              sum(l.base_amount) AS net, ${inBalance} AS in_balance
-        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = l.entity_id AND e.id = l.entry_id
+        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
        WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date
        GROUP BY e.id),
     -- An original and its reversal share one pair key (the original's id). A key held twice in ent is a pair both dated on or before asOf: the

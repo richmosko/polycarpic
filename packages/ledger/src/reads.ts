@@ -91,11 +91,11 @@ export async function lockedLegAccounts(tx: Tx, entityId: string, custodialIds: 
   const res = await tx.execute<{ custodial: string; account: string }>(sql`
     SELECT c.id AS custodial, a.id AS account
       FROM public.custodial_account c
-      JOIN public.ledger_account a ON a.entity_id = c.entity_id AND a.custodial_account_id = c.id
+      JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.custodial_account_id = c.id
      WHERE c.entity_id = ${entityId}::uuid AND c.id IN (${list(custodialIds)})
        AND ((c.account_type = 'credit_card' AND a.class = 'liability'
               AND (SELECT count(*) FROM public.ledger_account x
-                    WHERE x.entity_id = c.entity_id AND x.custodial_account_id = c.id AND x.class = 'liability') = 1)
+                    WHERE x.entity_id = ${entityId}::uuid AND x.custodial_account_id = c.id AND x.class = 'liability') = 1)
          OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
   for (const r of res.rows) out.set(r.custodial, r.account);
   return out;
