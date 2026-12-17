@@ -27,6 +27,9 @@ const BOOK = process.env.DIAG_BOOK ?? 'persona';
 const MONTHS = Number(process.env.DIAG_MONTHS ?? 12);
 const RUNS = Number(process.env.DIAG_RUNS ?? 10);
 const OUT = process.env.DIAG_OUT ?? `temp/diag-244-${BOOK}`;
+const AUTOVAC = process.env.DIAG_AUTOVAC === '1';
+let seedStart = 0;
+let seedEnd = 0;
 let db: string;
 let w: World;
 let rows = 0;
@@ -71,8 +74,11 @@ beforeAll(async () => {
   if (BOOK === 'lines') {
     // the 40,000 entries take ~70 s to post, long enough for autovacuum to analyze them; held off in this throwaway database so the first
     // phase really has no statistics (the second phase's ANALYZE is explicit). No VACUUM in either phase.
-    for (const x of ['journal_entry', 'journal_line', 'ledger_account', 'raw_transaction', 'draft']) must(`ALTER TABLE public.${x} SET (autovacuum_enabled = false)`, db);
+    // DIAG_AUTOVAC=1: autovacuum at the cluster's settings instead; the test measures when it analyzes the tables after the seed.
+    if (!AUTOVAC) for (const x of ['journal_entry', 'journal_line', 'ledger_account', 'raw_transaction', 'draft']) must(`ALTER TABLE public.${x} SET (autovacuum_enabled = false)`, db);
+    seedStart = Date.now();
     const b = await linesBook();
+    seedEnd = Date.now();
     w = b.w; rows = b.lines;
     t = { entity: w.e, account: b.petty, postedRaw: '00000000-0000-0000-0000-000000000000' };
   } else {
@@ -108,12 +114,6 @@ async function phase(label: string) {
   const counts: Record<string, { site: string; ms: number; buffers: number; read: Record<string, number> }[]> = {};
   const plans: { read: string; site: string; ms: number; text: string; plan: unknown }[] = [];
   for (const [name, f] of reads(q)) {
-    await f();
-    const runs: number[] = [];
-    for (let i = 0; i < RUNS; i++) runs.push(await ms(f));
-    times[name] = { median: median(runs), max: Math.max(...runs), runs }; process.stdout.write(`[POLY-244 read] ${label} ${name} median ${times[name]!.median} max ${times[name]!.max}${name.startsWith("search") ? ` statuses ${[...new Set(statuses.splice(0))].join(",")}` : ""}\n`);
-  }
-  for (const [name, f] of reads(q)) {
     const { stmts } = await recordPage(f, { explain: true, buffers: true });
     counts[name] = [];
     for (const st of stmts) if (st.plan) {
@@ -122,13 +122,42 @@ async function phase(label: string) {
       counts[name]!.push({ site: st.site, ms: st.plan['Actual Total Time'], buffers: blocks(st.plan), read });
       plans.push({ read: name, site: st.site, ms: st.plan['Actual Total Time'], text: st.text, plan: st.plan });
     }
+    // every Dashboard statement, whole, as soon as it is planned (the lead's step 2: the plans first)
+    if (name === 'dashboard') {
+      const dash = plans.filter((x) => x.read === 'dashboard');
+      writeFileSync(join(OUT, `plans-dashboard-${label}.json`), JSON.stringify(dash, null, 1));
+      process.stdout.write(`[POLY-244 dashboard ${label}] ${dash.map((x) => `${x.site} ${x.ms.toFixed(0)} ms`).sort((a, b) => Number(b.split(' ').at(-2)) - Number(a.split(' ').at(-2))).slice(0, 6).join(' | ')}\n`);
+    }
+  }
+  // then the timings: one warm-up, RUNS timed (the Dashboard on the 100,000-line book: 3)
+  for (const [name, f] of reads(q)) {
+    await f();
+    const runs: number[] = [];
+    const n = BOOK === 'lines' && name === 'dashboard' ? Math.min(RUNS, 3) : RUNS;
+    for (let i = 0; i < n; i++) runs.push(await ms(f));
+    times[name] = { median: median(runs), max: Math.max(...runs), runs }; process.stdout.write(`[POLY-244 read] ${label} ${name} median ${times[name]!.median} max ${times[name]!.max}${name.startsWith("search") ? ` statuses ${[...new Set(statuses.splice(0))].join(",")}` : ""}\n`);
   }
   const seen = new Set<string>();
   writeFileSync(join(OUT, `plans-${label}.json`), JSON.stringify(plans.sort((a, b) => b.ms - a.ms).filter((x) => !seen.has(`${x.read} ${x.site}`) && seen.add(`${x.read} ${x.site}`)).slice(0, 16), null, 1));
   return { times, counts, analyzed: analyzed() };
 }
 
-it(`POLY-244 ${BOOK} ${BOOK === 'persona' ? `${MONTHS} months` : '100,000 lines'}: reads before and after ANALYZE`, async () => {
+it.runIf(AUTOVAC)('POLY-244 lines: how long after the seed autovacuum, at the cluster\'s settings, analyzes the ledger tables', async () => {
+  const settings = must("SELECT name, setting FROM pg_settings WHERE name IN ('autovacuum', 'autovacuum_naptime', 'autovacuum_analyze_threshold', 'autovacuum_analyze_scale_factor', 'autovacuum_vacuum_insert_threshold', 'autovacuum_vacuum_insert_scale_factor', 'autovacuum_max_workers') ORDER BY 1", db).rows;
+  const at = () => Object.fromEntries(must(`SELECT relname, extract(epoch FROM coalesce(last_autoanalyze, last_analyze))::text FROM pg_stat_user_tables WHERE relname IN ('journal_entry', 'journal_line') ORDER BY 1`, db).rows.map((r) => [r[0], r[1] ? Number(r[1]) * 1000 : null]));
+  let seen = at();
+  const deadline = Date.now() + 20 * 60_000;
+  while ((seen.journal_entry == null || seen.journal_line == null || seen.journal_entry < seedEnd || seen.journal_line < seedEnd) && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2_000));
+    seen = at();
+  }
+  const rel = (x: number | null) => (x == null ? null : +((x - seedEnd) / 1000).toFixed(1));
+  const out = { settings, seedSeconds: +((seedEnd - seedStart) / 1000).toFixed(1), analyzedAfterSeedEnd_s: { journal_entry: rel(seen.journal_entry), journal_line: rel(seen.journal_line) }, history: analyzed() };
+  writeFileSync(join(OUT, 'autovac.json'), JSON.stringify(out, null, 1));
+  process.stdout.write(`[POLY-244 autovac] ${JSON.stringify(out)}\n`);
+}, 3_600_000);
+
+it.skipIf(AUTOVAC)(`POLY-244 ${BOOK} ${BOOK === 'persona' ? `${MONTHS} months` : '100,000 lines'}: reads before and after ANALYZE`, async () => {
   const load0 = loadavg();
   const before = await phase('before');
   must('ANALYZE', db);

@@ -1,0 +1,982 @@
+{
+ "sha": "ab909401d",
+ "book": "lines",
+ "months": null,
+ "rows": 100000,
+ "runs": 10,
+ "at": "2026-12-17T10:06:57.073Z",
+ "load": [
+  [
+   5.0380859375,
+   4.763671875,
+   5.05810546875
+  ],
+  [
+   5.80908203125,
+   4.94580078125,
+   4.9931640625
+  ]
+ ],
+ "before": {
+  "times": {
+   "dashboard": {
+    "median": 43839.7,
+    "max": 44242.4,
+    "runs": [
+     43839.7,
+     43563.2,
+     44242.4
+    ]
+   },
+   "general-ledger": {
+    "median": 128.5,
+    "max": 133.3,
+    "runs": [
+     131.2,
+     133.3,
+     130.7,
+     131.4,
+     124.2,
+     118.8,
+     129.4,
+     120.9,
+     127.6,
+     126.6
+    ]
+   },
+   "register": {
+    "median": 125.3,
+    "max": 137.7,
+    "runs": [
+     121.5,
+     123.4,
+     125.1,
+     123.6,
+     124.6,
+     125.6,
+     126.4,
+     127.2,
+     137.7,
+     132.6
+    ]
+   },
+   "search \"ben\"": {
+    "median": 3038.1,
+    "max": 3124,
+    "runs": [
+     3124,
+     3049.2,
+     3036.8,
+     3076.9,
+     3039.3,
+     3013.1,
+     3021.4,
+     3053.2,
+     3007.1,
+     3009.9
+    ]
+   },
+   "chartTree manager": {
+    "median": 117.5,
+    "max": 135.9,
+    "runs": [
+     114.7,
+     118.5,
+     115.1,
+     122.8,
+     135.9,
+     115.8,
+     116.6,
+     116.2,
+     118.5,
+     118.8
+    ]
+   },
+   "chartTree viewer": {
+    "median": 88.3,
+    "max": 96.8,
+    "runs": [
+     95.1,
+     88.8,
+     91.4,
+     86.1,
+     86.8,
+     89.8,
+     96.8,
+     87.6,
+     87.8,
+     83.8
+    ]
+   }
+  },
+  "counts": {
+   "dashboard": [
+    {
+     "site": "packages/tenancy/src/entities.ts:99 listMyEntities",
+     "ms": 0.344,
+     "buffers": 46,
+     "read": {}
+    },
+    {
+     "site": "packages/tenancy/src/entities.ts:99 listMyEntities",
+     "ms": 0.501,
+     "buffers": 118,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:71 classSums",
+     "ms": 109.213,
+     "buffers": 206559,
+     "read": {
+      "journal_line": 64710,
+      "journal_entry": 64707
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:106 netWorth",
+     "ms": 15.75,
+     "buffers": 81119,
+     "read": {
+      "journal_entry": 40000
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:132 netWorthSeries",
+     "ms": 81.84,
+     "buffers": 206556,
+     "read": {
+      "journal_line": 64710,
+      "journal_entry": 64707
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:132 netWorthSeries",
+     "ms": 79.825,
+     "buffers": 206556,
+     "read": {
+      "journal_line": 64710,
+      "journal_entry": 64707
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:168 balanceSheet",
+     "ms": 105.286,
+     "buffers": 301725,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 100000
+     }
+    },
+    {
+     "site": "packages/ledger/src/custodial.ts:267 natureTotals",
+     "ms": 94.544,
+     "buffers": 301668,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 100000
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:242 accountGroups",
+     "ms": 89.039,
+     "buffers": 301725,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 100000
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:296 liabilityAccounts",
+     "ms": 100.422,
+     "buffers": 301805,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 100000
+     }
+    },
+    {
+     "site": "packages/posting/src/recent.ts:47 recentActivity",
+     "ms": 0.074,
+     "buffers": 10,
+     "read": {
+      "raw_transaction": 0,
+      "draft": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:453 recentHandEntries",
+     "ms": 44437.493,
+     "buffers": 8801205,
+     "read": {
+      "journal_entry": 40000,
+      "journal_line": 80000
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:347 rowSeries",
+     "ms": 0.489,
+     "buffers": 173,
+     "read": {
+      "journal_line": 0,
+      "journal_entry": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:347 rowSeries",
+     "ms": 0.383,
+     "buffers": 173,
+     "read": {
+      "journal_line": 0,
+      "journal_entry": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:412 lastFed",
+     "ms": 0.083,
+     "buffers": 10,
+     "read": {}
+    }
+   ],
+   "general-ledger": [
+    {
+     "site": "packages/tenancy/src/entities.ts:99 listMyEntities",
+     "ms": 0.281,
+     "buffers": 31,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:379 chartTree",
+     "ms": 0.406,
+     "buffers": 67,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:401 chartTree",
+     "ms": 0.027,
+     "buffers": 1,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/manual-reads.ts:65 entryAccounts",
+     "ms": 1.808,
+     "buffers": 203,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/reads.ts:74 postableAccounts",
+     "ms": 1.077,
+     "buffers": 28,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:409 chartTree",
+     "ms": 30.077,
+     "buffers": 1659,
+     "read": {
+      "journal_line": 100000
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:420 chartTree",
+     "ms": 0.314,
+     "buffers": 265,
+     "read": {
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:429 chartTree",
+     "ms": 0.131,
+     "buffers": 115,
+     "read": {
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/manual-reads.ts:377 liveOpenings",
+     "ms": 3.636,
+     "buffers": 1119,
+     "read": {
+      "journal_entry": 40000,
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:438 chartTree",
+     "ms": 0.136,
+     "buffers": 20,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:128 chartBalances",
+     "ms": 106.551,
+     "buffers": 301668,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 100000
+     }
+    }
+   ],
+   "register": [
+    {
+     "site": "packages/tenancy/src/entities.ts:99 listMyEntities",
+     "ms": 0.259,
+     "buffers": 28,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:197 accountRegister",
+     "ms": 0.226,
+     "buffers": 82,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:228 accountRegister",
+     "ms": 138.852,
+     "buffers": 121688,
+     "read": {
+      "journal_line": 40000,
+      "journal_entry": 40000
+     }
+    }
+   ],
+   "search \"ben\"": [
+    {
+     "site": "packages/tenancy/src/index.ts:36 provisionPerson",
+     "ms": 0.014,
+     "buffers": 3,
+     "read": {}
+    },
+    {
+     "site": "packages/tenancy/src/index.ts:48 provisionPerson",
+     "ms": 0.077,
+     "buffers": 14,
+     "read": {}
+    },
+    {
+     "site": "packages/posting/src/search.ts:141 search",
+     "ms": 0.075,
+     "buffers": 12,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/search.ts:70 searchAccounts",
+     "ms": 1.778,
+     "buffers": 410,
+     "read": {}
+    }
+   ],
+   "chartTree manager": [
+    {
+     "site": "packages/ledger/src/chart.ts:379 Module.chartTree",
+     "ms": 0.447,
+     "buffers": 57,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:401 Module.chartTree",
+     "ms": 0.016,
+     "buffers": 1,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/reads.ts:74 postableAccounts",
+     "ms": 0.257,
+     "buffers": 32,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:409 Module.chartTree",
+     "ms": 27.797,
+     "buffers": 1665,
+     "read": {
+      "journal_line": 100000
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:420 Module.chartTree",
+     "ms": 0.323,
+     "buffers": 275,
+     "read": {
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:429 Module.chartTree",
+     "ms": 0.226,
+     "buffers": 119,
+     "read": {
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/manual-reads.ts:377 liveOpenings",
+     "ms": 3.742,
+     "buffers": 1121,
+     "read": {
+      "journal_entry": 40000,
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:438 Module.chartTree",
+     "ms": 0.108,
+     "buffers": 24,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:128 chartBalances",
+     "ms": 104.985,
+     "buffers": 301656,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 100000
+     }
+    }
+   ],
+   "chartTree viewer": [
+    {
+     "site": "packages/ledger/src/chart.ts:379 Module.chartTree",
+     "ms": 0.387,
+     "buffers": 49,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:401 Module.chartTree",
+     "ms": 0.019,
+     "buffers": 1,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/reads.ts:74 postableAccounts",
+     "ms": 0.228,
+     "buffers": 28,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:128 chartBalances",
+     "ms": 104.534,
+     "buffers": 301650,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 100000
+     }
+    }
+   ]
+  },
+  "analyzed": [
+   [
+    "draft",
+    "- / -"
+   ],
+   [
+    "journal_entry",
+    "- / -"
+   ],
+   [
+    "journal_line",
+    "- / -"
+   ],
+   [
+    "ledger_account",
+    "- / -"
+   ],
+   [
+    "raw_transaction",
+    "- / -"
+   ]
+  ]
+ },
+ "after": {
+  "times": {
+   "dashboard": {
+    "median": 468.1,
+    "max": 476.9,
+    "runs": [
+     476.9,
+     454,
+     468.1
+    ]
+   },
+   "general-ledger": {
+    "median": 104,
+    "max": 124.3,
+    "runs": [
+     97.4,
+     95,
+     109.6,
+     103.5,
+     124.3,
+     103,
+     104.6,
+     103,
+     105.5,
+     104.7
+    ]
+   },
+   "register": {
+    "median": 137.5,
+    "max": 142.9,
+    "runs": [
+     132.4,
+     140.6,
+     137.9,
+     131.4,
+     137.9,
+     132.5,
+     142.3,
+     132.6,
+     142.9,
+     137.1
+    ]
+   },
+   "search \"ben\"": {
+    "median": 179.3,
+    "max": 185.3,
+    "runs": [
+     181.2,
+     177.2,
+     185.3,
+     178.7,
+     179.8,
+     177.2,
+     175.5,
+     178.5,
+     180.1,
+     182.1
+    ]
+   },
+   "chartTree manager": {
+    "median": 254.2,
+    "max": 298.8,
+    "runs": [
+     261.3,
+     245.6,
+     245.7,
+     255.3,
+     275,
+     298.8,
+     251.4,
+     253.1,
+     252.1,
+     257.3
+    ]
+   },
+   "chartTree viewer": {
+    "median": 90.3,
+    "max": 98,
+    "runs": [
+     90.1,
+     93.1,
+     85.5,
+     94.1,
+     98,
+     81.5,
+     82.5,
+     82.6,
+     92,
+     90.4
+    ]
+   }
+  },
+  "counts": {
+   "dashboard": [
+    {
+     "site": "packages/tenancy/src/entities.ts:99 listMyEntities",
+     "ms": 0.679,
+     "buffers": 184,
+     "read": {}
+    },
+    {
+     "site": "packages/tenancy/src/entities.ts:99 listMyEntities",
+     "ms": 1.048,
+     "buffers": 265,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:71 classSums",
+     "ms": 115.917,
+     "buffers": 206561,
+     "read": {
+      "journal_line": 64710,
+      "journal_entry": 64707
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:106 netWorth",
+     "ms": 14.904,
+     "buffers": 81086,
+     "read": {
+      "journal_entry": 40000
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:132 netWorthSeries",
+     "ms": 85.365,
+     "buffers": 206558,
+     "read": {
+      "journal_line": 64710,
+      "journal_entry": 64707
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:132 netWorthSeries",
+     "ms": 86.069,
+     "buffers": 206558,
+     "read": {
+      "journal_line": 64710,
+      "journal_entry": 64707
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:168 balanceSheet",
+     "ms": 97.502,
+     "buffers": 147845,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 40000
+     }
+    },
+    {
+     "site": "packages/ledger/src/custodial.ts:267 natureTotals",
+     "ms": 96.568,
+     "buffers": 147810,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 40000
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:242 accountGroups",
+     "ms": 6.871,
+     "buffers": 12195,
+     "read": {
+      "journal_line": 3531,
+      "journal_entry": 3531
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:296 liabilityAccounts",
+     "ms": 0.189,
+     "buffers": 31,
+     "read": {
+      "journal_line": 0,
+      "journal_entry": 0
+     }
+    },
+    {
+     "site": "packages/posting/src/recent.ts:47 recentActivity",
+     "ms": 0.83,
+     "buffers": 10,
+     "read": {
+      "raw_transaction": 0,
+      "draft": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:453 recentHandEntries",
+     "ms": 127.784,
+     "buffers": 280210,
+     "read": {
+      "journal_entry": 40000,
+      "journal_line": 80000
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:347 rowSeries",
+     "ms": 0.38,
+     "buffers": 95,
+     "read": {
+      "journal_line": 0,
+      "journal_entry": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:347 rowSeries",
+     "ms": 0.314,
+     "buffers": 95,
+     "read": {
+      "journal_line": 0,
+      "journal_entry": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/dashboard.ts:412 lastFed",
+     "ms": 0.076,
+     "buffers": 10,
+     "read": {}
+    }
+   ],
+   "general-ledger": [
+    {
+     "site": "packages/tenancy/src/entities.ts:99 listMyEntities",
+     "ms": 0.589,
+     "buffers": 176,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/manual-reads.ts:65 entryAccounts",
+     "ms": 0.753,
+     "buffers": 197,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:379 chartTree",
+     "ms": 0.302,
+     "buffers": 49,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:401 chartTree",
+     "ms": 0.017,
+     "buffers": 1,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/reads.ts:74 postableAccounts",
+     "ms": 0.263,
+     "buffers": 28,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:409 chartTree",
+     "ms": 25.935,
+     "buffers": 27819,
+     "read": {
+      "journal_line": 100000
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:420 chartTree",
+     "ms": 0.36,
+     "buffers": 265,
+     "read": {
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:429 chartTree",
+     "ms": 0.179,
+     "buffers": 115,
+     "read": {
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/manual-reads.ts:377 liveOpenings",
+     "ms": 3.307,
+     "buffers": 1086,
+     "read": {
+      "journal_entry": 40000,
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:438 chartTree",
+     "ms": 0.096,
+     "buffers": 20,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:128 chartBalances",
+     "ms": 93.448,
+     "buffers": 147810,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 40000
+     }
+    }
+   ],
+   "register": [
+    {
+     "site": "packages/tenancy/src/entities.ts:99 listMyEntities",
+     "ms": 0.602,
+     "buffers": 176,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:197 accountRegister",
+     "ms": 0.226,
+     "buffers": 41,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:228 accountRegister",
+     "ms": 170.043,
+     "buffers": 121688,
+     "read": {
+      "journal_line": 40000,
+      "journal_entry": 40000
+     }
+    }
+   ],
+   "search \"ben\"": [
+    {
+     "site": "packages/tenancy/src/index.ts:36 provisionPerson",
+     "ms": 0.254,
+     "buffers": 39,
+     "read": {}
+    },
+    {
+     "site": "packages/posting/src/search.ts:141 search",
+     "ms": 0.132,
+     "buffers": 10,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/search.ts:70 searchAccounts",
+     "ms": 1.205,
+     "buffers": 320,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/search.ts:117 searchPosted",
+     "ms": 232.872,
+     "buffers": 508914,
+     "read": {
+      "journal_entry": 120000,
+      "journal_line": 220000,
+      "raw_transaction": 0,
+      "draft": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/search.ts:153 decorate",
+     "ms": 0.313,
+     "buffers": 110,
+     "read": {
+      "journal_entry": 8,
+      "journal_line": 16
+     }
+    },
+    {
+     "site": "packages/posting/src/search.ts:87 searchUnposted",
+     "ms": 0.179,
+     "buffers": 10,
+     "read": {
+      "raw_transaction": 0
+     }
+    }
+   ],
+   "chartTree manager": [
+    {
+     "site": "packages/ledger/src/chart.ts:379 Module.chartTree",
+     "ms": 0.456,
+     "buffers": 146,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:401 Module.chartTree",
+     "ms": 0.018,
+     "buffers": 1,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/reads.ts:74 postableAccounts",
+     "ms": 0.291,
+     "buffers": 80,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:409 Module.chartTree",
+     "ms": 15.758,
+     "buffers": 1649,
+     "read": {
+      "journal_line": 100000
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:420 Module.chartTree",
+     "ms": 64.562,
+     "buffers": 32418,
+     "read": {
+      "journal_line": 2100306
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:429 Module.chartTree",
+     "ms": 68.65,
+     "buffers": 32418,
+     "read": {
+      "journal_line": 2100306
+     }
+    },
+    {
+     "site": "packages/ledger/src/manual-reads.ts:377 liveOpenings",
+     "ms": 7.978,
+     "buffers": 880,
+     "read": {
+      "journal_entry": 40000,
+      "journal_line": 0
+     }
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:438 Module.chartTree",
+     "ms": 0.205,
+     "buffers": 62,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:128 chartBalances",
+     "ms": 102.861,
+     "buffers": 147878,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 40000
+     }
+    }
+   ],
+   "chartTree viewer": [
+    {
+     "site": "packages/ledger/src/chart.ts:379 Module.chartTree",
+     "ms": 0.449,
+     "buffers": 146,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/chart.ts:401 Module.chartTree",
+     "ms": 0.016,
+     "buffers": 1,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/reads.ts:74 postableAccounts",
+     "ms": 0.286,
+     "buffers": 80,
+     "read": {}
+    },
+    {
+     "site": "packages/ledger/src/gl-reads.ts:128 chartBalances",
+     "ms": 100.682,
+     "buffers": 147878,
+     "read": {
+      "journal_line": 100000,
+      "journal_entry": 40000
+     }
+    }
+   ]
+  },
+  "analyzed": [
+   [
+    "draft",
+    "- / 2026-12-17 10:06:43.720467+00"
+   ],
+   [
+    "journal_entry",
+    "- / 2026-12-17 10:06:43.812703+00"
+   ],
+   [
+    "journal_line",
+    "- / 2026-12-17 10:06:43.851142+00"
+   ],
+   [
+    "ledger_account",
+    "- / 2026-12-17 10:06:43.852076+00"
+   ],
+   [
+    "raw_transaction",
+    "- / 2026-12-17 10:06:43.749691+00"
+   ]
+  ]
+ }
+}

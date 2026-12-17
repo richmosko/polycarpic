@@ -1,0 +1,59 @@
+{
+ "settings": [
+  [
+   "autovacuum",
+   "on"
+  ],
+  [
+   "autovacuum_analyze_scale_factor",
+   "0.1"
+  ],
+  [
+   "autovacuum_analyze_threshold",
+   "50"
+  ],
+  [
+   "autovacuum_max_workers",
+   "3"
+  ],
+  [
+   "autovacuum_naptime",
+   "60"
+  ],
+  [
+   "autovacuum_vacuum_insert_scale_factor",
+   "0.2"
+  ],
+  [
+   "autovacuum_vacuum_insert_threshold",
+   "1000"
+  ]
+ ],
+ "seedSeconds": 84,
+ "analyzedAfterSeedEnd_s": {
+  "journal_entry": 18.2,
+  "journal_line": 18.3
+ },
+ "history": [
+  [
+   "draft",
+   "- / -"
+  ],
+  [
+   "journal_entry",
+   "2026-12-17 10:08:53.914241+00 / -"
+  ],
+  [
+   "journal_line",
+   "2026-12-17 10:08:54.034064+00 / -"
+  ],
+  [
+   "ledger_account",
+   "2026-12-17 10:08:53.789552+00 / -"
+  ],
+  [
+   "raw_transaction",
+   "- / -"
+  ]
+ ]
+}
