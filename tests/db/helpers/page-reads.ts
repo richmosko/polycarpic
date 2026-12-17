@@ -109,7 +109,9 @@ export async function recordPage<T>(fn: () => Promise<T>, o: { explain: boolean;
     if (/^\s*BEGIN\b/i.test(text)) txs.set(client, (txs.get(client) ?? 0) + 1);
     const values: unknown[] | undefined = typeof q === 'string' ? (Array.isArray(a[1]) ? a[1] : undefined) : (q.values ?? (Array.isArray(a[1]) ? a[1] : undefined));
     const [site, caller] = sites(new Error().stack ?? '');
-    const kind: Stmt['kind'] = WRITE.test(text) ? 'write' : READ.test(text) && PUBLIC.test(text) ? 'read' : 'other';
+    // a leading SQL comment (`-- ...` or `/* ... */`) does not hide a statement's kind (POLY-244: chartBalances opens with one and went unplanned)
+    const bare = text.replace(/^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/, '');
+    const kind: Stmt['kind'] = WRITE.test(bare) ? 'write' : READ.test(bare) && PUBLIC.test(bare) ? 'read' : 'other';
     const s: Stmt = { client, tx: txs.get(client) ?? 0, text, values, site, caller, kind };
     stmts.push(s);
     const self = this;

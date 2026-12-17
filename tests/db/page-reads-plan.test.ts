@@ -51,6 +51,15 @@ export const boundFor = (site: string, relation: string, own: number): { max: nu
 
 const watchedReads = (stmts: Stmt[]): Stmt[] => stmts.filter((s) => s.kind === 'read' && tablesOf(s.text).some((t) => (WATCHED as readonly string[]).includes(t)));
 
+/**
+ * POLY-244 item 1: the register's link lookups (the entry a row reverses, the entry that reverses it) each go by one key, so every scan of
+ * journal_entry the register repeats per row reads at most one row a loop. The "or" across the two columns read the entity's entries per
+ * row: 21 a loop on the small instance analyzed, 649 a loop (x 25 rows) on Persona 1's 12-month book unanalyzed, both on the parent.
+ */
+const registerLinkMisses = (stmts: Stmt[]): string[] => stmts.filter((s) => s.plan && /\baccountRegister$/.test(s.site)).flatMap((s) =>
+  scansOf(s.plan).filter((n) => n.relation === 'journal_entry' && n.read / Math.max(n.perLoop, 1) > 1 && n.perLoop > 1)
+    .map((n) => `${s.site}: ${n.type} on journal_entry read ${n.perLoop} rows a loop over ${n.read / n.perLoop} loops`));
+
 for (const fx of SIZES) {
   describe(`POLY-238 with ${fx.label}: own ${fx.own} posted and ${fx.ownWaiting} waiting, a seated entity as large, foreign ${fx.foreign} and ${fx.foreignWaiting}`, () => {
     let db: string;
@@ -80,6 +89,12 @@ for (const fx of SIZES) {
         }
       }
       expect(misses, `${page}: reads that scan whole tables or read other entities' rows`).toEqual([]);
+    }, 180_000);
+
+    it('register: each link lookup on journal_entry reads at most one row a loop  [red if: the register\'s link lookup is an "or" across two columns]', async () => {
+      const { stmts } = await recordPage(() => visitPage(pw.me.manager, 'register', pw.target), { explain: true });
+      expect(stmts.some((s) => s.plan && /\baccountRegister$/.test(s.site)), 'the register was planned').toBe(true);
+      expect(registerLinkMisses(stmts)).toEqual([]);
     }, 180_000);
 
     it.each(PAGES)('%s: every read of the four tables runs with enable_seqscan off and jit off  [red if: the settings are removed]', async (page) => {
@@ -130,6 +145,12 @@ for (const months of [12, 24]) {
         else if (x.read > boundFor(s.site, x.relation, own[x.relation]!).max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} x ${x.read / Math.max(x.perLoop, 1)} loops = ${x.read}, own ${own[x.relation]}`);
       }
       expect(misses, page).toEqual([]);
+    }, 180_000);
+
+    it('register: each link lookup on journal_entry reads at most one row a loop  [red if: the register\'s link lookup is an "or" across two columns]', async () => {
+      const { stmts } = await recordPage(() => visitPage(user, 'register', t), { explain: true });
+      expect(stmts.some((s) => s.plan && /\baccountRegister$/.test(s.site)), 'the register was planned').toBe(true);
+      expect(registerLinkMisses(stmts)).toEqual([]);
     }, 180_000);
   });
 }
