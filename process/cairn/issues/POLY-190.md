@@ -20,21 +20,21 @@ Follow-ups from the POLY-107 loop on the restore drill's ledger check (DR9, DR12
 The drill (POLY-190):
 
 - [ ] C1. DR9 no longer asks for an entry in the last 20 minutes (L5 goes, and D4 with it). DR4 checks the restore point instead: the replayed WAL end is within the archive timeout of T. A drill on a quiet ledger, an empty ledger and an idle server passes; one with recent WAL missing fails.
-- [ ] C2. D3: the tombstone check also covers `journal_line`, and reports `ledger_account` as information.
-- [ ] C3. D5: a trigger on a ledger table that is not on the drill's list is reported.
-- [ ] C4. T2 to T4: tests for the other three L3 reads failing, one trigger read failing, the entity and line counts failing, and stderr still carrying the database's own message. The restore-lib queries carry a tag, and the tests match the tag.
-- [ ] C5. `tests/infra/backup` is type-checked and linted.
+- [x] C2. D3: the tombstone check also covers `journal_line`, and reports `ledger_account` as information. *(tests/db/drill-ledger-check.test.ts, C2)*
+- [x] C3. D5: a trigger on a ledger table that is not on the drill's list is reported. *(tests/db/drill-ledger-check.test.ts, C3)*
+- [x] C4. T2 to T4: tests for the other three L3 reads failing, one trigger read failing, the entity and line counts failing, and stderr still carrying the database's own message. The restore-lib queries carry a tag, and the tests match the tag. *(tests/db/drill-ledger-check.test.ts, C4; tests/infra/backup/ledger-read.test.ts)*
+- [x] C5. `tests/infra/backup` is type-checked and linted. *(`pnpm lint`; ci.yml backup job)*
 
 Database rules, from POLY-189:
 
-- [ ] C6. An abandoned `poly_app` transaction ends by itself and frees the journal counter lock, and a wait for a lock is bounded. The values are ruled, with every other runtime role looked at.
-- [ ] C7. An imported entry's lines are in their account's currency, held by the database as for hand entries.
-- [ ] C8. An account name cannot hold U+200B, U+2060, U+FEFF, U+00AD or U+180E, in the route rule and in the database; ZWNJ and ZWJ stay allowed. Stored rows are counted first.
-- [ ] C9. Making an account active is refused while the account above it is inactive, in the route and in the database, and the message says to make that one active first. What happens to rows already in that state is ruled.
-- [ ] C10. The deploy gate-check fails when any ledger guard trigger is missing or not ENABLE ALWAYS, from one list shared with the drill. The `app.sign_in_record` and `app.tx_identity` guards are ENABLE ALWAYS or ruled out with a reason.
-- [ ] C11. Tests pin every row-level-security policy in `public`, and the refusal messages in the source of the guard functions, each shown red on a weakened copy.
-- [ ] C12. An entity tombstoned while the verifier runs is not reported as a break. The ops status line no longer says "verified, none checked yet".
-- [ ] C13. Only the packages ruled may import `@poly/mail`.
+- [x] C6. An abandoned `poly_app` transaction ends by itself and frees the journal counter lock, and a wait for a lock is bounded. The values are ruled, with every other runtime role looked at. *(tests/db/role-timeouts, busy-routes; tests/layers/busy-routes; pgtap/06)*
+- [x] C7. An imported entry's lines are in their account's currency, held by the database as for hand entries. *(tests/db/line-currency, replaced-definers)*
+- [x] C8. An account name cannot hold U+200B, U+2060, U+FEFF, U+00AD or U+180E, in the route rule and in the database; ZWNJ and ZWJ stay allowed. Stored rows are counted first. *(tests/db/account-name-invisible, reserved-names)*
+- [x] C9. Making an account active is refused while the account above it is inactive, in the route and in the database, and the message says to make that one active first. What happens to rows already in that state is ruled. *(tests/db/account-reactivate, chart-copy Addendum 8)*
+- [x] C10. The deploy gate-check fails when any ledger guard trigger is missing or not ENABLE ALWAYS, from one list shared with the drill. The `app.sign_in_record` and `app.tx_identity` guards are ENABLE ALWAYS or ruled out with a reason. *(tests/db/gate-trigger-list, drill-trigger-list, gate-check; pgtap/12)*
+- [x] C11. Tests pin every row-level-security policy in `public`, and the refusal messages in the source of the guard functions, each shown red on a weakened copy. *(tests/db/rls-policy-pin, guard-messages-pin)*
+- [x] C12. An entity tombstoned while the verifier runs is not reported as a break. The ops status line no longer says "verified, none checked yet". *(apps/worker/src/jobs/ledger-verify.test.ts; tests/infra/ops/test_status.py)*
+- [x] C13. Only the packages ruled may import `@poly/mail`. *(tests/layers/mail-importers)*
 
 Already met, to be confirmed against the tree in the ruling:
 
