@@ -146,9 +146,8 @@ describe('the triggers (§1, §5, §8)', () => {
     expect(q(`SELECT prosecdef FROM pg_proc WHERE oid = 'app.refuse_custodial_reparent()'::regprocedure`)).toEqual([['f']]);
   });
   // Mutant (§1): a trigger renamed or added, so the drill's DR9 list drifts. The ledger_account entries are 0059's, unchanged.
-  it('the drill list LEDGER_TRIGGERS keeps exactly its ledger_account entries', () => {
-    const sh = readFileSync(join(ROOT, 'infra/backup/restore-lib.sh'), 'utf8');
-    const list = [...sh.matchAll(/^LEDGER_TRIGGERS='([^']*)'/gm)][0]![1]!.split(/\s+/).filter((t) => t.startsWith('public.ledger_account:')).sort();
+  it('the drill list (infra/backup/always-triggers.txt, POLY-190 C10) keeps exactly its ledger_account entries', () => {
+    const list = readFileSync(join(ROOT, 'infra/backup/always-triggers.txt'), 'utf8').split('\n').filter((t) => t.startsWith('public.ledger_account:')).sort();
     expect(list).toEqual([
       'public.ledger_account:ledger_account_05_refuse', 'public.ledger_account:ledger_account_30_shape', 'public.ledger_account:ledger_account_40_parent_lock',
       'public.ledger_account:ledger_account_45_lifecycle', 'public.ledger_account:ledger_account_46_contra@60', 'public.ledger_account:ledger_account_50_audit_account_del',

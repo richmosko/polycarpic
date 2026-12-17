@@ -7,17 +7,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { ROOT, psql } from './helpers/pg';
 
-/** The names in `LEDGER_TRIGGERS='...'` of restore-lib.sh, as the drill reads them. */
+/** The names in infra/backup/always-triggers.txt (POLY-190 C10: the one list the drill and the gate read), `@n` stripped. */
 function listed(): string[] {
-  const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
-  const all = [...sh.matchAll(/^LEDGER_TRIGGERS='([^']*)'/gm)];
-  expect(all, 'one LEDGER_TRIGGERS assignment').toHaveLength(1);
   return entries().map((e) => e.replace(/@\d+$/, ''));
 }
-/** The raw entries, `@n` tags kept (POLY-223 Addendum 2, A2.2). */
+/** The raw entries, one per line, `@n` tags kept (POLY-223 Addendum 2, A2.2). */
 function entries(): string[] {
-  const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
-  return [...sh.matchAll(/^LEDGER_TRIGGERS='([^']*)'/gm)][0]![1]!.split(/\s+/).filter(Boolean);
+  return readFileSync(join(ROOT, 'infra', 'backup', 'always-triggers.txt'), 'utf8').split('\n').filter(Boolean);
 }
 
 let db: string;
@@ -66,7 +62,10 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
     ]));
     // POLY-215 (ruling §2.8): 147 -> 148, ledger_account_46_contra.
     expect(listed()).toContain('public.ledger_account:ledger_account_46_contra');
-    expect(listed()).toHaveLength(148);
+    // POLY-190 (ruling §4, C10): 148 -> 153, the sign-in record's three, tx_identity's no-truncate and the session's record trigger, each ENABLE ALWAYS in 0063.
+    expect(listed()).toEqual(expect.arrayContaining(['app.sign_in_record:sign_in_record_05_refuse', 'app.sign_in_record:sign_in_record_10_immutable',
+      'app.sign_in_record:sign_in_record_no_truncate', 'app.tx_identity:tx_identity_no_truncate', 'public.session:session_80_sign_in_record']));
+    expect(listed()).toHaveLength(153);
   });
   it('A2.2: the 9 entries 0058 adds carry @59, the one 0059 adds carries @60 (POLY-215 §2.8), and no other entry carries a tag  [red if: a new trigger is untagged (a pre-0058 restore FAILs DR9), or an old one is tagged (a restore skips it)]', () => {
     const tagged = entries().filter((e) => e.includes('@'));
@@ -74,6 +73,9 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
       ...['05_refuse', '15_check', '49_count', '90_append_only', '91_no_truncate', '95_write_seq_ins', '95_write_seq_upd', '95_write_seq_del'].map((t) => `public.journal_entry_original:journal_entry_original_${t}@59`),
       'public.journal_chain:journal_chain_10_version@59',
       'public.ledger_account:ledger_account_46_contra@60',
+      // POLY-190 (ruling §4): the five 0063 makes ENABLE ALWAYS carry @64
+      'app.sign_in_record:sign_in_record_05_refuse@64', 'app.sign_in_record:sign_in_record_10_immutable@64', 'app.sign_in_record:sign_in_record_no_truncate@64',
+      'app.tx_identity:tx_identity_no_truncate@64', 'public.session:session_80_sign_in_record@64',
     ].sort());
     expect(entries().filter((e) => /@/.test(e) && !/^[a-z_.]+:[a-z_0-9]+@\d+$/.test(e)), 'the tag form is <entry>@<n>').toEqual([]);
   });
@@ -81,5 +83,16 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
     expect(gaps(`CREATE TRIGGER qa_extra BEFORE TRUNCATE ON public.journal_chain FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();
       ALTER TABLE public.journal_chain ENABLE ALWAYS TRIGGER qa_extra;`).notInList).toEqual(['public.journal_chain:qa_extra']);
     expect(gaps('ALTER TABLE public.journal_chain ENABLE TRIGGER journal_chain_05_refuse;').notInCatalog).toEqual(['public.journal_chain:journal_chain_05_refuse']);
+  });
+  it('POLY-190 C10: restore-lib.sh reads the file and holds no LEDGER_TRIGGERS literal of its own  [red if: a second copy of the list survives]', () => {
+    const lib = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
+    expect(lib).not.toMatch(/^LEDGER_TRIGGERS='/m);
+    expect(lib).toContain('always-triggers.txt');
+  });
+  // POLY-190 seceng S11(a): a short list cannot be caught from the list itself; this equality, both ways, catches it.
+  it('S11(a): the file with one line deleted is not the catalog\'s set  [red if: the comparison reads only one direction]', () => {
+    const want = listed().slice(1);
+    const have = armed();
+    expect(have.filter((t) => !want.includes(t))).toEqual([listed()[0]]);
   });
 });

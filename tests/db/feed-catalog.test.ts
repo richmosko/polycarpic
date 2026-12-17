@@ -110,11 +110,11 @@ describe('the triggers (§3.9): nine new names, each ENABLE ALWAYS; the deferred
     expect(r.map((x) => [x[0], x[2]])).toEqual([['custodial_feed_range_95_write_seq_del', 'app.bump_write_seq'], ['custodial_feed_range_95_write_seq_ins', 'app.bump_write_seq'], ['custodial_feed_range_95_write_seq_upd', 'app.bump_write_seq']]);
     for (const x of r) expect(Number(x[1]) & 1, 'statement level').toBe(0);
   });
-  it('restore-lib.sh LEDGER_TRIGGERS carries all nine (the drill compares it to the catalog)', () => {
+  it('the drill\'s list (infra/backup/always-triggers.txt, POLY-190 C10) carries all nine (the drill compares it to the catalog)', () => {
     const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
-    const list = (/^LEDGER_TRIGGERS='([^']*)'/m.exec(sh)?.[1] ?? '').split(/\s+/).filter(Boolean);
+    const list = readFileSync(join(ROOT, 'infra', 'backup', 'always-triggers.txt'), 'utf8').split('\n').filter(Boolean);
     for (const t of FEED_TRIGGERS) expect(list, t).toContain(t.replace('public.', 'public.'));
-    expect(list).toHaveLength(148); // POLY-215 0059: ledger_account_46_contra@60. // POLY-219 0056 adds three; POLY-223 0058 nine, each tagged @59
+    expect(list).toHaveLength(153); // POLY-190 0063: five auth triggers @64. POLY-215 0059: ledger_account_46_contra@60. // POLY-219 0056 adds three; POLY-223 0058 nine, each tagged @59
     expect(sh, 'the drill checks the overlap and the second open range too').toMatch(/custodial_feed_(range|current)/);
   });
 });
@@ -180,9 +180,9 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 });
 
 describe('one source of truth for the db package files', () => {
-  it('the journal and the snapshot carry 0062 (POLY-225)', () => {
+  it('the journal and the snapshot carry 0063 (POLY-190)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0062_/); // POLY-225 ruling.md §2 (POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
+    expect(journal.at(-1)!.tag).toMatch(/^0063_/); // POLY-190 (POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
   });
 });
 
