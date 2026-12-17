@@ -217,13 +217,18 @@ scratch_start() { # -> SC; the container removes itself, with its writable layer
     --user 999:999 --pids-limit 512 --memory 2g --entrypoint sleep "$IMAGE" "$((HOURS * 3600))" > /dev/null || { err "cannot start the scratch container"; return 1; }
   SCRATCHES="${SCRATCHES:-} $SC"
 }
+# The server's output goes to a file in the scratch container, so that a failed start can be explained.
+scratch_postgres() { docker exec -d "$SC" sh -c 'exec postgres -D /tmp/pgdata -c listen_addresses= > /tmp/postgres.log 2>&1'; }
 scratch_wait() { # up to 180 s for a connection that is not in recovery
   local _i
   for _i in $(seq 1 90); do
     if [ "$(docker exec "$SC" psql -U postgres -X -tA -c 'select pg_is_in_recovery()' 2> /dev/null || true)" = f ]; then return 0; fi
     sleep 2
   done
-  err "the scratch Postgres did not become ready"; return 1
+  err "the scratch Postgres did not become ready"
+  # the server's own messages only: a line that carries DETAIL, STATEMENT or CONTEXT, which can hold row data, is not printed
+  docker exec "$SC" cat /tmp/postgres.log 2> /dev/null | { grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  ' || true; } | tail -n 20 | clean >&2 || true
+  return 1
 }
 scratch_rm() { local c; for c in $SCRATCHES; do docker rm -f -v "$c" > /dev/null 2>&1 || true; done; }
 
@@ -231,7 +236,7 @@ scratch_rm() { local c; for c in $SCRATCHES; do docker rm -f -v "$c" > /dev/null
 restore_dump() { # -> SC with the database `polycarpic`
   scratch_start || return 1
   docker exec "$SC" initdb -D /tmp/pgdata -U postgres --auth=trust > /dev/null || { err "initdb failed in the scratch container"; return 1; }
-  docker exec -d "$SC" postgres -D /tmp/pgdata -c listen_addresses= || return 1
+  scratch_postgres || return 1
   scratch_wait || return 1
   plain_stream "$GLOBALS_PLAIN" | docker exec -i "$SC" psql -U postgres -X -q -f - > /dev/null 2>&1 || true # roles that exist already (postgres) are not an error
   docker exec -i "$SC" pg_restore -U postgres --create -d postgres < "$DUMP_PLAIN" || { err "pg_restore failed"; return 1; }
@@ -248,7 +253,7 @@ restore_base() { # -> SC
     gzip -dc "$path" | docker exec -i "$SC" sh -c "cat > /tmp/wal/$seg" || return 1
   done < "$WAL_LIST"
   docker exec "$SC" sh -c "touch /tmp/pgdata/recovery.signal && echo \"restore_command = 'cp /tmp/wal/%f %p'\" >> /tmp/pgdata/postgresql.auto.conf" || return 1
-  docker exec -d "$SC" postgres -D /tmp/pgdata -c listen_addresses= || return 1
+  scratch_postgres || return 1
   scratch_wait || return 1
 }
 
