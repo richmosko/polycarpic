@@ -35,8 +35,9 @@ clean static pnpm exec vitest run tests/layers/poly-238-page-filter.test.ts test
 clean search-timing "${DB[@]}" tests/db/search-timing.test.ts
 clean page-reads "${DB[@]}" tests/db/page-reads-plan.test.ts
 
-# P1 a dropped filter on balanceSheet's journal_entry (build c991bd8b4: CTE s)
-plant p1-balance-filter packages/ledger/src/dashboard.ts 's/(sum\(l\.base_amount\) AS s\s+FROM public\.journal_line l JOIN public\.journal_entry e ON )e\.entity_id = \$\{entityId\}::uuid AND /$1/' \
+# P1 a dropped filter on balanceSheet's journal_line (C3 aaaceca70: CTE s). The journal_entry lookup inside C3's LATERAL is by key, so
+# dropping its entity filter reads no foreign row (the static check, P6, names that one); the line scan's filter is what a plan sees.
+plant p1-balance-filter packages/ledger/src/dashboard.ts 's/(OFFSET 0\) e\n\s+WHERE )l\.entity_id = \$\{entityId\}::uuid AND (e\.posting_date <= \$\{asOf\}::date\n\s+GROUP BY l\.account_id)/$1$2/' \
   'dashboard: no Seq Scan' tests/db/page-reads-plan.test.ts
 # P2 a dropped filter on a Transactions read: reviewList's counts of raw_transaction (build c991bd8b4). A dropped filter in rawRead
 # (on r, or d.entity_id = r.entity_id on the draft join) survives the plan test at c991bd8b4: the joined tables' own filters keep every
@@ -52,7 +53,10 @@ plant p4-session-level packages/db/src/read-settings.ts "s/(set_config\(\s*'(?:e
 # P5 the settings in every transaction: called from withSession (the same statement, sent from withSession)
 plant p5-every-tx packages/db/src/context.ts "s/(store\.marked = markedOf\(row\?\.xid\);)/\$1\n    await c.query(\"SELECT pg_catalog.set_config('enable_seqscan', 'off', true), pg_catalog.set_config('jit', 'off', true)\");/" \
   'no write transaction' tests/db/page-reads-plan.test.ts
-# P6 the static check: one filter dropped in source is a named miss
-plant p6-static packages/ledger/src/dashboard.ts 's/(sum\(l\.base_amount\) AS s\s+FROM public\.journal_line l JOIN public\.journal_entry e ON )e\.entity_id = \$\{entityId\}::uuid AND /$1/' \
+# P6 the static check: balanceSheet's journal_entry filter dropped inside the LATERAL is a named miss
+plant p6-static packages/ledger/src/dashboard.ts 's/(FROM public\.journal_line l CROSS JOIN LATERAL \(SELECT e\.posting_date FROM public\.journal_entry e WHERE )e\.entity_id = \$\{entityId\}::uuid AND (e\.id = l\.entry_id OFFSET 0\) e\n\s+WHERE l\.entity_id = \$\{entityId\}::uuid AND e\.posting_date <= \$\{asOf\}::date)/$1$2/' \
   'dashboard.ts:[0-9]+ balanceSheet' tests/layers/poly-238-page-filter.test.ts
+# P7 c991bd8b4's plain join put back in balanceSheet: red on the unanalyzed books
+plant p7-plain-join packages/ledger/src/dashboard.ts 's/FROM public\.journal_line l CROSS JOIN LATERAL \(SELECT e\.posting_date FROM public\.journal_entry e WHERE e\.entity_id = \$\{entityId\}::uuid AND e\.id = l\.entry_id OFFSET 0\) e(\n\s+WHERE l\.entity_id = \$\{entityId\}::uuid AND e\.posting_date <= \$\{asOf\}::date)/FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = \$\{entityId\}::uuid AND e.id = l.entry_id$1/' \
+  'dashboard: no node reads a row of another entity in one loop' tests/db/page-reads-plan.test.ts
 git status --porcelain -- packages apps tests | tee -a "$OUT/summary.txt"
