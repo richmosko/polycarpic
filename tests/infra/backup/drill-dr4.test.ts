@@ -15,6 +15,9 @@ let s: Stack, fake: Fake, lap: Laptop;
 let setupError: string | null = null;
 let SET: Files = {}, WAL: Files = {}, WALH: Files = {}, WALBARE: Files = {};
 let BEAT = '';
+// One drill per case. laptop.ts stops a run at 240 s (+10 s to kill), and a case's work is synchronous, so vitest cannot cut it sooner: this
+// limit sits just past the harness's stop, so a hung drill fails its own case with the harness's report and four cases cannot take the job.
+const CASE_MS = 270_000;
 let boxCred = '';
 
 beforeAll(() => {
@@ -57,7 +60,7 @@ describe('C1: DR4 on a real drill', () => {
     const d = dr4(r.out);
     expect(d, r.out.slice(-1500) + r.err.slice(-500)).toHaveLength(1);
     expect(d[0]).toEqual({ kind: 'PASS', text: expect.stringMatching(new RegExp(`^the base recovered through the WAL and promoted; the newest WAL chosen \\(${newest}\\) is the newest listed; it replayed to ${BEAT.slice(0, 16)}:\\d\\dZ \\((0|1) min before ${T}, --before; limit 10 min\\)$`)) });
-  }, 600_000);
+  }, CASE_MS);
   it('(c) --before = R + W + 5 s on the same set: part 3, 11 min before, and the run still chose the planted set  [red if: part 3 is removed, or the window reads the upload time]', () => {
     plant(both());
     const newest = segOf(ordered(both()).pop()!);
@@ -68,14 +71,14 @@ describe('C1: DR4 on a real drill', () => {
     expect(d[0]!.kind).toBe('FAIL');
     expect(d[0]!.text).toMatch(new RegExp(`^it replayed to ${BEAT.slice(0, 16)}:\\d\\dZ, 11 min before ${T} \\(--before\\), beyond the 10-minute limit: recent WAL is missing, or the box committed nothing \\(heartbeat stopped\\)$`));
     expect(r.out).toContain(newest);
-  }, 600_000);
+  }, CASE_MS);
   it('(d) the base with only the WAL up to its own switch (a checkpoint and a switch, no commit after the base): part 5  [red if: R is read from the newest object\'s upload time or name]', () => {
     plant(WALBARE);
     const r = drill(iso(R() + 60_000));
     const d = dr4(r.out);
     expect(d, r.out.slice(-1500)).toHaveLength(1);
     expect(d[0]).toEqual({ kind: 'FAIL', text: 'it replayed no transaction, so the restore point cannot be read' });
-  }, 600_000);
+  }, CASE_MS);
   it('(e) the happy set with a middle segment deleted: part 8, replay stopped before the newest listed  [red if: part 8 is removed (a WAL gap reads as a pass)]', () => {
     const all = both();
     const names = ordered(all);
@@ -89,5 +92,5 @@ describe('C1: DR4 on a real drill', () => {
     expect(d[0]!.kind).toBe('FAIL');
     expect(d[0]!.text).toContain(`, before the newest listed (${newest}): WAL is missing from the set`);
     expect(d[0]!.text).toMatch(/it stopped replaying in [0-9A-F]{24}, before the newest listed/);
-  }, 600_000);
+  }, CASE_MS);
 });
