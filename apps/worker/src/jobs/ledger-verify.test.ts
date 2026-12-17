@@ -83,6 +83,30 @@ describe('one run', () => {
     await (await job({ mailer })).run();
     expect(mailer.sent.map((m) => m.to)).toEqual([OPERATOR]);
   });
+  it('POLY-190 C12a: an entity tombstoned during the run is gone, not a failure; one still listed stays unreadable  [red if: a tombstone alerts, or a listed unknown is dropped]', async () => {
+    const mailer = sink();
+    const log = logger();
+    const unknown: Verdict = { verdict: 'unknown_entity', journalNumber: null, entries: 0 };
+    db.verifyTargets.mockResolvedValueOnce([A, B, C]).mockResolvedValueOnce([A, C]);
+    db.verifyChain.mockImplementation(async (id: string) => (id === A ? ok : unknown));
+    await (await job({ mailer, log })).run();
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 2, ok: 1, broken: 0, unreadable: 1, gone: 1 }]);
+    expect(log.info.mock.calls.filter((c) => c[0] === 'ledger_verify.gone').map((c) => c[1])).toEqual([{ entity_id: B }]);
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0].text).not.toContain(B);
+    expect(mailer.sent[0].text).toContain(C);
+  });
+  it('POLY-190 S12: a break is never re-checked into gone, even when the entity is tombstoned in the run  [red if: the re-check covers every answer]', async () => {
+    const mailer = sink();
+    const log = logger();
+    db.verifyTargets.mockResolvedValueOnce([A, B]).mockResolvedValueOnce([A]);
+    db.verifyChain.mockImplementation(async (id: string) => (id === A ? ok : { verdict: 'broken', journalNumber: 'J-7', entries: 3 }));
+    await (await job({ mailer, log })).run();
+    expect(db.verifyTargets).toHaveBeenCalledTimes(1);
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 2, ok: 1, broken: 1, unreadable: 0 }]);
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0].text).toContain(B);
+  });
   it('the target list cannot be read: the run fails whole and the operator is mailed  [red if: a run that checked nothing counts as done]', async () => {
     const mailer = sink();
     db.verifyTargets.mockRejectedValue(new Error('permission denied for the target function'));

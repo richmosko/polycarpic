@@ -5,9 +5,10 @@ import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';
 import { withSession } from '@poly/db';
 import { LedgerInputError, LedgerRefused, mapProviderAccount } from '@poly/ledger';
-import { readBody, reply, withHandle } from '../../../../../../../lib/api/respond.ts';
+import { readBody, refuse, reply, withHandle } from '../../../../../../../lib/api/respond.ts';
 import { mapBody, providerAccountParams } from '../../../../../../../lib/api/schemas.ts';
 import { answerJournalRefusal } from '../../../../../../../lib/server/journal.ts';
+import { isBusy } from '../../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -26,6 +27,8 @@ export const PATCH: RequestHandler = ({ locals, params, request }) =>
       log.info('provider_account.mapped', { outcome: 'ok', entity_id: ids.data.id });
       return reply(200, account);
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       // Not a manager, no such account, or another entity's custodial account: one answer. Anything else is a logged 500, never not_found.
       if (e instanceof LedgerRefused) throw new HttpError(404, 'not_found');
       if (e instanceof LedgerInputError && e.code === 'step_up_required') throw new HttpError(403, 'step_up_required');

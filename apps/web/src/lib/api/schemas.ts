@@ -94,8 +94,9 @@ export const member = z.strictObject({
 export const created = z.strictObject({ id: z.uuid() });
 
 // Custodial accounts (POLY-108 ruling §4, §5; seceng S2). The full account number has no field anywhere: only its last four.
+// POLY-190 C8: a custodial name becomes a sub-account name, so it refuses the five invisible characters the account-name CHECK refuses.
 /** A name or an institution: the entity-name rule, free text with digits allowed (Principal P1 A). */
-const custodialText = z.string().trim().min(1).max(80).regex(/^[^\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]*$/u);
+const custodialText = z.string().trim().min(1).max(80).regex(/^[^\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]*$/u);
 /** Exactly four digits or letters; the route upper-cases it before it is stored (S2.2). */
 const numberLast4 = z.string().regex(/^[0-9A-Za-z]{4}$/);
 export const createCustodialBody = z.strictObject({
@@ -298,6 +299,8 @@ export const ERROR_CODES = [
   'move_too_large',
   'preview_stale',
   'busy',
+  // POLY-190 C9: Make active under an inactive account
+  'parent_inactive',
   // POLY-212 (the Principal, from POLY-206): an equity account may not be named Retained earnings or Net income
   'reserved_name',
   // POLY-225 §4: header search's query outside 2 to 100 characters or a body off its shape, and its 3 s limit

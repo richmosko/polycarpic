@@ -40,6 +40,7 @@
     "ok": { "type": "integer", "minimum": 0, "maximum": 1000000 },
     "broken": { "type": "integer", "minimum": 0, "maximum": 1000000 },
     "unreadable": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+    "gone": { "type": "integer", "minimum": 0, "maximum": 1000000 },
     "ms": { "type": "integer", "minimum": 0, "maximum": 86400000 },
     "deleted": { "type": "integer", "minimum": 0, "maximum": 1000000 },
     "sent": { "type": "integer", "minimum": 0, "maximum": 1000000 },

@@ -6,8 +6,9 @@ import { createLogger } from '@poly/config/log';
 import { withSession } from '@poly/db';
 import { confirm, refusalOf } from '@poly/posting';
 import { answerRefusal } from '../../../../../../../lib/api/posting.ts';
-import { readBody, reply, withHandle } from '../../../../../../../lib/api/respond.ts';
+import { readBody, refuse, reply, withHandle } from '../../../../../../../lib/api/respond.ts';
 import { entityParams, postBody } from '../../../../../../../lib/api/schemas.ts';
+import { isBusy } from '../../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -24,6 +25,8 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       const posted = await withSession(handle, (tx) => confirm(tx, entityId, body));
       return reply(200, { status: 'posted', journalNumber: posted.journalNumber });
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       const refusal = refusalOf(e);
       if (!refusal) throw e;
       if (refusal.gate) log.info('posting.gate_failed', { entity_id: entityId, gate: refusal.gate, draft_count: body.rows.length });

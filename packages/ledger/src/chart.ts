@@ -18,19 +18,19 @@ export { moveTargets } from './chart-types.ts';
 export type { GroupKey };
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-/** The database's character class for stored names (ledger_account_name_text_check), plus the C0/C1 controls. */
-const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
+/** The database's character class for stored names (ledger_account_name_text_check), plus the C0/C1 controls; POLY-190 C8 adds the five invisible ones. */
+const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u;
 const FOUR = /^[1-7][0-9]{3}$/;
 /** Accounts the system posts to by key: nothing is added under them (R5). */
 const CLOSED_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments'];
 
-/** NFC-normalized and trimmed, 1 to 120 characters, no control or bidirectional character. */
+/** NFC-normalized and trimmed, 1 to 120 characters, no control, bidirectional or invisible character. */
 export function cleanAccountName(name: unknown): string {
   if (typeof name !== 'string') throw new LedgerInputError('bad_name', 'name is text');
   const n = name.normalize('NFC').trim();
   const len = Array.from(n).length;
   if (len < 1 || len > 120) throw new LedgerInputError('bad_name', 'name is 1 to 120 characters');
-  if (NAME_CONTROLS.test(n)) throw new LedgerInputError('bad_name', 'name takes no control or bidirectional characters');
+  if (NAME_CONTROLS.test(n)) throw new LedgerInputError('bad_name', 'name takes no control, bidirectional or invisible characters');
   return n;
 }
 
@@ -293,8 +293,8 @@ export async function editAccount(tx: Tx, entityId: string, accountId: string, i
 
 /**
  * Make an account inactive, or active again (ruling §4). The database holds every rule (ledger_account_45_lifecycle): `not_editable` (a system or
- * custodial account), `has_children` (an active child), `has_balance` (a balance-sheet account that holds a balance). An unseen account, or a
- * caller who is not a manager, is `not_found`.
+ * custodial account), `has_children` (an active child), `has_balance` (a balance-sheet account that holds a balance), `parent_inactive` (made
+ * active while the account above it is inactive, POLY-190 C9). An unseen account, or a caller who is not a manager, is `not_found`.
  */
 export async function setAccountInactive(tx: Tx, entityId: string, accountId: string, inactive: boolean): Promise<void> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
@@ -314,6 +314,7 @@ export async function setAccountInactive(tx: Tx, entityId: string, accountId: st
         if (m.endsWith('is a system or custodial account; it cannot be made inactive')) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
         if (m.endsWith('has active sub-accounts; it cannot be made inactive')) throw new LedgerInputError('has_children', 'an account under it is still active');
         if (m.endsWith('holds a balance; it cannot be made inactive')) throw new LedgerInputError('has_balance', 'the account holds a balance');
+        if (m.endsWith('is under an inactive account; it cannot be made active')) throw new LedgerInputError('parent_inactive', 'the account above it is inactive');
       }
       throw e;
     }
@@ -443,6 +444,7 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
   const balances = await chartBalances(tx, entityId, asOf);
   const hasChild = new Set<string>();
   const hasActiveChild = new Set<string>();
+  const inactiveIds = new Set(rows.rows.filter((r) => r.inactive).map((r) => r.id));
   const contraIds = new Set(rows.rows.filter((r) => r.contra).map((r) => r.id));
   for (const r of rows.rows) {
     if (r.parent_id !== null) {
@@ -477,7 +479,8 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
       add: manager && !closed && r.number.length <= CHILD_PARENT_MAX ? addFor(r.system_key) : null,
       canRename: manager && own,
       canDeactivate: manager && own && !r.inactive && !hasActiveChild.has(r.id) && (category || !balanceHeld.has(r.id)),
-      canReactivate: manager && own && r.inactive,
+      // POLY-190 C9: the account above it is active (a root has none).
+      canReactivate: manager && own && r.inactive && (r.parent_id === null || !inactiveIds.has(r.parent_id)),
       canRemove: manager && own && !hasChild.has(r.id) && !used.has(r.id),
       normalSide: r.normal_side,
       contra: r.contra,
@@ -506,7 +509,7 @@ const natureOf = (n: string | null): NatureClass | null => (n !== null && NATURE
 function moveRefusal(e: unknown): LedgerInputError | null {
   const p = pgError(e);
   if (p === null) return null;
-  if (p.code === '40P01' || p.code === '40001') return new LedgerInputError('busy', 'the chart is busy; try again');
+  if (p.code === '40P01' || p.code === '40001' || p.code === '55P03') return new LedgerInputError('busy', 'the chart is busy; try again');
   if (p.code === '23505') {
     if (p.constraint === 'ledger_account_sibling_name_key') return new LedgerInputError('duplicate', 'an account of that name is already under this parent');
     if (p.constraint === 'ledger_account_entity_id_number_key') return new LedgerInputError('preview_stale', 'the numbers changed since the preview');

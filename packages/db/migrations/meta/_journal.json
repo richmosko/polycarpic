@@ -442,6 +442,13 @@
       "when": 1797453481306,
       "tag": "0062_search",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797492580711,
+      "tag": "0063_drill_and_db_rules",
+      "breakpoints": true
     }
   ]
 }

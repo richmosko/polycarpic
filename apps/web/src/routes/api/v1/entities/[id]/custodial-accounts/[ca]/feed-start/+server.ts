@@ -8,6 +8,7 @@ import { feedPreview, moveFeedStart } from '@poly/ledger';
 import { readBody, refuse, reply, withHandle } from '../../../../../../../../lib/api/respond.ts';
 import { feedPreviewAnswer, feedPreviewQuery, feedStartAnswer, feedStartBody, feedStartParams } from '../../../../../../../../lib/api/schemas.ts';
 import { answerJournalRefusal } from '../../../../../../../../lib/server/journal.ts';
+import { isBusy } from '../../../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -25,6 +26,8 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       log.info('custodial_feed.moved', { outcome: 'ok', entity_id: entityId });
       return reply(200, feedStartAnswer.parse({ feedStart }));
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       const answer = await answerJournalRefusal(e, handle, entityId);
       if (answer) return answer;
       throw e;

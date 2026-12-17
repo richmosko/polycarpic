@@ -102,7 +102,7 @@
   let offer = $state<string | null>(null);
   let opener = $state<HTMLElement | null>(null);
   let marked = $state<string | null>(null);
-  let toast = $state<{ text: string; refused: boolean } | null>(null);
+  let toast = $state<{ text: string; refused: boolean; lead?: string } | null>(null);
   const back = () => opener;
   function open(e: Event & { currentTarget: HTMLElement }, what: () => void) {
     opener = e.currentTarget;
@@ -182,6 +182,11 @@
       return done(I.active(`${a.number} ${a.name}`), a.id);
     }
     if (r.code === 'sign_in') return location.assign('/sign-in');
+    if (r.code === 'parent_inactive') {
+      await invalidateAll();
+      toast = { text: I.activeParent(`${a.number} ${a.name}`), refused: true, lead: I.activeParentLead };
+      return;
+    }
     toast = { text: r.code === 'not_found' ? I.activeRefused(entity.name) : I.activeFailed, refused: true };
   }
 
@@ -214,7 +219,7 @@
   </div>
 
   {#if list && !canManage}<p class="border-border bg-card m-0 flex items-center gap-2 rounded-md border px-3 py-2 text-sm" data-testid="viewer-note"><Icon name="eye" class="size-4 shrink-0" />{C.viewer(entity.name)}</p>{/if}
-  {#if toast}<p role={toast.refused ? 'alert' : 'status'} class="m-0 text-sm {toast.refused ? 'text-destructive' : ''}">{#if toast.refused}<strong>{I.activeRefusedLead}</strong> {/if}{toast.text}{#if offered?.canOpen}{' '}<button type="button" aria-haspopup="dialog" class="underline" onclick={(e) => open(e, () => ((opening = offered), (offer = null)))}>{J.setOpening}</button>{/if}</p>{/if}
+  {#if toast}<p role={toast.refused ? 'alert' : 'status'} class="m-0 text-sm {toast.refused ? 'text-destructive' : ''}">{#if toast.refused}<strong>{toast.lead ?? I.activeRefusedLead}</strong> {/if}{toast.text}{#if offered?.canOpen}{' '}<button type="button" aria-haspopup="dialog" class="underline" onclick={(e) => open(e, () => ((opening = offered), (offer = null)))}>{J.setOpening}</button>{/if}</p>{/if}
   {#if note}{#key note}<JournalToast bind:note href={entryHref(note.entryId)} ondismiss={() => (note = null)} />{/key}{/if}
 
   {#if list && gl}

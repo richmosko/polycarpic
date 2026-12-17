@@ -58,6 +58,7 @@ export const MENU_COPY = {
   removeUsedInactive: 'It has been used, so it stays in the books.',
   inactiveChildren: 'Accounts under it are active. Make them inactive first.',
   inactiveBalance: 'It holds a balance. It can be made inactive at zero.',
+  activeParent: 'The account above it is inactive. Make that one active first.',
 } as const;
 
 export const REMOVE_COPY = {
@@ -93,6 +94,9 @@ export const INACTIVE_COPY = {
   activeRefused: (entity: string) => `You’re no longer a manager in ${entity}. An owner can tell you why.`,
   activeRefusedLead: 'Not changed.',
   activeFailed: 'Not changed. Something went wrong on our side. Try again.',
+  /** POLY-190 C9: the account above was made inactive after the page loaded. */
+  activeParentLead: 'Not made active',
+  activeParent: (label: string) => `The account above ${label} was made inactive after this page loaded. Make that one active first.`,
 } as const;
 
 export const CUSTODIAL_ADDED = (name: string, parent: string) => `Added ${name} under ${parent}. Its card is on Custodial Accounts; it takes entries by hand until a feed is linked.`;

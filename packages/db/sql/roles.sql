@@ -41,6 +41,16 @@ BEGIN
   ALTER ROLE poly_backup SET default_transaction_read_only = on;
   -- POLY-137 R4.2: a callback holds a pool connection while it waits on an IdP; a floor against floods, not against a compromised service.
   ALTER ROLE poly_auth SET idle_in_transaction_session_timeout = '15s';
+  -- POLY-190 C6: an abandoned transaction ends by itself and frees the locks it held (the journal counter, the write sequence), and a lock wait
+  -- is bounded (55P03, answered `busy`). Function-level SET lock_timeout in the definers overrides these inside them. poly_backup and
+  -- poly_migrator stay unset: pg_dump can sit idle on a slow pipe, and migrate.ts sets its own per run.
+  ALTER ROLE poly_app SET idle_in_transaction_session_timeout = '30s';
+  ALTER ROLE poly_app SET lock_timeout = '5s';
+  ALTER ROLE poly_worker SET idle_in_transaction_session_timeout = '60s';
+  ALTER ROLE poly_worker SET lock_timeout = '5s';
+  ALTER ROLE poly_operator SET idle_in_transaction_session_timeout = '60s';
+  ALTER ROLE poly_operator SET lock_timeout = '5s';
+  ALTER ROLE poly_auth SET lock_timeout = '5s';
 END
 $roles$;
 

@@ -8,6 +8,7 @@ import { ungroupEntry } from '@poly/posting';
 import { readCappedBody, refuse, reply, withHandle } from '../../../../../../../../lib/api/respond.ts';
 import { JOURNAL_BODY_MAX_BYTES, journalCorrectParams, journalUngroupBody } from '../../../../../../../../lib/api/schemas.ts';
 import { answerJournalRefusal } from '../../../../../../../../lib/server/journal.ts';
+import { isBusy } from '../../../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -27,6 +28,8 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       log.info('journal.import_ungrouped', { entity_id: entityId, draft_count: draftCount, entry_count: done.entries.length });
       return reply(201, done);
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       // A commit-time import check that refused (a race only): the code alone, never the database's text (SC9).
       const gate = journalRefusalGate(e)?.gate;
       if (gate !== undefined && gate !== 'G6') return refuse(409, 'import_check');

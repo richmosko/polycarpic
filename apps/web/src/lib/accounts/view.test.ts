@@ -212,8 +212,14 @@ describe('the add flow and the menu', () => {
     expect(countsFor(acct({ id: 'z', number: '7000' }))).toBeNull();
   });
   it('menu reasons come from the rows under an account  [red if: the wrong reason is shown]', () => {
-    expect(menuReasons(l, row('k'))).toEqual({ remove: null, inactive: 'inactiveBalance' });
-    expect(menuReasons(l, row('b'))).toEqual({ remove: 'removeUsedInactive', inactive: null });
-    expect(menuReasons({ ...l, accounts: [...l.accounts, acct({ id: 'q', number: '1100-001-001', parentId: 'k', class: 'asset', group: '' })] }, row('k'))).toEqual({ remove: null, inactive: 'inactiveChildren' });
+    expect(menuReasons(l, row('k'))).toEqual({ remove: null, inactive: 'inactiveBalance', active: null });
+    expect(menuReasons(l, row('b'))).toEqual({ remove: 'removeUsedInactive', inactive: null, active: null });
+    expect(menuReasons({ ...l, accounts: [...l.accounts, acct({ id: 'q', number: '1100-001-001', parentId: 'k', class: 'asset', group: '' })] }, row('k'))).toEqual({ remove: null, inactive: 'inactiveChildren', active: null });
+  });
+  it('Make active under an inactive account gives its reason (POLY-190 C9)  [red if: the reason is missing, or shown under an active parent]', () => {
+    const under = acct({ id: 'bb', number: '1000-001-001', name: 'Dinghy', class: 'asset', parentId: 'b', group: '', canRename: true, inactive: true, canReactivate: false });
+    const withChild = { ...l, accounts: [...l.accounts, under] };
+    expect(menuReasons(withChild, under).active).toBe('activeParent');
+    expect(menuReasons(l, { ...row('b'), canReactivate: true }).active).toBe(null);
   });
 });

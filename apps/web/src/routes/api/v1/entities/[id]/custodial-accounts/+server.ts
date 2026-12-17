@@ -6,6 +6,7 @@ import { createCustodialAccount, custodialSummary, LedgerRefused } from '@poly/l
 import { readBody, refuse, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { createCustodialBody, custodialAccount, entityParams } from '../../../../../../lib/api/schemas.ts';
 import type { RequestHandler } from './$types';
+import { isBusy } from '../../../../../../lib/server/busy.ts';
 
 const log = createLogger({ service: 'web' });
 
@@ -46,6 +47,8 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       log.info('custodial.created', { outcome: 'ok', entity_id: entityId });
       return reply(201, { id: made.id });
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       // A viewer, a non-member or an unknown entity: the database refused it (42501) and the ledger names it not_found.
       if (e instanceof LedgerRefused) return refuse(404, 'not_found');
       throw e;

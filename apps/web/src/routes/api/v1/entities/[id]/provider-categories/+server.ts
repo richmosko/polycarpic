@@ -5,6 +5,7 @@ import { withSession } from '@poly/db';
 import { bankCategories, BankCategoryBadAccount, BankCategoryRefused, BankCategoryStale, setBankCategory } from '@poly/posting';
 import { readBody, refuse, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { entityParams, providerCategoryList, providerCategoryMapped, putProviderCategoryBody } from '../../../../../../lib/api/schemas.ts';
+import { isBusy } from '../../../../../../lib/server/busy.ts';
 import { limit } from '../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -39,6 +40,8 @@ export const PUT: RequestHandler = ({ locals, params, request }) =>
       log.info(mapped === null ? 'provider_category.cleared' : 'provider_category.mapped', { outcome: 'ok', entity_id: entityId });
       return reply(200, providerCategoryMapped.parse(mapped ?? {}));
     } catch (e) {
+      // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
+      if (isBusy(e)) return refuse(409, 'busy');
       if (e instanceof BankCategoryRefused) return refuse(404, 'not_found');
       if (e instanceof BankCategoryStale) return refuse(409, 'stale');
       if (e instanceof BankCategoryBadAccount) return refuse(422, 'bad_account');

@@ -131,6 +131,7 @@
         <DropdownMenu.Item closeOnSelect={!offActive} onSelect={() => pick(onactive, offActive)} class={item}>
           {#snippet child({ props })}<MenuAction item={props} unavailable={offActive} reasonId="{uid}-active-why"><Icon name="archive-restore" class="text-muted-foreground size-4 shrink-0" />{M.makeActive}</MenuAction>{/snippet}
         </DropdownMenu.Item>
+        {#if reasons.active}<p id="{uid}-active-why" class={why}>{M[reasons.active]}</p>{/if}
       {:else}
         <DropdownMenu.Item closeOnSelect={!offInactive} onSelect={() => pick(oninactive, offInactive)} class={item}>
           {#snippet child({ props })}<MenuAction item={props} unavailable={offInactive} reasonId="{uid}-inactive-why"><Icon name="archive" class="text-muted-foreground size-4 shrink-0" />{M.makeInactive}</MenuAction>{/snippet}
