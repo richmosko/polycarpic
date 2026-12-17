@@ -44,7 +44,18 @@ sign-in already has its own Person from sign-up: A's is Ann's, B's is Ben's. If 
 
 ## The accounts
 
-_Filled from the profiles once the build lands._
+Institution `Persona Bank` for every one.
+
+| Persona (provider) | Name | Last 4 | Account type |
+|---|---|---|---|
+| Persona 2a | Everyday Checking | 5583 | Checking |
+| Persona 2a | Online Savings | 1207 | Savings |
+| Persona 2a | Cash Back Mastercard | 6641 | Credit card |
+| Persona 2b | Free Checking | 2290 | Checking |
+| Persona 2b | Savings | 7034 | Savings |
+| Persona 2b | Travel Rewards Visa | 9158 | Credit card |
+| Persona 2h | Joint Checking | 3361 | Checking |
+| Persona 2h | Joint Emergency Savings | 4475 | Savings |
 
 ## After the import (both routes)
 
