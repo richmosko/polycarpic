@@ -409,9 +409,12 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
       WITH RECURSIVE d(root, id) AS (
         SELECT a.id, a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
         UNION ALL
-        SELECT d.root, c.id FROM d JOIN public.ledger_account c ON c.entity_id = ${entityId}::uuid AND c.parent_id = d.id)
-      SELECT d.root AS id FROM d JOIN public.journal_line l ON l.entity_id = ${entityId}::uuid AND l.account_id = d.id
-       GROUP BY d.root HAVING sum(l.base_amount) <> 0`);
+        SELECT d.root, c.id FROM d JOIN public.ledger_account c ON c.entity_id = ${entityId}::uuid AND c.parent_id = d.id),
+      -- POLY-238: each account's sum read once, then rolled up: a line is never read once per ancestor.
+      s(account_id, s) AS MATERIALIZED (
+        SELECT l.account_id, sum(l.base_amount) FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid GROUP BY l.account_id)
+      SELECT d.root AS id FROM d JOIN s ON s.account_id = d.id
+       GROUP BY d.root HAVING sum(s.s) <> 0`);
     for (const r of bal.rows) balanceHeld.add(r.id);
     const refs = await tx.execute<{ id: string }>(sql`
       SELECT a.id FROM public.ledger_account a
