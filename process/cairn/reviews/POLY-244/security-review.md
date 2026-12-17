@@ -85,3 +85,11 @@ in `packages/auth`, out of this loop's scope, and needs its own review.
 landed unchanged (a rebase). ARCH 1.67.2's two lines (web's entry list and `packages/db`'s exports) state `withEntityRead` as built: a
 read entry that is `withSession` plus the settings, on every `GET` under `[id]` and the ledger page loads, writes on `withSession`. The
 `search.spec.ts` change is test-only. RP1 is filed as POLY-251.
+
+**Pass on `09d2825cb`, no must-fix.** The one code change since `f64378ee2` is `8e3c5ba6f` (`searchPosted`). Each table read keeps its own
+`entity_id = ANY(<bound array>)`: `me`, `raw_transaction`, `draft`, the hand arm's `journal_entry` by key (paired with `me.entity_id`), the
+`live` lookup in `top`, and `ha` (`journal_line`, ids from `top`). The bank arm's `d.entry_id IN (SELECT me.id FROM me)` drops the entity
+pairing, which costs nothing: `draft_entry_fk` is `(entity_id, entry_id) → journal_entry(entity_id, id)` (0039), so a draft's entry is in the
+draft's entity, and both sides are already inside the caller's array. `total` is the window count taken before `FETCH … WITH TIES`, so it
+still counts every match; the final order is the old one (`ha.amount` stands where `hs.amount` stood). Rows, refusals and the response
+shape are unchanged, so a viewer's body stays byte-equal to a manager's. ARCH's `packages/db` row now names both entries (`e2947c6bf`).
