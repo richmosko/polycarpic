@@ -82,7 +82,8 @@ A person writing in the same entity waits on one or both of them. So the rule co
 - **Seam.** One helper in `apps/web/src/lib/server/busy.ts`: `isBusy(e)` is true for SQLSTATE 55P03 or 40P01 on the error or its `cause`.
 - **Each route below** tests `isBusy` first in its catch and answers `refuse(409, 'busy')`, the code account-move already sends (`schemas.ts:300`).
 - **Packages must rethrow the error untouched.** Package code under these routes must not turn 55P03 into another code. `chart.ts:509` `guarded` keeps its `busy` and gains 55P03. `manual.ts` `policyRefusal` and `atSavepoint` must let 55P03 through.
-- **Out of scope.** Export (55P03 there means `too_many`, from NOWAIT) and invitations (55P03 is a refusal) keep their own meaning and are not on the list.
+- **Out of scope.** Invitations (55P03 is a refusal) keep their own meaning and are not on the list. The export is not on the list either, and has its own rule.
+- **Export.** `too_many` (429) answers only the export's own single-run refusal: SQLSTATE 55P03 with message `export_in_progress`, raised by `begin_export` when `pg_try_advisory_xact_lock` fails. `packages/ledger/src/export.ts` `refusal()` matches both the code and the message. Any other 55P03 is a lock wait past poly_app's 5 s, and it ends as the deadline does: the transaction is rolled back, nothing is sent, and the answer is a 500 `failed`. The export sets no `lock_timeout` of its own. Test: an export whose read waits on a held lock past a lowered `lock_timeout` answers `failed`, not `too_many`. It is red with `refusal()` matching the code alone.
 
 | Lock | Route (`apps/web/src/routes/api/v1/entities/[id]/…`) |
 |---|---|
