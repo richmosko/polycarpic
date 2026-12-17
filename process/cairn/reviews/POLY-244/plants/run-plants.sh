@@ -32,13 +32,14 @@ finish() { # name file
   cp "$OUT/$name.orig" "$file"
   echo "plant $name: exit=${r% *} $(grep -E '^ +Tests ' "$OUT/$name.log" | tail -1) | red: $(grep -E '^ +×' "$OUT/$name.log" | sed -E 's/^ +× //; s/  \[red if.*//' | sort | uniq -c | tr '\n' ';')" | tee -a "$OUT/summary.txt"
 }
-parent() { # name file test-files...: the file back to the parent's text
-  local name=$1 file=$2; shift 2
+at() { # name sha file test-files...: the file back to its text at sha
+  local name=$1 sha=$2 file=$3; shift 3
   if [ -n "${ONLY:-}" ] && [ "$ONLY" != "$name" ]; then return; fi
   cp "$file" "$OUT/$name.orig"
-  git show "$PARENT:$file" > "$file"
+  git show "$sha:$file" > "$file"
   finish "$name" "$file" "$@"
 }
+parent() { local name=$1; shift; at "$name" "$PARENT" "$@"; }
 edit() { # name file perl-substitution test-files...
   local name=$1 file=$2 subst=$3; shift 3
   if [ -n "${ONLY:-}" ] && [ "$ONLY" != "$name" ]; then return; fi
@@ -55,11 +56,17 @@ clean search-unanalyzed tests/db/search-unanalyzed.test.ts
 clean dashboard-hand-book tests/db/dashboard-hand-book.test.ts
 clean search-timing tests/db/search-timing.test.ts
 clean step-up-reauth tests/db/step-up-reauth.test.ts
+clean search-ties tests/db/search-ties.test.ts
 
 parent p1-register packages/ledger/src/gl-reads.ts tests/layers/poly-244-register-link.test.ts
 parent p2-search packages/ledger/src/search.ts tests/db/search-unanalyzed.test.ts
+# P2b the first build's searchPosted (f64378ee2): hs scanned once per hand entry
+at p2-hand f64378ee2 packages/ledger/src/search.ts tests/db/dashboard-hand-book.test.ts
+# P2c the candidates cut at the limit without their ties
+edit p2-ties packages/ledger/src/search.ts 's/ROWS WITH TIES/ROWS ONLY/' tests/db/search-ties.test.ts
 edit p3-route-bare 'apps/web/src/routes/api/v1/entities/[id]/chart/+server.ts' 's/withEntityRead/withSession/g' tests/layers/poly-244-read-settings.test.ts
-edit p3-entry-no-settings packages/db/src/read-settings.ts 's/(export function withEntityRead[\s\S]{0,400}?)await entityReadSettings\(tx[^;]*\);/$1/' tests/layers/poly-244-read-settings.test.ts tests/db/page-reads-plan.test.ts
+edit p3-entry-no-settings packages/db/src/read-settings.ts 's/(export function withEntityRead[\s\S]{0,400}?)await entityReadSettings\(tx[^;]*\);/$1/' tests/layers/poly-244-read-settings.test.ts
+edit p3-entry-runtime packages/db/src/read-settings.ts 's/(export function withEntityRead[\s\S]{0,400}?)await entityReadSettings\(tx[^;]*\);/$1/' tests/db/page-reads-plan.test.ts
 parent p4-live packages/ledger/src/manual-reads.ts tests/layers/poly-244-live.test.ts
 parent p5-chart packages/ledger/src/chart.ts tests/db/chart-one-pass.test.ts
 parent p6-ungroup packages/ledger/src/import-ungroup.ts tests/db/ungroup-race.test.ts
