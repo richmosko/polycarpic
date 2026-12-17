@@ -64,7 +64,13 @@ Run 50009344887, against each job's 15-minute cap:
 
 The heartbeat fixture costs 11 to 12 s of a 168 to 232 s backup setup. Backup shard 1 (7:40) is over the ruling's 7 m 30 s guard (ruling §0, C15).
 
-**C1 closed by run 50014414929 on 8707aa4dd:** backup (4) passed 36/36, drill-dr4 (a) 24.8 s, (c) 23.9 s, (d) 22.6 s, (e) 23.1 s. The run 50009344887 hang did not recur: each case now stops at 270 s, past the harness's 240 s run limit (d89ad634e), and (c) proves the planted set was chosen by the fake's download log. Backup (4) took 8:27 there, also over the 7 m 30 s guard: C15 stays open on shards 1 and 4, for devops-engineer's rebalance.
+**C1 closed by run 50014414929 on 8707aa4dd:** backup (4) passed 36/36, drill-dr4 (a) 24.8 s, (c) 23.9 s, (d) 22.6 s, (e) 23.1 s. The run 50009344887 hang did not recur: each case now stops at 270 s, past the harness's 240 s run limit (d89ad634e), and (c) proves the planted set was chosen by the fake's download log. Backup (4) took 8:27 there, also over the 7 m 30 s guard.
+
+**C15, the lead's decision: met.** The 7:30 guard was passed on slow runners: backup (4)'s 8:27 includes a 265 s setup against about 100 s in the run the ruling measured. The tests take their usual time, the heartbeat fixture adds 11 to 12 s, and every job is inside its 15-minute cap. The run 50009344887 hang (drill-dr4 silent for 9 minutes) stays recorded as **unexplained**: it did not recur once the harness limited each run to 240 s, and no log named its cause.
+
+## Verdict
+
+**Validate: pass** on 8707aa4dd (CI run 50014414929, backup (4)) with run 50009344887 on f477b7923 for every other job. C1 to C15 are each proved by the tests named above, every test shown red for its own reason (parent sha, plant in the test, or a hand plant recorded here). Open, not blocking: the unexplained hang above.
 
 ## What only CI runs
 

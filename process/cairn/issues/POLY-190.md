@@ -39,7 +39,7 @@ Database rules, from POLY-189:
 Already met, to be confirmed against the tree in the ruling:
 
 - [x] C14. A replacement entry needs a matching reversal (0054's source CHECK, `check_manual_entry` R1 in 0055, `repoint_import_drafts` in 0057). One test covers every source. *(tests/db/replacement-needs-reversal; R1 hand plant in validation.md)*
-- [ ] C15. The CI `backup` job's time (POLY-229 split it), and POLY-116's dependency on DR12 (POLY-109 built the verifier).
+- [x] C15. The CI `backup` job's time (POLY-229 split it), and POLY-116's dependency on DR12 (POLY-109 built the verifier). *(ruling §0; runs 50009344887 and 50014414929, the lead's decision on the 7:30 guard in validation.md)*
 
 ## Comments
 
