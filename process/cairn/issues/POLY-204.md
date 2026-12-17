@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 Split from POLY-194 at its inventory (2026-12-09, `process/cairn/reviews/POLY-194/inventory.md` §4, part C): the Sync now control and the per-entity import schedule. POLY-194 ships the connections page, the connect dialog, unlink and the request channel the worker reads; this issue adds the `sync` request kind, `entity_import_settings`, the schedule's floors and the worker's due filter. The screens are drawn in POLY-194 (`docs/DESIGN/styled-screens/connections.html`). Until this lands the poll keeps its fixed hourly interval.
@@ -42,3 +42,7 @@ Confirmed by the Principal on 2026-12-09: "not tracked until the user chooses" s
 ### @team-lead — 2026-12-09
 
 From POLY-205's staging read-back (2026-12-10 01:18Z, a12c520): web's startup line `credential public key: ok (key_id k1)` (apps/web/src/lib/server/recipient.ts:26) never reaches the log; the logger prints `log.invalid_event dropped 1` at start. Give it a dotted event name and a test that the line is written (seceng's non-blocking finding in POLY-205's security review: nothing shows web writes its key-state line).
+
+### @team-lead — 2026-12-16
+
+The Principal, 2026-12-17: the import schedule's choices are Every 6 hours (default), Every 12 hours, Daily and Off. Passed over: the drawn set with Every 2 hours, which spends more of the provider's limit and can get Sync now refused; Daily or Off alone. The drawing (`docs/DESIGN/styled-screens/connections.html`) and ARCH's 2-hour floor need to follow. The tier is not approved yet.

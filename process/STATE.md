@@ -15,9 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-238 (Dashboard reads: time no longer follows other entities' rows) merged 2026-12-17 via PR [#257](https://github.com/richmosko/polycarpic/pull/257) — SECURITY 1.61.0, no migration; follow-ups on POLY-244._
+- **Feature:** Restore drill and database rules
+- **Issue:** `POLY-190` (cairn), with what is left of POLY-189
+- **Milestone:** `POLY-M2c`
+- **Branch:** `feature/poly-190-drill-and-db-rules`
+- **Started:** 2026-12-17
+- **Goal:** a restore drill passes on a quiet or empty ledger, and the database refuses what only the app refuses today.
+- **Status:** In Progress (Full loop). Overnight grant, 2026-12-17: POLY-190, POLY-244 and POLY-202 may be built and merged on green; a risk acceptance leaves that PR open.
 
-- **Next:** milestone `POLY-M2c` continues with POLY-189 and POLY-190 (a cut list goes to the Principal first).
+- **Before it:** POLY-238 (Dashboard reads: time no longer follows other entities' rows) merged 2026-12-17 via PR [#257](https://github.com/richmosko/polycarpic/pull/257) — SECURITY 1.61.0, no migration; follow-ups on POLY-244; read back on staging 2026-12-17 (57c9993e).
 
 - **Before it:** POLY-225 (Header search) merged 2026-12-16 via PR [#255](https://github.com/richmosko/polycarpic/pull/255) — ARCH 1.67.0, SECURITY 1.60.0, DESIGN 0.60.1, migration 0062; it closed milestone `POLY-M2d`; follow-ups on POLY-238, POLY-189 and POLY-187.
 

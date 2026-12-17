@@ -1,7 +1,7 @@
 ---
 id: POLY-190
-title: Restore drill follow-ups 1
-status: backlog
+title: Restore drill and database rules
+status: in-progress
 milestone: POLY-M2c
 parent: null
 blocked_by: []
@@ -10,24 +10,50 @@ labels: [infra, ledger, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 Follow-ups from the POLY-107 loop on the restore drill's ledger check (DR9, DR12). Sources: `security-review.md` "Drill review" and "Drill fix review", `security-conditions.md` R15 and R15a.
 
 ## Acceptance criteria
 
-- [ ] The Principal's ruling on R15a's L5 (newest entry within 20 minutes) is recorded and built: keep it as worded, or move its purpose to DR4's restore-point check. As built, a drill on a ledger with no entry in the last 20 minutes, or an empty ledger, ends `DRILL FAILED: DR9`.
-- [ ] D3: the tombstone check also covers `journal_line`, and reports `ledger_account` as information.
-- [ ] D4: the L5 FAIL text rounds up from the untruncated difference, so an entry just past the edge never prints a number inside the window.
-- [ ] D5: a trigger on a ledger table that is not on the drill's fixed list is reported (with POLY-109, which changes the list).
-- [ ] T2 to T4: the other three L3 reads failing; one of the 18 trigger reads failing; the entity and line counts failing; stderr still carries the database's own message.
-- [ ] The CI `backup` job took 13 min 56 s on run 47306724790 (about 8 min before) and is now the longest job; bring it back under the next-longest job or record why not.
-- [ ] `tests/infra/backup` sits outside `tsc` and eslint; a slip there shows only at run time.
-- [ ] POLY-116's drill gate accepts exit 0 only, which cannot happen before POLY-109 gives DR12 a verifier; note the dependency on POLY-116.
+The drill (POLY-190):
+
+- [ ] C1. DR9 no longer asks for an entry in the last 20 minutes (L5 goes, and D4 with it). DR4 checks the restore point instead: the replayed WAL end is within the archive timeout of T. A drill on a quiet ledger, an empty ledger and an idle server passes; one with recent WAL missing fails.
+- [ ] C2. D3: the tombstone check also covers `journal_line`, and reports `ledger_account` as information.
+- [ ] C3. D5: a trigger on a ledger table that is not on the drill's list is reported.
+- [ ] C4. T2 to T4: tests for the other three L3 reads failing, one trigger read failing, the entity and line counts failing, and stderr still carrying the database's own message. The restore-lib queries carry a tag, and the tests match the tag.
+- [ ] C5. `tests/infra/backup` is type-checked and linted.
+
+Database rules, from POLY-189:
+
+- [ ] C6. An abandoned `poly_app` transaction ends by itself and frees the journal counter lock, and a wait for a lock is bounded. The values are ruled, with every other runtime role looked at.
+- [ ] C7. An imported entry's lines are in their account's currency, held by the database as for hand entries.
+- [ ] C8. An account name cannot hold U+200B, U+2060, U+FEFF, U+00AD or U+180E, in the route rule and in the database; ZWNJ and ZWJ stay allowed. Stored rows are counted first.
+- [ ] C9. Making an account active is refused while the account above it is inactive, in the route and in the database, and the message says to make that one active first. What happens to rows already in that state is ruled.
+- [ ] C10. The deploy gate-check fails when any ledger guard trigger is missing or not ENABLE ALWAYS, from one list shared with the drill. The `app.sign_in_record` and `app.tx_identity` guards are ENABLE ALWAYS or ruled out with a reason.
+- [ ] C11. Tests pin every row-level-security policy in `public`, and the refusal messages in the source of the guard functions, each shown red on a weakened copy.
+- [ ] C12. An entity tombstoned while the verifier runs is not reported as a break. The ops status line no longer says "verified, none checked yet".
+- [ ] C13. Only the packages ruled may import `@poly/mail`.
+
+Already met, to be confirmed against the tree in the ruling:
+
+- [ ] C14. A replacement entry needs a matching reversal (0054's source CHECK, `check_manual_entry` R1 in 0055, `repoint_import_drafts` in 0057). One test covers every source.
+- [ ] C15. The CI `backup` job's time (POLY-229 split it), and POLY-116's dependency on DR12 (POLY-109 built the verifier).
 
 ## Comments
 
 ### @team-lead — 2026-12-04
 
 Principal's ruling, 2026-12-04: **move**. R15a's L5 (newest entry within 20 minutes) is dropped from DR9; its purpose (no recent WAL lost) moves to DR4's restore-point check (replayed WAL end within archive_timeout of T). Not decided here: the exact DR4 wording and result texts, which seceng rules when POLY-190 is built. Until then the drill is as merged: a quiet or empty ledger ends `DRILL FAILED: DR9`.
+
+### @team-lead — 2026-12-16
+
+Feature started. Branch: `feature/poly-190-drill-and-db-rules`. Tier Full, $90 to $130, one migration, approved by the Principal 2026-12-17 ("approve, file the later items and start loop 1").
+
+The Principal's answers for the overnight run, 2026-12-17:
+- **Grant:** POLY-190, POLY-244 and POLY-202 may be built and merged when reviews, tests and CI are green. A finding that needs a risk accepted leaves that PR open for the Principal, and the next loop goes on. The grant covers no other issue.
+- **Reactivation (C9):** refuse and say why. Passed over: reactivating the parents too; leaving it as it is.
+- **Staging:** read-only checks while the operator key is loaded.
+
+Loop 2 is POLY-244 (Standard, $25 to $40), loop 3 POLY-202 (Standard, $16 to $30).

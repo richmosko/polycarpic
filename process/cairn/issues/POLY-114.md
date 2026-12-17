@@ -11,7 +11,7 @@ labels: [db, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 A sole owner's whole-entity purge through app.purge_entity (poly_purge) with its guards in order (ARCH §3.4; SECURITY §4.5, OQ-4, OQ-23), and the purge of an entity that holds units on other cap tables (ARCH §3.4b, A-19, OQ-33): the id-only tombstone, the former-holder notice and label, and the split read rule.
@@ -53,3 +53,7 @@ From POLY-110's hand-offs (architect's snapshot-marker paper, constraint 4; plac
 ### @team-lead — 2026-12-13
 
 From POLY-220: `custodial_feed_range` references `custodial_account`, so the purge deletes an entity's feed ranges before its custodial accounts. `poly_purge` holds SELECT (entity_id) and DELETE on it with two named policies (migration 0055; `reviews/POLY-220/addendum-4.md`). No purge code exists yet, so today only a test holds that order.
+
+### @team-lead — 2026-12-16
+
+From POLY-189 (seceng, POLY-107 loop), requirements for this issue: the tombstone is one-way; it is set before the first delete; and the purge tests run again through the purge function.
