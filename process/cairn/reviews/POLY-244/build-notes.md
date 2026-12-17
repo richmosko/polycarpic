@@ -38,6 +38,18 @@ one pass over the lines of `me`'s entries (`entry_id = ANY(ARRAY(SELECT id FROM 
 `decorate`: entries, lines, accounts and custodial accounts are each a MATERIALIZED set read by the returned ids, then joined. Same rows,
 same order, same totals; every table read keeps its own `entity_id = ANY(<bound array>)` (tests/layers/poly-225-search-array green).
 
+**Measured on the build** (`diag/search/`, Persona 1's book alone, 10 runs, medians, ms; parent from qa-244's `diag/parent-*/times.json`, same
+machine, same day):
+
+| Months | word | parent, no statistics | build, no statistics | build, after ANALYZE |
+|---|---|---|---|---|
+| 12 | che | 326 | 10.8 | 8.8 |
+| 24 | spo | 1,320 | 15.5 | 15.5 |
+| 48 | spo | 845 | 15.1 | 15.0 |
+
+Each run checks that the answer is the same with and without statistics. tests/db/search-unanalyzed, search-timing (index entries now
+counted), search-cost, search-reads, search-routes and search-rls are green on the build.
+
 ## Dashboard on a 100,000-line book without statistics (lead's addition)
 
 **Plan (qa-244, parent 5beba4a6c):** `recentHandEntries` 44,437 ms; every other Dashboard statement ≤ 110 ms. 40,000 live hand entries,

@@ -47,7 +47,7 @@ async function phase(q: string) {
 }
 
 it(`Persona 1 over ${MONTHS} months: header search before and after ANALYZE`, async () => {
-  const q = word();
+  const q = process.env.DIAG_Q ?? word();
   const before = await phase(q);
   must('ANALYZE', db);
   const after = await phase(q);
