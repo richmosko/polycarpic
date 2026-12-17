@@ -100,7 +100,7 @@ const rawRead = (entityId: string, where: ReturnType<typeof sql>, order: ReturnT
     JOIN public.provider_connection n ON n.entity_id = ${entityId}::uuid AND n.id = r.connection_id
     JOIN public.import_batch b ON b.entity_id = ${entityId}::uuid AND b.id = r.batch_id
     LEFT JOIN public.custodial_account c ON c.entity_id = ${entityId}::uuid AND c.id = p.custodial_account_id
-    LEFT JOIN public.draft d ON d.entity_id = ${entityId}::uuid AND d.raw_transaction_id = r.id
+    LEFT JOIN LATERAL (SELECT d.id, d.version, d.memo, d.entry_id FROM public.draft d WHERE d.entity_id = ${entityId}::uuid AND d.raw_transaction_id = r.id OFFSET 0) d ON true
    WHERE r.entity_id = ${entityId}::uuid AND ${where}
    ORDER BY ${order}
    LIMIT ${limit}`;

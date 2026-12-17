@@ -166,7 +166,7 @@ export interface ManualEntry {
  */
 export const LIVE = (entityId: string) => sql`
   e.source_ref IN ('manual', 'opening', 'adjustment') AND e.reverses_entry_id IS NULL
-  AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = e.id)`;
+  AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = e.id OFFSET 0)`;
 
 const list = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
 const ISO = (col: string) => sql.raw(`to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
@@ -375,7 +375,7 @@ export async function correctionOf(tx: Tx, entityId: string, entryId: string): P
 /** The live opening entry on each account of the entity: account id to the entry's id and number. */
 export async function liveOpenings(tx: Tx, entityId: string): Promise<Map<string, { entryId: string; journalNumber: string }>> {
   const res = await tx.execute<{ account_id: string; id: string; journal_number: string }>(sql`
-    SELECT l.account_id, e.id, e.journal_number::text FROM public.journal_entry e JOIN public.journal_line l ON l.entity_id = ${entityId}::uuid AND l.entry_id = e.id
+    SELECT l.account_id, e.id, e.journal_number::text FROM public.journal_entry e CROSS JOIN LATERAL (SELECT l.account_id FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = e.id OFFSET 0) l
      WHERE e.entity_id = ${entityId}::uuid AND ${LIVE(entityId)} AND e.source_ref = 'opening'`);
   return new Map(res.rows.map((r) => [r.account_id, { entryId: r.id, journalNumber: r.journal_number }]));
 }

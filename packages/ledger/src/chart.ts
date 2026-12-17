@@ -416,15 +416,15 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
     const refs = await tx.execute<{ id: string }>(sql`
       SELECT a.id FROM public.ledger_account a
        WHERE a.entity_id = ${entityId}::uuid AND (
-             EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.account_id = a.id)
-          OR EXISTS (SELECT 1 FROM public.draft_line d WHERE d.entity_id = ${entityId}::uuid AND d.account_id = a.id)
-          OR EXISTS (SELECT 1 FROM public.rule r WHERE r.entity_id = ${entityId}::uuid AND r.offset_account_id = a.id)
-          OR EXISTS (SELECT 1 FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid AND m.account_id = a.id))`);
+             EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.account_id = a.id OFFSET 0)
+          OR EXISTS (SELECT 1 FROM public.draft_line d WHERE d.entity_id = ${entityId}::uuid AND d.account_id = a.id OFFSET 0)
+          OR EXISTS (SELECT 1 FROM public.rule r WHERE r.entity_id = ${entityId}::uuid AND r.offset_account_id = a.id OFFSET 0)
+          OR EXISTS (SELECT 1 FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid AND m.account_id = a.id OFFSET 0))`);
     for (const r of refs.rows) used.add(r.id);
     // POLY-215 contraLock 'entries': any journal line, reversals included, as ledger_account_46_contra C4 counts them.
     const lined = await tx.execute<{ id: string }>(sql`
       SELECT a.id FROM public.ledger_account a
-       WHERE a.entity_id = ${entityId}::uuid AND EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.account_id = a.id)`);
+       WHERE a.entity_id = ${entityId}::uuid AND EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.account_id = a.id OFFSET 0)`);
     for (const r of lined.rows) hasLines.add(r.id);
   }
   const openings = manager ? await liveOpenings(tx, entityId) : new Map<string, { entryId: string; journalNumber: string }>();

@@ -74,7 +74,7 @@ async function classSums(tx: Tx, entityId: string, dates: readonly string[]): Pr
            coalesce(-sum(l.base_amount) FILTER (WHERE a.class = 'liability'), 0)::numeric(24,4)::text AS liabilities
       FROM unnest(${`{${dates.join(',')}}`}::date[]) AS d(d)
       LEFT JOIN (public.journal_line l
-                 JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
+                 CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
                  JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.id = l.account_id AND a.class IN ('asset', 'liability'))
         ON l.entity_id = ${entityId}::uuid AND e.posting_date <= d.d
      GROUP BY d.d`);
@@ -106,7 +106,7 @@ export async function netWorth(tx: Tx, entityId: string, asOf: string): Promise<
   const first = await tx.execute<{ d: string | null }>(sql`
     SELECT min(e.posting_date)::text AS d FROM public.journal_entry e
      WHERE e.entity_id = ${entityId}::uuid AND e.reverses_entry_id IS NULL
-       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = e.id)`);
+       AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = e.id OFFSET 0)`);
   return { current: at(asOf, now!), monthAgo: at(earlier, then!), change: fromScaled(change), percent, firstPostingDate: first.rows[0]?.d ?? null };
 }
 
@@ -132,7 +132,7 @@ export async function netWorthSeries(tx: Tx, entityId: string, asOf: string, ran
   const res = await tx.execute<{ d: string; s: string }>(sql`
     SELECT e.posting_date::text AS d, sum(l.base_amount)::numeric(24,4)::text AS s
       FROM public.journal_line l
-      JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
+      CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
       JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.id = l.account_id
      WHERE l.entity_id = ${entityId}::uuid AND a.class IN ('asset', 'liability') AND e.posting_date <= ${asOf}::date
      GROUP BY e.posting_date ORDER BY e.posting_date`);
@@ -172,9 +172,9 @@ export async function balanceSheet(tx: Tx, entityId: string, asOf: string): Prom
        WHERE r.entity_id = ${entityId}::uuid AND r.parent_id IS NULL AND r.system_key IN ('assets', 'liabilities')
       UNION ALL
       SELECT g.gid, k.id FROM g JOIN public.ledger_account k ON k.entity_id = ${entityId}::uuid AND k.parent_id = g.id),
-    s AS (
+    s AS MATERIALIZED (
       SELECT l.account_id, sum(l.base_amount) AS s
-        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
+        FROM public.journal_line l CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
        WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date
        GROUP BY l.account_id)
     SELECT a.id, a.number, a.name, a.system_key, a.nature_class, a.class,
@@ -240,11 +240,16 @@ export async function accountGroups(tx: Tx, entityId: string, asOf: string): Pro
   checkAsOf(asOf);
   const totals = await natureTotals(tx, entityId, asOf);
   const res = await tx.execute<{ nature: NatureClass; id: string; name: string; institution: string; account_type: AccountType; book: string }>(sql`
+    -- POLY-238: each account's book read once, then joined: no plan re-reads the entity's lines per account, with or without statistics.
+    WITH x AS MATERIALIZED (
+      SELECT l.account_id, sum(l.base_amount) AS base_amount
+        FROM public.journal_line l CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
+       WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date
+       GROUP BY l.account_id)
     SELECT a.nature_class AS nature, c.id, c.name, c.institution, c.account_type, coalesce(sum(x.base_amount), 0)::numeric(24,4)::text AS book
       FROM public.ledger_account a
       JOIN public.custodial_account c ON c.entity_id = ${entityId}::uuid AND c.id = a.custodial_account_id
-      LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
-                  WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+      LEFT JOIN x ON x.account_id = a.id
      WHERE a.entity_id = ${entityId}::uuid AND a.id IN ${NATURE_LISTED(entityId)}
      GROUP BY a.id, c.id`);
   const byCustodial = new Map<string, typeof res.rows>();
@@ -289,12 +294,17 @@ export async function liabilityAccounts(tx: Tx, entityId: string, asOf: string):
   checkEntity(entityId);
   checkAsOf(asOf);
   const res = await tx.execute<{ id: string; cid: string | null; name: string; institution: string | null; account_type: AccountType | null; owed: string }>(sql`
+    -- POLY-238: each account's book read once, then joined: no plan re-reads the entity's lines per account, with or without statistics.
+    WITH x AS MATERIALIZED (
+      SELECT l.account_id, sum(l.base_amount) AS base_amount
+        FROM public.journal_line l CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
+       WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date
+       GROUP BY l.account_id)
     SELECT a.id, c.id AS cid, coalesce(c.name, a.name) AS name, c.institution, c.account_type,
            (-coalesce(sum(x.base_amount), 0))::numeric(24,4)::text AS owed
       FROM public.ledger_account a
       LEFT JOIN public.custodial_account c ON c.entity_id = ${entityId}::uuid AND c.id = a.custodial_account_id
-      LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
-                  WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+      LEFT JOIN x ON x.account_id = a.id
      WHERE a.entity_id = ${entityId}::uuid AND a.id IN ${CARD_LEAVES(entityId)}
      GROUP BY a.id, c.id`);
   return res.rows
@@ -338,8 +348,8 @@ export async function rowSeries(tx: Tx, entityId: string, asOf: string, range: S
     WITH r(key, account_id, sign, other) AS (
       SELECT a.custodial_account_id::text, a.id, 1,
              EXISTS (SELECT 1 FROM public.ledger_account o
-                       JOIN public.journal_line ol ON ol.entity_id = ${entityId}::uuid AND ol.account_id = o.id
-                       JOIN public.journal_entry oe ON oe.entity_id = ${entityId}::uuid AND oe.id = ol.entry_id AND oe.posting_date <= ${asOf}::date
+                       CROSS JOIN LATERAL (SELECT ol.base_amount, ol.entry_id FROM public.journal_line ol WHERE ol.entity_id = ${entityId}::uuid AND ol.account_id = o.id OFFSET 0) ol
+                       CROSS JOIN LATERAL (SELECT 1 FROM public.journal_entry oe WHERE oe.entity_id = ${entityId}::uuid AND oe.id = ol.entry_id AND oe.posting_date <= ${asOf}::date OFFSET 0) oe
                       WHERE o.entity_id = ${entityId}::uuid AND o.custodial_account_id = a.custodial_account_id
                         AND o.nature_class IS NOT NULL AND o.nature_class <> 'cash'
                       GROUP BY o.id HAVING sum(ol.base_amount) <> 0)
@@ -347,12 +357,14 @@ export async function rowSeries(tx: Tx, entityId: string, asOf: string, range: S
        WHERE a.entity_id = ${entityId}::uuid AND a.nature_class = 'cash' AND a.id IN ${NATURE_LISTED(entityId)}
       UNION ALL
       SELECT c.id::text, c.id, -1, false FROM ${CARD_LEAVES(entityId)} c(id))
-    SELECT r.key, bool_or(r.other) AS other, greatest(e.posting_date, ${from}::date)::text AS d,
-           (sum(l.base_amount * r.sign))::numeric(24,4)::text AS s,
-           (min(min(e.posting_date)) OVER (PARTITION BY r.key))::text AS first
+    SELECT r.key, bool_or(r.other) AS other, greatest(x.posting_date, ${from}::date)::text AS d,
+           (sum(x.base_amount * r.sign))::numeric(24,4)::text AS s,
+           (min(min(x.posting_date)) OVER (PARTITION BY r.key))::text AS first
       FROM r
-      LEFT JOIN (public.journal_line l JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id)
-        ON l.entity_id = ${entityId}::uuid AND l.account_id = r.account_id AND e.posting_date <= ${asOf}::date
+      -- POLY-238: each row's own account's lines, by (entity, account), then each line's entry by id: never the entity's lines per row.
+      LEFT JOIN LATERAL (SELECT l.base_amount, e.posting_date FROM public.journal_line l
+                           CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id AND e.posting_date <= ${asOf}::date OFFSET 0) e
+                          WHERE l.entity_id = ${entityId}::uuid AND l.account_id = r.account_id OFFSET 0) x ON true
      GROUP BY 1, 3
      ORDER BY 1, 3`);
   const byKey = new Map<string, { first: string | null; other: boolean; deltas: { d: string; s: bigint }[] }>();
@@ -446,7 +458,7 @@ export async function recentHandEntries(tx: Tx, entityId: string, limit: number)
            round(coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0), 2)::text AS total,
            array_agg(DISTINCT k.id::text) FILTER (WHERE k.id IS NOT NULL) AS counted_ids
       FROM public.journal_entry e
-      JOIN public.journal_line l ON l.entity_id = ${entityId}::uuid AND l.entry_id = e.id
+      CROSS JOIN LATERAL (SELECT l.account_id, l.currency, l.native_amount FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = e.id OFFSET 0) l
       LEFT JOIN counted k ON k.id = l.account_id
      WHERE e.entity_id = ${entityId}::uuid AND ${LIVE(entityId)}
      GROUP BY e.id

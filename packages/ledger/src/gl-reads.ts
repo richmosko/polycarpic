@@ -133,7 +133,7 @@ export async function chartBalances(tx: Tx, entityId: string, asOf: string): Pro
       FROM public.ledger_account a
       LEFT JOIN (SELECT l.account_id, l.base_amount, e.posting_date
                    FROM public.journal_line l
-                   JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
+                   CROSS JOIN LATERAL (SELECT e.posting_date FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
                   WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
      WHERE a.entity_id = ${entityId}::uuid
      GROUP BY a.id`);
@@ -229,9 +229,9 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
              coalesce(sum(l.base_amount) FILTER (WHERE l.base_amount > 0), 0) AS d,
              coalesce(-sum(l.base_amount) FILTER (WHERE l.base_amount < 0), 0) AS c,
              sum(l.base_amount) AS net, ${inBalance} AS in_balance
-        FROM public.journal_line l JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
+        FROM public.journal_line l CROSS JOIN LATERAL (SELECT e.id, e.journal_number, e.posting_date, e.description, e.reverses_entry_id, e.replaces_entry_id FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = l.entry_id OFFSET 0) e
        WHERE l.entity_id = ${entityId}::uuid AND l.account_id = ${accountId}::uuid AND e.posting_date <= ${asOf}::date
-       GROUP BY e.id),
+       GROUP BY e.id, e.journal_number, e.posting_date, e.description, e.reverses_entry_id, e.replaces_entry_id),
     -- An original and its reversal share one pair key (the original's id). A key held twice in ent is a pair both dated on or before asOf: the
     -- original reads reversed, and the pair is hidden when the year rule allows. A window, not a join, so no estimate grows past ent's rows.
     paired AS (
