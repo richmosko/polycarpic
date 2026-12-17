@@ -19,7 +19,7 @@ const calls: { summary: unknown[][]; handles: string[]; second: string[] } = { s
 let rolled: unknown;
 vi.mock('@poly/db', async (orig) => ({
   ...((await orig()) as object), // @poly/ledger builds sql fragments at import (POLY-211), so the real `sql` must stay
-  withSession: async (h: string, fn: (tx: unknown) => unknown) => {
+  withEntityRead: async (h: string, fn: (tx: unknown) => unknown) => {
     calls.handles.push(h);
     return fn({});
   },

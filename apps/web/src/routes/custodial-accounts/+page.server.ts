@@ -1,5 +1,5 @@
 import { mySecondStep } from '@poly/auth/web';
-import { withSession } from '@poly/db';
+import { withEntityRead } from '@poly/db';
 import { custodialSummary, entryAccounts, linkedInfo, rollUp } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
 import { GROUP_COOKIE, parseGroupBy } from '../../lib/custodial/group-by';
@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ locals, parent, cookies }) => {
   const canManage = role === 'owner' || role === 'manager';
   const asOf = new Date().toISOString().slice(0, 10);
   // POLY-216 §4: the card's linked read (Adjust balance, Set opening balance, the adjustments row) and, for a manager, the accounts the Other side may name.
-  const { items, infos, accounts } = await withSession(locals.handle, async (tx) => ({
+  const { items, infos, accounts } = await withEntityRead(locals.handle, async (tx) => ({
     items: await custodialSummary(tx, current, asOf),
     infos: await linkedInfo(tx, current, canManage),
     accounts: canManage ? await entryAccounts(tx, current) : [],

@@ -1,4 +1,4 @@
-import { entityReadSettings, withSession } from '@poly/db';
+import { withEntityRead } from '@poly/db';
 import { accountRegister, LedgerInputError, LedgerRefused } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
 import { plainName } from '../../../../lib/shell/entity-switcher';
@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, parent, params, url }) => {
   if (!current || !member || !UUID.test(accountId)) error(404);
   try {
     // POLY-238: the planner settings (SECURITY C-97) before the read's first table read.
-    const register = await withSession(handle, async (tx) => { await entityReadSettings(tx); return accountRegister(tx, current, accountId, { page: url.searchParams.get('page'), size: url.searchParams.get('size') }); });
+    const register = await withEntityRead(handle, (tx) => accountRegister(tx, current, accountId, { page: url.searchParams.get('page'), size: url.searchParams.get('size') }));
     return { entityId: current, entityName: plainName(member.name), register };
   } catch (e) {
     if (e instanceof LedgerRefused || e instanceof LedgerInputError) error(404);

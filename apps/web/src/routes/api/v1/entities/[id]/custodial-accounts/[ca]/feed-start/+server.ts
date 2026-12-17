@@ -3,7 +3,7 @@
 // it logs no date. Both answer through the journal routes' refusal table.
 import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';
-import { withSession } from '@poly/db';
+import { withEntityRead, withSession } from '@poly/db';
 import { feedPreview, moveFeedStart } from '@poly/ledger';
 import { readBody, refuse, reply, withHandle } from '../../../../../../../../lib/api/respond.ts';
 import { feedPreviewAnswer, feedPreviewQuery, feedStartAnswer, feedStartBody, feedStartParams } from '../../../../../../../../lib/api/schemas.ts';
@@ -43,7 +43,7 @@ export const GET: RequestHandler = ({ locals, params, url, request }) =>
     if (!q.success) return refuse(400, 'invalid');
     const { id: entityId, ca } = ids.data;
     try {
-      const counts = await withSession(handle, (tx) => feedPreview(tx, entityId, ca, q.data.date));
+      const counts = await withEntityRead(handle, (tx) => feedPreview(tx, entityId, ca, q.data.date));
       return reply(200, feedPreviewAnswer.parse(counts));
     } catch (e) {
       const answer = await answerJournalRefusal(e, handle, entityId);

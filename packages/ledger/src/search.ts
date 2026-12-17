@@ -115,28 +115,45 @@ type UnitRow = { kind: 'bank' | 'hand'; entity_id: string; id: string; entry_id:
 export async function searchPosted(tx: Tx, entityIds: readonly string[], m: SearchMatch, limit: number): Promise<Found<SearchPostedHit>> {
   if (entityIds.length === 0) return { rows: [], total: 0 };
   const res = await tx.execute<UnitRow>(sql`
-    WITH me AS (
+    -- POLY-244 (build-notes.md, item 2): every set is read once or by key, and no two large sets are joined. Without statistics the planner
+    -- guesses one row everywhere: it re-ran the unit arm per live entry (rows x rows), and joining every matching hand entry to its lines' sum
+    -- timed out on 40,000 matches. A hand entry's sum only breaks ties after date, journal number and label, so it is read for the rows that
+    -- can reach the limit: those up to the limit, with every row tied with the last on the first three keys.
+    WITH me AS MATERIALIZED (
       SELECT e.entity_id, e.id FROM public.journal_entry e WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.description_search @@ ${query(m)}
       UNION
       SELECT l.entity_id, l.entry_id FROM public.journal_line l WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.memo_search @@ ${query(m)}
-    ), unit AS (
+    ), unit AS MATERIALIZED (
       SELECT 'bank'::text AS kind, r.entity_id, r.id, d.entry_id, r.posted_date, r.payee AS label, r.amount
         FROM public.raw_transaction r
         JOIN public.draft d ON d.entity_id = ANY(${ids(entityIds)}) AND d.entity_id = r.entity_id AND d.raw_transaction_id = r.id
        WHERE r.entity_id = ANY(${ids(entityIds)}) AND r.status = 'posted' AND d.entry_id IS NOT NULL
-         AND (r.payee_search @@ ${query(m)} OR EXISTS (SELECT 1 FROM me WHERE me.entity_id = d.entity_id AND me.id = d.entry_id))
+         AND (r.payee_search @@ ${query(m)} OR d.entry_id IN (SELECT me.id FROM me))
       UNION ALL
-      SELECT 'hand'::text, e.entity_id, e.id, e.id, e.posting_date, e.description,
-             (SELECT sum(l.native_amount) FROM public.journal_line l WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.entity_id = e.entity_id AND l.entry_id = e.id AND l.native_amount > 0)
-        FROM public.journal_entry e
-        JOIN me ON me.entity_id = e.entity_id AND me.id = e.id
-       WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.source_ref IN ('manual', 'opening', 'adjustment')
+      SELECT 'hand'::text, e.entity_id, e.id, e.id, e.posting_date, e.description, NULL::numeric
+        FROM me
+        CROSS JOIN LATERAL (
+          SELECT e.entity_id, e.id, e.posting_date, e.description FROM public.journal_entry e
+           WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.entity_id = me.entity_id AND e.id = me.id
+             AND e.source_ref IN ('manual', 'opening', 'adjustment') OFFSET 0) e
+    ), top AS MATERIALIZED (
+      SELECT u.kind, u.entity_id, u.id, u.entry_id, u.posted_date, u.label, u.amount, j.journal_number, count(*) OVER () AS total
+        FROM unit u
+        CROSS JOIN LATERAL (
+          SELECT j.journal_number FROM public.journal_entry j
+           WHERE j.entity_id = ANY(${ids(entityIds)}) AND j.entity_id = u.entity_id AND j.id = u.entry_id AND ${live('j', entityIds)} OFFSET 0) j
+       ORDER BY u.posted_date DESC, j.journal_number DESC, u.label
+       FETCH FIRST ${limit} ROWS WITH TIES
+    ), ha AS MATERIALIZED (
+      SELECT l.entity_id, l.entry_id, sum(l.native_amount) AS amount FROM public.journal_line l
+       WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.native_amount > 0
+         AND l.entry_id = ANY(ARRAY(SELECT t.entry_id FROM top t WHERE t.kind = 'hand'))
+       GROUP BY l.entity_id, l.entry_id
     )
-    SELECT u.kind, u.entity_id, u.id, u.entry_id, u.posted_date::text, j.journal_number::text, count(*) OVER ()::text AS total
-      FROM unit u
-      JOIN public.journal_entry j ON j.entity_id = ANY(${ids(entityIds)}) AND j.entity_id = u.entity_id AND j.id = u.entry_id
-     WHERE ${live('j', entityIds)}
-     ORDER BY u.posted_date DESC, j.journal_number DESC, u.label, u.amount, u.id
+    SELECT t.kind, t.entity_id, t.id, t.entry_id, t.posted_date::text, t.journal_number::text, t.total::text AS total
+      FROM top t
+      LEFT JOIN ha ON t.kind = 'hand' AND ha.entity_id = t.entity_id AND ha.entry_id = t.entry_id
+     ORDER BY t.posted_date DESC, t.journal_number DESC, t.label, CASE WHEN t.kind = 'hand' THEN ha.amount ELSE t.amount END, t.id
      LIMIT ${limit}`);
   const total = Number(res.rows[0]?.total ?? 0);
   return { total, rows: await decorate(tx, entityIds, m, res.rows) };
@@ -150,18 +167,34 @@ async function decorate(tx: Tx, entityIds: readonly string[], m: SearchMatch | n
   const rawIds = units.filter((u) => u.kind === 'bank').map((u) => u.id);
   const entryIds = [...new Set(units.map((u) => u.entry_id))];
   // Per entry: its non-custodial lines' account names, its first matching memo, its first custodial line's account, the sum of its debits.
+  // POLY-244 (build-notes.md, item 2): each table is read once, by the returned ids, into its own set, and the sets are joined; without
+  // statistics a join of the tables themselves re-read the entity's entries once per line.
   const entries = await tx.execute<{ entry_id: string; source_ref: string | null; entity_id: string; description: string; debits: string; currency: string; custodial: string | null; categories: string[]; memo_matches: string[] }>(sql`
+    WITH ee AS MATERIALIZED (
+      SELECT e.id, e.source_ref, e.entity_id, e.description FROM public.journal_entry e
+       WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.id = ANY(${sql.param(entryIds)}::uuid[])
+    ), ll AS MATERIALIZED (
+      SELECT l.entity_id, l.entry_id, l.line_no, l.account_id, l.native_amount, l.currency, l.memo,
+             ${m === null ? sql`false` : sql`l.memo_search @@ ${query(m)}`} AS hit
+        FROM public.journal_line l
+       WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.entry_id = ANY(${sql.param(entryIds)}::uuid[])
+    ), aa AS MATERIALIZED (
+      SELECT a.entity_id, a.id, a.name, a.custodial_account_id FROM public.ledger_account a
+       WHERE a.entity_id = ANY(${ids(entityIds)}) AND a.id = ANY(ARRAY(SELECT ll.account_id FROM ll))
+    ), cc AS MATERIALIZED (
+      SELECT c.entity_id, c.id, c.name FROM public.custodial_account c
+       WHERE c.entity_id = ANY(${ids(entityIds)}) AND c.id = ANY(ARRAY(SELECT aa.custodial_account_id FROM aa))
+    )
     SELECT e.id AS entry_id, e.source_ref, e.entity_id, e.description,
            coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0)::text AS debits,
            min(l.currency) AS currency,
            (array_agg(c.name ORDER BY l.line_no) FILTER (WHERE c.id IS NOT NULL))[1] AS custodial,
            coalesce(array_agg(a.name ORDER BY l.line_no) FILTER (WHERE a.custodial_account_id IS NULL), '{}') AS categories,
-           ${m === null ? sql`'{}'::text[]` : sql`coalesce(array_agg(l.memo ORDER BY l.line_no) FILTER (WHERE l.memo_search @@ ${query(m)}), '{}')`} AS memo_matches
-      FROM public.journal_entry e
-      JOIN public.journal_line l ON l.entity_id = ANY(${ids(entityIds)}) AND l.entity_id = e.entity_id AND l.entry_id = e.id
-      JOIN public.ledger_account a ON a.entity_id = ANY(${ids(entityIds)}) AND a.entity_id = l.entity_id AND a.id = l.account_id
-      LEFT JOIN public.custodial_account c ON c.entity_id = ANY(${ids(entityIds)}) AND c.entity_id = a.entity_id AND c.id = a.custodial_account_id
-     WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.id = ANY(${sql.param(entryIds)}::uuid[])
+           ${m === null ? sql`'{}'::text[]` : sql`coalesce(array_agg(l.memo ORDER BY l.line_no) FILTER (WHERE l.hit), '{}')`} AS memo_matches
+      FROM ee e
+      JOIN ll l ON l.entity_id = e.entity_id AND l.entry_id = e.id
+      JOIN aa a ON a.entity_id = l.entity_id AND a.id = l.account_id
+      LEFT JOIN cc c ON c.entity_id = a.entity_id AND c.id = a.custodial_account_id
      GROUP BY e.id, e.source_ref, e.entity_id, e.description`);
   const byEntry = new Map(entries.rows.map((r) => [r.entry_id, r]));
   // Posted's own read of a hand entry's linked leg, per entity (a hand entry's id is its entry id). SC1 (seceng-225): each entity id comes only

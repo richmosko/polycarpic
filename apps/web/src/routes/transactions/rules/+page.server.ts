@@ -1,4 +1,4 @@
-import { withSession } from '@poly/db';
+import { withEntityRead } from '@poly/db';
 import { LINKABLE_PROVIDERS } from '@poly/import';
 import { chartTree } from '@poly/ledger';
 import { bankCategories } from '@poly/posting';
@@ -14,7 +14,7 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
   const { current, switcher } = await parent();
   const entry = switcher?.find((e) => e.id === current);
   if (!current || !entry) return { entityId: null, entityName: '', bank: null, providers: {} as Record<string, string> };
-  const bank = withSession(handle, async (tx) => ({ list: await bankCategories(tx, current), chart: await chartTree(tx, current) }));
+  const bank = withEntityRead(handle, async (tx) => ({ list: await bankCategories(tx, current), chart: await chartTree(tx, current) }));
   bank.catch(() => {});
   const providers: Record<string, string> = Object.fromEntries(LINKABLE_PROVIDERS.map((x) => [x.id, x.name]));
   return { entityId: current, entityName: plainName(entry.name), bank, providers };

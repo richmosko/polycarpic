@@ -54,6 +54,13 @@ function checkShape(body: ImportUngroupBody): void {
   }
 }
 
+/** Whether E has a reversal, read again as the caller (step 5's refusal, POLY-244). */
+async function isReversed(tx: Tx, entityId: string, entryId: string): Promise<boolean> {
+  const res = await tx.execute<{ reversed: boolean }>(sql`
+    SELECT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = ${entryId}::uuid) AS reversed`);
+  return res.rows[0]?.reversed === true;
+}
+
 type DraftRead = { draft_id: string; raw_id: string; amount: string; currency: string; payee: string; custodial_account_id: string | null };
 type LineRead = { account_id: string; custodial_account_id: string; currency: string; native: string; base: string; fx_rate: string | null; memo: string | null };
 
@@ -96,6 +103,9 @@ export async function ungroupImportEntry(tx: Tx, entityId: string, entryId: stri
   const groups = body.groups.map((g) => g.rawTransactionIds.map((id) => id.toLowerCase()));
   const named = groups.flat();
   if (named.length !== byRaw.size || new Set(named).size !== named.length || named.some((id) => !byRaw.has(id))) {
+    // POLY-244: a concurrent ungroup that committed after step 3 has moved E's drafts with its reversal, in one transaction. This
+    // transaction reads committed (withSession's plain BEGIN), so a fresh statement sees that reversal: the loser answers as step 3 would have.
+    if (await isReversed(tx, entityId, entryId)) throw new LedgerInputError('already_corrected', 'this entry has already been corrected');
     throw new LedgerInputError('ungroup_groups', 'the groups do not split this entry');
   }
   groups.forEach((g, k) => {

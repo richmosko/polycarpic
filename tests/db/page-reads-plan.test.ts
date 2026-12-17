@@ -20,7 +20,7 @@ import { fedWorld } from './helpers/feeds';
 import { handEntry, postedBank, seat } from './helpers/search';
 import { count, one } from './helpers/posting';
 import { personaBook } from './helpers/persona-book';
-import { oneLine, PAGES, pageWorld, recordPage, scansOf, SIZES, tablesOf, visitPage, WATCHED, type PageWorld, type Stmt, type Target } from './helpers/page-reads';
+import { oneLine, PAGES, pageWorld, type Page, recordPage, scansOf, SIZES, tablesOf, visitPage, WATCHED, type PageWorld, type Stmt, type Target } from './helpers/page-reads';
 
 const report: unknown[] = [];
 afterAll(() => {
@@ -38,11 +38,10 @@ export const TOTAL_FLOOR = 1_000;
 /**
  * Older reads that fail the bound on the parent (5b2d6ba83) too and that this issue does not rewrite. Each has its own bound, the shape it
  * really has, so it cannot get worse, and names its follow-up issue. A read this build made worse than the parent never goes here.
+ * POLY-244 (the lead's plan, item 1): empty. The register's "or" lookup (649 x 25 journal_entry rows on the 12-month book) is now one lookup
+ * per column and keeps the bound every other read keeps.
  */
-export const KNOWN: { site: RegExp; relation: string; bound: (own: number) => number; issue: string; why: string }[] = [
-  { site: /gl-reads\.ts:\d+ accountRegister$/, relation: 'journal_entry', bound: (own) => own * 26, issue: 'POLY-244',
-    why: 'the register\'s "or" lookup reads the entity\'s entries once per row of the page (25 a page; 649 x 25 on the parent and on C3)' },
-];
+export const KNOWN: { site: RegExp; relation: string; bound: (own: number) => number; issue: string; why: string }[] = [];
 /** The bound a node's rows over all loops must keep. */
 export const boundFor = (site: string, relation: string, own: number): { max: number; issue?: string } => {
   const k = KNOWN.find((x) => x.relation === relation && x.site.test(site));
@@ -51,6 +50,38 @@ export const boundFor = (site: string, relation: string, own: number): { max: nu
 };
 
 const watchedReads = (stmts: Stmt[]): Stmt[] => stmts.filter((s) => s.kind === 'read' && tablesOf(s.text).some((t) => (WATCHED as readonly string[]).includes(t)));
+
+/**
+ * POLY-244 (fail closed): the read sites each page must have planned, `file function`, seen on every fixture on the parent (5beba4a6c).
+ * A read that drops out of the planned set (unclassified, or no longer sent) turns its page red here; recordPage throws on any statement
+ * that names a public table and is neither a read nor a write. Data-dependent reads (seen on some fixtures only) are not pinned.
+ */
+const LEDGER = 'packages/ledger/src', POSTING = 'packages/posting/src', LIST = 'packages/tenancy/src/entities.ts listMyEntities';
+const TX = [`${LEDGER}/manual-reads.ts bankLinesOf`, `${LEDGER}/manual-reads.ts entryAccounts`, `${LEDGER}/manual-reads.ts entryTrails`, `${LEDGER}/manual-reads.ts manualEntries`,
+  `${LEDGER}/manual-reads.ts manualEntryCount`, `${LEDGER}/reads.ts entrySummaries`, `${LEDGER}/reads.ts postableAccounts`, `${POSTING}/list.ts forReviewRows`,
+  `${POSTING}/list.ts postedRows`, `${POSTING}/list.ts reviewList`, LIST];
+export const PLANNED: Record<Page, string[]> = {
+  dashboard: [`${LEDGER}/custodial.ts natureTotals`, ...['accountGroups', 'balanceSheet', 'classSums', 'lastFed', 'liabilityAccounts', 'netWorth', 'netWorthSeries', 'recentHandEntries', 'rowSeries'].map((f) => `${LEDGER}/dashboard.ts ${f}`),
+    `${LEDGER}/reads.ts entrySummaries`, `${POSTING}/recent.ts recentActivity`, LIST],
+  'general-ledger': [`${LEDGER}/chart.ts chartTree`, `${LEDGER}/gl-reads.ts chartBalances`, `${LEDGER}/manual-reads.ts entryAccounts`, `${LEDGER}/manual-reads.ts liveOpenings`, `${LEDGER}/reads.ts postableAccounts`, LIST],
+  register: [`${LEDGER}/gl-reads.ts accountRegister`, LIST],
+  transactions: TX,
+  'transactions-posted': TX,
+};
+const unplanned = (page: Page, stmts: Stmt[]): string[] => PLANNED[page].filter((pin) => {
+  const [file, fn] = pin.split(' ');
+  const re = new RegExp(`^${file!.replace(/[.]/g, '\\.')}:\\d+ (?:Module\\.)?${fn}$`);
+  return !stmts.some((s) => s.plan && re.test(s.site));
+});
+
+/**
+ * POLY-244 item 1: the register's link lookups (the entry a row reverses, the entry that reverses it) each go by one key, so every scan of
+ * journal_entry the register repeats per row reads at most one row a loop. The "or" across the two columns read the entity's entries per
+ * row: 21 a loop on the small instance analyzed, 649 a loop (x 25 rows) on Persona 1's 12-month book unanalyzed, both on the parent.
+ */
+const registerLinkMisses = (stmts: Stmt[]): string[] => stmts.filter((s) => s.plan && /\baccountRegister$/.test(s.site)).flatMap((s) =>
+  scansOf(s.plan).filter((n) => n.relation === 'journal_entry' && n.read / Math.max(n.perLoop, 1) > 1 && n.perLoop > 1)
+    .map((n) => `${s.site}: ${n.type} on journal_entry read ${n.perLoop} rows a loop over ${n.read / n.perLoop} loops`));
 
 for (const fx of SIZES) {
   describe(`POLY-238 with ${fx.label}: own ${fx.own} posted and ${fx.ownWaiting} waiting, a seated entity as large, foreign ${fx.foreign} and ${fx.foreignWaiting}`, () => {
@@ -72,15 +103,24 @@ for (const fx of SIZES) {
         scans: s.plan ? scansOf(s.plan).map((n) => `${n.type} ${n.relation} ${n.perLoop}x${n.read / Math.max(n.perLoop, 1)}`) : undefined })) });
       const reads = watchedReads(stmts);
       expect(reads.length, `${page}: the page reads the ledger`).toBeGreaterThan(0);
+      expect(unplanned(page, stmts), `${page}: pinned read sites not planned`).toEqual([]);
       const misses: string[] = [];
       for (const s of reads) {
         for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
           if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}  | ${oneLine(s.text, 90)}`);
-          else if (x.perLoop > pw.own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${pw.own[x.relation]}  | ${oneLine(s.text, 90)}`);
+          else if (!x.index && x.perLoop > pw.own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${pw.own[x.relation]}  | ${oneLine(s.text, 90)}`);
           else if (x.read > boundFor(s.site, x.relation, pw.own[x.relation]!).max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.read} rows over its loops, over its bound ${boundFor(s.site, x.relation, pw.own[x.relation]!).max} (own ${pw.own[x.relation]})  | ${oneLine(s.text, 90)}`);
         }
       }
       expect(misses, `${page}: reads that scan whole tables or read other entities' rows`).toEqual([]);
+    }, 180_000);
+
+    it('register: each link lookup on journal_entry reads at most one row a loop  [red if: the register\'s link lookup is an "or" across two columns]', async () => {
+      const { stmts } = await recordPage(() => visitPage(pw.me.manager, 'register', pw.target), { explain: true });
+      expect(stmts.some((s) => s.plan && /\baccountRegister$/.test(s.site)), 'the register was planned').toBe(true);
+      // where the entity holds no more than TOTAL_FLOOR entries, either form reads them all through the policy's index (backend-244, the
+      // small instance: 21 a loop for the OR and for one lookup per column); tests/layers/poly-244-register-link.test.ts holds the form there
+      if (pw.own.journal_entry! > TOTAL_FLOOR) expect(registerLinkMisses(stmts)).toEqual([]);
     }, 180_000);
 
     it.each(PAGES)('%s: every read of the four tables runs with enable_seqscan off and jit off  [red if: the settings are removed]', async (page) => {
@@ -124,13 +164,22 @@ for (const months of [12, 24]) {
 
     it.each(PAGES)(`%s: no node reads a row of another entity in one loop, nor more than ${TOTAL_BOUND} x the page's own rows (at least ${TOTAL_FLOOR}) of a table over its loops, or its KNOWN bound, and no Seq Scan  [red if: a join re-reads the entity's rows once per outer row, or a read drops the entity filter]`, async (page) => {
       const { stmts } = await recordPage(() => visitPage(user, page, t), { explain: true });
+      report.push({ size: `unanalyzed ${months} months`, page, own, stmts: stmts.map((s) => ({ client: s.client, tx: s.tx, kind: s.kind, site: s.site, caller: s.caller, text: oneLine(s.text, 400), tables: tablesOf(s.text), settings: s.settings,
+        scans: s.plan ? scansOf(s.plan).map((n) => `${n.type} ${n.relation} ${n.perLoop}x${n.read / Math.max(n.perLoop, 1)}`) : undefined })) });
+      expect(unplanned(page, stmts), `${page}: pinned read sites not planned`).toEqual([]);
       const misses: string[] = [];
       for (const s of watchedReads(stmts)) for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
         if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}`);
-        else if (x.perLoop > own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${own[x.relation]}`);
+        else if (!x.index && x.perLoop > own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${own[x.relation]}`);
         else if (x.read > boundFor(s.site, x.relation, own[x.relation]!).max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} x ${x.read / Math.max(x.perLoop, 1)} loops = ${x.read}, own ${own[x.relation]}`);
       }
       expect(misses, page).toEqual([]);
+    }, 180_000);
+
+    it('register: each link lookup on journal_entry reads at most one row a loop  [red if: the register\'s link lookup is an "or" across two columns]', async () => {
+      const { stmts } = await recordPage(() => visitPage(user, 'register', t), { explain: true });
+      expect(stmts.some((s) => s.plan && /\baccountRegister$/.test(s.site)), 'the register was planned').toBe(true);
+      if (own.journal_entry! > TOTAL_FLOOR) expect(registerLinkMisses(stmts)).toEqual([]);
     }, 180_000);
   });
 }
@@ -141,8 +190,10 @@ describe('the bound and its list', () => {
     expect(boundFor('packages/ledger/src/review-reads.ts:12 adjustmentMatches', 'journal_line', 9_002).max, 'adjustmentMatches at the half share read 2,025,000').toBeLessThan(2_025_000);
     expect(boundFor('packages/ledger/src/dashboard.ts:291 liabilityAccounts', 'journal_entry', 649).max, 'liabilityAccounts unanalyzed read 10,124,400').toBeLessThan(10_124_400);
     expect(boundFor('packages/ledger/src/review-reads.ts:32 openingsBefore', 'journal_entry', 301).max, 'openingsBefore at the small share read 9,000').toBeLessThan(9_000);
-    expect(boundFor('packages/ledger/src/gl-reads.ts:221 accountRegister', 'journal_entry', 649).max, 'POLY-244: 649 x 25 is inside').toBeGreaterThanOrEqual(649 * 25);
-    expect(boundFor('packages/ledger/src/gl-reads.ts:221 accountRegister', 'journal_line', 649).max, 'POLY-244 covers journal_entry only').toBe(2_596);
+    // POLY-244 item 1: no named exception is left; the register keeps the common bound, which 649 x 25 (the parent's lookup) breaks
+    expect(KNOWN.map((k) => `${k.issue} ${k.relation} ${k.site}`), 'POLY-244: the named list is empty').toEqual([]);
+    expect(boundFor('packages/ledger/src/gl-reads.ts:221 accountRegister', 'journal_entry', 649).max, 'POLY-244: the register keeps 4 x own').toBe(2_596);
+    expect(boundFor('packages/ledger/src/gl-reads.ts:221 accountRegister', 'journal_entry', 649).max, 'POLY-244: 649 x 25 is outside').toBeLessThan(649 * 25);
   });
 });
 

@@ -15,9 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-190 (Restore drill and database rules) merged 2026-12-17 via PR [#258](https://github.com/richmosko/polycarpic/pull/258), and POLY-189 closed with it — ARCH 1.67.1, SECURITY 1.62.0, migration 0063; follow-ups on POLY-245; staging needs the Principal's steps in `process/cairn/reviews/POLY-190/staging-steps.md`._
+_None. POLY-244 (Page and search speed) merged 2026-12-17 via PR [#259](https://github.com/richmosko/polycarpic/pull/259) — ARCH 1.67.2, SECURITY 1.63.0, no migration; follow-up on POLY-251._
 
-- **Next:** POLY-244 (page and search speed), then POLY-202 (couple persona), under the overnight grant of 2026-12-17: each merges only when its reviews, tests and CI are green; a risk acceptance leaves that PR open; stop after POLY-202.
+- **Next:** POLY-202 (Couple persona, Standard), the last issue of the overnight grant of 2026-12-17. Then stop for the Principal.
+
+- **Before it:** POLY-190 (Restore drill and database rules) merged 2026-12-17 via PR [#258](https://github.com/richmosko/polycarpic/pull/258), and POLY-189 closed with it — ARCH 1.67.1, SECURITY 1.62.0, migration 0063; follow-ups on POLY-245; staging needs the Principal's steps in `process/cairn/reviews/POLY-190/staging-steps.md`.
 
 - **Before it:** POLY-238 (Dashboard reads: time no longer follows other entities' rows) merged 2026-12-17 via PR [#257](https://github.com/richmosko/polycarpic/pull/257) — SECURITY 1.61.0, no migration; follow-ups on POLY-244; read back on staging 2026-12-17 (57c9993e).
 

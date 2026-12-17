@@ -1,6 +1,6 @@
 // An account's register (POLY-206 inventory §3.2; seceng G1–G11): viewer and up. Rate limit, then the ids (malformed is the one 404), then the
 // read, which gates on the entity before it checks `page` and `size`. A successful read logs nothing.
-import { withSession } from '@poly/db';
+import { withEntityRead } from '@poly/db';
 import { accountRegister } from '@poly/ledger';
 import { refuse, reply, withHandle } from '../../../../../../../../lib/api/respond.ts';
 import { accountRegister as accountRegisterBody, ledgerAccountParams } from '../../../../../../../../lib/api/schemas.ts';
@@ -14,7 +14,7 @@ export const GET: RequestHandler = ({ locals, params, request, url }) =>
     const ids = ledgerAccountParams.safeParse({ id: (params.id ?? '').toLowerCase(), accountId: (params.accountId ?? '').toLowerCase() });
     if (!ids.success) return refuse(404, 'not_found');
     try {
-      const register = await withSession(handle, (tx) => accountRegister(tx, ids.data.id, ids.data.accountId, { page: q(url, 'page'), size: q(url, 'size') }));
+      const register = await withEntityRead(handle, (tx) => accountRegister(tx, ids.data.id, ids.data.accountId, { page: q(url, 'page'), size: q(url, 'size') }));
       return reply(200, accountRegisterBody.parse(register));
     } catch (e) {
       return answerLedgerRead(e);

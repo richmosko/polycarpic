@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mySecondStep = vi.fn();
 const readConnections = vi.fn();
 vi.mock('@poly/auth/web', () => ({ mySecondStep: (h: unknown) => mySecondStep(h) }));
-vi.mock('@poly/db', () => ({ withSession: async (_h: unknown, f: (tx: unknown) => unknown) => f({}) }));
+vi.mock('@poly/db', () => ({ withEntityRead: async (_h: unknown, f: (tx: unknown) => unknown) => f({}) }));
 vi.mock('@poly/ledger', () => ({ custodialSummary: async () => [] }));
 vi.mock('../../../lib/connections/api', () => ({ readConnections: (...a: unknown[]) => readConnections(...a) }));
 

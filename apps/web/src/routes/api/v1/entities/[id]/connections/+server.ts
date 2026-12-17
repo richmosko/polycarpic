@@ -4,7 +4,7 @@
 // user, grant, hash, sealed or key field; the GET's `linkOn` is the one bit the key gives, and the reason goes to the log.
 import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';
-import { withSession } from '@poly/db';
+import { withEntityRead, withSession } from '@poly/db';
 import { connectionsPage, isFakeProvider, type KeyState, LinkRefused, LinkUnavailable, linkFake, StepUpRequired } from '@poly/import';
 import { readBody, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { entityParams, linkBody } from '../../../../../../lib/api/schemas.ts';
@@ -28,7 +28,7 @@ export const GET: RequestHandler = ({ locals, params }) =>
     if (!parsed.success) throw new HttpError(404, 'not_found');
     const key = recipientState();
     if (key.state !== 'ok') noteKeyState(key.state);
-    const page = await withSession(handle, (tx) =>
+    const page = await withEntityRead(handle, (tx) =>
       connectionsPage(tx, parsed.data.id, appEnv(), key.state === 'ok' ? key.recipient : null, (s) => noteKeyState(s, key.state === 'ok' ? key.recipient.key_id : undefined)),
     );
     if (page === null) throw new HttpError(404, 'not_found');
