@@ -8,6 +8,9 @@
 //
 // pageWorld() is the fixture: the page's entity (own rows), a second entity the caller holds a viewer seat in with as many rows (the policy
 // shows it and the page's entity filter leaves it out, so a dropped filter reads more), and three foreign entities with no seat.
+import { expect } from 'vitest';
+import { withSession } from '../../../packages/db/src/index.ts';
+import { clientOf } from '../../../packages/db/src/auth.ts';
 import { generatePersonaRows, persona1 } from '../../../packages/import/src/personas/index.ts';
 import { ANALYZE_ALL, bulkRows } from './bulk-rows';
 import { fedWorld } from './feeds';

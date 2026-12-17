@@ -36,9 +36,11 @@ beforeAll(async () => {
   // One journal number for the three tied hand entries: pad each entity up to the highest next number with entries search does not find.
   const target = Math.max(...[w, x, y].map(nextNumber));
   for (const v of [w, x, y]) while (nextNumber(v) < target) await handEntry(v, 'padding', { date: '2026-01-02' });
-  await handEntry(w, 'Tiebreak rent', { date: TIED, amount: '50.00' });
-  await handEntry(x, 'Tiebreak rent', { date: TIED, amount: '20.00' });
-  await handEntry(y, 'Tiebreak rent', { date: TIED, amount: '50.00' });
+  // The smallest amount, which the key puts first, goes to the entity with the highest id. A cut at the limit that keeps ties in their
+  // arrival order (entity id, then entry id, from the matching set) keeps the lowest entity's entry, so it keeps the wrong one: a cut without
+  // its ties is red on every run, not one run in three.
+  const byId = [w, x, y].sort((p, q) => (p.e < q.e ? -1 : 1));
+  for (const [i, v] of byId.entries()) await handEntry(v, 'Tiebreak rent', { date: TIED, amount: i === 2 ? '20.00' : '50.00' });
 }, 120_000);
 afterAll(async () => { await disconnect(); });
 
