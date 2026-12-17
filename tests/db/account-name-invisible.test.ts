@@ -58,7 +58,7 @@ describe('C8 in the route and the package', () => {
     expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${made.body.id}'`)).toBe(`Rename ${n}`);
   });
   it('the package refusal reads "name takes no control, bidirectional or invisible characters", for an invisible and for a bidi character alike  [red if: the text is not the ruled one]', async () => {
-    for (const ch of ['​', '‮']) {
+    for (const ch of [String.fromCodePoint(0x200b), String.fromCodePoint(0x202e)]) {
       const x = await asUser(w.manager, (_q, tx) => createAccount(tx, w.e, { parentId: liab(), name: `Boat${ch}Loan` })).then(() => null, (e: any) => ({ code: e?.code, message: e?.message }));
       expect(x, JSON.stringify(ch)).toEqual({ code: 'bad_name', message: MSG });
     }
@@ -70,7 +70,7 @@ describe('C8 in the route and the package', () => {
   it.each(INVISIBLE)('POST …/custodial-accounts with %s in the name: the same 400 answer as a bidi character in it, nothing written  [red if: custodialText leaves the character out (the sub-account CHECK answers 500)]', async (_, ch) => {
     const send = (name: string) => api('POST', `/api/v1/entities/${w.e}/custodial-accounts`, { handle: w.owner.handle, body: { name, institution: 'Bank Q', accountType: 'checking' } });
     const before = one(db, `SELECT count(*) FROM public.custodial_account WHERE entity_id = '${w.e}'`);
-    const bidi = await send('Check‮ing');
+    const bidi = await send(`Check${String.fromCodePoint(0x202e)}ing`);
     expect(bidi.status, bidi.text).toBe(400);
     expect(refusal(await send(`Check${ch}ing`))).toEqual(refusal(bidi));
     expect(one(db, `SELECT count(*) FROM public.custodial_account WHERE entity_id = '${w.e}'`)).toBe(before);

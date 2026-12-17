@@ -170,6 +170,16 @@ describe('seceng S3: R, T and W come from nowhere else', () => {
     expect(b.match(/\$\{?(POLY_|DRILL_)[A-Z_]*/g) ?? []).toEqual([]);
     expect([...b.matchAll(/\$HERE\/[^\s"']+/g)].map((x) => x[0])).toEqual(['$HERE/postgres/postgresql.prod.conf']);
   });
+  // Ruling §1 case (b) at the function level (lead, accepted): DR4 holds on a ledger with no entries because it reads no ledger table at all.
+  const LEDGER = /\b(journal_entry|journal_line|ledger_account|entity_journal_counter|journal_chain|journal_entry_original)\b/g;
+  it('(b) restore_point reads no ledger table, so an empty ledger with a heartbeat passes DR4  [red if: DR4 reads a ledger table]', () => {
+    expect(body().match(LEDGER) ?? []).toEqual([]);
+  });
+  it('(b) the check above is red on a copy of restore_point that reads public.journal_entry  [red if: the check reads a stale copy]', () => {
+    const planted = body().replace('/* DR4R */ select', '/* DR4R */ select (select max(created_at) from public.journal_entry), ');
+    expect(planted).not.toBe(body());
+    expect(planted.match(LEDGER)).toEqual(['journal_entry']);
+  });
   it('the statement carries the /* DR4R */ tag and reads replay time and position from the server  [red if: R is read from an object name or an upload time]', () => {
     const b = body();
     expect(b).toContain('/* DR4R */');
