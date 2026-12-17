@@ -15,9 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-202 (Couple persona) merged 2026-12-17 via PR [#260](https://github.com/richmosko/polycarpic/pull/260) — ARCH 1.67.3, no migration; the run on staging is the Principal's (POLY-71); follow-up on POLY-252._
+- **Feature:** Connect window: save and create accounts
+- **Issue:** `POLY-253` (cairn), Standard tier
+- **Milestone:** `POLY-M2c`
+- **Branch:** `feature/poly-253-connect-window-save-create`
+- **Started:** 2026-12-17
+- **Goal:** linking a provider attaches its feeds on Save and can create the custodial accounts, so a first link ends with accounts tracked.
+- **Status:** In Progress. The drawing goes to the Principal before the build. Next after it: POLY-204.
 
-- **Next:** the overnight grant of 2026-12-17 ends here. The Principal picks the next issue of POLY-M2c and its tier (POLY-204, POLY-221, POLY-196).
+- **Before it:** POLY-202 (Couple persona) merged 2026-12-17 via PR [#260](https://github.com/richmosko/polycarpic/pull/260) — ARCH 1.67.3, no migration; loaded on staging by the Principal 2026-12-17; follow-ups on POLY-252 and POLY-253.
 
 - **Before it:** POLY-244 (Page and search speed) merged 2026-12-17 via PR [#259](https://github.com/richmosko/polycarpic/pull/259) — ARCH 1.67.2, SECURITY 1.63.0, no migration; follow-up on POLY-251.
 
