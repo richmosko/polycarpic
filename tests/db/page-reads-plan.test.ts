@@ -18,12 +18,17 @@ import { cloneMigrated } from './helpers/api';
 import { api, connect, disconnect } from './helpers/web-api';
 import { fedWorld } from './helpers/feeds';
 import { handEntry, postedBank } from './helpers/search';
-import { oneLine, PAGES, pageWorld, recordPage, scansOf, SIZES, tablesOf, visitPage, WATCHED, type PageWorld, type Stmt } from './helpers/page-reads';
+import { count, one } from './helpers/posting';
+import { personaBook } from './helpers/persona-book';
+import { oneLine, PAGES, pageWorld, recordPage, scansOf, SIZES, tablesOf, visitPage, WATCHED, type PageWorld, type Stmt, type Target } from './helpers/page-reads';
 
 const report: unknown[] = [];
 afterAll(() => {
   if (process.env.QA_PAGE_READS_OUT) writeFileSync(process.env.QA_PAGE_READS_OUT, JSON.stringify(report, null, 1));
 });
+
+/** A node may read a table's rows of the page's entity at most this many times over all its loops (rows x loops): linear in the book, never its square. */
+export const TOTAL_BOUND = 4;
 
 const watchedReads = (stmts: Stmt[]): Stmt[] => stmts.filter((s) => s.kind === 'read' && tablesOf(s.text).some((t) => (WATCHED as readonly string[]).includes(t)));
 
@@ -52,6 +57,7 @@ for (const fx of SIZES) {
         for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
           if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}  | ${oneLine(s.text, 90)}`);
           else if (x.perLoop > pw.own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${pw.own[x.relation]}  | ${oneLine(s.text, 90)}`);
+          else if (x.read > TOTAL_BOUND * Math.max(pw.own[x.relation]!, 1)) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.read} rows over its loops, over ${TOTAL_BOUND} x the page's ${pw.own[x.relation]}  | ${oneLine(s.text, 90)}`);
         }
       }
       expect(misses, `${page}: reads that scan whole tables or read other entities' rows`).toEqual([]);
@@ -62,6 +68,37 @@ for (const fx of SIZES) {
       const reads = watchedReads(stmts);
       expect(reads.length).toBeGreaterThan(0);
       expect(reads.filter((s) => s.settings?.enable_seqscan !== 'off' || s.settings?.jit !== 'off').map((s) => `${s.site} ${JSON.stringify(s.settings)}`), page).toEqual([]);
+    }, 180_000);
+  });
+}
+
+// A new book before autovacuum has analyzed it: Persona 1's own rows as the product posts them (helpers/persona-book.ts), no ANALYZE,
+// at 12 and 24 months. With no statistics the planner guesses, and a page's read must still stay linear in the page's own rows.
+for (const months of [12, 24]) {
+  describe(`POLY-238 on an unanalyzed book: Persona 1 over ${months} months, no ANALYZE`, () => {
+    let db: string;
+    let t: Target;
+    const own: Record<string, number> = {};
+    beforeAll(async () => {
+      db = cloneMigrated();
+      connect(db);
+      const { w } = await personaBook(db, months);
+      t = { entity: w.e, account: w.cash, postedRaw: one(db, `SELECT r.id FROM public.raw_transaction r JOIN public.draft d ON d.raw_transaction_id = r.id WHERE r.entity_id = '${w.e}' AND d.entry_id IS NOT NULL ORDER BY r.posted_date, r.id LIMIT 1`) };
+      for (const x of WATCHED) own[x] = count(db, `SELECT count(*) FROM public.${x} WHERE entity_id = '${w.e}'`);
+      expect(one(db, "SELECT count(*) FROM pg_stat_user_tables WHERE relname IN ('journal_entry', 'journal_line', 'raw_transaction', 'draft') AND (last_analyze IS NOT NULL OR last_autoanalyze IS NOT NULL)"), 'the fixture: no statistics yet').toBe('0');
+      user = w.manager;
+    }, 600_000);
+    let user: PageWorld['me']['manager'];
+    afterAll(async () => { await disconnect(); });
+
+    it.each(PAGES)(`%s: no node reads more than ${TOTAL_BOUND} x the page's own rows of a table over its loops, and no Seq Scan  [red if: a join re-reads the entity's rows once per outer row]`, async (page) => {
+      const { stmts } = await recordPage(() => visitPage(user, page, t), { explain: true });
+      const misses: string[] = [];
+      for (const s of watchedReads(stmts)) for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
+        if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}`);
+        else if (x.read > TOTAL_BOUND * Math.max(own[x.relation]!, 1)) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} x ${x.read / Math.max(x.perLoop, 1)} loops = ${x.read}, own ${own[x.relation]}`);
+      }
+      expect(misses, page).toEqual([]);
     }, 180_000);
   });
 }

@@ -1,0 +1,146 @@
+{
+ "sha": "5b2d6ba83",
+ "months": 48,
+ "rows": 2628,
+ "at": "2026-12-17T02:02:51.963Z",
+ "before": {
+  "times": {
+   "dashboard": [
+    200.3,
+    199,
+    203.3
+   ],
+   "general-ledger": [
+    89,
+    89.9,
+    90.8
+   ],
+   "register": [
+    6.1,
+    6.1,
+    6
+   ],
+   "transactions": [
+    32.8,
+    31,
+    26
+   ],
+   "transactions-posted": [
+    32.1,
+    34,
+    34.5
+   ],
+   "search \"spo\"": [
+    800.4,
+    799.1,
+    804.4
+   ]
+  },
+  "slowest": [
+   "784.8 ms search packages/ledger/src/search.ts:153 decorate",
+   "89.0 ms dashboard packages/ledger/src/dashboard.ts:291 liabilityAccounts",
+   "31.3 ms dashboard packages/ledger/src/dashboard.ts:168 balanceSheet",
+   "23.1 ms dashboard packages/ledger/src/custodial.ts:267 natureTotals",
+   "20.6 ms dashboard packages/ledger/src/dashboard.ts:71 classSums",
+   "19.0 ms dashboard packages/ledger/src/dashboard.ts:132 netWorthSeries",
+   "18.9 ms dashboard packages/ledger/src/dashboard.ts:132 netWorthSeries",
+   "17.5 ms general-ledger packages/ledger/src/chart.ts:408 chartTree",
+   "12.4 ms dashboard packages/ledger/src/dashboard.ts:337 rowSeries",
+   "11.8 ms dashboard packages/ledger/src/dashboard.ts:337 rowSeries",
+   "11.1 ms transactions packages/posting/src/list.ts:237 postedRows",
+   "10.6 ms transactions-posted packages/posting/src/list.ts:237 postedRows"
+  ],
+  "analyzed": [
+   [
+    "draft",
+    "- / -"
+   ],
+   [
+    "journal_entry",
+    "- / -"
+   ],
+   [
+    "journal_line",
+    "- / -"
+   ],
+   [
+    "ledger_account",
+    "- / -"
+   ],
+   [
+    "raw_transaction",
+    "- / -"
+   ]
+  ]
+ },
+ "after": {
+  "times": {
+   "dashboard": [
+    40.8,
+    37.7,
+    40.6
+   ],
+   "general-ledger": [
+    18.9,
+    18.9,
+    18.5
+   ],
+   "register": [
+    7.4,
+    7.3,
+    11.1
+   ],
+   "transactions": [
+    241.5,
+    244.6,
+    241.8
+   ],
+   "transactions-posted": [
+    247.2,
+    242.8,
+    247.9
+   ],
+   "search \"spo\"": [
+    12.5,
+    12,
+    10.2
+   ]
+  },
+  "slowest": [
+   "245.1 ms transactions packages/ledger/src/manual-reads.ts:277 entryTrails",
+   "214.2 ms transactions-posted packages/ledger/src/manual-reads.ts:277 entryTrails",
+   "4.7 ms transactions-posted packages/posting/src/list.ts:237 postedRows",
+   "4.6 ms transactions packages/posting/src/list.ts:237 postedRows",
+   "3.6 ms dashboard packages/ledger/src/dashboard.ts:337 rowSeries",
+   "3.3 ms dashboard packages/ledger/src/dashboard.ts:337 rowSeries",
+   "3.0 ms general-ledger packages/ledger/src/chart.ts:416 chartTree",
+   "2.9 ms dashboard packages/ledger/src/dashboard.ts:291 liabilityAccounts",
+   "2.8 ms general-ledger packages/ledger/src/chart.ts:408 chartTree",
+   "2.8 ms dashboard packages/ledger/src/dashboard.ts:71 classSums",
+   "2.7 ms search packages/ledger/src/search.ts:117 searchPosted",
+   "2.6 ms general-ledger packages/ledger/src/gl-reads.ts:128 chartBalances"
+  ],
+  "analyzed": [
+   [
+    "draft",
+    "- / 2026-12-17 02:02:48.45603+00"
+   ],
+   [
+    "journal_entry",
+    "- / 2026-12-17 02:02:48.46596+00"
+   ],
+   [
+    "journal_line",
+    "- / 2026-12-17 02:02:48.470326+00"
+   ],
+   [
+    "ledger_account",
+    "- / 2026-12-17 02:02:48.460429+00"
+   ],
+   [
+    "raw_transaction",
+    "- / 2026-12-17 02:02:48.464689+00"
+   ]
+  ]
+ }
+}

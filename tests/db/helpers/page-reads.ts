@@ -9,6 +9,7 @@
 // pageWorld() is the fixture: the page's entity (own rows), a second entity the caller holds a viewer seat in with as many rows (the policy
 // shows it and the page's entity filter leaves it out, so a dropped filter reads more), and three foreign entities with no seat.
 import { createRequire } from 'node:module';
+import { performance } from 'node:perf_hooks';
 import { join, relative } from 'node:path';
 import { expect } from 'vitest';
 import { withSession } from '../../../packages/db/src/index.ts';
@@ -69,6 +70,8 @@ export type Stmt = {
   plan?: any;
   /** At a read of a public table (with `explain`) or a write: the transaction's settings just before it ran. */
   settings?: Settings;
+  /** Wall time of the statement itself (not its plan), ms. */
+  ms?: number;
 };
 
 const pg: any = createRequire(join(ROOT, 'packages/db/package.json'))('pg');
@@ -88,7 +91,7 @@ function sites(stack: string): [string, string] {
 }
 
 /** Runs `fn` with every statement recorded; with `explain`, each public-table read is planned in its own transaction first. */
-export async function recordPage<T>(fn: () => Promise<T>, o: { explain: boolean }): Promise<{ result: T; stmts: Stmt[] }> {
+export async function recordPage<T>(fn: () => Promise<T>, o: { explain: boolean; buffers?: boolean }): Promise<{ result: T; stmts: Stmt[] }> {
   const stmts: Stmt[] = [];
   const ids = new WeakMap<object, number>();
   const txs = new Map<number, number>();
@@ -114,14 +117,18 @@ export async function recordPage<T>(fn: () => Promise<T>, o: { explain: boolean 
       return (async () => {
         s.settings = await probe(self);
         if (kind === 'read') {
-          const r = await orig.call(self, `EXPLAIN (ANALYZE, FORMAT JSON) ${text}`, values ?? []);
+          const r = await orig.call(self, `EXPLAIN (ANALYZE, ${o.buffers ? 'BUFFERS, ' : ''}FORMAT JSON) ${text}`, values ?? []);
           const p = r.rows[0]['QUERY PLAN'];
           s.plan = (typeof p === 'string' ? JSON.parse(p) : p)[0].Plan;
         }
-        return orig.apply(self, a);
+        const t0 = performance.now();
+        try { return await orig.apply(self, a); } finally { s.ms = performance.now() - t0; }
       })();
     }
-    return orig.apply(this, a);
+    const t0 = performance.now();
+    const r = orig.apply(this, a);
+    if (r && typeof r.then === 'function') r.then(() => { s.ms = performance.now() - t0; }, () => { s.ms = performance.now() - t0; });
+    return r;
   };
   try {
     return { result: await fn(), stmts };
