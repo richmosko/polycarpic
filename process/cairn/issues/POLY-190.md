@@ -67,3 +67,9 @@ Run 50004405448 (74c518c22, before the heartbeat fixture): setup 204, 232, 163, 
 Other branches on 2026-12-16: 171 to 432 s in 49761130422 and 49764067895, 86 to 101 s in 49721074843. So the excess is the runner.
 Our part (three heartbeat segments, at least 9 s of fixed waits) is not separable in these logs; global-setup now prints it. Mean setup rose 201 to 237 s between the two POLY-190 runs, inside the spread of one run (163 to 235 s).
 The split stays. At 100 s setup the five shards project to under 7 min; on a slow setup no split fits, since one file alone takes up to 260 s.
+
+### @devops-engineer — 2026-12-17
+
+C1: the backup (4) hang of run 50009344887 is NOT explained or solved. It did not recur in run 50012516295 (drill-dr4 drills 16 to 18 s; only the test harness differs between the two under infra, tests and .github).
+The two job logs compared: same runner version (2.338.2), image (ubuntu-26.04 20261129.15.1) and provisioner (20261111.635); no line in either for disk full, pull rate limit, docker daemon error, TLS or connection failure, or out of memory. The one difference found is speed, and it does not point to a slow runner for the hung run: stack up took 194 s there against 310 s in the good run, while ledger-check took 114 s against 57 s. No disk or memory figures are in either log.
+Now in place for a repeat: each harness run is limited to 240 s and prints its output and last docker calls (d89ad634e); a scratch Postgres that does not come up prints its last server messages (499632edd).
