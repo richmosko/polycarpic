@@ -24,13 +24,13 @@ From POLY-238 (2026-12-17; `process/cairn/reviews/POLY-238/diag/README.md`). The
 - From POLY-189: when two people ungroup the same entry at once, the loser can get 422 `ungroup_groups` where 409 `already_corrected` is right (`packages/ledger/src/import-ungroup.ts`). Before that refusal, read again whether the entry is reversed, or take the lock first as import-correct does.
 
 ## Acceptance criteria
-- [ ] Each read above is fixed, or ruled acceptable with its numbers.
-- [ ] The named list in page-reads-plan.test.ts is empty, or each entry left has a reason.
-- [ ] Search on a large book without statistics stays under 1 s.
-- [ ] The Dashboard is measured on a book larger than POLY-238's, with its time against the 2 s budget.
-- [ ] The chart read is under 150 ms at 100,000 lines, for a manager and a viewer.
-- [ ] The loser of two ungroups at once always gets `already_corrected`.
-- [ ] The two tests that failed on timing in POLY-190's CI run 50014414929 no longer depend on it: `tests/db/step-up-reauth.test.ts` T2 (computes a one-time code twice) and `apps/web/tests/e2e/search.spec.ts` SC5 (c) "slow answers".
+- [x] Each read above is fixed, or ruled acceptable with its numbers. Items 1–7, each with a test and a plant (validation.md @ 77e7dea0a).
+- [x] The named list in page-reads-plan.test.ts is empty, or each entry left has a reason. `KNOWN = []`; `tests/db/page-reads-plan.test.ts`.
+- [x] Search on a large book without statistics stays under 1 s. 135.6 ms at 100,000 lines; `tests/db/search-unanalyzed.test.ts`, `tests/db/dashboard-hand-book.test.ts`, `tests/db/search-ties.test.ts`.
+- [x] The Dashboard is measured on a book larger than POLY-238's, with its time against the 2 s budget. 539 ms before ANALYZE, 386 after, at 100,000 lines; `tests/db/dashboard-hand-book.test.ts`.
+- [x] The chart read is under 150 ms at 100,000 lines, for a manager and a viewer. Manager 98 ms, viewer 88 ms; `tests/db/chart-one-pass.test.ts`.
+- [x] The loser of two ungroups at once always gets `already_corrected`. `tests/db/ungroup-race.test.ts`.
+- [x] The two tests that failed on timing in POLY-190's CI run 50014414929 no longer depend on it: `tests/db/step-up-reauth.test.ts` T2 (computes a one-time code twice) and `apps/web/tests/e2e/search.spec.ts` SC5 (c) "slow answers". T2 computes its code once; SC5 (c) counts fetches in the page (5 of 5 green; plant red).
 
 ## The lead's plan (Standard tier, 2026-12-17; it stands in place of a ruling)
 
