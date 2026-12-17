@@ -1,42 +1,11 @@
 // profile + seed + range -> RawTxn[]. Pure: no clock, no Math.random. Every draw is a hash of (seed, a label, a date or month), so a day's
-// rows are the same whichever range holds the day. The card's payment is the one row that looks back: it totals the previous month's
-// purchases, which are themselves drawn from their own dates.
+// rows are the same whichever range holds the day. The card's payment looks back: it totals the previous month's purchases, which are
+// themselves drawn from their own dates. A transfer's arrival from another profile looks back over the lag (cross.ts).
 import { createHash } from 'node:crypto';
 import type { Range, RawTxn } from '../adapter.ts';
-import type { PersonaProfile, Schedule } from './profile.ts';
-
-const DAY = 86_400_000;
-const iso = (t: number): string => new Date(t).toISOString().slice(0, 10);
-const ms = (d: string): number => Date.parse(`${d}T00:00:00Z`);
-const daysInMonth = (y: number, m: number): number => new Date(Date.UTC(y, m, 0)).getUTCDate();
-const cents = (n: number): string => `${n < 0 ? '-' : ''}${Math.trunc(Math.abs(n) / 100)}.${String(Math.abs(n) % 100).padStart(2, '0')}`;
-const ymd = (date: string): [number, number, number] => [Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10))];
-
-/** A uniform draw in [0, 1) from the hash of its labels. */
-function draw(seed: string, ...labels: string[]): number {
-  const d = createHash('sha256').update([seed, ...labels].join('|')).digest();
-  return d.readUIntBE(0, 6) / 2 ** 48;
-}
-const pick = (n: number, u: number): number => Math.min(n - 1, Math.floor(u * n));
-/** An integer in [lo, hi], inclusive. */
-const between = (lo: number, hi: number, u: number): number => lo + pick(hi - lo + 1, u);
-
-function lands(profile: PersonaProfile, key: string, s: Schedule, jitterDays: number, date: string): boolean {
-  const [y, m, d] = ymd(date);
-  const dim = daysInMonth(y, m);
-  switch (s.every) {
-    case 'month': {
-      const jit = jitterDays ? between(-jitterDays, jitterDays, draw(profile.seed, 'day', key, date.slice(0, 7))) : 0;
-      return d === Math.min(dim, Math.max(1, s.day + jit));
-    }
-    case 'semimonthly':
-      return s.days.some((x) => d === Math.min(dim, x));
-    case 'biweekly':
-      return ((((ms(date) - ms(s.anchor)) / DAY) % 14) + 14) % 14 === 0;
-    case 'week':
-      return new Date(ms(date)).getUTCDay() === s.weekday;
-  }
-}
+import { between, cents, DAY, daysInMonth, draw, iso, lands, ms, pick, ymd } from './calendar.ts';
+import { crossLegsOn } from './cross.ts';
+import type { PersonaProfile } from './profile.ts';
 
 /** The signed cents of one draw: the base, off by up to `jitter` either way. */
 const jittered = (profile: PersonaProfile, key: string, date: string, base: number, jitter: number): number =>
@@ -68,7 +37,7 @@ function monthSpend(profile: PersonaProfile, ref: string, y: number, m: number):
     if (date < profile.historyFrom || date > profile.historyTo) continue; // a day with no rows owes nothing
     for (const s of spendOn(profile, ref, date)) total += s.cents;
     for (const r of profile.recurring) {
-      if (r.accountRef === ref && r.amountCents < 0 && lands(profile, r.id, r.schedule, r.jitterDays, date)) total += jittered(profile, r.id, date, r.amountCents, r.amountJitterCents);
+      if (r.accountRef === ref && r.amountCents < 0 && lands(profile.seed, r.id, r.schedule, r.jitterDays, date)) total += jittered(profile, r.id, date, r.amountCents, r.amountJitterCents);
     }
     for (const o of profile.oneOffs) if (o.accountRef === ref && o.date === date && o.amountCents < 0) total += o.amountCents;
   }
@@ -95,20 +64,23 @@ export function rowsOn(profile: PersonaProfile, ref: string, date: string): RawT
     });
   };
   const s = profile.salary;
-  if (s.accountRef === ref && lands(profile, 'salary', s.cadence, 0, date)) add('salary', 'salary', s.payee, s.amountCents, s.memo, s.providerCategory);
+  if (s && s.accountRef === ref && lands(profile.seed, 'salary', s.cadence, 0, date)) add('salary', 'salary', s.payee, s.amountCents, s.memo, s.providerCategory);
   for (const r of profile.recurring) {
-    if (r.accountRef === ref && lands(profile, r.id, r.schedule, r.jitterDays, date)) add(r.id, 'recurring', r.payee, jittered(profile, r.id, date, r.amountCents, r.amountJitterCents), r.memo, r.providerCategory);
+    if (r.accountRef === ref && lands(profile.seed, r.id, r.schedule, r.jitterDays, date)) add(r.id, 'recurring', r.payee, jittered(profile, r.id, date, r.amountCents, r.amountJitterCents), r.memo, r.providerCategory);
   }
   for (const sp of spendOn(profile, ref, date)) add(sp.key, 'purchase', sp.payee, sp.cents, '', sp.category);
   for (const o of profile.oneOffs) if (o.accountRef === ref && o.date === date) add(o.id, 'one-off', o.payee, o.amountCents, o.memo, o.providerCategory);
   for (const t of profile.transfers) {
-    if (!lands(profile, t.id, t.schedule, 0, date)) continue;
+    if (!lands(profile.seed, t.id, t.schedule, 0, date)) continue;
     if (t.from === ref) add(t.id, 'transfer', t.payeeOut, -t.amountCents, '', 'TRANSFER_OUT_ACCOUNT_TRANSFER');
     if (t.to === ref) add(t.id, 'transfer', t.payeeIn, t.amountCents, '', 'TRANSFER_IN_ACCOUNT_TRANSFER');
   }
+  for (const x of crossLegsOn(profile.id, profile.crossTransfers, ref, date)) {
+    add(x.key, 'cross-transfer', x.payee, x.amountCents, '', x.side === 'out' ? 'TRANSFER_OUT_ACCOUNT_TRANSFER' : 'TRANSFER_IN_ACCOUNT_TRANSFER');
+  }
   const p = profile.cardPayment;
   const [y, m, d] = ymd(date);
-  if ((p.from === ref || p.card === ref) && d === Math.min(daysInMonth(y, m), p.day)) {
+  if (p && (p.from === ref || p.card === ref) && d === Math.min(daysInMonth(y, m), p.day)) {
     const owed = -monthSpend(profile, p.card, m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
     if (owed > 0) {
       if (p.from === ref) add('card-payment', 'card-payment', p.payeeOut, -owed, '', 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT');

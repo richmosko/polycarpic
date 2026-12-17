@@ -1,14 +1,14 @@
 // Persona 1: a single person with checking, savings, a credit card and a brokerage account. Salary every other Friday, rent and
 // utilities from checking, subscriptions and everyday spending on the card, and the card paid off each month from checking.
 // The brokerage account reports cash movements and a balance only; holdings and trades come with POLY-203.
-import type { PersonaProfile } from './profile.ts';
+import type { SalariedProfile } from './profile.ts';
 
 const CHK = 'p1-chk';
 const SAV = 'p1-sav';
 const CRD = 'p1-crd';
 const BRK = 'p1-brk';
 
-export const persona1: PersonaProfile = {
+export const persona1: SalariedProfile = {
   id: 'fake-persona-1',
   seed: 'persona-1',
   historyFrom: '2020-01-01',
