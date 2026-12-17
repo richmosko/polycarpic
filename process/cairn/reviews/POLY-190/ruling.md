@@ -68,7 +68,27 @@ Set in `roles.sql` (`ALTER ROLE … SET`), not the migration: poly_migrator hold
 | poly_backup | unset | unset | pg_dump holds one long read-only transaction. It can be idle while its output pipe is slow, so a timeout could kill the nightly dump. It takes only ACCESS SHARE and no row lock, so it never holds the counter. |
 | poly_migrator | unset | unset (migrate.ts sets 600 s per run) | Deploy-time and continuous. A lock wait there is a deploy-design matter, not this item. |
 
-**Effect.** An abandoned poly_app transaction is terminated after 30 s (FATAL 25P03). Its locks go with it, the counter lock included. A lock wait longer than 5 s fails with 55P03. `chart.ts`'s `busy` mapping (line 509, today 40P01 and 40001) gains 55P03. Other routes surface 55P03 as a 500 with the code logged. That is rare (unmeasured), and a follow-up only if it is seen.
+**Effect.** An abandoned poly_app transaction is terminated after 30 s (FATAL 25P03). Its locks go with it, the counter lock included. A lock wait longer than 5 s fails with 55P03.
+
+**55P03 is `busy` on every route that waits on an entity's write locks.** A feed or bulk post holds two per-entity row locks until it commits:
+- the journal counter (the stamp on every `journal_entry` insert, 0042:353);
+- the write sequence (`app.entity_write_seq`, updated by the `_95_write_seq` statement triggers on every ledger, draft, rule and feed table, 0044).
+
+A person writing in the same entity waits on one or both of them. So the rule covers both locks, not the counter alone.
+- **Seam.** One helper in `apps/web/src/lib/server/busy.ts`: `isBusy(e)` is true for SQLSTATE 55P03 or 40P01 on the error or its `cause`.
+- **Each route below** tests `isBusy` first in its catch and answers `refuse(409, 'busy')`, the code account-move already sends (`schemas.ts:300`).
+- **Packages must rethrow the error untouched.** Package code under these routes must not turn 55P03 into another code. `chart.ts:509` `guarded` keeps its `busy` and gains 55P03. `manual.ts` `policyRefusal` and `atSavepoint` must let 55P03 through.
+- **Out of scope.** Export (55P03 there means `too_many`, from NOWAIT) and invitations (55P03 is a refusal) keep their own meaning and are not on the list.
+
+| Lock | Route (`apps/web/src/routes/api/v1/entities/[id]/…`) |
+|---|---|
+| counter | `journal-entries` (POST: hand, opening, adjustment); `journal-entries/[entryId]/correct`; `journal-entries/[entryId]/ungroup`; `journal-entries/combine`; `drafts/post`; `drafts/post-selected`; `accounts/[accountId]` (PATCH: lifecycle, contra, 0059:198); `accounts/[accountId]/move` |
+| write sequence | `accounts` (POST); `drafts/[rawTransactionId]`; `rules/[ruleId]`; `provider-categories`; `provider-accounts/[pa]`; `custodial-accounts` (POST); `custodial-accounts/[ca]/feed-start` |
+
+- **Clients.** Clients that already handle `busy` (copy-move.ts) keep their text. Every other client shows its existing generic failure for `busy` (unmeasured: whether that text reads well; ux-designer only if the lead asks).
+- **Tests (qa).**
+  - A pin that each route file on the list imports `isBusy`, so a new write route that leaves it out is seen at review.
+  - Three behaviour cases on a clone, each with `ALTER ROLE poly_app IN DATABASE <clone> SET lock_timeout = '200ms'` while a second session holds the lock: `drafts/post` (counter), `accounts/[accountId]` PATCH (counter through the lifecycle), and `custodial-accounts/[ca]/feed-start` (write sequence). Each answers 409 `busy`, and each is red with the helper's check removed.
 
 **Gate-check.** One line per role and value, beside step 21, in the same form: `FAIL role <r>: <setting> is not <v>`.
 
@@ -77,7 +97,11 @@ Set in `roles.sql` (`ALTER ROLE … SET`), not the migration: poly_migrator hold
 - A behaviour test: session A holds the counter lock with `SET idle_in_transaction_session_timeout = '1s'` and goes idle. B's post completes within 3 s, and A's next statement errors. This shows the mechanism; the pin holds the values.
 - `tests/db/gate-check-role-setting.test.ts` is extended.
 
-**Deploy consequence (lead).** roles.sql runs only at provision, so staging's deploy gate fails on the new step-21 lines until `polycarpic-ops provision --staging` is re-run. The gate fails closed and keeps staging on its current release.
+**Deploy consequence.**
+- **The automatic deploy does not run gate-check.sql.** `infra/ops/lib/deployer.py` `_gate_checks` runs V6 (the Postgres major is unchanged) and V7 (the compose guard), and nothing else. gate-check.sql runs only from `infra/ops/commands/gate_check.py`, by hand, from the installed ops bundle. A staging deploy of this release goes through and applies 0063, so the five triggers become mode A.
+- **The role timeouts take effect only after a re-provision.** roles.sql runs only in `provision.sh` (line 701).
+- **Until then, a hand-run gate-check prints FAIL.** With the installed bundle (43f9acf5), the old `trig` list wants the five in mode O, and the old step 27 is unchanged, so it prints `FAIL trigger <name> on <tbl>: tgenabled = A, not O` for each of the five. With the new bundle installed (`install.sh`) but no re-provision, it prints the new role-setting lines as FAIL instead. It reads `gate: pass` only after both the bundle install and `polycarpic-ops provision --staging`.
+- **Nothing else in the deploy path reads this file or the trigger modes.** The only other reader of roles.sql is `status/07_revokes.py`, which counts its REVOKE EXECUTE signatures. This loop adds none, so its count is unchanged. The drill reads the list from the operator's checkout.
 
 ## 3. C7, C8, C9 in 0063
 
@@ -157,7 +181,7 @@ The matrix and grants do not change.
 
 | Builder | Items | Paths |
 |---|---|---|
-| backend-lead (POLY-190d) | C6 roles.sql and the chart 55P03 mapping; C7, C8, C9 and the five ALWAYS in 0063; C8 and C9 routes; C12a; C13 test; the design-spec line | `packages/db/migrations/0063_drill_and_db_rules.sql`, `packages/db/migrations/meta/**`, `packages/db/sql/roles.sql`, `packages/ledger/src/chart.ts`, `packages/ledger/src/chart-types.ts`, `apps/web/src/lib/api/schemas.ts`, `apps/web/src/lib/accounts/**`, `apps/web/src/routes/api/v1/entities/[id]/accounts/**`, `apps/worker/src/jobs/ledger-verify.ts`, `tests/layers/mail-importers.test.ts`, `docs/DESIGN/design-system-spec.md` |
+| backend-lead (POLY-190d) | C6 roles.sql and the `busy` seam on the listed routes; C7, C8, C9 and the five ALWAYS in 0063; C8 and C9 routes; C12a; C13 test; the design-spec line | `packages/db/migrations/0063_drill_and_db_rules.sql`, `packages/db/migrations/meta/**`, `packages/db/sql/roles.sql`, `packages/ledger/src/chart.ts`, `packages/ledger/src/chart-types.ts`, `packages/ledger/src/manual.ts`, `apps/web/src/lib/server/busy.ts`, `apps/web/src/lib/api/schemas.ts`, `apps/web/src/lib/accounts/**`, the fifteen route files in §2's table, `apps/worker/src/jobs/ledger-verify.ts`, `tests/layers/mail-importers.test.ts`, `docs/DESIGN/design-system-spec.md` |
 | devops-engineer (POLY-190e) | C1 heartbeat and DR4; C2, C3, C4; C5; C10 list, drill and gate; C6 gate lines; C12b; INFRA §6.7 and §7.5 text | `infra/backup/always-triggers.txt`, `infra/backup/restore-lib.sh`, `infra/drill.sh`, `infra/backup/systemd/polycarpic-walbeat.{service,timer}`, `infra/provision.sh`, `infra/provision-check.sh`, `infra/postgres/gate-check.{sh,sql}`, `infra/ops/status/10_ledger.py`, `infra/ci/backup-shards.mjs`, `tests/infra/backup/**` (type check and lint), `package.json`, `docs/INFRA/index.html` |
 | qa-engineer (POLY-190c) | red tests for every item, the C11 pins, the C14 table, the C1 edges and plants | `tests/db/**`, `tests/infra/backup/**` |
 | seceng (POLY-190b) | conditions on this sha; SECURITY R15a (L5 gone, DR4 restore point) and the sign_in_record text | `docs/SECURITY/**` |
