@@ -3,7 +3,7 @@ id: POLY-M2c
 name: Import & Drill Upkeep
 kind: product
 major: POLY-V1
-status: planned
+status: in-progress
 target_tag: null
 ga: false
 ---

@@ -15,9 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-225 (Header search) merged 2026-12-16 via PR [#255](https://github.com/richmosko/polycarpic/pull/255) — ARCH 1.67.0, SECURITY 1.60.0, DESIGN 0.60.1, migration 0062; it closed milestone `POLY-M2d`; follow-ups on POLY-238, POLY-189 and POLY-187._
+- **Feature:** Dashboard reads: time no longer follows other entities' rows
+- **Issue:** `POLY-238` (cairn)
+- **Milestone:** `POLY-M2c`
+- **Branch:** `feature/poly-238-dashboard-reads-timing`
+- **Started:** 2026-12-17
+- **Goal:** no read behind the Dashboard, General Ledger or Transactions page scans a whole table or reads another entity's rows.
+- **Status:** In Progress (Standard loop, seceng reviews)
 
-- **Next:** the Principal picks; the lead proposes `POLY-M2c` next, opening with POLY-238 (the dashboard reads' timing).
+- **Before it:** POLY-225 (Header search) merged 2026-12-16 via PR [#255](https://github.com/richmosko/polycarpic/pull/255) — ARCH 1.67.0, SECURITY 1.60.0, DESIGN 0.60.1, migration 0062; it closed milestone `POLY-M2d`; follow-ups on POLY-238, POLY-189 and POLY-187.
 
 - **Before it:** POLY-226 (Dashboard rows: sparklines and last fed) merged 2026-12-16 via PR [#254](https://github.com/richmosko/polycarpic/pull/254) — ARCH 1.66.0, DESIGN 0.60.0, no migration; investment-row charts on POLY-237.
 
