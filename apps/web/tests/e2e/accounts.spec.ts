@@ -337,3 +337,61 @@ test.describe('a viewer reads and cannot change', () => {
     await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0);
   });
 });
+
+// POLY-190 C8 and C9 on the page (texts: copy.ts nameChars; copy-manage.ts activeParent, activeParentLead). C9's race is real: a second tab of the
+// same session makes the parent inactive after this tab loaded, so the database answers parent_inactive, not a stubbed route.
+test.describe('POLY-190: a hidden character, and making active under an inactive parent', () => {
+  test.use(state('owner'));
+  const addNamed = async (page: Page, name: string): Promise<void> => {
+    await addUnder(page, /^Add an account under 1000 /).click();
+    const d = SEL.dialog(page);
+    await d.getByRole('radio', { name: /^No/ }).check();
+    await d.getByLabel(/^name/i).fill(name);
+    await d.getByRole('button', { name: /^add account$/i }).click();
+  };
+  const actions = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Actions for \\d{4}(-\\d{3})+ ${name}`) });
+  test('C8: a name with U+200B is refused with the hidden-character text, and no row is added  [red if: the name is admitted, or the text differs]', async ({ page }) => {
+    await open(page, ids().accounts);
+    const NAME = `Zero${String.fromCodePoint(0x200b)}width ${tag()}`;
+    await addNamed(page, NAME);
+    await expect(SEL.dialog(page).getByText('Use letters, numbers, spaces and punctuation only. This name has a hidden character in it.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(SEL.table(page).getByText(NAME.slice(NAME.indexOf(' ') + 1))).toHaveCount(0);
+  });
+  test('C9: Make active, after another tab made the parent inactive, says so and the account stays inactive; reopened, Make active is off with its reason  [red if: the parent_inactive answer reads as a failure, or the account turns active]', async ({ page }) => {
+    const e = ids().accounts;
+    await open(page, e);
+    const P = `Upper ${tag()}`;
+    const C = `Lower ${tag()}`;
+    await addNamed(page, P);
+    await expect(SEL.table(page).getByText(P, { exact: true })).toBeVisible();
+    await actions(page, P).click();
+    await page.getByRole('menuitem', { name: /^add account under it$/i }).click();
+    await SEL.dialog(page).getByLabel(/^name/i).fill(C);
+    await SEL.dialog(page).getByRole('button', { name: /^add account$/i }).click();
+    await expect(SEL.table(page).getByText(C, { exact: true })).toBeVisible();
+    await actions(page, C).click();
+    await page.getByRole('menuitem', { name: /^make inactive$/i }).click();
+    await SEL.dialog(page).getByRole('button', { name: /^make inactive$/i }).click();
+    await expect(SEL.toast(page)).toContainText(new RegExp(`${C} is inactive\\.`));
+    // the second tab: the parent goes inactive after this tab loaded
+    const other = await page.context().newPage();
+    await open(other, e);
+    await actions(other, P).click();
+    await other.getByRole('menuitem', { name: /^make inactive$/i }).click();
+    await SEL.dialog(other).getByRole('button', { name: /^make inactive$/i }).click();
+    await expect(SEL.toast(other)).toContainText(new RegExp(`${P} is inactive\\.`));
+    await other.close();
+    const patches = sent(page, e, 'PATCH', 'accounts');
+    await actions(page, C).click();
+    await page.getByRole('menuitem', { name: /^make active$/i }).click();
+    await expect.poll(() => patches.length).toBe(1);
+    expect(patches[0], 'the database refused it').not.toBe(200);
+    await expect(page.getByRole('alert')).toContainText('Not made active'); // a refused toast is an alert
+    await expect(page.getByRole('alert')).toContainText(new RegExp(`The account above \\d{4}(-\\d{3})+ ${C} was made inactive after this page loaded\\. Make that one active first\\.`));
+    await expect(SEL.table(page).getByRole('row', { name: new RegExp(C) }).getByText(/^Inactive\b/).first()).toBeVisible();
+    await actions(page, C).click();
+    await expect(page.getByRole('menuitem', { name: /^make active$/i })).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText('The account above it is inactive. Make that one active first.')).toBeVisible();
+  });
+});

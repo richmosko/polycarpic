@@ -19,9 +19,9 @@
 | C9 reactivation under an inactive parent | tests/db/account-reactivate.test.ts, account-inactive-race.test.ts; chart-copy.test.ts Addendum 8 (the pre-0063 state planted as a restored row) | parent |
 | C10 gate-check: guard triggers present and ALWAYS, one list | tests/db/gate-trigger-list.test.ts, drill-trigger-list.test.ts, gate-check.test.ts (list bound), gate-check-role-setting, pgtap/12 (sign-in triggers at A) | parent |
 | C11 RLS policies and guard messages pinned | tests/db/rls-policy-pin.test.ts (with helpers/rls-policies.json), guard-messages-pin.test.ts | plant (RLS off on journal_line, a new table, a weakened message) |
-| C12 tombstone during verify; status line | apps/worker/src/jobs/ledger-verify.test.ts (S12 `gone`); tests/infra/ops/test_status.py (10_ledger lines) | parent; test_status 66/66 locally. The built line reads "none verified yet (all under 8d old)"; ruling §5 C12(b) wrote "(each under 8 days old)". The test pins the built text: the architect's verdict says which binds |
+| C12 tombstone during verify; status line | apps/worker/src/jobs/ledger-verify.test.ts (S12 `gone`); tests/infra/ops/test_status.py (10_ledger lines) | parent; test_status 66/66 locally. The built line "none verified yet (all under 8d old)" binds (the lead's ruling: the status screen cuts at 56 characters; the ruling text is corrected by the architect) |
 | C13 @poly/mail importers | tests/layers/mail-importers.test.ts | plant (mail added to web's allow) |
-| C14 replacement needs its reversal | tests/db/replacement-needs-reversal.test.ts (every source refused 23514 with its own text; the reversed twin admitted) | **open:** the file's header names an R1-removed demo, but no case runs it yet |
+| C14 replacement needs its reversal | tests/db/replacement-needs-reversal.test.ts (every source refused 23514 with its own text; the reversed twin admitted) | hand plant, below |
 | C15 backup job time, DR12 dependency | ruling §0 (met before this loop); guard: no backup shard past 7 m 30 s, read from the CI run | CI |
 
 ## Ruling §1 case (b): tested at the function level
@@ -31,6 +31,15 @@ An empty ledger is proved by `ledger_check` on a real migrated clone with entiti
 ## The parent red and the plants
 
 On the pre-build lib (3a216ebf4's infra/), all 27 cases of the first drill-ledger-check were red, but for one shared cause: that lib's ledger_check still took L5's `<T>` and printed no DR9 line. So C2, C3 and C4 are each also shown red by one plant on the built lib (the "each criterion shown red by one plant" block). Each plant changes one text in a copy of restore-lib.sh and throws if the text is absent.
+
+## Hand plants (never committed, run on f477b7923's tree)
+
+- **C14, R1 removed.** An untracked copy of replacement-needs-reversal.test.ts whose clone's `app.check_manual_entry` is 0055's latest body with R1's condition made `false AND …` (the copy throws if the R1 text is absent). Command: `pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/zz-qa-plant-r1.test.ts`. Result: manual, opening and adjustment red, first error: expected `/^journal entry [0-9a-f-]{36} replaces an entry that is not reversed$/`, received "journal entry … has fewer than two lines" (a later check answered, so R1 alone gave the ruled text); import stays green (repoint_import_drafts). Copy deleted; the real file 7/7.
+- **C9 on the page, parent_inactive branch removed** from `makeActive` in apps/web/src/lib/accounts/CategoriesView.svelte. Command: `pnpm --filter @poly/web exec playwright test tests/e2e/accounts.spec.ts -g "POLY-190.*C9"`. Result: red, first error: expected substring "Not made active", received "Not changed.Not changed. Something went wrong on our side. Try again." File restored with `git checkout`.
+
+## Browser cases (apps/web/tests/e2e/accounts.spec.ts, "POLY-190: a hidden character, and making active under an inactive parent")
+
+C8: Add with U+200B (built from its code point) shows the hidden-character text and adds no row. C9: a second tab of the same session makes the parent inactive; Make active in the first tab gets the database's refusal, "Not made active" with the race text, the row stays inactive, and the reopened menu has Make active off with "The account above it is inactive. Make that one active first." 2/2 green locally; run in full by the PR's CI.
 
 ## Local runs (this Mac, the container slot granted each time)
 
