@@ -38,11 +38,10 @@ export const TOTAL_FLOOR = 1_000;
 /**
  * Older reads that fail the bound on the parent (5b2d6ba83) too and that this issue does not rewrite. Each has its own bound, the shape it
  * really has, so it cannot get worse, and names its follow-up issue. A read this build made worse than the parent never goes here.
+ * POLY-244 (the lead's plan, item 1): empty. The register's "or" lookup (649 x 25 journal_entry rows on the 12-month book) is now one lookup
+ * per column and keeps the bound every other read keeps.
  */
-export const KNOWN: { site: RegExp; relation: string; bound: (own: number) => number; issue: string; why: string }[] = [
-  { site: /gl-reads\.ts:\d+ accountRegister$/, relation: 'journal_entry', bound: (own) => own * 26, issue: 'POLY-244',
-    why: 'the register\'s "or" lookup reads the entity\'s entries once per row of the page (25 a page; 649 x 25 on the parent and on C3)' },
-];
+export const KNOWN: { site: RegExp; relation: string; bound: (own: number) => number; issue: string; why: string }[] = [];
 /** The bound a node's rows over all loops must keep. */
 export const boundFor = (site: string, relation: string, own: number): { max: number; issue?: string } => {
   const k = KNOWN.find((x) => x.relation === relation && x.site.test(site));
@@ -141,8 +140,10 @@ describe('the bound and its list', () => {
     expect(boundFor('packages/ledger/src/review-reads.ts:12 adjustmentMatches', 'journal_line', 9_002).max, 'adjustmentMatches at the half share read 2,025,000').toBeLessThan(2_025_000);
     expect(boundFor('packages/ledger/src/dashboard.ts:291 liabilityAccounts', 'journal_entry', 649).max, 'liabilityAccounts unanalyzed read 10,124,400').toBeLessThan(10_124_400);
     expect(boundFor('packages/ledger/src/review-reads.ts:32 openingsBefore', 'journal_entry', 301).max, 'openingsBefore at the small share read 9,000').toBeLessThan(9_000);
-    expect(boundFor('packages/ledger/src/gl-reads.ts:221 accountRegister', 'journal_entry', 649).max, 'POLY-244: 649 x 25 is inside').toBeGreaterThanOrEqual(649 * 25);
-    expect(boundFor('packages/ledger/src/gl-reads.ts:221 accountRegister', 'journal_line', 649).max, 'POLY-244 covers journal_entry only').toBe(2_596);
+    // POLY-244 item 1: no named exception is left; the register keeps the common bound, which 649 x 25 (the parent's lookup) breaks
+    expect(KNOWN.map((k) => `${k.issue} ${k.relation} ${k.site}`), 'POLY-244: the named list is empty').toEqual([]);
+    expect(boundFor('packages/ledger/src/gl-reads.ts:221 accountRegister', 'journal_entry', 649).max, 'POLY-244: the register keeps 4 x own').toBe(2_596);
+    expect(boundFor('packages/ledger/src/gl-reads.ts:221 accountRegister', 'journal_entry', 649).max, 'POLY-244: 649 x 25 is outside').toBeLessThan(649 * 25);
   });
 });
 
