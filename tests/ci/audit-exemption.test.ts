@@ -25,7 +25,7 @@ describe('the dependency audit', () => {
     expect(pkg.auditConfig).toBeUndefined();
   });
 
-  it('ci.yml runs the audit exactly as `pnpm audit --audit-level high` and these guards under the same condition  [red if: the guard step is dropped, its condition narrows, or the audit command gains a flag]', () => {
+  it('ci.yml runs the audit exactly as `pnpm audit --audit-level high` and these guards whenever it runs, once: alone, or inside the whole suite  [red if: the guard step is dropped, either condition narrows, the suite step stops running this file, or the audit command gains a flag]', () => {
     const ci = parse(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'));
     const jobs = Object.values<any>(ci.jobs).filter((j) => (j.steps ?? []).some((s: any) => /\bpnpm audit\b/.test(s.run ?? '')));
     expect(jobs.length).toBe(1);
@@ -35,7 +35,13 @@ describe('the dependency audit', () => {
     expect(audits[0].run.trim()).toBe('pnpm audit --audit-level high');
     const guards = steps.filter((s) => /audit-exemption\.test\.ts/.test(s.run ?? ''));
     expect(guards.length).toBe(1);
-    expect(guards[0].if).toBe(audits[0].if);
+    // the guards run under the audit's condition: alone when `ci` did not change, else inside the suite step
+    expect(guards[0].if).toBe(String(audits[0].if).split(' || ').map((t) => `${t} && needs.changes.outputs.ci != 'true'`).join(' || '));
+    const suite = steps.filter((s) => (s.run ?? '').trim() === 'pnpm exec vitest run -c tests/ci/vitest.config.ts');
+    expect(suite.length).toBe(1);
+    expect(suite[0].if).toBe("needs.changes.outputs.ci == 'true'");
+    expect(suite[0]['continue-on-error']).toBeUndefined();
+    expect(readFileSync(join(ROOT, 'tests/ci/vitest.config.ts'), 'utf8')).toContain("include: ['tests/ci/**/*.test.ts']");
     expect(guards[0].run).toMatch(/vitest run .*tests\/ci\/audit-exemption\.test\.ts/);
     expect(guards[0]['continue-on-error']).toBeUndefined();
   });

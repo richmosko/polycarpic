@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROOT, steps, wf, wfPath, type Workflow } from './helpers.ts';
+import { evalIf } from '../../infra/ci/pre-pr.mjs';
 
 const SCRIPT = join(ROOT, 'infra', 'ci', 'pre-pr.mjs');
 const ALL = 'node,layers,db,image,ci,e2e,backup,provision,deploy';
@@ -83,6 +84,14 @@ describe('pre-pr --plan: derived from ci.yml, never listed (P1 to P3)', () => {
     const r = exec(['--plan', '--keys', ALL, '--cairn-run', 'true', '--workflow', f]);
     expect(r.code).toBe(2);
     expect(r.err).toMatch(/Actor gated/);
+  });
+  it("P3 `!=` and `&&` read as GitHub reads them, and an unreadable term refuses even beside a false one  [red if: != is read as ==, && binds looser than ||, or evaluation stops before the bad term]", () => {
+    const n = (k: string, op = '==') => `needs.changes.outputs.${k} ${op} 'true'`;
+    const expr = `${n('node')} && ${n('ci', '!=')} || ${n('image')} && ${n('ci', '!=')}`;
+    const at = (...k: string[]) => evalIf(expr, new Set(k), 'true');
+    expect([at('node'), at('image'), at('node', 'ci'), at('image', 'ci'), at()]).toEqual([true, true, false, false, false]);
+    expect(evalIf(`${n('node')} || ${n('image')} && ${n('db')}`, new Set(['node']), 'true')).toBe(true);
+    expect(() => evalIf(`${n('nope')} && github.actor == 'x'`, new Set(), 'true')).toThrow(/cannot read/);
   });
   it('P3 a `uses:` step that is not in SKIP is refused with exit 2 naming the step  [red if: unknown actions pass]', () => {
     const f = fixture((w) => { w.jobs.lint!.steps!.push({ name: 'Some new action', uses: 'actions/example@0000000000000000000000000000000000000000' }); });

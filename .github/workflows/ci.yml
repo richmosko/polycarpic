@@ -282,7 +282,8 @@ jobs:
         run: pnpm audit --audit-level high
 
       - name: Audit exemption guards
-        if: needs.changes.outputs.node == 'true' || needs.changes.outputs.image == 'true'
+        # not when `ci` changed: the whole tests/ci suite in the next step runs this file
+        if: needs.changes.outputs.node == 'true' && needs.changes.outputs.ci != 'true' || needs.changes.outputs.image == 'true' && needs.changes.outputs.ci != 'true'
         run: pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/audit-exemption.test.ts
 
       - name: CI scripts and workflow-structure suite
