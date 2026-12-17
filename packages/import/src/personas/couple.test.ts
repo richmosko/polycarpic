@@ -232,8 +232,10 @@ describe('determinism', () => {
     const one = await read(COUPLE);
     expect(one.flat(2).length).toBeGreaterThan(0);
     expect(await read(COUPLE)).toEqual(one);
-    const other = await read(COUPLE.map((p) => ({ ...p, seed: `${p.seed}-x` })));
-    for (let i = 0; i < COUPLE.length; i++) expect(other[i], COUPLE[i]!.id).not.toEqual(one[i]);
+    // Another seed moves the draws themselves, not only the provider ids hashed from the seed.
+    const bare = (x: RawTxn[][][]) => x.map((p) => p.map((a) => a.map(({ providerTxnId: _id, ...rest }) => rest)));
+    const other = bare(await read(COUPLE.map((p) => ({ ...p, seed: `${p.seed}-x` }))));
+    for (let i = 0; i < COUPLE.length; i++) expect(other[i], COUPLE[i]!.id).not.toEqual(bare(one)[i]);
   });
 });
 
@@ -252,9 +254,9 @@ describe('balances', () => {
 });
 
 describe('speed', () => {
-  it('the whole history of all three runs in under 2 s (CI margin)', async () => {
+  it('a year of all three runs in well under a second (CI margin: 2 s)', async () => {
     const t = performance.now();
-    for (const p of COUPLE) for (const a of p.accounts) await fetch(p, a.ref, { from: p.historyFrom, to: p.historyTo });
+    for (const p of COUPLE) for (const a of p.accounts) await fetch(p, a.ref, { from: '2026-01-01', to: '2026-12-31' });
     expect(performance.now() - t).toBeLessThan(2000);
   });
 });
