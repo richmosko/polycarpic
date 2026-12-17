@@ -88,6 +88,44 @@ export interface CardPayment {
   payeeIn: string;
 }
 
+/** One side of a transfer between profiles: the profile's provider id, its account, and the payee text that account's bank shows. */
+export interface CrossLeg {
+  persona: string;
+  accountRef: string;
+  payee: string;
+}
+
+/** The hard cases transfer matching (POLY-71) must handle, each named on the declaration that makes it. */
+export type CrossHardCase = 'same-amount-same-week' | 'never-arrives' | 'between-people' | 'both-same-amount' | 'same-day' | 'across-month-end';
+
+/**
+ * A transfer between two profiles, declared once: out of `from`, into `to`, 1 to 3 business days later (drawn), or after a fixed
+ * `lagBusinessDays`. A send scheduled on a weekend posts the next Monday; the arrival is always a business day. `schedule` and `dates`
+ * may both be given; either names a send.
+ */
+export interface CrossTransfer {
+  id: string;
+  from: CrossLeg;
+  to: CrossLeg;
+  /** Positive: the amount that leaves `from` and arrives in `to`. */
+  amountCents: number;
+  schedule?: Schedule;
+  dates?: readonly string[];
+  /** False for a send whose other side never arrives (an aged Cash in Transit item). Default true. */
+  arrives?: boolean;
+  /** A fixed lag, 0 to 3 business days; 0 settles on the send's date (both accounts at one bank). Absent: drawn, 1 to 3. */
+  lagBusinessDays?: 0 | 1 | 2 | 3;
+  hardCase?: CrossHardCase;
+}
+
+/** The transfers between a group of profiles, and the seed their lags are drawn from. A leg exists only when its send and its arrival fall inside the book's history. */
+export interface TransferBook {
+  seed: string;
+  historyFrom: string;
+  historyTo: string;
+  transfers: readonly CrossTransfer[];
+}
+
 export interface PersonaProfile {
   /** The provider id a connection names to be served by this persona. */
   id: string;
@@ -98,10 +136,17 @@ export interface PersonaProfile {
   /** The day the balance an account reports is as of. */
   balanceAsOf: string;
   accounts: readonly PersonaAccount[];
-  salary: Salary;
+  /** Absent for a profile with no income of its own (a household). Two incomes are two profiles. */
+  salary?: Salary;
   recurring: readonly RecurringPayee[];
   spend: readonly SpendCategory[];
   oneOffs: readonly OneOff[];
   transfers: readonly Transfer[];
-  cardPayment: CardPayment;
+  /** Absent for a profile with no card. */
+  cardPayment?: CardPayment;
+  /** Transfers to and from other profiles; this profile's legs are the ones naming its id. */
+  crossTransfers?: TransferBook;
 }
+
+/** A profile with its own pay and a card: persona 1, and each person of the couple. */
+export type SalariedProfile = PersonaProfile & { salary: Salary; cardPayment: CardPayment };

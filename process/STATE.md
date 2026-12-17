@@ -15,9 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-244 (Page and search speed) merged 2026-12-17 via PR [#259](https://github.com/richmosko/polycarpic/pull/259) — ARCH 1.67.2, SECURITY 1.63.0, no migration; follow-up on POLY-251._
+_None. POLY-202 (Couple persona) merged 2026-12-17 via PR [#260](https://github.com/richmosko/polycarpic/pull/260) — ARCH 1.67.3, no migration; the run on staging is the Principal's (POLY-71); follow-up on POLY-252._
 
-- **Next:** POLY-202 (Couple persona, Standard), the last issue of the overnight grant of 2026-12-17. Then stop for the Principal.
+- **Next:** the overnight grant of 2026-12-17 ends here. The Principal picks the next issue of POLY-M2c and its tier (POLY-204, POLY-221, POLY-196).
+
+- **Before it:** POLY-244 (Page and search speed) merged 2026-12-17 via PR [#259](https://github.com/richmosko/polycarpic/pull/259) — ARCH 1.67.2, SECURITY 1.63.0, no migration; follow-up on POLY-251.
 
 - **Before it:** POLY-190 (Restore drill and database rules) merged 2026-12-17 via PR [#258](https://github.com/richmosko/polycarpic/pull/258), and POLY-189 closed with it — ARCH 1.67.1, SECURITY 1.62.0, migration 0063; follow-ups on POLY-245; staging needs the Principal's steps in `process/cairn/reviews/POLY-190/staging-steps.md`.
 

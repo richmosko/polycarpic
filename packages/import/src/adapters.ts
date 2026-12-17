@@ -25,6 +25,9 @@ export const isFakeProvider = (id: string): boolean => id === 'fake' || id.start
 // Display texts are the design's. A persona's sits here, not on its profile (the profile is the generator's data).
 const PERSONA_TEXT: Readonly<Record<keyof typeof PERSONAS, { name: string; description: string }>> = {
   'fake-persona-1': { name: 'Persona 1', description: "A household's month of everyday activity: checking, savings, a credit card and brokerage cash. No bank is contacted." },
+  'fake-persona-2a': { name: 'Persona 2a', description: "One partner of a couple: their own pay, checking, savings and a credit card, and transfers to the shared household. No bank is contacted." },
+  'fake-persona-2b': { name: 'Persona 2b', description: "The other partner of the couple: their own pay, checking, savings and a credit card, and transfers to the shared household. No bank is contacted." },
+  'fake-persona-2h': { name: 'Persona 2h', description: "The couple's household: a joint checking account both partners pay into, for rent, bills and groceries, and joint savings. No bank is contacted." },
 };
 
 /** `fake` first, then one entry per persona, built from PERSONAS and never typed out as a list. */

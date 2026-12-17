@@ -8394,7 +8394,10 @@
                   "provider": {
                     "enum": [
                       "fake",
-                      "fake-persona-1"
+                      "fake-persona-1",
+                      "fake-persona-2a",
+                      "fake-persona-2b",
+                      "fake-persona-2h"
                     ],
                     "type": "string"
                   }
