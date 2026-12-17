@@ -302,6 +302,8 @@ done
 if [ -f "$prod_current" ]; then
   systemctl is-enabled --quiet polycarpic-walbeat.timer 2> /dev/null || h16="$h16 polycarpic-walbeat.timer is not enabled;"
   systemctl is-active --quiet polycarpic-walbeat.timer 2> /dev/null || h16="$h16 polycarpic-walbeat.timer is not active;"
+  # a beat that fails shows here, before a drill does (a unit that has not run yet reads success)
+  [ "$(systemctl show -p Result --value polycarpic-walbeat.service 2> /dev/null)" = success ] || h16="$h16 the last polycarpic-walbeat.service run failed (journalctl -u polycarpic-walbeat.service);"
 fi
 report H16 "backup units" "$h16" "rerun: sudo bash provision.sh --stage host ... (installs the unit files from the bundle); for the heartbeat: sudo systemctl enable --now polycarpic-walbeat.timer"
 
