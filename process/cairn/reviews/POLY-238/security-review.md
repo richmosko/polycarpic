@@ -4,7 +4,9 @@ Build `c991bd8b4` (parent `e13260198`, qa red `5b2d6ba83`). Read the diff `e1326
 their helpers. Ran nothing in containers. qa's six plants are being run by qa; their results were not in this folder when this was
 written, so the "red on the fault" answer below rests on the tests' text, with the plant results still to be read.
 
-**Verdict: pass, no blocking finding**, on condition that qa's six plant runs each go red for the reason they claim (Q4).
+**Verdict on c991bd8b4: pass on security, no blocking finding** (qa's six plants went red as meant). It did not ship: on
+tables with no statistics, its constant filters made the Dashboard re-read the entity's own journal per row. See the re-review of
+`aaaceca70` at the end, which is the verdict that stands.
 
 ## Q1. Is the list of reads complete?
 
@@ -78,3 +80,44 @@ built and the routes that are not covered; the dashboard matrix row points at it
 
 qa's plant runs (not yet in this folder); the before/after timing on the build; the static check's scanner against every SQL form in the
 listed files beyond the diff; any route in Q1 beyond reading which functions it calls.
+
+## Re-review: aaaceca70 (joins 14b9f91e4, chart sums 86a674aa3, Transactions reads f6427ce0e)
+
+**Verdict: pass, no blocking finding.** Read `git diff c991bd8b4..aaaceca70 -- packages`, the plan test and helper diff,
+`join-candidates.md`, `diag/README.md`, POLY-244. Ran nothing.
+
+**R1. Filter on every table read in the new forms.** Every new form carries `<alias>.entity_id = ${entityId}::uuid` inside
+itself: each `CROSS JOIN LATERAL (SELECT … FROM journal_entry e WHERE e.entity_id = … AND e.id = l.entry_id OFFSET 0)`, the
+`LEFT JOIN LATERAL` draft read in `rawRead`, the draft lateral in `recentActivity`, the line laterals in `recentHandEntries`,
+`liveOpenings` and `rowSeries`, the `MATERIALIZED` per-account sums (`natureTotals`, `accountGroups`, `liabilityAccounts`,
+`balanceSheet` s, `chartBalances` x, `chartTree` s), and both CTEs of `adjustmentMatches` / `openingsBefore`. `OFFSET 0` only
+stops the subquery being pulled up; it changes no rows. The static check passes on this tree (backend's note: 138); I did not run it.
+
+**R2. Can any read return another entity's row, even with a wrong id?** No. Within each statement every table is filtered by the
+same constant, and the SELECT policy is AND-ed on top. A wrong id the caller holds a seat in yields only that entity's rows, as one
+consistent set; an id without a seat yields none. The CTE joins (`rr JOIN j ON account_id …`, `d JOIN s`, `LEFT JOIN x`) join two
+sets already cut to the one entity, so no match can pair rows of two entities. The semantic rewrites were checked by reading:
+`chartBalances`' CASE form is the old FILTER form per account; `balance held` sums per-account sums; the two review reads keep
+their predicates (adjustment: same account, same amount, within a day, live; opening: on or after the row's date, live). qa pinned
+old against new rows (`tests/db/review-reads-pin.test.ts`, equality on the review book and two page fixtures).
+
+**R3. Floor (1,000) and KNOWN (POLY-244): could they hide a foreign read?** No, for the fault they could mask. The foreign-read
+check in the three-size tests is per loop: `rows read in one loop > own` (rows read = actual + removed by filter + removed by
+recheck). Each fixture seats the caller in a second entity as large, so a dropped filter reads at least double per loop, and both the
+floor and KNOWN apply only to the later total-over-loops check. The bound-shape test pins that the floor stays under every fault
+seen at c991bd8b4 and that KNOWN covers journal_entry in `accountRegister` only. **follow-up (F3)**: the unanalyzed describe uses
+Persona 1's book with no other entity, so it measures loops and cannot see a foreign read. The foreign-read check therefore runs
+on analyzed tables only. Every non-entity-leading index on the four tables is unique on a row id (`journal_entry` pkey,
+`reverses_entry_id`, `replaces_entry_id`; `journal_line (entry_id, line_no)`; `draft (raw_transaction_id)`), so a lookup through
+one reads only the referenced row. The open case is a full index scan with no index condition, chosen without statistics while
+seq scans are off. Seating a second entity in the unanalyzed fixture would close it. Not blocking, for POLY-244.
+
+**R4. C-97 Page reads against this build.** The filter and settings sentences held. Added the lookup-as-subquery and sum-once
+form, the one remaining own-rows loop (register link lookup, POLY-244), and the unanalyzed bound to *Tested by*. SECURITY stays
+1.61.0: this is still the PR's one version.
+
+**Timing remainder on aaaceca70** (from the C3 bench and diag; not re-measured by me): no page reads another entity's rows in the
+four tables on analyzed tables (measured); on unanalyzed tables with other entities present it is unmeasured (F3). One cell is slower than the parent beyond its spread: Dashboard, half share, analyzed, 61 to 73 ms (register 15.7 to 18.4). That
+is a speed question for the lead under plan item 4, not a channel, and it is far inside the 2 s budget. Transactions went from 679 to 126 ms (half
+share). The remaining loops are over own rows: the register link lookup (POLY-244), header search on an unanalyzed book at 305 to
+1,252 ms (POLY-244, unchanged by this build), and the shared heap pages C-97 states.
