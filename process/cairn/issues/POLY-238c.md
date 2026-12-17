@@ -17,4 +17,4 @@ updated: 2026-12-16
 The one review of this Standard loop, and SECURITY's text on what page timing shows.
 
 ## Acceptance criteria
-- [ ] One review of the build sha is recorded, and SECURITY states the page reads as built.
+- [x] One review of the build sha is recorded, and SECURITY states the page reads as built. (security-review.md @ aaaceca70; SECURITY 1.61.0, C-97)

@@ -21,7 +21,7 @@ With the treatment search gets (the entity filter on every table read, enable_se
 ## Acceptance criteria
 - [x] Every read that backs the dashboard, General Ledger and Transactions pages is listed, with whether it scans a whole table at a small share, a half share and on a small instance. (reads.md; tests/layers/poly-238-page-filter.test.ts; validation.md @ aaaceca70)
 - [x] No listed read scans raw_transaction, draft, journal_entry or journal_line whole, shown by a plan test that goes red on a planted removal of the filter. (tests/db/page-reads-plan.test.ts, red on plants P1, P2, P7; validation.md @ aaaceca70)
-- [ ] No page is slower than before at Persona 1's size, and the 2 s page budget holds.
+- [x] No page is slower than before at Persona 1's size, and the 2 s page budget holds. (Budget: tests/db/dashboard-timing.test.ts, 54 ms median. Slower pages accepted by the Principal, 2026-12-17: Dashboard +16.6 ms and Register +3.2 ms at the half share, Dashboard +8 ms at 24 months; validation.md @ aaaceca70)
 
 ## Comments
 
@@ -44,3 +44,11 @@ Plan (stands in for a ruling):
 6. Out of scope: query rewrites for speed at large books (POLY-189 holds the chart read's item), and the remainder from shared heap pages, which SECURITY C-97 already states.
 
 A read that gets slower under the settings is brought to the lead with its numbers, not exempted by the builder.
+
+### @team-lead — 2026-12-16
+
+Criterion 3 is closed by the Principal's decision, 2026-12-17: "yes, accept it and open the PR".
+
+Accepted: with statistics present, the Dashboard goes from 54 to 71 ms and the account register from 16 to 19 ms on the half-share book; the Dashboard goes from 30 to 38 ms at 24 months and does not change at 12. The 2 s budget holds. Reason: the added time is small and follows the entity's own book, where the old reads followed every other entity's rows.
+
+Passed over: one more round to find the 17 ms, with more cost and no certain result. POLY-244 measures the Dashboard again on larger books.

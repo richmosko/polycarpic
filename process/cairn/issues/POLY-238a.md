@@ -17,4 +17,4 @@ updated: 2026-12-16
 Every read behind the Dashboard, General Ledger and Transactions pages filters each table by entity and runs with whole-table scans and query compiling off, for its own transaction only.
 
 ## Acceptance criteria
-- [ ] The build items of the lead's plan on POLY-238 are done, with the tests that prove them green on the pushed sha.
+- [x] The build items of the lead's plan on POLY-238 are done, with the tests that prove them green on the pushed sha. (aaaceca70; process/cairn/reviews/POLY-238/validation.md)
