@@ -269,12 +269,15 @@ describe('T2 a TOTP code is spent once, across sessions and steps', () => {
     // an earlier step (a code from 30 s ago) is not later than the one accepted
     const earlier = await reauth(f, s, b.j.challengeId, { code: totp(f.secret, Date.now() - 30_000) });
     expect((await json(earlier)).code, 'an earlier step').toBe('step_up_failed');
-    // a later step passes once, then neither it nor an earlier one passes in a second session of the same user
-    const later = await reauth(f, s, b.j.challengeId, { code: totp(f.secret, Date.now() + 30_000) });
+    // a later step passes once, then neither it nor an earlier one passes in a second session of the same user.
+    // POLY-244 item 8: the code is computed once and sent again. Computed twice, a 30 s step boundary falling between the two calls gave a
+    // code of the next step, which is later than the one accepted and passes (CI run 50014414929).
+    const laterCode = totp(f.secret, Date.now() + 30_000);
+    const later = await reauth(f, s, b.j.challengeId, { code: laterCode });
     expect(later.status, 'a later step passes').toBe(200);
     const s2 = await stale(f);
     const b2 = await begin(f, s2);
-    const again = await reauth(f, s2, b2.j.challengeId, { code: totp(f.secret, Date.now() + 30_000) });
+    const again = await reauth(f, s2, b2.j.challengeId, { code: laterCode });
     expect([again.status, (await json(again)).code], 'the same code in a second session of the same user').toEqual([403, 'step_up_failed']);
     expect(stamp(s2.id)).toBe('NULL');
   });
