@@ -1,0 +1,9 @@
+[Unit]
+Description=Polycarpic WAL heartbeat timer
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

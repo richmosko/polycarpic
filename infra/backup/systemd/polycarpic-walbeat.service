@@ -1,0 +1,13 @@
+[Unit]
+Description=Polycarpic WAL heartbeat (prod: one empty commit, so archived WAL always carries a recent commit time; drill DR4)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker compose -p polycarpic-prod --project-directory /var/lib/polycarpic/state/deploy/render-home --env-file /dev/null exec -T postgres psql -U postgres -d postgres -X -tAc "SELECT pg_catalog.pg_current_xact_id()"
+StandardOutput=null
+TimeoutStartSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes

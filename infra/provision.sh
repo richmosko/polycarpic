@@ -418,7 +418,7 @@ ops_endpoint() {
 install_units() {
   local src u reload=0
   src=$here/backup/systemd
-  for u in polycarpic-backup.service polycarpic-backup.timer polycarpic-uploader.service polycarpic-uploader.timer; do
+  for u in polycarpic-backup.service polycarpic-backup.timer polycarpic-uploader.service polycarpic-uploader.timer polycarpic-walbeat.service polycarpic-walbeat.timer; do
     [ -f "$src/$u" ] || die "$src/$u not found"
     if ! cmp -s "$src/$u" "/etc/systemd/system/$u"; then
       install -m 0644 -o 0 -g 0 "$src/$u" "/etc/systemd/system/$u"

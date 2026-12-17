@@ -264,112 +264,79 @@ scratch_report() {
 # running Postgres container and call ledger_check on it; LEDGER_DB names the database, default polycarpic). No side effects on sourcing.
 # The caller defines `res <PASS|FAIL|SKIP> <id> <text>`, which writes the result line.
 #   ledger_exists <container>                       prints 1 when any of the four ledger tables is in public, else 0
-#   ledger_check <dump|base> <container> <T> [why]  one DR9 line; <T> is the drill start or the --before cutoff (UTC ISO), <why> its name in the L5 text
+#   ledger_check <dump|base> <container>            one DR9 line
+#   restore_point <container> <T> <why>             DR4's restore-point parts (RP_PARTS) and PASS text (RP_TEXT)
+#   replay_segment <container> <listed segment>     DR4's part on where replay ended (RP_SEG)
 #   chain_check <dump|base> <container>             one DR12 line: the hash chain, recomputed by the verifier SQL of THIS checkout
 #                                                   (verify.sql when the instance has the link table, verify-v1.sql when it predates it)
 
 # ---- the ledger checks (POLY-107, security-conditions R15/R15a): DR9 on each restored instance as postgres (RLS does not hide rows), DR12 the hash chain.
 LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
-# every ENABLE ALWAYS trigger in the catalog (POLY-109 §7), <schema>.<table>:<trigger>; tests/db/drill-trigger-list.test.ts holds it equal to pg_trigger.
-# A trigger added after these carries @<n>, the migration count that adds it (POLY-223 A2.2): DR9 requires it only of an instance whose migration
-# record holds at least n migrations; an untagged entry is always required. A later loop that adds a ledger trigger tags it the same way.
-LEDGER_TRIGGERS='public.journal_entry:journal_entry_05_refuse public.journal_entry:journal_entry_90_append_only public.journal_entry:journal_entry_91_no_truncate
-public.journal_entry:journal_entry_10_stamp public.journal_entry:journal_entry_20_lines public.journal_entry:journal_entry_30_mirror
-public.journal_entry:journal_entry_40_import public.journal_entry:journal_entry_50_chain
-public.journal_line:journal_line_05_refuse public.journal_line:journal_line_90_append_only public.journal_line:journal_line_91_no_truncate
-public.journal_line:journal_line_10_open_entry public.journal_line:journal_line_20_balanced public.journal_line:journal_line_15_chain_guard
-public.entity_journal_counter:entity_journal_counter_05_refuse public.entity_journal_counter:entity_journal_counter_90_append_only
-public.entity_journal_counter:entity_journal_counter_91_no_truncate
-public.ledger_account:ledger_account_05_refuse public.ledger_account:ledger_account_90_append_only public.ledger_account:ledger_account_91_no_truncate
-public.ledger_account:ledger_account_40_parent_lock
-public.ledger_account:ledger_account_30_shape public.ledger_account:ledger_account_45_lifecycle public.ledger_account:ledger_account_50_audit_account_ins public.ledger_account:ledger_account_50_audit_account_upd public.ledger_account:ledger_account_50_audit_account_del
-public.journal_line:journal_line_12_postable
-public.journal_line:journal_line_13_manual public.journal_entry:journal_entry_45_manual public.journal_entry:journal_entry_47_import_opening
-public.journal_entry:journal_entry_41_import_repoint public.journal_entry:journal_entry_49_reversed_drafts public.draft:draft_49_entry_live
-public.tax_tag:tax_tag_91_no_truncate public.chart_template:chart_template_91_no_truncate
-public.chart_template_account:chart_template_account_91_no_truncate public.chart_template_for_type:chart_template_for_type_91_no_truncate
-public.provider_category_map:provider_category_map_10_stamp public.provider_category_map:provider_category_map_20_version public.provider_category_map:provider_category_map_50_audit
-public.provider_category_map:provider_category_map_91_no_truncate public.provider_category_map:provider_category_map_95_write_seq_ins public.provider_category_map:provider_category_map_95_write_seq_upd
-public.provider_category_map:provider_category_map_95_write_seq_del
-public.entity:entity_90_journal_counter public.entity:entity_91_seed_chart
-public.custodial_account:custodial_account_05_refuse public.custodial_account:custodial_account_90_append_only public.custodial_account:custodial_account_91_no_truncate
-public.provider_connection:provider_connection_40_state public.provider_connection:provider_connection_50_audit public.provider_connection:provider_connection_51_audit_state
-public.provider_connection:provider_connection_91_no_truncate
-app.connection_request:connection_request_50_audit app.connection_request:connection_request_91_no_truncate
-app.credential_public_key:credential_public_key_50_audit app.credential_public_key:credential_public_key_91_no_truncate
-public.provider_account:provider_account_50_audit public.provider_account:provider_account_91_no_truncate
-public.raw_transaction:raw_transaction_90_frozen public.raw_transaction:raw_transaction_91_no_truncate public.raw_transaction:raw_transaction_80_change
-public.raw_transaction:raw_transaction_40_import
-app.job_grant:job_grant_91_no_truncate
-public.import_batch:import_batch_91_no_truncate
-public.raw_transaction_payload:raw_transaction_payload_91_no_truncate
-public.draft:draft_10_stamp public.draft:draft_20_own_entry public.draft:draft_40_import public.draft:draft_60_flip public.draft:draft_70_drop_lines
-public.draft:draft_90_frozen public.draft:draft_91_no_truncate
-public.draft_line:draft_line_50_bump_insert public.draft_line:draft_line_50_bump_update public.draft_line:draft_line_50_bump_delete public.draft_line:draft_line_90_frozen
-public.draft_line:draft_line_91_no_truncate
-public.rule:rule_10_stamp public.rule:rule_20_version public.rule:rule_50_audit public.rule:rule_91_no_truncate
-public.journal_chain:journal_chain_05_refuse public.journal_chain:journal_chain_90_append_only public.journal_chain:journal_chain_91_no_truncate
-public.entity:entity_89_write_seq app.entity_write_seq:entity_write_seq_91_no_truncate
-public.journal_entry:journal_entry_95_write_seq_ins public.journal_entry:journal_entry_95_write_seq_upd public.journal_entry:journal_entry_95_write_seq_del
-public.journal_line:journal_line_95_write_seq_ins public.journal_line:journal_line_95_write_seq_upd public.journal_line:journal_line_95_write_seq_del
-public.journal_chain:journal_chain_95_write_seq_ins public.journal_chain:journal_chain_95_write_seq_upd public.journal_chain:journal_chain_95_write_seq_del
-public.entity_journal_counter:entity_journal_counter_95_write_seq_ins public.entity_journal_counter:entity_journal_counter_95_write_seq_upd public.entity_journal_counter:entity_journal_counter_95_write_seq_del
-public.ledger_account:ledger_account_95_write_seq_ins public.ledger_account:ledger_account_95_write_seq_upd public.ledger_account:ledger_account_95_write_seq_del
-public.custodial_account:custodial_account_95_write_seq_ins public.custodial_account:custodial_account_95_write_seq_upd public.custodial_account:custodial_account_95_write_seq_del
-public.raw_transaction:raw_transaction_95_write_seq_ins public.raw_transaction:raw_transaction_95_write_seq_upd public.raw_transaction:raw_transaction_95_write_seq_del
-public.raw_transaction_payload:raw_transaction_payload_95_write_seq_ins public.raw_transaction_payload:raw_transaction_payload_95_write_seq_upd public.raw_transaction_payload:raw_transaction_payload_95_write_seq_del
-public.import_batch:import_batch_95_write_seq_ins public.import_batch:import_batch_95_write_seq_upd public.import_batch:import_batch_95_write_seq_del
-public.provider_account:provider_account_95_write_seq_ins public.provider_account:provider_account_95_write_seq_upd public.provider_account:provider_account_95_write_seq_del
-public.provider_connection:provider_connection_95_write_seq_ins public.provider_connection:provider_connection_95_write_seq_upd public.provider_connection:provider_connection_95_write_seq_del
-public.draft:draft_95_write_seq_ins public.draft:draft_95_write_seq_upd public.draft:draft_95_write_seq_del
-public.custodial_feed_range:custodial_feed_range_10_guard public.custodial_feed_range:custodial_feed_range_50_audit public.custodial_feed_range:custodial_feed_range_91_no_truncate
-public.custodial_feed_range:custodial_feed_range_95_write_seq_ins public.custodial_feed_range:custodial_feed_range_95_write_seq_upd public.custodial_feed_range:custodial_feed_range_95_write_seq_del
-public.provider_connection:provider_connection_46_feed_end public.journal_entry:journal_entry_48_import_feed public.draft:draft_48_import_feed
-public.draft_line:draft_line_95_write_seq_ins public.draft_line:draft_line_95_write_seq_upd public.draft_line:draft_line_95_write_seq_del
-public.rule:rule_95_write_seq_ins public.rule:rule_95_write_seq_upd public.rule:rule_95_write_seq_del
-public.journal_entry_original:journal_entry_original_05_refuse@59 public.journal_entry_original:journal_entry_original_15_check@59
-public.journal_entry_original:journal_entry_original_49_count@59 public.journal_entry_original:journal_entry_original_90_append_only@59
-public.journal_entry_original:journal_entry_original_91_no_truncate@59 public.journal_entry_original:journal_entry_original_95_write_seq_ins@59
-public.journal_entry_original:journal_entry_original_95_write_seq_upd@59 public.journal_entry_original:journal_entry_original_95_write_seq_del@59
-public.journal_chain:journal_chain_10_version@59
-public.ledger_account:ledger_account_46_contra@60'
+# Query tags (POLY-190 C4): every query of ledger_check, chain_check, restore_point and replay_segment starts with a unique `/* <tag> */`, so
+# that tests can pick one call out without matching its text. ledger_check: L0M missing tables, L1 balance, L1L its entry ids, L2 trial balance,
+# L3N numbering, L3C no counter row, L3S counter out of step, L3T tombstoned, L3A tombstoned accounts, L4M migration count, L4V link table,
+# L4T trigger modes, L4X unlisted triggers, L4F L4O feed ranges, L0E L0J L0I counts, L0N newest entry. chain_check: DR12L, DR12E, DR12V.
+# restore_point: DR4R. replay_segment: DR4L.
+LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
+# The drill's and the deploy gate's ONE trigger list (POLY-190 C10) is always-triggers.txt: every ENABLE ALWAYS trigger in the catalog
+# (POLY-109 §7), one `<schema>.<table>:<trigger>` a line; tests/db/drill-trigger-list.test.ts holds it equal to pg_trigger. A trigger added after
+# the untagged ones carries @<n>, the migration count that adds it (POLY-223 A2.2): DR9 requires it only of an instance whose migration record
+# holds at least n migrations; an untagged entry is always required. A later loop that adds an ALWAYS trigger tags it the same way.
+# read_trigger_list <file>: LEDGER_TRIGGERS, space-joined. An absent or empty file, or a blank, CR, comment, repeated or badly formed line, is 1.
+read_trigger_list() {
+  local file=$1 line all='' seen=' ' re='^(public|app)\.[a-z0-9_]+:[a-z0-9_]+(@[0-9]+)?$'
+  LEDGER_TRIGGERS=''
+  [ -f "$file" ] && [ -r "$file" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    [[ $line =~ $re ]] || return 1
+    case "$seen" in *" ${line%@*} "*) return 1 ;; esac
+    seen="$seen${line%@*} "; all="${all:+$all }$line"
+  done < "$file"
+  [ -n "$all" ] || return 1
+  LEDGER_TRIGGERS=$all
+}
+read_trigger_list "$LIB/always-triggers.txt" || LEDGER_TRIGGERS='' # an unreadable list is `L4 could not be read`
 # ledger_exists <container>: 1 when any ledger table is in the catalog
 ledger_exists() { # an unreadable catalog counts as "a ledger is there", so a broken instance never reads as an empty one
   local out
-  out=$(docker exec -i "$1" psql -U postgres -X -tA -d "${LEDGER_DB:-polycarpic}" -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in ('journal_entry','journal_line','ledger_account','entity_journal_counter')") || { echo 1; return; }
+  out=$(docker exec -i "$1" psql -U postgres -X -tA -d "${LEDGER_DB:-polycarpic}" -c "/* LEX */ select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in ('journal_entry','journal_line','ledger_account','entity_journal_counter')") || { echo 1; return; }
   case "$out" in 0) echo 0 ;; *) echo 1 ;; esac
 }
-# ledger_check <dump|base> <container>: one DR9 line for the instance; L0 to L4, and L5 on the base only (the dump is a nightly snapshot)
+# ledger_check <dump|base> <container>: one DR9 line for the instance; L0 to L4. The restore point is DR4's (restore_point), not DR9's.
 ledger_check() {
-  local inst=$1 c=$2 LEDGER_T=$3 LEDGER_TWHY=${4:-drill start} mode bad='' P0='' P1='' P2='' P3='' P4='' P5='' U1=0 U2=0 U3=0 U4=0 U5=0 missing n e entries lines k tb want t m newest verdict mins
+  local inst=$1 c=$2 mode bad='' P0='' P1='' P2='' P3='' P4='' U1=0 U2=0 U3=0 U4=0 missing n e entries lines k tb want t m newest note=''
   # q never fails the shell: a psql or docker error is the text ?ERR, and each consumer turns it into its own "could not be read" part (a drill under set -e must still print its DR9 line)
   q() { docker exec -i "$c" psql -U postgres -X -tA -d "${LEDGER_DB:-polycarpic}" -c "$1" || echo '?ERR'; }
   # part <n> <text>: adds a part to sub-check n; unread <n>: sub-check n could not be read, which replaces all of its parts
-  part() { case "$1" in 0) P0=${P0:+$P0; }$2 ;; 1) P1=${P1:+$P1; }$2 ;; 2) P2=${P2:+$P2; }$2 ;; 3) P3=${P3:+$P3; }$2 ;; 4) P4=${P4:+$P4; }$2 ;; 5) P5=${P5:+$P5; }$2 ;; esac; }
-  unread() { case "$1" in 1) U1=1 ;; 2) U2=1 ;; 3) U3=1 ;; 4) U4=1 ;; 5) U5=1 ;; esac; }
+  part() { case "$1" in 0) P0=${P0:+$P0; }$2 ;; 1) P1=${P1:+$P1; }$2 ;; 2) P2=${P2:+$P2; }$2 ;; 3) P3=${P3:+$P3; }$2 ;; 4) P4=${P4:+$P4; }$2 ;; esac; }
+  unread() { case "$1" in 1) U1=1 ;; 2) U2=1 ;; 3) U3=1 ;; 4) U4=1 ;; esac; }
   # chk <label> <sql> <format with %s for the count>: a count other than 0 adds the part; an unreadable one marks the sub-check unreadable
   chk() { local n; n=$(q "$2"); case "$n" in '' | *[!0-9]*) unread "${1#L}" ;; 0) ;; *) part "${1#L}" "${3//%s/$n}" ;; esac; }
-  missing=$(q "select concat_ws(', ', $(for t in $LEDGER_TABLES; do printf "case when to_regclass('public.%s') is null then 'public.%s' end, " "$t" "$t"; done | sed 's/, $//'))")
+  missing=$(q "/* L0M */ select concat_ws(', ', $(for t in $LEDGER_TABLES; do printf "case when to_regclass('public.%s') is null then 'public.%s' end, " "$t" "$t"; done | sed 's/, $//'))")
   if [ "$missing" = '?ERR' ]; then res FAIL DR9 "$inst: L0 could not be read; newest entry unknown"; return; fi
   if [ -n "$missing" ]; then res FAIL DR9 "$inst: the restored database has no $missing, so there is nothing to check"; return; fi
-  chk L1 "select count(*) from (select e.id from public.journal_entry e left join public.journal_line l on l.entry_id = e.id group by e.id having count(l.id) < 2 or sum(l.base_amount) <> 0) x" 'L1 %s entries do not balance or have fewer than two lines'
+  chk L1 "/* L1 */ select count(*) from (select e.id from public.journal_entry e left join public.journal_line l on l.entry_id = e.id group by e.id having count(l.id) < 2 or sum(l.base_amount) <> 0) x" 'L1 %s entries do not balance or have fewer than two lines'
   if [ -n "$P1" ]; then
-    q "select e.id from public.journal_entry e left join public.journal_line l on l.entry_id = e.id group by e.id having count(l.id) < 2 or sum(l.base_amount) <> 0" >&2
+    q "/* L1L */ select e.id from public.journal_entry e left join public.journal_line l on l.entry_id = e.id group by e.id having count(l.id) < 2 or sum(l.base_amount) <> 0" >&2
   fi
-  chk L2 "select count(*) from (select entity_id from public.journal_line group by entity_id having sum(base_amount) <> 0) x" 'L2 %s entities have a non-zero trial balance'
-  chk L3 "select count(*) from (select entity_id from public.journal_entry group by entity_id having min(journal_number) <> 1 or max(journal_number) <> count(*) or count(distinct journal_number) <> count(*)) x" 'L3 numbers are not 1..n without a gap in %s entities'
-  chk L3 "select count(*) from public.entity en where en.purged_at is null and not exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id)" 'L3 %s live entities have no counter row'
-  chk L3 "select count(*) from public.entity_journal_counter k join public.entity en on en.id = k.entity_id where en.purged_at is null and k.last_number <> coalesce((select max(journal_number) from public.journal_entry j where j.entity_id = k.entity_id), 0)" 'L3 the counter is not in step with the newest number in %s entities'
-  chk L3 "select count(*) from public.entity en where en.purged_at is not null and (exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id) or exists (select 1 from public.journal_entry j where j.entity_id = en.id))" 'L3 %s tombstoned entities hold a counter row or journal rows'
+  chk L2 "/* L2 */ select count(*) from (select entity_id from public.journal_line group by entity_id having sum(base_amount) <> 0) x" 'L2 %s entities have a non-zero trial balance'
+  chk L3 "/* L3N */ select count(*) from (select entity_id from public.journal_entry group by entity_id having min(journal_number) <> 1 or max(journal_number) <> count(*) or count(distinct journal_number) <> count(*)) x" 'L3 numbers are not 1..n without a gap in %s entities'
+  chk L3 "/* L3C */ select count(*) from public.entity en where en.purged_at is null and not exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id)" 'L3 %s live entities have no counter row'
+  chk L3 "/* L3S */ select count(*) from public.entity_journal_counter k join public.entity en on en.id = k.entity_id where en.purged_at is null and k.last_number <> coalesce((select max(journal_number) from public.journal_entry j where j.entity_id = k.entity_id), 0)" 'L3 the counter is not in step with the newest number in %s entities'
+  chk L3 "/* L3T */ select count(*) from public.entity en where en.purged_at is not null and (exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id) or exists (select 1 from public.journal_entry j where j.entity_id = en.id) or exists (select 1 from public.journal_line l where l.entity_id = en.id))" 'L3 %s tombstoned entities hold a counter row or journal rows'
+  # D3 (POLY-190 C2): a tombstone's accounts are information, never a failure
+  n=$(q "/* L3A */ select count(*) from public.ledger_account a join public.entity en on en.id = a.entity_id where en.purged_at is not null")
+  case "$n" in '' | *[!0-9]*) unread 3 ;; 0) ;; *) note="; tombstoned entities hold $n accounts (information)" ;; esac
   # L4: ONE query for the whole list (one `docker exec` a trigger cost seconds a check). to_regclass: a missing table reads `absent`, not an
   # unreadable L4. The answer must be exactly one `<schema.table:trigger>|<mode>` line a listed trigger, in the list's order, each mode a known one:
   # anything else, a line short or a line over, is "could not be read".
   # A2.2, A2.3: the instance's migration count picks the required entries, and it must agree with the schema of chain version 2 (migration 59).
-  local migs linked req='' K=0
-  migs=$(q "select count(*) from drizzle.__drizzle_migrations")
-  linked=$(q "select to_regclass('public.journal_entry_original') is not null")
+  local migs linked req='' K=0 files=0 unlisted='' skipped='' extra f
+  migs=$(q "/* L4M */ select count(*) from drizzle.__drizzle_migrations")
+  linked=$(q "/* L4V */ select to_regclass('public.journal_entry_original') is not null")
   k=0; missing=''; n=0; m=''
   case "$migs" in '' | *[!0-9]*) unread 4; linked='' ;; esac
+  if [ -z "$LEDGER_TRIGGERS" ]; then unread 4; linked=''; fi
   case "$linked" in
     t | f)
       if [ "$linked" = t ] && [ "$migs" -lt 59 ]; then part 4 "L4 the migration record ($migs) and the schema disagree (journal_entry_original present)"; fi
@@ -380,7 +347,7 @@ ledger_check() {
       done
       for t in $req; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
       local rows row
-      rows=$(q "select v.tb || ':' || v.tg || '|' || coalesce((select tgenabled::text from pg_trigger where tgrelid = to_regclass(v.tb) and tgname = v.tg and not tgisinternal), 'absent') from (values $m) v(i, tb, tg) order by v.i")
+      rows=$(q "/* L4T */ select v.tb || ':' || v.tg || '|' || coalesce((select tgenabled::text from pg_trigger where tgrelid = to_regclass(v.tb) and tgname = v.tg and not tgisinternal), 'absent') from (values $m) v(i, tb, tg) order by v.i")
       {
         for t in $req; do
           want=${t#*:}; tb=${t%%:*}
@@ -394,42 +361,48 @@ ledger_check() {
         done
         if IFS= read -r row; then unread 4; fi
       } <<< "$rows"
+      # D5 (POLY-190 C3): a trigger the list does not name, on a ledger table or ENABLE ALWAYS anywhere. Only an instance at the checkout's own
+      # migration count is judged: an older restore still holds triggers that a later migration dropped. The list is pattern-checked above.
+      for f in "$HERE"/../packages/db/migrations/[0-9][0-9][0-9][0-9]_*.sql; do [ ! -f "$f" ] || files=$((files + 1)); done
+      if [ "$files" = 0 ]; then unread 4
+      elif [ "$migs" != "$files" ]; then skipped="; unlisted-trigger check not run (migrations: $migs of $files)"
+      else
+        extra=''
+        for t in $LEDGER_TRIGGERS; do extra="${extra:+$extra }${t%@*}"; done
+        unlisted=$(q "/* L4X */ select coalesce(string_agg(x.tb || '.' || x.tg || ' (mode ' || x.mode || ')', ', ' order by x.tb, x.tg), '-') from (select case when n.nspname = 'public' then c.relname::text else n.nspname || '.' || c.relname end as tb, t.tgname::text as tg, t.tgenabled::text as mode from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where not t.tgisinternal and n.nspname in ('public', 'app') and (t.tgenabled = 'A' or (n.nspname = 'public' and c.relname in ('journal_entry', 'journal_line', 'ledger_account', 'entity_journal_counter', 'journal_chain', 'journal_entry_original'))) and (n.nspname || '.' || c.relname || ':' || t.tgname) <> all (string_to_array('$extra', ' '))) x")
+        case "$unlisted" in
+          -) ;;
+          *' (mode '?')') part 4 "L4 a trigger not on the list is on a ledger table: $unlisted" ;;
+          *) unread 4 ;;
+        esac
+      fi
       ;;
     *) unread 4 ;;
   esac
   if [ -n "$missing" ]; then part 4 "L4 a ledger trigger is missing or not ENABLE ALWAYS: $missing"; fi
   # POLY-220 (seceng 7.3): no custodial account holds two current open feed ranges or two that overlap (a restore of a dump older than 0055 has none to read).
   local feeds ov
-  feeds=$(q "select to_regclass('public.custodial_feed_current') is not null")
+  feeds=$(q "/* L4F */ select to_regclass('public.custodial_feed_current') is not null")
   case "$feeds" in
-    t) ov=$(q "select count(distinct a.custodial_account_id) from public.custodial_feed_current a join public.custodial_feed_current b on b.entity_id = a.entity_id and b.custodial_account_id = a.custodial_account_id and b.id <> a.id where (a.ends_on is null and b.ends_on is null) or (a.ends_on is distinct from a.starts_on and b.ends_on is distinct from b.starts_on and a.starts_on < coalesce(b.ends_on, 'infinity'::date) and b.starts_on < coalesce(a.ends_on, 'infinity'::date))")
+    t) ov=$(q "/* L4O */ select count(distinct a.custodial_account_id) from public.custodial_feed_current a join public.custodial_feed_current b on b.entity_id = a.entity_id and b.custodial_account_id = a.custodial_account_id and b.id <> a.id where (a.ends_on is null and b.ends_on is null) or (a.ends_on is distinct from a.starts_on and b.ends_on is distinct from b.starts_on and a.starts_on < coalesce(b.ends_on, 'infinity'::date) and b.starts_on < coalesce(a.ends_on, 'infinity'::date))")
        case "$ov" in 0) ;; '' | *[!0-9]*) unread 4 ;; *) part 4 "L4 $ov custodial accounts hold overlapping or two open feed ranges" ;; esac ;;
     f) ;;
     *) unread 4 ;;
   esac
-  e=$(q "select count(*) from public.entity where purged_at is null"); entries=$(q "select count(*) from public.journal_entry"); lines=$(q "select count(*) from public.journal_line")
-  case "$e/$entries/$lines" in *[!0-9/]* | */ | *//* | /*) part 0 "L0 could not be read" ;; esac
-  # L5 (R15a): the newest entry within [T - 20 min, T + 5 min]; the base only. min is minutes before T (negative: after).
-  # the window edges are inclusive and compared on full timestamps; <m> is whole minutes, never negative: rounded down in a PASS, up in a FAIL
-  IFS='|' read -r newest mfl mce dir verdict < <(q "select coalesce(to_char(max(created_at) at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), 'none'), coalesce(floor(abs(extract(epoch from (timestamptz '$LEDGER_T' - date_trunc('second', max(created_at))))) / 60)::text, ''), coalesce(ceil(abs(extract(epoch from (timestamptz '$LEDGER_T' - date_trunc('second', max(created_at))))) / 60)::text, ''), case when max(created_at) < timestamptz '$LEDGER_T' then 'before' else 'after' end, case when max(created_at) is null then 'none' when max(created_at) < timestamptz '$LEDGER_T' - interval '20 minutes' then 'old' when max(created_at) > timestamptz '$LEDGER_T' + interval '5 minutes' then 'future' else 'ok' end from public.journal_entry") || true
-  m=''
-  case "$verdict" in ok | old | future | none) ;; *) unread 5; newest=unknown ;; esac
-  if [ "$inst" = base ] && [ "$U5" = 0 ]; then
-    case "$verdict" in
-      ok) m=" ($mfl min $dir $LEDGER_T, $LEDGER_TWHY)" ;;
-      old) part 5 "L5 newest entry $newest is $mce min before $LEDGER_T ($LEDGER_TWHY), beyond the 20-minute window" ;;
-      future) part 5 "L5 newest entry $newest is $mce min after $LEDGER_T ($LEDGER_TWHY)" ;;
-      none) part 5 "L5 no journal entries, so the 20-minute window cannot be checked (newest entry none)" ;;
-    esac
-  fi
-  # assemble in order L0 to L5; an unreadable sub-check shows once and replaces its parts
-  for t in 0 1 2 3 4 5; do
-    case "$t" in 0) n=$P0 ; mode=0 ;; 1) n=$P1; mode=$U1 ;; 2) n=$P2; mode=$U2 ;; 3) n=$P3; mode=$U3 ;; 4) n=$P4; mode=$U4 ;; 5) n=$P5; mode=$U5 ;; esac
+  e=$(q "/* L0E */ select count(*) from public.entity where purged_at is null"); entries=$(q "/* L0J */ select count(*) from public.journal_entry"); lines=$(q "/* L0I */ select count(*) from public.journal_line")
+  local counts_bad=0
+  case "$e/$entries/$lines" in *[!0-9/]* | */ | *//* | /*) counts_bad=1; part 0 "L0 could not be read" ;; esac
+  # information only (POLY-190 C1): a quiet or empty ledger is not a fault
+  newest=$(q "/* L0N */ select coalesce(to_char(max(created_at) at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), 'none') from public.journal_entry")
+  case "$newest" in none | [0-9]*Z) ;; *) newest=unknown; [ "$counts_bad" = 1 ] || part 0 "L0 could not be read" ;; esac
+  # assemble in order L0 to L4; an unreadable sub-check shows once and replaces its parts
+  for t in 0 1 2 3 4; do
+    case "$t" in 0) n=$P0 ; mode=0 ;; 1) n=$P1; mode=$U1 ;; 2) n=$P2; mode=$U2 ;; 3) n=$P3; mode=$U3 ;; 4) n=$P4; mode=$U4 ;; esac
     if [ "$mode" = 1 ]; then n="L$t could not be read"; fi
     if [ -n "$n" ]; then bad="${bad:+$bad; }$n"; fi
   done
-  if [ -n "$bad" ]; then res FAIL DR9 "$inst: $bad; newest entry $newest"
-  else res PASS DR9 "$inst: $e entities, $entries entries, $lines lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, $k of $K ledger triggers armed (migrations: $migs); newest entry $newest$m"; fi
+  if [ -n "$bad" ]; then res FAIL DR9 "$inst: $bad; newest entry $newest$note"
+  else res PASS DR9 "$inst: $e entities, $entries entries, $lines lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, $k of $K ledger triggers armed (migrations: $migs); newest entry $newest$skipped$note"; fi
 }
 
 # DR12 (POLY-109 §7): the SQL comes from this checkout and runs as postgres, never the restored database's app.verify_chain, which a tampered dump
@@ -440,7 +413,7 @@ CHAIN_SQL_V2=$HERE/../packages/ledger/chain/verify.sql
 CHAIN_SQL_V1=$HERE/../packages/ledger/chain/verify-v1.sql
 chain_check() {
   local inst=$1 c=$2 sql='' ids id out n=0 rows=0 broken=0 entries=0 codes='' verdict count unread="$1: the chain could not be read" linked file chain_sql
-  linked=$(docker exec -i "$c" psql -U postgres -X -tA -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -c "select to_regclass('public.journal_entry_original') is not null") || { res FAIL DR12 "$unread"; return; }
+  linked=$(docker exec -i "$c" psql -U postgres -X -tA -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -c "/* DR12L */ select to_regclass('public.journal_entry_original') is not null") || { res FAIL DR12 "$unread"; return; }
   case $linked in
     t) chain_sql=$CHAIN_SQL_V2 ;;
     f) chain_sql=$CHAIN_SQL_V1 ;;
@@ -450,13 +423,13 @@ chain_check() {
   # before the chain is read, and never a shell error (R9)
   if [ -f "$chain_sql" ] && [ -r "$chain_sql" ]; then sql=$(cat "$chain_sql" 2> /dev/null) || sql=''; fi
   if [ -z "$sql" ]; then res FAIL DR12 "$unread (verifier file missing)"; return; fi
-  ids=$(docker exec -i "$c" psql -U postgres -X -tA -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -c "select id from public.entity where purged_at is null order by id") || { res FAIL DR12 "$unread"; return; }
+  ids=$(docker exec -i "$c" psql -U postgres -X -tA -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -c "/* DR12E */ select id from public.entity where purged_at is null order by id") || { res FAIL DR12 "$unread"; return; }
   for id in $ids; do
     [[ $id =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { res FAIL DR12 "$unread"; return; }
     n=$((n + 1))
   done
   out=$({
-    printf '%s\n' "SET default_transaction_read_only = on;" "SET search_path = '';" "SET TimeZone = 'UTC';" "SET DateStyle = 'ISO, YMD';" "PREPARE dr12(uuid) AS"
+    printf '%s\n' "/* DR12V */" "SET default_transaction_read_only = on;" "SET search_path = '';" "SET TimeZone = 'UTC';" "SET DateStyle = 'ISO, YMD';" "PREPARE dr12(uuid) AS"
     printf '%s\n;\n' "$sql" # the file has no semicolon; the newline keeps a closing comment from swallowing this one
     for id in $ids; do printf "EXECUTE dr12('%s');\n" "$id"; done
   } | docker exec -i "$c" psql -U postgres -X -tAq -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -f -) || { res FAIL DR12 "$unread"; return; }
@@ -471,4 +444,40 @@ chain_check() {
   if [ "$broken" = 0 ]; then res PASS DR12 "$inst: $n entities, $entries entries chained and verified ($file)"; return; fi
   codes=$(printf '%s' "$codes" | sort | uniq -c | awk '{ printf "%s%s x%d", sep, $2, $1; sep = ", " }')
   res FAIL DR12 "$inst: $broken of $n entities break ($codes)"
+}
+
+# ---------------------------------------------------------------- DR4's restore point (POLY-190 C1, seceng S1 to S3)
+# The evidence is taken from inside the WAL the base replayed, on the promoted instance: never from object names or upload times. A systemd timer
+# commits an empty transaction each minute (backup/systemd/polycarpic-walbeat), so an idle box still carries a recent commit time.
+# restore_point <container> <T UTC ISO> <why>: rc 0 and RP_TEXT (the PASS text's tail) when T - W <= R <= T + 5 min, where R is the last replayed
+# commit and W is archive_timeout + 5 min; else rc 1 and RP_PARTS (the FAIL parts). It reads postgresql.prod.conf and nothing else.
+restore_point() {
+  local c=$1 t=$2 why=$3 conf=$HERE/postgres/postgresql.prod.conf line='' v='' w row state r mfl mce dir
+  local re='^archive_timeout = ([0-9]{1,4})$'
+  RP_PARTS='' RP_TEXT=''
+  # exactly one line that sets it, in plain seconds, in 60..600 (so W is at most 15 min, the RPO)
+  line=$(grep -E '^[[:space:]]*archive_timeout' "$conf" 2> /dev/null || true)
+  if [[ $line =~ $re ]]; then v=$((10#${BASH_REMATCH[1]})); fi
+  if [ -z "$v" ] || [ "$v" -lt 60 ] || [ "$v" -gt 600 ]; then RP_PARTS='the archive timeout could not be read from infra/postgres/postgresql.prod.conf'; return 1; fi
+  w=$((v + 300))
+  row=$(docker exec "$c" psql -U postgres -X -tA -d postgres -c "/* DR4R */ select case when r is null then 'none' when r < t - interval '$w seconds' then 'old' when r > t + interval '5 minutes' then 'future' else 'ok' end || '|' || coalesce(to_char(r at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), '') || '|' || coalesce(floor(abs(extract(epoch from (t - r))) / 60)::text, '') || '|' || coalesce(ceil(abs(extract(epoch from (t - r))) / 60)::text, '') || '|' || case when r < t then 'before' else 'after' end from (select pg_catalog.pg_last_xact_replay_timestamp() as r, timestamptz '$t' as t) x") || row=''
+  IFS='|' read -r state r mfl mce dir <<< "$row" || true
+  if [ "$state" = none ]; then RP_PARTS='it replayed no transaction, so the restore point cannot be read'; return 1; fi
+  if ! [[ $row =~ ^(ok|old|future)\|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\|[0-9]+\|[0-9]+\|(before|after)$ ]]; then RP_PARTS='the restore point could not be read'; return 1; fi
+  case "$state" in
+    ok) RP_TEXT="it replayed to $r ($mfl min $dir $t, $why; limit $(((w + 59) / 60)) min)"; return 0 ;;
+    old) RP_PARTS="it replayed to $r, $mce min before $t ($why), beyond the $(((w + 59) / 60))-minute limit: recent WAL is missing, or the box committed nothing (heartbeat stopped)" ;;
+    future) RP_PARTS="it replayed to $r, $mce min after $t ($why)" ;;
+  esac
+  return 1
+}
+
+# replay_segment <container> <newest listed segment>: RP_SEG is empty when replay ended in that segment (log and segment number; the timeline
+# changes at promotion). A segment missing from the middle of the set ends recovery early and the base still promotes; this needs no clock.
+replay_segment() {
+  local c=$1 listed=$2 seg
+  RP_SEG=''
+  seg=$(docker exec "$c" psql -U postgres -X -tA -d postgres -c "/* DR4L */ select pg_catalog.pg_walfile_name(pg_catalog.pg_last_wal_replay_lsn())") || seg=''
+  if ! [[ $seg =~ ^[0-9A-F]{24}$ ]]; then RP_SEG='the restore point could not be read'; return 1; fi
+  [ "${seg:8}" = "${listed:8}" ] || { RP_SEG="it stopped replaying in $seg, before the newest listed (${listed:-none}): WAL is missing from the set"; return 1; }
 }
