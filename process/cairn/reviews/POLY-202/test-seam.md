@@ -43,3 +43,9 @@ export const COUPLE_HARD_CASES: {
 - Balances: every non-card account's running balance (opening plus rows, day by day over the whole history) stays above -$1,000; each card's stays above -$10,000.
 - Joint account: `persona2h` has a checking account, no salary, a recurring rent (`RENT_AND_UTILITIES_RENT`), at least one other `RENT_AND_UTILITIES_*` payee and a `FOOD_AND_DRINK_GROCERIES` spend category. Each person has a salary, a card account and spend categories on it.
 - Persona 1: the sha256 of all its rows over its whole history and all its balances is pinned in `persona-1-pin.test.ts`; it must not move.
+
+## After the architect's review (plan @ 7bbe46b2f)
+
+- `COUPLE_HARD_CASES` gains `sameDay: string` (a monthly cross-entity transfer whose in date equals its out date, a business day; the only lag-0 transfer) and `acrossMonthEnd: string` (a monthly transfer whose in leg is in the month after its out leg, every month).
+- `coupleExpected(range)` also returns `interchangeable: CouplePair[][]`: groups of two or more pairs, each pair in at most one group. Two pairs are swappable when their in legs have the same provider, account, amount and row payee, and each in date is on or after the other's out date. Every group is pairwise swappable, and every two swappable pairs with sends within 7 days share a group. Any assignment within a group is a right answer.
+- A leg's stored payload names no pair: the transfer id appears in neither leg's payload, and the two legs share no payload value beyond `source`, `kind` and `date`.
