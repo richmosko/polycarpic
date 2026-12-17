@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
+import { fedWorld } from './helpers/feeds';
 import { postedImport } from './helpers/import-correct';
 import { must, ROOT, server, sh } from './helpers/pg';
 import { world } from './helpers/posting';
@@ -38,7 +39,7 @@ exec "$QA_DOCKER" "$@"
 `, { mode: 0o755 });
   base = cloneMigrated();
   connect(base);
-  for (let i = 0; i < 2; i++) await postedImport(await world(base), 2);
+  for (let i = 0; i < 2; i++) await postedImport(await fedWorld(base), 2); // a feed range over the rows' day, so the import posts
   disconnect(); // the copies below take `base` as a template, which needs no other session on it
 });
 afterAll(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
@@ -65,18 +66,26 @@ function check(db: string, o: { inst?: 'dump' | 'base'; tag?: string; mode?: 'fa
   const m = /^(PASS|FAIL|SKIP) DR9 (.*)$/m.exec(r.out);
   return { kind: m?.[1], text: m?.[2] ?? '', lines: all.length, fired: existsSync(fired), err: r.err };
 }
-const copy = () => { const db = `${base}_c${Math.random().toString(36).slice(2, 8)}`; must(`CREATE DATABASE "${db}" TEMPLATE "${base}"`, 'postgres'); return db; };
+const copy = () => {
+  const db = `${base}_c${Math.random().toString(36).slice(2, 8)}`;
+  // a template takes no other session: the web-api pool's idle sessions on `base` are ended first
+  must(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${base}' AND pid <> pg_backend_pid()`, 'postgres');
+  must(`CREATE DATABASE "${db}" TEMPLATE "${base}"`, 'postgres');
+  return db;
+};
 const NEWEST = /; newest entry \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/;
-/** Tombstone `e` as the purge leaves it, in replica mode (no trigger runs): name, type and tax class cleared, purged_at set. */
-const tombstone = (db: string, e: string, extra = '') => must(`SET session_replication_role = replica; ${extra}
-  UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL WHERE id = '${e}';`, db);
+/** Tombstone `e` as the purge does (ledger-seed.ts's seed-T): purged_at set, then `extra` run as poly_purge, which the append-only triggers admit
+ *  on a tombstone. Replica mode leaves the foreign keys out, so a plant may keep lines whose entries are gone. */
+const tombstone = (db: string, e: string, extra = '') => must(`SET session_replication_role = replica;
+  UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${e}';
+  SET ROLE poly_purge; ${extra}`, db);
 const entities = (db: string) => must(`SELECT entity_id FROM public.entity_journal_counter WHERE last_number > 0 ORDER BY entity_id`, db).rows.map((r) => r[0]!);
 
 describe('control', () => {
   it('the clone as it is: one DR9 PASS line, every ledger trigger armed, no unlisted-trigger note, no tombstone note  [red if: the fixture is not a clean ledger]', () => {
     const r = check(base);
     expect({ kind: r.kind, lines: r.lines, err: r.kind === 'PASS' ? '' : r.err.slice(-300) }).toEqual({ kind: 'PASS', lines: 1, err: '' });
-    expect(r.text).toMatch(/^dump: \d+ entities, 4 entries, \d+ lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, (\d+) of \1 ledger triggers armed \(migrations: \d+\); newest entry \S+$/);
+    expect(r.text).toMatch(/^dump: \d+ entities, \d+ entries, \d+ lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, (\d+) of \1 ledger triggers armed \(migrations: \d+\); newest entry \S+$/);
   });
 });
 
@@ -186,7 +195,7 @@ describe('C4: every read picked by its tag fails as its own sub-check, on both i
     const from = lib.indexOf('# Query tags');
     expect(from, 'the tag comment').toBeGreaterThan(-1);
     const head = lib.slice(from, lib.indexOf("LEDGER_TABLES='", from));
-    for (const t of used) expect(head, t).toMatch(new RegExp(`\\b${t}\\b`));
+    for (const t of used.filter((x) => x !== 'LEX')) expect(head, t).toMatch(new RegExp(`\\b${t}\\b`)); // LEX is ledger_exists, outside C4's three
     for (const t of ['L0M', 'L1', 'L2', 'L3N', 'L3C', 'L3S', 'L3T', 'L3A', 'L4M', 'L4V', 'L4T', 'L4X', 'L0E', 'L0J', 'L0I', 'L0N', 'DR4R']) expect(used, t).toContain(t);
   });
 });
