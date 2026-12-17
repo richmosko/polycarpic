@@ -12,6 +12,7 @@ import { fedWorld } from './helpers/feeds';
 import { postedImport } from './helpers/import-correct';
 import { must, ROOT, server, sh } from './helpers/pg';
 import { world } from './helpers/posting';
+import { closeSql } from './helpers/sql';
 import { connect, disconnect } from './helpers/web-api';
 
 const INFRA = process.env.QA_DRILL_INFRA ?? join(ROOT, 'infra');
@@ -20,6 +21,7 @@ const realDocker = sh('bash', ['-c', 'command -v docker']).out.trim();
 let dir: string;
 let shim: string;
 let base: string; // a clone with two entities, each with posted entries
+let empty: string;
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'poly190-l-'));
@@ -40,15 +42,30 @@ exec "$QA_DOCKER" "$@"
   base = cloneMigrated();
   connect(base);
   for (let i = 0; i < 2; i++) await postedImport(await fedWorld(base), 2); // a feed range over the rows' day, so the import posts
-  disconnect(); // the copies below take `base` as a template, which needs no other session on it
+  // the copies below take `base` as a template, which needs no other session on it: the web-api pool and the sql helper's worker are closed
+  disconnect();
+  empty = cloneMigrated(); // ruling §1 case (b): entities, accounts and counters, no journal entry
+  connect(empty);
+  await world(empty);
+  disconnect();
+  await closeSql();
 });
 afterAll(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
 
 /** An infra tree: backup/ is INFRA's, and ../packages/db/migrations holds `files` names (default: all of the checkout's). */
-function tree(files?: string[]): string {
+function tree(files?: string[], plant?: [string, string]): string {
   const t = mkdtempSync(join(dir, 'tree-'));
   mkdirSync(join(t, 'infra'));
-  symlinkSync(join(INFRA, 'backup'), join(t, 'infra', 'backup'));
+  if (!plant) symlinkSync(join(INFRA, 'backup'), join(t, 'infra', 'backup'));
+  else {
+    // a copy of backup/ whose restore-lib.sh has one text replaced: the named plant must change the source, or the case would test nothing
+    const b = join(t, 'infra', 'backup');
+    mkdirSync(b);
+    for (const f of readdirSync(join(INFRA, 'backup'))) if (f !== 'restore-lib.sh') symlinkSync(join(INFRA, 'backup', f), join(b, f));
+    const lib = readFileSync(join(INFRA, 'backup', 'restore-lib.sh'), 'utf8');
+    if (!lib.includes(plant[0])) throw new Error(`plant text not in restore-lib.sh: ${plant[0]}`);
+    writeFileSync(join(b, 'restore-lib.sh'), lib.replace(plant[0], plant[1]));
+  }
   const m = join(t, 'packages', 'db', 'migrations');
   mkdirSync(m, { recursive: true });
   for (const f of files ?? readdirSync(MIGS).filter((x) => /^\d{4}_.*\.sql$/.test(x))) copyFileSync(join(MIGS, f), join(m, f));
@@ -68,8 +85,6 @@ function check(db: string, o: { inst?: 'dump' | 'base'; tag?: string; mode?: 'fa
 }
 const copy = () => {
   const db = `${base}_c${Math.random().toString(36).slice(2, 8)}`;
-  // a template takes no other session: the web-api pool's idle sessions on `base` are ended first
-  must(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${base}' AND pid <> pg_backend_pid()`, 'postgres');
   must(`CREATE DATABASE "${db}" TEMPLATE "${base}"`, 'postgres');
   return db;
 };
@@ -91,10 +106,7 @@ describe('control', () => {
 
 describe('ruling §1 case (b) at the function level: a ledger with zero journal entries passes DR9', () => {
   it('a migrated clone with entities, accounts and counters but no entry: PASS on both instances, "0 entries, 0 lines", "newest entry none"  [red if: an empty ledger is a fault (L5 survives)]', async () => {
-    const db = cloneMigrated();
-    connect(db);
-    await world(db);
-    disconnect();
+    const db = empty;
     expect(must(`SELECT count(*) FROM public.journal_entry`, db).rows[0]![0], 'a real ledger with no entries, not a mocked answer').toBe('0');
     for (const inst of ['dump', 'base'] as const) {
       const r = check(db, { inst });
@@ -197,5 +209,30 @@ describe('C4: every read picked by its tag fails as its own sub-check, on both i
     const head = lib.slice(from, lib.indexOf("LEDGER_TABLES='", from));
     for (const t of used.filter((x) => x !== 'LEX')) expect(head, t).toMatch(new RegExp(`\\b${t}\\b`)); // LEX is ledger_exists, outside C4's three
     for (const t of ['L0M', 'L1', 'L2', 'L3N', 'L3C', 'L3S', 'L3T', 'L3A', 'L4M', 'L4V', 'L4T', 'L4X', 'L0E', 'L0J', 'L0I', 'L0N', 'DR4R']) expect(used, t).toContain(t);
+  });
+});
+
+// On the pre-build lib every case above is red for one shared cause (its ledger_check still takes L5's <T> and prints no DR9 line here), so each
+// criterion is also shown red by its own plant on HEAD's lib: the plant removes exactly that criterion, and the case's own assertion flips.
+describe('each criterion shown red by one plant on the built lib', () => {
+  it('C2 plant (L3T reads no journal_line): the line-only tombstone passes, so the C2 case would be red', () => {
+    const db = copy();
+    const [e] = entities(db);
+    tombstone(db, e!, `DELETE FROM public.entity_journal_counter WHERE entity_id = '${e}'; DELETE FROM public.journal_chain WHERE entity_id = '${e}'; DELETE FROM public.journal_entry WHERE entity_id = '${e}';`);
+    expect(check(db).kind).toBe('FAIL');
+    const r = check(db, { here: tree(undefined, [' or exists (select 1 from public.journal_line l where l.entity_id = en.id)', '']) });
+    expect(r.kind, r.text).toBe('PASS');
+  });
+  it('C3 plant (the unlisted part never added): the planted unlisted trigger passes, so the C3 case would be red', () => {
+    const db = copy();
+    must(`CREATE FUNCTION public.qa_noop() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NEW; END$$;
+      CREATE TRIGGER qa_unlisted BEFORE INSERT ON public.journal_line FOR EACH ROW EXECUTE FUNCTION public.qa_noop();`, db);
+    expect(check(db).kind).toBe('FAIL');
+    const r = check(db, { here: tree(undefined, ['part 4 "L4 a trigger not on the list is on a ledger table: $unlisted"', ':']) });
+    expect(r.kind, r.text).toBe('PASS');
+  });
+  it('C4 plant (the L3C query untagged): the shim can no longer pick it, so the T2 case would be red', () => {
+    const r = check(base, { tag: 'L3C', mode: 'fail', here: tree(undefined, ['"/* L3C */ select', '"select']) });
+    expect({ fired: r.fired, kind: r.kind }).toEqual({ fired: false, kind: 'PASS' });
   });
 });

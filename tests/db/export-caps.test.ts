@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { ROOT, psqlSession } from './helpers/pg';
+import { must, ROOT, psqlSession } from './helpers/pg';
 import { world } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
 import { bigRaw, exportEvents, exportMails, begunRows, freshOwner, parseExport } from './helpers/export';
@@ -77,7 +77,7 @@ describe('C3.1 the wall clock: a slow read and a slow consumer each hit the cap 
   }, 60_000);
   it('a slow read: a table lock held by another session stalls the read; the deadline cancels it (about the deadline, not minutes), nothing is written, and the fault fired (the stall lasted)  [red: statement_timeout not set to the time left]', async () => {
     const w = await world(db);
-    const holder = psqlSession(`BEGIN; LOCK TABLE public.journal_line IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(40);`, db);
+    const holder = psqlSession(`SET application_name = 'qa_export_holder'; BEGIN; LOCK TABLE public.journal_line IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(40);`, db);
     try {
       await new Promise((r) => setTimeout(r, 1500));
       const t0 = Date.now();
@@ -86,7 +86,18 @@ describe('C3.1 the wall clock: a slow read and a slow consumer each hit the cap 
       expect(took, 'it waited on the lock for about the deadline (the fault fired)').toBeGreaterThanOrEqual(1500);
       expect(took, 'and no longer').toBeLessThan(15_000);
       expect(e, 'a refusal, not a file').not.toBeNull();
-    } finally { holder.kill(); }
+    } finally {
+      holder.kill();
+      // POLY-190 C6: killing psql leaves its backend asleep in pg_sleep, still holding the lock, and poly_app's lock_timeout (5 s) would now end the
+      // positive control (and the next case) on it. The backend is ended, and the lock seen gone, before anything reads journal_line again.
+      must(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${db}' AND application_name = 'qa_export_holder'`, db);
+      for (let i = 0; ; i++) {
+        const held = must(`SELECT count(*) FROM pg_locks WHERE relation = 'public.journal_line'::regclass AND mode = 'AccessExclusiveLock' AND granted`, db).rows[0]![0];
+        if (held === '0') break;
+        if (i > 100) throw new Error('the holder\'s lock on journal_line outlived its session');
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
     expect([exportEvents(db, w.e).length, exportMails(db, w.e).length]).toEqual([0, 0]);
     expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
     const ok = await startExport(freshOwner(w), w.e);
