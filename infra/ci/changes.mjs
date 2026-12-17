@@ -23,7 +23,7 @@ const T = (names) => names.map((n) => `tests/db/${n}.test.ts`);
 export const DB_AREAS = {
   auth: {
     tests: T(['auth-client-ip', 'auth-fields', 'auth-route-policy', 'auth-routing-pool', 'auth-second-step', 'auth-session', 'second-step-flow', 'second-step-gates', 'second-step-challenge', 'second-step-reset', 'auth-signup-wrap', 'auth-signup-invite', 'auth-new-user-step', 'operator-invite', 'identity-marker', 'auth-enter-session', 'auth-provision-person', 'auth-service-grants', 'auth-signin-tx', 'auth-refresh', 'auth-service-main', 'session-handle-enter', 'session-handle-attach', 'session-handle-definers', 'session-handle-signin', 'session-handle-paths', 'session-handle-pins', 'second-step-lock', 'sign-in-record', 'auth-hash-busy', 'revocation', 'enter-session-slide', 'sign-in-controls-pins', 'gate-check', 'second-step-screens', 'second-step-lock-band', 'step-up-reauth', 'method-audit', 'last-method-guard', 'auth-method-hold', 'auth-mail-flows', 'auth-notice-triggers', 'worker-mail-jobs', 'provider-signup', 'provider-callback', 'provider-deadline', 'provider-linking', 'provider-routes', 'offers-signup', 'export-mail']),
-    paths: [/^apps\/auth\//, /^packages\/auth\//, /^packages\/tenancy\//, /^apps\/worker\/src\/cli\//, /^apps\/worker\/src\/startup\.ts$/, /^apps\/worker\/package\.json$/, /^bin\/polycarpic$/, /^infra\/postgres\/gate-check\.(sh|sql)$/,
+    paths: [/^apps\/auth\//, /^packages\/auth\//, /^packages\/tenancy\//, /^apps\/worker\/src\/cli\//, /^apps\/worker\/src\/startup\.ts$/, /^apps\/worker\/package\.json$/, /^bin\/polycarpic$/, /^infra\/postgres\/gate-check\.(sh|sql)$/, /^infra\/backup\/always-triggers\.txt$/,
       // POLY-137: the worker's job modules and the mailer package are imported by the auth area's mail tests
       /^apps\/worker\/src\/jobs\//, /^packages\/mail\//],
   },
@@ -78,7 +78,7 @@ export const TABLE = {
     /^tests\/db\//, /^packages\/tenancy\//, /^packages\/ledger\//, /^packages\/posting\//, /^packages\/import\//, /^packages\/secrets\//, /^packages\/auth\//, /^apps\/auth\//,
     /^apps\/worker\/src\/cli\//, /^apps\/worker\/src\/startup\.ts$/, /^apps\/worker\/package\.json$/, /^bin\/polycarpic$/,
     /^apps\/worker\/src\/jobs\//, /^packages\/mail\//,
-    /^infra\/postgres\/gate-check\.(sh|sql)$/,
+    /^infra\/postgres\/gate-check\.(sh|sql)$/, /^infra\/backup\/always-triggers\.txt$/,
     /^apps\/web\/src\/ops\//, /^apps\/web\/src\/(?!.*\.test\.ts$)/, /^apps\/web\/(static\/|vite\.config\.ts$|bundle-packages\.(ts|txt)$|svelte\.config\.js$)/, /^infra\/ci\/bundle-packages\.mjs$/, /^apps\/web\/tests\/helpers\/fake-dns\.ts$/, /^apps\/web\/src\/main\.ts$/, /^apps\/web\/src\/startup\.ts$/, /^tests\/log\//,
     ...DB_SHARED,
   ],
