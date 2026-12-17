@@ -451,18 +451,22 @@ export async function recentHandEntries(tx: Tx, entityId: string, limit: number)
   checkEntity(entityId);
   if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new LedgerInputError('bad_limit', 'limit is an integer from 1 to 500');
   const res = await tx.execute<{ id: string; journal_number: string; posting_date: string; description: string; currency: string; signed: string; counted_lines: number; total: string; counted_ids: string[] }>(sql`
-    WITH counted(id) AS (${RECENT_COUNTED(entityId)})
-    SELECT e.id, e.journal_number::text, e.posting_date::text, e.description, min(l.currency) AS currency,
-           round(coalesce(sum(l.native_amount) FILTER (WHERE k.id IS NOT NULL), 0), 2)::text AS signed,
-           (count(*) FILTER (WHERE k.id IS NOT NULL))::int AS counted_lines,
-           round(coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0), 2)::text AS total,
-           array_agg(DISTINCT k.id::text) FILTER (WHERE k.id IS NOT NULL) AS counted_ids
-      FROM public.journal_entry e
-      CROSS JOIN LATERAL (SELECT l.account_id, l.currency, l.native_amount FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = e.id OFFSET 0) l
-      LEFT JOIN counted k ON k.id = l.account_id
-     WHERE e.entity_id = ${entityId}::uuid AND ${LIVE(entityId)}
-     GROUP BY e.id
-    HAVING count(*) FILTER (WHERE k.id IS NOT NULL) > 0
+    -- POLY-244: the entries newest first, each one's lines read by its id, until the limit of entries with a counted line are found. Without
+    -- statistics the old form read every live entry's lines (each lookup re-reading the entity's line index) before its LIMIT.
+    WITH counted(id) AS MATERIALIZED (${RECENT_COUNTED(entityId)})
+    SELECT e.id, e.journal_number::text, e.posting_date::text, e.description, x.currency, x.signed, x.counted_lines, x.total, x.counted_ids
+      FROM (SELECT e.id, e.journal_number, e.posting_date, e.description FROM public.journal_entry e
+             WHERE e.entity_id = ${entityId}::uuid AND ${LIVE(entityId)}
+             ORDER BY e.posting_date DESC, e.journal_number DESC OFFSET 0) e
+      CROSS JOIN LATERAL (
+        SELECT min(l.currency) AS currency,
+               round(coalesce(sum(l.native_amount) FILTER (WHERE k.id IS NOT NULL), 0), 2)::text AS signed,
+               (count(*) FILTER (WHERE k.id IS NOT NULL))::int AS counted_lines,
+               round(coalesce(sum(l.native_amount) FILTER (WHERE l.native_amount > 0), 0), 2)::text AS total,
+               array_agg(DISTINCT k.id::text) FILTER (WHERE k.id IS NOT NULL) AS counted_ids
+          FROM public.journal_line l LEFT JOIN counted k ON k.id = l.account_id
+         WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = e.id) x
+     WHERE x.counted_lines > 0
      ORDER BY e.posting_date DESC, e.journal_number DESC
      LIMIT ${limit}`);
   return res.rows.map((r) => ({

@@ -37,3 +37,17 @@ looked up by key in a `LATERAL … OFFSET 0` (pkey or `(entity_id, id)`), with `
 one pass over the lines of `me`'s entries (`entry_id = ANY(ARRAY(SELECT id FROM me))`), joined back, in place of a correlated sum per entry.
 `decorate`: entries, lines, accounts and custodial accounts are each a MATERIALIZED set read by the returned ids, then joined. Same rows,
 same order, same totals; every table read keeps its own `entity_id = ANY(<bound array>)` (tests/layers/poly-225-search-array green).
+
+## Dashboard on a 100,000-line book without statistics (lead's addition)
+
+**Plan (qa-244, parent 5beba4a6c):** `recentHandEntries` 44,437 ms; every other Dashboard statement ≤ 110 ms. 40,000 live hand entries,
+each one's lines looked up by a BitmapAnd of `journal_line_entry_id_line_no_key` (2 rows) and `journal_line_account_idx` on the
+constant entity (100,000 index entries per loop), all before the Sort and the LIMIT of 5. Same class as POLY-238's F1: a lookup that
+re-reads the entity's rows per outer row.
+
+**Fix (one statement, query form only):** the live entries are sorted newest first in a subquery (`OFFSET 0`, so it keeps its order),
+and each one's lines are aggregated in a `LATERAL` under the LIMIT, so the nested loop stops once `limit` entries with a counted line are
+found (about `limit` lookups, not 40,000). `counted` is MATERIALIZED so the lateral reads it, not RECENT_COUNTED's tables, per loop. Same
+rows, order and fields: an entry with no lines aggregates to 0 counted lines and is dropped, as the inner join and HAVING dropped it.
+**Remaining exposure:** a book whose newest live hand entries mostly have no counted line walks further down the list; each lookup can
+still take the BitmapAnd (unmeasured).
