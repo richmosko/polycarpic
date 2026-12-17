@@ -18,6 +18,7 @@ import { utcToday } from './helpers/manual';
 import { asUser, count, one, type World } from './helpers/posting';
 import { must } from './helpers/sql';
 import { recordPage, scansOf, visitPage, WATCHED, type Target } from './helpers/page-reads';
+import { searchRoute } from './helpers/search';
 
 // page-reads-plan.test.ts's TOTAL_BOUND and TOTAL_FLOOR (not imported: importing a test file runs its tests here)
 const TOTAL_BOUND = 4;
@@ -58,6 +59,30 @@ for (const book of BOOKS) {
       for (const x of WATCHED) own[x] = count(db, `SELECT count(*) FROM public.${x} WHERE entity_id = '${w.e}'`);
     }, 900_000);
     afterAll(async () => { await disconnect(); });
+
+    // POLY-244 item 2, the hand-entry case: search-unanalyzed.test.ts has bank-fed books only; on f64378ee2 a book of 40,000 hand entries
+    // with no statistics answered search with 503 (the 3 s timeout) on every run. Here every entry's description matches "hand".
+    it('as loaded: header search "hand" answers, and no read of the four tables over the bound over its loops, index entries included  [red if: a search statement re-reads the hand entries once per entry]', async () => {
+      expect(one(db, "SELECT count(*) FROM pg_stat_user_tables WHERE relname IN ('journal_entry', 'journal_line') AND (last_analyze IS NOT NULL OR last_autoanalyze IS NOT NULL)"), 'the fixture: no statistics yet').toBe('0');
+      const { result, stmts } = await recordPage(() => searchRoute(w.manager, { q: 'hand' }), { explain: true });
+      expect((result as any).status, 'the search answers').toBe(200);
+      const misses: string[] = [];
+      for (const s of stmts.filter((x) => x.plan)) for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
+        const max = Math.max(TOTAL_BOUND * own[x.relation]!, TOTAL_FLOOR);
+        if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}`);
+        else if (x.read > max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} x ${x.read / Math.max(x.perLoop, 1)} loops = ${x.read}, bound ${max}`);
+      }
+      // A CTE, a subquery or a join has no relation for scansOf to count: every node's rows, those its filters removed included, over its
+      // loops, stay under the same bound as the largest table (on f64378ee2 a CTE Scan of the hand entries ran once per hand entry).
+      const most = Math.max(TOTAL_BOUND * Math.max(...WATCHED.map((t) => own[t] ?? 0)), TOTAL_FLOOR);
+      const walk = (site: string, n: any): void => {
+        const read = ((n['Actual Rows'] ?? 0) + (n['Rows Removed by Filter'] ?? 0) + (n['Rows Removed by Join Filter'] ?? 0)) * (n['Actual Loops'] ?? 1);
+        if (read > most) misses.push(`${site}: ${n['Node Type']}${n['CTE Name'] ? ` on ${n['CTE Name']}` : ''} produced or filtered ${read} rows over ${n['Actual Loops']} loops, bound ${most}`);
+        for (const c of n.Plans ?? []) walk(site, c);
+      };
+      for (const s of stmts.filter((x) => x.plan)) walk(s.site, s.plan);
+      expect(misses).toEqual([]);
+    }, 120_000);
 
     it.each([['as loaded'], ['analyzed']] as const)(`%s: no Seq Scan, and no read of the four tables over ${TOTAL_BOUND} x the entity's rows (at least ${TOTAL_FLOOR}) over its loops, index entries included  [red if: a Dashboard read joins each hand entry to its lines through the entity-wide index]`, async (state) => {
       if (state === 'analyzed') must('ANALYZE public.journal_entry; ANALYZE public.journal_line; ANALYZE public.ledger_account', db);
