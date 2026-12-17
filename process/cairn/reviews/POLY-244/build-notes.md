@@ -50,6 +50,30 @@ machine, same day):
 Each run checks that the answer is the same with and without statistics. tests/db/search-unanalyzed, search-timing (index entries now
 counted), search-cost, search-reads, search-routes and search-rls are green on the build.
 
+**The hand-entry side, on POLY-206's 100,000-line book** (40,000 hand entries "bench <i>", no bank rows; `diag/search-lines/`, which plans
+f64378ee2's form from a copy beside the build's). On f64378ee2 "ben" (every entry) took 46.5 s and the route answered 503 at its 3 s
+timeout. The plan: the hand arm joined each of the 40,000 matching entries to `hs`, the materialized debit sums, by a nested loop that
+scanned all of `hs` per entry (40,000 × 40,000 rows, 1.6 × 10⁹ removed by the join filter, 132 s under EXPLAIN); and building `hs` read the
+entity's lines once but tested each against a 40,000-id array, element by element (3.1 s). The cost is the plan, not the number of matches.
+
+**Fix (query form only, one statement):** a hand entry's sum orders units only after date, journal number and label. `top` takes the
+units by those three keys, `FETCH FIRST <limit> ROWS WITH TIES`, so it holds every unit that can reach the limit; the sums are read for
+`top`'s hand entries only (`entry_id = ANY(<their ids>)`, one pass); the full order and the limit apply last. The hand arm reads each
+matching entry by its key from `me`. Bank rows match `me` by `d.entry_id IN (SELECT id FROM me)`, uncorrelated, which the planner can hash.
+Ties: `journal_number` is unique per entity, and a hand entry is one unit, so two hand units tie on the three keys only across entities;
+within one entity only bank units of one grouped entry can tie, and they carry their own amounts. qa-244's tie test pins the order.
+
+| 100,000 lines, ms (median) | f64378ee2, no statistics | build, no statistics | f64378ee2, analyzed | build, analyzed |
+|---|---|---|---|---|
+| searchPosted "ben" (40,000 matches) | 46,542 | 134 | 171 | 124 |
+| searchPosted "3999" (11 matches) | 33 | 31 | 22 | 23 |
+| route "ben" / "3999" (build; 200 every run) | 503 at 3 s | 144 / 39 | | 136 / 31 |
+
+The build's total and rows equal f64378ee2's for both words, before and after ANALYZE (the harness asserts it). Persona books on the build,
+no statistics / analyzed: 12 months 11.0 / 12.6 to 13.8, 24 months 15.6 / 14.1, 48 months 15.3 / 15.2. At 12 months analyzed the earlier
+build read 8.8; `searchPosted` takes 0.8 ms in both runs, and the difference is in the route's spread (9.7 to 19.7 ms within one run).
+tests/db: dashboard-hand-book (search "hand" on 2,000 entries, red on f64378ee2) and every search-* file are green on the build.
+
 ## Dashboard on a 100,000-line book without statistics (lead's addition)
 
 **Plan (qa-244, parent 5beba4a6c):** `recentHandEntries` 44,437 ms; every other Dashboard statement ≤ 110 ms. 40,000 live hand entries,
