@@ -115,37 +115,45 @@ type UnitRow = { kind: 'bank' | 'hand'; entity_id: string; id: string; entry_id:
 export async function searchPosted(tx: Tx, entityIds: readonly string[], m: SearchMatch, limit: number): Promise<Found<SearchPostedHit>> {
   if (entityIds.length === 0) return { rows: [], total: 0 };
   const res = await tx.execute<UnitRow>(sql`
-    WITH me AS (
+    -- POLY-244 (build-notes.md, item 2): every set is read once or by key, and no two large sets are joined. Without statistics the planner
+    -- guesses one row everywhere: it re-ran the unit arm per live entry (rows x rows), and joining every matching hand entry to its lines' sum
+    -- timed out on 40,000 matches. A hand entry's sum only breaks ties after date, journal number and label, so it is read for the rows that
+    -- can reach the limit: those up to the limit, with every row tied with the last on the first three keys.
+    WITH me AS MATERIALIZED (
       SELECT e.entity_id, e.id FROM public.journal_entry e WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.description_search @@ ${query(m)}
       UNION
       SELECT l.entity_id, l.entry_id FROM public.journal_line l WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.memo_search @@ ${query(m)}
-    ),
-    -- POLY-244 (build-notes.md, item 2): every set below is read once. Without statistics the planner guessed one row everywhere and ran the
-    -- whole unit arm again for each live entry (rows x rows); unit is materialized, its entries looked up by key one at a time, and the hand
-    -- entries' debits summed in one pass over their lines.
-    hs AS MATERIALIZED (
-      SELECT l.entity_id, l.entry_id, sum(l.native_amount) AS amount FROM public.journal_line l
-       WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.native_amount > 0 AND l.entry_id = ANY(ARRAY(SELECT me.id FROM me))
-       GROUP BY l.entity_id, l.entry_id
     ), unit AS MATERIALIZED (
       SELECT 'bank'::text AS kind, r.entity_id, r.id, d.entry_id, r.posted_date, r.payee AS label, r.amount
         FROM public.raw_transaction r
         JOIN public.draft d ON d.entity_id = ANY(${ids(entityIds)}) AND d.entity_id = r.entity_id AND d.raw_transaction_id = r.id
        WHERE r.entity_id = ANY(${ids(entityIds)}) AND r.status = 'posted' AND d.entry_id IS NOT NULL
-         AND (r.payee_search @@ ${query(m)} OR EXISTS (SELECT 1 FROM me WHERE me.entity_id = d.entity_id AND me.id = d.entry_id))
+         AND (r.payee_search @@ ${query(m)} OR d.entry_id IN (SELECT me.id FROM me))
       UNION ALL
-      SELECT 'hand'::text, e.entity_id, e.id, e.id, e.posting_date, e.description, hs.amount
-        FROM public.journal_entry e
-        JOIN me ON me.entity_id = e.entity_id AND me.id = e.id
-        LEFT JOIN hs ON hs.entity_id = e.entity_id AND hs.entry_id = e.id
-       WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.source_ref IN ('manual', 'opening', 'adjustment')
+      SELECT 'hand'::text, e.entity_id, e.id, e.id, e.posting_date, e.description, NULL::numeric
+        FROM me
+        CROSS JOIN LATERAL (
+          SELECT e.entity_id, e.id, e.posting_date, e.description FROM public.journal_entry e
+           WHERE e.entity_id = ANY(${ids(entityIds)}) AND e.entity_id = me.entity_id AND e.id = me.id
+             AND e.source_ref IN ('manual', 'opening', 'adjustment') OFFSET 0) e
+    ), top AS MATERIALIZED (
+      SELECT u.kind, u.entity_id, u.id, u.entry_id, u.posted_date, u.label, u.amount, j.journal_number, count(*) OVER () AS total
+        FROM unit u
+        CROSS JOIN LATERAL (
+          SELECT j.journal_number FROM public.journal_entry j
+           WHERE j.entity_id = ANY(${ids(entityIds)}) AND j.entity_id = u.entity_id AND j.id = u.entry_id AND ${live('j', entityIds)} OFFSET 0) j
+       ORDER BY u.posted_date DESC, j.journal_number DESC, u.label
+       FETCH FIRST ${limit} ROWS WITH TIES
+    ), ha AS MATERIALIZED (
+      SELECT l.entity_id, l.entry_id, sum(l.native_amount) AS amount FROM public.journal_line l
+       WHERE l.entity_id = ANY(${ids(entityIds)}) AND l.native_amount > 0
+         AND l.entry_id = ANY(ARRAY(SELECT t.entry_id FROM top t WHERE t.kind = 'hand'))
+       GROUP BY l.entity_id, l.entry_id
     )
-    SELECT u.kind, u.entity_id, u.id, u.entry_id, u.posted_date::text, j.journal_number::text, count(*) OVER ()::text AS total
-      FROM unit u
-      CROSS JOIN LATERAL (
-        SELECT j.journal_number FROM public.journal_entry j
-         WHERE j.entity_id = ANY(${ids(entityIds)}) AND j.entity_id = u.entity_id AND j.id = u.entry_id AND ${live('j', entityIds)} OFFSET 0) j
-     ORDER BY u.posted_date DESC, j.journal_number DESC, u.label, u.amount, u.id
+    SELECT t.kind, t.entity_id, t.id, t.entry_id, t.posted_date::text, t.journal_number::text, t.total::text AS total
+      FROM top t
+      LEFT JOIN ha ON t.kind = 'hand' AND ha.entity_id = t.entity_id AND ha.entry_id = t.entry_id
+     ORDER BY t.posted_date DESC, t.journal_number DESC, t.label, CASE WHEN t.kind = 'hand' THEN ha.amount ELSE t.amount END, t.id
      LIMIT ${limit}`);
   const total = Number(res.rows[0]?.total ?? 0);
   return { total, rows: await decorate(tx, entityIds, m, res.rows) };
