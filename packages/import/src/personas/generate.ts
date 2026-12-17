@@ -76,7 +76,7 @@ export function rowsOn(profile: PersonaProfile, ref: string, date: string): RawT
     if (t.to === ref) add(t.id, 'transfer', t.payeeIn, t.amountCents, '', 'TRANSFER_IN_ACCOUNT_TRANSFER');
   }
   for (const x of crossLegsOn(profile.id, profile.crossTransfers, ref, date)) {
-    add(x.key, 'cross-transfer', x.payee, x.amountCents, '', x.side === 'out' ? 'TRANSFER_OUT_ACCOUNT_TRANSFER' : 'TRANSFER_IN_ACCOUNT_TRANSFER');
+    add(x.key, 'transfer', x.payee, x.amountCents, '', x.side === 'out' ? 'TRANSFER_OUT_ACCOUNT_TRANSFER' : 'TRANSFER_IN_ACCOUNT_TRANSFER');
   }
   const p = profile.cardPayment;
   const [y, m, d] = ymd(date);

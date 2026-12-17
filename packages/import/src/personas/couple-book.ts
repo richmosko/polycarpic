@@ -1,14 +1,27 @@
 // The couple's transfer book (persona 2, kickoff §2.11): two people, each with their own accounts and pay, and a household with a joint
 // account they both pay into. Every transfer between the three is declared here once; cross.ts derives both legs from it, so the amounts
-// agree by construction and the arrival trails the send by 1 to 3 business days. The hard cases POLY-71 must handle are named on their
+// agree by construction and the arrival trails the send by 1 to 3 business days (or a fixed lag). The hard cases POLY-71 must handle are named on their
 // declarations. Plain data only: the profiles import it, so it reaches the services; the expected answer lives in couple.ts.
-import { addDays } from './calendar.ts';
+import { addDays, daysInMonth, isWeekend } from './calendar.ts';
 import type { TransferBook } from './profile.ts';
 
 /** Every `step` days from `from` through `to`. */
 const every = (from: string, step: number, to: string): string[] => {
   const out: string[] = [];
   for (let d = from; d <= to; d = addDays(d, step)) out.push(d);
+  return out;
+};
+
+/** The last business day of every month from `fromYear` through `toYear`. */
+const lastBusinessDays = (fromYear: number, toYear: number): string[] => {
+  const out: string[] = [];
+  for (let y = fromYear; y <= toYear; y++) {
+    for (let m = 1; m <= 12; m++) {
+      let d = `${y}-${String(m).padStart(2, '0')}-${String(daysInMonth(y, m)).padStart(2, '0')}`;
+      while (isWeekend(d)) d = addDays(d, -1);
+      out.push(d);
+    }
+  }
   return out;
 };
 
@@ -81,6 +94,26 @@ export const COUPLE_TRANSFERS: TransferBook = {
       to: { persona: PERSONA_2B, accountRef: R.bChk, payee: 'Transfer from Partner - Car' },
       amountCents: 21_500,
       schedule: { every: 'month', day: 15 },
+    },
+    // Settles the same day: the first person's savings and the joint savings are at one bank, so both legs carry one bank date (POLY-71's
+    // single dated entry across two entities; POLY-111's one-bank-date groups).
+    {
+      id: 'a-to-household-savings',
+      hardCase: 'same-day',
+      from: { persona: PERSONA_2A, accountRef: R.aSav, payee: 'Transfer to Joint Emergency Savings' },
+      to: { persona: PERSONA_2H, accountRef: R.hSav, payee: 'Transfer from Savings 1207' },
+      amountCents: 30_000,
+      schedule: { every: 'month', day: 10 },
+      lagBusinessDays: 0,
+    },
+    // Sent on each month's last business day, so every arrival falls in the next month: Cash in Transit open at a month end.
+    {
+      id: 'b-utilities-share',
+      hardCase: 'month-end',
+      from: { persona: PERSONA_2B, accountRef: R.bChk, payee: 'External Transfer to Joint Checking' },
+      to: { persona: PERSONA_2H, accountRef: R.hChk, payee: JOINT_IN },
+      amountCents: 18_500,
+      dates: lastBusinessDays(2020, 2029),
     },
     // Sent and never received: a small share of a joint subscription, in an amount no other transfer has, every four weeks on a
     // Wednesday, so every 30-day import holds one (aged past 3 business days once it is old enough). A calendar month cannot do this: a

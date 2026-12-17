@@ -38,7 +38,7 @@ export const persona2b: SalariedProfile = {
     { id: 'flight-2026', providerCategory: 'TRAVEL_FLIGHTS', date: '2026-06-08', accountRef: CRD, payee: 'Alaska Airlines', amountCents: -61_200 },
   ],
   transfers: [
-    { id: 'to-savings', from: CHK, to: SAV, schedule: { every: 'month', day: 2 }, amountCents: 110_000, payeeOut: 'Transfer to Savings', payeeIn: 'Transfer from Checking' },
+    { id: 'to-savings', from: CHK, to: SAV, schedule: { every: 'month', day: 2 }, amountCents: 90_000, payeeOut: 'Transfer to Savings', payeeIn: 'Transfer from Checking' },
   ],
   cardPayment: { from: CHK, card: CRD, day: 23, payeeOut: 'Visa Payment', payeeIn: 'Payment Received - Thank You' },
   crossTransfers: COUPLE_TRANSFERS,

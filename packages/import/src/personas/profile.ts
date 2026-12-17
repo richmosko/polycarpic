@@ -96,11 +96,12 @@ export interface CrossLeg {
 }
 
 /** The hard cases transfer matching (POLY-71) must handle, each named on the declaration that makes it. */
-export type CrossHardCase = 'same-amount-same-week' | 'never-arrives' | 'between-people' | 'both-same-amount';
+export type CrossHardCase = 'same-amount-same-week' | 'never-arrives' | 'between-people' | 'both-same-amount' | 'same-day' | 'month-end';
 
 /**
- * A transfer between two profiles, declared once: out of `from`, into `to`, 1 to 3 business days later. A send scheduled on a weekend
- * posts the next Monday; the arrival is always a business day. `schedule` and `dates` may both be given; either names a send.
+ * A transfer between two profiles, declared once: out of `from`, into `to`, 1 to 3 business days later (drawn), or after a fixed
+ * `lagBusinessDays`. A send scheduled on a weekend posts the next Monday; the arrival is always a business day. `schedule` and `dates`
+ * may both be given; either names a send.
  */
 export interface CrossTransfer {
   id: string;
@@ -112,6 +113,8 @@ export interface CrossTransfer {
   dates?: readonly string[];
   /** False for a send whose other side never arrives (an aged Cash in Transit item). Default true. */
   arrives?: boolean;
+  /** A fixed lag, 0 to 3 business days; 0 settles on the send's date (both accounts at one bank). Absent: drawn, 1 to 3. */
+  lagBusinessDays?: 0 | 1 | 2 | 3;
   hardCase?: CrossHardCase;
 }
 

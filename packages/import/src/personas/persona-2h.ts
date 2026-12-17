@@ -34,7 +34,7 @@ export const persona2h: PersonaProfile = {
     { id: 'deposit-refund-2026', providerCategory: 'TRANSFER_IN_DEPOSIT', date: '2026-02-11', accountRef: CHK, payee: 'Utility Deposit Refund', amountCents: 15_000 },
   ],
   transfers: [
-    { id: 'to-savings', from: CHK, to: SAV, schedule: { every: 'month', day: 8 }, amountCents: 15_000, payeeOut: 'Transfer to Joint Savings', payeeIn: 'Transfer from Joint Checking' },
+    { id: 'to-savings', from: CHK, to: SAV, schedule: { every: 'month', day: 8 }, amountCents: 30_000, payeeOut: 'Transfer to Joint Savings', payeeIn: 'Transfer from Joint Checking' },
   ],
   crossTransfers: COUPLE_TRANSFERS,
 };

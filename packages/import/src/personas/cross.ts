@@ -1,13 +1,20 @@
 // Transfers between profiles (POLY-202). One declaration in a TransferBook yields both legs: the send on the sending profile's account,
-// the arrival on the receiving one's, 1 to 3 business days later. Both legs are pure functions of the book, the transfer and their own
-// date: the arrival side looks back over the longest lag to find the sends that arrive today, so a range holding only the arrival has it.
+// the arrival on the receiving one's, 1 to 3 business days later unless the declaration fixes the lag (0 = the same day, one bank). Both
+// legs are pure functions of the book, the transfer and their own date: the arrival side looks back over the longest lag to find the
+// sends that arrive today, so a range holding only the arrival has it. The two legs' keys are opaque and differ, so nothing a row stores
+// names its pair.
+import { createHash } from 'node:crypto';
 import { addDays, between, draw, isWeekend, lands } from './calendar.ts';
 import type { CrossTransfer, TransferBook } from './profile.ts';
 
-/** The lag in business days is 1 to 3; three business days back from a Monday is the Wednesday before, five calendar days. */
+/** A drawn lag is 1 to 3 business days; a fixed one is 0 to 3. Three business days back from a Monday is the Wednesday before, five calendar days. */
 export const MIN_LAG_BUSINESS_DAYS = 1;
 export const MAX_LAG_BUSINESS_DAYS = 3;
 const LOOKBACK_CALENDAR_DAYS = 5;
+
+/** A leg's key: unique per account and day, different on the two sides, and not readable as the transfer or its date. */
+const legKey = (book: TransferBook, side: 'out' | 'in', t: CrossTransfer, origin: string): string =>
+  `x-${createHash('sha256').update([book.seed, side, t.id, origin].join('|')).digest('hex').slice(0, 12)}`;
 
 /** The next business day on or after `date`. */
 export const rollToBusinessDay = (date: string): string => {
@@ -26,8 +33,14 @@ export const addBusinessDays = (date: string, n: number): string => {
 };
 
 /** Whether the declaration names `date` as a send date, before any roll to a business day. */
+const dateSets = new WeakMap<CrossTransfer, ReadonlySet<string>>();
+const datesOf = (t: CrossTransfer): ReadonlySet<string> => {
+  let s = dateSets.get(t);
+  if (!s) dateSets.set(t, (s = new Set(t.dates ?? [])));
+  return s;
+};
 const scheduledOn = (book: TransferBook, t: CrossTransfer, date: string): boolean =>
-  (t.dates?.includes(date) ?? false) || (t.schedule !== undefined && lands(book.seed, t.id, t.schedule, 0, date));
+  datesOf(t).has(date) || (t.schedule !== undefined && lands(book.seed, t.id, t.schedule, 0, date));
 
 /** The scheduled dates whose send posts on `date`: the date itself, or the weekend days a Monday absorbs. Oldest first. */
 export function sendsOn(book: TransferBook, t: CrossTransfer, date: string): string[] {
@@ -42,10 +55,10 @@ export function sendsOn(book: TransferBook, t: CrossTransfer, date: string): str
 
 /** The business day a send posted on `sentDate` arrives, drawn from the book's seed, the transfer and the send date. */
 export const arrivalOf = (book: TransferBook, t: CrossTransfer, sentDate: string): string =>
-  addBusinessDays(sentDate, between(MIN_LAG_BUSINESS_DAYS, MAX_LAG_BUSINESS_DAYS, draw(book.seed, 'lag', t.id, sentDate)));
+  addBusinessDays(sentDate, t.lagBusinessDays ?? between(MIN_LAG_BUSINESS_DAYS, MAX_LAG_BUSINESS_DAYS, draw(book.seed, 'lag', t.id, sentDate)));
 
 export interface CrossLegRow {
-  /** Unique per account and day: the transfer id and the scheduled date it comes from. */
+  /** Unique per account and day, opaque, different on the two sides (legKey). */
   key: string;
   transferId: string;
   side: 'out' | 'in';
@@ -64,13 +77,13 @@ export function crossLegsOn(persona: string, book: TransferBook | undefined, ref
   const out: CrossLegRow[] = [];
   for (const t of book.transfers) {
     if (t.from.persona === persona && t.from.accountRef === ref && inBook(book, t, date)) {
-      for (const origin of sendsOn(book, t, date)) out.push({ key: `${t.id}@${origin}`, transferId: t.id, side: 'out', payee: t.from.payee, amountCents: -t.amountCents });
+      for (const origin of sendsOn(book, t, date)) out.push({ key: legKey(book, 'out', t, origin), transferId: t.id, side: 'out', payee: t.from.payee, amountCents: -t.amountCents });
     }
     if (t.to.persona === persona && t.to.accountRef === ref && t.arrives !== false && !isWeekend(date)) {
-      for (let back = LOOKBACK_CALENDAR_DAYS; back >= 1; back--) {
+      for (let back = LOOKBACK_CALENDAR_DAYS; back >= 0; back--) {
         const sent = addDays(date, -back);
-        if (arrivalOf(book, t, sent) !== date || !inBook(book, t, sent)) continue;
-        for (const origin of sendsOn(book, t, sent)) out.push({ key: `${t.id}@${origin}`, transferId: t.id, side: 'in', payee: t.to.payee, amountCents: t.amountCents });
+        if (sendsOn(book, t, sent).length === 0 || arrivalOf(book, t, sent) !== date || !inBook(book, t, sent)) continue;
+        for (const origin of sendsOn(book, t, sent)) out.push({ key: legKey(book, 'in', t, origin), transferId: t.id, side: 'in', payee: t.to.payee, amountCents: t.amountCents });
       }
     }
   }

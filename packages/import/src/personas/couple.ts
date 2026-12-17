@@ -48,11 +48,15 @@ export const COUPLE_HARD_CASES: {
   readonly neverArrives: string;
   readonly betweenPeople: string;
   readonly bothToHousehold: readonly [string, string];
+  readonly sameDay: string;
+  readonly monthEnd: string;
 } = Object.freeze({
   sameAmountOneWeek: two(byHardCase('same-amount-same-week')),
   neverArrives: one(byHardCase('never-arrives')),
   betweenPeople: one(byHardCase('between-people')),
   bothToHousehold: two(byHardCase('both-same-amount')),
+  sameDay: one(byHardCase('same-day')),
+  monthEnd: one(byHardCase('month-end')),
 });
 
 const leg = (side: CrossLeg, date: string, amountCents: number): CoupleLeg => Object.freeze({ provider: side.persona, accountRef: side.accountRef, date, amountCents });
