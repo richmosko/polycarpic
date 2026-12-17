@@ -141,7 +141,7 @@ describe('D4 a changed password is noticed', () => {
 });
 
 describe('R4.2 poly_auth\'s idle-in-transaction timeout is 15 s, set on the role', () => {
-  it('SHOW as poly_auth answers 15s; poly_worker and poly_app keep the server default; pg_db_role_setting holds the entry [red if: the role setting is missing from roles.sql]', async () => {
+  it('SHOW as poly_auth answers 15s; poly_worker and poly_app hold other values (POLY-190 C6: 60s and 30s, pinned in role-timeouts.test.ts); pg_db_role_setting holds the entry [red if: the role setting is missing from roles.sql]', async () => {
     const show = (role: string) => tx(e.db, role, async (q) => (await q('SHOW idle_in_transaction_session_timeout', [])).rows[0].idle_in_transaction_session_timeout);
     expect(await show('poly_auth')).toBe('15s');
     expect(await show('poly_worker')).not.toBe('15s');

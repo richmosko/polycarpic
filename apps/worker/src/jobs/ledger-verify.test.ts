@@ -55,7 +55,7 @@ describe('one run', () => {
     verdicts({ [A]: ok, [B]: ok, [C]: ok });
     await (await job({ mailer, log })).run();
     expect(db.verifyChain.mock.calls.map((c) => c[0])).toEqual([A, B, C]);
-    expect(line(log).map((c) => c[1])).toEqual([{ live: 3, ok: 3, broken: 0, unreadable: 0 }]);
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 3, ok: 3, broken: 0, unreadable: 0, gone: 0 }]);
     expect(mailer.sent).toEqual([]);
   });
   it('the four counts pass the log allowlist (C-33)  [red if: the logger drops them and the run leaves no numbers]', () => {
@@ -67,7 +67,7 @@ describe('one run', () => {
     verdicts({ [A]: { verdict: 'hash_mismatch', journalNumber: '2', entries: 4 }, [B]: new Error('canceling statement due to statement timeout'), [C]: ok });
     await (await job({ mailer, log })).run();
     expect(db.verifyChain).toHaveBeenCalledTimes(3);
-    expect(line(log).map((c) => c[1])).toEqual([{ live: 3, ok: 1, broken: 1, unreadable: 1 }]);
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 3, ok: 1, broken: 1, unreadable: 1, gone: 0 }]);
     expect(mailer.sent).toHaveLength(1);
     const m = mailer.sent[0];
     expect([m.to, m.subject, m.idempotencyKey]).toEqual([OPERATOR, SUBJECT, `ledger-verify-${START}`]);
@@ -94,7 +94,7 @@ describe('one run', () => {
     const log = logger();
     verdicts({ [A]: { verdict: 'number_gap', journalNumber: '2', entries: 1 } });
     await (await job({ mailer: undefined, log })).run();
-    expect(line(log).map((c) => c[1])).toEqual([{ live: 1, ok: 0, broken: 1, unreadable: 0 }]);
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 1, ok: 0, broken: 1, unreadable: 0, gone: 0 }]);
   });
   // H27: an error's text can carry ledger content (a driver quotes the failing row). The control proves the canary was there to leak.
   it('nothing from a failing call reaches the operator mail or a log line  [red if: the error message is mailed or logged]', async () => {
@@ -110,5 +110,68 @@ describe('one run', () => {
     expect(logged).not.toContain(CANARY);
     expect(mailer.sent).toHaveLength(1);
     expect(inspect(mailer.sent)).not.toContain(CANARY);
+  });
+});
+
+// POLY-190 C12a (ruling §5 C12, seceng S12): an entity tombstoned while the run goes answers unknown_entity. Only that answer is re-checked, by one more
+// verifyTargets() after the loop: an id no longer listed is gone (counted in `gone`, named in ledger_verify.gone, no alert, left out of `live`); an id
+// still listed stays unreadable. A broken or unreadable answer is never turned into gone.
+describe('POLY-190 C12a: a tombstone during the run is not a break', () => {
+  const unknown: Verdict = { verdict: 'unknown_entity', journalNumber: null, entries: 0 };
+  const lists = (first: string[], second: string[]) => { db.verifyTargets.mockResolvedValueOnce(first).mockResolvedValueOnce(second); };
+  const gone = (log: ReturnType<typeof logger>) => [...log.info.mock.calls, ...log.warn.mock.calls].filter((c) => c[0] === 'ledger_verify.gone').map((c) => c[1]);
+  const answers = (by: Record<string, Verdict | Error>) => db.verifyChain.mockImplementation(async (id: string) => { const v = by[id]!; if (v instanceof Error) throw v; return v; });
+
+  it('B answers unknown_entity and is no longer listed: gone 1, live 2, no alert, and ledger_verify.gone names B  [red if: a tombstoned entity is reported unreadable and mailed]', async () => {
+    const log = logger();
+    const mailer = sink();
+    lists([A, B, C], [A, C]);
+    answers({ [A]: ok, [B]: unknown, [C]: ok });
+    await (await job({ mailer, log })).run();
+    expect(db.verifyTargets).toHaveBeenCalledTimes(2);
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 2, ok: 2, broken: 0, unreadable: 0, gone: 1 }]);
+    expect(gone(log)).toEqual([{ entity_id: B }]);
+    expect(mailer.sent).toEqual([]);
+  });
+  it('B answers unknown_entity and is still listed: unreadable, and the operator is mailed  [red if: every unknown_entity is taken as gone without the re-check]', async () => {
+    const log = logger();
+    const mailer = sink();
+    lists([A, B], [A, B]);
+    answers({ [A]: ok, [B]: unknown });
+    await (await job({ mailer, log })).run();
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 2, ok: 1, broken: 0, unreadable: 1, gone: 0 }]);
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0].text).toContain(B);
+  });
+  it('S12: B answers broken and is tombstoned before the end of the run: still broken, still mailed, not gone  [red if: the re-check is widened to every answer]', async () => {
+    const log = logger();
+    const mailer = sink();
+    lists([A, B], [A]);
+    answers({ [A]: unknown, [B]: { verdict: 'hash_mismatch', journalNumber: '3', entries: 4 } });
+    await (await job({ mailer, log })).run();
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 1, ok: 0, broken: 1, unreadable: 0, gone: 1 }]);
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0].text).toContain(B);
+    expect(gone(log)).toEqual([{ entity_id: A }]);
+  });
+  it('S12: a call that throws for B, then B tombstoned: still unreadable and mailed  [red if: a thrown call is re-checked into gone]', async () => {
+    const mailer = sink();
+    const log = logger();
+    lists([B], []);
+    answers({ [B]: new Error('canceling statement due to statement timeout') });
+    await (await job({ mailer, log })).run();
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 1, ok: 0, broken: 0, unreadable: 1, gone: 0 }]);
+    expect(mailer.sent).toHaveLength(1);
+  });
+  it('no unknown_entity answer: verifyTargets is called once, and gone is 0  [red if: every run lists twice]', async () => {
+    const log = logger();
+    verdicts({ [A]: ok });
+    await (await job({ mailer: sink(), log })).run();
+    expect(db.verifyTargets).toHaveBeenCalledTimes(1);
+    expect(line(log).map((c) => c[1])).toEqual([{ live: 1, ok: 1, broken: 0, unreadable: 0, gone: 0 }]);
+  });
+  it('gone and the gone line\'s entity_id pass the log allowlist  [red if: the logger drops them]', () => {
+    expect(sanitize({ live: 2, ok: 2, broken: 0, unreadable: 0, gone: 1 })).toEqual({ out: { live: 2, ok: 2, broken: 0, unreadable: 0, gone: 1 }, dropped: 0 });
+    expect(sanitize({ entity_id: B }).dropped).toBe(0);
   });
 });

@@ -40,3 +40,41 @@ describe('gate line 21: the role setting', () => {
     });
   }
 });
+
+// POLY-190 C6 (ruling §2 Gate-check): one line per role and value, beside step 21, in the same form. All seven new values are reset in one plant and
+// the gate runs once (each line must be there, so a missing line shows by name). The settings are restored to exactly what they were before.
+const C6: [string, string, string][] = [
+  ['poly_app', 'idle_in_transaction_session_timeout', '30s'], ['poly_app', 'lock_timeout', '5s'],
+  ['poly_worker', 'idle_in_transaction_session_timeout', '60s'], ['poly_worker', 'lock_timeout', '5s'],
+  ['poly_operator', 'idle_in_transaction_session_timeout', '60s'], ['poly_operator', 'lock_timeout', '5s'],
+  ['poly_auth', 'lock_timeout', '5s'],
+];
+describe('POLY-190 C6: the gate reads every ruled role timeout', () => {
+  it('each of the seven values reset: exit 1 and one FAIL role <r>: <setting> is not <v> line per value; the settings are restored after  [red if: the gate does not read a value]', () => {
+    const db = cloneMigrated();
+    const before = new Map(C6.map(([r, k]) => [`${r} ${k}`, must(`SELECT coalesce((SELECT split_part(c, '=', 2) FROM pg_db_role_setting s JOIN pg_roles ro ON ro.oid = s.setrole, unnest(s.setconfig) c
+      WHERE ro.rolname = '${r}' AND s.setdatabase = 0 AND c LIKE '${k}=%'), '-')`, db).rows[0]![0]!]));
+    try {
+      must(C6.map(([r, k]) => `ALTER ROLE ${r} RESET ${k};`).join('\n'), db);
+      const g = gate(db);
+      expect(g.code, g.out).toBe(1);
+      for (const [r, k, v] of C6) expect(g.out, `${r} ${k}`).toContain(`FAIL role ${r}: ${k} is not ${v}`);
+      expect(g.out).not.toContain('gate: pass');
+    } finally {
+      must(C6.map(([r, k]) => { const v = before.get(`${r} ${k}`)!; return v === '-' ? `ALTER ROLE ${r} RESET ${k};` : `ALTER ROLE ${r} SET ${k} = '${v}';`; }).join('\n'), db);
+    }
+  });
+  it('a value set wrong (poly_app lock_timeout 6s) is a FAIL as a missing one is  [red if: the gate checks only that some value is set]', () => {
+    const db = cloneMigrated();
+    const was = must(`SELECT coalesce((SELECT split_part(c, '=', 2) FROM pg_db_role_setting s JOIN pg_roles ro ON ro.oid = s.setrole, unnest(s.setconfig) c
+      WHERE ro.rolname = 'poly_app' AND s.setdatabase = 0 AND c LIKE 'lock_timeout=%'), '-')`, db).rows[0]![0]!;
+    try {
+      must(`ALTER ROLE poly_app SET lock_timeout = '6s'`, db);
+      const g = gate(db);
+      expect(g.code, g.out).toBe(1);
+      expect(g.out).toContain('FAIL role poly_app: lock_timeout is not 5s');
+    } finally {
+      must(was === '-' ? 'ALTER ROLE poly_app RESET lock_timeout' : `ALTER ROLE poly_app SET lock_timeout = '${was}'`, db);
+    }
+  });
+});

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, ledgerFixture, openSuper, type LedgerFx } from './helpers/ledger';
 import { acct, entityOfType } from './helpers/chart';
-import { plant } from './helpers/account';
+import { insApp, plant } from './helpers/account';
 
 let f: LedgerFx;
 let L: any;
@@ -92,5 +92,85 @@ describe('setAccountInactive against a posting, no deadlock (C1), both orders', 
       expect(typeof id === 'string' || id === null).toBe(true);
     } finally { release(); await post.end(); }
     expect(at(loan)).not.toBeNull();
+  }, 60_000);
+});
+
+// POLY-190 C9 (ruling §3 C9 (i) to (iii), seceng S6): "deactivate the parent" and "reactivate the child" (or "insert an active child") each read the
+// other's row, so without a common lock both commit and leave an active account under an inactive one. Each case holds one side open, starts the other,
+// waits until it is blocked (or has already finished, which is the fault), then commits the first.
+describe('POLY-190 C9: no active account under an inactive one, whatever the order', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const outcome = (p: Promise<unknown>) => p.then(() => null as null | { code: string; message: string }, (x: any) => ({ code: String(x?.code ?? x?.cause?.code ?? ''), message: String(x?.cause?.message ?? x?.message) }));
+  /** Until a backend of this database waits on a lock running `like`, or `p` has settled (the second side did not wait: the fault). */
+  const blockedOrDone = async (p: Promise<unknown>, like: string): Promise<'blocked' | 'done'> => {
+    let done = false;
+    void p.finally(() => { done = true; });
+    for (let i = 0; i < 60; i++) {
+      if (done) return 'done';
+      const n = must(`SELECT count(*) FROM pg_stat_activity WHERE datname = '${f.db}' AND wait_event_type = 'Lock' AND query ILIKE '${like}'`, f.db).rows[0]![0];
+      if (n !== '0') return 'blocked';
+      await sleep(50);
+    }
+    return done ? 'done' : 'blocked';
+  };
+  const RL = 'new row violates row-level security policy for table "ledger_account"';
+  /** P under Liabilities with C under it; C inactive, P active. */
+  const tree = async () => {
+    const e = await ent();
+    const p = hand(e, acct(f.db, e, 'liabilities').id, '2000-001', 'liability');
+    const c = hand(e, p, '2000-001-001', 'liability');
+    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${c}'`, f.db);
+    return { e, p, c };
+  };
+
+  it('deactivate P first (held), reactivate C second: C waits, then is refused 23514 "is under an inactive account"; P inactive, C inactive  [red if: the lifecycle\'s counter lock is not at the top (i), or the parent is read before it]', async () => {
+    const { e, p, c } = await tree();
+    const a = await openSuper(f.db, O);
+    const b = await openSuper(f.db, O);
+    let second: Promise<{ code: string; message: string } | null> | undefined;
+    try {
+      await a.q(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = $1`, [p]);
+      second = outcome(b.q(`UPDATE public.ledger_account SET inactive_at = NULL WHERE id = $1`, [c]).then(() => b.commit()));
+      expect(await blockedOrDone(second, 'UPDATE public.ledger_account SET inactive_at = NULL%'), 'the reactivation must wait for the deactivation').toBe('blocked');
+      await a.commit();
+      const x = await second;
+      expect([x?.code, x?.message]).toEqual(['23514', `ledger account ${c} is under an inactive account; it cannot be made active`]);
+    } finally { await a.end(); await b.end(); }
+    expect([at(p) !== null, at(c) !== null]).toEqual([true, true]);
+    expect(must(`SELECT count(*) FROM public.ledger_account x JOIN public.ledger_account y ON y.id = x.parent_id WHERE x.entity_id = '${e}' AND x.inactive_at IS NULL AND y.inactive_at IS NOT NULL`, f.db).rows[0]![0]).toBe('0');
+  }, 60_000);
+
+  it('reactivate C first (held), deactivate P second: P waits, then is refused 23514 "has active sub-accounts"; P active, C active  [red if: the counter lock is not at the top (i), so L2 reads C before the reactivation commits]', async () => {
+    const { e, p, c } = await tree();
+    const a = await openSuper(f.db, O);
+    const b = await openSuper(f.db, O);
+    let second: Promise<{ code: string; message: string } | null> | undefined;
+    try {
+      await b.q(`UPDATE public.ledger_account SET inactive_at = NULL WHERE id = $1`, [c]);
+      second = outcome(a.q(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = $1`, [p]).then(() => a.commit()));
+      expect(await blockedOrDone(second, 'UPDATE public.ledger_account SET inactive_at = now()%'), 'the deactivation must wait for the reactivation').toBe('blocked');
+      await b.commit();
+      const x = await second;
+      expect([x?.code, x?.message]).toEqual(['23514', `ledger account ${p} has active sub-accounts; it cannot be made inactive`]);
+    } finally { await a.end(); await b.end(); }
+    expect([at(p), at(c)]).toEqual([null, null]);
+    expect(must(`SELECT count(*) FROM public.ledger_account x JOIN public.ledger_account y ON y.id = x.parent_id WHERE x.entity_id = '${e}' AND x.inactive_at IS NULL AND y.inactive_at IS NOT NULL`, f.db).rows[0]![0]).toBe('0');
+  }, 60_000);
+
+  it('S6: A deactivates P and holds; B (poly_app, a signed-in manager) inserts an active child of P; after A commits, B is refused 42501 with the policy\'s own text  [red if: the FOR SHARE re-read does not read inactive_at (iii), so B goes on with the value it read before the lock]', async () => {
+    const e = await ent();
+    const p = hand(e, acct(f.db, e, 'liabilities').id, '2000-002', 'liability');
+    const a = await openSuper(f.db, O);
+    let second: Promise<{ code: string; message: string } | null> | undefined;
+    try {
+      await a.q(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = $1`, [p]);
+      second = outcome(insApp(f, O, e, { number: '2000-002-001', parent: p, cls: 'liability' }));
+      expect(await blockedOrDone(second, 'INSERT INTO public.ledger_account%'), 'the insert must wait on the parent').toBe('blocked');
+      await a.commit();
+      const x = await second;
+      expect([x?.code, x?.message]).toEqual(['42501', RL]);
+    } finally { await a.end(); }
+    expect(at(p)).not.toBeNull();
+    expect(must(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND parent_id = '${p}'`, f.db).rows[0]![0]).toBe('0');
   }, 60_000);
 });
