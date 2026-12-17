@@ -1,7 +1,7 @@
 ---
 id: POLY-202
 title: Couple persona
-status: backlog
+status: in-progress
 milestone: POLY-M2c
 parent: null
 blocked_by: [POLY-201]
@@ -10,7 +10,7 @@ labels: [import]
 priority: P2
 pr: null
 created: 2026-12-08
-updated: 2026-12-14
+updated: 2026-12-17
 ---
 
 Persona 2 of kickoff §2.11: a couple, as two Person entities plus a Household with a joint account. POLY-M3's definition of done ("the couple persona's transfers match; Cash in Transit nets to zero") rests on this data, and nothing was filed to build it. It exercises transfer matching (POLY-71), cross-entity transfer treatment (POLY-111) and the roll-up schema. Source: docs/project_kickoff.md §2.11; process/cairn/milestones/POLY-M3.md.
@@ -23,8 +23,30 @@ Persona 2 of kickoff §2.11: a couple, as two Person entities plus a Household w
 - [ ] Same seed and date range give identical rows across all three entities, and the two sides of every transfer agree in amount.
 - [ ] Staging can be populated with the couple: the steps to create the three entities and link each are written down and were run once.
 
+## The lead's plan (Standard tier, 2026-12-17; it stands in place of a ruling)
+
+Grant: the Principal's overnight grant of 2026-12-17 covers this issue, and its merge when reviews, tests and CI are green. It is the grant's last issue.
+
+1. **Three providers, one per entity:** `fake-persona-2a`, `fake-persona-2b` (the two people) and `fake-persona-2h` (the household). Each is a `PersonaProfile` in `PERSONAS`, linked like persona 1. The `fake-` prefix already keeps them out of production and without a credential. No migration, no new column, no route change.
+2. **Profile type, additive:** `salary` and `cardPayment` become optional. Two incomes are two profiles. Persona 1's rows stay byte for byte the same; a test pins their hash before the change.
+3. **A transfer between profiles is declared once**, in a couple fixture beside the profiles: the sending profile and account, the receiving profile and account, the amount, the schedule or dates, and the settlement lag. Each side's rows are derived from that one declaration, so amounts agree by construction.
+4. **Lag:** 1 to 3 business days, drawn from the seed and the sending date. A leg never lands on a weekend. Rows still depend only on the profile, the seed and their own date: a range that holds only the arrival has the arrival.
+5. **The hard cases, each named in the fixture:** two transfers of one amount in one week, with both arrivals; one transfer sent and never received, dated so that it is more than 3 business days old on any staging run from today on; one transfer between the two people; both people sending the household the same amount in the same week.
+6. **The data reads like a couple:** rent, utilities and groceries from the joint account, personal spending and a card for each person; no account drifts far below zero over the history.
+7. **What POLY-71 will need:** the fixture exports the list of pairs and the unmatched leg as the expected answer, so that the matcher is tested against it and not against its own output.
+8. **Display texts** for the three in `PERSONA_TEXT`, in persona 1's manner.
+9. **Populating staging:** the steps are written down for the screens as they are: create two Persons and a Household, seat both people, link each provider. They are run once here through the real routes, in a database test. Running them on staging writes to staging, so that run is the Principal's.
+
+**Out of scope:** matching (POLY-71), the cross-entity choice (POLY-111), anything on screen beyond the three texts, holdings (POLY-203).
+
+**Who:** qa-engineer writes the red tests first (b), backend-lead builds (a), architect reviews once (c): the shape that POLY-71, POLY-111 and POLY-203 will build on. The lead keeps the records. No loop-helper.
+
 ## Comments
 
 ### @team-lead — 2026-12-09
 
 From POLY-201's review (`process/cairn/reviews/POLY-201/arch-review.md`, A5). The profile type needs additive changes for this persona: `salary` and `cardPayment` are single required fields (two incomes, or no card, cannot be written); a `Transfer` needs both accounts in one profile, so transfers across entities need a pairing rule; the investor needs holdings and trades fields. Persona 1 keeps its data; no rewrite.
+
+### @team-lead — 2026-12-17
+
+Feature started. Branch: `feature/poly-202-couple-persona`. Standard tier; the lead's plan is in the body.
