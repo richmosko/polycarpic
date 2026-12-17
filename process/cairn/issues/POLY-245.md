@@ -23,7 +23,7 @@ From POLY-189, the items the Principal's cut list of 2026-12-17 leaves for when 
 - At phone width the Posted row cuts off "Reconciliation adjustments".
 - A permission-matrix deny cell for a definer should need an error, not zero rows (POLY-110 BR-3).
 - Widen the exporter-name strip in the owners' mail to \p{Cc}, U+2028, U+2029 and U+061C (POLY-110 BR-2).
-- `busy` (POLY-190): a lock wait over 5 s answers 409 `busy` on fifteen routes, and only the account-move screen says so; the others show their generic failure. One line of wording (ux-designer) for `accounts/api.ts`, `journal/requests.ts`, `transactions/requests.ts` and `bulk.ts`, `custodial/move.ts`, `custodial/create.ts`, `connections/api.ts` and `accounts/bank.ts`.
+- `busy` (POLY-190): a lock wait over 5 s answers 409 `busy` on fifteen routes, and only the account-move screen says so; the others show their generic failure. One line of wording (ux-designer) for `accounts/api.ts`, `journal/requests.ts`, `transactions/requests.ts` and `bulk.ts`, `custodial/move.ts`, `custodial/create.ts`, `connections/api.ts` and `accounts/bank.ts`. Two mislead today: the Transactions screen says the transaction was changed since you opened it, and bulk post says the server didn't answer (nothing was posted in that part).
 - Account names may still hold other invisible characters (POLY-190 advice A4: U+034F, U+2061 to 2064, U+3164, U+FFA0, U+115F, U+1160, U+17B4, U+17B5, U+FE00 to FE0F, U+E0000 to E007F).
 - Unmeasured: a deadlock between two transactions that write two entities in opposite order. No such writer exists today.
 
