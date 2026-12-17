@@ -1,6 +1,6 @@
 # POLY-190 validation (qa-engineer)
 
-**Sha:** f477b7923. **CI:** run 50009344887 (workflow_dispatch on f477b7923), pending at the time of writing; its result is the validate run of record. Local runs on this Mac are below, each with its sha. `tests/infra/backup` (every full drill, DR4 and the ledger-check drill cases) runs in CI only: the backup container stack does not run on this Mac.
+**Sha:** f477b7923. **CI:** run 50009344887 (workflow_dispatch on f477b7923): every job green except `backup (4)`, killed at its 15-minute cap with drill-dr4 silent for 9 minutes (cause under diagnosis by devops-engineer; C1 stays open, and neither test nor fixture is changed until the cause is known). Every other e2e, db and unit job passed, so every row below except C1 cites this run. Local runs on this Mac are below, each with its sha. `tests/infra/backup` (every full drill, DR4 and the ledger-check drill cases) runs in CI only: the backup container stack does not run on this Mac.
 
 ## Criteria and their proving tests
 
@@ -53,7 +53,16 @@ C8: Add with U+200B (built from its code point) shows the hidden-character text 
 
 ## Suite time added
 
-drill-ledger-check: 11 s in the db project (it was 37.6 s, then 28 s, before its cases ran concurrently). Full-drill cases in tests/infra/backup: drill-dr4's four cases, about 33 s each (CI only). The shard times against the 15-minute cap and the ruling's 7 m 30 s guard are read from run 50009344887.
+drill-ledger-check: 11 s in the db project (it was 37.6 s, then 28 s, before its cases ran concurrently). Full-drill cases in tests/infra/backup: drill-dr4's four cases, about 33 s each (CI only). 
+
+Run 50009344887, against each job's 15-minute cap:
+
+| Job | Shard times |
+|---|---|
+| backup 1 to 5 | 7:40, 7:12, 6:09, killed at 15:00, 6:29 |
+| db 1 to 3 | 6:05, 8:02, 6:35 |
+
+The heartbeat fixture costs 11 to 12 s of a 168 to 232 s backup setup. Backup shard 1 (7:40) is over the ruling's 7 m 30 s guard (ruling §0, C15), and shard 4 has no time until its hang is fixed. C15 stays open on both counts.
 
 ## What only CI runs
 
