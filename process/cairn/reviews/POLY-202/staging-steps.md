@@ -23,10 +23,9 @@ The couple is two people and their household: **Ann** (provider `Persona 2a`), *
 3. **Accept (as B).** Open the invitation mail sent to B's address and follow its link. Choose **I have an account**, sign in as B, and
    press **Accept** (it may ask B to confirm it is them). Check: as B, **Entities** shows B's own Person and `Ann and Ben`, and nothing of A's own Person.
 4. **Ann's accounts (as A).** Choose A's own Person in the entity selector.
-   1. Open **Custodial Accounts**, press **New account**. Make one custodial account per account that `Persona 2a` lists in step 4.3 (the
-      dialog shows each one's name and last four): Name and Last 4 as the dialog shows them, Institution `Persona Bank`, Account type to
-      match (checking, savings, credit card or brokerage). Press **Add account** for each. Doing step 4.3 first and reading the list there,
-      then cancelling, is fine.
+   1. Open **Custodial Accounts**, press **New account**. Make one custodial account for each of `Persona 2a`'s accounts in the table
+      below: its Name and Last 4, Institution `Persona Bank`, and its Account type. Press **Add account** for each. (Do not open the
+      connection first to read the list: the connection exists as soon as the provider is chosen.)
    2. Open **Custodial Accounts → Connections**, press **New connection**.
    3. Choose **Persona 2a**, press **Continue**. When the accounts appear ("Choose where each account goes"), pick for each one the custodial
       account of the same name and last four, and give each a **Feed start**: a date 30 days before today. Press **Save**.
@@ -35,6 +34,10 @@ The couple is two people and their household: **Ann** (provider `Persona 2a`), *
 6. **The Household's accounts (as A, or B).** Choose `Ann and Ben`. Repeat step 4 with **Persona 2h**.
 7. **Wait for the import.** The worker polls every hour and imports the last 30 days. The connection cards read **Connected** after the
    first import; the rows are then on **Transactions** for each entity.
+
+## The accounts
+
+_Filled from the profiles once the build lands._
 
 ## What to check after the import
 
