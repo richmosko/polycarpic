@@ -49,3 +49,18 @@ history (2020-01-01..2029-12-31). **Verdict: changes needed: three must-fix item
 - **A5** The lag never exceeds 3 business days; real ACH sometimes does. Fine for POLY-71's default threshold; note it if the threshold is
   ever tested above 3.
 - **A6** ARCH says personas register as `fake-persona-<n>`; the couple's ids are `<n><letter>`. Optional wording.
+
+## Delta @ 6291ca1ab
+
+Scope: `git diff 86b3f8483..6291ca1ab`; the same probe re-run. **Verdict: approve.**
+
+| Item | Result | Evidence |
+|---|---|---|
+| M1 interchangeable pairings | fixed | `coupleExpected(range).groups`; probe: 158 groups, all of 2 pairs, 0 assignments inside a group that put an in leg before its out leg. POLY-71 carries the criterion |
+| M2 same-day and month-end pairs | fixed | `lagBusinessDays` (0–3); probe: 120 same-day pairs (household → 2a), 119 pairs across a month end (9 across a year end); 0 weekend legs |
+| M3 ARCH "aged" | fixed | ARCH now says each 30-day import holds "a send whose other side never comes"; no history text |
+| Payload names no pair | fixed | Cross legs' keys are per-side hashes; probe: 0 `x-` keys shared by two rows; `kind` is `transfer` on both sides |
+| Purity after the change | held | 8 accounts × 8 edge ranges: 0 mismatches against a full-history run (the lookback now includes lag 0) |
+
+Advice: `CoupleGroup`'s doc says any assignment within a group is right. That holds for groups of two. A chain of three or more can contain a
+pair of members that cannot swap, so if one ever appears, state the in ≥ out constraint as well. The household → person transfer also covers A1.
