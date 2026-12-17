@@ -17,6 +17,7 @@ import { plantCategory } from './helpers/chart';
 import { utcToday } from './helpers/manual';
 import { asUser, count, handDraft, one, raw, rowsOf, type User, type World } from './helpers/posting';
 import { recordPage, scansOf } from './helpers/page-reads';
+import { must } from './helpers/sql';
 
 /** journal_line rows read over all loops, summed over chartTree's statements, as a multiple of the entity's own lines. */
 export const ONE_PASS = 1.5;
@@ -133,7 +134,10 @@ describe('POLY-244 item 5: the chart read', () => {
     for (const r of tree.accounts as any[]) expect([r.number, r.canDeactivate, r.canRemove, r.contraLock], r.number).toEqual([r.number, false, false, null]);
   }, 120_000);
 
-  it.each([['manager'], ['viewer']] as const)(`a %s's chart reads journal_line at most ${ONE_PASS} x the entity's own lines, over every statement and loop  [red if: a manager-only check makes its own pass over journal_line]`, async (who) => {
+  // As loaded (no statistics) and then after ANALYZE: on the parent's 100,000-line book the two manager-only EXISTS checks read 2,100,306
+  // lines each once analyzed, against none as loaded (process/cairn/reviews/POLY-244/diag/parent-lines-noav/times.json). In this order.
+  it.each([['manager', 'as loaded'], ['viewer', 'as loaded'], ['manager', 'analyzed'], ['viewer', 'analyzed']] as const)(`a %s's chart (%s) reads journal_line at most ${ONE_PASS} x the entity's own lines, over every statement and loop  [red if: a manager-only check makes its own pass over journal_line]`, async (who, state) => {
+    if (state === 'analyzed') must('ANALYZE public.journal_entry; ANALYZE public.journal_line; ANALYZE public.ledger_account; ANALYZE public.draft_line; ANALYZE public.rule; ANALYZE public.provider_category_map', db);
     const { result, stmts } = await recordPage(() => chartAs(w[who]), { explain: true });
     expect((result as any).accounts.length).toBeGreaterThan(20);
     const per = stmts.filter((s) => s.plan).map((s) => ({ site: s.site, read: scansOf(s.plan).filter((n) => n.relation === 'journal_line').reduce((n, x) => n + x.read, 0) }));

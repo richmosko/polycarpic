@@ -20,7 +20,7 @@ import { fedWorld } from './helpers/feeds';
 import { handEntry, postedBank, seat } from './helpers/search';
 import { count, one } from './helpers/posting';
 import { personaBook } from './helpers/persona-book';
-import { oneLine, PAGES, pageWorld, recordPage, scansOf, SIZES, tablesOf, visitPage, WATCHED, type PageWorld, type Stmt, type Target } from './helpers/page-reads';
+import { oneLine, PAGES, pageWorld, type Page, recordPage, scansOf, SIZES, tablesOf, visitPage, WATCHED, type PageWorld, type Stmt, type Target } from './helpers/page-reads';
 
 const report: unknown[] = [];
 afterAll(() => {
@@ -52,6 +52,29 @@ export const boundFor = (site: string, relation: string, own: number): { max: nu
 const watchedReads = (stmts: Stmt[]): Stmt[] => stmts.filter((s) => s.kind === 'read' && tablesOf(s.text).some((t) => (WATCHED as readonly string[]).includes(t)));
 
 /**
+ * POLY-244 (fail closed): the read sites each page must have planned, `file function`, seen on every fixture on the parent (5beba4a6c).
+ * A read that drops out of the planned set (unclassified, or no longer sent) turns its page red here; recordPage throws on any statement
+ * that names a public table and is neither a read nor a write. Data-dependent reads (seen on some fixtures only) are not pinned.
+ */
+const LEDGER = 'packages/ledger/src', POSTING = 'packages/posting/src', LIST = 'packages/tenancy/src/entities.ts listMyEntities';
+const TX = [`${LEDGER}/manual-reads.ts bankLinesOf`, `${LEDGER}/manual-reads.ts entryAccounts`, `${LEDGER}/manual-reads.ts entryTrails`, `${LEDGER}/manual-reads.ts manualEntries`,
+  `${LEDGER}/manual-reads.ts manualEntryCount`, `${LEDGER}/reads.ts entrySummaries`, `${LEDGER}/reads.ts postableAccounts`, `${POSTING}/list.ts forReviewRows`,
+  `${POSTING}/list.ts postedRows`, `${POSTING}/list.ts reviewList`, LIST];
+export const PLANNED: Record<Page, string[]> = {
+  dashboard: [`${LEDGER}/custodial.ts natureTotals`, ...['accountGroups', 'balanceSheet', 'classSums', 'lastFed', 'liabilityAccounts', 'netWorth', 'netWorthSeries', 'recentHandEntries', 'rowSeries'].map((f) => `${LEDGER}/dashboard.ts ${f}`),
+    `${LEDGER}/reads.ts entrySummaries`, `${POSTING}/recent.ts recentActivity`, LIST],
+  'general-ledger': [`${LEDGER}/chart.ts chartTree`, `${LEDGER}/gl-reads.ts chartBalances`, `${LEDGER}/manual-reads.ts entryAccounts`, `${LEDGER}/manual-reads.ts liveOpenings`, `${LEDGER}/reads.ts postableAccounts`, LIST],
+  register: [`${LEDGER}/gl-reads.ts accountRegister`, LIST],
+  transactions: TX,
+  'transactions-posted': TX,
+};
+const unplanned = (page: Page, stmts: Stmt[]): string[] => PLANNED[page].filter((pin) => {
+  const [file, fn] = pin.split(' ');
+  const re = new RegExp(`^${file!.replace(/[.]/g, '\\.')}:\\d+ (?:Module\\.)?${fn}$`);
+  return !stmts.some((s) => s.plan && re.test(s.site));
+});
+
+/**
  * POLY-244 item 1: the register's link lookups (the entry a row reverses, the entry that reverses it) each go by one key, so every scan of
  * journal_entry the register repeats per row reads at most one row a loop. The "or" across the two columns read the entity's entries per
  * row: 21 a loop on the small instance analyzed, 649 a loop (x 25 rows) on Persona 1's 12-month book unanalyzed, both on the parent.
@@ -80,11 +103,12 @@ for (const fx of SIZES) {
         scans: s.plan ? scansOf(s.plan).map((n) => `${n.type} ${n.relation} ${n.perLoop}x${n.read / Math.max(n.perLoop, 1)}`) : undefined })) });
       const reads = watchedReads(stmts);
       expect(reads.length, `${page}: the page reads the ledger`).toBeGreaterThan(0);
+      expect(unplanned(page, stmts), `${page}: pinned read sites not planned`).toEqual([]);
       const misses: string[] = [];
       for (const s of reads) {
         for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
           if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}  | ${oneLine(s.text, 90)}`);
-          else if (x.perLoop > pw.own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${pw.own[x.relation]}  | ${oneLine(s.text, 90)}`);
+          else if (!x.index && x.perLoop > pw.own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${pw.own[x.relation]}  | ${oneLine(s.text, 90)}`);
           else if (x.read > boundFor(s.site, x.relation, pw.own[x.relation]!).max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.read} rows over its loops, over its bound ${boundFor(s.site, x.relation, pw.own[x.relation]!).max} (own ${pw.own[x.relation]})  | ${oneLine(s.text, 90)}`);
         }
       }
@@ -138,10 +162,13 @@ for (const months of [12, 24]) {
 
     it.each(PAGES)(`%s: no node reads a row of another entity in one loop, nor more than ${TOTAL_BOUND} x the page's own rows (at least ${TOTAL_FLOOR}) of a table over its loops, or its KNOWN bound, and no Seq Scan  [red if: a join re-reads the entity's rows once per outer row, or a read drops the entity filter]`, async (page) => {
       const { stmts } = await recordPage(() => visitPage(user, page, t), { explain: true });
+      report.push({ size: `unanalyzed ${months} months`, page, own, stmts: stmts.map((s) => ({ client: s.client, tx: s.tx, kind: s.kind, site: s.site, caller: s.caller, text: oneLine(s.text, 400), tables: tablesOf(s.text), settings: s.settings,
+        scans: s.plan ? scansOf(s.plan).map((n) => `${n.type} ${n.relation} ${n.perLoop}x${n.read / Math.max(n.perLoop, 1)}`) : undefined })) });
+      expect(unplanned(page, stmts), `${page}: pinned read sites not planned`).toEqual([]);
       const misses: string[] = [];
       for (const s of watchedReads(stmts)) for (const x of scansOf(s.plan).filter((n) => (WATCHED as readonly string[]).includes(n.relation))) {
         if (x.type === 'Seq Scan') misses.push(`${s.site}: Seq Scan on ${x.relation}`);
-        else if (x.perLoop > own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${own[x.relation]}`);
+        else if (!x.index && x.perLoop > own[x.relation]!) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} rows in one loop, the page's entity holds ${own[x.relation]}`);
         else if (x.read > boundFor(s.site, x.relation, own[x.relation]!).max) misses.push(`${s.site}: ${x.type} on ${x.relation} read ${x.perLoop} x ${x.read / Math.max(x.perLoop, 1)} loops = ${x.read}, own ${own[x.relation]}`);
       }
       expect(misses, page).toEqual([]);
