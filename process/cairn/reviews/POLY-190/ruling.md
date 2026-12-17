@@ -19,7 +19,8 @@ One migration: **`packages/db/migrations/0063_drill_and_db_rules.sql`** (migrati
 
 - **Heartbeat (devops, prod only, where `archive_mode = on`).** A systemd timer, minutely, running as root through the existing compose exec path (the one `polycarpic-ops status` uses): `psql -U postgres -X -tAc 'SELECT pg_catalog.pg_current_xact_id()'`. The xid assignment forces a commit record with a timestamp. It needs no new role, credential or grant. A failed heartbeat never blocks the uploader (its own unit). Cost: one 16 MiB segment per 5 minutes even when idle, at most 288 a day before gzip (unmeasured: gzip size of a forced-switch segment; worst case about 160 GB over 35 days of retention, about $1 a month on B2). The finished app writes that often anyway.
 - **What the drill reads.** On the base instance after promotion: `pg_last_xact_replay_timestamp()`, call it R. PG 17 docs (functions-admin): "If recovery has completed then this will remain static at the time of the last transaction applied during recovery." This is the replayed WAL end as a time, taken from inside the WAL, never from object names or upload times.
-- **Limit W = archive_timeout + 5 min**, archive_timeout read from `infra/postgres/postgresql.prod.conf` (`^archive_timeout = <int>$`, seconds). Today W = 10 min, under INFRA D-4's 15-minute RPO. The 5 min covers the heartbeat (1), the uploader timer (1), the upload and clock skew. T is the drill start or `--before`, as R15a.
+- **Where replay ended (seceng S1).** Also on the base after promotion: `pg_last_wal_replay_lsn()`, which stays fixed at the last record replayed. `pg_walfile_name` maps an LSN on a segment boundary to the segment it ends, so a closing switch record names its own segment. Its low 16 hex digits (log and segment) must equal the newest listed segment's. The timeline is left out, because it changes at promotion. A segment missing from the middle of the set ends recovery early while the base still promotes. Only this check catches that, and it needs no clock.
+- **Limit W = archive_timeout + 5 min**, archive_timeout read from `infra/postgres/postgresql.prod.conf`. The line must match `^archive_timeout = ([0-9]+)$` exactly once, in seconds. A value outside 60..600, a unit suffix, two matching lines or none is part 7 (seceng S2), so W never exceeds 15 min, INFRA D-4's RPO. Today W = 10 min. The 5 min covers the heartbeat (1), the uploader timer (1), the upload and clock skew. T is the drill start or `--before`, as R15a.
 - **Rule:** `T − W ≤ R ≤ T + 5 min`, both edges inclusive, on full timestamps. Minutes in the text: floor in a PASS and ceiling in a FAIL, from the untruncated difference (this also closes D4).
 
 | Case | Evidence | DR4 |
@@ -40,7 +41,8 @@ The FAIL parts:
 4. `it replayed to <R>, <m> min after <T> (<why>)`.
 5. `it replayed no transaction, so the restore point cannot be read`.
 6. `the restore point could not be read`. Used when the query errors or returns a malformed value; it is never a pass.
-7. `the archive timeout could not be read from infra/postgres/postgresql.prod.conf`.
+7. `the archive timeout could not be read from infra/postgres/postgresql.prod.conf`. This part also covers a value outside 60..600 s.
+8. `it stopped replaying in <seg>, before the newest listed (<seg>): WAL is missing from the set`. This part comes after part 2. An unreadable LSN gives part 6.
 `<R>` and `<T>` are UTC with `Z`, to the second.
 
 **L5 goes from DR9 (D4 with it).** The base and dump DR9 lines keep `newest entry <ts|none>` as information, with no window suffix. R15a's L5 texts and cases are deleted. An empty ledger passes DR9 on both lines.
@@ -53,7 +55,9 @@ The FAIL parts:
 - (c) `--before = R + W + 1 s` on the happy set: part 3. The run must still select the planted set.
 - (d) a base whose replayed WAL holds a `CHECKPOINT` and `pg_switch_wal()` but no commit after the base: part 5. This kills the mutant that reads the upload time of the newest WAL object, which (c) alone does not.
 
-Function-level edges: R exactly W before T passes, W + 1 s before fails, exactly 5 min after passes, 5 min + 1 s after fails, NULL, and a malformed value. Mutants: part 3 removed (c stays green, so red); R read on the dump instance.
+- (e) the happy set with one middle (not the newest) segment deleted from the bucket: part 8. Mutant: part 8 removed, so (e) goes green and the test is red.
+
+Function-level archive_timeout cases: 600 passes; 601, 0, `5min`, two lines and no line each give part 7. Function-level edges: R exactly W before T passes, W + 1 s before fails, exactly 5 min after passes, 5 min + 1 s after fails, NULL, and a malformed value. Mutants: part 3 removed (c stays green, so red); R read on the dump instance.
 
 ## 2. C6, transaction timeouts
 
@@ -124,15 +128,20 @@ Each is a CREATE OR REPLACE of the latest body: check_manual_line at 0055, ledge
 - (ii) On a reactivation (`OLD.inactive_at IS NOT NULL AND NEW.inactive_at IS NULL`), raise `ledger account % is under an inactive account; it cannot be made active` (23514) when the parent's `inactive_at IS NOT NULL`, read after the lock.
 
 The race. "Deactivate the parent" and "reactivate the child" each check the other's row, so without a common lock both can commit. The counter lock serialises them. The read after it is a new statement with a new snapshot (READ COMMITTED, volatile plpgsql), so it sees the other's commit. The move writer already takes the counter lock first (0061:466), and the shape's P2 rule (0061:169) re-reads the parent, so move-versus-deactivate is serialised by the same lock. One cost: deactivating account P (row lock, then counter) against moving P (counter, then row lock) can deadlock. Postgres detects it in 1 s, and `chart.ts` maps 40P01 to `busy`.
+- (iii) The insert path (seceng S6). `app.ledger_account_shape()` is CREATE OR REPLACE from 0061's body, its latest. 0061:84 reads the parent's `inactive_at` with no lock, and 0061:94 re-reads only `number, contra` FOR SHARE. The FOR SHARE re-read now also reads `inactive_at` into `v_pinactive`, which 0061:196's P-rule then uses.
+  - Deactivate first: an insert of an active child waits on the deactivation's row lock, re-reads the parent after the commit, and is refused 42501 with the policy's own text, as today.
+  - Insert first: the child insert holds FOR SHARE on the parent until it commits. The deactivation's UPDATE waits for that lock, and its trigger's L2 then sees the new child.
+  - Locks: no new lock. FOR SHARE on the parent is already taken on this path.
 - Route: `setAccountInactive` maps the suffix `is under an inactive account; it cannot be made active` to `LedgerInputError('parent_inactive', …)`, and the route returns 422 `parent_inactive`, as `has_children`. The chart read's `canReactivate` adds "the parent is active".
 - Wording, in design-system-spec.md § The actions menu, beside line 872's list: Make active, under an inactive account: "The account above it is inactive. Make that one active first." The refusal after load: "**Not made active** The account above <number> <name> was made inactive after this page loaded. Make that one active first."
 - Existing rows: postcondition count of active accounts under an inactive parent = 0 (staging: 0), so the chart needs no new state.
-- Tests: tests/db/account-inactive-race.test.ts gains both orders, each red without (i).
+- Tests: tests/db/account-inactive-race.test.ts gains both orders of reactivate against deactivate, each red without (i). It also gains A deactivating P and holding while B inserts an active child; after A commits, B is refused. That case is red without (iii).
 
 ## 4. C10, one trigger list for the drill and the gate
 
 - **One list, one file: `infra/backup/always-triggers.txt`.** One entry per line, `<schema>.<table>:<trigger>[@n]`, the current `LEDGER_TRIGGERS` content in its order, plus the five below at `@64`. It is already in the install bundle, since `infra/backup` is a bundle path. `restore-lib.sh` reads it into `LEDGER_TRIGGERS`. Each line is checked against `^(public|app)\.[a-z0-9_]+:[a-z0-9_]+(@[0-9]+)?$`; a bad line or an empty file is a FAIL for L4 (`L4 could not be read`).
 - **Gate.** `gate-check.sh` reads the same file, checks each line against the same pattern, strips `@n` (a deployed database runs every migration) and passes the list as `-v always_triggers='…'` (space-joined). An unreadable or empty file prints `gate: error (trigger list unreadable)` and exits 1. `gate-check.sql` replaces step 27 with one step over `string_to_table(:'always_triggers', ' ')`, with the same text: `FAIL trigger <name> on <tbl>: missing` or `…: tgenabled = <x>, not A`. An unset variable is a psql syntax error, so the gate fails closed.
+- **A short list is caught at the gate too (seceng S11b).** A second step fails every non-internal trigger on the six ledger tables (journal_entry, journal_line, ledger_account, entity_journal_counter, journal_chain, journal_entry_original) whose mode is not A and whose name is not on the list. The text is `FAIL trigger <name> on <tbl>: not on the list, tgenabled = <x>, not A`. A trigger that is on the list is reported once, by the list step. Every trigger on the six tables is mode A today (static read: the last off-list one was dropped in 0052).
 - **The five go ENABLE ALWAYS in 0063, each with a reason.** The five are `app.sign_in_record`: `sign_in_record_05_refuse`, `sign_in_record_10_immutable`, `sign_in_record_no_truncate`; `app.tx_identity`: `tx_identity_no_truncate`; `public.session`: `session_80_sign_in_record`.
   - SECURITY says the record refuses changes "by the owner and a superuser too". That holds only outside replica mode, and ALWAYS makes it true.
   - Against ALWAYS: under logical replication an ALWAYS trigger fires on the subscriber's apply, and `session_80` would write a second record. polycarpic replicates physically (WAL archive), and nothing applies logically.
@@ -153,7 +162,8 @@ The race. "Deactivate the parent" and "reactivate the child" each check the othe
   - T4: the entity and line counts failing, and stderr carries `simulated failure`.
 - **C5.** `tests/infra/backup` joins `pnpm lint`'s eslint paths and gets a tsconfig on the tests/db pattern. Type errors found are fixed in the same push.
 - **C11 (qa).**
-  - An exact pin of every `pg_policies` row in `public` (table, name, cmd, roles, qual, with_check) against a committed fixture.
+  - An exact set pin of every `pg_policies` row in `public` and `app` (schema, table, name, permissive, cmd, roles, qual, with_check) against a committed fixture (seceng S9). It is red on each of: a dropped policy, a qual widened to `true`, an extra PERMISSIVE policy, and a policy flipped between PERMISSIVE and RESTRICTIVE.
+  - The pin also covers the `relrowsecurity` and `relforcerowsecurity` flags of every table that has a policy.
   - A pin of the ruled refusal messages in `pg_proc.prosrc`: the five named in POLY-189, plus check_manual_line, check_manual_entry, ledger_account_lifecycle, and 0063's new texts.
   - Each is shown red on a weakened copy in a rolled-back transaction. The fixture is read from the migrations by hand, never regenerated from the catalog under test.
 - **C12.**
@@ -181,7 +191,7 @@ The matrix and grants do not change.
 
 | Builder | Items | Paths |
 |---|---|---|
-| backend-lead (POLY-190d) | C6 roles.sql and the `busy` seam on the listed routes; C7, C8, C9 and the five ALWAYS in 0063; C8 and C9 routes; C12a; C13 test; the design-spec line | `packages/db/migrations/0063_drill_and_db_rules.sql`, `packages/db/migrations/meta/**`, `packages/db/sql/roles.sql`, `packages/ledger/src/chart.ts`, `packages/ledger/src/chart-types.ts`, `packages/ledger/src/manual.ts`, `apps/web/src/lib/server/busy.ts`, `apps/web/src/lib/api/schemas.ts`, `apps/web/src/lib/accounts/**`, the fifteen route files in §2's table, `apps/worker/src/jobs/ledger-verify.ts`, `tests/layers/mail-importers.test.ts`, `docs/DESIGN/design-system-spec.md` |
+| backend-lead (POLY-190d) | C6 roles.sql and the `busy` seam on the listed routes; C7, C8, C9 (lifecycle and shape, S6) and the five ALWAYS in 0063; C8 and C9 routes; C12a; C13 test; the design-spec line | `packages/db/migrations/0063_drill_and_db_rules.sql`, `packages/db/migrations/meta/**`, `packages/db/sql/roles.sql`, `packages/ledger/src/chart.ts`, `packages/ledger/src/chart-types.ts`, `packages/ledger/src/manual.ts`, `apps/web/src/lib/server/busy.ts`, `apps/web/src/lib/api/schemas.ts`, `apps/web/src/lib/accounts/**`, the fifteen route files in §2's table, `apps/worker/src/jobs/ledger-verify.ts`, `tests/layers/mail-importers.test.ts`, `docs/DESIGN/design-system-spec.md` |
 | devops-engineer (POLY-190e) | C1 heartbeat and DR4; C2, C3, C4; C5; C10 list, drill and gate; C6 gate lines; C12b; INFRA §6.7 and §7.5 text | `infra/backup/always-triggers.txt`, `infra/backup/restore-lib.sh`, `infra/drill.sh`, `infra/backup/systemd/polycarpic-walbeat.{service,timer}`, `infra/provision.sh`, `infra/provision-check.sh`, `infra/postgres/gate-check.{sh,sql}`, `infra/ops/status/10_ledger.py`, `infra/ci/backup-shards.mjs`, `tests/infra/backup/**` (type check and lint), `package.json`, `docs/INFRA/index.html` |
 | qa-engineer (POLY-190c) | red tests for every item, the C11 pins, the C14 table, the C1 edges and plants | `tests/db/**`, `tests/infra/backup/**` |
 | seceng (POLY-190b) | conditions on this sha; SECURITY R15a (L5 gone, DR4 restore point) and the sign_in_record text | `docs/SECURITY/**` |
