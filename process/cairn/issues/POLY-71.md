@@ -19,6 +19,7 @@ PRD §5 FR (reworded). Date-window matching lives at the import layer, never at 
 
 - [ ] An unmatched leg is not posted to Cash in Transit without explicit approval.
 - [ ] A wrong match can be corrected after posting: the matched entry is split so each bank leg posts in its own entry against Suspense, with the ledger balanced, no bank line changed and nothing returned to For review (the mechanism is POLY-222).
+- [ ] The matcher reads only what a bank gives (dates, amounts, accounts, payees), never a row's stored payload. It is tested against the couple's expected answer (POLY-202), where any pairing within a group of interchangeable pairs is right.
 
 ## Comments
 
