@@ -265,8 +265,7 @@ scratch_report() {
 # The caller defines `res <PASS|FAIL|SKIP> <id> <text>`, which writes the result line.
 #   ledger_exists <container>                       prints 1 when any of the four ledger tables is in public, else 0
 #   ledger_check <dump|base> <container>            one DR9 line
-#   restore_point <container> <T> <why>             DR4's restore-point parts (RP_PARTS) and PASS text (RP_TEXT)
-#   replay_segment <container> <listed segment>     DR4's part on where replay ended (RP_SEG)
+#   restore_point <container> <T> <why>             the one DR4 line
 #   chain_check <dump|base> <container>             one DR12 line: the hash chain, recomputed by the verifier SQL of THIS checkout
 #                                                   (verify.sql when the instance has the link table, verify-v1.sql when it predates it)
 
@@ -276,7 +275,7 @@ LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
 # that tests can pick one call out without matching its text. ledger_check: L0M missing tables, L1 balance, L1L its entry ids, L2 trial balance,
 # L3N numbering, L3C no counter row, L3S counter out of step, L3T tombstoned, L3A tombstoned accounts, L4M migration count, L4V link table,
 # L4T trigger modes, L4X unlisted triggers, L4F L4O feed ranges, L0E L0J L0I counts, L0N newest entry. chain_check: DR12L, DR12E, DR12V.
-# restore_point: DR4R. replay_segment: DR4L.
+# restore_point: DR4R.
 LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
 # The drill's and the deploy gate's ONE trigger list (POLY-190 C10) is always-triggers.txt: every ENABLE ALWAYS trigger in the catalog
 # (POLY-109 §7), one `<schema>.<table>:<trigger>` a line; tests/db/drill-trigger-list.test.ts holds it equal to pg_trigger. A trigger added after
@@ -446,38 +445,40 @@ chain_check() {
   res FAIL DR12 "$inst: $broken of $n entities break ($codes)"
 }
 
-# ---------------------------------------------------------------- DR4's restore point (POLY-190 C1, seceng S1 to S3)
-# The evidence is taken from inside the WAL the base replayed, on the promoted instance: never from object names or upload times. A systemd timer
-# commits an empty transaction each minute (backup/systemd/polycarpic-walbeat), so an idle box still carries a recent commit time.
-# restore_point <container> <T UTC ISO> <why>: rc 0 and RP_TEXT (the PASS text's tail) when T - W <= R <= T + 5 min, where R is the last replayed
-# commit and W is archive_timeout + 5 min; else rc 1 and RP_PARTS (the FAIL parts). It reads postgresql.prod.conf and nothing else.
+# ---------------------------------------------------------------- DR4 (POLY-190 C1, seceng S1 to S3)
+# The evidence of the restore point is taken from inside the WAL the base replayed, on the promoted instance: never from object names or upload
+# times. A systemd timer commits an empty transaction each minute (backup/systemd/polycarpic-walbeat), so an idle box still carries a recent
+# commit time.
+# restore_point <container, empty when the base did not recover> <T UTC ISO> <why>: writes the one DR4 line with `res`, its FAIL parts in order.
+# It reads NEWEST_WAL (the newest segment chosen), LISTED_WAL (the newest listed) and postgres/postgresql.prod.conf, and nothing else.
+#   - where replay ended: the last replayed record's segment (log and segment number; the timeline changes at promotion) is the newest listed.
+#     A segment missing from the middle of the set ends recovery early and the base still promotes; this needs no clock.
+#   - when it ended: T - W <= R <= T + 5 min, both edges inclusive, R the last replayed commit and W archive_timeout + 5 min.
 restore_point() {
-  local c=$1 t=$2 why=$3 conf=$HERE/postgres/postgresql.prod.conf line='' v='' w row state r mfl mce dir
-  local re='^archive_timeout = ([0-9]{1,4})$'
-  RP_PARTS='' RP_TEXT=''
+  local c=$1 t=$2 why=$3 conf=$HERE/postgres/postgresql.prod.conf line='' v='' w=0 row state='' r='' mfl='' mce='' dir='' seg='' parts='' tail=''
+  local unreadable='the restore point could not be read' re='^archive_timeout = ([0-9]{1,4})$'
+  if [ -z "$c" ]; then res FAIL DR4 "the base did not recover through the WAL"; return 0; fi
+  # dp <text>: one more part, each said once
+  dp() { case "; $parts; " in *"; $1; "*) ;; *) parts="${parts:+$parts; }$1" ;; esac; }
+  [ "${NEWEST_WAL:-}" = "${LISTED_WAL:-}" ] || dp "the newest WAL chosen (${NEWEST_WAL:-none}) is not the newest listed (${LISTED_WAL:-none})"
   # exactly one line that sets it, in plain seconds, in 60..600 (so W is at most 15 min, the RPO)
   line=$(grep -E '^[[:space:]]*archive_timeout' "$conf" 2> /dev/null || true)
   if [[ $line =~ $re ]]; then v=$((10#${BASH_REMATCH[1]})); fi
-  if [ -z "$v" ] || [ "$v" -lt 60 ] || [ "$v" -gt 600 ]; then RP_PARTS='the archive timeout could not be read from infra/postgres/postgresql.prod.conf'; return 1; fi
-  w=$((v + 300))
-  row=$(docker exec "$c" psql -U postgres -X -tA -d postgres -c "/* DR4R */ select case when r is null then 'none' when r < t - interval '$w seconds' then 'old' when r > t + interval '5 minutes' then 'future' else 'ok' end || '|' || coalesce(to_char(r at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), '') || '|' || coalesce(floor(abs(extract(epoch from (t - r))) / 60)::text, '') || '|' || coalesce(ceil(abs(extract(epoch from (t - r))) / 60)::text, '') || '|' || case when r < t then 'before' else 'after' end from (select pg_catalog.pg_last_xact_replay_timestamp() as r, timestamptz '$t' as t) x") || row=''
-  IFS='|' read -r state r mfl mce dir <<< "$row" || true
-  if [ "$state" = none ]; then RP_PARTS='it replayed no transaction, so the restore point cannot be read'; return 1; fi
-  if ! [[ $row =~ ^(ok|old|future)\|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\|[0-9]+\|[0-9]+\|(before|after)$ ]]; then RP_PARTS='the restore point could not be read'; return 1; fi
-  case "$state" in
-    ok) RP_TEXT="it replayed to $r ($mfl min $dir $t, $why; limit $(((w + 59) / 60)) min)"; return 0 ;;
-    old) RP_PARTS="it replayed to $r, $mce min before $t ($why), beyond the $(((w + 59) / 60))-minute limit: recent WAL is missing, or the box committed nothing (heartbeat stopped)" ;;
-    future) RP_PARTS="it replayed to $r, $mce min after $t ($why)" ;;
-  esac
-  return 1
-}
-
-# replay_segment <container> <newest listed segment>: RP_SEG is empty when replay ended in that segment (log and segment number; the timeline
-# changes at promotion). A segment missing from the middle of the set ends recovery early and the base still promotes; this needs no clock.
-replay_segment() {
-  local c=$1 listed=$2 seg
-  RP_SEG=''
-  seg=$(docker exec "$c" psql -U postgres -X -tA -d postgres -c "/* DR4L */ select pg_catalog.pg_walfile_name(pg_catalog.pg_last_wal_replay_lsn())") || seg=''
-  if ! [[ $seg =~ ^[0-9A-F]{24}$ ]]; then RP_SEG='the restore point could not be read'; return 1; fi
-  [ "${seg:8}" = "${listed:8}" ] || { RP_SEG="it stopped replaying in $seg, before the newest listed (${listed:-none}): WAL is missing from the set"; return 1; }
+  if [ -n "$v" ] && [ "$v" -ge 60 ] && [ "$v" -le 600 ]; then w=$((v + 300)); fi
+  row=$(docker exec "$c" psql -U postgres -X -tA -d postgres -c "/* DR4R */ select case when r is null then 'none' when r < t - interval '$w seconds' then 'old' when r > t + interval '5 minutes' then 'future' else 'ok' end || '|' || coalesce(to_char(r at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), '') || '|' || coalesce(floor(abs(extract(epoch from (t - r))) / 60)::text, '') || '|' || coalesce(ceil(abs(extract(epoch from (t - r))) / 60)::text, '') || '|' || case when r < t then 'before' else 'after' end || '|' || coalesce(pg_catalog.pg_walfile_name(l), '') from (select pg_catalog.pg_last_xact_replay_timestamp() as r, pg_catalog.pg_last_wal_replay_lsn() as l, timestamptz '$t' as t) x") || row=''
+  IFS='|' read -r state r mfl mce dir seg <<< "$row" || true
+  if ! [[ $seg =~ ^[0-9A-F]{24}$ ]]; then dp "$unreadable"
+  elif [ "${seg:8}" != "${LISTED_WAL:8}" ]; then dp "it stopped replaying in $seg, before the newest listed (${LISTED_WAL:-none}): WAL is missing from the set"; fi
+  if [ "$w" = 0 ]; then dp 'the archive timeout could not be read from infra/postgres/postgresql.prod.conf'
+  elif [ "$state" = none ]; then dp 'it replayed no transaction, so the restore point cannot be read'
+  elif ! [[ $state =~ ^(ok|old|future)$ && $r =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ && $mfl =~ ^[0-9]+$ && $mce =~ ^[0-9]+$ && $dir =~ ^(before|after)$ ]]; then dp "$unreadable"
+  else
+    case "$state" in
+      ok) tail="it replayed to $r ($mfl min $dir $t, $why; limit $(((w + 59) / 60)) min)" ;;
+      old) dp "it replayed to $r, $mce min before $t ($why), beyond the $(((w + 59) / 60))-minute limit: recent WAL is missing, or the box committed nothing (heartbeat stopped)" ;;
+      future) dp "it replayed to $r, $mce min after $t ($why)" ;;
+    esac
+  fi
+  if [ -z "$parts" ]; then res PASS DR4 "the base recovered through the WAL and promoted; the newest WAL chosen (${NEWEST_WAL:-none}) is the newest listed; $tail"
+  else res FAIL DR4 "$parts"; fi
 }

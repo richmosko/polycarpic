@@ -110,20 +110,8 @@ else
   # ---- two scratch restores (DR4 and the comparisons)
   if restore_dump; then SC_DUMP=$SC; else SC_DUMP=''; fi
   if restore_base; then SC_BASE=$SC; else SC_BASE=''; fi
-  if [ -n "$SC_BASE" ]; then
-    listed=$(awk '$5 ~ /\/wal\/wal-/ && $5 !~ /\.sha256$/ { n = $5; sub(/.*wal-[0-9][0-9]-[0-9]+-/, "", n); sub(/\.age$/, "", n); if (n !~ /\./) print n }' "$RECS" | sort | tail -1)
-    # POLY-190 C1: one DR4 line, its FAIL parts in this order: the chosen set, where replay ended, when it ended
-    dr4=''
-    [ "$NEWEST_WAL" = "$listed" ] || dr4="the newest WAL chosen (${NEWEST_WAL:-none}) is not the newest listed (${listed:-none})"
-    replay_segment "$SC_BASE" "$listed" || dr4="${dr4:+$dr4; }$RP_SEG"
-    if ! restore_point "$SC_BASE" "$LEDGER_T" "$LEDGER_TWHY"; then
-      case "; $dr4; " in *"; $RP_PARTS; "*) ;; *) dr4="${dr4:+$dr4; }$RP_PARTS" ;; esac # both reads unreadable: said once
-    fi
-    if [ -z "$dr4" ]; then res PASS DR4 "the base recovered through the WAL and promoted; the newest WAL chosen (${NEWEST_WAL:-none}) is the newest listed; $RP_TEXT"
-    else res FAIL DR4 "$dr4"; fi
-  else
-    res FAIL DR4 "the base did not recover through the WAL"
-  fi
+  LISTED_WAL=$(awk '$5 ~ /\/wal\/wal-/ && $5 !~ /\.sha256$/ { n = $5; sub(/.*wal-[0-9][0-9]-[0-9]+-/, "", n); sub(/\.age$/, "", n); if (n !~ /\./) print n }' "$RECS" | sort | tail -1)
+  restore_point "$SC_BASE" "$LEDGER_T" "$LEDGER_TWHY"
   if [ -z "$SC_DUMP" ]; then res FAIL DR7 "the dump did not restore"; fi
 
   # ---- DR5, DR6: roles.sql is re-run on each instance (the restore keeps what a restore loses). On the DUMP instance the role check (DR6)
