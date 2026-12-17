@@ -1,0 +1,245 @@
+// POLY-202: the couple persona (two Persons and a Household). Seam: process/cairn/reviews/POLY-202/test-seam.md. The expected pairs are
+// checked against the rows by this file's own reading (account, date, amount), never by the fixture's code or the rows' payload.
+// Titles end [red if: <wrong build>].
+import { describe, expect, it, vi } from 'vitest';
+import type { Opener, Sealed } from '@poly/secrets';
+import type { Range, RawTxn } from '../adapter.ts';
+import { COUPLE, COUPLE_HARD_CASES, coupleExpected, persona2a, persona2b, persona2h, type CoupleLeg, type CouplePair } from './couple.ts';
+import { PERSONAS, personaAdapter } from './index.ts';
+import type { PersonaProfile } from './profile.ts';
+
+const SEALED: Sealed = { enc: new Uint8Array(0), ciphertext: new Uint8Array(0), key_id: 'k1', alg_version: 1 };
+const opener = { use: vi.fn(async () => { throw new Error('a persona must not open anything'); }) } as unknown as Opener;
+const DAY = 86_400_000;
+const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const addDays = (d: string, n: number) => iso(ms(d) + n * DAY);
+const weekday = (d: string) => new Date(ms(d)).getUTCDay();
+const isWeekend = (d: string) => weekday(d) === 0 || weekday(d) === 6;
+/** Weekdays after `from`, up to and including `to`. */
+const businessDays = (from: string, to: string) => { let n = 0; for (let t = ms(from) + DAY; t <= ms(to); t += DAY) if (!isWeekend(iso(t))) n++; return n; };
+/** The Monday of a date's Mon-Sun week. */
+const monday = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
+const cents = (s: string) => Math.round(Number(s) * 100);
+const TRANSFER = /^TRANSFER_(IN|OUT)_ACCOUNT_TRANSFER$/;
+const TODAY = '2026-12-17';
+// A window well inside every profile's history, so a pair is never cut by a history edge; legs are compared inside it.
+const W: Range = { from: '2024-01-01', to: '2027-12-31' };
+
+const fetch = (p: PersonaProfile, ref: string, r: Range) => personaAdapter(p, opener).fetchTransactions(SEALED, ref, r);
+const cache = new Map<string, Promise<RawTxn[]>>();
+/** Every row of an account over the profile's whole history, read once per file. */
+const history = (p: PersonaProfile, ref: string) => {
+  const k = `${p.id}|${ref}`;
+  if (!cache.has(k)) cache.set(k, fetch(p, ref, { from: p.historyFrom, to: p.historyTo }));
+  return cache.get(k)!;
+};
+const allRows = async () => (await Promise.all(COUPLE.flatMap((p) => p.accounts.map(async (a) => (await history(p, a.ref)).map((r) => ({ p, r })))))).flat();
+const profileOf = (provider: string) => COUPLE.find((p) => p.id === provider)!;
+/** The rows at a leg's place: its provider's account, its date, its signed amount. */
+const at = async (l: CoupleLeg) => (await history(profileOf(l.provider), l.accountRef)).filter((r) => r.postedDate === l.date && cents(r.amount) === l.amountCents);
+const legKey = (provider: string, ref: string, date: string, c: number) => `${provider}|${ref}|${date}|${c}`;
+const pairsIn = (r: Range) => coupleExpected(r).pairs;
+const pairOf = (id: string): CouplePair[] => pairsIn(W).filter((p) => p.transferId === id);
+
+describe('the three profiles', () => {
+  it('PERSONAS registers fake-persona-2a, 2b and 2h as COUPLE, beside persona 1 [red if: a profile is not registered]', () => {
+    expect(COUPLE.map((p) => p.id)).toEqual(['fake-persona-2a', 'fake-persona-2b', 'fake-persona-2h']);
+    expect([persona2a, persona2b, persona2h]).toEqual([...COUPLE]);
+    for (const p of COUPLE) expect((PERSONAS as Record<string, PersonaProfile>)[p.id], p.id).toBe(p);
+    expect(Object.keys(PERSONAS)).toContain('fake-persona-1');
+  });
+  it('each Person has their own salary into their own account, a card and spending on it [red if: one income is shared, or a person has no card]', async () => {
+    for (const p of [persona2a, persona2b]) {
+      expect(p.salary, p.id).toBeTruthy();
+      const own = new Set(p.accounts.map((a) => a.ref));
+      expect(own.has(p.salary!.accountRef), p.id).toBe(true);
+      const pay = (await history(p, p.salary!.accountRef)).filter((r) => r.payee === p.salary!.payee && r.postedDate >= '2026-01-01' && r.postedDate <= '2026-12-31');
+      expect(pay.length, `${p.id} paid in 2026`).toBeGreaterThanOrEqual(12);
+      for (const r of pay) expect(cents(r.amount)).toBeGreaterThan(0);
+      const cards = p.accounts.filter((a) => a.kind === 'card').map((a) => a.ref);
+      expect(cards.length, p.id).toBeGreaterThan(0);
+      expect(p.spend.some((s) => cards.includes(s.accountRef)), `${p.id} spends on a card`).toBe(true);
+    }
+    expect(persona2a.salary!.payee).not.toBe(persona2b.salary!.payee);
+    // Control: no account ref is shared between the two people or with the household.
+    const refs = COUPLE.flatMap((p) => p.accounts.map((a) => a.ref));
+    expect(new Set(refs).size).toBe(refs.length);
+  });
+  it('the Household has a joint checking account, no salary, and pays rent, a utility and groceries from it [red if: the joint account carries no household costs]', async () => {
+    const h = persona2h;
+    expect(h.salary).toBeUndefined();
+    const joint = h.accounts.filter((a) => a.kind === 'checking');
+    expect(joint.length).toBeGreaterThan(0);
+    const jointRefs = joint.map((a) => a.ref);
+    const rent = h.recurring.find((r) => r.providerCategory === 'RENT_AND_UTILITIES_RENT' && jointRefs.includes(r.accountRef));
+    expect(rent, 'rent from the joint account').toBeTruthy();
+    expect(h.recurring.some((r) => r !== rent && /^RENT_AND_UTILITIES_/.test(r.providerCategory ?? '') && jointRefs.includes(r.accountRef)), 'a utility').toBe(true);
+    expect(h.spend.some((s) => s.providerCategory === 'FOOD_AND_DRINK_GROCERIES' && jointRefs.includes(s.accountRef)), 'groceries').toBe(true);
+    const rows = (await history(h, rent!.accountRef)).filter((r) => r.payee === rent!.payee && r.postedDate.startsWith('2026-'));
+    expect(rows.length, 'rent paid each month of 2026').toBeGreaterThanOrEqual(11);
+  });
+  it("each person's contribution leaves their own account and arrives in the joint account, every month of 2026 [red if: a contribution has one side]", async () => {
+    const y = pairsIn({ from: '2026-01-01', to: '2026-12-31' });
+    for (const who of [persona2a, persona2b]) {
+      const mine = y.filter((p) => p.out.provider === who.id && p.in.provider === persona2h.id);
+      expect(new Set(mine.map((p) => p.out.date.slice(0, 7))).size, who.id).toBe(12);
+      for (const p of mine) {
+        expect(who.accounts.some((a) => a.ref === p.out.accountRef)).toBe(true);
+        expect(persona2h.accounts.find((a) => a.ref === p.in.accountRef)?.kind).toBe('checking');
+        expect(await at(p.out), `${p.transferId} out ${p.out.date}`).toHaveLength(1);
+        expect(await at(p.in), `${p.transferId} in ${p.in.date}`).toHaveLength(1);
+      }
+    }
+  });
+});
+
+describe('the expected pairs, checked against the rows', () => {
+  it('every expected pair crosses two profiles and has a row on each side at its account, date and amount [red if: a side is missing or moved]', async () => {
+    const pairs = pairsIn(W);
+    expect(pairs.length).toBeGreaterThan(24);
+    for (const p of pairs) {
+      expect(p.out.provider, p.transferId).not.toBe(p.in.provider);
+      expect(p.out.amountCents, p.transferId).toBeLessThan(0);
+      expect((await at(p.out)).length, `${p.transferId} out ${p.out.date}`).toBeGreaterThan(0);
+      expect((await at(p.in)).length, `${p.transferId} in ${p.in.date}`).toBeGreaterThan(0);
+    }
+    // Control: a leg moved a month earlier finds no row.
+    const p0 = pairs[0]!;
+    expect(await at({ ...p0.in, date: addDays(p0.in.date, -30) })).toHaveLength(0);
+  });
+  it('both sides of every pair agree in amount [red if: a side is drawn separately]', () => {
+    for (const p of pairsIn(W)) expect(p.in.amountCents, `${p.transferId} ${p.out.date}`).toBe(-p.out.amountCents);
+  });
+  it("every transfer-category row of the three profiles is either inside one profile (its own transfers) or exactly one expected leg, and every leg is a row [red if: a leg is generated outside the fixture, or the list omits one]", async () => {
+    const { pairs, unmatched } = coupleExpected({ from: addDays(W.from, -14), to: W.to });
+    const legs = [...pairs.flatMap((p) => [p.out, p.in]), ...unmatched.map((u) => u.out)].filter((l) => l.date >= W.from && l.date <= W.to);
+    const want = legs.map((l) => legKey(l.provider, l.accountRef, l.date, l.amountCents)).sort();
+    const got: string[] = [];
+    for (const { p, r } of await allRows()) {
+      if (r.postedDate < W.from || r.postedDate > W.to || !TRANSFER.test(r.providerCategory ?? '')) continue;
+      if (p.transfers.some((t) => t.id === (r.payload as { key?: string }).key)) continue; // a profile's own same-day transfer
+      got.push(legKey(p.id, r.providerAccountRef, r.postedDate, cents(r.amount)));
+    }
+    expect(got.length).toBeGreaterThan(0);
+    expect(got.sort()).toEqual(want);
+  });
+  it('the lag is 1 to 3 business days, at least two lags occur, and no leg lands on a Saturday or Sunday [red if: the lag is fixed, unbounded or lands on a weekend]', () => {
+    const pairs = pairsIn(W);
+    const lags = new Set<number>();
+    for (const p of pairs) {
+      const lag = businessDays(p.out.date, p.in.date);
+      expect(lag, `${p.transferId} ${p.out.date} -> ${p.in.date}`).toBeGreaterThanOrEqual(1);
+      expect(lag, `${p.transferId} ${p.out.date} -> ${p.in.date}`).toBeLessThanOrEqual(3);
+      expect(isWeekend(p.out.date), `${p.transferId} out ${p.out.date}`).toBe(false);
+      expect(isWeekend(p.in.date), `${p.transferId} in ${p.in.date}`).toBe(false);
+      lags.add(lag);
+    }
+    for (const u of coupleExpected(W).unmatched) expect(isWeekend(u.out.date), u.transferId).toBe(false);
+    expect(lags.size).toBeGreaterThanOrEqual(2);
+    // Control: the helper counts a Friday-to-Monday arrival as one business day.
+    expect(businessDays('2026-12-11', '2026-12-14')).toBe(1);
+  });
+});
+
+describe('the hard cases, by name', () => {
+  it('sameAmountOneWeek: two transfers of one amount between the same accounts within a week, both arriving [red if: one arrival is missing]', async () => {
+    const [a, b] = COUPLE_HARD_CASES.sameAmountOneWeek;
+    expect(a).not.toBe(b);
+    const [pa] = pairOf(a); const [pb] = pairOf(b);
+    expect(pa, a).toBeTruthy(); expect(pb, b).toBeTruthy();
+    expect([pb!.out.provider, pb!.out.accountRef, pb!.in.provider, pb!.in.accountRef, pb!.out.amountCents]).toEqual([pa!.out.provider, pa!.out.accountRef, pa!.in.provider, pa!.in.accountRef, pa!.out.amountCents]);
+    expect(Math.abs(ms(pa!.out.date) - ms(pb!.out.date)) / DAY).toBeLessThanOrEqual(6);
+    // Both arrivals: the receiving account holds two rows of that amount in the span of the two arrivals.
+    const lo = [pa!.in.date, pb!.in.date].sort()[0]!; const hi = [pa!.in.date, pb!.in.date].sort()[1]!;
+    const inRows = (await history(profileOf(pa!.in.provider), pa!.in.accountRef)).filter((r) => r.postedDate >= lo && r.postedDate <= hi && cents(r.amount) === pa!.in.amountCents);
+    expect(inRows).toHaveLength(2);
+  });
+  it('neverArrives: sent, in the unmatched list and no pair, more than 3 business days old today, and no other side in any profile [red if: its arrival is generated, or it is too young to be aged]', async () => {
+    const id = COUPLE_HARD_CASES.neverArrives;
+    expect(pairOf(id)).toHaveLength(0);
+    const u = coupleExpected({ from: '2020-01-01', to: '2029-12-31' }).unmatched.filter((x) => x.transferId === id);
+    expect(u).toHaveLength(1);
+    const out = u[0]!.out;
+    expect(out.amountCents).toBeLessThan(0);
+    expect(await at(out), 'the out leg is a row').toHaveLength(1);
+    expect(businessDays(out.date, TODAY), 'aged on any run from today on').toBeGreaterThan(3);
+    // No incoming transfer of that amount anywhere in the couple within two weeks of the send (an own reading, not the list).
+    const horizon = addDays(out.date, 14);
+    const other = (await allRows()).filter(({ r }) => r.postedDate >= out.date && r.postedDate <= horizon && cents(r.amount) === -out.amountCents && /^TRANSFER_IN_/.test(r.providerCategory ?? ''));
+    expect(other).toHaveLength(0);
+    // Control: the same reading finds the arrival of a matched pair.
+    const p = pairsIn(W)[0]!;
+    expect((await allRows()).filter(({ r }) => r.postedDate >= p.out.date && r.postedDate <= addDays(p.out.date, 14) && cents(r.amount) === p.in.amountCents && /^TRANSFER_IN_/.test(r.providerCategory ?? '')).length).toBeGreaterThan(0);
+  });
+  it('betweenPeople: a pair from one person to the other [red if: every transfer goes to the household]', () => {
+    const ps = pairOf(COUPLE_HARD_CASES.betweenPeople);
+    expect(ps.length).toBeGreaterThan(0);
+    for (const p of ps) expect([p.out.provider, p.in.provider].sort()).toEqual([persona2a.id, persona2b.id]);
+  });
+  it('bothToHousehold: one from each person into the household, the same amount, in the same Mon-Sun week [red if: the two differ in amount or week]', () => {
+    const [a, b] = COUPLE_HARD_CASES.bothToHousehold;
+    const [pa] = pairOf(a); const [pb] = pairOf(b);
+    expect(pa, a).toBeTruthy(); expect(pb, b).toBeTruthy();
+    expect([pa!.out.provider, pb!.out.provider].sort()).toEqual([persona2a.id, persona2b.id]);
+    expect([pa!.in.provider, pb!.in.provider]).toEqual([persona2h.id, persona2h.id]);
+    expect(pa!.out.amountCents).toBe(pb!.out.amountCents);
+    expect(monday(pa!.out.date)).toBe(monday(pb!.out.date));
+  });
+});
+
+describe('determinism', () => {
+  it('a range that holds only the arrival has the arrival [red if: an arrival is generated from the send inside the range]', async () => {
+    const p = pairsIn(W).find((x) => x.out.date !== x.in.date)!;
+    const only = { from: p.in.date, to: p.in.date };
+    const got = await fetch(profileOf(p.in.provider), p.in.accountRef, only);
+    expect(got.filter((r) => cents(r.amount) === p.in.amountCents && TRANSFER.test(r.providerCategory ?? '')).length).toBeGreaterThan(0);
+    // Every arrival of a sample of pairs, read alone, matches the whole history's rows for that day.
+    for (const q of pairsIn({ from: '2026-01-01', to: '2026-03-31' })) {
+      const day = await fetch(profileOf(q.in.provider), q.in.accountRef, { from: q.in.date, to: q.in.date });
+      expect(day, `${q.transferId} ${q.in.date}`).toEqual((await history(profileOf(q.in.provider), q.in.accountRef)).filter((r) => r.postedDate === q.in.date));
+    }
+  });
+  it('two reads of overlapping ranges agree on the days they share, for every account of the three [red if: a row depends on the range]', async () => {
+    const A = { from: '2026-02-20', to: '2026-03-20' }; const B = { from: '2026-03-09', to: '2026-04-08' };
+    let shared = 0;
+    for (const p of COUPLE) for (const acct of p.accounts) {
+      const a = (await fetch(p, acct.ref, A)).filter((r) => r.postedDate >= B.from);
+      const b = (await fetch(p, acct.ref, B)).filter((r) => r.postedDate <= A.to);
+      expect(b, `${p.id} ${acct.ref}`).toEqual(a);
+      shared += a.length;
+    }
+    expect(shared).toBeGreaterThan(0);
+  });
+  it('the same seed gives identical rows across all three entities from new instances; another seed gives different rows for each [red if: a draw uses the clock or Math.random]', async () => {
+    const r = { from: '2026-01-01', to: '2026-06-30' };
+    const read = async (ps: readonly PersonaProfile[]) => Promise.all(ps.map(async (p) => Promise.all(p.accounts.map((a) => fetch(p, a.ref, r)))));
+    const one = await read(COUPLE);
+    expect(one.flat(2).length).toBeGreaterThan(0);
+    expect(await read(COUPLE)).toEqual(one);
+    const other = await read(COUPLE.map((p) => ({ ...p, seed: `${p.seed}-x` })));
+    for (let i = 0; i < COUPLE.length; i++) expect(other[i], COUPLE[i]!.id).not.toEqual(one[i]);
+  });
+});
+
+describe('balances', () => {
+  it('no account drifts far below zero over the history: above -$1,000 for a bank account, -$10,000 for a card [red if: outflows outrun income]', async () => {
+    for (const p of COUPLE) for (const acct of p.accounts) {
+      const floor = acct.kind === 'card' ? -1_000_000 : -100_000;
+      let bal = acct.openingCents; let min = bal; let when = p.historyFrom;
+      for (const r of [...(await history(p, acct.ref))].sort((x, y) => (x.postedDate < y.postedDate ? -1 : x.postedDate > y.postedDate ? 1 : 0))) {
+        bal += cents(r.amount);
+        if (bal < min) { min = bal; when = r.postedDate; }
+      }
+      expect(min, `${p.id} ${acct.ref} lowest ${min} on ${when}`).toBeGreaterThan(floor);
+    }
+  });
+});
+
+describe('speed', () => {
+  it('the whole history of all three runs in under 2 s (CI margin)', async () => {
+    const t = performance.now();
+    for (const p of COUPLE) for (const a of p.accounts) await fetch(p, a.ref, { from: p.historyFrom, to: p.historyTo });
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
+});
