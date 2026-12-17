@@ -45,9 +45,22 @@ each one's lines looked up by a BitmapAnd of `journal_line_entry_id_line_no_key`
 constant entity (100,000 index entries per loop), all before the Sort and the LIMIT of 5. Same class as POLY-238's F1: a lookup that
 re-reads the entity's rows per outer row.
 
-**Fix (one statement, query form only):** the live entries are sorted newest first in a subquery (`OFFSET 0`, so it keeps its order),
-and each one's lines are aggregated in a `LATERAL` under the LIMIT, so the nested loop stops once `limit` entries with a counted line are
-found (about `limit` lookups, not 40,000). `counted` is MATERIALIZED so the lateral reads it, not RECENT_COUNTED's tables, per loop. Same
-rows, order and fields: an entry with no lines aggregates to 0 counted lines and is dropped, as the inner join and HAVING dropped it.
-**Remaining exposure:** a book whose newest live hand entries mostly have no counted line walks further down the list; each lookup can
-still take the BitmapAnd (unmeasured).
+**Why each lookup read the whole entity's lines.** The lookup has two indexable conditions: `entry_id = e.id` on
+`journal_line_entry_id_line_no_key`, and `entity_id` on `journal_line_account_idx`, both as our constant and as the row-security policy's
+`entity_id = ANY((SELECT app.visible_entities()))`. With no statistics the planner takes both as selective and ANDs the two bitmaps; the
+entity side matches every line of the entity, every loop. Taking our constant out of the text would not help: the policy's condition is
+indexable too. No form of the per-entry lookup is safe.
+
+**Forms measured** (`diag/hand/`, 100,000 lines, 40,000 hand entries, no statistics; far = no hand entry has a counted line, near = all do):
+
+| Form | far: ms | far: line rows / index entries | near: ms | near: line rows / index entries |
+|---|---|---|---|---|
+| A: walk newest first, stop at the limit | 43,316 | 80,000 / 4,000,080,000 | 30.8 | 10 / 500,010 |
+| B: A, the lines read in line order | 43,735 | 80,000 / 4,000,080,000 | 30.9 | 10 / 500,010 |
+| C: counted lines first, entries by key, winners' lines in one pass | **3.2** | 0 / 0 | **57.6** | 140,000 / 100,000 |
+
+Each form's rows equal `recentHandEntries`' own (the harness checks). A fails the far case, and its near case reads 5 × the entity's index (over
+qa's 4 × own bound). **C is built:** one read of the lines on counted accounts (`journal_line_account_idx`, entity and account), each
+candidate entry by `journal_entry_pkey` (1 row a loop), the newest live hand entries up to the limit, then the winners' lines by
+`entry_id = ANY(<their ids>)`, one loop. Its cost grows with the lines on counted accounts (bank lines included), once each, not with
+entries × lines. tests/db/dashboard-hand-book (near and far, as loaded and analyzed) and page-reads-plan are green on it.
