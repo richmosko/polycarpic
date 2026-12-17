@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Couple persona
-- **Issue:** `POLY-202` (cairn), Standard tier
-- **Milestone:** `POLY-M2c`
-- **Branch:** `feature/poly-202-couple-persona`
-- **Started:** 2026-12-17
-- **Goal:** a seeded couple and their household, with transfers between the three, so that transfer matching has real data to work on.
-- **Status:** In Progress. The last issue of the overnight grant of 2026-12-17; it may be merged on green. Then stop for the Principal.
+_None. POLY-202 (Couple persona) merged 2026-12-17 via PR [#260](https://github.com/richmosko/polycarpic/pull/260) — ARCH 1.67.3, no migration; the run on staging is the Principal's (POLY-71); follow-up on POLY-252._
+
+- **Next:** the overnight grant of 2026-12-17 ends here. The Principal picks the next issue of POLY-M2c and its tier (POLY-204, POLY-221, POLY-196).
 
 - **Before it:** POLY-244 (Page and search speed) merged 2026-12-17 via PR [#259](https://github.com/richmosko/polycarpic/pull/259) — ARCH 1.67.2, SECURITY 1.63.0, no migration; follow-up on POLY-251.
 

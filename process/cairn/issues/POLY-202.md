@@ -1,14 +1,14 @@
 ---
 id: POLY-202
 title: Couple persona
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: [POLY-201]
 assignee: null
 labels: [import]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/260
 created: 2026-12-08
 updated: 2026-12-17
 ---
@@ -50,3 +50,7 @@ From POLY-201's review (`process/cairn/reviews/POLY-201/arch-review.md`, A5). Th
 ### @team-lead — 2026-12-17
 
 Feature started. Branch: `feature/poly-202-couple-persona`. Standard tier; the lead's plan is in the body.
+
+### @team-lead — 2026-12-17
+
+PR opened: https://github.com/richmosko/polycarpic/pull/260. Closes when it merges. The staging criterion stays open here: the run on staging writes to staging, so it is the Principal's (`process/cairn/reviews/POLY-202/staging-steps.md`, route A); POLY-71 needs it.
