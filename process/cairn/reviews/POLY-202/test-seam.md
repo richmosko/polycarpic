@@ -4,8 +4,8 @@ The names the tests import. A change goes to qa-202 by message before the build;
 
 ## Module
 
-`packages/import/src/personas/couple.ts` (the three profiles, `COUPLE`, `COUPLE_TRANSFERS`; re-exported from `index.ts`) and
-`packages/import/src/personas/couple-expected.ts` (`coupleExpected`, the leg and pair types, `COUPLE_HARD_CASES`; in no index).
+`packages/import/src/personas/couple.ts` exports everything below and is in no index (the expected answer must not reach a service bundle);
+`personas/index.ts` re-exports the three profiles only. The transfer book is `couple-book.ts`.
 `PersonaProfile.crossTransfers?: TransferBook` carries the cross-profile transfers (backend-lead's choice).
 
 ```ts
@@ -35,6 +35,7 @@ export const COUPLE_HARD_CASES: {
 
 ## What the tests read from rows
 
+- Two expected legs may share one (provider, account, date, amount); the rows there number the expected legs there.
 - Rows come only through `personaAdapter(profile, opener).fetchTransactions` and `PERSONAS`; the pairs are checked against rows by (provider, accountRef, postedDate, amount), not by payload.
 - Cross-profile legs carry `providerCategory` `TRANSFER_OUT_ACCOUNT_TRANSFER` / `TRANSFER_IN_ACCOUNT_TRANSFER`. A profile's own `transfers` (same-day, inside one profile) are told apart by `payload.key` being one of that profile's `transfers[].id`; every other transfer-category row must be a leg in `coupleExpected`.
 - Lag: business days from out date to in date is 1, 2 or 3; at least two different lags occur over the history. No leg (out or in) is on a Saturday or Sunday.

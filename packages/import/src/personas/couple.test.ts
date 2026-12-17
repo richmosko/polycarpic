@@ -4,8 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Opener, Sealed } from '@poly/secrets';
 import type { Range, RawTxn } from '../adapter.ts';
-import { COUPLE, persona2a, persona2b, persona2h } from './couple.ts';
-import { COUPLE_HARD_CASES, coupleExpected, type CoupleLeg, type CouplePair } from './couple-expected.ts';
+import { COUPLE, COUPLE_HARD_CASES, coupleExpected, persona2a, persona2b, persona2h, type CoupleLeg, type CouplePair } from './couple.ts';
 import { PERSONAS, personaAdapter } from './index.ts';
 import type { PersonaProfile } from './profile.ts';
 
@@ -40,6 +39,12 @@ const profileOf = (provider: string) => COUPLE.find((p) => p.id === provider)!;
 const at = async (l: CoupleLeg) => (await history(profileOf(l.provider), l.accountRef)).filter((r) => r.postedDate === l.date && cents(r.amount) === l.amountCents);
 const legKey = (provider: string, ref: string, date: string, c: number) => `${provider}|${ref}|${date}|${c}`;
 const pairsIn = (r: Range) => coupleExpected(r).pairs;
+/** How many expected legs (pairs and unmatched, sent from a fortnight before W) sit at a leg's place. */
+let allLegs: CoupleLeg[] | undefined;
+const legsAt = (l: CoupleLeg) => {
+  if (!allLegs) { const { pairs, unmatched } = coupleExpected({ from: addDays(W.from, -14), to: W.to }); allLegs = [...pairs.flatMap((p) => [p.out, p.in]), ...unmatched.map((u) => u.out)]; }
+  return allLegs.filter((x) => legKey(x.provider, x.accountRef, x.date, x.amountCents) === legKey(l.provider, l.accountRef, l.date, l.amountCents)).length;
+};
 const pairOf = (id: string): CouplePair[] => pairsIn(W).filter((p) => p.transferId === id);
 
 describe('the three profiles', () => {
@@ -87,8 +92,9 @@ describe('the three profiles', () => {
       for (const p of mine) {
         expect(who.accounts.some((a) => a.ref === p.out.accountRef)).toBe(true);
         expect(persona2h.accounts.find((a) => a.ref === p.in.accountRef)?.kind).toBe('checking');
-        expect(await at(p.out), `${p.transferId} out ${p.out.date}`).toHaveLength(1);
-        expect(await at(p.in), `${p.transferId} in ${p.in.date}`).toHaveLength(1);
+        // Two expected legs may share a place (bothToHousehold arriving on one day): one row per expected leg there, no more, no fewer.
+        expect(await at(p.out), `${p.transferId} out ${p.out.date}`).toHaveLength(legsAt(p.out));
+        expect(await at(p.in), `${p.transferId} in ${p.in.date}`).toHaveLength(legsAt(p.in));
       }
     }
   });

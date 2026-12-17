@@ -28,7 +28,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await H.close(); });
 
-const create = async (who: Who, name: string, type: 'household', taxClassification: string) => {
+const create = async (who: Who, name: string, type: 'person' | 'household', taxClassification: string) => {
   const r = await w.api('POST', '/api/v1/entities', { handle: who.handle, body: { name, type, taxClassification } });
   expect(r.status, r.text).toBe(201);
   return r.body.id as string;
@@ -135,5 +135,16 @@ describe('the staging steps, through the routes', () => {
     expect(await seen(ann, household)).toBeGreaterThan(0);
     expect(await seen(ben, household)).toBe(count(`SELECT count(*) FROM public.raw_transaction WHERE entity_id = '${household}'`));
     expect(await seen(ann, personA)).toBeGreaterThan(0); // control: one's own rows are visible
+  });
+
+  it('route A (one sign-in): the user creates two further Persons beside their own, each owned by them and not their own Person [red if: a user may hold one Person only]', async () => {
+    const solo = w.signedIn(H.db, { name: 'Sam Solo' });
+    expect((await w.api('GET', '/api/v1/entities', { handle: solo.handle })).status).toBe(200);
+    const ann = await create(solo, 'Ann', 'person', 'individual');
+    const ben = await create(solo, 'Ben', 'person', 'individual');
+    const r = await w.api('GET', '/api/v1/entities', { handle: solo.handle });
+    const mine = (r.body as { id: string; type: string; role: string; ownPerson: boolean }[]).map((e) => [e.id, e.type, e.role, e.ownPerson]);
+    expect(mine.filter((e) => e[3] === true)).toHaveLength(1);
+    for (const id of [ann, ben]) expect(mine.find((e) => e[0] === id)).toEqual([id, 'person', 'owner', false]);
   });
 });
