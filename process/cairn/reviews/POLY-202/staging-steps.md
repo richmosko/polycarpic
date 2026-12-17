@@ -63,7 +63,7 @@ The worker polls every hour and imports the last 30 days; the rows are then on *
 
 - Each entity holds its own rows: Ann's salary in Ann, Ben's in Ben, rent, utilities and groceries in the Household's joint account.
 - Each person's monthly contribution leaves their own checking and arrives in the joint account one to three business days later.
-- One small transfer a month leaves a person's account and never arrives: the aged Cash in Transit item POLY-71 must find.
+- One small transfer every four weeks ($37.50) leaves Ann's checking and never arrives: the aged Cash in Transit item POLY-71 must find.
 - Route B only: as A, B's own Person is not in the entity selector; as B, A's is not.
 
 ## Undoing it
