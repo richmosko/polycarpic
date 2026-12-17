@@ -52,6 +52,31 @@ async function find(page: Page, q: string): Promise<void> {
   await expect(results(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 10_000 });
 }
 /** Every search request a page sends, with how many were outstanding at once. */
+/**
+ * POLY-244 item 8: search fetches in flight as the page itself sees them, counted where the page aborts them. The page aborts the previous
+ * fetch and sends the next one in the same task; Playwright reports the aborted request's `requestfailed` and the next `request` 0 to 2 ms
+ * apart and in either order, so a count built on those events reads 2 now and then (CI run 50014414929) though the page never had two.
+ * Here a fetch stops counting at its signal's abort event (synchronous, before the next fetch is sent) or when it settles.
+ */
+async function pageInFlight(page: Page, path: string): Promise<() => Promise<number>> {
+  await page.evaluate((p) => {
+    const s = ((window as any).__inFlight = { out: 0, max: 0 });
+    const f = window.fetch.bind(window);
+    window.fetch = (input: any, init?: any) => {
+      if (!String(input?.url ?? input).includes(p)) return f(input, init);
+      let open = true;
+      const end = () => { if (open) { open = false; s.out--; } };
+      s.out++;
+      s.max = Math.max(s.max, s.out);
+      init?.signal?.addEventListener('abort', end);
+      const r = f(input, init);
+      r.then(end, end);
+      return r;
+    };
+  }, path);
+  return () => page.evaluate(() => (window as any).__inFlight.max as number);
+}
+
 function watchSearch(page: Page): { sent: string[]; failed: string[]; statuses: number[]; maxOutstanding: () => number } {
   const sent: string[] = [];
   const failed: string[] = [];
@@ -321,10 +346,12 @@ test.describe('SC5 (c): typing and two tabs show no error', () => {
     await home(page);
     await page.route(`**${SEARCH_PATH}`, async (r) => { await sleep(700); await r.continue().catch(() => {}); });
     await open(page);
+    const inFlight = await pageInFlight(page, SEARCH_PATH);
     const watch = watchSearch(page);
     for (const part of ['co', 'b', 'a', 'l', 't']) { await field(page).pressSequentially(part); await sleep(260); }
     await expect(optionsIn(group(page, /^Posted entries/)).first()).toContainText('Cobalt Mart', { timeout: 15_000 });
-    expect(watch.maxOutstanding()).toBe(1);
+    expect(await inFlight(), 'search fetches in flight at once, counted in the page').toBe(1);
+    expect(watch.sent.length, 'a fetch for each pause in the typing').toBeGreaterThan(1);
     expect(watch.failed.length, 'earlier fetches were aborted').toBeGreaterThan(0);
     await expect(dialog(page).getByRole('alert')).toHaveCount(0);
     await page.unroute(`**${SEARCH_PATH}`);
