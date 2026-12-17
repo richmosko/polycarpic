@@ -52,8 +52,11 @@ export function plantObject(fake: Fake, major: string, dir: Dir, name: string, d
 }
 
 /** The real sets the globalSetup took (A nightly, B later poisoned nightly, P premigration, WAL) and the poison string. Read-only fixture files. */
-export function fixtures(): { A: Files; B: Files; P: Files; WAL: Files; F: Files; WALF: Files; poison: string } {
+export function fixtures(): { A: Files; B: Files; P: Files; WAL: Files; WALBARE: Files; WALH: Files; F: Files; WALF: Files; beat: string; poison: string } {
   const root = process.env.POLY99_FIXTURES!;
   const load = (d: string): Files => Object.fromEntries(readdirSync(join(root, d)).map((n) => [n, readFileSync(join(root, d, n))]));
-  return { A: load('A'), B: load('B'), P: load('P'), WAL: load('WAL'), F: load('F'), WALF: load('WALF'), poison: readFileSync(join(root, 'poison'), 'utf8') };
+  // POLY-190 C1: WAL is A's WAL as production leaves it, with heartbeat commits (WALBARE, then WALH's three heartbeat segments), so DR4 has a
+  // restore point. WALBARE alone holds no commit after the base (ruling §1 case d). beat: the last heartbeat's commit time (UTC, to the second).
+  const bare = load('WAL'), beats = load('WALH');
+  return { A: load('A'), B: load('B'), P: load('P'), WAL: { ...bare, ...beats }, WALBARE: bare, WALH: beats, F: load('F'), WALF: load('WALF'), beat: readFileSync(join(root, 'beat'), 'utf8').trim(), poison: readFileSync(join(root, 'poison'), 'utf8') };
 }

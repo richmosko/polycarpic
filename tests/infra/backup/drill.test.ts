@@ -85,7 +85,8 @@ describe('drill.sh on the real set (R8: DR1-DR12, the last line, --report): two 
     expect(dr9.map((l) => l.kind)).toEqual(['PASS', 'PASS']);
     const COUNTS = '2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, ' + TRIGGER_COUNT + ' of ' + TRIGGER_COUNT + ' ledger triggers armed \\(migrations: ' + MIGRATIONS + '\\); newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ';
     expect(dr9.find((l) => /^"?dump: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?dump: ${COUNTS}"?$`));
-    expect(dr9.find((l) => /^"?base: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?base: ${COUNTS} \\(\\d+ min before ${before[1]}, --before\\)$`)); // L5 on the base only, T and its source named (R15 result texts, exact)
+    expect(dr9.find((l) => /^"?base: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?base: ${COUNTS}"?$`)); // POLY-190: L5 removed, the newest entry is information on both lines
+    expect(c.DR4?.text, 'DR4 reads the restore point from the heartbeat the WAL carries').toMatch(new RegExp(`; it replayed to \\S+ \\(\\d+ min (before|after) ${before[1]}, --before; limit 10 min\\)$`));
     // POLY-109 ruling §7: one DR12 line per instance, counts only (H27)
     expect(lines(r.out, 'DR12').map((l) => `${l.kind} ${l.text}`).sort()).toEqual(['PASS base: 2 entities, 7 entries chained and verified (verify.sql)', 'PASS dump: 2 entities, 7 entries chained and verified (verify.sql)']);
     expect(c.DR8?.text, 'DR8 counts the one session the stack planted').toMatch(/\b1 sessions? counted/);

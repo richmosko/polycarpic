@@ -73,7 +73,7 @@ describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real r
       const l = inst(dr9, which);
       expect(l?.text, JSON.stringify(dr9)).toMatch(/\bL4\b/);
       expect(l?.text).toMatch(/journal_entry_90_append_only[^,;]*\bD\b/); // the mode found: the non-default mode travelled through the dump's post-data and the base backup
-      expect(l?.text).not.toMatch(/\bL[0-3]\b|\bL5\b/); // nothing else is wrong with the ledger
+      expect(l?.text).not.toMatch(/\bL[0-3]\b/); // nothing else is wrong with the ledger (POLY-190: no L5 any more)
       expect(l?.text).not.toMatch(/journal_entry_(05|91|10|20|30)_/); // and no other trigger is named
     }
     expect(c.DR4?.kind, `DR4: ${JSON.stringify(c.DR4)}`).toBe('PASS'); // the run selected the faulted set and recovered its base through its WAL

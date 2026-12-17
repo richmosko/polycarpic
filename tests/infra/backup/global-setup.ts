@@ -30,6 +30,16 @@ export default async function setup() {
     s.superSql('SELECT pg_switch_wal()');
     for (let i = 0; i < 60; i++) { if (s.ls('wal').some((n) => /^wal-\d+-\d+-[0-9A-F]{24}\.age$/.test(n))) { sh('sleep', ['3']); break; } sh('sleep', ['2']); }
     put('A', collect(s, 'dump')); put('WAL', collect(s, 'wal')); s.clearSpool();
+    // POLY-190 C1 (drill-dr4.test.ts): WALH continues WAL with three segments, each closed by a switch after one heartbeat commit (the walbeat
+    // unit's statement). The last commit's time is R; the last segment ends on a switch, so replay ends exactly on a segment boundary.
+    let beat = '';
+    for (let k = 0; k < 3; k++) {
+      beat = s.superSql(`SELECT pg_catalog.pg_current_xact_id(); SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`).trim().split('\n').pop()!;
+      const before = s.ls('wal').length;
+      s.superSql('SELECT pg_switch_wal()');
+      for (let i = 0; i < 60; i++) { if (s.ls('wal').length > before) { sh('sleep', ['3']); break; } sh('sleep', ['2']); }
+    }
+    put('WALH', collect(s, 'wal')); s.clearSpool();
     const poison = `POISONED-${Math.random().toString(36).slice(2, 10)}`;
     s.superSql(`UPDATE public.canary_t SET v = '${poison}'`);
     nightly();
@@ -47,6 +57,7 @@ export default async function setup() {
     s.superSql('ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_90_append_only');
     try {
       nightly();
+      s.superSql('SELECT pg_catalog.pg_current_xact_id()'); // POLY-190 C1: a heartbeat commit after the base, so DR4 has a restore point in WALF
       s.superSql('SELECT pg_switch_wal()');
       for (let i = 0; i < 60; i++) { if (s.ls('wal').some((n) => /^wal-\d+-\d+-[0-9A-F]{24}\.age$/.test(n))) { sh('sleep', ['3']); break; } sh('sleep', ['2']); }
       put('F', collect(s, 'dump')); put('WALF', collect(s, 'wal')); s.clearSpool();
@@ -57,6 +68,7 @@ export default async function setup() {
          WHERE c.entity_id = (SELECT id FROM public.entity WHERE name = 'seed-B')`));
     }
     writeFileSync(join(fx, 'poison'), poison);
+    writeFileSync(join(fx, 'beat'), beat);
     writeFileSync(join(s.dir, 'stack.json'), JSON.stringify(s.info));
     writeFileSync(join(s.dir, 'fake.json'), JSON.stringify({ name: fake.name, nativeUrl: fake.nativeUrl }));
     process.env.POLY99_INFO = join(s.dir, 'stack.json');
