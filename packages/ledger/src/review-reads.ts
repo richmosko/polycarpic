@@ -10,17 +10,22 @@ export async function adjustmentMatches(tx: Tx, entityId: string, rawIds: readon
   const out = new Map<string, AdjustmentMatch>();
   if (rawIds.length === 0) return out;
   const res = await tx.execute<{ raw: string; id: string; journal_number: string; date: string; amount: string }>(sql`
-    SELECT DISTINCT ON (r.id) r.id AS raw, e.id, e.journal_number::text, e.posting_date::text AS date, round(l.native_amount, 2)::text AS amount
-      FROM public.raw_transaction r
-      JOIN public.provider_account p ON p.entity_id = ${entityId}::uuid AND p.id = r.provider_account_id
-      JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.custodial_account_id = p.custodial_account_id
-      JOIN public.journal_line l ON l.entity_id = ${entityId}::uuid AND l.account_id = a.id
-      JOIN public.journal_entry e ON e.entity_id = ${entityId}::uuid AND e.id = l.entry_id
-     WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})
-       AND e.source_ref = 'adjustment' AND e.reverses_entry_id IS NULL AND l.native_amount = r.amount
-       AND abs(e.posting_date - r.posted_date) <= 1
-       AND NOT EXISTS (SELECT 1 FROM public.journal_entry x WHERE x.entity_id = ${entityId}::uuid AND x.reverses_entry_id = e.id)
-     ORDER BY r.id, abs(e.posting_date - r.posted_date), e.journal_number DESC`);
+    -- POLY-238: the rows asked about, and the entity's live entries of the kind, each read once; matched in memory, never re-read per row.
+    WITH rr AS MATERIALIZED (
+      SELECT r.id, r.amount, r.posted_date, a.id AS account_id
+        FROM public.raw_transaction r
+        JOIN public.provider_account p ON p.entity_id = ${entityId}::uuid AND p.id = r.provider_account_id
+        JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.custodial_account_id = p.custodial_account_id
+       WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})),
+    j AS MATERIALIZED (
+      SELECT e.id, e.journal_number, e.posting_date, l.account_id, l.native_amount
+        FROM public.journal_entry e
+        CROSS JOIN LATERAL (SELECT l.account_id, l.native_amount FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = e.id OFFSET 0) l
+       WHERE e.entity_id = ${entityId}::uuid AND e.source_ref = 'adjustment' AND e.reverses_entry_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM public.journal_entry x WHERE x.entity_id = ${entityId}::uuid AND x.reverses_entry_id = e.id OFFSET 0))
+    SELECT DISTINCT ON (rr.id) rr.id AS raw, j.id, j.journal_number::text, j.posting_date::text AS date, round(j.native_amount, 2)::text AS amount
+      FROM rr JOIN j ON j.account_id = rr.account_id AND j.native_amount = rr.amount AND abs(j.posting_date - rr.posted_date) <= 1
+     ORDER BY rr.id, abs(j.posting_date - rr.posted_date), j.journal_number DESC`);
   for (const m of res.rows) out.set(m.raw, { entryId: m.id, journalNumber: m.journal_number, date: m.date, amount: m.amount });
   return out;
 }
@@ -30,16 +35,22 @@ export async function openingsBefore(tx: Tx, entityId: string, rawIds: readonly 
   const out = new Map<string, OpeningBefore>();
   if (rawIds.length === 0) return out;
   const res = await tx.execute<{ raw: string; journal_number: string; date: string }>(sql`
-    SELECT DISTINCT ON (r.id) r.id AS raw, o.journal_number::text, o.posting_date::text AS date
-      FROM public.raw_transaction r
-      JOIN public.provider_account p ON p.entity_id = ${entityId}::uuid AND p.id = r.provider_account_id
-      JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.custodial_account_id = p.custodial_account_id
-      JOIN public.journal_line l ON l.entity_id = ${entityId}::uuid AND l.account_id = a.id
-      JOIN public.journal_entry o ON o.entity_id = ${entityId}::uuid AND o.id = l.entry_id
-     WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})
-       AND o.source_ref = 'opening' AND o.reverses_entry_id IS NULL AND r.posted_date <= o.posting_date
-       AND NOT EXISTS (SELECT 1 FROM public.journal_entry x WHERE x.entity_id = ${entityId}::uuid AND x.reverses_entry_id = o.id)
-     ORDER BY r.id, o.posting_date DESC, o.journal_number DESC`);
+    -- POLY-238: the rows asked about, and the entity's live entries of the kind, each read once; matched in memory, never re-read per row.
+    WITH rr AS MATERIALIZED (
+      SELECT r.id, r.amount, r.posted_date, a.id AS account_id
+        FROM public.raw_transaction r
+        JOIN public.provider_account p ON p.entity_id = ${entityId}::uuid AND p.id = r.provider_account_id
+        JOIN public.ledger_account a ON a.entity_id = ${entityId}::uuid AND a.custodial_account_id = p.custodial_account_id
+       WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})),
+    j AS MATERIALIZED (
+      SELECT o.id, o.journal_number, o.posting_date, l.account_id, l.native_amount
+        FROM public.journal_entry o
+        CROSS JOIN LATERAL (SELECT l.account_id, l.native_amount FROM public.journal_line l WHERE l.entity_id = ${entityId}::uuid AND l.entry_id = o.id OFFSET 0) l
+       WHERE o.entity_id = ${entityId}::uuid AND o.source_ref = 'opening' AND o.reverses_entry_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM public.journal_entry x WHERE x.entity_id = ${entityId}::uuid AND x.reverses_entry_id = o.id OFFSET 0))
+    SELECT DISTINCT ON (rr.id) rr.id AS raw, j.journal_number::text, j.posting_date::text AS date
+      FROM rr JOIN j ON j.account_id = rr.account_id AND rr.posted_date <= j.posting_date
+     ORDER BY rr.id, j.posting_date DESC, j.journal_number DESC`);
   for (const m of res.rows) out.set(m.raw, { journalNumber: m.journal_number, date: m.date });
   return out;
 }
