@@ -1,5 +1,5 @@
 import { listMyEntities, listMyOffers, mySecondStep } from '@poly/auth/web';
-import { entityReadSettings, withSession } from '@poly/db';
+import { withEntityRead } from '@poly/db';
 import { accountGroups, balanceSheet, lastFed, liabilityAccounts, netWorth, netWorthSeries, rowSeries } from '@poly/ledger';
 import { recentActivity } from '@poly/posting';
 import { error } from '@sveltejs/kit';
@@ -34,9 +34,8 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
   // One clock for the load: asOf here, and the "Fed N ago" lines on the rows.
   const now = new Date();
   const asOf = now.toISOString().slice(0, 10);
-  // POLY-238: the read transaction's planner settings (SECURITY C-97), before its first table read.
-  const r = await withSession(handle, async (tx) => {
-    await entityReadSettings(tx);
+  // POLY-238: the read transaction's planner settings (SECURITY C-97), before its first table read (withEntityRead).
+  const r = await withEntityRead(handle, async (tx) => {
     return {
       worth: await netWorth(tx, current, asOf),
       month: await netWorthSeries(tx, current, asOf, '1m'),

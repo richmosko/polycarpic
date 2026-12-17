@@ -2,7 +2,7 @@
 // the rate limit, the entity id (malformed is 404), then one transaction. A refusal leaves nothing. The log carries ids and counts, never an amount, a text or an account.
 import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';
-import { withSession } from '@poly/db';
+import { withEntityRead, withSession } from '@poly/db';
 import { journalEntries, postAdjustment, postManualEntry, postOpeningBalance } from '@poly/ledger';
 import { readCappedBody, refuse, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { entityParams, JOURNAL_BODY_MAX_BYTES, journalList, journalPostBody } from '../../../../../../lib/api/schemas.ts';
@@ -50,7 +50,7 @@ export const GET: RequestHandler = ({ locals, params, request, url }) =>
     if (!ids.success) return refuse(404, 'not_found');
     const query = { from: q(url, 'from'), to: q(url, 'to'), sort: q(url, 'sort'), page: q(url, 'page'), size: q(url, 'size'), focus: q(url, 'focus') };
     try {
-      const list = await withSession(handle, (tx) => journalEntries(tx, ids.data.id, query));
+      const list = await withEntityRead(handle, (tx) => journalEntries(tx, ids.data.id, query));
       return reply(200, journalList.parse(list));
     } catch (e) {
       return answerLedgerRead(e);

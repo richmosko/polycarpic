@@ -1,7 +1,7 @@
 // Possible duplicates of an adjustment (POLY-216 ruling R10, §5, SC10): advice for the Adjust balance dialog, never a control. A manager or owner only: a member
 // below manager is 403, anyone else and any account that is not the entity's the one 404. It reads as the caller under row-level security and logs no query value.
 import { HttpError } from '@poly/auth/web';
-import { withSession } from '@poly/db';
+import { withEntityRead } from '@poly/db';
 import { duplicateCandidates } from '@poly/ledger';
 import { refuse, reply, withHandle } from '../../../../../../../../lib/api/respond.ts';
 import { duplicatesAnswer, duplicatesParams, duplicatesQuery } from '../../../../../../../../lib/api/schemas.ts';
@@ -18,7 +18,7 @@ export const GET: RequestHandler = ({ locals, params, url, request }) =>
     if (!q.success) return refuse(400, 'invalid');
     const { id: entityId, ca } = ids.data;
     try {
-      const candidates = await withSession(handle, (tx) => duplicateCandidates(tx, entityId, ca, q.data));
+      const candidates = await withEntityRead(handle, (tx) => duplicateCandidates(tx, entityId, ca, q.data));
       return reply(200, duplicatesAnswer.parse({ candidates }));
     } catch (e) {
       const answer = await answerJournalRefusal(e, handle, entityId);

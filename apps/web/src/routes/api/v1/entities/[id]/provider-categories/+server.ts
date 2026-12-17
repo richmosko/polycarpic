@@ -1,7 +1,7 @@
 // The bank's categories and the entity's mapping of them (POLY-65 ruling §8, Addendum 3): the list for any member, and the map, remap or clear
 // command for a manager or owner. A viewer, a non-member and an unknown entity or account answer `not_found` (S22). The bank's text is not logged.
 import { createLogger } from '@poly/config/log';
-import { withSession } from '@poly/db';
+import { withEntityRead, withSession } from '@poly/db';
 import { bankCategories, BankCategoryBadAccount, BankCategoryRefused, BankCategoryStale, setBankCategory } from '@poly/posting';
 import { readBody, refuse, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { entityParams, providerCategoryList, providerCategoryMapped, putProviderCategoryBody } from '../../../../../../lib/api/schemas.ts';
@@ -21,7 +21,7 @@ export const GET: RequestHandler = ({ locals, params }) =>
     const entityId = entityOf(params);
     if (!entityId) return refuse(404, 'not_found');
     try {
-      const list = await withSession(handle, (tx) => bankCategories(tx, entityId));
+      const list = await withEntityRead(handle, (tx) => bankCategories(tx, entityId));
       return reply(200, providerCategoryList.parse(list));
     } catch (e) {
       if (e instanceof BankCategoryRefused) return refuse(404, 'not_found');

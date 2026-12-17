@@ -8,9 +8,8 @@ const HANDLE = 'h'.repeat(43);
 const list = { forReview: [], posted: [], counts: { forReview: 0, posted: 0 }, lastImportAt: null, canPost: true, accounts: [] };
 const calls: { reads: unknown[][]; handles: string[] } = { reads: [], handles: [] };
 vi.mock('@poly/db', () => ({
-  // POLY-238: the load sets the read transaction's planner settings first; nothing to set on a fake transaction.
-  entityReadSettings: async () => {},
-  withSession: async (h: string, fn: (tx: unknown) => unknown) => {
+  // POLY-244: the load reads through withEntityRead (withSession plus the read settings); nothing to set on a fake transaction.
+  withEntityRead: async (h: string, fn: (tx: unknown) => unknown) => {
     calls.handles.push(h);
     return fn({});
   },

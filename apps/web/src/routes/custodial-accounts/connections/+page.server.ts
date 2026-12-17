@@ -1,5 +1,5 @@
 import { mySecondStep } from '@poly/auth/web';
-import { withSession } from '@poly/db';
+import { withEntityRead } from '@poly/db';
 import { custodialSummary, linkedInfo } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
 import { readConnections } from '../../../lib/connections/api';
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
   const asOf = new Date().toISOString().slice(0, 10);
   // A manager's map needs each account's feed: the open feed's start, the latest entry by hand and where the last feed ended (POLY-220 §4).
   const manager = entry.role === 'owner' || entry.role === 'manager';
-  const { items, infos } = await withSession(handle, async (tx) => ({ items: await custodialSummary(tx, current, asOf), infos: manager ? await linkedInfo(tx, current, true) : [] }));
+  const { items, infos } = await withEntityRead(handle, async (tx) => ({ items: await custodialSummary(tx, current, asOf), infos: manager ? await linkedInfo(tx, current, true) : [] }));
   const feedOf = new Map(infos.map((f) => [f.custodialId, f]));
   targets = items.map((i) => {
     const f = feedOf.get(i.id);

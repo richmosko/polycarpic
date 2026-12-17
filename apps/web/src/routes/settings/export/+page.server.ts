@@ -1,5 +1,5 @@
 import { listMyEntities, mySecondStep } from '@poly/auth/web';
-import { withSession } from '@poly/db';
+import { withEntityRead } from '@poly/db';
 import { exportPage } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
   const [own, step, reads] = await Promise.all([
     listMyEntities(handle),
     mySecondStep(handle),
-    withSession(handle, (tx) => exportPage(tx, id)),
+    withEntityRead(handle, (tx) => exportPage(tx, id)),
   ]);
   const name = own.find((e) => e.id === id)?.name ?? entry.name;
   const { secondStep: s } = step;

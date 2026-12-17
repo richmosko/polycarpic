@@ -1,7 +1,7 @@
 // An entity's custodial accounts (POLY-108 ruling §4): the list for any member, and the create command for a manager or owner. There is
 // no create control on any page this loop; the command is the API alone. A refusal is `not_found` and nothing more, and it logs nothing.
 import { createLogger } from '@poly/config/log';
-import { withSession } from '@poly/db';
+import { withEntityRead, withSession } from '@poly/db';
 import { createCustodialAccount, custodialSummary, LedgerRefused } from '@poly/ledger';
 import { readBody, refuse, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { createCustodialBody, custodialAccount, entityParams } from '../../../../../../lib/api/schemas.ts';
@@ -21,7 +21,7 @@ export const GET: RequestHandler = ({ locals, params }) =>
     const entityId = entityOf(params);
     if (!entityId) return refuse(404, 'not_found');
     const asOf = new Date().toISOString().slice(0, 10);
-    const items = await withSession(handle, (tx) => custodialSummary(tx, entityId, asOf));
+    const items = await withEntityRead(handle, (tx) => custodialSummary(tx, entityId, asOf));
     // RLS filters: a non-member's list is empty, the same answer as an empty entity.
     return reply(
       200,
