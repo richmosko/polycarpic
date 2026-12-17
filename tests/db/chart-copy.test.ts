@@ -181,12 +181,17 @@ describe('§2 reads: copySources', () => {
 });
 
 // Addendum 8 @ 8f57e8b3: an active row under an inactive parent (L4 reactivates a child with no parent condition) is skipped with its parent.
-// 5205 and 5210 go inactive, then 5200 (L2 met), then 5205 is reactivated. copyable is recursive, so copyChart, copyPreview and copySources agree.
+// 5205 and 5210 go inactive, then 5200 (L2 met), then 5205 is reactivated (since POLY-190 C9, planted: see the case). copyable is recursive, so copyChart, copyPreview and copySources agree.
 describe('Addendum 8: an active child under an inactive parent', () => {
   it('the copy succeeds; 5200 and 5205 are absent from the target, from Copy Preview and from copySources\' counts [red if: copyable is not recursive (the copy answers 500)]', async () => {
     const s = await createAs(f, O, 'trust');
     for (const n of ['5205', '5210', '5200']) await as((tx) => L.setAccountInactive(tx, s, idOf(s, n), true));
-    await as((tx) => L.setAccountInactive(tx, s, idOf(s, '5205'), false));
+    // POLY-190 C9 refuses this reactivation now; the state stays reachable from rows written before 0063 (a restore), so it is planted the way such
+    // a row arrives: the lifecycle trigger off for one superuser statement, then put back in the mode it had.
+    const mode = val(`SELECT tgenabled FROM pg_trigger WHERE tgrelid = 'public.ledger_account'::regclass AND tgname = 'ledger_account_45_lifecycle'`);
+    must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_45_lifecycle;
+      UPDATE public.ledger_account SET inactive_at = NULL WHERE id = '${idOf(s, '5205')}';
+      ALTER TABLE public.ledger_account ${mode === 'A' ? 'ENABLE ALWAYS' : 'ENABLE'} TRIGGER ledger_account_45_lifecycle; COMMIT;`, f.db);
     // the fixture's own check: the state Addendum 8 §1 says is reachable
     expect(rows(`SELECT number, (inactive_at IS NULL)::text FROM public.ledger_account WHERE entity_id = '${s}' AND number IN ('5200', '5205', '5210') ORDER BY number`))
       .toEqual([['5200', 'false'], ['5205', 'true'], ['5210', 'false']]);

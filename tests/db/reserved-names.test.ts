@@ -15,6 +15,10 @@ beforeAll(async () => { db = cloneMigrated(); connect(db); L = await import('../
 afterAll(() => disconnect());
 
 const RESERVED = refused(422, 'reserved_name');
+// POLY-190 C8: a zero-width space or a soft hyphen is refused as a name character before the reserved-name fold runs, so those two spellings answer
+// 422 bad_name; the name is refused either way (same status, nothing written, the body does not echo it).
+const BAD_NAME = refused(422, 'bad_name');
+const expected = (s: string) => (/[​­]/.test(s) ? BAD_NAME : RESERVED);
 const add = (w: World, parentId: string, name: string, taxTag?: string) =>
   api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId, name, ...(taxTag ? { taxTag } : {}) } });
 const patch = (w: World, id: string, body: unknown) => api('PATCH', `/api/v1/entities/${w.e}/accounts/${id}`, { handle: w.manager.handle, body });
@@ -33,7 +37,7 @@ describe('Add and rename in Equity refuse the two names, however spelled; the bo
     const equity = keyId(w, 'equity');
     for (const s of SPELLINGS(n)) {
       const r = await add(w, equity, s);
-      expect(refusal(r), JSON.stringify(s)).toEqual(RESERVED);
+      expect(refusal(r), JSON.stringify(s)).toEqual(expected(s));
       expect(r.text.toLowerCase()).not.toContain(n.toLowerCase().split(' ')[0]);
     }
     const ok = await add(w, equity, `${n} 2020`);
@@ -44,7 +48,7 @@ describe('Add and rename in Equity refuse the two names, however spelled; the bo
     const a = hand(w, keyId(w, 'equity'), '3000-001', { cls: 'equity', name: 'Owner capital' });
     for (const s of SPELLINGS(n)) {
       const r = await patch(w, a, { name: s });
-      expect(refusal(r), JSON.stringify(s)).toEqual(RESERVED);
+      expect(refusal(r), JSON.stringify(s)).toEqual(expected(s));
       expect(r.text.toLowerCase()).not.toContain(n.toLowerCase().split(' ')[0]);
     }
     expect(rowOf(db, a).name).toBe('Owner capital');

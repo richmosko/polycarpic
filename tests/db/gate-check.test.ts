@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
+import { gateSql } from './helpers/gate-sql';
 // `must` is the psql one (a connection per call, closed): helpers/sql keeps one pg.Client open per database, and one clone per plant
 // (over a hundred) exhausted the server's max_connections.
 import { must, psql, ROOT, server } from './helpers/pg';
@@ -209,7 +210,7 @@ plants.push(...plants137);
 // mapping is not on this path: it stays proven by the own-clone tests below, and by one plant per class sent through the real script.
 const PLANT_COUNT = 284; // the count before the restructure: 293 tests less the 9 that are not plants. A plant cannot drop out of the table silently.
 const SENTINEL_EVERY = 25;
-const GATE_SQL = readFileSync(join(ROOT, 'infra', 'postgres', 'gate-check.sql'), 'utf8').trim().replace(/;\s*$/, '');
+const GATE_SQL = gateSql().trim().replace(/;\s*$/, ''); // POLY-190: with the trigger list bound, as gate-check.sh binds it
 /** A plant must not end, nest or escape the transaction the batch rolls back (dollar-quoted bodies are text for the server, not statements). */
 export const ESCAPES = /\b(COMMIT|END|ROLLBACK|BEGIN|ALTER\s+SYSTEM|CONCURRENTLY|VACUUM)\b/i;
 export const outsideDollarQuotes = (sql: string): string => sql.replace(/\$\$[\s\S]*?\$\$/g, '$$$$');
