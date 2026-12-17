@@ -1,0 +1,42 @@
+# POLY-202 test seam (qa-engineer, for backend-lead)
+
+The names the tests import. A change goes to qa-202 by message before the build; this file is then re-committed whole.
+
+## Module
+
+`packages/import/src/personas/couple.ts`, re-exported from `packages/import/src/personas/index.ts`.
+
+```ts
+export const persona2a: PersonaProfile;   // id 'fake-persona-2a', a Person
+export const persona2b: PersonaProfile;   // id 'fake-persona-2b', a Person
+export const persona2h: PersonaProfile;   // id 'fake-persona-2h', the Household
+export const COUPLE = [persona2a, persona2b, persona2h] as const;
+
+/** One leg of a cross-profile transfer. amountCents is signed: negative out, positive in. */
+export interface CoupleLeg { provider: string; accountRef: string; date: string; amountCents: number }
+export interface CouplePair { transferId: string; out: CoupleLeg; in: CoupleLeg }
+export interface CoupleUnmatched { transferId: string; out: CoupleLeg }
+
+/** The expected answer for POLY-71: every pair whose out leg falls in `range` (its in leg may fall after), and every unmatched out leg in `range`. */
+export function coupleExpected(range: Range): { pairs: CouplePair[]; unmatched: CoupleUnmatched[] };
+
+/** The hard cases, by transfer id in the couple fixture. */
+export const COUPLE_HARD_CASES: {
+  sameAmountOneWeek: readonly [string, string]; // same sender account, same receiver account, same amount, sends within 7 days, both arrive
+  neverArrives: string;                          // sent, no other side in any profile
+  betweenPeople: string;                         // 2a -> 2b or 2b -> 2a
+  bothToHousehold: readonly [string, string];    // one from 2a, one from 2b, into 2h, same amount, same Mon-Sun week
+};
+```
+
+`PERSONAS` holds the three under their ids. `PersonaProfile.salary` and `.cardPayment` become optional; nothing else in the type changes for persona 1.
+
+## What the tests read from rows
+
+- Rows come only through `personaAdapter(profile, opener).fetchTransactions` and `PERSONAS`; the pairs are checked against rows by (provider, accountRef, postedDate, amount), not by payload.
+- Cross-profile legs carry `providerCategory` `TRANSFER_OUT_ACCOUNT_TRANSFER` / `TRANSFER_IN_ACCOUNT_TRANSFER`. A profile's own `transfers` (same-day, inside one profile) are told apart by `payload.key` being one of that profile's `transfers[].id`; every other transfer-category row must be a leg in `coupleExpected`.
+- Lag: business days from out date to in date is 1, 2 or 3; at least two different lags occur over the history. No leg (out or in) is on a Saturday or Sunday.
+- `neverArrives`: its out date is more than 3 business days before 2026-12-17, and inside `historyFrom..historyTo` of its sender.
+- Balances: every non-card account's running balance (opening plus rows, day by day over the whole history) stays above -$1,000; each card's stays above -$10,000.
+- Joint account: `persona2h` has a checking account, no salary, a recurring rent (`RENT_AND_UTILITIES_RENT`), at least one other `RENT_AND_UTILITIES_*` payee and a `FOOD_AND_DRINK_GROCERIES` spend category. Each person has a salary, a card account and spend categories on it.
+- Persona 1: the sha256 of all its rows over its whole history and all its balances is pinned in `persona-1-pin.test.ts`; it must not move.
