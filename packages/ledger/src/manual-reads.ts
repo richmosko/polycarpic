@@ -161,11 +161,14 @@ export interface ManualEntry {
 }
 
 /**
- * A live hand entry: marked manual, opening or adjustment, not a reversal and not reversed. dashboard.ts shares it. The caller writes
- * `e.entity_id = ${entityId}::uuid` beside it, in its own text (POLY-238: every read carries the page's filter where it is read).
+ * A live hand entry of `entityId`: marked manual, opening or adjustment, not a reversal and not reversed. dashboard.ts shares it. It carries
+ * the entity filter on `e` itself, so no caller can use it without one (POLY-244, seceng F2 on POLY-238). Callers still write
+ * `e.entity_id = ${entityId}::uuid` in their own text too (POLY-238: every read carries the page's filter where it is read); the planner
+ * folds the two equal constants into one index condition.
  */
 export const LIVE = (entityId: string) => sql`
-  e.source_ref IN ('manual', 'opening', 'adjustment') AND e.reverses_entry_id IS NULL
+  e.entity_id = ${entityId}::uuid
+  AND e.source_ref IN ('manual', 'opening', 'adjustment') AND e.reverses_entry_id IS NULL
   AND NOT EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = ${entityId}::uuid AND r.reverses_entry_id = e.id OFFSET 0)`;
 
 const list = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
