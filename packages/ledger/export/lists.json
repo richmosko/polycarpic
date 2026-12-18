@@ -106,7 +106,9 @@
       "range_from",
       "range_to",
       "inserted",
-      "duplicate"
+      "duplicate",
+      "failure_code",
+      "failure_rows"
     ],
     "public.journal_chain": [
       "entity_id",

@@ -60,6 +60,8 @@ export const IMPORT_GRANTS = [
   'poly_worker column public.import_batch.connection_id [INSERT]',
   'poly_worker column public.import_batch.duplicate [UPDATE]',
   'poly_worker column public.import_batch.entity_id [INSERT]',
+  'poly_worker column public.import_batch.failure_code [UPDATE]',
+  'poly_worker column public.import_batch.failure_rows [UPDATE]',
   'poly_worker column public.import_batch.finished_at [UPDATE]',
   'poly_worker column public.import_batch.inserted [UPDATE]',
   'poly_worker column public.import_batch.range_from [INSERT]',
