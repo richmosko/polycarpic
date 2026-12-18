@@ -7,7 +7,7 @@ base: db3649a37
 ---
 # POLY-204 ruling (architect)
 
-Read at db3649a37: `inventory.md`, `test-plan.md`, 0037/0038/0046/0064, `import-poll.ts`, `schedule.ts` (db and worker), `rate-limit.ts`, the unlink route, `list.ts`, `adapters.ts`, `log.schema.json`, the drawn `connections.html`/`settings.html`. Nothing run; every claim not cited to a file is tagged *(unmeasured)*. The lead's seven decisions stand; none is unsound. One addition to decision 2 (R3 below): the provider allowance bounds every run, the first import included, or a failing first import would call the provider every tick. ARCH §2.4, §3.1 and §7.7 carry the standing rules.
+Read at db3649a37: `inventory.md`, `test-plan.md`, 0037/0038/0046/0064, `import-poll.ts`, `schedule.ts` (db and worker), `rate-limit.ts`, the unlink route, `list.ts`, `adapters.ts`, `log.schema.json`, the drawn `connections.html`/`settings.html`. Nothing run; every claim not cited to a file is tagged *(unmeasured)*. The lead's decisions (1–7, and 8–10 in §5) stand; none is unsound. The drawing is DESIGN 0.65.0 (325e16393). One addition to decision 2 (R3 below): the provider allowance bounds every run, the first import included, or a failing first import would call the provider every tick. ARCH §2.4, §3.1 and §7.7 carry the standing rules.
 
 ## 1. The seven choices (7)
 
@@ -37,7 +37,7 @@ Read at db3649a37: `inventory.md`, `test-plan.md`, 0037/0038/0046/0064, `import-
 - `packages/import/src/schedule.ts` (new, shared by web and worker): `IMPORT_SCHEDULES = ['6h', '12h', 'daily', 'off'] as const`, `type ImportSchedule`, `DEFAULT_IMPORT_SCHEDULE = '6h'`, `SCHEDULE_SECONDS = { '6h': 21600, '12h': 43200, daily: 86400 }`, `readImportSchedule(tx, entityId)`, `writeImportSchedule(tx, entityId, schedule)`.
 - `packages/import/src/adapters.ts`: `interface SyncAllowance { perDay: number; minGapSeconds: number }`, `providerSyncAllowance(id): SyncAllowance`.
 - `apps/worker/src/jobs/import-due.ts`: `isDue(setting: DueSetting, lastRunAt: Date | null, now: Date): boolean`, `DueSetting = { schedule; syncRequested; firstImportPending; allowanceRunAt: Date | null; allowance: SyncAllowance }`. Order: (1) `lastRunAt` and `now - lastRunAt < minGap` → false; (2) `allowanceRunAt` and `now - allowanceRunAt < 24 h` → false; (3) `syncRequested || firstImportPending` → true; (4) `off` → false; (5) `lastRunAt === null` → true; (6) `now - lastRunAt >= SCHEDULE_SECONDS` → true (equal is due).
-- `packages/import/src/list.ts`: `ASK_AGAIN_AFTER_MS = 120_000`; `unlink-reread.ts`'s `REREAD_FOR_MS` is set from it; the test checks both against the literal `120_000`.
+- `packages/import/src/list.ts`: `RETRY_UNLINK_AFTER_MS = 120_000`; `unlink-reread.ts`'s `REREAD_FOR_MS` is set from it; the test checks both against the literal `120_000`.
 
 **Migration 0065** (one file)
 - `public.entity_import_settings (entity_id uuid PK, FK entity, schedule text NOT NULL CHECK (schedule IN ('6h','12h','daily','off')), updated_at timestamptz NOT NULL DEFAULT now())`, RLS forced. Joins every list `provider_category_map` is on (policies, purge policies, write_seq, export list, permission-matrix probe, truncate guard): grep that table, copy each membership.
@@ -52,12 +52,18 @@ Read at db3649a37: `inventory.md`, `test-plan.md`, 0037/0038/0046/0064, `import-
 - `POST /api/v1/entities/{id}/connections/{cid}/sync`, `LimitedAction 'sync'` (default 10/30 per minute). 202 `{ id, state: 'queued', requestedAt }` for `queued` and `open`; 404 `not_found`; 409 `link_unhealthy`; 429 `too_many` (route); **429 `{ code: 'provider_limit', retryAt }`** (ISO-8601 UTC, via `reply`, not `HttpError`).
 - `GET /api/v1/entities/{id}/import-schedule` → 200 `{ schedule, isDefault }`; 404 `not_found` below manager.
 - `PUT` same path, `LimitedAction 'schedule'` (10/30), strict body `{ schedule }` → 200 `{ schedule }`; 404 `not_found` below manager (checked before the body); 400 `invalid`; 429 `too_many`. No step-up.
-- Ask-again reuses `DELETE …/connections/{cid}` unchanged.
+- Retry unlink reuses `DELETE …/connections/{cid}` unchanged: same limit, same step-up (403 `step_up_required`), same who-rule (D8).
 
-**Page data.** `ConnectionView` gains `canSync` (manager+, linked, health ok), `syncRequestedAt: string | null` (pending only, linked only), `syncFreeAt: string | null` (the drawn "available again at": the same `retry_at` rule computed in `list.ts` from the connection's batches and `providerSyncAllowance`, null when free; display only, the definer decides), `canAskAgain` (`state = 'unlinking'` and revoke `requested_at <= now() - 120 s` and the `can_unlink` who-rule). `running` is dropped (never true, inventory §1). Connections and Settings loads carry `importSchedule: { schedule, isDefault } | null` and `canSchedule` (false and null below manager). The page re-reads every `REREAD_EVERY_MS` while `syncRequestedAt` is set, up to `REREAD_FOR_MS`.
+**Page data.** `ConnectionView` gains `canSync` (manager+, linked, health ok), `syncRequestedAt: string | null` (pending only, linked only), `syncFreeAt: string | null` (the drawn "available again at": the same `retry_at` rule computed in `list.ts` from the connection's batches and `providerSyncAllowance`, null when free; display only, the definer decides), `canRetryUnlink` (`state = 'unlinking'` and revoke `requested_at <= now() - 120 s` and the `can_unlink` who-rule: owner, or the manager who linked it). `running` is dropped (never true, inventory §1). Connections and Settings loads carry `importSchedule: { schedule, isDefault } | null` and `canSchedule` (false and null below manager). The page re-reads every `REREAD_EVERY_MS` while `syncRequestedAt` is set, up to `REREAD_FOR_MS`.
 
 **Other.** Web start-up line: event `credential_public_key.state`, fields `{ state, key_id }`; `recipientLogLine` becomes `recipientLogFields`. e2e Sync now only enqueues; the fixture writes the batch. "Refresh from bank": a later `refresh` key beside `sync` and a `refresh` kind; nothing built (lead 7).
 
 ## 4. Guards
 
 A failing provider costs at most `perDay` calls per connection per 24 h and one per `minGapSeconds`, whatever triggers the run. Paths that fail before `ingest` (grant open, `enter_job`) record no batch and retry each tick; they reach no provider and log `import_poll.target` once a minute *(unmeasured)*.
+
+## 5. Lead's decisions 8–10 (after the drawing)
+
+- **D8 Retry unlink** (the drawn name; field `canRetryUnlink`, constant `RETRY_UNLINK_AFTER_MS`) is offered to whoever may unlink: an owner, or the manager who linked it. It is the unlink call itself, so it takes the same step-up. qa's U1 tests the manager-who-linked as true, a manager who did not link and a viewer as false.
+- **D9 `stale` under Off.** The `link_health = 'stale'` card copy (`copy.ts`, "No new data from …") is not shown when the entity's schedule is `off`; the card shows the Off wording instead. Display only: `importSchedule` is already in the page data. Nothing writes `stale` today (no writer in migrations, worker or import), so the test seeds the row directly.
+- **D10** First import under Off runs (C3, R6); `#map-saved-off` is unused and leaves the drawing. No seam change.
