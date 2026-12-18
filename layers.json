@@ -8,7 +8,8 @@
     "auth":       { "dir": "packages/auth",       "name": "@poly/auth",       "layer": 1, "subpaths": ["./web"], "allow": ["db", "db/auth", "tenancy", "mail"] },
     "tenancy":    { "dir": "packages/tenancy",    "name": "@poly/tenancy",    "layer": 1, "subpaths": ["./operator-invitation", "./operator-reset"], "allow": ["db"] },
     "secrets":    { "dir": "packages/secrets",    "name": "@poly/secrets",    "layer": 1, "subpaths": ["./open"], "allow": [] },
-    "import":     { "dir": "packages/import",     "name": "@poly/import",     "layer": 4, "subpaths": [], "allow": ["db", "secrets"] },
+    "parse":      { "dir": "packages/parse",      "name": "@poly/parse",      "layer": 4, "subpaths": ["./testing"], "allow": [] },
+    "import":     { "dir": "packages/import",     "name": "@poly/import",     "layer": 4, "subpaths": [], "allow": ["db", "secrets", "parse"] },
     "refdata":    { "dir": "packages/refdata",    "name": "@poly/refdata",    "layer": 2, "subpaths": [], "allow": ["db"] },
     "ledger":     { "dir": "packages/ledger",     "name": "@poly/ledger",     "layer": 3, "subpaths": ["./chart"], "allow": ["db", "tenancy"] },
     "securities": { "dir": "packages/securities", "name": "@poly/securities", "layer": 3, "subpaths": [], "allow": ["db", "ledger", "refdata"] },
@@ -20,6 +21,7 @@
     "web":        { "dir": "apps/web",            "name": "@poly/web",        "layer": 7, "subpaths": [], "allow": ["config", "config/log", "db", "db/startup", "auth/web", "tenancy", "secrets", "import", "refdata", "ledger", "securities", "posting", "posting/checks", "ledger/chart", "reports", "tax", "portfolio", "ui"] },
     "auth-app":   { "dir": "apps/auth",           "name": "@poly/auth-app",   "layer": 7, "subpaths": [], "allow": ["config", "config/log", "db/startup", "auth", "mail"] },
     "worker":     { "dir": "apps/worker",         "name": "@poly/worker",     "layer": 7, "subpaths": [], "allow": ["config", "config/log", "db", "db/startup", "db/operator", "db/jobs", "db/schedule", "db/credential-keys", "mail", "tenancy", "tenancy/operator-invitation", "tenancy/operator-reset", "secrets", "secrets/open", "import", "refdata", "securities", "posting", "tax"] },
+    "parser":     { "dir": "apps/parser",         "name": "@poly/parser",     "layer": 7, "subpaths": [], "allow": ["parse"] },
     "migrate":    { "dir": "apps/migrate",        "name": "@poly/migrate",    "layer": 7, "subpaths": [], "allow": ["config", "db", "db/migrate"] }
   },
   "sessionSetExempt": "packages/db/src/migrate.ts",
