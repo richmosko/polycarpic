@@ -27,6 +27,8 @@ From the Principal's walk on staging, 2026-12-17, loading the couple persona (PO
 - [ ] An account type is required for a created account: taken from the feed when the provider sends one, otherwise chosen by the user, never guessed. The sample providers send it.
 - [ ] Change accounts… offers the same Create choice.
 - [ ] A viewer sees none of it; creating and attaching keep their existing role and Confirm it's you rules.
+- [ ] The Feed start control offers "As far back as the bank goes" beside a date. It sets the feed start to today less the depth the provider declares. It is offered for a created account and for an existing account with no entries; an account with entries keeps the date only.
+- [ ] The first import after a feed is mapped reads from the feed start, not the last 30 days; later runs keep the 30-day window. Until that first import ends the row says that history is still arriving.
 - [ ] `process/cairn/reviews/POLY-202/staging-steps.md` follows the built window and says that a Household shows only its own books until POLY-71, POLY-111 and POLY-118.
 
 ## The lead's plan (Standard tier, 2026-12-17; it stands in place of a ruling)
@@ -39,6 +41,7 @@ From the Principal's walk on staging, 2026-12-17, loading the couple persona (PO
 6. **Refusals in the window (frontend-lead).** Each refused row names its account and the reason in the words of POLY-220's copy; saved rows stay saved.
 7. **Tests (qa-engineer, POLY-253d).** Browser tests that press Save: attach to an existing account, create and attach, a refused row beside a saved one, a viewer; the criteria ticked; `process/cairn/reviews/POLY-202/staging-steps.md` corrected against the built window, with the Household note.
 8. **Review (seceng, POLY-253e).** One reviewer: creating and attaching from one window must keep the role checks, Confirm it's you and the log's allowlist; the provider-sent type is untrusted input.
+9. **History depth and first import (added 2026-12-17 at the Principal's request).** Each provider declares how far back it goes, in days (backend-lead); the sample providers declare theirs; the link returns it. The worker's first import of a newly mapped feed reads from the feed start, capped at the declared depth; `import_poll` keeps its 30-day window afterwards. The window's Feed start control gains "As far back as the bank goes" (frontend-lead), drawn first by ux-designer; qa-engineer adds a test that a feed start older than 30 days brings in the older rows, and a browser test of the choice. Plaid's real depth and its slow first pull are settled in POLY-77.
 
 Out of scope: Sync now and the schedule (POLY-204); webhooks, Refresh and edited or removed provider rows (POLY-77); matching and roll-up (POLY-71, POLY-111, POLY-118).
 
@@ -47,3 +50,7 @@ Out of scope: Sync now and the schedule (POLY-204); webhooks, Refresh and edited
 ### @team-lead — 2026-12-17
 
 Feature started. Branch: `feature/poly-253-connect-window-save-create`. Tier Standard, approved by the Principal 2026-12-17 ("file it and start it ahead of POLY-204").
+
+### @team-lead — 2026-12-17
+
+Scope added by the Principal, 2026-12-17: an "As far back as the bank goes" choice in the Feed start control, and a first import that reads from the feed start (the importer read only the last 30 days whatever the feed start said, `apps/worker/src/jobs/import-poll.ts`). Two criteria and plan item 9 added. The designer redraws the Feed start control before the drawing is approved.
