@@ -15,6 +15,24 @@
     document.addEventListener('pointerdown', press, true);
     return { destroy: () => document.removeEventListener('pointerdown', press, true) };
   }
+  /** Keeps the open pop-over whole inside the box that would clip it: the nearest scrolling or dialog ancestor, else the window. */
+  function fit(node: HTMLElement) {
+    const place = () => {
+      node.style.left = '0px';
+      const clip = node.parentElement?.parentElement?.closest<HTMLElement>('.overflow-y-auto, [role="dialog"]');
+      const b = clip ? clip.getBoundingClientRect() : { left: 0, right: document.documentElement.clientWidth };
+      const pad = 8;
+      node.style.width = `${Math.min(300, b.right - b.left - 2 * pad)}px`;
+      const r = node.getBoundingClientRect();
+      let shift = 0;
+      if (r.right > b.right - pad) shift = b.right - pad - r.right;
+      if (r.left + shift < b.left + pad) shift = b.left + pad - r.left;
+      node.style.left = `${shift}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return { destroy: () => window.removeEventListener('resize', place) };
+  }
   function key(e: KeyboardEvent) {
     if (e.key !== 'Escape' || !open) return;
     e.stopPropagation();
@@ -42,7 +60,8 @@
       {id}
       role="dialog"
       aria-label={label}
-      class="fs-pop bg-popover text-popover-foreground border-border absolute top-full left-0 z-50 mt-1 grid w-[min(300px,calc(100vw-3rem))] gap-2 rounded-md border p-3 text-left text-[13px] leading-snug font-normal tracking-normal normal-case whitespace-normal shadow-md max-[760px]:right-0 max-[760px]:left-auto"
+      use:fit
+      class="fs-pop bg-popover text-popover-foreground border-border absolute top-full left-0 z-50 mt-1 grid w-[300px] gap-2 rounded-md border p-3 text-left font-sans text-[13px] leading-snug font-normal tracking-normal normal-case whitespace-normal shadow-md"
     >
       {@render children()}
     </div>

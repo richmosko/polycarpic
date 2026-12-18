@@ -8,7 +8,7 @@
   import { maskOf } from './copy';
   import { endNote, feedStartMin, FEED_FIELD } from './feed-start';
   import InfoPop from './InfoPop.svelte';
-  import { arrivingInfo, arrivingLine, CREATE, createProblems, createSummary, daysBack, feedStartInfo, feedStartOf, floorOf, startProblem, MAP_TYPE_OPTIONS, refusalWords, savedLine, sentType, sourceLine, startFor, type CardState, type Refusal } from './map-cards';
+  import { arrivingInfo, arrivingLine, CREATE, createProblems, createSummary, daysBack, feedStartInfo, feedStartOf, floorOf, typeInfo, startProblem, MAP_TYPE_OPTIONS, refusalWords, savedLine, sentType, sourceLine, startFor, type CardState, type Refusal } from './map-cards';
   import type { MappedAccount, Target } from './types';
 
   let {
@@ -173,7 +173,7 @@
               {#if shown('institution')}<div class="text-destructive text-xs" id="ci-{a.id}-err">{shown('institution')}</div>{/if}
             </div>
             <div class="flex min-w-0 flex-col gap-1">
-              <div class="flex min-h-6 items-center gap-1"><label for="ct-{a.id}" class={label}>Account type</label><InfoPop label="About the account type" id="ct-{a.id}-about"><p class="m-0">{CREATE_COPY.help.accountType}</p><p class="m-0">{typeSent ? `${provider} sent this type; change it if it’s wrong.` : `${provider} didn’t send a type, so choose one; it is never guessed.`}</p></InfoPop></div>
+              <div class="flex min-h-6 items-center gap-1"><label for="ct-{a.id}" class={label}>Account type</label><InfoPop label="About the account type" id="ct-{a.id}-about">{#each typeInfo(provider, typeSent) as p (p)}<p class="m-0">{p}</p>{/each}</InfoPop></div>
               <select id="ct-{a.id}" class={field} bind:value={card.create.accountType} {disabled} aria-invalid={shown('accountType') ? 'true' : undefined} aria-describedby={shown('accountType') ? `ct-${a.id}-err` : undefined}>
                 <option value="">{CREATE_COPY.typePlaceholder}</option>
                 {#each MAP_TYPE_OPTIONS as [k, l] (k)}<option value={k}>{l}</option>{/each}

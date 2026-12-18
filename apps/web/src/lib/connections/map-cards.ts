@@ -189,8 +189,11 @@ export const CHOICES_INFO = {
   ],
 } as const;
 
-export const typeInfo = (provider: string, sent: boolean): string =>
-  `${CREATE_COPY.help.accountType} ${sent ? `${provider} sent this type; change it if it’s wrong.` : `${provider} didn’t send a type, so choose one; it is never guessed.`}`;
+/** The account type's (i): the New custodial account dialog's help less its tax authority clause (that type is never offered here), then what the provider sent. */
+export const typeInfo = (provider: string, sent: boolean): [string, string] => [
+  'Sets where it sits in the General Ledger. A credit card is money owed.',
+  sent ? `${provider} sent this type; change it if it’s wrong.` : `${provider} didn’t send a type, so choose one; it is never guessed.`,
+];
 
 /** One card's state in a dialog. */
 export type CardState = {
