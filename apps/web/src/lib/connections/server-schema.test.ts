@@ -11,9 +11,9 @@ const ISO = '2026-12-01T10:00:00.000Z';
 const account = { id: ID, name: 'Everyday Checking', numberMask: '4417', tracked: true, custodialAccountId: ID, lastRow: '2026-12-01', accountType: 'checking', institutionName: null, historyFrom: '2024-12-17' };
 const connection = {
   id: ID, provider: 'fake-persona-1', providerName: 'Persona 1', sourceType: 'aggregator', linkHealth: 'ok', state: 'linked', linkedAt: ISO, unlinkedAt: null,
-  linkedByMe: true, canUnlink: true, accounts: [account], running: false, lastBatch: { status: 'done', startedAt: ISO, finishedAt: ISO, inserted: 3, duplicate: 1 }, forReview: 8, historyDays: 730,
+  linkedByMe: true, canUnlink: true, accounts: [account], canSync: false, syncRequestedAt: null, syncFreeAt: null, canAskAgain: false, lastBatch: { status: 'done', startedAt: ISO, finishedAt: ISO, inserted: 3, duplicate: 1 }, forReview: 8, historyDays: 730,
 };
-const reply = { canLink: true, canMap: true, linkOn: true, providers: [{ id: 'fake', name: 'Fake source', description: 'd', group: 'test', historyDays: null }], connections: [connection] };
+const reply = { canLink: true, canMap: true, linkOn: true, canSchedule: true, importSchedule: { schedule: 'off' as const, isDefault: false }, providers: [{ id: 'fake', name: 'Fake source', description: 'd', group: 'test', historyDays: null }], connections: [connection] };
 
 describe('the page parse against the server schema', () => {
   it('accepts a reply the server schema accepts, and keeps every key [red if: the parse drops or renames a key the server sends]', () => {
@@ -31,6 +31,8 @@ describe('the page parse against the server schema', () => {
       canLink: false,
       canMap: false,
       linkOn: false,
+      canSchedule: false,
+      importSchedule: null,
       providers: [],
       connections: [{ ...connection, state: 'unlinked', unlinkedAt: ISO, linkedByMe: false, canUnlink: false, lastBatch: null, forReview: 0, historyDays: null, accounts: [{ ...account, numberMask: null, tracked: false, custodialAccountId: null, accountType: null, historyFrom: null }] }],
     });

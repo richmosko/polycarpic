@@ -8,9 +8,9 @@ const ID = '0b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6e';
 const E = '1b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6e';
 const conn = (state: string) => ({
   id: ID, provider: 'fake', providerName: 'Fake source', sourceType: 'aggregator', linkHealth: 'ok', state, linkedAt: '2026-12-01T10:00:00Z', unlinkedAt: null,
-  linkedByMe: true, canUnlink: true, accounts: [], running: false, lastBatch: null, forReview: 0,
+  linkedByMe: true, canUnlink: true, accounts: [], canSync: false, syncRequestedAt: null, syncFreeAt: null, canAskAgain: false, lastBatch: null, forReview: 0,
 });
-const view = (state: string) => ({ canLink: true, canMap: true, linkOn: true, providers: [], connections: [conn(state)] });
+const view = (state: string) => ({ canLink: true, canMap: true, linkOn: true, canSchedule: true, importSchedule: { schedule: '6h', isDefault: true }, providers: [], connections: [conn(state)] });
 const answer = (state: string) => new Response(JSON.stringify(view(state)), { status: 200, headers: { 'content-type': 'application/json' } });
 
 function run(before: string, after: string) {

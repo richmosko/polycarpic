@@ -25,13 +25,13 @@ describe('the linker line', () => {
 });
 
 describe('the badge', () => {
-  const base = { state: 'linked' as const, linkHealth: 'ok', running: false, lastBatch: null };
+  const base = { state: 'linked' as const, linkHealth: 'ok', syncRequestedAt: null as string | null, lastBatch: null };
   it('follows the state first, then health, then the batch [red if: a stale link reads Connected, or unlinking reads Syncing]', () => {
     expect(badgeOf(base).label).toBe('Connected');
-    expect(badgeOf({ ...base, running: true }).label).toBe('Syncing');
+    expect(badgeOf({ ...base, syncRequestedAt: '2026-12-01T10:00:00.000Z' }).label).toBe('Syncing');
     expect(badgeOf({ ...base, linkHealth: 'token_expired' }).label).toBe('Needs attention');
     expect(badgeOf({ ...base, lastBatch: { status: 'failed', startedAt: '', finishedAt: null, inserted: 0, duplicate: 0 } }).label).toBe('Last sync failed');
-    expect(badgeOf({ ...base, state: 'unlinking', running: true }).label).toBe('Unlinking');
+    expect(badgeOf({ ...base, state: 'unlinking', syncRequestedAt: '2026-12-01T10:00:00.000Z' }).label).toBe('Unlinking');
     expect(badgeOf({ ...base, state: 'unlinked', linkHealth: 'stale' }).label).toBe('Unlinked');
   });
 });
