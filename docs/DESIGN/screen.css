@@ -3940,3 +3940,22 @@ ol.backup-codes { margin-top: 0; }
   .conn-foot-btns { flex: 1 1 100%; }
   .conn-create-dialog .je-modal-footer .footer-hint { flex: 1 1 100%; }
 }
+/* Feed start: one control, two answers (as far back as the bank goes, or a date). */
+.fs-label { font-size: 13px; font-weight: 500; color: var(--foreground); }
+.fs-choice { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; margin: 2px 0; }
+.fs-opt { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 400; color: var(--foreground); cursor: pointer; }
+.fs-opt input { margin: 3px 0 0; accent-color: var(--primary); flex: none; }
+.fs-opt > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fs-opt:first-child { grid-column: 1 / -1; }
+.fs-opt-date { align-items: center; }
+.fs-opt-date input { margin-top: 0; }
+.fs-date { max-width: 200px; }
+.fs-date:disabled { opacity: .55; }
+.fs-why { font-style: normal; }
+.conn-row-arriving { grid-column: 1 / -1; margin: 0 0 0 20px; }
+@media (max-width: 760px) {
+  .fs-choice { grid-template-columns: 1fr; }
+  .fs-date { max-width: none; width: 100%; }
+}
+.conn-map-row .fs-opt { flex-direction: row; gap: 8px; }
+.conn-map-row .fs-opt-date { align-items: center; }
