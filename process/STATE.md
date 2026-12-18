@@ -15,9 +15,16 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-253 (Connect window: save and create accounts) merged 2026-12-18 via PR [#261](https://github.com/richmosko/polycarpic/pull/261) — DESIGN 0.64.0, ARCH 1.68.1, SECURITY 1.65.0, migration 0064; follow-ups on POLY-77, POLY-204 and POLY-221._
+- **Feature:** Sync now and import schedule
+- **Issue:** `POLY-204` (cairn)
+- **Milestone:** `POLY-M2c`
+- **Branch:** `feature/poly-204-sync-now-import-schedule`
+- **Started:** 2026-12-18
+- **Goal:** a Sync now control per connection and an import schedule per entity that the worker follows; accounts are not tracked until the user chooses.
+- **Status:** In Progress — plan with the Principal; no team dispatched yet.
+- **Next:** POLY-196 and POLY-221; each waits for the Principal's go-ahead.
 
-- **Next:** POLY-204 (Sync now and import schedule), then POLY-221 and POLY-196; each waits for the Principal's go-ahead.
+- **Before it:** POLY-253 (Connect window: save and create accounts) merged 2026-12-18 via PR [#261](https://github.com/richmosko/polycarpic/pull/261) — DESIGN 0.64.0, ARCH 1.68.1, SECURITY 1.65.0, migration 0064; follow-ups on POLY-77, POLY-204 and POLY-221.
 
 - **Before it:** POLY-202 (Couple persona) merged 2026-12-17 via PR [#260](https://github.com/richmosko/polycarpic/pull/260) — ARCH 1.67.3, no migration; loaded on staging by the Principal 2026-12-17; follow-ups on POLY-252 and POLY-253.
 

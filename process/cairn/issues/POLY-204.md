@@ -1,16 +1,16 @@
 ---
 id: POLY-204
 title: Sync now and import schedule
-status: backlog
+status: in-progress
 milestone: POLY-M2c
 parent: null
 blocked_by: [POLY-194]
 assignee: null
 labels: []
-priority: null
+priority: P1
 pr: null
 created: 2026-12-09
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 Split from POLY-194 at its inventory (2026-12-09, `process/cairn/reviews/POLY-194/inventory.md` §4, part C): the Sync now control and the per-entity import schedule. POLY-194 ships the connections page, the connect dialog, unlink and the request channel the worker reads; this issue adds the `sync` request kind, `entity_import_settings`, the schedule's floors and the worker's due filter. The screens are drawn in POLY-194 (`docs/DESIGN/styled-screens/connections.html`). Until this lands the poll keeps its fixed hourly interval.
@@ -50,3 +50,7 @@ The Principal, 2026-12-17: the import schedule's choices are Every 6 hours (defa
 ### @team-lead — 2026-12-17
 
 Notes agreed with the Principal on 2026-12-17, for this issue's plan: limits are declared per provider; "Sync now" calls the provider's free sync, and a later "Refresh from bank" is the billable call, kept apart in the screen and in the limits; webhooks come first for Plaid (POLY-77). Since POLY-253 the first import of a newly mapped feed reads from its feed start; later runs keep the 30-day window.
+
+### @team-lead — 2026-12-18
+
+Feature started. Branch: `feature/poly-204-sync-now-import-schedule`. The Principal asked for a summary and execution plan first; no teammate is dispatched until the plan and tier are approved.
