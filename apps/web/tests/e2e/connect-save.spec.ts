@@ -205,6 +205,28 @@ test.describe('New connection: Save', () => {
   });
 });
 
+test.describe('New connection: a Not tracked card that fails', () => {
+  test('names its provider account in the lead’s words, the other cards stay saved, and the second Save sends only that card  [red if: the refusal is blank, or saved cards are sent again]', async ({ browser }) => {
+    const page = await as(browser, 'untrack');
+    const sent = record(page);
+    const { dialog, pa } = await toMap(page, 'untrack', 'Persona 1');
+    for (const n of ['High-Yield Savings', 'Rewards Visa', 'Brokerage Cash']) await choiceOf(card(dialog, n), 'untrack').selectOption({ label: 'Not tracked' });
+    let failed = false;
+    await page.route(`**/provider-accounts/${pa['Brokerage Cash']}`, (r) => {
+      if (failed) return r.continue();
+      failed = true;
+      return r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'internal' }) });
+    });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(card(dialog, 'Brokerage Cash').getByRole('alert')).toHaveText('Brokerage Cash wasn’t saved as Not tracked. Try again.');
+    const before = sent.length;
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(sent.slice(before).map((s) => s.path.split('/').pop()), 'only the failed card is sent again').toEqual([pa['Brokerage Cash']]);
+    expect(sent.slice(before)[0]!.body).toEqual({ custodialAccountId: null });
+  });
+});
+
 test.describe('Change accounts…: Create', () => {
   test('offers Create new account, preselected with no custodial account, and Save adds the account and opens its feed  [red if: Change accounts… has no Create]', async ({ browser }) => {
     const page = await as(browser, 'change');

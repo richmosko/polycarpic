@@ -16,6 +16,7 @@ export const SAVE_ENTITIES = {
   partial: 'Save Partial Co',
   nodepth: 'Save Nodepth Co',
   change: 'Save Change Co',
+  untrack: 'Save Untrack Co',
 } as const;
 export type SaveKey = keyof typeof SAVE_ENTITIES;
 /** One manager per Save test: the map route allows 10 PATCHes a minute per user, so tests that share a user would refuse each other's saves. Signed in by serve.ts. */
@@ -69,6 +70,8 @@ export async function seedSave(o: { db: string; must: Must; asUserSql: (uid: str
   );
   // create: no custodial account at all. partial: one empty account matching Everyday Checking.
   await make(ids.partial, 'Partial Checking', 'checking', '4417');
+  // untrack: one account matching Everyday Checking; the test fails one Not tracked save.
+  await make(ids.untrack, 'Untrack Checking', 'checking', '4417');
   // nodepth: Fake Checking's last four; `fake` declares no history depth.
   await make(ids.nodepth, 'Nodepth Checking', 'checking', '0001');
   // change: a persona 1 connection already linked, its one account tracked with no custodial account; the entity has none.
