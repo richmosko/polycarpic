@@ -67,10 +67,9 @@ describe('migration 0065: catalog', () => {
     for (const sfx of want.filter((x) => !/map|category/.test(x))) expect(have, sfx).toContain(sfx);
   });
 
-  it('poly_app holds SELECT, INSERT, UPDATE and no DELETE or TRUNCATE on entity_import_settings  [red if: G4 is wider or narrower]', () => {
-    const has = (p: string) => one(`SELECT has_table_privilege('poly_app', 'public.entity_import_settings', '${p}')`);
-    expect(['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'].map(has)).toEqual(['t', 't', 't', 'f', 'f']);
-    expect(one(`SELECT has_table_privilege('poly_worker', 'public.entity_import_settings', 'SELECT')`), 'the worker reads it only through job_schedule').toBe('f');
+  it('poly_app holds no DELETE or TRUNCATE on entity_import_settings (its INSERT and UPDATE are column grants, above); the worker reads it only through job_schedule  [red if: G4 is wider]', () => {
+    const has = (r: string, p: string) => one(`SELECT has_table_privilege('${r}', 'public.entity_import_settings', '${p}')`);
+    expect([has('poly_app', 'DELETE'), has('poly_app', 'TRUNCATE'), has('poly_worker', 'SELECT')]).toEqual(['f', 'f', 'f']);
   });
 
   it('app.provider_sync_allowance(text): IMMUTABLE, owned by poly_authz, EXECUTE for no login role and not PUBLIC  [red if: a role can call it, or it is volatile]', () => {
@@ -122,8 +121,8 @@ describe('POLY-204 scope 4: provider_account.tracked defaults to false', () => {
     const file = readdirSync(dir).find((f) => f.startsWith('0065_'));
     expect(file, 'positive control: migration 0065 exists').toBeDefined();
     const src = readFileSync(new URL(file!, dir), 'utf8');
-    expect(src).toMatch(/ALTER TABLE "?public"?\."?provider_account"? ALTER COLUMN "?tracked"? SET DEFAULT false/);
-    expect(src).not.toMatch(/UPDATE\s+"?public"?\."?provider_account"?/i);
+    expect(src).toMatch(/ALTER TABLE (?:"?public"?\.)?"?provider_account"? ALTER COLUMN "?tracked"? SET DEFAULT false/);
+    expect(src).not.toMatch(/UPDATE\s+(?:"?public"?\.)?"?provider_account"?\s/i);
   });
 });
 

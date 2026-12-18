@@ -108,7 +108,7 @@ describe('job_schedule(import_poll): the due facts', () => {
     expect((await facts(t)).sync_requested).toBe(true);
     batchAt(t, 30, 'failed');
     expect((await facts(t)).sync_requested, 'a failed batch answers it too').toBe(false);
-    expect(one(`SELECT done_at FROM app.connection_request WHERE connection_id = '${t.conn}' AND kind = 'sync'`), 'the row is never closed').toBeNull();
+    expect(one(`SELECT (done_at IS NULL)::text FROM app.connection_request WHERE connection_id = '${t.conn}' AND kind = 'sync'`), 'the row is never closed').toBe('true');
   });
 
   it('first_import_pending is true for a tracked account with first_import_from set, false when that account is untracked  [red if: untracked accounts count]', async () => {

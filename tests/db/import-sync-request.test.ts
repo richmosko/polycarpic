@@ -24,14 +24,15 @@ const NF = refused(404, 'not_found');
 const ZERO = '00000000-0000-4000-8000-000000000000';
 const GAP = 600;
 const SHARE = 20; // perDay 24 - SYNC_RESERVE_PER_DAY 4
-const sync = (w: WebApi, handle: string, e: string, c: string) => w.api('POST', `${base(e)}/${c}/sync`, { handle });
+// POLY-129: the hooks refuse a POST with no JSON content type (415), so Sync now sends an empty JSON object.
+const sync = (w: WebApi, handle: string, e: string, c: string) => w.api('POST', `${base(e)}/${c}/sync`, { handle, body: {} });
 const one = (sql: string) => must(sql, H.db).rows[0]?.[0] ?? null;
 const linkAs = async (w: WebApi, who: { handle: string }, t: World, provider = 'fake') => {
   const r = await w.api('POST', base(t.e), { handle: who.handle, body: { provider } });
   expect(r.status, r.text).toBe(201);
   return r.body.connection.id as string;
 };
-const requests = (c: string) => must(`SELECT kind, requested_by_user_id::text, requested_at, done_at FROM app.connection_request WHERE connection_id = '${c}' AND kind = 'sync'`, H.db).rows;
+const requests = (c: string) => must(`SELECT kind, requested_by_user_id::text, requested_at, (done_at IS NULL)::text FROM app.connection_request WHERE connection_id = '${c}' AND kind = 'sync'`, H.db).rows;
 /** Superuser: a batch of `c` that started `secsAgo` seconds ago (status done unless named). */
 const batch = (t: World, c: string, secsAgo: number, status = 'done') =>
   must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to)
@@ -57,7 +58,7 @@ describe('Sync now: who may ask (R2)', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]![0]).toBe('sync');
     expect(rows[0]![1]).toBe(t.manager.id);
-    expect(rows[0]![3], 'done_at stays NULL for sync (R1)').toBeNull();
+    expect(rows[0]![3], 'done_at stays NULL for sync (R1)').toBe('true');
     expect(new Date(r.body.requestedAt).toISOString()).toBe(new Date(rows[0]![2]!).toISOString());
   });
 
@@ -139,7 +140,7 @@ describe('Sync now: one request per connection (R1)', () => {
     const rows = requests(c);
     expect(rows).toHaveLength(1);
     expect(rows[0]![1]).toBe(t.owner.id);
-    expect(rows[0]![3]).toBeNull();
+    expect(rows[0]![3], 'done_at NULL').toBe('true');
     expect(Date.now() - new Date(rows[0]![2]!).getTime(), 're-stamped to now').toBeLessThan(60_000);
   });
 });
