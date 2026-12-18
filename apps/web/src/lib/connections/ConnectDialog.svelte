@@ -49,6 +49,8 @@
   let choice = $state<Record<string, string>>({});
   let saving = $state(false);
   let saveError = $state(false);
+  let feedStarts = $state<Record<string, string>>({});
+  let tried = $state(false);
 
   const provider = $derived(providers.find((p) => p.id === picked) ?? null);
   const showSearch = $derived(providers.length > 6);
@@ -87,10 +89,11 @@
 
   async function save() {
     if (saving || !linked) return;
+    tried = true;
     saving = true;
     saveError = false;
     // Every account is sent: Not tracked is a decision too, and the link's own default is tracked and unmapped (ruling §6).
-    const failed = !(await saveChoices(entity, linked.accounts.map((a) => a.id), choice));
+    const failed = !(await saveChoices(entity, linked.accounts.map((a) => a.id), choice, undefined, feedStarts));
     saving = false;
     onchanged();
     if (failed) {
@@ -216,7 +219,7 @@
           </div>
         </div>
       {/if}
-      <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:choice disabled={saving} />
+      <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:choice bind:feedStarts {tried} disabled={saving} />
       {#if targets.length > 0}
         <p class="text-muted-foreground mt-3 text-[13px]">{MAP_HELP_LEAD}<strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
       {/if}
