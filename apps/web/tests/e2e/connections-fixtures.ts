@@ -32,7 +32,7 @@ export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, d
     const c = must(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${ent}', 'fake-persona-1', 'aggregator', '${u.owner}') RETURNING id`, db).rows[0]![0]!;
     const hash = createHash('sha256').update(randomBytes(32)).digest('hex');
     must(`INSERT INTO app.job_grant (connection_id, entity_id, jobs, grant_hash, enc, ciphertext, key_id, alg_version) VALUES ('${c}', '${ent}', '{import_poll}', decode('${hash}', 'hex'), '\\x01'::bytea, '\\x02'::bytea, 'k1', 1)`, db);
-    must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name) VALUES ('${ent}', '${c}', '${ref}', 'Account ${ref}')`, db);
+    must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, tracked) VALUES ('${ent}', '${c}', '${ref}', 'Account ${ref}', true)`, db);
     return c;
   };
   const createLinked = make('create-a', createEntity);

@@ -40,7 +40,7 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
     if (!self) must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
     const custodial = await tenant(writer, async (tx) => (await L.createCustodialAccount(tx, { entityId: id, name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking' })).id);
     const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${id}', 'fake', 'aggregator', '${writer}') RETURNING id`);
-    const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${id}', '${connection}', 'e2e-${id}', 'Primary Checking', '${custodial}') RETURNING id`);
+    const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${id}', '${connection}', 'e2e-${id}', 'Primary Checking', '${custodial}', true) RETURNING id`);
     // POLY-220: bank rows on a mapped account are held until a feed range covers their dates; the feed is a started range from before the rows
     one(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
       (id, entity_id, custodial_account_id, feed_id, kind, starts_on, connection_id, provider_account_id, actor_user_id)

@@ -85,11 +85,11 @@ export async function seedSave(o: { db: string; must: Must; asUserSql: (uid: str
   const c = must(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${ids.change}', 'fake-persona-1', 'aggregator', '${u.owner}') RETURNING id`, db).rows[0]![0]!;
   const hash = createHash('sha256').update(randomBytes(32)).digest('hex');
   must(`INSERT INTO app.job_grant (connection_id, entity_id, jobs, grant_hash, enc, ciphertext, key_id, alg_version) VALUES ('${c}', '${ids.change}', '{import_poll}', decode('${hash}', 'hex'), '\\x01'::bytea, '\\x02'::bytea, 'k1', 1)`, db);
-  must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask) VALUES ('${ids.change}', '${c}', 'p1-sav', 'High-Yield Savings', '8820')`, db);
+  must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask, tracked) VALUES ('${ids.change}', '${c}', 'p1-sav', 'High-Yield Savings', '8820', true)`, db);
   // many: twelve accounts on one connection, so one Save sends twelve creates and twelve maps (the map limit is 60 a minute: POLY-253, Principal @ 71fb7d0a9).
   const m = must(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${ids.many}', 'fake-persona-1', 'aggregator', '${u.owner}') RETURNING id`, db).rows[0]![0]!;
   const mhash = createHash('sha256').update(randomBytes(32)).digest('hex');
   must(`INSERT INTO app.job_grant (connection_id, entity_id, jobs, grant_hash, enc, ciphertext, key_id, alg_version) VALUES ('${m}', '${ids.many}', '{import_poll}', decode('${mhash}', 'hex'), '\\x01'::bytea, '\\x02'::bytea, 'k1', 1)`, db);
-  for (const letter of MANY) must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, account_type) VALUES ('${ids.many}', '${m}', 'many-${letter}', 'Many Account ${letter}', 'checking')`, db);
+  for (const letter of MANY) must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, account_type, tracked) VALUES ('${ids.many}', '${m}', 'many-${letter}', 'Many Account ${letter}', 'checking', true)`, db);
   return { ...ids, handDate, changeConnection: c, manyConnection: m };
 }

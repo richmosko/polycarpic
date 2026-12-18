@@ -59,7 +59,7 @@ export async function seedCombine(o: { db: string; must: Must; asUserSql: (uid: 
     const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
     const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${entity}', '${connection}', 'done', '2026-02-01', '2026-03-31', now()) RETURNING id`);
     const bankAccount = one(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${checking}'`);
-    const pa = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'chk-${entity}', 'chk', '${checking}') RETURNING id`);
+    const pa = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${entity}', '${connection}', 'chk-${entity}', 'chk', '${checking}', true) RETURNING id`);
     one(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
       (id, entity_id, custodial_account_id, feed_id, kind, starts_on, connection_id, provider_account_id, actor_user_id)
       SELECT n.id, '${entity}', '${checking}', n.id, 'started', DATE '2026-02-01', '${connection}', '${pa}', '${u.owner}' FROM n RETURNING id; RESET ROLE;`);
