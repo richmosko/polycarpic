@@ -54,3 +54,7 @@ Notes agreed with the Principal on 2026-12-17, for this issue's plan: limits are
 ### @team-lead — 2026-12-18
 
 Feature started. Branch: `feature/poly-204-sync-now-import-schedule`. The Principal asked for a summary and execution plan first; no teammate is dispatched until the plan and tier are approved.
+
+### @team-lead — 2026-12-18
+
+The Principal approved the plan and the Full tier on 2026-12-18 and gave the lead the loop's decisions, with an executive review summary before the merge. A risk that needs accepting still goes to the Principal. Scope: (1) Sync now per connection with its result; (2) schedule per entity in Settings, Every 6 hours default, Every 12 hours, Daily, Off; (3) viewers see neither; (4) accounts not tracked until the user chooses; (5) ask-again on a stuck unlink; (6) web's key-state startup log line. Limits are declared per provider; "Refresh from bank" and webhooks wait for POLY-77.
