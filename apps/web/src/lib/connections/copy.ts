@@ -126,8 +126,9 @@ export function freeAtPhrase(iso: string, now: Date): string {
   if (sameDay(d, tomorrow)) return `tomorrow at ${timeOf(iso)}`;
   return `${dayOf(iso, now)} at ${timeOf(iso)}`;
 }
+/** One wording wherever `syncFreeAt` is set, the minimum gap after a batch or a spent allowance alike (DESIGN 4efda0e1e). */
 export const allowanceLine = (provider: string, freeAt: string, now: Date): string =>
-  `${provider}’s sync allowance is used up. Sync now is available again ${freeAtPhrase(freeAt, now)}.`;
+  `Sync now is available again ${freeAtPhrase(freeAt, now)}. ${provider} allows only so many syncs.`;
 
 /** A refused press: one line above the actions (`provider_limit` is the allowance line instead). */
 export function syncRefusal(status: number, code: string | null, provider: string): string {
