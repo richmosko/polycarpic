@@ -1,8 +1,20 @@
 # POLY-196 on staging: the steps after the merge
 
-Written by devops-196. Every command is complete. Hosts, key and the merge commit are the three things you fill in; they are written in angle brackets.
+Written by devops-196. Every command is complete. Only the merge commit and `<previous>` are left for you to fill in; they are written in angle brackets.
 "Run by you" means you type it. "The lead reads" means the lead reads the box (with your go-ahead) and tells you the result.
 **Nothing below has been run on a real box.** The deploy tool's behaviour is shown only by CI's fake-Docker tests and by `deploy-real` on a CI runner; the real attestation check, the install of the new policy and the recovery have never run on this staging box. Where a command's output below is a prediction, it says so.
+
+## Before you start (step 0, run by you, on the laptop)
+
+Use two terminals. Every `box$` command below runs in the first, inside the ssh session; every `laptop$` command runs in the second.
+
+```
+laptop$ ssh-add -t 1h ~/.ssh/polycarpic_ed25519
+laptop$ ssh-add -l
+laptop$ ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com
+```
+`-t 1h` loads the key into the agent for one hour only; do not add it to the Keychain (no `--apple-use-keychain`). `ssh-add -l` must list the key (an `ED25519` line ending in its file name); if it prints `The agent has no identities`, the first command did not run. The third command opens the box session; expect a shell prompt as `polyops`. Redo the first command if the hour runs out.
+This matches INFRA §3.3 (a non-root sudo user `polyops`, one ed25519 key per laptop, no root login, no password) and the examples in §7.1 and §7.2, which spell the key as `ssh -i ~/.ssh/polycarpic_ed25519 polyops@<host>`; I kept the `-i` so the right key is offered even when the agent holds several. The host name `staging.polycarpic.com` is the one you gave; INFRA §3.3 names no host.
 
 ## Why there is a refusal first
 
@@ -42,10 +54,10 @@ laptop$ git rev-parse origin/main
 ```
 The 40-hex answer is `<merge commit>` if nothing else has merged since; otherwise use the merge commit of the POLY-196 pull request (`gh pr view <number> --json mergeCommit --jq .mergeCommit.oid`).
 
-**5. Run by you, on the laptop: install the new bundle** (`polyops` is the box's operator user, INFRA §3.3; the key is the one you registered; `<staging host>` is the box's address):
+**5. Run by you, on the laptop: install the new bundle** (`polyops` is the box's operator user, INFRA §3.3; the key is the one you registered):
 
 ```
-laptop$ infra/ops/install.sh polyops@<staging host> --ssh-key ~/.ssh/polycarpic_ed25519 --commit <merge commit>
+laptop$ infra/ops/install.sh polyops@staging.polycarpic.com --ssh-key ~/.ssh/polycarpic_ed25519 --commit <merge commit>
 ```
 Expect `installed polycarpic-ops git-<12 hex>`. The refusal lifts at the next poll.
 
@@ -73,7 +85,7 @@ First read the state (the lead reads): `box$ sudo polycarpic-ops status`. If it 
 
 ```
 laptop$ git fetch origin
-laptop$ infra/ops/install.sh polyops@<staging host> --ssh-key ~/.ssh/polycarpic_ed25519 --commit <previous>
+laptop$ infra/ops/install.sh polyops@staging.polycarpic.com --ssh-key ~/.ssh/polycarpic_ed25519 --commit <previous>
 box$ sudo polycarpic-ops deploy staging
 box$ sudo polycarpic-ops status
 ```
