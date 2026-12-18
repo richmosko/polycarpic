@@ -60,12 +60,24 @@ test('planted: a setInterval that fetches / is seen over the same hours  [red if
 // POLY-194 N34 (seceng): the Connections page with a connection stuck unlinking re-reads for 120 s from its arrival (at most 24 reads, one every 5 s) and then
 // asks for nothing; the rest of the 25 hours passes with no request and the session, idle for a day, is refused.
 test.describe('the Connections page with a stuck unlink', () => {
-  test.use({ storageState: 'tests/e2e/.auth/conn-owner.json' });
+  // Its own viewer (connections-fixtures.ts `idle`): `pass` below ages the session by a day, and conn-owner is signed in for connections.spec.ts in the other worker.
+  test.use({ storageState: 'tests/e2e/.auth/conn-idle.json' });
   test(`N34: the re-read stops at 120 s, no request after that for ${HOURS} hours, and the next navigation lands on /sign-in  [red if: the re-read has no deadline, runs at another pace, or a timer outlives it]`, async ({ page }) => {
     const { entity } = seed<SeededConn>('connections.json');
     const list = `GET /api/v1/entities/${entity}/connections`;
     const asked = await leftOpen(page, `/custodial-accounts/connections?entity=${entity}`);
-    for (let s = 0; s < 130; s += 5) { await page.clock.runFor(5_000); await page.waitForTimeout(60); }
+    // Each step waits for the read it started to finish (real time), so a slow server under a full parallel run cannot hide a read: the count is the
+    // page's pace, never the machine's (POLY-253 gate run: 7 reads with a fixed 60 ms wait, 4 of 4 green alone).
+    let inflight = 0;
+    page.on('request', (r) => { if (new URL(r.url()).pathname.endsWith('/connections')) inflight++; });
+    const done = (r: import('@playwright/test').Request) => { if (new URL(r.url()).pathname.endsWith('/connections')) inflight--; };
+    page.on('requestfinished', done);
+    page.on('requestfailed', done);
+    for (let s = 0; s < 130; s += 5) {
+      await page.clock.runFor(5_000);
+      await page.waitForTimeout(60);
+      await expect.poll(() => inflight, { timeout: 10_000 }).toBe(0);
+    }
     const during = asked.filter((a) => a === list).length;
     expect(during, 'a read every 5 s, and no more than 24').toBeGreaterThanOrEqual(10);
     expect(during).toBeLessThanOrEqual(24);
@@ -73,7 +85,7 @@ test.describe('the Connections page with a stuck unlink', () => {
     const settled = asked.length;
     await idleADay(page);
     expect(asked.length, 'nothing is asked after the window').toBe(settled);
-    await pass('conn-owner@e2e.test');
+    await pass('conn-idle@e2e.test');
     await page.goto(`${base}/entities`);
     expect(new URL(page.url()).pathname).toBe('/sign-in');
   });
