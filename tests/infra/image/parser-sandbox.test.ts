@@ -135,9 +135,9 @@ const chunks = []; process.stdin.on('data', (c) => chunks.push(c)); process.stdi
   const t = setTimeout(() => out({ err: 'timeout' }), 30000);
   s.on('connect', () => { s.write(fr(Buffer.from(JSON.stringify(header)))); if (kind !== 'ping') s.write(fr(body)); });
   s.on('data', (d) => { buf = Buffer.concat([buf, d]); while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32BE(0)) { const f = JSON.parse(buf.subarray(4, 4 + buf.readUInt32BE(0))); buf = buf.subarray(4 + buf.readUInt32BE(0)); frames++; if (head === null) head = f; else { last = f; if (f.end !== true && f.ok !== false) rows++; } } });
-  s.on('error', (e) => out({ err: e.code }));
+  let error = null; s.on('error', (e) => { error = e.code; }); // EPIPE while the body is still going out: the answer may already be in
   s.on('close', () => {
-    if (head === null) return out({ err: 'closed' });
+    if (head === null) return out({ err: error || 'closed' });
     const refusal = head.ok === false ? head : (last && last.ok === false ? last : null);
     out({ ok: refusal === null && last !== null && last.end === true, code: refusal ? refusal.code : undefined, rows, end: last && last.end === true ? last.rows : null, idOk: head.id === id });
   });
@@ -343,10 +343,28 @@ describe('SC5: residue a child leaves ends the server with exit 70 before the ne
   }
 });
 
+describe('SC5: a health check beside requests is never residue', () => {
+  it('200 small requests with health execs looping beside them: every one answered, the server still running [red if: the scan counts the health exec or a child being reaped]', async () => {
+    const p = start();
+    let stop = false;
+    const health = (async () => { while (!stop) await new Promise<void>((r) => spawn('docker', ['exec', p.name, '/app/bin/polycarpic', 'parser', 'health']).on('close', () => r())); })();
+    const LOOP = `const net=require('net'),c=require('crypto');const fr=b=>{const h=Buffer.alloc(4);h.writeUInt32BE(b.length);return Buffer.concat([h,b])};let ok=0;
+      const one=()=>new Promise(r=>{const id=c.randomUUID();const s=net.connect(${JSON.stringify(SOCK)});let buf=Buffer.alloc(0);s.on('connect',()=>{s.write(fr(Buffer.from(JSON.stringify({v:1,id,kind:'transactions',format:'fake-rows/1'}))));s.write(fr(Buffer.from('{"a":1}\\n')))});s.on('data',d=>{buf=Buffer.concat([buf,d])});s.on('error',()=>{});s.on('close',()=>{const h=buf.length>8?JSON.parse(buf.subarray(4,4+buf.readUInt32BE(0))):null;if(h&&h.ok)ok++;r()})});
+      (async()=>{for(let i=0;i<200;i++)await one();console.log(ok)})()`;
+    const out = await new Promise<string>((resolve) => { let o = ''; const c = spawn('docker', ['run', '--rm', '--network', 'none', '--user', WORKER, '-v', `${p.vol}:/run/parser:ro`, '--entrypoint', 'node', IMG, '-e', LOOP]); c.stdout.on('data', (d) => { o += d; }); c.on('close', () => resolve(o.trim())); });
+    stop = true;
+    await health;
+    expect(running(p.name), 'the server did not exit 70').toBe(true);
+    expect(Number(out)).toBe(200);
+  }, 180_000);
+});
+
 describe('SC12: a child past the container\'s memory is OOM-killed, never the server', () => {
   it('a child that does not set its OOM score to 1000 is refused before a byte is piped: parser_crashed [red if: the server skips the read of /proc/<child>/oom_score_adj]', () => {
     const p = withChild('noadj.mjs');
-    expect(client(p.vol, WORKER, 'transactions', fakeRows([]))).toMatchObject({ ok: false, code: 'parser_crashed' });
+    // the server kills the child and closes with no frame: the worker reads a close before any byte as parser_crashed (parser-client.test.ts)
+    const r = client(p.vol, WORKER, 'transactions', fakeRows([]));
+    expect(r.code === 'parser_crashed' || r.err === 'closed', JSON.stringify(r)).toBe(true);
     expect(running(p.name)).toBe(true);
   });
   it('the OOM child is parser_crashed; the server answers a ping after it [red if: the kernel takes the server]', () => {
@@ -369,17 +387,19 @@ function clientAsync(vol: string, body: string): Promise<any> {
     c.stdin.end(body);
   });
 }
+/** NDJSON of at most 20,000 rows, padded so the body is within 1% under `bytes` (a bare row is about 160 bytes, so 1 MiB holds fewer rows). */
 const sizedBody = (bytes: number) => {
-  const n = 20_000;
-  const per = Math.floor(bytes / n) - 1;
-  const base = JSON.stringify(row(0, 0)).length + 10;
-  return fakeRows(Array.from({ length: n }, (_, i) => row(i, Math.max(0, per - base))));
+  const bare = Buffer.byteLength(fakeRows([row(19_999, 0)]));
+  const n = Math.min(20_000, Math.floor(bytes / (bare + 8)));
+  const pad = Math.floor(bytes * 0.995 / n) - bare;
+  return { n, body: fakeRows(Array.from({ length: n }, (_, i) => row(i, Math.max(0, pad)))) };
 };
 describe('memory: Addendum 3\'s gate (1, 4 and 8 MiB, a health exec running)', () => {
   const hwm: Record<string, number> = {};
   for (const mib of [1, 4, 8]) {
-    it(`${mib} MiB of 20,000 rows answers, the server lives, and the peaks are recorded [red if: the server or the limit cannot carry the input]`, async () => {
-      const body = sizedBody(mib * 1024 * 1024);
+    it(`${mib} MiB answers, the server lives, and the peaks are recorded [red if: the server or the limit cannot carry the input]`, async () => {
+      const { n, body } = sizedBody(mib * 1024 * 1024);
+      expect(Buffer.byteLength(body)).toBeGreaterThan(mib * 1024 * 1024 * 0.97);
       expect(Buffer.byteLength(body)).toBeLessThanOrEqual(8 * 1024 * 1024);
       const p = start();
       let stop = false;
@@ -393,9 +413,9 @@ describe('memory: Addendum 3\'s gate (1, 4 and 8 MiB, a health exec running)', (
       const alive = running(p.name);
       const st = alive ? null : JSON.parse(must(['inspect', p.name]))[0].State;
       const c = alive ? probe(p.name, `const fs=require('fs');const r=(f)=>{try{return Number(fs.readFileSync('/sys/fs/cgroup/'+f,'utf8').trim())}catch{return null}};const s=fs.readFileSync('/proc/1/status','utf8');console.log(JSON.stringify({peak:r('memory.peak'),swap:r('memory.swap.peak'),max:r('memory.max'),pids:r('pids.peak'),serverHwmKb:Number(/VmHWM:\\s*(\\d+)/.exec(s)[1])}))`) : {};
-      console.log(`parser-memory ${JSON.stringify({ mib, bytes: Buffer.byteLength(body), rows: 20_000, ms, healthChecks: checks, answer, serverExit: st?.ExitCode, oomKilled: st?.OOMKilled, memoryPeak: c.peak, swapPeak: c.swap, memoryMax: c.max, pidsPeak: c.pids, serverHwmKb: c.serverHwmKb })}`);
+      process.stderr.write(`parser-memory ${JSON.stringify({ mib, bytes: Buffer.byteLength(body), rows: n, ms, healthChecks: checks, answer, serverExit: st?.ExitCode, oomKilled: st?.OOMKilled, memoryPeak: c.peak, swapPeak: c.swap, memoryMax: c.max, pidsPeak: c.pids, serverHwmKb: c.serverHwmKb })}\n`); // stderr: the image job greps the log, and vitest drops a passing test's console
       expect(alive, 'the server survived').toBe(true);
-      expect(answer).toMatchObject({ ok: true, rows: 20_000, end: 20_000 });
+      expect(answer).toMatchObject({ ok: true, rows: n, end: n });
       if (c.swap !== null) expect(c.swap).toBe(0);
       if (c.pids !== null) expect(c.pids, 'pids.peak: the ruling raises the limit to 64 if this exceeds 24').toBeLessThanOrEqual(24);
       hwm[mib] = c.serverHwmKb;

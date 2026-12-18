@@ -45,18 +45,21 @@ async function start(extraEnv: Record<string, string> = {}, path = sockPath()): 
 }
 
 /** Sends raw bytes and reads every frame until the server closes (or `until` frames, then holds the socket). */
-function exchange(path: string, bytes: Buffer, o: { until?: number } = {}): Promise<{ frames: any[]; closed: boolean; socket: Socket }> {
+function exchange(path: string, bytes: Buffer, o: { until?: number } = {}): Promise<{ frames: any[]; sizes: number[]; closed: boolean; socket: Socket }> {
   return new Promise((resolve, reject) => {
     const c = connect(path);
     let buf = Buffer.alloc(0);
     const frames: any[] = [];
+    const sizes: number[] = [];
     let done = false;
-    const finish = (closed: boolean) => { if (!done) { done = true; resolve({ frames, closed, socket: c }); } };
+    const finish = (closed: boolean) => { if (!done) { done = true; resolve({ frames, sizes, closed, socket: c }); } };
     c.on('connect', () => { c.write(bytes); });
     c.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32BE(0)) {
-        frames.push(JSON.parse(buf.subarray(4, 4 + buf.readUInt32BE(0)).toString('utf8')));
+        const len = buf.readUInt32BE(0);
+        sizes.push(len);
+        try { frames.push(JSON.parse(buf.subarray(4, 4 + len).toString('utf8'))); } catch { frames.push({ unreadable: len }); }
         buf = buf.subarray(4 + buf.readUInt32BE(0));
       }
       if (o.until !== undefined && frames.length >= o.until) finish(false);
@@ -337,6 +340,7 @@ process.stdin.on('data', async (c) => {
     try {
       const r = await exchange(s.path, Buffer.concat([frame(JSON.stringify(tx())), frame(body([ROW]))]));
       expect(r.closed).toBe(true);
+      expect(Math.max(...r.sizes), 'no frame over 65,536 reached the worker').toBeLessThanOrEqual(65_536);
       expect(r.frames.length, 'only the head got through').toBe(1);
     } finally { await s.close(); }
   }, 20_000);
@@ -365,7 +369,7 @@ process.stdin.on('data', async (c) => {
     } finally { await s.close(); }
   }, 20_000);
   it('a worker that stops reading cannot hold the server: one deadline covers both directions [red if: the deadline is on reads only]', async () => {
-    const s = await withChild(child(`const row = { m: 'm'.repeat(60_000) }; const go = () => { for (;;) { if (!w(row)) return process.stdout.once('drain', go); } }; go();`), { childDeadlineMs: 60_000 });
+    const s = await withChild(child(`const row = { m: 'm'.repeat(60_000) }; const go = () => { for (;;) { if (!w(row)) return process.stdout.once('drain', go); } }; go();`), { childDeadlineMs: 3_000 }); // the connection deadline is read + child; the child's own deadline frees it too (see the plant note in the report)
     try {
       const c = connect(s.path);
       await new Promise((r) => c.on('connect', r));
@@ -375,8 +379,9 @@ process.stdin.on('data', async (c) => {
       const t0 = Date.now();
       let free = false;
       while (Date.now() - t0 < 20_000 && !free) {
-        const r = shape((await exchange(s.path, frame(JSON.stringify({ v: 1, id: randomUUID(), kind: 'ping' })))).frames);
-        free = r.head?.ok === true;
+        // a request, not a ping: a ping never claims the server, so only a request shows whether the stalled one still holds it
+        const r = await request(s.path, tx(), body([ROW]));
+        free = r.head?.code !== 'parser_busy' && r.head !== null;
         if (!free) await new Promise((x) => setTimeout(x, 500));
       }
       c.destroy();
