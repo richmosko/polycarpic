@@ -27,3 +27,7 @@ Provider responses and uploaded files are parsed in a separate compose service w
 ### @team-lead — 2026-12-18
 
 Feature started. Branch: `feature/poly-196-import-parser-sandbox`. The Principal asked for a summary and execution plan first; no teammate is dispatched until the plan and tier are approved. Also on 2026-12-18 the Principal put POLY-239 to POLY-243 into POLY-M2c, to run as one short loop after POLY-221, POLY-243 first.
+
+### @team-lead — 2026-12-18
+
+The Principal approved the plan and the Full tier on 2026-12-18 with the same grant as POLY-204: the lead makes the loop's decisions and gives an executive review summary before the merge; a risk that needs accepting, and a measured memory above 200 MB, go to the Principal. Scope: (1) a parser service in the compose stack with no network, no secret file, no database socket, read-only, non-root; (2) bytes in, plain typed rows out, with size and time limits; (3) the worker's writer validates every row before any write and refuses malformed or oversized input with a counted, visible failure; (4) today's fake and persona feeds routed through it; (5) the container's memory measured and recorded. The isolation method (a separate service, POLY-145 option e3) was approved on 2026-11-13. Real parsers wait for POLY-77.
