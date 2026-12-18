@@ -206,9 +206,12 @@ describe('provision.sh host stage (R5)', () => {
   });
 
   it('data dirs and the spool have the R5 owners and modes, and the exact ACL entries', () => {
-    const r = run(`for d in pg-prod pg-staging spool/wal spool/dump spool/premigration; do stat -c "$d %a %u:%g" /srv/polycarpic/$d; done; for d in spool/wal spool/dump spool/premigration; do echo "== $d"; getfacl -cp /srv/polycarpic/$d | grep -v '^$'; done`, { image: HOST });
+    const r = run(`for d in pg-prod pg-staging parser-prod parser-staging spool/wal spool/dump spool/premigration; do stat -c "$d %a %u:%g" /srv/polycarpic/$d; done; for d in spool/wal spool/dump spool/premigration; do echo "== $d"; getfacl -cp /srv/polycarpic/$d | grep -v '^$'; done`, { image: HOST });
     expect(r.out).toMatch(/^pg-prod 700 999:999$/m);
     expect(r.out).toMatch(/^pg-staging 700 999:999$/m);
+    // POLY-196 SC4: the parser's socket directories, setgid, the parser's uid and the worker's gid
+    expect(r.out).toMatch(/^parser-prod 2750 10008:10002$/m);
+    expect(r.out).toMatch(/^parser-staging 2750 10108:10102$/m);
     // `stat %a` shows the ACL mask in the group position (setfacl -m u:10005:r-x makes it r-x), so the 0700 of R5 is the base entries below.
     expect(r.out).toMatch(/^spool\/wal \d+ 999:999$/m);
     expect(r.out).toMatch(/^spool\/dump \d+ 10004:10004$/m);
