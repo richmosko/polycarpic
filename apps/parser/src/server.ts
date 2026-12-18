@@ -93,7 +93,7 @@ const nonEmptyTable = (path: string): boolean => {
 
 /**
  * SC5 (b): residue, or null. In the container (this server is PID 1) every process but PID 1, the live child and an exec from outside
- * (ppid 0, the health check) is residue, and so is any SysV or POSIX message-queue object. Outside a container (a test host, where this
+ * with what it forks (a chain of parents ending at ppid 0, the health check) is residue, and so is any SysV or POSIX message-queue object. Outside a container (a test host, where this
  * process has other children) only a process left in a past child's group is residue; the setsid case is proven in the image job. The directory must hold the socket alone.
  */
 export function residueCheck(socketPath: string, socketIno: () => number | null, liveChild: () => number | null, pastGroups: ReadonlySet<number>): () => string | null {
@@ -106,10 +106,26 @@ export function residueCheck(socketPath: string, socketIno: () => number | null,
     }
     const live = liveChild();
     const inContainer = process.pid === 1;
-    for (const p of processes()) {
+    const all = processes();
+    const parent = new Map(all.map((p) => [p.pid, p.ppid]));
+    /**
+     * In an outside exec's tree (the health check and what its shell forks, e.g. `$(dirname …)`): the chain of parents reaches a process
+     * whose parent is 0 and that is not PID 1. A child that escapes is reparented to PID 1, so it can never join such a tree. A chain
+     * broken by a parent missing from the snapshot counts as residue.
+     */
+    const fromOutside = (pid: number): boolean => {
+      for (let at = pid, hops = 0; hops < 64; hops++) {
+        const pp = parent.get(at);
+        if (pp === undefined || at === 1) return false;
+        if (pp === 0) return true;
+        at = pp;
+      }
+      return false;
+    };
+    for (const p of all) {
       if (p.pid === process.pid || p.pid === live) continue;
       if (inContainer) {
-        if (p.ppid !== 0) return 'process';
+        if (!fromOutside(p.pid)) return 'process';
       } else if (pastGroups.has(p.pgid)) return 'process';
     }
     if (inContainer) {
@@ -174,6 +190,15 @@ function runChild(
       stdio: ['pipe', 'pipe', 'ignore'],
     });
     started(child);
+    // The request ends only once the child is reaped: until then it is the live child, never residue to a ping's or the next request's
+    // SC5 scan (a child killed but not yet reaped is still a process). A spawn that fails has no process to wait for.
+    const reaped = new Promise<void>((r) => {
+      child.once('exit', () => r());
+      child.once('error', () => {
+        if (child.pid === undefined) r();
+      });
+    });
+    const release = (): void => void reaped.then(resolve);
     let settled = false;
     let wake = (): void => undefined;
     // Addendum 3: the answer is relayed as it comes; only frame prefixes are read. `pre` holds a prefix split across chunks.
@@ -196,7 +221,7 @@ function runChild(
         else sock.destroy();
       } else if (atBoundary()) sock.end(answerBytes(header.id, { ok: false, code: refusal }));
       else sock.destroy();
-      resolve();
+      release();
     };
     /** A frame or a running total over its cap: the child is killed and the socket destroyed; nothing more is relayed. */
     const overCap = (): void => {
@@ -206,7 +231,7 @@ function runChild(
       clearTimeout(timer);
       killGroup(child);
       sock.destroy();
-      resolve();
+      release();
     };
     const timer = setTimeout(() => finish('parser_timeout'), deadlineMs);
     const crashed = (): void => finish(null);
