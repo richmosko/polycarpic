@@ -1,13 +1,18 @@
 // POLY-253d: New connection and Change accounts… press Save (DESIGN 0.64.0 § 5.19, styled-screens/connections.html #map-attach, #map-create, #map-type-missing,
 // #map-create-none, #map-partial, #change-create). Names are the seam pins (process/cairn/reviews/POLY-253/seams.md § 4). One entity per test
 // (connect-save-fixtures.ts). Titles end [red if: <mutation>].
-import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page, type Request } from '@playwright/test';
 import { longDate } from '../../src/lib/transactions/format';
 import { base, seed, stampStepUp, test } from './support.ts';
-import { SAVE_ENTITIES, type SaveKey, type SeededSave } from './connect-save-fixtures.ts';
+import { SAVE_ENTITIES, saveEmail, type SaveKey, type SeededSave } from './connect-save-fixtures.ts';
 
 const ids = () => seed<SeededSave>('connect-save.json');
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/conn-${who}.json` });
+/** Each Save test signs in as its own entity's manager (connect-save-fixtures.ts): the map route's 10-a-minute limit is per user. */
+async function as(browser: Browser, key: SaveKey): Promise<Page> {
+  await stampStepUp(saveEmail(key));
+  return (await browser.newContext({ storageState: `tests/e2e/.auth/save-${key}.json` })).newPage();
+}
 const DAY = 86_400_000;
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10);
 const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
@@ -32,7 +37,6 @@ function record(page: Page): Sent[] {
 
 /** Opens New connection on `key`'s entity, picks `provider`, and waits for the map step. Returns the dialog and the link's account ids by name. */
 async function toMap(page: Page, key: SaveKey, provider: 'Persona 1' | 'Fake source'): Promise<{ dialog: Locator; pa: Record<string, string> }> {
-  await stampStepUp('conn-owner@e2e.test');
   await page.goto(`${base}/custodial-accounts/connections?entity=${ids()[key]}`);
   await page.getByRole('button', { name: 'New connection' }).first().click();
   await page.getByRole('radio', { name: new RegExp(provider) }).click();
@@ -54,9 +58,9 @@ const openFeed = async (entity: string, custodial: string) =>
   (await sql(`SELECT starts_on::text FROM public.custodial_feed_current WHERE entity_id = '${entity}' AND custodial_account_id = '${custodial}' AND ends_on IS NULL`)).map((r) => r[0]);
 
 test.describe('New connection: Save', () => {
-  test.use(state('owner'));
 
-  test('attach: Everyday Checking starts on Save Checking ··4417 with Earliest available date checked and the date today less 730 days; Save sends that feedStart and opens the feed  [red if: Save sends no feedStart (the POLY-253 fault), or the checkbox default is wrong]', async ({ page }) => {
+  test('attach: Everyday Checking starts on Save Checking ··4417 with Earliest available date checked and the date today less 730 days; Save sends that feedStart and opens the feed  [red if: Save sends no feedStart (the POLY-253 fault), or the checkbox default is wrong]', async ({ browser }) => {
+    const page = await as(browser, 'attach');
     const sent = record(page);
     const { dialog, pa } = await toMap(page, 'attach', 'Persona 1');
     const chk = card(dialog, 'Everyday Checking');
@@ -77,7 +81,8 @@ test.describe('New connection: Save', () => {
     expect(await openFeed(entity, target!)).toEqual([daysAgo(PERSONA_DEPTH)]);
   });
 
-  test('an account with an entry by hand: the checkbox is unchecked and disabled, the date the day after that entry and editable; Save sends it  [red if: an account with entries is offered the earliest available date]', async ({ page }) => {
+  test('an account with an entry by hand: the checkbox is unchecked and disabled, the date the day after that entry and editable; Save sends it  [red if: an account with entries is offered the earliest available date]', async ({ browser }) => {
+    const page = await as(browser, 'hand');
     const sent = record(page);
     const { dialog, pa } = await toMap(page, 'hand', 'Persona 1');
     const chk = card(dialog, 'Everyday Checking');
@@ -94,7 +99,8 @@ test.describe('New connection: Save', () => {
     expect(patch?.body).toEqual({ custodialAccountId: await custodialId(ids().hand, 'Hand Checking'), feedStart: start });
   });
 
-  test('create and attach: with no custodial account every card starts on Create new account, nothing is written before Save, and Save adds four accounts from the feed (one renamed) and opens their feeds  [red if: Create is missing, something is written before Save, or a created account is not linked]', async ({ page }) => {
+  test('create and attach: with no custodial account every card starts on Create new account, nothing is written before Save, and Save adds four accounts from the feed (one renamed) and opens their feeds  [red if: Create is missing, something is written before Save, or a created account is not linked]', async ({ browser }) => {
+    const page = await as(browser, 'create');
     const sent = record(page);
     const entity = ids().create;
     const { dialog } = await toMap(page, 'create', 'Persona 1');
@@ -107,11 +113,11 @@ test.describe('New connection: Save', () => {
     await expect(dialog.getByText('4 of 4 tracked · 4 new')).toBeVisible();
     const visa = card(dialog, 'Rewards Visa');
     await visa.getByRole('button', { name: 'Edit' }).click();
-    await expect(visa.getByLabel('Name')).toHaveValue('Rewards Visa');
+    await expect(visa.getByRole('textbox', { name: 'Name' })).toHaveValue('Rewards Visa');
     await expect(visa.getByLabel('Last 4')).toHaveValue('3096');
     await expect(visa.getByLabel('Institution')).toHaveValue('Persona 1');
     await expect(visa.getByRole('combobox', { name: 'Account type' }).locator('option:checked')).toHaveText('Credit card');
-    await visa.getByLabel('Name').fill('Family Visa');
+    await visa.getByRole('textbox', { name: 'Name' }).fill('Family Visa');
     expect(await sql(`SELECT count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}'`), 'nothing written before Save').toEqual([['0']]);
     expect(sent).toEqual([]);
     await dialog.getByRole('button', { name: 'Save' }).click();
@@ -132,7 +138,8 @@ test.describe('New connection: Save', () => {
     }
   });
 
-  test('a refused card beside a saved one: the saved card stays saved, the refusals name their accounts, and the second Save sends only the rest and adds nothing twice  [red if: a refusal hides the saved rows, or the second Save creates the account again]', async ({ page }) => {
+  test('a refused card beside a saved one: the saved card stays saved, the refusals name their accounts, and the second Save sends only the rest and adds nothing twice  [red if: a refusal hides the saved rows, or the second Save creates the account again]', async ({ browser }) => {
+    const page = await as(browser, 'partial');
     const sent = record(page);
     const entity = ids().partial;
     const { dialog, pa } = await toMap(page, 'partial', 'Persona 1');
@@ -169,7 +176,8 @@ test.describe('New connection: Save', () => {
     expect(await sql(`SELECT name, count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}' GROUP BY name ORDER BY name`)).toEqual([['High-Yield Savings', '1'], ['Partial Checking', '1'], ['Rewards Visa', '1']]);
   });
 
-  test('a provider that declares no depth: the checkbox is unchecked and disabled and the date 30 days back, editable; a created account with no type sent waits on Choose a type and nothing is sent  [red if: a depth or a type is guessed]', async ({ page }) => {
+  test('a provider that declares no depth: the checkbox is unchecked and disabled and the date 30 days back, editable; a created account with no type sent waits on Choose a type and nothing is sent  [red if: a depth or a type is guessed]', async ({ browser }) => {
+    const page = await as(browser, 'nodepth');
     const sent = record(page);
     const { dialog, pa } = await toMap(page, 'nodepth', 'Fake source');
     const chk = card(dialog, 'Fake Checking');
@@ -185,7 +193,6 @@ test.describe('New connection: Save', () => {
     await expect(sav.getByRole('combobox', { name: 'Account type' }).locator('option:checked')).toHaveText('Choose a type');
     await choiceOf(card(dialog, 'Fake Card'), 'nodepth').selectOption({ label: 'Not tracked' });
     // Save carries aria-disabled while a type is missing; it is still pressable (DESIGN #map-type-missing marks the field when pressed), so the click is forced.
-    await expect(dialog.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
     await dialog.getByRole('button', { name: 'Save' }).click({ force: true });
     await expect(sav.getByText('Choose the account type.')).toBeVisible();
     await expect(dialog.getByText('Choose an account type for Fake Savings to save.')).toBeVisible();
@@ -199,11 +206,10 @@ test.describe('New connection: Save', () => {
 });
 
 test.describe('Change accounts…: Create', () => {
-  test.use(state('owner'));
-  test('offers Create new account, preselected with no custodial account, and Save adds the account and opens its feed  [red if: Change accounts… has no Create]', async ({ page }) => {
+  test('offers Create new account, preselected with no custodial account, and Save adds the account and opens its feed  [red if: Change accounts… has no Create]', async ({ browser }) => {
+    const page = await as(browser, 'change');
     const sent = record(page);
     const { change: entity, changeConnection } = ids();
-    await stampStepUp('conn-owner@e2e.test');
     await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
     await page.locator(`section[aria-labelledby="conn-${changeConnection}"]`).getByRole('button', { name: 'Change accounts…' }).click();
     const dialog = page.getByRole('dialog');

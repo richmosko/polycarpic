@@ -18,6 +18,16 @@ export const SAVE_ENTITIES = {
   change: 'Save Change Co',
 } as const;
 export type SaveKey = keyof typeof SAVE_ENTITIES;
+/** One manager per Save test: the map route allows 10 PATCHes a minute per user, so tests that share a user would refuse each other's saves. Signed in by serve.ts. */
+export const saveEmail = (key: SaveKey) => `save-${key}@e2e.test`;
+export function seedSaveUsers(o: { db: string; hash: string; must: Must }): Record<SaveKey, string> {
+  return Object.fromEntries((Object.keys(SAVE_ENTITIES) as SaveKey[]).map((key) => {
+    const id = o.must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Save ${key}', '${saveEmail(key)}', true) RETURNING id`, o.db).rows[0]![0]!;
+    o.must(`INSERT INTO public.account (account_id, provider_id, user_id, password) VALUES ('${id}', 'credential', '${id}', '${o.hash}')`, o.db);
+    return [key, id];
+  })) as Record<SaveKey, string>;
+}
+
 export type SeededSave = Record<SaveKey, string> & {
   /** The day of the entry by hand on Hand Checking (Save Hand Co), yyyy-mm-dd. */
   handDate: string;
@@ -27,13 +37,13 @@ export type SeededSave = Record<SaveKey, string> & {
 
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-export async function seedSave(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ConnUsers; tenant: Tenant; L: Ledger }): Promise<SeededSave> {
+export async function seedSave(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ConnUsers; managers: Record<SaveKey, string>; tenant: Tenant; L: Ledger }): Promise<SeededSave> {
   const { db, must, users: u, tenant, L } = o;
   const ids = {} as Record<SaveKey, string>;
   for (const [key, name] of Object.entries(SAVE_ENTITIES) as [SaveKey, string][]) {
     must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
     ids[key] = must(`SELECT id FROM public.entity WHERE name = '${name}'`, db).rows[0]![0]!;
-    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${ids[key]}', '${u.viewer}', 'viewer')`, db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${ids[key]}', '${u.viewer}', 'viewer'), ('${ids[key]}', '${o.managers[key]}', 'manager')`, db);
   }
   const make = (entityId: string, name: string, accountType: (typeof L.ACCOUNT_TYPES)[number], numberLast4: string) =>
     tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId, name, institution: 'Save Bank', accountType, numberLast4 })).id);
