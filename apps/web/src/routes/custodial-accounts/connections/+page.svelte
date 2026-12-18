@@ -144,7 +144,7 @@
     }
   }
 
-  const off = $derived(data.importSchedule?.schedule === 'off');
+  const off = $derived(view?.importSchedule?.schedule === 'off');
   let unlinkingNote = $state<string | null>('');
   async function requested(note: string) {
     unlinkingNote = note;
@@ -193,7 +193,7 @@
   {#if off && view.connections.length > 0}
     <section id="schedule-off" class="{result} {tone.plain} conn-linkoff mt-0 mb-3" aria-labelledby="conn-schedoff-t" data-testid="schedule-off">
       <Icon name="circle-pause" class="icon text-muted-foreground size-5" /><h2 id="conn-schedoff-t" class="{resultTitle} m-0">{scheduleOffTitle(name)}</h2>
-      <div class="{resultBody} max-w-[72ch]"><p>{scheduleOffBody(data.canSchedule)}<a class={jeLink} href={scheduleHref}>{SCHEDULE_LINK}</a>.</p></div>
+      <div class="{resultBody} max-w-[72ch]"><p>{scheduleOffBody(view.canSchedule)}<a class={jeLink} href={scheduleHref}>{SCHEDULE_LINK}</a>.</p></div>
     </section>
   {/if}
 
@@ -233,7 +233,7 @@
           {slow}
           linkOn={view.linkOn}
           {off}
-          manager={data.canSchedule}
+          manager={view.canSchedule}
           result={results[c.id] ?? null}
           retryFailed={retryFailed[c.id] ?? 0}
           onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }}
@@ -264,8 +264,8 @@
     {/if}
   {/if}
 
-  {#if data.importSchedule && !off && view.connections.length > 0}
-    {@const line = scheduleLine(SCHEDULE_LABEL[data.importSchedule.schedule], name, data.canSchedule)}
+  {#if view.importSchedule && !off && view.connections.length > 0}
+    {@const line = scheduleLine(SCHEDULE_LABEL[view.importSchedule.schedule], name, view.canSchedule)}
     <p class="text-muted-foreground m-0 mt-1 flex items-start gap-2 text-[13px]" data-testid="schedule-line">
       <Icon name="calendar-clock" class="mt-px size-4 flex-none" /><span><strong class="text-foreground font-semibold">{line.strong}</strong>{line.rest}<a class={jeLink} href={scheduleHref}>{SCHEDULE_LINK}</a>.</span>
     </p>

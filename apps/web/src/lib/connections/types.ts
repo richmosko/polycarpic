@@ -37,7 +37,17 @@ export type Connection = {
   canAskAgain: boolean;
 };
 export type Provider = { id: string; name: string; description?: string; group?: string; historyDays?: number | null };
-export type ConnectionsView = { canLink: boolean; canMap: boolean; linkOn: boolean; providers: Provider[]; connections: Connection[] };
+export type ConnectionsView = {
+  canLink: boolean;
+  canMap: boolean;
+  linkOn: boolean;
+  providers: Provider[];
+  connections: Connection[];
+  /** POLY-204: the caller may change the import schedule (manager or owner). */
+  canSchedule: boolean;
+  /** POLY-204 D11: the entity's import schedule, read by every member; null when it could not be read. */
+  importSchedule: ScheduleView | null;
+};
 
 /** POLY-204: the entity's import schedule, in the drawn order. */
 export const SCHEDULES = ['6h', '12h', 'daily', 'off'] as const;
@@ -133,9 +143,11 @@ function provider(v: unknown): Provider | null {
 /** The reply as the page draws it, or null when any part of it is not the shape above. */
 export function parseConnections(data: unknown): ConnectionsView | null {
   const o = obj(data);
-  if (!o || !bool(o.canLink) || !bool(o.canMap) || !bool(o.linkOn) || !Array.isArray(o.providers) || !Array.isArray(o.connections)) return null;
+  if (!o || !bool(o.canLink) || !bool(o.canMap) || !bool(o.linkOn) || !Array.isArray(o.providers) || !Array.isArray(o.connections) || !bool(o.canSchedule)) return null;
+  const importSchedule = o.importSchedule === null ? null : parseSchedule(o.importSchedule);
+  if (importSchedule === null && o.importSchedule !== null) return null;
   const providers = o.providers.map(provider);
   const connections = o.connections.map(connection);
   if (providers.includes(null) || connections.includes(null)) return null;
-  return { canLink: o.canLink, canMap: o.canMap, linkOn: o.linkOn, providers: providers as Provider[], connections: connections as Connection[] };
+  return { canLink: o.canLink, canMap: o.canMap, linkOn: o.linkOn, providers: providers as Provider[], connections: connections as Connection[], canSchedule: o.canSchedule, importSchedule };
 }
