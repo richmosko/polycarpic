@@ -85,6 +85,7 @@ export const TABLE = {
   // POLY-97: infra/hetzner/ and infra/operator/ and the dry-run test files belong to the `provision` job. infra/provision*.sh and the
   // box helpers (Dockerfile, fakes, box.ts, pg.ts) stay here too, because tests/infra/image/provision-db.test.ts runs them.
   image: [/^Dockerfile/, /^\.dockerignore$/, /^compose[^/]*\.yml$/, /^Caddyfile/, /^infra\/(?!ci\/|hetzner\/|operator\/|ops\/)/, /^bin\//,
+    /^apps\/parser\//, /^packages\/parse\//, // POLY-196: the parser sandbox's container tests and its memory record run in this job
     /^infra\/ci\/(image|install-trivy)\.sh$/, /^infra\/ops\/lib\/(release|compose_guard|ts)\.py$/, /^tests\/infra\/ops\/fixtures\//, // POLY-100: F1's built-image test feeds the bundle to the installed `read_tar`; the lint fixtures run guard_real.py (guard, release, ts) on real renders
     /^tests\/infra\/(?!operator\/|ops\/)(?!provision\/[^/]*\.test\.ts$)(?!vitest\.provision\.config\.ts$)/, /^\.trivyignore$/, /^tests\/layers\/tsc\/package\.json$/,
   ],
@@ -109,6 +110,7 @@ export const TABLE = {
     // POLY-170 R5: the job holds the burst at auth's memory limit (1-z-auth-memory), so what moves auth's memory sets the key: the service, its
     // library, and the lockfile (a library upgrade can change the hash or what is loaded). Unit tests set nothing.
     /^apps\/auth\/src\/(?!.*\.test\.ts$)/, /^packages\/auth\/(?!.*\.test\.ts$)/, /^pnpm-lock\.yaml$/,
+    /^apps\/parser\/src\/(?!.*\.test\.ts$)/, /^packages\/parse\/src\/(?!.*\.test\.ts$)/, // POLY-196: the real deploy starts the parser container and waits for its health check
     /^apps\/worker\/src\/jobs\/index\.ts$/, /^apps\/web\/src\/ops\/(health|probe|server|zone|console)\.ts$/,
     // POLY-161 R9, R14, R15: the web server the image now runs: its hooks, the signed-out set, the redirect guard, the CSP, the page shell, the health route, the build's configuration and the bundle's package list
     /^apps\/web\/src\/hooks\.server\.ts$/, /^apps\/web\/src\/lib\/(public-routes|safe-next|csp)\.ts$/, /^apps\/web\/src\/app\.html$/, /^apps\/web\/src\/routes\/api\/v1\/health\/\+server\.ts$/,

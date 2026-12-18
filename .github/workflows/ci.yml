@@ -809,7 +809,21 @@ jobs:
         if: needs.changes.outputs.image == 'true'
         env:
           POLY_APP_TEST_IMAGE: polycarpic:ci # F1's built-image test reads the image this job already built
-        run: pnpm exec vitest run -c tests/infra/vitest.image.config.ts
+        # POLY-196: the parser sandbox's memory is recorded here, not in deploy-real (which has no room in its 15 minutes). The container test prints one
+        # `parser-memory {json}` line per sample; they are copied to the job summary so the figures outlive the log (process/cairn/reviews/POLY-196/memory.md).
+        # The step has no `if:` (S20): the summary is written whatever the tests said, and the step's exit is the tests' own.
+        run: |
+          set +e
+          pnpm exec vitest run -c tests/infra/vitest.image.config.ts 2>&1 | tee "${RUNNER_TEMP}/image-container-tests.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          {
+            echo '### parser memory (cgroup v2, amd64 runner; not the box)'
+            echo '```'
+            grep -h '^parser-memory ' "${RUNNER_TEMP}/image-container-tests.log" || echo 'no parser-memory line'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
 
       - name: Record timing
         if: always()
