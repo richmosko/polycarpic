@@ -48,7 +48,7 @@ function exchange(path: string, bytes: Buffer, holdOpen = false): Promise<{ answ
     const c = connect(path);
     let buf = Buffer.alloc(0);
     c.on('connect', () => { c.write(bytes); });
-    c.on('data', (d) => {
+    c.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       if (buf.length >= 4 && buf.length >= 4 + buf.readUInt32BE(0)) {
         const answer = JSON.parse(buf.subarray(4, 4 + buf.readUInt32BE(0)).toString('utf8'));

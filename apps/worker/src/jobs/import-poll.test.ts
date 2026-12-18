@@ -243,7 +243,7 @@ describe('W15 and RC8: the grant stays in its callback', () => {
 describe('K11: what the poll logs', () => {
   // security-review.md @ 3dd4959d point 3: the closed log schema declares neither error_name nor sqlstate, so those keys were dropped and the line never carried the
   // error. The ruled form passes the error itself (err: e); the shared logger reduces it to { type, code } and is tested in packages/config/src/log.test.ts.
-  it('a failure logs exactly { job, entity_id, connection_id, err } with err the thrown error itself, and no error_name or sqlstate key  [red if: the error is spread into fields the schema drops, or a message is passed]', async () => {
+  it('a failure logs exactly { job, entity_id, connection_id, err, failure_code } (failure_rows null or absent) with err the thrown error itself, and no error_name or sqlstate key  [red if: the error is spread into fields the schema drops, or a message is passed]', async () => {
     const SECRET = 'leaky-message-4f9a';
     const thrown = Object.assign(new Error(SECRET), { name: 'RefusedByDb', code: '42501', detail: SECRET });
     H.ingestImpl = async () => { throw thrown; };
@@ -255,8 +255,11 @@ describe('K11: what the poll logs', () => {
     expect(calls.length, 'positive control: the failure was logged at all, once per failed target').toBeGreaterThanOrEqual(1);
     const [event, fields] = calls.find((c: any[]) => c[1].connection_id === C1) as [string, Record<string, unknown>];
     expect(event).toBe('import_poll.target');
-    expect(Object.keys(fields).sort(), 'exactly these four keys').toEqual(['connection_id', 'entity_id', 'err', 'job']);
-    expect(fields).toMatchObject({ job: 'import_poll', entity_id: E1, connection_id: C1 });
+    // POLY-196 §3: the line gains failure_code and failure_rows; an error that is not an ImportFailure is recorded as internal and keeps err (SC9 drops err for an ImportFailure only).
+    // failure_rows is null for every non-row code, so the line may carry it as null or leave it out.
+    expect(Object.keys(fields).filter((k) => k !== 'failure_rows').sort(), 'exactly these keys').toEqual(['connection_id', 'entity_id', 'err', 'failure_code', 'job']);
+    expect(fields.failure_rows ?? null).toBeNull();
+    expect(fields).toMatchObject({ job: 'import_poll', entity_id: E1, connection_id: C1, failure_code: 'internal' });
     expect(fields.err, 'the error itself, so the logger reduces it').toBe(thrown);
     const text = allLogged(log);
     expect(text).not.toContain('abababab'); // the grant as hex

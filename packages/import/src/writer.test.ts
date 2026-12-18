@@ -42,9 +42,9 @@ describe('a well-formed answer', () => {
     expect(ok([row(), row()])).toHaveLength(2);
   });
   it('is pure: a frozen input is not mutated, and the output rows are new objects [red if: the writer cleans in place]', () => {
-    const r = Object.freeze(row({ payee: 'A‮B' }));
+    const r = Object.freeze(row({ payee: 'A\u202EB' }));
     const [c] = ok([r]);
-    expect(r.payee).toBe('A‮B');
+    expect(r.payee).toBe('A\u202EB');
     expect(c).not.toBe(r);
   });
 });
@@ -134,7 +134,7 @@ describe('amount and currency', () => {
 
 describe('payee and memo: cleaned, then refused over length, never cut (C7)', () => {
   it('control and bidi characters are removed and the text is NFC [red if: payee goes in raw, as ingest.ts:96 does today]', () => {
-    const [c] = ok([row({ payee: 'A‮B⁦C\u0000D\u0007E', memo: 'line1\r\nline2‏' })]);
+    const [c] = ok([row({ payee: 'A\u202EB\u2066C\u0000D\u0007E', memo: 'line1\r\nline2\u200F' })]);
     expect(c!.payee).toBe('ABCDE');
     expect(c!.memo).toBe('line1line2');
     const [n] = ok([row({ payee: 'Café' })]);
@@ -145,7 +145,7 @@ describe('payee and memo: cleaned, then refused over length, never cut (C7)', ()
   });
   it('201 payee code points are row_field, not cut to 200 [red if: the writer cuts, changing the row\'s identity]', () => expect(one(row({ payee: s(201) }))).toEqual(['row_field', 'payee']));
   it('length is measured after cleaning: 200 letters plus controls pass [red if: the cap is applied before cleaning]', () => {
-    expect(ok([row({ payee: s(200) + '‮\u0000\u0007' })])[0]!.payee).toBe(s(200));
+    expect(ok([row({ payee: s(200) + '\u202E\u0000\u0007' })])[0]!.payee).toBe(s(200));
   });
   it('201 astral code points are row_field (counted as 201, not 402 UTF-16 units, and not let through) [red if: the cap counts .length or cuts]', () => {
     expect(one(row({ payee: s(201, '\u{1F600}') }))).toEqual(['row_field', 'payee']);

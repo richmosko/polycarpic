@@ -135,12 +135,13 @@ describe('SC10, SC4: who may parse, and the socket mode at creation', () => {
 });
 
 describe('layers.json (§8)', () => {
-  it('parse allows nothing; parser allows parse only; import and worker allow parse [red if: a layer entry widens]', () => {
+  it('parse allows nothing; parser allows parse only; import allows parse; worker and web do not [red if: a layer entry widens]', () => {
     const L = JSON.parse(readFileSync(join(root, 'layers.json'), 'utf8')).packages;
     expect(L.parse).toMatchObject({ dir: 'packages/parse', name: '@poly/parse', allow: [] });
     expect(L.parser).toMatchObject({ dir: 'apps/parser', allow: ['parse'] });
     expect(L.import.allow).toContain('parse');
-    expect(L.worker.allow).toContain('parse');
+    // the worker imports nothing from @poly/parse (it calls the socket client in @poly/import), so it does not allow parse (ruling §8: as the build makes them)
+    expect(L.worker.allow).not.toContain('parse');
     expect(L.web.allow).not.toContain('parse');
   });
 });

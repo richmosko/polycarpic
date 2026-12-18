@@ -143,7 +143,7 @@ describe('row_account', () => {
 describe('what the writer keeps', () => {
   it('control and bidi characters are removed from payee and memo before the INSERT, and NUL never reaches the database [red if: payee goes in raw]', async () => {
     const x = target('fake', ['acct-1']);
-    await run(x, await fakeWith([ROW({ payee: 'A‮B\u0000C', memo: 'm⁦e\u0007mo', providerTxnId: 'clean-1' })]));
+    await run(x, await fakeWith([ROW({ payee: 'A\u202EB\u0000C', memo: 'm\u2066e\u0007mo', providerTxnId: 'clean-1' })]));
     expect(must(`SELECT payee, memo FROM public.raw_transaction WHERE connection_id = '${x.t.connectionId}'`, db).rows).toEqual([['ABC', 'memo']]);
   });
   it('a repeated providerTxnId in one answer is row_duplicate and nothing is written (Addendum 1) [red if: the repeat reaches ON CONFLICT and is counted]', async () => {
