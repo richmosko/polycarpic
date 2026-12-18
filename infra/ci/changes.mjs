@@ -41,7 +41,7 @@ export const DB_AREAS = {
       // POLY-191: posting-list runs the real layout load before the Transactions page load
       /^apps\/web\/src\/routes\/\+layout\.server\.ts$/,
       // POLY-64: the import tests run packages/import and the worker's import job
-      /^packages\/import\//, /^packages\/secrets\//, /^apps\/worker\/src\/jobs\/(import-poll|import-due|schedule)\.ts$/,
+      /^packages\/import\//, /^packages\/secrets\//, /^apps\/worker\/src\/jobs\/(import-poll|import-due|import-attempts|schedule)\.ts$/,
       // POLY-191: the posting files reach packages/posting through the drafts and rules routes, and the transactions page load
       /^packages\/posting\//, /^apps\/web\/src\/routes\/transactions\//,
       // POLY-63: dashboard-page runs the dashboard page load

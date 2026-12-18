@@ -125,3 +125,21 @@ describe('the other words', () => {
     expect(linkErrorOf(0)).toBe('failed');
   });
 });
+
+// POLY-204 D9 (ruling §5): a `stale` connection shows no warning while the entity's schedule is Off; every other health still does.
+import { shownHealth } from './copy';
+describe('D9: stale is not shown under Off', () => {
+  const linked = { state: 'linked', syncRequestedAt: null, lastBatch: null } as const;
+  it('stale under Off reads ok and badges Connected; stale with a schedule reads stale and badges Needs attention  [red if: Off is ignored]', () => {
+    expect(shownHealth('stale', true)).toBe('ok');
+    expect(shownHealth('stale', false)).toBe('stale');
+    expect(badgeOf({ ...linked, linkHealth: 'stale' }, true).label).toBe('Connected');
+    expect(badgeOf({ ...linked, linkHealth: 'stale' }, false).label).toBe('Needs attention');
+  });
+  it('every other unhealthy state still shows under Off  [red if: Off hides a real fault]', () => {
+    for (const h of ['token_expired', 'principal_invalid', 'key_unavailable']) {
+      expect(shownHealth(h, true), h).toBe(h);
+      expect(badgeOf({ ...linked, linkHealth: h }, true).label, h).toBe('Needs attention');
+    }
+  });
+});

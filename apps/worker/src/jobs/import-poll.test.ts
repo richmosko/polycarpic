@@ -19,9 +19,10 @@ const H = vi.hoisted(() => ({
 }));
 
 // POLY-204 SC6 (ruling §6): import-poll.ts's module-level attempt log would carry one test's attempts into the next (every test polls C1 and C2 at the
-// same faked time), so createAttemptLog hands out a delegate to a log made fresh for each test from the real module.
-vi.mock('./import-attempts.ts', () => ({
-  createAttemptLog: () => ({ record: (...a: unknown[]) => H.attempts?.record(...a), latest: (...a: unknown[]) => H.attempts?.latest(...a) ?? null }),
+// same faked time), so the process-wide jobAttempts is a delegate to a log made fresh for each test from the real module.
+vi.mock('./import-attempts.ts', async (orig) => ({
+  ...((await orig()) as object),
+  jobAttempts: { record: (...a: unknown[]) => H.attempts?.record(...a), latest: (...a: unknown[]) => H.attempts?.latest(...a) ?? null },
 }));
 vi.mock('../../../../packages/db/src/schedule.ts', () => ({ readSchedule: vi.fn(async () => H.rows) }));
 vi.mock('../../../../packages/db/src/index.ts', async (orig) => ({
