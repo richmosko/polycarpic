@@ -25,6 +25,7 @@ const verdict = (first: Row[], second: Row[] = first): string | null => {
   return residueCheck(join(tmp(), 'parser.sock'), () => null, () => null, new Set(), {
     read: () => (n++ === 0 ? first : second),
     pause: () => undefined,
+    report: () => undefined,
     inContainer: true,
   })();
 };

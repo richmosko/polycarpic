@@ -108,7 +108,31 @@ export interface ProcessTable {
   pause: () => void;
   /** Whether the container rule applies (default: this process is PID 1). */
   inContainer: boolean;
+  /** Where a `process` verdict's evidence goes (default: one JSON line on stderr, for the operator and the image job). */
+  report: (found: { first: ResidueProcess; second: ResidueProcess }) => void;
 }
+
+/** A residue process as a scan saw it: ids and the chain of parents only (no cmdline: SC9 keeps argument text out of logs). */
+export interface ResidueProcess {
+  pid: number;
+  ppid: number;
+  pgid: number;
+  chain: number[];
+  live: number | null;
+  self: number;
+}
+
+const comm = (pid: number): string | null => {
+  try {
+    return readFileSync(`/proc/${pid}/comm`, 'utf8').trim().slice(0, 16);
+  } catch {
+    return null;
+  }
+};
+const reportResidue = (found: { first: ResidueProcess; second: ResidueProcess }): void => {
+  const named = (r: ResidueProcess) => ({ ...r, comm: r.chain.map(comm) });
+  process.stderr.write(`${JSON.stringify({ msg: 'parser residue', reason: 'process', first: named(found.first), second: named(found.second) })}\n`);
+};
 
 const sleep50 = (): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 
@@ -133,6 +157,7 @@ export function residueCheck(
   table: Partial<ProcessTable> = {},
 ): () => string | null {
   const read = table.read ?? processes;
+  const report = table.report ?? reportResidue;
   const pause = table.pause ?? sleep50;
   return () => {
     const dir = dirname(socketPath);
@@ -151,21 +176,29 @@ export function residueCheck(
      * comm, session, pgid or uid.
      */
     /** One full scan of a fresh table: true when a process is residue. */
-    const scan = (all: readonly { pid: number; ppid: number; pgid: number }[]): boolean => {
+    /** One full scan of a fresh table: the first residue process with its chain of parents, or null. */
+    const scan = (all: readonly { pid: number; ppid: number; pgid: number }[]): ResidueProcess | null => {
       const parent = new Map(all.map((p) => [p.pid, p.ppid]));
       for (const p of all) {
         if (p.pid === process.pid || p.pid === live || (inContainer && p.pid === 1)) continue;
-        if (inContainer) {
-          if (chainOf(p.pid, parent) !== 'outside') return true;
-        } else if (pastGroups.has(p.pgid)) return true;
+        if (inContainer ? chainOf(p.pid, parent) !== 'outside' : pastGroups.has(p.pgid)) {
+          const chain: number[] = [];
+          for (let at: number | undefined = p.pid; at !== undefined && chain.length < 16; at = at === 1 ? undefined : parent.get(at)) chain.push(at);
+          return { pid: p.pid, ppid: p.ppid, pgid: p.pgid, chain, live, self: process.pid };
+        }
       }
-      return false;
+      return null;
     };
     // A /proc read is not atomic: an exec's `$(…)` subshell that exits mid-read can leave a chain broken. A `process` verdict stands only
     // if a fresh full scan 50 ms later finds process residue too (SC5 @ 360fc780c).
-    if (scan(all)) {
+    const first = scan(all);
+    if (first !== null) {
       pause();
-      if (scan(read())) return 'process';
+      const second = scan(read());
+      if (second !== null) {
+        report({ first, second });
+        return 'process';
+      }
     }
     if (inContainer) {
       for (const t of ['/proc/sysvipc/shm', '/proc/sysvipc/msg', '/proc/sysvipc/sem']) if (nonEmptyTable(t)) return 'sysv';
@@ -359,7 +392,12 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
   const script = opts.childScript ?? SHIPPED_CHILD;
   const childDeadlineMs = opts.childDeadlineMs ?? PARSER_CHILD_DEADLINE_MS;
   const readDeadlineMs = opts.readDeadlineMs ?? PARSER_READ_DEADLINE_MS;
-  const onResidue = opts.onResidue ?? (() => process.exit(EXIT_RESIDUE));
+  const onResidue =
+    opts.onResidue ??
+    ((what: string) => {
+      process.stderr.write(`${JSON.stringify({ msg: 'parser exits 70', reason: what })}\n`);
+      process.exit(EXIT_RESIDUE);
+    });
   const killWith = opts.kill ?? killGroup;
 
   // SC5 (b): on start, the directory is emptied; the socket is then created 0660 with no window (umask 0117 before listen, SC4).
