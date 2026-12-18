@@ -8,6 +8,9 @@ import { COUPLE, COUPLE_HARD_CASES, coupleExpected, persona2a, persona2b, person
 import { PERSONAS, personaAdapter } from './index.ts';
 import type { PersonaProfile } from './profile.ts';
 
+// The first test generates every couple row on a cold runner: 272 ms here, 5,386 ms on CI (PR #261, run 50247793239). A wide margin, not a budget.
+vi.setConfig({ testTimeout: 60_000 });
+
 const SEALED: Sealed = { enc: new Uint8Array(0), ciphertext: new Uint8Array(0), key_id: 'k1', alg_version: 1 };
 const opener = { use: vi.fn(async () => { throw new Error('a persona must not open anything'); }) } as unknown as Opener;
 const DAY = 86_400_000;
