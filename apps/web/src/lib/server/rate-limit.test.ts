@@ -96,7 +96,11 @@ describe('the default clock', () => {
 // POLY-204 ruling §3 (a7ce38417): POST …/connections/{cid}/sync calls limit('sync', …) and PUT …/import-schedule calls limit('schedule', …), each at the
 // default 10 per account and 30 per address, and each first in its handler (the order is limit, standing, body).
 describe('POLY-204: the sync and schedule actions', () => {
-  const route = (rel: string) => readFileSync(new URL(`../../routes/api/v1/entities/[id]/${rel}/+server.ts`, import.meta.url), 'utf8');
+  const ROUTES: Record<string, URL> = {
+    sync: new URL('../../routes/api/v1/entities/[id]/connections/[cid]/sync/+server.ts', import.meta.url),
+    schedule: new URL('../../routes/api/v1/entities/[id]/import-schedule/+server.ts', import.meta.url),
+  };
+  const route = (k: 'sync' | 'schedule') => readFileSync(ROUTES[k]!, 'utf8');
   it("LimitedAction names 'sync' and 'schedule', and neither has its own number (the default 10/30)  [red if: an action is missing, or given a posting-sized limit]", () => {
     const src = readFileSync(new URL('./rate-limit.ts', import.meta.url), 'utf8');
     const union = /export type LimitedAction = ([^;]+);/.exec(src)?.[1] ?? '';
@@ -113,14 +117,14 @@ describe('POLY-204: the sync and schedule actions', () => {
     expect(limiter.take('unlink', 'u1', '10.0.0.1'), 'unlink has its own bucket').toBe(true);
   });
   it("the sync route's first statement in POST is limit('sync', …)  [red if: the route is unlimited, or the limit runs after the definer]", () => {
-    const src = route('connections/[cid]/sync');
+    const src = route('sync');
     const body = src.slice(src.indexOf('export const POST'));
     expect(body, 'positive control: the handler exists').toContain('withHandle');
     const first = /withHandle\(locals, async \([^)]*\) => \{\s*([^\n;]+);/.exec(body)?.[1] ?? '';
     expect(first).toMatch(/^limit\('sync', locals, request\)$/);
   });
   it("the schedule route's PUT starts with limit('schedule', …); its GET is not limited by schedule  [red if: the PUT is unlimited, or a read spends the write bucket]", () => {
-    const src = route('import-schedule');
+    const src = route('schedule');
     const put = src.slice(src.indexOf('export const PUT'));
     const first = /withHandle\(locals, async \([^)]*\) => \{\s*([^\n;]+);/.exec(put)?.[1] ?? '';
     expect(first).toMatch(/^limit\('schedule', locals, request\)$/);
