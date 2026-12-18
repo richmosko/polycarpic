@@ -63,7 +63,7 @@ export async function saveCards(entity: string, entityName: string, plans: CardP
     const keep = createdId ? { createdId } : {};
     if (m.status === 409 && m.code === 'hand_entry_after' && m.body?.date) outcomes[p.id] = { status: 'refused', refusal: { kind: 'hand_entry_after', name: p.name, date: m.body.date }, ...keep };
     else if (m.status === 409 && m.code === 'feed_open') outcomes[p.id] = { status: 'refused', refusal: { kind: 'feed_open', name: p.name }, ...keep };
-    else outcomes[p.id] = { status: 'refused', refusal: createdId ? { kind: 'added_not_linked', name: p.name } : { kind: 'failed', name: p.name }, ...keep };
+    else outcomes[p.id] = { status: 'refused', refusal: createdId ? { kind: 'added_not_linked', name: p.name } : custodialId === null ? { kind: 'untrack_failed', name: p.name } : { kind: 'failed', name: p.name }, ...keep };
   }
   return { outcomes, created, stepUp: false };
 }

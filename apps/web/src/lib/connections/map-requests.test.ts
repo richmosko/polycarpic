@@ -1,6 +1,6 @@
 // POLY-194 ruling §6 (b018af35): what the map step sends. Titles end [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
-import { CREATE } from './map-cards';
+import { CREATE, refusalWords } from './map-cards';
 import { saveCards, saveChoices, skipAll } from './map-requests';
 
 const recorder = (status = 200) => {
@@ -87,5 +87,11 @@ describe('Save card by card (POLY-253)', () => {
     const run = await saveCards('e', 'Family Trust', [{ id: 'p1', choice: CREATE, create: make, feedStart: '2024-12-17', name: 'Rewards Visa' }], r.f);
     expect(run.outcomes.p1).toEqual({ status: 'refused', refusal: { kind: 'create_refused', entity: 'Family Trust' } });
     expect(r.sent).toHaveLength(1);
+  });
+  it('a Not tracked card that fails names its own account [red if: the card reads as a link refused, or names no account]', async () => {
+    const r = script([[500, {}]]);
+    const run = await saveCards('e', 'Family Trust', [{ id: 'p1', choice: '', name: 'Everyday Checking' }], r.f);
+    expect(run.outcomes.p1).toEqual({ status: 'refused', refusal: { kind: 'untrack_failed', name: 'Everyday Checking' } });
+    expect(refusalWords({ kind: 'untrack_failed', name: 'Everyday Checking' })).toEqual({ strong: 'Everyday Checking wasn’t saved as Not tracked.', rest: ' Try again.' });
   });
 });
