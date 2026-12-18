@@ -1,7 +1,7 @@
 ---
 id: POLY-204a
 title: Sync and schedule: the drawing
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-204
 blocked_by: []

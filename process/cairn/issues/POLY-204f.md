@@ -1,7 +1,7 @@
 ---
 id: POLY-204f
 title: Sync and schedule: security
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-204
 blocked_by: []

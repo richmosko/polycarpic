@@ -1,14 +1,14 @@
 ---
 id: POLY-204
 title: Sync now and import schedule
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: [POLY-194]
 assignee: null
 labels: []
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/263
 created: 2026-12-09
 updated: 2026-12-18
 ---
@@ -66,3 +66,7 @@ Ruling (POLY-204e): read `process/cairn/reviews/POLY-204/ruling.md`. Seven choic
 ### @team-lead — 2026-12-18
 
 Lead's decisions under the Principal's grant (2026-12-18), for the ruling: (1) Sync now reuses the import_poll job, due by schedule or by an open sync request; (2) a pending first import makes a connection due whatever the schedule, Off included; (3) limits per provider on the adapter, a refused Sync now answers with its own code and the time it is free again; (4) viewers get 404 on sync and schedule routes, Sync now takes no second-step check; (5) tracked defaults to false, existing rows keep their value; (6) Retry unlink is shown to whoever may unlink (an owner, or the manager who linked it) with the same second-step check; (7) the stale warning is hidden when the schedule is Off. Drawing approved at 325e16393 (DESIGN 0.65.0), desktop and phone read by the lead; the unused `#map-saved-off` state is to be removed.
+
+### @team-lead — 2026-12-18
+
+PR opened: https://github.com/richmosko/polycarpic/pull/263. Closes when it merges. Checks: tests/db 6,074 pass on 0daacbfee, chromium 652 pass on a216b7bda, every SC planted red, qa verdict pass, security review pass on 69999b7ee with nothing to accept. Later lead decisions: all 12 security conditions built (SC5 reserve of 4, SC6 attempt log); code names canAskAgain and ASK_AGAIN_AFTER_MS, button label "Retry unlink"; Settings › Imports is its own section; Sync now is disabled for the provider's minimum gap after any batch; a card whose link is not healthy shows no "Next import" line; one "available again" wording.

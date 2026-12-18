@@ -1,7 +1,7 @@
 ---
 id: POLY-204e
 title: Sync and schedule: the ruling
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-204
 blocked_by: []

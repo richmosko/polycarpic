@@ -1,7 +1,7 @@
 ---
 id: POLY-204d
 title: Sync and schedule: tests and validate
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-204
 blocked_by: []

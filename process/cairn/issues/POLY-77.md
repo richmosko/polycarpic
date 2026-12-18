@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -114,3 +114,7 @@ From POLY-220 (the Principal closed R-47 on 2026-12-13): a file import of histor
 ### @team-lead — 2026-12-17
 
 Notes from POLY-253 and the Principal's discussion of 2026-12-17, for this issue's plan. From memory of Plaid's API, to be confirmed against its documentation here: `/transactions/sync` is cursor-based (added, modified, removed) and not billed per call; `/transactions/refresh` is the billable add-on; webhooks announce new data; history depth is set per Item when the link is made (up to about 24 months), so the adapter declares its depth in days and each account's feed start filters what is offered. The first pull is slow and announced by webhook: the "History is still arriving" line must hold until it ends. From seceng's review of POLY-253: add a check that every adapter the importer can serve is in the provider registry, so none is served with no declared depth and an uncapped first read (`packages/import/src/history-depth.test.ts` covers registry entries only). Institution name comes from the bank, not "Plaid".
+
+### @team-lead — 2026-12-18
+
+From POLY-204 (2026-12-18). (1) BLOCKING before the first real-bank adapter makes a call: write the batch row as running and commit it before each provider call, with the daily limit counting it; a failure updates the row. POLY-204's in-memory attempt log is emptied by a worker restart or crash loop, and failed unrecorded runs can reach almost twice the daily limit in one worker's lifetime (seceng SC6, `process/cairn/reviews/POLY-204/security-review.md`). Shipping a real adapter without it is a risk for the Principal to accept. (2) Nothing sets link health `stale` today; when Plaid does, decide the card's wording and whether Sync now refuses it (`link_unhealthy`). (3) "Refresh from bank" (billable) sits beside Sync now in the drawn group; webhooks come first for Plaid. (4) A declared provider must allow at least 5 runs a day (reserve of 4).

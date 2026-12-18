@@ -1,7 +1,7 @@
 ---
 id: POLY-204c
 title: Sync and schedule: the screens
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-204
 blocked_by: []
