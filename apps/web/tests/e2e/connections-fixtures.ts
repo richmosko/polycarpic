@@ -69,5 +69,8 @@ export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, d
   const offOk = make('off-ok', offEntity);
   const offSick = make('off-sick', offEntity);
   must(`UPDATE public.provider_connection SET link_health = 'token_expired' WHERE id = '${offSick}'`, db);
+  // each has a finished sync, so the card draws its last-sync line, the one that carries Next import (a never-run card has none to carry)
+  for (const c of [offOk, offSick]) must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, inserted)
+    VALUES ('${offEntity}', '${c}', 'done', now() - interval '3 hours', now() - interval '3 hours', current_date - 30, current_date, 0)`, db);
   return { entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare, sync: { entity: syncEntity, press, pending, done, spent, stuckOld, stuckFresh, sched, off: { entity: offEntity, ok: offOk, sick: offSick } } };
 }

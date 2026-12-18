@@ -24,6 +24,7 @@ export const READ_ROUTES = [
   'custodial-accounts/[ca]/duplicates',
   'custodial-accounts/[ca]/feed-start',
   'custodial-accounts/[ca]/held',
+  'import-schedule', // POLY-204: reads entity_import_settings and the entity's connections' state for the page's note, through withEntityRead
   'journal-entries',
   'journal-entries/[entryId]',
   'provider-categories',

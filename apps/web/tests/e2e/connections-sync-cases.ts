@@ -29,19 +29,22 @@ test.describe('POLY-204 Sync now: the owner', () => {
     await expect(card(page, ids().press).getByText('Syncing', { exact: true }).first()).toBeVisible();
   });
 
-  test('a pending request reads Syncing with the button busy; a finished batch shows its result line  [red if: the card reads the batch flag, not the request]', async ({ page }) => {
+  test('a pending request reads Syncing with the button busy; a finished batch is the last-sync line, and no result box on load (the box answers a press)  [red if: the card reads the batch flag, not the request]', async ({ page }) => {
     await open(page);
     const pending = card(page, ids().pending);
     await expect(pending.getByText('Syncing', { exact: true }).first()).toBeVisible();
     await expect(pending.getByTestId('sync-now')).toHaveAttribute('aria-busy', 'true');
-    await expect(card(page, ids().done).getByTestId('sync-result')).toBeVisible();
+    const done = card(page, ids().done);
+    await expect(done.getByText(/^Last sync (today|yesterday), \d{1,2}:\d{2}\s?[AP]M:/)).toBeVisible();
+    await expect(done.getByText('3 new', { exact: true })).toBeVisible();
+    await expect(done.getByTestId('sync-result')).toHaveCount(0);
   });
 
   test('a connection whose Sync now share is spent shows the button disabled and the "available again" line  [red if: syncFreeAt is not read]', async ({ page }) => {
     await open(page);
     const spent = card(page, ids().spent);
     await expect(spent.getByTestId('sync-now')).toHaveAttribute('aria-disabled', 'true');
-    await expect(spent.getByTestId('sync-limit')).toHaveText(/^Sync now is available again at \d{1,2}:\d{2}\s?[AP]M\. Persona 1 allows only so many syncs\.$/);
+    await expect(spent.getByTestId('sync-limit')).toHaveText(/^Sync now is available again (?:tomorrow at|[A-Z][a-z]{2} \d{1,2} at|at) \d{1,2}:\d{2}\s?[AP]M\. Persona 1 allows only so many syncs\.$/); // copy.ts when(): today, tomorrow or a date
     await expect(card(page, ids().press).getByTestId('sync-limit'), 'positive control: a free connection has none').toHaveCount(0);
   });
 
