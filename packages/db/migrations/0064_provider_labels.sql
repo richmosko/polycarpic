@@ -9,8 +9,8 @@ ALTER TABLE "provider_account" ADD COLUMN "first_import_from" date;--> statement
 ALTER TABLE "provider_account" ADD CONSTRAINT "provider_account_account_type_check" CHECK ("provider_account"."account_type" IN ('checking','savings','brokerage','crypto_wallet','credit_card'));--> statement-breakpoint
 ALTER TABLE "provider_account" ADD CONSTRAINT "provider_account_institution_name_check" CHECK (char_length("provider_account"."institution_name") BETWEEN 1 AND 80 AND "provider_account"."institution_name" = btrim("provider_account"."institution_name") AND "provider_account"."institution_name" !~ '[\x01-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]');--> statement-breakpoint
 
--- (2) Grants. The link inserts the two provider labels under the session (poly_app); first_import_from is written by the map definer (poly_journal)
--- and cleared by the import (poly_worker) alone, so poly_app holds no UPDATE on it. SELECT is already table-wide for each role.
+-- (2) Grants. The link inserts the two provider labels under the session (poly_app); first_import_from is written and cleared by the map definer
+-- (poly_journal), and cleared by the import that finishes it (poly_worker); poly_app holds no UPDATE on it. SELECT is already table-wide for each role.
 GRANT INSERT (account_type, institution_name) ON public.provider_account TO poly_app;--> statement-breakpoint
 GRANT UPDATE (first_import_from) ON public.provider_account TO poly_journal;--> statement-breakpoint
 GRANT UPDATE (first_import_from) ON public.provider_account TO poly_worker;--> statement-breakpoint
