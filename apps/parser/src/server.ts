@@ -85,8 +85,8 @@ const nonEmptyTable = (path: string): boolean => {
 
 /**
  * SC5 (b): residue, or null. In the container (this server is PID 1) every process but PID 1, the live child and an exec from outside
- * (ppid 0, the health check) is residue, and so is any SysV or POSIX message-queue object. Outside a container only what this server
- * started is looked at: a process whose parent is this server or whose group is a past child's. The directory must hold the socket alone.
+ * (ppid 0, the health check) is residue, and so is any SysV or POSIX message-queue object. Outside a container (a test host, where this
+ * process has other children) only a process left in a past child's group is residue; the setsid case is proven in the image job. The directory must hold the socket alone.
  */
 export function residueCheck(socketPath: string, socketIno: () => number | null, liveChild: () => number | null, pastGroups: ReadonlySet<number>): () => string | null {
   return () => {
@@ -102,7 +102,7 @@ export function residueCheck(socketPath: string, socketIno: () => number | null,
       if (p.pid === process.pid || p.pid === live) continue;
       if (inContainer) {
         if (p.ppid !== 0) return 'process';
-      } else if (p.ppid === process.pid || pastGroups.has(p.pgid)) return 'process';
+      } else if (pastGroups.has(p.pgid)) return 'process';
     }
     if (inContainer) {
       for (const t of ['/proc/sysvipc/shm', '/proc/sysvipc/msg', '/proc/sysvipc/sem']) if (nonEmptyTable(t)) return 'sysv';
