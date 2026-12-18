@@ -78,9 +78,12 @@ parser:                                   # staging: user 10108:10108, host dir 
   network_mode: none
   environment: { PARSER_SOCKET: /run/parser/parser.sock }
   volumes: ["/srv/polycarpic/parser-prod:/run/parser"]
-  tmpfs: [/tmp]
   mem_limit: 128m
-  pids_limit: 32                          # if the lint or guard refuse the key, devops says so; not a gate
+  memswap_limit: 128m                     # SC3: equal to mem_limit
+  pids_limit: 32                          # SC3: a gate
+  ipc: none                               # SC3
+  cpus: 1                                 # SC3
+                                          # no tmpfs (SC3, SC5)
   healthcheck: { test: ["CMD", "/app/bin/polycarpic", "parser", "health"], interval: 60s, timeout: 5s }
 worker:  # adds
   environment: { PARSER_SOCKET: /run/parser/parser.sock }
@@ -88,7 +91,7 @@ worker:  # adds
 ```
 
 - No `secrets`, no `env_file`, no `networks`, no `depends_on` either way (a down parser fails batches; it never stops the worker).
-- **The rule change, narrowest form.** Lint (`compose-policy.mjs` `network-mode`) and guard (`compose_guard.py` `_networks`, `fail("key")`) keep refusing `network_mode` except the exact value `none` on a service the policy marks no-network: `policy.json` `noNetwork: ["parser"]`; `compose-allow.json` the parser entry's `"network_mode": "none"`. Such a service must also have no `networks`, no `secrets`, no `env_file`, no `ports`, and no environment key matching `_FILE$` or `^DATABASE_`. Every other value (`host`, `container:…`, `service:…`) and every other service still fail. **seceng reviews this change.**
+- **The rule change, narrowest form.** Lint (`compose-policy.mjs` `network-mode`) and guard (`compose_guard.py` `_networks`, `fail("key")`) keep refusing `network_mode` except the exact value `none` on a service in one list, `compose-allow.json` `projects.<p>.noNetwork: ["parser"]`, which the lint reads too (SC1; no list in `policy.json`). Such a service must also have no `networks`, no `secrets`, no `env_file`, no `ports`, and no environment key matching `_FILE$` or `^DATABASE_`. Every other value (`host`, `container:…`, `service:…`) and every other service still fail. **seceng reviews this change.**
 - Host dir: `provision.sh` `data_dirs` creates `/srv/polycarpic/parser-prod` `10008:10002` and `parser-staging` `10108:10102`, mode **2750** (setgid: the socket inherits the worker's group); `provision-check.sh` checks owner and mode. The server unlinks a stale socket, listens, then `chmod 0660`. The worker's group can traverse and connect, not create; the other project's worker cannot reach it (TB-10).
 - Connecting through the `:ro` mount **(unmeasured: Linux checks `EROFS` for regular files, directories and links, not sockets)**; image test P10 proves it. If it fails, the worker mount is rw and the 2750 mode still denies creation.
 - ops: `LONG_RUNNING`, `GIDS`, `STOP_SERVICES`, `APP_SERVICES`, the status line, `provision*.sh` service lists, `deploy-real` counts: devops's list in `inventory-infra.md` §4 stands. Backup and drill never read the socket dir.
@@ -135,3 +138,7 @@ Every code in §3 is reached from inside `ingest` or `requestRows`, so `pollOne`
 - **(d) Distinct codes:** a child crash is `parser_crashed`, hang `parser_timeout` (or `run_timeout`), over-limit `input_too_large` / `answer_too_large` / `too_many_rows`; none is a `row_*` code, and only `row_*` codes carry `failure_rows` (the §3 CASE CHECK).
 - **Memory record:** CI `image` job only (qa §5), never `deploy-real` (12 min 45 s of 15). The OOM-kill of the child at the heap limit is one sample: the server stays healthy.
 - **deploy-real:** its container-count check (`tests/infra/deploy-real/1-first-deploy.test.ts`, exactly auth, postgres, web, worker) becomes five with `parser` in this loop; adds a container start, no new test step.
+
+## Note: security conditions fold (seceng @ e524bc14b)
+
+SC1, SC3 and SC5 are folded into §4's compose block and ARCH §7.9 (no tmpfs; `pids_limit: 32` a gate; `ipc: none`; `cpus: 1`; `memswap_limit` = `mem_limit`; one `noNetwork` list in `compose-allow.json`; residue check → exit 70). The security conditions file is the gate for those rows.
