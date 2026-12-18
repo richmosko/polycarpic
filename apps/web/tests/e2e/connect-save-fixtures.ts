@@ -17,6 +17,7 @@ export const SAVE_ENTITIES = {
   nodepth: 'Save Nodepth Co',
   change: 'Save Change Co',
   untrack: 'Save Untrack Co',
+  many: 'Save Many Co',
 } as const;
 export type SaveKey = keyof typeof SAVE_ENTITIES;
 /** One manager per Save test: the map route allows 10 PATCHes a minute per user, so tests that share a user would refuse each other's saves. Signed in by serve.ts. */
@@ -34,7 +35,12 @@ export type SeededSave = Record<SaveKey, string> & {
   handDate: string;
   /** Save Change Co's persona 1 connection: one provider account, tracked and not mapped. */
   changeConnection: string;
+  /** Save Many Co's persona 1 connection: twelve provider accounts, typed checking, tracked and not mapped. */
+  manyConnection: string;
 };
+
+/** Save Many Co's account letters: twelve, one over the old limit of ten plus one. */
+export const MANY = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M'] as const;
 
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -79,5 +85,10 @@ export async function seedSave(o: { db: string; must: Must; asUserSql: (uid: str
   const hash = createHash('sha256').update(randomBytes(32)).digest('hex');
   must(`INSERT INTO app.job_grant (connection_id, entity_id, jobs, grant_hash, enc, ciphertext, key_id, alg_version) VALUES ('${c}', '${ids.change}', '{import_poll}', decode('${hash}', 'hex'), '\\x01'::bytea, '\\x02'::bytea, 'k1', 1)`, db);
   must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask) VALUES ('${ids.change}', '${c}', 'p1-sav', 'High-Yield Savings', '8820')`, db);
-  return { ...ids, handDate, changeConnection: c };
+  // many: twelve accounts on one connection, so one Save sends twelve creates and twelve maps (the map limit is 60 a minute: POLY-253, Principal @ 71fb7d0a9).
+  const m = must(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${ids.many}', 'fake-persona-1', 'aggregator', '${u.owner}') RETURNING id`, db).rows[0]![0]!;
+  const mhash = createHash('sha256').update(randomBytes(32)).digest('hex');
+  must(`INSERT INTO app.job_grant (connection_id, entity_id, jobs, grant_hash, enc, ciphertext, key_id, alg_version) VALUES ('${m}', '${ids.many}', '{import_poll}', decode('${mhash}', 'hex'), '\\x01'::bytea, '\\x02'::bytea, 'k1', 1)`, db);
+  for (const letter of MANY) must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, account_type) VALUES ('${ids.many}', '${m}', 'many-${letter}', 'Many Account ${letter}', 'checking')`, db);
+  return { ...ids, handDate, changeConnection: c, manyConnection: m };
 }

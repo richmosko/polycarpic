@@ -107,20 +107,27 @@ describe('PATCH: the mapping', () => {
     expect(JSON.stringify([row(w.pa), mapped(w.e)])).toBe(before);
   });
 
-  // Sixty a minute per account (POLY-253, the Principal's decision), then 429 too_many with no write (K23); the 60th is the positive.
-  it("sixty maps in a minute pass and the sixty-first is 429 too_many with the row unchanged [red if: the 'map' action has no limit or a different one]", async () => {
-    const left = 60_000 - (Date.now() % 60_000);
-    if (left < 30_000) await new Promise((r) => setTimeout(r, left + 200));
+  // POLY-253 (Principal @ 71fb7d0a9): sixty a minute per account, then 429 too_many with no write (K23); the 60th is the positive. The limiter's window is fixed
+  // (rate-limit.ts), so a run that crosses a minute boundary is detected and run once more from the start of a fresh window: a crossing, never a retry for colour.
+  it("sixty maps in a minute pass and the sixty-first is 429 too_many with the row unchanged [red if: the 'map' action keeps 10, or has no limit]", async () => {
     const w = await world();
-    for (let i = 0; i < 60; i++) {
-      const r = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null });
-      expect(r.status, `request ${i + 1}: ${r.text}`).toBe(200);
+    const minute = () => Math.floor(Date.now() / 60_000);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt === 1) await new Promise((r) => setTimeout(r, 60_000 - (Date.now() % 60_000) + 200));
+      const began = minute();
+      for (let i = 0; i < 60; i++) {
+        const r = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null });
+        expect(r.status, `request ${i + 1}: ${r.text}`).toBe(200);
+      }
+      expect(row(w.pa)[0]).toBe('NULL');
+      const last = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null });
+      if (minute() !== began) continue;
+      expect(refusal(last)).toEqual(refused(429, 'too_many'));
+      expect(row(w.pa)[0], 'the sixty-first wrote nothing').toBe('NULL');
+      return;
     }
-    expect(row(w.pa)[0]).toBe('NULL');
-    const over = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null });
-    expect(refusal(over)).toEqual(refused(429, 'too_many'));
-    expect(row(w.pa)[0], 'the sixty-first wrote nothing').toBe('NULL');
-  });
+    throw new Error('two runs crossed a minute boundary: 61 requests took over a minute');
+  }, 180_000);
 });
 
 // RC12: a viewer, a non-member, an unknown entity or account and a non-uuid id are all 404 {code:'not_found'}, decided by the database's refusal;

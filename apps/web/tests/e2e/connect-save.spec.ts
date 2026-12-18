@@ -4,7 +4,7 @@
 import { expect, type Browser, type Locator, type Page, type Request } from '@playwright/test';
 import { longDate } from '../../src/lib/transactions/format';
 import { base, seed, stampStepUp, test } from './support.ts';
-import { SAVE_ENTITIES, saveEmail, type SaveKey, type SeededSave } from './connect-save-fixtures.ts';
+import { MANY, SAVE_ENTITIES, saveEmail, type SaveKey, type SeededSave } from './connect-save-fixtures.ts';
 
 const ids = () => seed<SeededSave>('connect-save.json');
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/conn-${who}.json` });
@@ -245,6 +245,30 @@ test.describe('Change accounts…: Create', () => {
     expect(sent.filter((s) => s.method === 'POST').map((s) => s.body)).toEqual([{ name: 'High-Yield Savings', institution: 'Persona 1', accountType: 'savings', numberLast4: '8820' }]);
     const id = await custodialId(entity, 'High-Yield Savings');
     expect(await openFeed(entity, id!)).toEqual([daysAgo(PERSONA_DEPTH)]);
+  });
+});
+
+test.describe('Change accounts…: twelve accounts in one Save', () => {
+  test('twelve cards on Create save in one press: twelve accounts added, twelve feeds opened, no request refused  [red if: the map limit refuses a bank of eleven or more (the old 10 a minute)]', async ({ browser }) => {
+    const page = await as(browser, 'many');
+    const sent = record(page);
+    const statuses: number[] = [];
+    page.on('response', (r) => { if (r.request().method() === 'PATCH' || (r.request().method() === 'POST' && /\/custodial-accounts$/.test(new URL(r.url()).pathname))) statuses.push(r.status()); });
+    const { many: entity, manyConnection } = ids();
+    await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+    await page.locator(`section[aria-labelledby="conn-${manyConnection}"]`).getByRole('button', { name: 'Change accounts…' }).click();
+    const dialog = page.getByRole('dialog');
+    for (const l of MANY) await expect(selected(card(dialog, `Many Account ${l}`), 'many')).toHaveText('Create new account');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0, { timeout: 30_000 });
+    expect(sent.filter((x) => x.method === 'POST')).toHaveLength(MANY.length);
+    expect(sent.filter((x) => x.method === 'PATCH')).toHaveLength(MANY.length);
+    expect(statuses.filter((x) => x >= 400), 'no request refused').toEqual([]);
+    for (const l of MANY) {
+      const id = await custodialId(entity, `Many Account ${l}`);
+      expect(id, `Many Account ${l} was added`).toBeTruthy();
+      expect(await openFeed(entity, id!)).toEqual([daysAgo(PERSONA_DEPTH)]);
+    }
   });
 });
 
