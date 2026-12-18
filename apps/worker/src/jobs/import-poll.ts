@@ -8,7 +8,8 @@ import { ingest, recordFailedBatch, type Range } from '@poly/import';
 import { createOpener } from '@poly/secrets/open';
 import type { JobLog } from './schedule.ts';
 
-export const IMPORT_POLL_EVERY_MS = 3_600_000;
+/** POLY-204 C6: the tick, not the schedule. Each tick runs only the connections isDue admits. */
+export const IMPORT_POLL_EVERY_MS = 60_000;
 const WINDOW_DAYS = 30;
 
 const isoDay = (d: Date): string => d.toISOString().slice(0, 10);

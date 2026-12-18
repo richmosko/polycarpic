@@ -174,6 +174,15 @@ export const connectionsPageBody = z.strictObject({
 });
 export const unlinkedAnswer = z.strictObject({ id: z.uuid(), state: z.literal('unlinking') });
 export const connectionParams = z.strictObject({ id: z.uuid(), cid: z.uuid() });
+// POLY-204 ruling §3. Sync now answers 202 for a new or an already pending request; a spent provider allowance is 429 `provider_limit` with
+// the time it frees (ISO-8601 UTC), distinct from the route's own 429 `too_many`.
+export const syncAnswer = z.strictObject({ id: z.uuid(), state: z.literal('queued'), requestedAt: z.iso.datetime() });
+export const providerLimitRefusal = z.strictObject({ code: z.literal('provider_limit'), retryAt: z.iso.datetime() });
+/** The four choices, in the drawn order. */
+export const importSchedule = z.enum(['6h', '12h', 'daily', 'off']);
+export const importScheduleBody = z.strictObject({ schedule: importSchedule });
+export const importScheduleView = z.strictObject({ schedule: importSchedule, isDefault: z.boolean() });
+export const importScheduleAnswer = z.strictObject({ schedule: importSchedule });
 export const memberParams = z.strictObject({ id: z.uuid(), userId: z.uuid() });
 export const health = z.strictObject({ ok: z.boolean() });
 

@@ -35,6 +35,9 @@ export interface ConnectionView {
   forReview: number;
 }
 
+/** POLY-204: an unlink still not finished this long after its request may be asked again (`canAskAgain`); the page's re-read window. */
+export const ASK_AGAIN_AFTER_MS = 120_000;
+
 type Row = Record<string, unknown>;
 const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : new Date(v as string).toISOString());
 
