@@ -1,6 +1,6 @@
 // The Connections page's requests. An error body is a code and nothing else: the page maps the code to the drawn words and shows nothing the
 // service sends (as lib/entities/api.ts).
-import { depthOf, parseAccounts, parseConnections, type ConnectionsView, type MappedAccount } from './types';
+import { depthOf, parseAccounts, parseConnections, parseSchedule, type ConnectionsView, type MappedAccount, type Schedule, type ScheduleView } from './types';
 
 export type Answer<T = null> = { status: number; code: string | null; body: T };
 
@@ -53,3 +53,29 @@ export async function unlinkConnection(entity: string, connection: string, fetch
 }
 
 export const needsStepUp = (a: { status: number; code: string | null }): boolean => a.status === 403 && a.code === 'step_up_required';
+
+/**
+ * POLY-204 Sync now. 202 answers `requestedAt` (a new request, or the one already pending); 429 `provider_limit` answers `retryAt`, the time the
+ * provider's allowance frees. Every other answer is a status and a code.
+ */
+export type SyncAnswer = { requestedAt: string } | { retryAt: string } | null;
+const isoOf = (v: unknown): string | null => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
+export async function syncConnection(entity: string, connection: string, fetcher: typeof fetch = fetch): Promise<Answer<SyncAnswer>> {
+  const r = await call('POST', `${base(entity)}/connections/${encodeURIComponent(connection)}/sync`, undefined, fetcher);
+  const d = r.data as { requestedAt?: unknown; retryAt?: unknown } | null;
+  const requestedAt = r.status === 202 ? isoOf(d?.requestedAt) : null;
+  const retryAt = r.status === 429 && r.code === 'provider_limit' ? isoOf(d?.retryAt) : null;
+  return { status: r.status, code: r.code, body: requestedAt ? { requestedAt } : retryAt ? { retryAt } : null };
+}
+
+/** The entity's import schedule; null when it could not be read or is not the shape. */
+export async function readSchedule(entity: string, fetcher: typeof fetch = fetch): Promise<ScheduleView | null> {
+  const r = await call('GET', `${base(entity)}/import-schedule`, undefined, fetcher);
+  return r.status === 200 ? parseSchedule(r.data) : null;
+}
+
+export async function writeSchedule(entity: string, schedule: Schedule, fetcher: typeof fetch = fetch): Promise<Answer<Schedule | null>> {
+  const r = await call('PUT', `${base(entity)}/import-schedule`, { schedule }, fetcher);
+  const saved = r.status === 200 ? parseSchedule({ ...(r.data as object), isDefault: false }) : null;
+  return { status: r.status, code: r.code, body: saved?.schedule ?? null };
+}

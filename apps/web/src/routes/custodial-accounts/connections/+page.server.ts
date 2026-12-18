@@ -2,7 +2,7 @@ import { mySecondStep } from '@poly/auth/web';
 import { withEntityRead } from '@poly/db';
 import { custodialSummary, linkedInfo } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
-import { readConnections } from '../../../lib/connections/api';
+import { readConnections, readSchedule } from '../../../lib/connections/api';
 import type { Target } from '../../../lib/connections/types';
 import type { PageServerLoad } from './$types';
 
@@ -13,8 +13,9 @@ export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
   const handle = locals.handle;
   const { current, switcher } = await parent();
   const entry = current ? switcher?.find((e) => e.id === current) : undefined;
-  if (!current || !entry) return { entity: null, view: null, targets: [] as Target[], secondStep: null };
-  const view = await readConnections(current, fetch);
+  if (!current || !entry) return { entity: null, view: null, targets: [] as Target[], secondStep: null, importSchedule: null, canSchedule: false };
+  // POLY-204 D11: every member reads the schedule (the line under the cards, the Off wording); only a manager or owner is pointed at changing it.
+  const [view, importSchedule] = await Promise.all([readConnections(current, fetch), readSchedule(current, fetch)]);
   // A non-member's or unknown entity's GET answers 404; anything else unreadable is an error page, never an empty list.
   if (!view) error(404);
   let targets: Target[] = [];
@@ -36,9 +37,9 @@ export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
     };
   });
   // KP21: with linking off nothing on the page starts a link, so the state is read only when an Unlink can ask for a step-up (the unlink route still does).
-  if (view.canLink && (view.linkOn || view.connections.some((c) => c.canUnlink))) {
+  if (view.canLink && (view.linkOn || view.connections.some((c) => c.canUnlink || c.canAskAgain))) {
     const s = (await mySecondStep(handle)).secondStep;
     secondStep = { on: s.secondStepAt !== null, resume: s.step, hasPassword: s.hasPassword, hasApp: s.totpAddedAt !== null, hasPasskey: s.passkeys.length > 0 };
   }
-  return { entity: { id: current, name: entry.name }, view, targets, secondStep };
+  return { entity: { id: current, name: entry.name }, view, targets, secondStep, importSchedule, canSchedule: manager };
 };
