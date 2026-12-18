@@ -12,6 +12,7 @@ const layers = JSON.parse(readFileSync(join(root, 'layers.json'), 'utf8'));
 const WANT: Record<string, number> = {
   db: 0, config: 0, mail: 0, auth: 1, tenancy: 1, secrets: 1, refdata: 2, ledger: 3, securities: 3, import: 4, posting: 5,
   reports: 6, tax: 6, portfolio: 6, ui: 7, web: 7, 'auth-app': 7, worker: 7, migrate: 7,
+  parse: 4, parser: 7, // POLY-196 (ARCH @ 61b06440c): the parser sandbox's package and app
 };
 
 describe('layers.json carries the eight layers', () => {
