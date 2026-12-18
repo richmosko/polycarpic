@@ -62,7 +62,8 @@ function exchange(path: string, bytes: Buffer, o: { until?: number } = {}): Prom
       if (o.until !== undefined && frames.length >= o.until) finish(false);
     });
     c.on('close', () => finish(true));
-    c.on('error', (e) => (done ? undefined : reject(e)));
+    // the server may answer (a refusal) and close while the body is still being written: EPIPE then is the close, not a failure
+    c.on('error', (e: NodeJS.ErrnoException) => (done ? undefined : frames.length > 0 || e.code === 'EPIPE' || e.code === 'ECONNRESET' ? finish(true) : reject(e)));
   });
 }
 /** The answer as head, rows and end; `answer` is the head when it is a refusal (which ends the answer). */

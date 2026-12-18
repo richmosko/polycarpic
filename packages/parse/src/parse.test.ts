@@ -41,7 +41,8 @@ describe('parseInput fake-rows/1 (NDJSON)', () => {
     ['a line that is not JSON', enc(`${JSON.stringify(ROW)}\n{"a":\n`)],
     ['invalid UTF-8 (0xC3 0x28)', Uint8Array.from([...enc('{"m":"'), 0xc3, 0x28, ...enc('"}\n')])],
     ['an overlong encoding of "/" (0xC0 0xAF)', Uint8Array.from([...enc('{"m":"'), 0xc0, 0xaf, ...enc('"}\n')])],
-    ['the old whole-document form (one line, rows inside)', enc('{"format":"fake-rows/1","rows":[]}\n')],
+    ['a line that is not an object (an array)', enc('[1,2]\n')],
+    ['a line that is not an object (a number)', enc('42\n')],
   ];
   for (const [name, bytes] of BAD) {
     it(`refuses ${name} with ParseError [red if: it is admitted, or fails with another error type]`, () => {
