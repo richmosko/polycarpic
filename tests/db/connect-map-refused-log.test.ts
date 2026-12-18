@@ -23,11 +23,14 @@ beforeAll(async () => { db = cloneMigrated(); connect(db); w = await world(db); 
 afterAll(() => disconnect());
 
 const parsed = () => sunk.lines.flatMap((l) => l.split('\n')).filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
-const KEYS = ['commit', 'entity_id', 'event', 'level', 'outcome', 'refusal', 'req_id', 'service', 'ts'];
+// `commit` and `req_id` are the logger's own and present only when the process has them (feed-logs.test.ts's BASE); every other key is pinned exactly.
+const KEYS = ['entity_id', 'event', 'level', 'outcome', 'refusal', 'service', 'ts'];
+const own = (l: Record<string, unknown>) => Object.keys(l).filter((k) => k !== 'commit' && k !== 'req_id').sort();
 // Bank text and identifiers planted on the provider account and the custodial account: none may reach a log line.
 const BANK_NAME = 'Canary Bank Account Qxz';
 const BANK_MASK = 'Q7Z9';
-const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+// The definer refuses a start after UTC today + 1 (0055, kept by 0064): two days ahead is refused in every time zone.
+const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 const START = '2026-10-10';
 
 function refusedLines() {
@@ -45,7 +48,7 @@ describe('a refused map is logged with entity and refusal code, and no bank text
     expect(r.body).toEqual({ code: 'feed_open' });
     const lines = refusedLines();
     expect(lines).toHaveLength(1);
-    expect(Object.keys(lines[0]!).sort()).toEqual(KEYS);
+    expect(own(lines[0]!)).toEqual(KEYS);
     expect(lines[0]).toMatchObject({ outcome: 'refused', entity_id: w.e, refusal: 'feed_open' });
     const text = sunk.lines.join('\n');
     for (const s of [BANK_NAME, BANK_MASK, START, g.pa, f.custodial, g.custodial]) expect(text, `the log must not carry ${s}`).not.toContain(s);
@@ -61,7 +64,7 @@ describe('a refused map is logged with entity and refusal code, and no bank text
     expect(viewer.status, viewer.text).toBe(404);
     const lines = refusedLines();
     expect(lines.map((l) => l.refusal)).toEqual(['future_date', 'not_found']);
-    for (const l of lines) expect(Object.keys(l).sort()).toEqual(KEYS);
+    for (const l of lines) expect(own(l)).toEqual(KEYS);
     expect(sunk.lines.join('\n')).not.toContain(tomorrow);
   });
 

@@ -78,7 +78,7 @@ describe('the first import of a newly mapped feed', () => {
     must(`CREATE FUNCTION public.qa253_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.provider_account_id = '${m.pa}' THEN RAISE EXCEPTION 'qa253 planted'; END IF; RETURN NEW; END $$;
       CREATE TRIGGER qa253_refuse BEFORE INSERT ON public.raw_transaction FOR EACH ROW EXECUTE FUNCTION public.qa253_refuse();`, db);
     try {
-      await expect(m.run()).rejects.toThrow(/qa253 planted/);
+      await expect(m.run()).rejects.toSatisfy((e: any) => String(e?.cause?.message ?? e?.message).includes('qa253 planted'));
     } finally {
       must('DROP TRIGGER qa253_refuse ON public.raw_transaction; DROP FUNCTION public.qa253_refuse();', db);
     }

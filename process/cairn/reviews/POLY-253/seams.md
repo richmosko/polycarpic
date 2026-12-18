@@ -15,7 +15,7 @@ The names the build is written to and the tests read. Words on screen are DESIGN
 - `POST /api/v1/entities/{id}/connections` 201: `connection.historyDays`, and each account carries `accountType`, `institutionName`, `historyFrom`.
 - `GET …/connections`: each connection carries `historyDays`; each account `accountType`, `institutionName`, `historyFrom`. `lib/connections/types.ts` checks each by type (`historyDays` number or null).
 - No new write route. Create is `POST …/custodial-accounts` `{name, institution, accountType, numberLast4?}`, then `PATCH …/provider-accounts/{pa}` `{custodialAccountId, feedStart}`.
-- A refused map logs one line, event **`provider_account.map_refused`**, exactly the keys `ts, level, service, event, commit, req_id, outcome, entity_id, refusal`; `outcome: 'refused'`; `refusal` is a new schema key, an enum of the codes the PATCH answers with: `not_found, step_up_required, busy, invalid, hand_entry_after, feed_open, feed_overlap, import_posted, future_date, link_unavailable`. No name, mask, date, institution or type.
+- A refused map logs one line, event **`provider_account.map_refused`**, exactly the keys `ts, level, service, event, outcome, entity_id, refusal` (plus the logger's own `commit` and `req_id` when the process has them); `outcome: 'refused'`; `refusal` is a new schema key, an enum of the codes the PATCH answers with: `not_found, step_up_required, busy, invalid, hand_entry_after, feed_open, feed_overlap, import_posted, future_date, link_unavailable`. No name, mask, date, institution or type.
 
 ## 3. First import (worker)
 
