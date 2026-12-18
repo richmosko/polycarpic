@@ -178,8 +178,8 @@ describe('R4 each exported table: insert, update, delete bump once per statement
     expect(sql(`SELECT count(*) FROM public.journal_entry_original WHERE entity_id = '${x.w.e}'`, db).rows[0]![0], 'two link rows written').toBe(String(Number(before) + 2));
     expect(seq(x.w.e) > a0).toBe(true);
   });
-  it('the 17 tables are all covered above (POLY-223: + journal_entry_original)', () => {
-    expect(EXPORT_TABLES).toHaveLength(17);
+  it('the 18 tables are all covered above (POLY-223: + journal_entry_original; POLY-204: + entity_import_settings)', () => {
+    expect(EXPORT_TABLES).toHaveLength(18);
   });
 });
 
@@ -187,9 +187,9 @@ describe('R4 / Addendum 1 item 10 / Addendum D D1: three statement triggers per 
   const EVENT = { ins: 4, upd: 16, del: 8 } as const; // pg_trigger.tgtype bits: INSERT 4, DELETE 8, UPDATE 16; ROW 1, BEFORE 2, TRUNCATE 32, INSTEAD 64
   const found = () => sql(`SELECT n.nspname || '.' || c.relname, t.tgname, t.tgtype::int, t.tgenabled, t.tgfoid::regproc::text FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
     JOIN pg_namespace n ON n.oid = c.relnamespace WHERE NOT t.tgisinternal AND t.tgname ~ '_95_write_seq_(ins|upd|del)$' AND n.nspname IN ('public', 'app') ORDER BY 1, 2`, db).rows;
-  it('the (table, trigger) pairs equal the export list x {ins, upd, del}, both ways: 51 pairs  [red: a table without its triggers, a trigger on a table off the list]', () => {
+  it('the (table, trigger) pairs equal the export list x {ins, upd, del}, both ways: 54 pairs  [red: a table without its triggers, a trigger on a table off the list]', () => {
     const want = EXPORT_TABLES.flatMap((t) => (['ins', 'upd', 'del'] as const).map((k) => `${t}:${t.split('.')[1]}_95_write_seq_${k}`)).sort();
-    expect(want).toHaveLength(51); // POLY-223: 17 tables, the link table's three
+    expect(want).toHaveLength(54); // POLY-223: the link table's three; POLY-204: entity_import_settings' three (18 tables)
     expect(found().map((r) => `${r[0]}:${r[1]}`).sort()).toEqual(want);
   });
   it('each is AFTER, STATEMENT, exactly the one event of its suffix, ENABLE ALWAYS, running app.bump_write_seq  [red: a _del trigger created on UPDATE]', () => {
@@ -200,7 +200,7 @@ describe('R4 / Addendum 1 item 10 / Addendum D D1: three statement triggers per 
       expect(fn, name).toBe('app.bump_write_seq');
     }
   });
-  it('A3.4 each of the 17 tables and app.entity_write_seq has a BEFORE TRUNCATE trigger named <table>_91_no_truncate running app.refuse_truncate(), ENABLE ALWAYS  [red: dropped, or set to mode O]', () => {
+  it('A3.4 each of the 18 tables and app.entity_write_seq has a BEFORE TRUNCATE trigger named <table>_91_no_truncate running app.refuse_truncate(), ENABLE ALWAYS  [red: dropped, or set to mode O]', () => {
     for (const t of [...EXPORT_TABLES, 'app.entity_write_seq']) {
       const rel = t.split('.')[1]!;
       expect(sql(`SELECT t.tgname || ':' || t.tgenabled::text || ':' || t.tgfoid::regproc::text || ':' || t.tgtype::int FROM pg_trigger t WHERE t.tgrelid = '${t}'::regclass AND NOT t.tgisinternal AND t.tgname = '${rel}_91_no_truncate'`, db).rows.map((r) => r[0]), t)

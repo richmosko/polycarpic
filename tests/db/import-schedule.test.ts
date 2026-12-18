@@ -64,7 +64,10 @@ describe('migration 0065: catalog', () => {
     const want = suffixes('provider_category_map');
     expect(want.length, 'positive control: provider_category_map has triggers').toBeGreaterThan(0);
     const have = suffixes('entity_import_settings');
-    for (const sfx of want.filter((x) => !/map|category/.test(x))) expect(have, sfx).toContain(sfx);
+    // 'version' is the map's own row-version column (0050), not a list; entity_import_settings has no version column (ruling § schema)
+    expect(want, 'positive control: the map has its version trigger, excluded by name').toContain('version');
+    // a suffix is carried as itself or split by event (the map's one 'audit' is the settings' audit_ins and audit_upd)
+    for (const sfx of want.filter((x) => !/map|category/.test(x) && x !== 'version')) expect(have.filter((h) => h === sfx || h.startsWith(`${sfx}_`)), sfx).not.toEqual([]);
   });
 
   it('poly_app holds no DELETE or TRUNCATE on entity_import_settings (its INSERT and UPDATE are column grants, above); the worker reads it only through job_schedule  [red if: G4 is wider]', () => {
@@ -111,9 +114,12 @@ describe('POLY-204 scope 4: provider_account.tracked defaults to false', () => {
     expect(q(`SELECT pg_get_expr(d.adbin, d.adrelid), a.attnotnull FROM pg_attribute a JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
       WHERE a.attrelid = 'public.provider_account'::regclass AND a.attname = 'tracked'`)).toEqual([['false', 't']]);
   });
-  it('SC10: no role holds INSERT on provider_account.tracked, so the default is the only path for a new row  [red if: a grant names tracked on INSERT]', () => {
-    const roles = q(`SELECT rolname FROM pg_roles WHERE rolname LIKE 'poly\\_%' AND NOT rolsuper ORDER BY 1`).map((r) => r[0]!);
-    expect(roles, 'positive control: the roles were found').toContain('poly_app');
+  it('SC10: no role but the table owner holds INSERT on provider_account.tracked, so the default is the only path for a new row  [red if: a grant names tracked on INSERT]', () => {
+    // the table's owner (poly_owner, the migrations' role, never a login at runtime) holds every privilege by ownership and is left out by name
+    const owner = one(`SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'public.provider_account'::regclass`);
+    expect(owner).toBe('poly_owner');
+    const roles = q(`SELECT rolname FROM pg_roles WHERE rolname LIKE 'poly\\_%' AND NOT rolsuper AND rolname <> '${owner}' ORDER BY 1`).map((r) => r[0]!);
+    expect(roles, 'positive control: the roles were found').toEqual(expect.arrayContaining(['poly_app', 'poly_worker', 'poly_journal', 'poly_authz']));
     for (const r of roles) expect(one(`SELECT has_column_privilege('${r}', 'public.provider_account', 'tracked', 'INSERT')`), r).toBe('f');
   });
   it('the migration changes the default only: no UPDATE of provider_account, so existing rows keep their value  [red if: the migration rewrites tracked on existing rows]', () => {
@@ -242,7 +248,8 @@ describe('RLS on entity_import_settings (G4)', () => {
   it('SC3: a write under a job marker (no signed-in session) is refused  [red if: the stamp trigger admits a non-session writer]', async () => {
     const w = await H.web();
     const t = await H.world(w);
-        const c = await openSuper(H.db, t.manager.id, 'system:connection_revoke', undefined, t.e); // superuser: RLS is bypassed, so only the stamp trigger can refuse
+    // a job-scoped marker (system:<job>, job_entity_id set) as a worker's would be; superuser: RLS is bypassed, so only the stamp trigger can refuse
+    const c = await openSuper(H.db, t.manager.id, 'system:qa_job', undefined, t.e);
     let err: any = null;
     try { await c.q(`INSERT INTO public.entity_import_settings (entity_id, schedule) VALUES ($1, 'off')`, [t.e]); } catch (e) { err = e; }
     await c.end();

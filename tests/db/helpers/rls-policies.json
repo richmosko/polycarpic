@@ -3,6 +3,18 @@
   {
    "schema": "app",
    "table": "connection_request",
+   "name": "connection_request_app_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'viewer')",
+   "with_check": null
+  },
+  {
+   "schema": "app",
+   "table": "connection_request",
    "name": "connection_request_authz_insert",
    "permissive": "PERMISSIVE",
    "cmd": "INSERT",
@@ -1164,6 +1176,78 @@
   },
   {
    "schema": "public",
+   "table": "entity_import_settings",
+   "name": "entity_import_settings_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_import_settings",
+   "name": "entity_import_settings_insert",
+   "permissive": "PERMISSIVE",
+   "cmd": "INSERT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": null,
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
+   "table": "entity_import_settings",
+   "name": "entity_import_settings_purge_delete",
+   "permissive": "PERMISSIVE",
+   "cmd": "DELETE",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_import_settings",
+   "name": "entity_import_settings_purge_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_purge"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_import_settings",
+   "name": "entity_import_settings_select",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'viewer')",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "entity_import_settings",
+   "name": "entity_import_settings_update",
+   "permissive": "PERMISSIVE",
+   "cmd": "UPDATE",
+   "roles": [
+    "poly_app"
+   ],
+   "qual": "app.has_role(entity_id, 'manager')",
+   "with_check": "app.has_role(entity_id, 'manager')"
+  },
+  {
+   "schema": "public",
    "table": "entity_journal_counter",
    "name": "counter_govern_select",
    "permissive": "PERMISSIVE",
@@ -1316,6 +1400,18 @@
     "poly_app"
    ],
    "qual": "owner_user_id IS NULL OR owner_user_id = app.current_user_id() OR id IN (SELECT type_id FROM public.entity)",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "import_batch",
+   "name": "import_batch_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
    "with_check": null
   },
   {
@@ -2149,6 +2245,18 @@
   {
    "schema": "public",
    "table": "provider_account",
+   "name": "provider_account_authz_read",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_authz"
+   ],
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "provider_account",
    "name": "provider_account_insert",
    "permissive": "PERMISSIVE",
    "cmd": "INSERT",
@@ -2682,6 +2790,11 @@
   ],
   [
    "public.entity",
+   "on",
+   "force"
+  ],
+  [
+   "public.entity_import_settings",
    "on",
    "force"
   ],

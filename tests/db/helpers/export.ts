@@ -25,6 +25,7 @@ export const EXPORT_TABLES = [
   'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account',
   'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule', 'public.provider_category_map', 'public.custodial_feed_range',
   'public.journal_entry_original', // POLY-223 §6
+  'public.entity_import_settings', // POLY-204: on every list provider_category_map is on (ruling § schema)
 ] as const;
 export const EXCLUDED_TABLES = ['public.audit_event', 'public.membership', 'public.invitation', 'public.notification', 'app.job_grant', 'app.entity_write_seq', 'app.connection_request'] as const;
 /** The file's order of `tables` is the builder's; what is pinned is the set. */
@@ -130,6 +131,7 @@ async function fill(w: World, tag: string): Promise<void> {
     await qq(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 5)`, [d, w.e, w.expenses]);
     await qq(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', $2, $3, $4)`, [w.e, `Rule ${tag}`, w.expenses, r3.id]);
     await qq(`INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) VALUES ($1, 'fake', $2, $3)`, [w.e, `CATEGORY_${tag}`.toUpperCase(), w.expenses]);
+    await qq(`INSERT INTO public.entity_import_settings (entity_id, schedule) VALUES ($1, 'daily')`, [w.e]); // POLY-204: an exported table, written in the owner's session (SC3)
   });
 }
 

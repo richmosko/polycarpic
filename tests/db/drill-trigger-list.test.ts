@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { ROOT, psql } from './helpers/pg';
+/** POLY-204 0065: entity_import_settings' ENABLE ALWAYS triggers. */
+const SCHEDULE_TRIGGERS = ['10_stamp', '50_audit_ins', '50_audit_upd', '91_no_truncate', '95_write_seq_del', '95_write_seq_ins', '95_write_seq_upd'];
 
 /** The names in infra/backup/always-triggers.txt (POLY-190 C10: the one list the drill and the gate read), `@n` stripped. */
 function listed(): string[] {
@@ -65,7 +67,9 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
     // POLY-190 (ruling §4, C10): 148 -> 153, the sign-in record's three, tx_identity's no-truncate and the session's record trigger, each ENABLE ALWAYS in 0063.
     expect(listed()).toEqual(expect.arrayContaining(['app.sign_in_record:sign_in_record_05_refuse', 'app.sign_in_record:sign_in_record_10_immutable',
       'app.sign_in_record:sign_in_record_no_truncate', 'app.tx_identity:tx_identity_no_truncate', 'public.session:session_80_sign_in_record']));
-    expect(listed()).toHaveLength(153);
+    // POLY-204 (ruling § schema): 153 -> 160, entity_import_settings' seven, each ENABLE ALWAYS in 0065.
+    expect(listed()).toEqual(expect.arrayContaining(SCHEDULE_TRIGGERS.map((t) => `public.entity_import_settings:entity_import_settings_${t}`)));
+    expect(listed()).toHaveLength(160);
   });
   it('A2.2: the 9 entries 0058 adds carry @59, the one 0059 adds carries @60 (POLY-215 §2.8), and no other entry carries a tag  [red if: a new trigger is untagged (a pre-0058 restore FAILs DR9), or an old one is tagged (a restore skips it)]', () => {
     const tagged = entries().filter((e) => e.includes('@'));
@@ -76,6 +80,8 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
       // POLY-190 (ruling §4): the five 0063 makes ENABLE ALWAYS carry @64
       'app.sign_in_record:sign_in_record_05_refuse@64', 'app.sign_in_record:sign_in_record_10_immutable@64', 'app.sign_in_record:sign_in_record_no_truncate@64',
       'app.tx_identity:tx_identity_no_truncate@64', 'public.session:session_80_sign_in_record@64',
+      // POLY-204: the seven 0065 adds carry @66 (a pre-0065 restore has no entity_import_settings to hold them)
+      ...SCHEDULE_TRIGGERS.map((t) => `public.entity_import_settings:entity_import_settings_${t}@66`),
     ].sort());
     expect(entries().filter((e) => /@/.test(e) && !/^[a-z_.]+:[a-z_0-9]+@\d+$/.test(e)), 'the tag form is <entry>@<n>').toEqual([]);
   });
