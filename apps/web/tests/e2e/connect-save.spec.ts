@@ -98,7 +98,7 @@ test.describe('New connection: Save', () => {
     const sent = record(page);
     const entity = ids().create;
     const { dialog } = await toMap(page, 'create', 'Persona 1');
-    await expect(dialog.getByText(`${SAVE_ENTITIES.create} has no custodial account yet. Each account starts on Create new account. Choose Not tracked for any you don't want to import.`)).toBeVisible();
+    await expect(dialog.getByText(`${SAVE_ENTITIES.create} has no custodial account yet. Each account starts on Create new account. Choose Not tracked for any you don’t want to import.`)).toBeVisible();
     const names = ['Everyday Checking', 'High-Yield Savings', 'Rewards Visa', 'Brokerage Cash'];
     for (const n of names) {
       await expect(selected(card(dialog, n), 'create')).toHaveText('Create new account');
