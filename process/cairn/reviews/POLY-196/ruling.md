@@ -1,0 +1,128 @@
+# POLY-196 ruling: import parser sandbox (architect)
+
+Read against `e20e5f33d` and the three stage-1 files: `inventory.md` (backend C1–C9), `inventory-infra.md` (devops I1–I7), `test-plan.md` (qa Q1–Q8).
+The lead's eight decisions (L1–L8) bind; this ruling works inside them. ARCH carries the same rules as current state (§2.3 *Parser sandbox contract*, §7.9).
+Claims not measured on this tree are tagged **(unmeasured)**; each names the test that measures it. No unmeasured claim gates the build except where the test is named as the gate.
+
+## 1. Choices: all 24 open (backend C1–C9, devops I1–I7, qa Q1–Q8), merged where they overlap, plus L5, L8 and two contract rows; 24 rows
+
+| # | Choice | Decision |
+|---|---|---|
+| C1 / I1 | Transport | **Unix socket** in a host directory bind-mounted into `parser` (rw) and `worker` (`:ro`). L1. No TCP, no Docker socket. |
+| I2 | How "no network" is written | **`network_mode: none`** on `parser` alone. An `internal` network alone was rejected: the container still gets an interface and an address on a bridge the host also sits on **(unmeasured: whether the host bridge answers)**; `none` leaves `lo` only. The rule change is §4, for seceng. |
+| C2 | Fakes as bytes | **Yes** (L3). The worker's fake and persona adapters serialize their rows to the `fake-rows/1` wire format; the parser parses it. Generators stay in the worker; they are our code, not input. |
+| C3 / I4 | Lifetime | **Service stays up; a fresh child process per request** (L2). Same image, `parser` entrypoint word. One request at a time. |
+| I3 | Image | **Same image**, new entrypoint. A minimal image is revisited when POLY-77 adds parser dependencies. |
+| C4 / Q1 | Refused row | **Whole batch fails** (L4); the transaction rolls back, nothing of the run is kept. `import_batch.failure_code` and `failure_rows` record why and how many (§3). |
+| C5 | Limits | §2 table (L5). All caps are exported constants; tests use injected small values, never wall-clock-tight constants. |
+| C6 | Validator | **Hand-written checks** in `packages/import/src/writer.ts`, no zod. A pin test holds each writer cap equal to or below its DB CHECK. |
+| C7 / Q2 | Payee and memo text | **Cleaned at the writer** with `cleanBankText` (control and bidi removed, NFC) **before** the ordinal, the hash and the INSERT (L6); then **refused** (`row_field`) if over 200 / 500 code points. Never cut: a cut changes identity. |
+| C8 | DB transaction around the call | **Kept inside the `withSystem` transaction** for this issue, bounded by the run deadline (60 s). POLY-77 splits read, fetch-and-parse, and write when the real network fetch arrives. |
+| C9 | Account discovery; test transport | Web stays off the socket (link-time accounts are constants). `kind: 'accounts'` is reserved in the header union, not implemented. Tests inject a transport; **no shipped entrypoint has an in-process fallback** in any `APP_ENV`. |
+| I5 / L7 | Memory limit | **`mem_limit: 128m`** to start. The measured peak decides: limit ≥ peak + 32 MiB. Over 128m and up to 200m is the lead's call; a measured peak above 200 MB goes to the Principal. See §6 on why 128m is tight. |
+| I6 | Staging and prod | **Both in this loop**, uid 10008 (prod) / 10108 (staging), one policy edit shipped through `install.sh` (the no-rollback window applies once). |
+| I7 | Health check | **Ping frame on the socket**: `["CMD", "/app/bin/polycarpic", "parser", "health"]`, interval 60 s, timeout 5 s. No child is started for a ping. |
+| Q3 | Duplicate `providerTxnId` in one answer | **Not a refusal.** Kept as today: the second row hits `ON CONFLICT` and is counted as `duplicate`. OFX banks reuse FITIDs; refusing would fail whole banks. |
+| Q4 | Where the count lives | Migration `0066_import_failure.sql`: columns on `import_batch` (§3). |
+| Q5 | Payload caps | 32,768 UTF-8 bytes serialized (half the DB's 65,536 `pg_column_size`, margin for jsonb's binary form **(unmeasured; qa row: a payload at the writer cap with many small keys passes the DB CHECK)**), depth ≤ 32. |
+| Q6 | Concurrency | One request at a time. A connection while a child runs is answered `parser_busy` and closed. The worker is serial; staging and prod each have their own parser. |
+| Q7 | Memory margin | 32 MiB spare at peak, as for auth. |
+| Q8 | Where the code lives | `packages/parse` (`@poly/parse`: contract, frames, format parsers) and `apps/parser` (server and child). §5. |
+| L5 | Hang or crash counts | Already true and kept: the attempt is recorded before the call (`import-poll.ts:60`); every failure path ends in `recordFailedBatch` with a code. §7. |
+| L8 | Real parsers | Out of scope. The contract fits them: `format` names the parser, `RowAsk.range` is null for a file upload, `kind: 'accounts'` reserved. One constraint carried to POLY-77: an import-file upload is capped at `PARSER_INPUT_MAX_BYTES` (8 MiB), below the 10 MB attachment cap. |
+| — | Request id | Every request carries a uuid `id`; the answer echoes it; a mismatch is `answer_invalid`. |
+| — | Adapter interface | `fetchTransactions → RawTxn[]` is **replaced** by `fetchTransactionInput(cred, accountRef, range) → FetchedInput`. Nothing in the worker calls a parse function. |
+
+## 2. Limits (exported from `@poly/parse`, `src/limits.ts`)
+
+| Constant | Value | Basis |
+|---|---|---|
+| `PARSER_HEADER_MAX_BYTES` | 4,096 | header JSON only |
+| `PARSER_INPUT_MAX_BYTES` | 8,388,608 (8 MiB) | 19.9× the largest persona (421,153 B, inventory §2) |
+| `PARSER_ANSWER_MAX_BYTES` | 16,777,216 (16 MiB) | worker refuses a longer answer frame from its length prefix, before reading it |
+| `PARSER_ROWS_MAX` | 20,000 | 19.8× the largest account (1,010) |
+| `PARSER_CHILD_DEADLINE_MS` | 8,000 | the server SIGKILLs the child |
+| `PARSER_REQUEST_DEADLINE_MS` | 10,000 | worker, total from connect to the answer's last byte; not an idle timer (slowloris) |
+| `IMPORT_RUN_DEADLINE_MS` | 60,000 | worker, across all requests of one run |
+| `PARSER_CHILD_HEAP_MB` | 64 | child `--max-old-space-size` |
+| `PAYEE_MAX` 200, `MEMO_MAX` 500, `CATEGORY_MAX` 100, `TXN_ID_MAX` 200, `ACCOUNT_REF_MAX` 200 | code points | equal to the DB CHECKs |
+| `PAYLOAD_MAX_BYTES` 32,768, `PAYLOAD_MAX_DEPTH` 32 | | Q5 |
+
+Deadline values are (unmeasured) against child start time on the box; the build records child start-to-answer for the largest persona in the image job.
+
+## 3. Failure record (migration `0066_import_failure.sql`)
+
+- `ALTER TABLE public.import_batch ADD failure_code text NULL, ADD failure_rows integer NULL;`
+- Backfill: `UPDATE … SET failure_code = 'unrecorded' WHERE status = 'failed'` **before** the CHECKs.
+- `import_batch_failure_check`: `(status = 'failed') = (failure_code IS NOT NULL)` (both sides non-NULL; no NULL pass).
+- `import_batch_failure_code_check`: `failure_code IN (<the 15 codes>)`.
+- `import_batch_failure_rows_check`: `CASE WHEN failure_code IN ('row_shape','row_field','row_range','row_account') THEN failure_rows IS NOT NULL AND failure_rows >= 1 ELSE failure_rows IS NULL END`.
+- `GRANT UPDATE (failure_code, failure_rows) ON public.import_batch TO poly_worker;` (0038 L106 is the last UPDATE grant on the table; no later migration revokes it, read through 0065).
+- `ImportFailureCode` (exported union, `packages/import/src/failure.ts`), 15 values:
+  `parser_unavailable`, `parser_timeout`, `parser_crashed`, `parse_failed`, `input_too_large`, `answer_too_large`, `too_many_rows`, `answer_invalid`, `row_shape`, `row_field`, `row_range`, `row_account`, `run_timeout`, `internal`, `unrecorded` (backfill only; no writer path produces it).
+- `failure_rows` = the number of rows refused in the failing answer: the writer checks **every** row of that answer, counts, and stops at that answer. The log line `import_poll.target` gains `failure_code`, `failure_rows`, and the first refused row's `index` and `field`, never a value.
+- The card: `list.ts` reads `failure_code`, `failure_rows`; `ConnectionCard`'s existing failed-sync note adds one sentence by group. No new screen. Draft copy (ux-designer to confirm wording):
+  - rows (`row_*`): "{n} rows from this connection could not be accepted, so nothing from this sync was saved."
+  - size (`input_too_large`, `answer_too_large`, `too_many_rows`): "This sync returned more data than Polycarpic accepts at once."
+  - read (`parse_failed`, `answer_invalid`): "The data from this connection could not be read."
+  - ours (the rest): "Polycarpic could not finish this sync. It will try again on schedule."
+
+## 4. Compose, policy and host (for devops; the rule change is seceng's to review)
+
+```yaml
+parser:                                   # staging: user 10108:10108, host dir parser-staging
+  <<: *hardened
+  image: *app-image
+  command: ["parser"]
+  user: "10008:10008"
+  network_mode: none
+  environment: { PARSER_SOCKET: /run/parser/parser.sock }
+  volumes: ["/srv/polycarpic/parser-prod:/run/parser"]
+  tmpfs: [/tmp]
+  mem_limit: 128m
+  pids_limit: 32                          # if the lint or guard refuse the key, devops says so; not a gate
+  healthcheck: { test: ["CMD", "/app/bin/polycarpic", "parser", "health"], interval: 60s, timeout: 5s }
+worker:  # adds
+  environment: { PARSER_SOCKET: /run/parser/parser.sock }
+  volumes: ["/srv/polycarpic/parser-prod:/run/parser:ro"]
+```
+
+- No `secrets`, no `env_file`, no `networks`, no `depends_on` either way (a down parser fails batches; it never stops the worker).
+- **The rule change, narrowest form.** Lint (`compose-policy.mjs` `network-mode`) and guard (`compose_guard.py` `_networks`, `fail("key")`) keep refusing `network_mode` except the exact value `none` on a service the policy marks no-network: `policy.json` `noNetwork: ["parser"]`; `compose-allow.json` the parser entry's `"network_mode": "none"`. Such a service must also have no `networks`, no `secrets`, no `env_file`, no `ports`, and no environment key matching `_FILE$` or `^DATABASE_`. Every other value (`host`, `container:…`, `service:…`) and every other service still fail. **seceng reviews this change.**
+- Host dir: `provision.sh` `data_dirs` creates `/srv/polycarpic/parser-prod` `10008:10002` and `parser-staging` `10108:10102`, mode **2750** (setgid: the socket inherits the worker's group); `provision-check.sh` checks owner and mode. The server unlinks a stale socket, listens, then `chmod 0660`. The worker's group can traverse and connect, not create; the other project's worker cannot reach it (TB-10).
+- Connecting through the `:ro` mount **(unmeasured: Linux checks `EROFS` for regular files, directories and links, not sockets)**; image test P10 proves it. If it fails, the worker mount is rw and the 2750 mode still denies creation.
+- ops: `LONG_RUNNING`, `GIDS`, `STOP_SERVICES`, `APP_SERVICES`, the status line, `provision*.sh` service lists, `deploy-real` counts: devops's list in `inventory-infra.md` §4 stands. Backup and drill never read the socket dir.
+- Budget: +128m in each project, box limits about 7.16 GB of 8 GB.
+
+## 5. Seams the build and the tests start from
+
+`@poly/parse` (imports node built-ins only; no `@poly/*`; no `node:net`, `node:child_process`, `node:fs` outside `src/testing.ts`):
+- `src/contract.ts`: `ParsedRow` (exactly today's `RawTxn` fields: `providerAccountRef`, `postedDate`, `amount`, `currency`, `payee`, `memo`, `providerTxnId: string | null`, `providerCategory?`, `payload: Record<string, unknown>`); `ParserFormat = 'fake-rows/1'`; `ParseHeader = { v: 1; id: string; kind: 'transactions' | 'ping'; format?: ParserFormat }` (`'accounts'` reserved); `ParseAnswer = { v: 1; id: string; ok: true; rows: ParsedRow[] } | { v: 1; id: string; ok: false; code: ParserRefusal }`; `ParserRefusal = 'parse_failed' | 'unknown_format' | 'input_too_large' | 'frame_invalid' | 'parser_busy' | 'parser_crashed' | 'parser_timeout'`.
+- `src/frame.ts`: `encodeFrame(bytes)`, `readFrame(stream, max)`: a frame is a uint32 big-endian length then that many bytes. A request is two frames (header JSON, then raw body); an answer is one JSON frame. UTF-8 decoded with `fatal: true`.
+- `src/parse.ts`: `parseInput(format, bytes): ParsedRow[]` (throws `ParseError`); `fake-rows/1` is `{"format":"fake-rows/1","rows":[…]}`.
+- `src/limits.ts`: §2. `src/testing.ts`: `startFakeParser({ path, behaviour })`, behaviours `rows`, `forever`, `dribble`, `silent`, `crash`, `bytes`, `busy`.
+
+`apps/parser` (imports `@poly/parse` and node built-ins only; never `@poly/db`, `@poly/secrets`, `@poly/config`):
+- `bin/polycarpic parser` → `src/main.ts` `serve(socketPath)`; `parser health` → `src/health.ts`; `parser check-config`. Start refuses if `PARSER_SOCKET` is unset, or the environment holds any `*_FILE` or `DATABASE_*` key, or `/run/secrets` exists non-empty.
+- `src/child.ts`: spawned per request as `process.execPath --max-old-space-size=64 --disallow-code-generation-from-strings child.js` with `env: {}`, `cwd: '/'`; writes 1000 to `/proc/self/oom_score_adj` first (an OOM takes the child, not the server); reads header+body from stdin, writes one answer to stdout. Exit without an answer → `parser_crashed`; killed at the deadline → `parser_timeout`.
+
+`packages/import`:
+- `src/adapter.ts`: `FetchedInput = { format: ParserFormat; bytes: Uint8Array }`; `ImportAdapter.fetchTransactionInput(cred, accountRef, range): Promise<FetchedInput>` replaces `fetchTransactions`.
+- `src/parser-client.ts`: `ParserTransport { exchange(header, body, deadlineMs): Promise<Uint8Array> }`; `socketTransport(path)`; `requestRows(transport, input, deadlineMs): Promise<{ ok: true; rows: unknown[] } | { ok: false; code: ImportFailureCode }>`. Mapping: `parser_busy`/no socket/`ECONNREFUSED` → `parser_unavailable`; `unknown_format` → `parse_failed`; `frame_invalid` → `internal`; bad frame, bad UTF-8, id mismatch, non-array `rows` → `answer_invalid`; length prefix over cap → `answer_too_large`; over `PARSER_ROWS_MAX` → `too_many_rows`; worker deadline → `parser_timeout`. The worker refuses to send a body over the input cap (`input_too_large`).
+- `src/writer.ts`: `validateRows(rows: unknown[], ask: RowAsk): RowCheck` (pure); `RowAsk = { accountRef: string; range: Range | null }`; `RowCheck = { ok: true; rows: CleanRow[] } | { ok: false; code: RowRefusal; refused: number; first: { index: number; field: string | null } }`; `RowRefusal = 'row_shape' | 'row_field' | 'row_range' | 'row_account'`. `writeRows(tx, scope, batchId, accountId, rows: CleanRow[]): Promise<{ read: number; inserted: number }>`: the **only** module with `INSERT INTO public.raw_transaction` or `raw_transaction_payload` (layer test).
+- Writer rules: not a plain object, a missing or unknown key, a wrong type → `row_shape`; ref ≠ ask → `row_account`; date not `yyyy-mm-dd` or not a calendar date, or (range null) year outside 1900–2199 → `row_field`; outside a non-null range, inclusive → `row_range`; amount `^[+-]?\d{1,16}(\.\d{1,4})?$`, currency `^[A-Z]{3}$`, payee/memo over cap after cleaning, txn id empty, over 200 or holding a control character, payload not a plain object or over byte or depth cap or holding U+0000 in any key or string → `row_field`; any string or key not well-formed UTF-16 (lone surrogate) → `row_field`. `CleanRow` is built field by field (no spread), so `__proto__` keys never reach an object prototype.
+- `src/failure.ts`: `ImportFailureCode`, `class ImportFailure extends Error { code; rows: number | null }`. `ingest(tx, credentialOpener, transport, target, range)` throws `ImportFailure`; `recordFailedBatch(tx, target, range, failure: { code: ImportFailureCode; rows: number | null })`. `pollOne` passes `e instanceof ImportFailure ? e : { code: 'internal', rows: null }`.
+- `@poly/config` registry: `PARSER_SOCKET`, non-secret, required for `worker` and `parser` in every `APP_ENV`.
+
+## 6. Where the lead's decisions are tight
+
+- **L7, 128m.** The container holds the server node process, one child with a 64 MB heap, and during a health check a third node process; node's baseline RSS is about 40 MB each **(unmeasured)**. Two baselines plus a full child heap can pass 128m. The measured peak at the input cap decides; if it leaves under 32 MiB, lower `PARSER_CHILD_HEAP_MB` or the input cap (4 MiB is still 9.9× the largest persona) before raising the limit. Not unsound; likely tight.
+- **L5, counting.** Sound as stated: no new reason to run is added. A failed batch leaves `firstImportPending` and `syncRequested` as today; the attempt log and allowance floor any retry.
+
+## 7. Bound check (every failure path, every bound)
+
+Every code in §3 is reached from inside `ingest` or `requestRows`, so `pollOne`'s catch runs `recordFailedBatch` with it, after `attempts.record` (before the call). `run_timeout` and `parser_timeout` stop a hung parser from stalling the scheduler's later ticks. A `recordFailedBatch` that itself fails records nothing in the database; the attempt log still floors the next run (POLY-204 SC6). Tests: one per code that the batch is `failed` with that code, and one that a `parser_timeout` run is followed by no run inside the allowance gap.
+
+## 8. ARCH §2.2 rows land with `layers.json`
+
+`scripts/layers/check.mjs` pairs ARCH §2.2's `data-consumes` with `layers.json`, so the rows for `packages/parse` (consumes nothing) and `apps/parser` (consumes `parse`), and `parse` added to `packages/import`'s and `apps/worker`'s consumes as the build makes them, land in the build commit that adds the `layers.json` entries, not in this ruling's commit. ARCH §2.3 and §7.9 already state the contract and the import rule.
