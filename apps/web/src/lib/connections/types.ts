@@ -29,7 +29,7 @@ export type Connection = {
   /** POLY-253: how far back the provider goes, in days; null when it declares none. */
   historyDays: number | null;
 };
-export type Provider = { id: string; name: string; description?: string; group?: string };
+export type Provider = { id: string; name: string; description?: string; group?: string; historyDays?: number | null };
 export type ConnectionsView = { canLink: boolean; canMap: boolean; linkOn: boolean; providers: Provider[]; connections: Connection[] };
 
 /** A custodial account the mapping selects offer: the page's own list, never a typed one. */
@@ -102,7 +102,7 @@ function connection(v: unknown): Connection | null {
 function provider(v: unknown): Provider | null {
   const o = obj(v);
   if (!o || !str(o.id) || !str(o.name)) return null;
-  return { id: o.id, name: o.name, ...(str(o.description) ? { description: o.description } : {}), ...(str(o.group) ? { group: o.group } : {}) };
+  return { id: o.id, name: o.name, ...(str(o.description) ? { description: o.description } : {}), ...(str(o.group) ? { group: o.group } : {}), ...('historyDays' in o ? { historyDays: depthOf(o.historyDays) } : {}) };
 }
 
 /** The reply as the page draws it, or null when any part of it is not the shape above. */
