@@ -38,7 +38,7 @@ function rendered(): Svc {
   if (r.status !== 0) throw new Error(`compose config failed: ${r.stderr}`);
   return JSON.parse(r.stdout).services.parser;
 }
-const KNOWN = new Set(['restart', 'cap_drop', 'cpus', 'command', 'entrypoint', 'environment', 'image', 'ipc', 'mem_limit', 'memswap_limit', 'network_mode', 'pids_limit', 'read_only', 'security_opt', 'ulimits', 'user', 'volumes', 'healthcheck']);
+const KNOWN = new Set(['restart', 'cap_drop', 'cpus', 'command', 'entrypoint', 'environment', 'image', 'ipc', 'mem_limit', 'memswap_limit', 'network_mode', 'pids_limit', 'read_only', 'security_opt', 'ulimits', 'user', 'volumes', 'healthcheck', 'tmpfs']);
 function flags(s: Svc, vol: string): string[] {
   const f: string[] = [];
   for (const k of Object.keys(s)) if (!KNOWN.has(k)) throw new Error(`the parser service has a key this test does not translate: ${k}`);
@@ -235,8 +235,10 @@ describe('probes on their own container (they leave state the residue scan would
   });
   it('P12: the task limit holds (a spawn past it fails EAGAIN) [red if: pids_limit is missing]', () => {
     const p = start();
-    const r = probe(p.name, `const cp=require('child_process');let n=0,err=null;const kids=[];for(;n<64;n++){try{const k=cp.spawn(process.execPath,['--v8-pool-size=1','-e','setTimeout(()=>{},30000)'],{stdio:'ignore'});if(k.pid===undefined){err='nopid';break}kids.push(k);k.on('error',e=>{err=e.code})}catch(e){err=e.code;break}}
-      setTimeout(()=>{for(const k of kids)try{k.kill('SIGKILL')}catch{};console.log(JSON.stringify({n,err,alive:kids.filter(k=>k.exitCode===null&&k.signalCode===null).length}))},1500)`);
+    // a light child (sh waiting on stdin), so the probe meets the task limit before the memory limit
+    const r = probe(p.name, `const cp=require('child_process');let n=0,err=null;const kids=[];for(;n<64;n++){let k;try{k=cp.spawn('/bin/sh',['-c','read x'],{stdio:['pipe','ignore','ignore']})}catch(e){err=e.code;break}k.on('error',e=>{err=err||e.code});if(k.pid===undefined){break}kids.push(k)}
+      setTimeout(()=>{for(const k of kids)try{k.kill('SIGKILL')}catch{};console.log(JSON.stringify({n,err,alive:kids.length}))},1500)`);
+    expect(r.alive, 'fewer than 32 tasks fit').toBeLessThan(32);
     expect(r.err, JSON.stringify(r)).toBe('EAGAIN');
   });
 });
@@ -244,10 +246,13 @@ describe('probes on their own container (they leave state the residue scan would
 describe('plants: each one flag changed, the probe sees it', () => {
   it('read_only false → / is writable (P8 red)', () => {
     const p = start((s) => { s.read_only = false; });
-    expect(probe(p.name, `try{require('fs').writeFileSync('/app/.w','x');console.log('"written"')}catch(e){console.log(JSON.stringify(e.code))}`)).toBe('written');
+    expect(probe(p.name, `try{require('fs').writeFileSync('/tmp/.w','x');console.log('"written"')}catch(e){console.log(JSON.stringify(e.code))}`)).toBe('written');
   });
   it('user 0:0 → uid 0 (P9 red)', () => {
-    const p = start((s) => { s.user = '0:0'; });
+    // root with ALL dropped has no DAC override, so the dir is root's for this plant
+    const v = socketVolume();
+    must(['run', '--rm', '--user', '0:0', '--network', 'none', '-v', `${v}:/d`, '--entrypoint', 'sh', IMG, '-c', 'chown 0:0 /d']);
+    const p = start((s) => { s.user = '0:0'; }, { vol: v });
     expect(probe(p.name, `console.log(process.getuid())`)).toBe(0);
   });
   it('networks: default → an interface besides lo (P4 red)', () => {
@@ -264,7 +269,7 @@ describe('plants: each one flag changed, the probe sees it', () => {
   });
   it('no pids_limit → 40 spawns succeed (P12 red)', () => {
     const p = start((s) => { delete s.pids_limit; });
-    const r = probe(p.name, `const cp=require('child_process');const kids=[];let err=null;for(let n=0;n<40;n++){const k=cp.spawn(process.execPath,['--v8-pool-size=1','-e','setTimeout(()=>{},30000)'],{stdio:'ignore'});k.on('error',e=>{err=e.code});kids.push(k)}
+    const r = probe(p.name, `const cp=require('child_process');const kids=[];let err=null;for(let n=0;n<40;n++){const k=cp.spawn('/bin/sh',['-c','read x'],{stdio:['pipe','ignore','ignore']});k.on('error',e=>{err=e.code});kids.push(k)}
       setTimeout(()=>{const n=kids.filter(k=>k.exitCode===null&&k.signalCode===null).length;for(const k of kids)try{k.kill('SIGKILL')}catch{};console.log(JSON.stringify({n,err}))},2500)`);
     expect(r).toEqual({ n: 40, err: null });
   });
@@ -345,8 +350,14 @@ describe('memory: the largest valid input, three rounds, recorded for memory.md'
     for (let round = 1; round <= 3; round++) {
       const p = start();
       const t0 = Date.now();
-      expect(client(p.vol, WORKER, 'transactions', body)).toMatchObject({ ok: true, rows: 20_000 });
+      const answer = client(p.vol, WORKER, 'transactions', body);
       const ms = Date.now() - t0;
+      // the line is printed whatever the answer, so a red run still records what happened (an OOM kill of the server ends the container)
+      if (!running(p.name)) {
+        const st = JSON.parse(must(['inspect', p.name]))[0].State;
+        console.log(`parser-memory ${JSON.stringify({ round, bytes: Buffer.byteLength(body), rows: 20_000, ms, answer, serverExit: st.ExitCode, oomKilled: st.OOMKilled })}`);
+      }
+      expect(answer).toMatchObject({ ok: true, rows: 20_000 });
       const c = probe(p.name, `const fs=require('fs');const r=(f)=>{try{return Number(fs.readFileSync('/sys/fs/cgroup/'+f,'utf8').trim())}catch{return null}};console.log(JSON.stringify({peak:r('memory.peak'),swap:r('memory.swap.peak'),max:r('memory.max'),pids:r('pids.peak')}))`);
       console.log(`parser-memory ${JSON.stringify({ round, bytes: Buffer.byteLength(body), rows: 20_000, ms, memoryPeak: c.peak, swapPeak: c.swap, memoryMax: c.max, pidsPeak: c.pids })}`);
       expect(c.max).toBe(128 * 1024 * 1024);
