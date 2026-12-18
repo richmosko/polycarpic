@@ -1,6 +1,6 @@
 export const name = '@poly/import';
 export type { Capability, FetchedInput, ImportAdapter, ProviderAccountInfo, ProviderAccountType, Range, RawTxn, ReportedBalance } from './adapter.ts';
-export { cleanBankText, cleanText, normalizeForRule, rulePattern } from './text.ts';
+export { cleanBankText, normalizeForRule, rulePattern } from './text.ts';
 export { dedupHash, canonicalAmount, normalizePayee, type DedupInput } from './hash.ts';
 export { fakeAdapter, fakeRows, FAKE_ACCOUNTS, LINKABLE_PROVIDERS, linkableProviders, isFakeProvider, isLinkableProvider, discoveredAccounts, providerHistoryDays, providerSyncAllowance, UNKNOWN_PROVIDER_SYNC, type LinkableProvider, type SyncAllowance, type LinkableProviderId } from './adapters.ts';
 export { ASK_AGAIN_AFTER_MS, connectionsPage, listConnections, type ConnectionBatch, type ConnectionsPage, type ConnectionView } from './list.ts';

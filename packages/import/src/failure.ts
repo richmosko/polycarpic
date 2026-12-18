@@ -39,6 +39,7 @@ export class ImportFailure extends Error {
   rows: number | null;
   first: { index: number; field: string | null } | null;
   constructor(code: ImportFailureCode, rows: number | null = null, first: { index: number; field: string | null } | null = null) {
+    // SC9: the message is the code, a fixed string; never text from a parser, a ParseError or JSON.parse.
     super(code);
     this.name = 'ImportFailure';
     this.code = code;

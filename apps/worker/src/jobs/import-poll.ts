@@ -80,7 +80,7 @@ export async function importPoll(log: JobLog, now: Date = new Date(), attempts: 
       polled++;
     } catch (e) {
       failed++;
-      log.error('import_poll.target', { job: 'import_poll', entity_id: row.entityId, connection_id: row.connectionId, ...failureFields(e), err: e });
+      log.error('import_poll.target', { job: 'import_poll', entity_id: row.entityId, connection_id: row.connectionId, ...failureFields(e), ...(e instanceof ImportFailure ? {} : { err: e }) });
     }
   }
   return { targets: targets.length, polled, failed };

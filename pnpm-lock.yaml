@@ -251,6 +251,16 @@ importers:
         specifier: workspace:*
         version: link:../../packages/db
 
+  apps/parser:
+    dependencies:
+      '@poly/parse':
+        specifier: workspace:*
+        version: link:../../packages/parse
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+
   apps/web:
     dependencies:
       '@fontsource-variable/space-grotesk':

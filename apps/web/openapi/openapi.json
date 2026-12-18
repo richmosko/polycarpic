@@ -8110,6 +8110,24 @@
                                     "minimum": -9007199254740991,
                                     "type": "integer"
                                   },
+                                  "failureCode": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "failureRows": {
+                                    "anyOf": [
+                                      {
+                                        "maximum": 9007199254740991,
+                                        "minimum": -9007199254740991,
+                                        "type": "integer"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "finishedAt": {
                                     "anyOf": [
                                       {
@@ -8141,7 +8159,9 @@
                                   "startedAt",
                                   "finishedAt",
                                   "inserted",
-                                  "duplicate"
+                                  "duplicate",
+                                  "failureCode",
+                                  "failureRows"
                                 ],
                                 "type": "object"
                               },

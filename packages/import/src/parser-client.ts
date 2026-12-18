@@ -1,6 +1,7 @@
 // The worker's side of the parser sandbox (POLY-196 ruling §5). One request per connection: a header frame and a body frame out, one answer
 // frame back. The deadline runs from connect to the answer's last byte (never an idle timer). Nothing here reads a row: the writer does.
 import { randomUUID } from 'node:crypto';
+import { lstat } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { decodeJson, encodeFrame, encodeJson, FrameInvalid, PARSER_ANSWER_MAX_BYTES, PARSER_INPUT_MAX_BYTES, PARSER_REFUSALS, PARSER_ROWS_MAX, type ParseHeader, type ParserRefusal } from '@poly/parse';
 import type { FetchedInput } from './adapter.ts';
@@ -16,8 +17,11 @@ const UNAVAILABLE = new Set(['ENOENT', 'ECONNREFUSED', 'EACCES', 'ENOTSOCK', 'EA
 /** The transport over the sandbox's unix socket. `maxAnswer` is for tests; the worker uses the default. */
 export function socketTransport(path: string, maxAnswer: number = PARSER_ANSWER_MAX_BYTES): ParserTransport {
   return {
-    exchange: (header, body, deadlineMs) =>
-      new Promise<Uint8Array>((resolve, reject) => {
+    exchange: async (header, body, deadlineMs) => {
+      // SC6: the parser owns the directory, so the path must be a socket, never a symlink to somewhere else.
+      const st = await lstat(path).catch(() => null);
+      if (!st?.isSocket()) throw new ImportFailure('parser_unavailable');
+      return new Promise<Uint8Array>((resolve, reject) => {
         let settled = false;
         let buf = new Uint8Array(0);
         let want = -1;
@@ -55,7 +59,8 @@ export function socketTransport(path: string, maxAnswer: number = PARSER_ANSWER_
           if (buf.length === 0 && e.code !== undefined && UNAVAILABLE.has(e.code)) return finish(new ImportFailure('parser_unavailable'));
           finish(new ImportFailure(buf.length === 0 ? 'parser_crashed' : 'answer_invalid'));
         });
-      }),
+      });
+    },
   };
 }
 

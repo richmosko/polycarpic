@@ -165,7 +165,7 @@ export const connectionView = z.strictObject({
   syncFreeAt: z.iso.datetime().nullable(),
   canAskAgain: z.boolean(),
   accounts: providerAccount.array(),
-  lastBatch: z.strictObject({ status: z.string(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), inserted: z.number().int(), duplicate: z.number().int() }).nullable(),
+  lastBatch: z.strictObject({ status: z.string(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), inserted: z.number().int(), duplicate: z.number().int(), failureCode: z.string().nullable(), failureRows: z.number().int().nullable() }).nullable(),
   forReview: z.number().int().min(0),
 });
 export const connectionsPageBody = z.strictObject({

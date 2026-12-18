@@ -6,7 +6,7 @@ import { ACCOUNT_REF_MAX, CATEGORY_MAX, MEMO_MAX, PAYEE_MAX, PAYLOAD_MAX_BYTES, 
 import type { Range } from './adapter.ts';
 import type { RowRefusal } from './failure.ts';
 import { canonicalAmount, dedupHash, normalizePayee } from './hash.ts';
-import { cleanBankText, cleanText, hasControl } from './text.ts';
+import { cleanBankText, hasControl } from './text.ts';
 
 export { ACCOUNT_REF_MAX, CATEGORY_MAX, MEMO_MAX, PAYEE_MAX, PAYLOAD_MAX_BYTES, PAYLOAD_MAX_DEPTH, TXN_ID_MAX };
 export type { RowRefusal };
@@ -104,9 +104,10 @@ function checkRow(v: unknown, ask: RowAsk): One {
   } else if (postedDate < ask.range.from || postedDate > ask.range.to) return refuse('row_range', 'postedDate');
   if (!AMOUNT.test(amount)) return refuse('row_field', 'amount');
   if (!CURRENCY.test(currency)) return refuse('row_field', 'currency');
-  const payee = cleanText(v.payee as string);
+  // SC8: cleaned with no cut (Infinity), then the code-point test: an over-long payee is refused, never cut.
+  const payee = cleanBankText(v.payee as string, Infinity);
   if (codePoints(payee) > PAYEE_MAX) return refuse('row_field', 'payee');
-  const memo = cleanText(v.memo as string);
+  const memo = cleanBankText(v.memo as string, Infinity);
   if (codePoints(memo) > MEMO_MAX) return refuse('row_field', 'memo');
   if (txnId !== null && (txnId === '' || codePoints(txnId) > TXN_ID_MAX || hasControl(txnId))) return refuse('row_field', 'providerTxnId');
   const payload = v.payload;
