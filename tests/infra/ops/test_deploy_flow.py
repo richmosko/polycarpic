@@ -179,6 +179,22 @@ class Flow(DeployTest):
         self.assertEqual([l.split()[1] for l in self.state("staging", "deploy.log")[len(log_before):].splitlines()], ["quarantined"])
         self.assertEqual(self.ups(r2), [])
 
+    def test_a_rollback_to_a_release_without_a_parser_waits_on_its_own_services(self):
+        """POLY-196: the release before the parser has no `parser` service. Its rollback is healthy when postgres, web, auth and worker are: the health
+        wait names only the services the judged render holds. Red on a wait that always names `parser` (the leftover candidate parser is on another image)."""
+        x1, _ = self.first()
+        x2 = self.staging_candidate()
+        self.world.bad_apps.add(x2)
+
+        def drop_parser(d):
+            d["services"].pop("parser", None)
+            return d
+        self.world.dir_hooks[self.hex_dir(x1)] = drop_parser
+        r = self.deploy("staging")
+        self.assertEqual((r.rc, r.err.splitlines()[-1]), (1, "deploy: rolled-back"), r.err)
+        self.assertEqual(self.alert_name("staging"), "rolled-back")
+        self.assertEqual(self.state("staging", "current").split()[0], x1)
+
     def test_t10_a_previous_release_edited_on_disk_is_not_upped(self):
         x1, _ = self.first()
         x2 = self.staging_candidate()

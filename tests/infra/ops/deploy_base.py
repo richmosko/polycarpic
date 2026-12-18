@@ -554,7 +554,7 @@ class World(object):
             self.up_marks.append(self.sleeps_total())
             saved = [argv[j + 1] for j, a in enumerate(argv) if a == "-f" and argv[j + 1].endswith(".json") and os.path.exists(argv[j + 1])]
             saved_images = json.load(open(saved[0]))["services"] if saved else {}
-            svcs = [rest[k] for k in self._positionals(rest)] or ["postgres", "web", "auth", "worker", "parser"]
+            svcs = [rest[k] for k in self._positionals(rest)] or [s for s in ("postgres", "web", "auth", "worker", "parser") if not saved or s in saved_images]  # a saved render lists what its release runs
             for svc in svcs:
                 key = self.KEY.get(svc, "APP")
                 ref = (saved_images.get(svc) or {}).get("image") or envs.get("POLY_%s_IMAGE" % key)
