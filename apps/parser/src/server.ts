@@ -47,7 +47,12 @@ export interface ServeOptions {
   /** Tests only: the residue check, and what happens when it finds residue (default: exit 70). */
   checkResidue?: () => string | null;
   onResidue?: (what: string) => void;
+  /** Tests only: how a child's group is killed (a no-op proves the reap bound). */
+  kill?: (child: ChildProcess) => void;
 }
+
+/** SC5 reap bound: a child not reaped this long after its kill, or a request busy this long past the child deadline, exits 70. */
+export const PARSER_REAP_BOUND_MS = 2_000;
 
 export interface ParserServer {
   server: Server;
@@ -99,7 +104,7 @@ const nonEmptyTable = (path: string): boolean => {
 export interface ProcessTable {
   /** The processes in this pid namespace, with ppid and process group (default: read from /proc). */
   read: () => { pid: number; ppid: number; pgid: number }[];
-  /** Waits before the one re-read of a broken chain (default: blocks 50 ms; tests pass a no-op). */
+  /** Waits before the confirming re-scan (default: blocks 50 ms; tests pass a no-op). */
   pause: () => void;
   /** Whether the container rule applies (default: this process is PID 1). */
   inContainer: boolean;
@@ -139,30 +144,28 @@ export function residueCheck(
     const live = liveChild();
     const inContainer = table.inContainer ?? process.pid === 1;
     const all = read();
-    const parent = new Map(all.map((p) => [p.pid, p.ppid]));
     /**
      * SC5 "Exec tree" (@ 86f401925): exempt only a process whose chain of parents reaches a ppid-0 process other than PID 1 before PID 1:
      * an outside exec (the health check) and what it forks, e.g. bin/polycarpic's `$(dirname …)`. A child that escapes is reparented to
-     * PID 1 and can never join such a tree. A chain broken by a vanished parent is read again once after 50 ms; still broken, or now under
-     * PID 1, it is residue. Nothing is exempted by cmdline, comm, session, pgid or uid.
+     * PID 1 and can never join such a tree; a chain broken by a parent missing from the table is residue. Nothing is exempted by cmdline,
+     * comm, session, pgid or uid.
      */
-    let reread: Map<number, number> | null = null;
-    const fromOutside = (pid: number): boolean => {
-      const first = chainOf(pid, parent);
-      if (first !== 'broken') return first === 'outside';
-      if (reread === null) {
-        pause();
-        reread = new Map(read().map((p) => [p.pid, p.ppid]));
+    /** One full scan of a fresh table: true when a process is residue. */
+    const scan = (all: readonly { pid: number; ppid: number; pgid: number }[]): boolean => {
+      const parent = new Map(all.map((p) => [p.pid, p.ppid]));
+      for (const p of all) {
+        if (p.pid === process.pid || p.pid === live || (inContainer && p.pid === 1)) continue;
+        if (inContainer) {
+          if (chainOf(p.pid, parent) !== 'outside') return true;
+        } else if (pastGroups.has(p.pgid)) return true;
       }
-      // Gone by the re-read: it exited, and is not left behind.
-      if (!reread.has(pid)) return true;
-      return chainOf(pid, reread) === 'outside';
+      return false;
     };
-    for (const p of all) {
-      if (p.pid === process.pid || p.pid === live || (inContainer && p.pid === 1)) continue;
-      if (inContainer) {
-        if (!fromOutside(p.pid)) return 'process';
-      } else if (pastGroups.has(p.pgid)) return 'process';
+    // A /proc read is not atomic: an exec's `$(…)` subshell that exits mid-read can leave a chain broken. A `process` verdict stands only
+    // if a fresh full scan 50 ms later finds process residue too (SC5 @ 360fc780c).
+    if (scan(all)) {
+      pause();
+      if (scan(read())) return 'process';
     }
     if (inContainer) {
       for (const t of ['/proc/sysvipc/shm', '/proc/sysvipc/msg', '/proc/sysvipc/sem']) if (nonEmptyTable(t)) return 'sysv';
@@ -217,6 +220,8 @@ function runChild(
   sock: Socket,
   started: (child: ChildProcess) => void,
   bodyRead: () => void,
+  kill: (child: ChildProcess) => void,
+  stuck: (what: string) => void,
 ): Promise<void> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [`--max-old-space-size=${PARSER_CHILD_HEAP_MB}`, '--v8-pool-size=1', '--disallow-code-generation-from-strings', script], {
@@ -235,6 +240,18 @@ function runChild(
       });
     });
     const release = (): void => void reaped.then(resolve);
+    // The health check counts parser_busy as healthy, so a request that never ends must end the server: busy past the child deadline plus
+    // the bound, or a child not reaped within the bound of its kill, exits 70 and Docker restarts it.
+    const busyBound = setTimeout(() => stuck('busy'), deadlineMs + PARSER_REAP_BOUND_MS);
+    let reapBound: NodeJS.Timeout | undefined;
+    const killChild = (): void => {
+      kill(child);
+      reapBound ??= setTimeout(() => stuck('unreaped'), PARSER_REAP_BOUND_MS);
+    };
+    void reaped.then(() => {
+      clearTimeout(busyBound);
+      clearTimeout(reapBound);
+    });
     let settled = false;
     let wake = (): void => undefined;
     // Addendum 3: the answer is relayed as it comes; only frame prefixes are read. `pre` holds a prefix split across chunks.
@@ -250,7 +267,7 @@ function runChild(
       settled = true;
       wake();
       clearTimeout(timer);
-      killGroup(child);
+      killChild();
       if (refusal === null) {
         if (relayed > 0 && atBoundary()) sock.end();
         else if (relayed === 0) sock.end(answerBytes(header.id, { ok: false, code: 'parser_crashed' }));
@@ -265,7 +282,7 @@ function runChild(
       settled = true;
       wake();
       clearTimeout(timer);
-      killGroup(child);
+      killChild();
       sock.destroy();
       release();
     };
@@ -343,6 +360,7 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
   const childDeadlineMs = opts.childDeadlineMs ?? PARSER_CHILD_DEADLINE_MS;
   const readDeadlineMs = opts.readDeadlineMs ?? PARSER_READ_DEADLINE_MS;
   const onResidue = opts.onResidue ?? (() => process.exit(EXIT_RESIDUE));
+  const killWith = opts.kill ?? killGroup;
 
   // SC5 (b): on start, the directory is emptied; the socket is then created 0660 with no window (umask 0117 before listen, SC4).
   const dir = dirname(socketPath);
@@ -401,7 +419,7 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
       await runChild(script, childDeadlineMs, header, bodyLen, reader, sock, (c) => {
         live = c;
         if (c.pid !== undefined) pastGroups.add(c.pid);
-      }, () => clearTimeout(deadline));
+      }, () => clearTimeout(deadline), killWith, (what) => onResidue(what));
       // SC5 (c): nothing of the request is kept; the answer was relayed as it came.
     } finally {
       if (!streaming) clearTimeout(deadline);
