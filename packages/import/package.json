@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@poly/db": "workspace:*",
+    "@poly/parse": "workspace:*",
     "@poly/secrets": "workspace:*"
   },
   "devDependencies": {

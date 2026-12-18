@@ -4,6 +4,7 @@
 import { ConfigError, loadConfig, runCheckConfig } from '@poly/config';
 import { createLogger } from '@poly/config/log';
 import { onConnectionLost } from '@poly/db/startup';
+import { socketTransport } from '@poly/import';
 import { resendMailer } from '@poly/mail';
 import { buildJobs, startSchedule } from './jobs/index.ts';
 import { publishKeys } from './publish-keys.ts';
@@ -42,7 +43,7 @@ async function main(): Promise<void> {
   // POLY-137 R1.3: a staging or production worker has the key and the sender (check-config refused otherwise); development may have neither.
   const key = config.secrets.RESEND_API_KEY_FILE;
   const mailer = key && config.mailFrom ? resendMailer({ apiKey: key.reveal(), from: config.mailFrom }) : undefined;
-  const schedule = startSchedule(buildJobs({ mailer, origin: config.publicOrigin, operatorAlertEmail: config.operatorAlertEmail, log }), log);
+  const schedule = startSchedule(buildJobs({ mailer, origin: config.publicOrigin, operatorAlertEmail: config.operatorAlertEmail, parser: socketTransport(config.parserSocket!), log }), log);
   process.on('SIGTERM', () => {
     schedule.stop();
     process.exit(0);

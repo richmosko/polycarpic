@@ -4,7 +4,7 @@
 import type { Fields } from '@poly/config/log';
 import { withSystem } from '@poly/db';
 import { readSchedule, type ScheduleRow } from '@poly/db/schedule';
-import { ingest, isImportSchedule, providerSyncAllowance, recordFailedBatch, SYNC_RESERVE_PER_DAY, type Range } from '@poly/import';
+import { ImportFailure, ingest, isImportSchedule, providerSyncAllowance, recordFailedBatch, SYNC_RESERVE_PER_DAY, type FailureRecord, type ParserTransport, type Range } from '@poly/import';
 import { jobAttempts, later, type AttemptLog } from './import-attempts.ts';
 import { isDue } from './import-due.ts';
 import { createOpener } from '@poly/secrets/open';
@@ -17,16 +17,19 @@ const WINDOW_DAYS = 30;
 const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
 export const lastDays = (now: Date, days: number): Range => ({ from: isoDay(new Date(now.getTime() - days * 86_400_000)), to: isoDay(now) });
 
-async function pollOne(row: ScheduleRow, range: Range): Promise<void> {
+/** POLY-196 §5: an ImportFailure is recorded with its code and rows; anything else is `internal`. */
+export const failureOf = (e: unknown): FailureRecord => (e instanceof ImportFailure ? { code: e.code, rows: e.rows } : { code: 'internal', rows: null });
+
+async function pollOne(row: ScheduleRow, range: Range, transport: ParserTransport): Promise<void> {
   const grantOpener = await createOpener({ purpose: 'job_grant', connection_id: row.connectionId, entity_id: row.entityId, provider: row.provider });
   const credentialOpener = await createOpener({ purpose: 'credential', connection_id: row.connectionId, entity_id: row.entityId, provider: row.provider });
   const target = { entityId: row.entityId, connectionId: row.connectionId };
   await grantOpener.use(row.grant, async (grant) => {
     try {
-      await withSystem('import_poll', target, grant, (tx) => ingest(tx, credentialOpener, target, range));
+      await withSystem('import_poll', target, grant, (tx) => ingest(tx, credentialOpener, transport, target, range));
     } catch (e) {
       // RC8: the failed run is recorded under the same grant inside this callback; the grant is never copied or kept past it.
-      await withSystem('import_poll', target, grant, (tx) => recordFailedBatch(tx, target, range)).catch(() => undefined);
+      await withSystem('import_poll', target, grant, (tx) => recordFailedBatch(tx, target, range, failureOf(e))).catch(() => undefined);
       throw e;
     }
   });
@@ -50,7 +53,21 @@ export function rowDue(row: ScheduleRow, now: Date, attempts: AttemptLog): boole
   return isDue(setting, later(row.lastRunAt, attempts.latest(row.connectionId, 1)), now);
 }
 
-export async function importPoll(log: JobLog, now: Date = new Date(), attempts: AttemptLog = jobAttempts): Promise<Fields> {
+/** The run's failure fields for the log: the code, the rows refused, and the first refused row's index and field, never a value. */
+function failureFields(e: unknown): Fields {
+  const f = failureOf(e);
+  const first = e instanceof ImportFailure ? e.first : null;
+  return { failure_code: f.code, ...(f.rows === null ? {} : { failure_rows: f.rows }), ...(first ? { index: first.index, ...(first.field === null ? {} : { field: first.field }) } : {}) };
+}
+
+/** No transport given: every run fails `parser_unavailable`. Never a parse in this process (POLY-196 C9). */
+export const NO_PARSER: ParserTransport = {
+  exchange: async () => {
+    throw new ImportFailure('parser_unavailable');
+  },
+};
+
+export async function importPoll(log: JobLog, now: Date = new Date(), attempts: AttemptLog = jobAttempts, transport: ParserTransport = NO_PARSER): Promise<Fields> {
   const targets = (await readSchedule()).filter((row) => rowDue(row, now, attempts));
   const range = lastDays(now, WINDOW_DAYS);
   let polled = 0;
@@ -59,11 +76,11 @@ export async function importPoll(log: JobLog, now: Date = new Date(), attempts: 
     // SC6: the attempt is recorded before the provider is called, whatever follows.
     attempts.record(row.connectionId, now);
     try {
-      await pollOne(row, range);
+      await pollOne(row, range, transport);
       polled++;
     } catch (e) {
       failed++;
-      log.error('import_poll.target', { job: 'import_poll', entity_id: row.entityId, connection_id: row.connectionId, err: e });
+      log.error('import_poll.target', { job: 'import_poll', entity_id: row.entityId, connection_id: row.connectionId, ...failureFields(e), err: e });
     }
   }
   return { targets: targets.length, polled, failed };

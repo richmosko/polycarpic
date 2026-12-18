@@ -17,3 +17,11 @@ export function normalizeForRule(payee: string): string {
 export function rulePattern(payee: string): string {
   return cut(normalizeForRule(payee), 100);
 }
+
+/** Control and bidirectional characters removed, NFC; never cut (POLY-196 L6: a cut would change a row's identity). */
+export function cleanText(s: string): string {
+  return s.normalize('NFC').replace(CONTROLS, '');
+}
+
+/** Whether `s` holds a control or bidirectional character. */
+export const hasControl = (s: string): boolean => new RegExp(CONTROLS.source, 'u').test(s);

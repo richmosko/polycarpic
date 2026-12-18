@@ -92,6 +92,7 @@ describe('S-5 a declared key is kept only if its value passes that field\'s sche
       queue_full: 3, deadline: 4, per_address: 1, peak_waiting: 4, // POLY-170 A1: the auth.busy counts
       passkey_id: UUID, // POLY-169: the passkey row's id on passkey.counter_regressed
       gate: 'G2', draft_count: 1, requested: 6, count_posted: 1, count_changed: 1, count_already_posted: 1, count_needs_review: 1, count_not_attempted: 1, count_failed: 1, // POLY-191 D30, D40
+      failure_code: 'row_field', failure_rows: 2, index: 0, field: 'payee', // POLY-196 §3
       live: 4, ok: 2, broken: 1, unreadable: 1, // POLY-109 §5.4
       gone: 1, // POLY-190 C12a
       key_id: 'k1', key_ids: 'k1,k2', replaced: 'k1', state: 'ok', published: 1, retired: 0, flagged: 0, restored: 0, // POLY-205 §4, §9

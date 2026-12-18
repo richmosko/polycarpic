@@ -49,7 +49,7 @@ vi.mock('../../../../packages/secrets/src/open.ts', () => ({
   }),
 }));
 vi.mock('../../../../packages/import/src/ingest.ts', () => ({
-  ingest: vi.fn(async (_tx: unknown, opener: any, target: any, range: any) => {
+  ingest: vi.fn(async (_tx: unknown, opener: any, _transport: unknown, target: any, range: any) => {
     H.ingestCalls.push({ opener, target, range });
     return H.ingestImpl ? H.ingestImpl({ opener, target, range }) : { batchId: 'b', inserted: 3, duplicate: 0 };
   }),

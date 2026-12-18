@@ -45,6 +45,8 @@ export interface Config {
   /** auth and worker: the From of every mail; undefined where no mailer is configured (development only). */
   readonly mailFrom: string | undefined;
   readonly operatorAlertEmail: string | undefined;
+  /** worker only (POLY-196): the parser sandbox's socket path; required in every APP_ENV. */
+  readonly parserSocket: string | undefined;
   /** The registrable domain of PUBLIC_ORIGIN, set only in real-domain mode (POLY-161 R7); undefined where no public DNS zone exists. */
   readonly zone: string | undefined;
   /** One Secret per registered *_FILE variable that is set, keyed by the variable name. */
@@ -268,6 +270,16 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   } else if (!ONE_ADDRESS_RE.test(alertTo)) add('OPERATOR_ALERT_EMAIL', 'invalid', 'OPERATOR_ALERT_EMAIL must be one email address');
   else operatorAlertEmail = alertTo;
 
+  // POLY-196 ruling §5: the worker never parses in process, so it does not start without the sandbox's socket. An absolute path that fits
+  // a unix socket address (107 bytes). Every other service refuses it.
+  let parserSocket: string | undefined;
+  const sock = set('PARSER_SOCKET');
+  if (service !== 'worker') {
+    if (sock !== undefined) add('PARSER_SOCKET', 'forbidden', `PARSER_SOCKET must not be set for ${service}`);
+  } else if (sock === undefined) add('PARSER_SOCKET', 'not_set', 'PARSER_SOCKET is not set');
+  else if (!sock.startsWith('/') || /[\s\0]/.test(sock) || Buffer.byteLength(sock) > 107) add('PARSER_SOCKET', 'invalid', 'PARSER_SOCKET must be an absolute socket path');
+  else parserSocket = sock;
+
   // secret-looking variables in staging and production (SECURITY 6.2; staging is held to the same standard)
   if (appEnv === 'staging' || appEnv === 'production') {
     for (const k of Object.keys(env)) {
@@ -278,7 +290,7 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   }
 
   const config = problems.length === 0 && appEnv && tlsMode && originRaw !== undefined
-    ? { service, appEnv, tlsMode, publicOrigin: originRaw, plaidEnv, statusPort, imageRevision: set('POLY_IMAGE_REVISION'), mailFrom, operatorAlertEmail, zone, providers }
+    ? { service, appEnv, tlsMode, publicOrigin: originRaw, plaidEnv, statusPort, imageRevision: set('POLY_IMAGE_REVISION'), mailFrom, operatorAlertEmail, parserSocket, zone, providers }
     : undefined;
   return { problems, secrets, config };
 }
