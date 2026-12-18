@@ -45,6 +45,7 @@ const WANT = [
   'GET /api/v1/entities/{id}/custodial-accounts/{ca}/duplicates', // POLY-216 §5
   'GET /api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', // POLY-220 §5: the move preview
   'GET /api/v1/entities/{id}/custodial-accounts/{ca}/held', // POLY-220 §5
+  'GET /api/v1/entities/{id}/import-schedule', // POLY-204 §3
   'GET /api/v1/entities/{id}/invitations',
   'GET /api/v1/entities/{id}/journal-entries', // POLY-206 §3.3
   'GET /api/v1/entities/{id}/journal-entries/{entryId}', // POLY-206 §3.4
@@ -60,6 +61,7 @@ const WANT = [
   'POST /api/v1/entities/{id}/accounts',
   'POST /api/v1/entities/{id}/accounts/{accountId}/move', // POLY-212 §6: the move
   'POST /api/v1/entities/{id}/connections',
+  'POST /api/v1/entities/{id}/connections/{cid}/sync', // POLY-204 §3: Sync now
   'POST /api/v1/entities/{id}/custodial-accounts',
   'POST /api/v1/entities/{id}/custodial-accounts/{ca}/feed-start', // POLY-220 §5: the move
   'POST /api/v1/entities/{id}/drafts/post',
@@ -78,6 +80,7 @@ const WANT = [
   'POST /api/v1/me/offers/{id}/decline',
   'POST /api/v1/me/search', // POLY-225 §4
   'PUT /api/v1/entities/{id}/drafts/{rawTransactionId}',
+  'PUT /api/v1/entities/{id}/import-schedule', // POLY-204 §3
   'PUT /api/v1/entities/{id}/provider-categories',
 ];
 
