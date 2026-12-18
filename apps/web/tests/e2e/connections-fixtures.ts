@@ -14,7 +14,9 @@ export function seedConnUsers(o: { db: string; hash: string; must: Must }): Conn
   })) as ConnUsers;
 }
 
-export type SeededConn = { entity: string; linked: string; stuck: string; create: { entity: string; linked: string }; bare: string };
+/** POLY-204: Sync Co holds one connection per Sync now state, seeded (no worker runs in e2e); Sched Co is Settings › Imports' own entity. */
+export type SyncSeed = { entity: string; press: string; pending: string; done: string; spent: string; stuckOld: string; stuckFresh: string; sched: string };
+export type SeededConn = { entity: string; linked: string; stuck: string; create: { entity: string; linked: string }; bare: string; sync: SyncSeed };
 
 export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ConnUsers }): SeededConn {
   const { db, must, users: u } = o;
@@ -40,5 +42,26 @@ export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, d
   const stuck = make('conn-b');
   must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${stuck}'`, db);
   must(`INSERT INTO app.connection_request (entity_id, connection_id, kind, requested_by_user_id) VALUES ('${entity}', '${stuck}', 'revoke', '${u.owner}')`, db);
-  return { entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare };
+  // POLY-204: Sync Co. press: linked, never run (the owner presses Sync now). pending: a sync request 30 s old with no batch after it (Syncing).
+  // done: a finished batch 2 h ago with 3 new rows (the result line). spent: 20 batches in the last 24 h (perDay 24 - reserve 4), so Sync now is
+  // refused until the oldest is 24 h old. stuckOld: unlinking, its revoke asked 10 min ago (Retry unlink); stuckFresh: its request is stamped a day ahead,
+  // so it stays inside the 120 s window however long the run takes (a 'now' stamp would age past it mid-run).
+  const syncEntity = mk('Sync Co');
+  const press = make('sync-press', syncEntity);
+  const pending = make('sync-pending', syncEntity);
+  must(`INSERT INTO app.connection_request (entity_id, connection_id, kind, requested_by_user_id, requested_at) VALUES ('${syncEntity}', '${pending}', 'sync', '${u.owner}', now() - interval '30 seconds')`, db);
+  const batch = (c: string, ago: string, inserted = 0) => must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, inserted)
+    VALUES ('${syncEntity}', '${c}', 'done', now() - interval '${ago}', now() - interval '${ago}', current_date - 30, current_date, ${inserted})`, db);
+  const done = make('sync-done', syncEntity);
+  batch(done, '2 hours', 3);
+  const spent = make('sync-spent', syncEntity);
+  for (let i = 0; i < 20; i++) batch(spent, `${20 + i * 30} minutes`);
+  const stuckOld = make('sync-stuck-old', syncEntity);
+  const stuckFresh = make('sync-stuck-fresh', syncEntity);
+  for (const [c, at] of [[stuckOld, `now() - interval '10 minutes'`], [stuckFresh, `now() + interval '1 day'`]] as const) {
+    must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${c}'`, db);
+    must(`INSERT INTO app.connection_request (entity_id, connection_id, kind, requested_by_user_id, requested_at) VALUES ('${syncEntity}', '${c}', 'revoke', '${u.owner}', ${at})`, db);
+  }
+  const sched = mk('Sched Co');
+  return { entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare, sync: { entity: syncEntity, press, pending, done, spent, stuckOld, stuckFresh, sched } };
 }
