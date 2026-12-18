@@ -8,5 +8,5 @@ export { keyState, type KeyState } from './credential-key.ts';
 export { ConnectionNotFound, revokeConnection, unlinkConnection } from './unlink.ts';
 export { accountRange, ingest, recordFailedBatch, type IngestResult } from './ingest.ts';
 export { linkFake, LinkRefused, providerAccountLabels, LinkUnavailable, StepUpRequired, type LinkResult, type MappedAccount } from './link.ts';
-export { DEFAULT_IMPORT_SCHEDULE, IMPORT_SCHEDULES, isImportSchedule, readImportSchedule, SCHEDULE_SECONDS, ScheduleNotFound, writeImportSchedule, type ImportSchedule, type ImportScheduleView } from './schedule.ts';
+export { canChangeImportSchedule, DEFAULT_IMPORT_SCHEDULE, IMPORT_SCHEDULES, SYNC_RESERVE_PER_DAY, isImportSchedule, readImportSchedule, SCHEDULE_SECONDS, ScheduleNotFound, writeImportSchedule, type ImportSchedule, type ImportScheduleView } from './schedule.ts';
 export { LinkUnhealthy, requestSync, type SyncRequestOutcome } from './sync.ts';

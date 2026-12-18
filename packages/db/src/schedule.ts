@@ -13,6 +13,7 @@ export interface ScheduleRow {
   schedule: string | null;
   lastRunAt: Date | null;
   allowanceRunAt: Date | null;
+  reserveRunAt: Date | null;
   syncRequested: boolean;
   firstImportPending: boolean;
 }
@@ -30,6 +31,7 @@ export async function readSchedule(job: 'import_poll' | 'connection_revoke' = 'i
     schedule: (r.schedule as string | null) ?? null,
     lastRunAt: at(r.last_run_at),
     allowanceRunAt: at(r.allowance_run_at),
+    reserveRunAt: at(r.reserve_run_at),
     syncRequested: r.sync_requested === true,
     firstImportPending: r.first_import_pending === true,
   }));

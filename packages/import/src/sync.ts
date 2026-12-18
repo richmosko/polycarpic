@@ -13,9 +13,9 @@ export class LinkUnhealthy extends Error {
 
 /**
  * `queued`: a request was written (or a satisfied one re-stamped) at `at`. `open`: one is already pending since `at`; nothing written.
- * `provider_limit`: the provider's allowance is spent until `retryAt`; nothing written.
+ * `provider_limit`: Sync now's share of the provider's allowance is spent until `retryAt` (null: the provider leaves Sync now no share); nothing written.
  */
-export type SyncRequestOutcome = { outcome: 'queued' | 'open'; at: string } | { outcome: 'provider_limit'; retryAt: string };
+export type SyncRequestOutcome = { outcome: 'queued' | 'open'; at: string } | { outcome: 'provider_limit'; retryAt: string | null };
 
 type PgFields = { code?: string; message?: string };
 const pgFields = (e: unknown): PgFields => {
@@ -37,7 +37,7 @@ export async function requestSync(tx: Tx, entityId: string, connectionId: string
   }
   if (!row) throw new Error('requestSync: the definer answered no row');
   const outcome = row.outcome as string;
-  if (outcome === 'provider_limit') return { outcome, retryAt: iso(row.at) };
+  if (outcome === 'provider_limit') return { outcome, retryAt: row.at === null || row.at === undefined ? null : iso(row.at) };
   if (outcome === 'queued' || outcome === 'open') return { outcome, at: iso(row.at) };
   throw new Error(`requestSync: unknown outcome ${outcome}`);
 }

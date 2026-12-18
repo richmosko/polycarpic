@@ -7,7 +7,7 @@ import type { ProviderAccountType } from './adapter.ts';
 import { LINKABLE_PROVIDERS, linkableProviders, providerHistoryDays, providerSyncAllowance, type SyncAllowance } from './adapters.ts';
 import { keyState, type KeyState } from './credential-key.ts';
 import type { MappedAccount } from './link.ts';
-import { readImportSchedule, type ImportScheduleView } from './schedule.ts';
+import { canChangeImportSchedule, readImportSchedule, SYNC_RESERVE_PER_DAY, type ImportScheduleView } from './schedule.ts';
 
 export interface ConnectionBatch {
   status: string;
@@ -53,12 +53,16 @@ const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : new D
 const nameOf = (provider: string): string => LINKABLE_PROVIDERS.find((p) => p.id === provider)?.name ?? provider;
 
 /**
- * When the allowance frees again: the later of the last run plus the minimum gap and the perDay-th latest run plus 24 hours; null when a run is
- * allowed at `now`. `recent` is the connection's runs of the last 24 hours, latest first (older runs never bound either term).
+ * When Sync now's share frees again (the definer's retry_at rule, SC5): the later of the last run plus the minimum gap and the
+ * (perDay - SYNC_RESERVE_PER_DAY)-th latest run plus 24 hours; null when a run is allowed at `now`, or when the provider leaves Sync now no
+ * share (no registered provider does; the pin test holds perDay above the reserve). `recent` is the connection's runs of the last 24 hours,
+ * latest first (older runs never bound either term).
  */
 export function syncFreeAt(recent: readonly Date[], allowance: SyncAllowance, now: number): string | null {
+  const share = allowance.perDay - SYNC_RESERVE_PER_DAY;
+  if (share < 1) return null;
   const last = recent[0];
-  const nth = recent[allowance.perDay - 1];
+  const nth = recent[share - 1];
   const terms = [last ? last.getTime() + allowance.minGapSeconds * 1000 : null, nth ? nth.getTime() + 86_400_000 : null].filter((t): t is number => t !== null);
   if (terms.length === 0) return null;
   const free = Math.max(...terms);
@@ -165,7 +169,7 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
 export interface ConnectionsPage {
   canLink: boolean;
   canMap: boolean;
-  /** POLY-204: a manager or owner may choose the entity's import schedule; `importSchedule` is null otherwise. */
+  /** POLY-204: a manager or owner may choose the entity's import schedule; every member reads it (D11). */
   canSchedule: boolean;
   importSchedule: ImportScheduleView | null;
   /** Whether linking is on for this box: the web key is set and is the worker's published, unretired key. One bit; never why. */
@@ -188,6 +192,7 @@ export async function connectionsPage(
   const canMap = standing.manager === true;
   const state = recipient === null ? null : await keyState(tx, recipient);
   if (state !== null) onKeyState?.(state);
-  const importSchedule = canMap ? await readImportSchedule(tx, entityId) : null;
-  return { canLink: canMap, canMap, canSchedule: importSchedule !== null, importSchedule, linkOn: state === 'ok', providers, connections: await listConnections(tx, entityId) };
+  const importSchedule = await readImportSchedule(tx, entityId);
+  const canSchedule = canMap && (await canChangeImportSchedule(tx, entityId));
+  return { canLink: canMap, canMap, canSchedule, importSchedule, linkOn: state === 'ok', providers, connections: await listConnections(tx, entityId) };
 }

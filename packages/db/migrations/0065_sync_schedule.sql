@@ -27,14 +27,33 @@ GRANT SELECT ON public.entity_import_settings TO poly_authz;--> statement-breakp
 CREATE POLICY entity_import_settings_authz_read ON public.entity_import_settings FOR SELECT TO poly_authz USING (true);--> statement-breakpoint
 GRANT SELECT ON public.entity_import_settings TO poly_app;--> statement-breakpoint
 GRANT INSERT (entity_id, schedule) ON public.entity_import_settings TO poly_app;--> statement-breakpoint
-GRANT UPDATE (schedule, updated_at) ON public.entity_import_settings TO poly_app;--> statement-breakpoint
-CREATE POLICY entity_import_settings_select ON public.entity_import_settings FOR SELECT TO poly_app USING (app.has_role(entity_id, 'manager'));--> statement-breakpoint
+GRANT UPDATE (schedule) ON public.entity_import_settings TO poly_app;--> statement-breakpoint
+-- D11: any member reads the value (an Off entity's silence is explained); only a manager or owner writes it (SC3).
+CREATE POLICY entity_import_settings_select ON public.entity_import_settings FOR SELECT TO poly_app USING (app.has_role(entity_id, 'viewer'));--> statement-breakpoint
 CREATE POLICY entity_import_settings_insert ON public.entity_import_settings FOR INSERT TO poly_app WITH CHECK (app.has_role(entity_id, 'manager'));--> statement-breakpoint
 CREATE POLICY entity_import_settings_update ON public.entity_import_settings FOR UPDATE TO poly_app
   USING (app.has_role(entity_id, 'manager')) WITH CHECK (app.has_role(entity_id, 'manager'));--> statement-breakpoint
 GRANT SELECT, DELETE ON public.entity_import_settings TO poly_purge;--> statement-breakpoint
 CREATE POLICY entity_import_settings_purge_select ON public.entity_import_settings FOR SELECT TO poly_purge USING (true);--> statement-breakpoint
 CREATE POLICY entity_import_settings_purge_delete ON public.entity_import_settings FOR DELETE TO poly_purge USING (true);--> statement-breakpoint
+-- SC3: a write needs a signed-in session marker (the provider_category_map_stamp rule); the trigger sets updated_at. Invoker, ENABLE ALWAYS.
+CREATE FUNCTION app.entity_import_settings_stamp() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+  AS $fn$
+  DECLARE
+    v_kind text;
+  BEGIN
+    SELECT t.kind INTO v_kind FROM app.tx_identity t WHERE t.xid = pg_catalog.pg_current_xact_id_if_assigned();
+    IF v_kind IS DISTINCT FROM 'session' THEN
+      RAISE EXCEPTION 'import schedules need a signed-in user' USING ERRCODE = '42501';
+    END IF;
+    NEW.updated_at := pg_catalog.now();
+    RETURN NEW;
+  END
+  $fn$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.entity_import_settings_stamp() FROM PUBLIC;--> statement-breakpoint
+CREATE TRIGGER entity_import_settings_10_stamp BEFORE INSERT OR UPDATE ON public.entity_import_settings FOR EACH ROW EXECUTE FUNCTION app.entity_import_settings_stamp();--> statement-breakpoint
 CREATE TRIGGER entity_import_settings_91_no_truncate BEFORE TRUNCATE ON public.entity_import_settings FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
 ALTER TABLE public.entity_import_settings FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 
@@ -56,11 +75,13 @@ CREATE FUNCTION app.provider_sync_allowance(p_provider text) RETURNS TABLE (per_
 REVOKE EXECUTE ON FUNCTION app.provider_sync_allowance(text) FROM PUBLIC;--> statement-breakpoint
 
 -- R4: 0046's body with the due facts added (the return type changes, so DROP and CREATE). The worker decides due with its own clock.
--- `allowance_run_at` is the per_day-th latest batch's start; `sync_requested` is a sync row no batch has answered (R1).
+-- `allowance_run_at` is the per_day-th latest batch's start; `reserve_run_at` the (per_day - 4)-th, NULL when per_day <= 4 (SC5: user-caused runs
+-- leave the schedule its 4 a day); `sync_requested` is a sync row no batch has answered (R1); `first_import_pending` counts tracked accounts only.
 DROP FUNCTION app.job_schedule(text);--> statement-breakpoint
 CREATE FUNCTION app.job_schedule(p_job text)
   RETURNS TABLE (entity_id uuid, connection_id uuid, provider text, grant_enc bytea, grant_ciphertext bytea, grant_key_id text, grant_alg_version integer,
-                 schedule text, last_run_at timestamptz, allowance_run_at timestamptz, sync_requested boolean, first_import_pending boolean)
+                 schedule text, last_run_at timestamptz, allowance_run_at timestamptz, reserve_run_at timestamptz, sync_requested boolean,
+                 first_import_pending boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = ''
   AS $fn$
@@ -73,6 +94,7 @@ CREATE FUNCTION app.job_schedule(p_job text)
              CASE WHEN p_job = 'import_poll' THEN coalesce(s.schedule, '6h') END,
              CASE WHEN p_job = 'import_poll' THEN lr.started_at END,
              CASE WHEN p_job = 'import_poll' THEN ar.started_at END,
+             CASE WHEN p_job = 'import_poll' THEN rr.started_at END,
              p_job = 'import_poll' AND sr.requested_at IS NOT NULL
                AND NOT EXISTS (SELECT 1 FROM public.import_batch b
                                WHERE b.connection_id = c.id AND b.entity_id = c.entity_id AND b.started_at >= sr.requested_at),
@@ -88,14 +110,19 @@ CREATE FUNCTION app.job_schedule(p_job text)
         LEFT JOIN LATERAL (SELECT b.started_at FROM public.import_batch b WHERE b.connection_id = c.id AND b.entity_id = c.entity_id
                            ORDER BY b.started_at DESC
                            OFFSET (SELECT pa.per_day - 1 FROM app.provider_sync_allowance(c.provider) pa) LIMIT 1) ar ON true
+        LEFT JOIN LATERAL (SELECT b.started_at FROM public.import_batch b WHERE b.connection_id = c.id AND b.entity_id = c.entity_id
+                             AND (SELECT pa.per_day FROM app.provider_sync_allowance(c.provider) pa) > 4
+                           ORDER BY b.started_at DESC
+                           OFFSET (SELECT pg_catalog.greatest(pa.per_day - 5, 0) FROM app.provider_sync_allowance(c.provider) pa) LIMIT 1) rr ON true
        WHERE p_job IN ('import_poll', 'connection_revoke') AND g.revoked_at IS NULL AND p_job = ANY (g.jobs);
   END
   $fn$;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION app.job_schedule(text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.job_schedule(text) TO poly_worker;--> statement-breakpoint
 
--- R1 to R3: Sync now. Manager or owner, seat not locked, linked; then health; then an unanswered request is `open`; then the allowance;
--- then one row per connection, inserted or re-stamped. Every refusal of standing is one `not_found`.
+-- R1 to R3, SC5, SC7: Sync now. The connection matched on id and entity; manager or owner, seat not locked, linked; then health; then an
+-- unanswered request is `open`; then Sync now's share (per_day - 4: the schedule keeps its 4), retry_at NULL when there is no share; then one
+-- row per connection, inserted or re-stamped. Every refusal of standing is one `not_found`.
 CREATE FUNCTION app.request_sync(p_entity uuid, p_connection uuid) RETURNS TABLE (outcome text, at timestamptz)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = ''
@@ -135,8 +162,12 @@ CREATE FUNCTION app.request_sync(p_entity uuid, p_connection uuid) RETURNS TABLE
     SELECT a.per_day, a.min_gap_seconds INTO v_per, v_gap FROM app.provider_sync_allowance(v_provider) a;
     SELECT b.started_at INTO v_last FROM public.import_batch b WHERE b.connection_id = p_connection AND b.entity_id = p_entity
       ORDER BY b.started_at DESC LIMIT 1;
+    IF v_per <= 4 THEN
+      RETURN QUERY SELECT 'provider_limit'::text, NULL::timestamptz;
+      RETURN;
+    END IF;
     SELECT b.started_at INTO v_nth FROM public.import_batch b WHERE b.connection_id = p_connection AND b.entity_id = p_entity
-      ORDER BY b.started_at DESC OFFSET v_per - 1 LIMIT 1;
+      ORDER BY b.started_at DESC OFFSET v_per - 5 LIMIT 1;
     v_retry := pg_catalog.greatest(v_last + pg_catalog.make_interval(secs => v_gap), v_nth + interval '24 hours');
     IF v_retry IS NOT NULL AND v_retry > pg_catalog.now() THEN
       RETURN QUERY SELECT 'provider_limit'::text, v_retry;
@@ -190,7 +221,7 @@ CREATE TRIGGER entity_import_settings_95_write_seq_del AFTER DELETE ON public.en
 SET ROLE poly_journal;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION app.bump_write_seq() FROM poly_owner;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
-ALTER TABLE public.entity_import_settings ENABLE ALWAYS TRIGGER entity_import_settings_50_audit_ins, ENABLE ALWAYS TRIGGER entity_import_settings_50_audit_upd,
+ALTER TABLE public.entity_import_settings ENABLE ALWAYS TRIGGER entity_import_settings_10_stamp, ENABLE ALWAYS TRIGGER entity_import_settings_50_audit_ins, ENABLE ALWAYS TRIGGER entity_import_settings_50_audit_upd,
   ENABLE ALWAYS TRIGGER entity_import_settings_91_no_truncate, ENABLE ALWAYS TRIGGER entity_import_settings_95_write_seq_ins,
   ENABLE ALWAYS TRIGGER entity_import_settings_95_write_seq_upd, ENABLE ALWAYS TRIGGER entity_import_settings_95_write_seq_del;--> statement-breakpoint
 
