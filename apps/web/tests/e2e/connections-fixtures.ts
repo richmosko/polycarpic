@@ -15,7 +15,7 @@ export function seedConnUsers(o: { db: string; hash: string; must: Must }): Conn
 }
 
 /** POLY-204: Sync Co holds one connection per Sync now state, seeded (no worker runs in e2e); Sched Co is Settings › Imports' own entity. */
-export type SyncSeed = { entity: string; press: string; pending: string; done: string; spent: string; stuckOld: string; stuckFresh: string; sched: string };
+export type SyncSeed = { entity: string; press: string; pending: string; done: string; spent: string; stuckOld: string; stuckFresh: string; sched: string; off: { entity: string; ok: string; sick: string } };
 export type SeededConn = { entity: string; linked: string; stuck: string; create: { entity: string; linked: string }; bare: string; sync: SyncSeed };
 
 export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ConnUsers }): SeededConn {
@@ -63,5 +63,11 @@ export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, d
     must(`INSERT INTO app.connection_request (entity_id, connection_id, kind, requested_by_user_id, requested_at) VALUES ('${syncEntity}', '${c}', 'revoke', '${u.owner}', ${at})`, db);
   }
   const sched = mk('Sched Co');
-  return { entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare, sync: { entity: syncEntity, press, pending, done, spent, stuckOld, stuckFresh, sched } };
+  // Off Co: schedule Off (written in the owner's session: the stamp trigger refuses any other writer), one healthy and one unhealthy connection.
+  const offEntity = mk('Off Co');
+  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity_import_settings (entity_id, schedule) VALUES ('${offEntity}', 'off');\nCOMMIT;`, db, { role: 'poly_app' });
+  const offOk = make('off-ok', offEntity);
+  const offSick = make('off-sick', offEntity);
+  must(`UPDATE public.provider_connection SET link_health = 'token_expired' WHERE id = '${offSick}'`, db);
+  return { entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare, sync: { entity: syncEntity, press, pending, done, spent, stuckOld, stuckFresh, sched, off: { entity: offEntity, ok: offOk, sick: offSick } } };
 }

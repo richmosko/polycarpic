@@ -41,8 +41,16 @@ test.describe('POLY-204 Sync now: the owner', () => {
     await open(page);
     const spent = card(page, ids().spent);
     await expect(spent.getByTestId('sync-now')).toHaveAttribute('aria-disabled', 'true');
-    await expect(spent.getByTestId('sync-limit')).toBeVisible();
+    await expect(spent.getByTestId('sync-limit')).toHaveText(/^Sync now is available again at \d{1,2}:\d{2}\s?[AP]M\. Persona 1 allows only so many syncs\.$/);
     await expect(card(page, ids().press).getByTestId('sync-limit'), 'positive control: a free connection has none').toHaveCount(0);
+  });
+
+  test('under Off, "Next import" shows on a healthy card and never on one that needs attention (showsNextImport)  [red if: the line ignores the health]', async ({ page }) => {
+    const off = ids().off;
+    await page.goto(`${base}/custodial-accounts/connections?entity=${off.entity}`);
+    await expect(card(page, off.ok).getByTestId('next-import')).toBeVisible();
+    await expect(card(page, off.sick)).toBeVisible();
+    await expect(card(page, off.sick).getByTestId('next-import')).toHaveCount(0);
   });
 
   test('Retry unlink shows on a connection unlinking past 120 s and not on one inside the window  [red if: the age is not read]', async ({ page }) => {
