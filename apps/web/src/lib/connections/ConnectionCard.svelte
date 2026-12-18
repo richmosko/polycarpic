@@ -6,7 +6,7 @@
   // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
   const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
   import { syncConnection } from './api';
-  import { allowanceLine, nextImportOff, notSyncedOff, retryInfo, shownHealth, syncInfo, syncRefusal, syncResult, countLine, noCustodialCardLead, NO_CUSTODIAL_CARD_ACT, NO_CUSTODIAL_CARD_ACT_TAIL, NO_CUSTODIAL_CARD_VIEWER_LEAD, NO_CUSTODIAL_LINK, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, retryError, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingOffLine, unlinkingSlowLine, waitingLine } from './copy';
+  import { allowanceLine, nextImportOff, showsNextImport, notSyncedOff, retryInfo, shownHealth, syncInfo, syncRefusal, syncResult, countLine, noCustodialCardLead, NO_CUSTODIAL_CARD_ACT, NO_CUSTODIAL_CARD_ACT_TAIL, NO_CUSTODIAL_CARD_VIEWER_LEAD, NO_CUSTODIAL_LINK, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, retryError, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingOffLine, unlinkingSlowLine, waitingLine } from './copy';
   import InfoPop from './InfoPop.svelte';
   import { arrivingInfo, arrivingLine } from './map-cards';
   import type { Batch, Connection, Target } from './types';
@@ -152,7 +152,7 @@
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal">
       <Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />{head}: {#if parts.strong}<strong class="text-foreground font-semibold">{parts.strong}</strong>{/if}{parts.rest}.
       {#if c.forReview > 0}<a class="{link} ml-1" href={reviewHref}>{waitingLine(c.forReview)}</a>{/if}
-      {#if off}<span class="mt-0.5 flex items-center gap-1" data-testid="next-import"><Icon name="circle-pause" class="size-3.5 flex-none" />{nextImportOff(manager)}</span>{/if}
+      {#if showsNextImport(c, off)}<span class="mt-0.5 flex items-center gap-1" data-testid="next-import"><Icon name="circle-pause" class="size-3.5 flex-none" />{nextImportOff(manager)}</span>{/if}
     </p>
   {:else if !failed && !warn}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />{off ? notSyncedOff(manager) : NOT_SYNCED}</p>

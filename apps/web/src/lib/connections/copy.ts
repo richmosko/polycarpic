@@ -103,6 +103,8 @@ export const NOT_SYNCED = 'Not synced yet. The first import runs on its own; new
 const presser = (manager: boolean): string => (manager ? 'you press' : 'an owner or manager presses');
 export const notSyncedOff = (manager: boolean): string => `Not synced yet. The first import runs on its own; after it, this connection imports only when ${presser(manager)} Sync now.`;
 export const nextImportOff = (manager: boolean): string => `Next import: when ${presser(manager)} Sync now.`;
+/** The Off card's "Next import" line: only on a linked card whose link is healthy, so it never promises a press that has no button (lead, POLY-204). */
+export const showsNextImport = (c: Pick<Connection, 'state' | 'linkHealth'>, off: boolean): boolean => off && c.state === 'linked' && c.linkHealth === 'ok';
 export const failedSync = (startedAt: string, off: { manager: boolean } | null = null): { title: string; body: string } => ({
   title: `The sync at ${timeOf(startedAt)} didn’t finish`,
   body: `Nothing from that sync was imported, and what was already imported is unchanged. ${off ? `Scheduled imports are off, so it is tried again only when ${presser(off.manager)} Sync now.` : 'The next import tries again on its own.'}`,

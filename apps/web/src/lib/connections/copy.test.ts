@@ -143,3 +143,15 @@ describe('D9: stale is not shown under Off', () => {
     }
   });
 });
+
+// POLY-204 lead decision: under Off the "Next import" line shows only on a linked, healthy card; a stale card (D9 hides its warning) has no Sync now.
+import { showsNextImport } from './copy';
+describe('the Off card\u2019s Next import line', () => {
+  it('shows only under Off on a linked card whose link is ok  [red if: a stale or unhealthy card promises a press that has no button]', () => {
+    expect(showsNextImport({ state: 'linked', linkHealth: 'ok' }, true)).toBe(true);
+    expect(showsNextImport({ state: 'linked', linkHealth: 'ok' }, false)).toBe(false);
+    expect(showsNextImport({ state: 'linked', linkHealth: 'stale' }, true)).toBe(false);
+    expect(showsNextImport({ state: 'linked', linkHealth: 'token_expired' }, true)).toBe(false);
+    expect(showsNextImport({ state: 'unlinking', linkHealth: 'ok' }, true)).toBe(false);
+  });
+});
