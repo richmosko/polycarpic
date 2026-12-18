@@ -1,7 +1,8 @@
-// POLY-196 (ruling.md @ 954a64fd §5 parser-client.ts, §2): the worker's side of the socket. requestRows maps every way an exchange can go
-// wrong to one ImportFailureCode; the deadline is total (connect to last byte), not an idle timer. Byte-exact cases use a raw server written
-// here, behaviour cases too. Deadlines are injected small (never the 10 s constant). Titles end [red if: ...].
-// Red today: parser-client.ts and packages/parse do not exist.
+// POLY-196 (ruling.md §5 parser-client.ts, §2; Addendum 3; security-conditions.md @ 6b0bcd02b SC6): the worker's side of the socket. The
+// answer is a stream of frames: a head {v, id, ok: true} (or {v, id, ok: false, code}, which ends it), one frame per row, then
+// {v, id, end: true, rows: n}. requestRows maps every way an exchange can go wrong to one ImportFailureCode; it enforces its own caps frame by
+// frame (the server sits in the untrusted container), and one total deadline from connect to EOF, never reset per frame. Byte-exact cases
+// use a raw server written here, so the worker's caps stand alone. Deadlines are injected small (never the 10 s constant). Titles end [red if: ...].
 // ASSUMED: @poly/parse exports the limits from its root. The behaviours (silent, dribble, forever, crash, busy) are played by a raw server here, so
 // this package's tests need no @poly/parse/testing subpath (layers.json would have to allow it to shipped code too); tests/db uses startFakeParser.
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -9,7 +10,7 @@ import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { PARSER_ANSWER_MAX_BYTES, PARSER_INPUT_MAX_BYTES, PARSER_ROWS_MAX } from '@poly/parse';
+import { PARSER_ANSWER_MAX_BYTES, PARSER_INPUT_MAX_BYTES, PARSER_ROW_MAX_BYTES, PARSER_ROWS_MAX } from '@poly/parse';
 import { requestRows, socketTransport } from './parser-client.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'poly196-client-'));
@@ -19,7 +20,7 @@ const sock = () => join(dir, `s${n++}.sock`);
 const closers: (() => Promise<unknown>)[] = [];
 afterEach(async () => { while (closers.length) await closers.pop()!(); });
 
-const INPUT = { format: 'fake-rows/1' as const, bytes: new TextEncoder().encode('{"format":"fake-rows/1","rows":[]}') };
+const INPUT = { format: 'fake-rows/1' as const, bytes: new TextEncoder().encode('{"x":1}\n') };
 const ROW = { providerAccountRef: 'a', postedDate: '2026-01-01', amount: '1', currency: 'USD', payee: 'p', memo: '', providerTxnId: null, payload: {} };
 const be32 = (k: number) => { const b = Buffer.alloc(4); b.writeUInt32BE(k); return b; };
 const frame = (b: Buffer | string) => { const x = Buffer.isBuffer(b) ? b : Buffer.from(b); return Buffer.concat([be32(x.length), x]); };
@@ -62,15 +63,25 @@ async function raw(answer: (header: any, body: Buffer, c: Socket) => Buffer | nu
   closers.push(() => new Promise((r) => { for (const c of live) c.destroy(); srv.close(() => r(undefined)); }));
   return { path, seen, connections: () => conns };
 }
-const answerFrame = (o: unknown) => frame(JSON.stringify(o));
+const j = (o: unknown) => frame(JSON.stringify(o));
+/** A whole good answer: head, one frame per row, end. */
+const stream = (id: string, rows: unknown[], end: number = rows.length) => Buffer.concat([j({ v: 1, id, ok: true }), ...rows.map(j), j({ v: 1, id, end: true, rows: end })]);
 const ask = (path: string, deadline = 2_000, input = INPUT) => requestRows(socketTransport(path), input, deadline);
+/** Writes `frames` one at a time every `ms`, never closing unless told. */
+function drip(c: Socket, frames: Buffer[], ms: number, close = false) {
+  let i = 0;
+  const t = setInterval(() => {
+    if (c.destroyed) return clearInterval(t);
+    if (i >= frames.length) { clearInterval(t); if (close) c.end(); return; }
+    c.write(frames[i++]!);
+  }, ms);
+  c.on('close', () => clearInterval(t));
+}
 
 describe('the request on the wire', () => {
   it('is a header frame { v: 1, id: uuid, kind: "transactions", format } then the body bytes exactly [red if: the body is re-encoded, or the header carries anything else]', async () => {
-    const s = await raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [] }));
-    const r = await ask(s.path);
-    expect(r).toEqual({ ok: true, rows: [] });
-    expect(s.seen).toHaveLength(1);
+    const s = await raw((h) => stream(h.id, []));
+    expect(await ask(s.path)).toEqual({ ok: true, rows: [] });
     const { header, body } = s.seen[0]!;
     expect(Object.keys(header).sort()).toEqual(['format', 'id', 'kind', 'v']);
     expect(header).toMatchObject({ v: 1, kind: 'transactions', format: 'fake-rows/1' });
@@ -78,45 +89,81 @@ describe('the request on the wire', () => {
     expect(body.equals(Buffer.from(INPUT.bytes))).toBe(true);
   });
   it('each request gets a fresh id [red if: the id is a constant, making the echo check worthless]', async () => {
-    const s = await raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [] }));
+    const s = await raw((h) => stream(h.id, []));
     await ask(s.path); await ask(s.path);
     expect(s.seen[0]!.header.id).not.toBe(s.seen[1]!.header.id);
   });
 });
 
 describe('a good answer', () => {
-  it('returns the rows unchecked (the writer checks them) [red if: the client drops or reshapes rows]', async () => {
-    const s = await raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [ROW, { odd: true }] }));
+  it('head, rows, end: returns the rows unchecked (the writer checks them) [red if: the client drops or reshapes rows]', async () => {
+    const s = await raw((h) => stream(h.id, [ROW, { odd: true }]));
     expect(await ask(s.path)).toEqual({ ok: true, rows: [ROW, { odd: true }] });
   });
-  it(`exactly PARSER_ROWS_MAX rows pass, one more is too_many_rows [red if: the row cap moves, or is not checked]`, async () => {
-    const s = await raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: new Array(PARSER_ROWS_MAX).fill({}) }));
-    const r = await ask(s.path);
+  it('a row frame of exactly PARSER_ROW_MAX_BYTES is admitted [red if: the frame cap is exclusive]', async () => {
+    const pad = (n: number) => { const base = JSON.stringify({ ...ROW, memo: '' }).length; return { ...ROW, memo: 'm'.repeat(n - base) }; };
+    const r = pad(PARSER_ROW_MAX_BYTES);
+    expect(JSON.stringify(r).length).toBe(PARSER_ROW_MAX_BYTES);
+    const s = await raw((h) => stream(h.id, [r]));
+    expect(await ask(s.path)).toEqual({ ok: true, rows: [r] });
+  });
+  it('exactly PARSER_ROWS_MAX rows pass [red if: the row cap moves]', async () => {
+    const s = await raw((h) => stream(h.id, new Array(PARSER_ROWS_MAX).fill({})));
+    const r = await ask(s.path, 10_000);
     expect(r.ok && r.rows.length).toBe(PARSER_ROWS_MAX);
-    const t = await raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: new Array(PARSER_ROWS_MAX + 1).fill({}) }));
-    expect(await ask(t.path)).toEqual({ ok: false, code: 'too_many_rows' });
   });
 });
 
-describe('answer_invalid: what the worker cannot read', () => {
-  const CASES: [string, (h: any) => Buffer][] = [
-    ['an id that is not the request\'s', () => answerFrame({ v: 1, id: '00000000-0000-4000-8000-000000000000', ok: true, rows: [] })],
-    ['v other than 1', (h) => answerFrame({ v: 2, id: h.id, ok: true, rows: [] })],
-    ['rows that are not an array', (h) => answerFrame({ v: 1, id: h.id, ok: true, rows: { 0: ROW } })],
-    ['not JSON', () => frame('{"v":1,')],
-    ['invalid UTF-8 in the frame', (h) => frame(Buffer.concat([Buffer.from(`{"v":1,"id":"${h.id}","ok":true,"rows":["`), Buffer.from([0xc3, 0x28]), Buffer.from('"]}')]))],
-    ['a frame that ends before its length (the parser closed early)', (h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [] }).subarray(0, 10)],
-    ['an unknown refusal code', (h) => answerFrame({ v: 1, id: h.id, ok: false, code: 'nope' })],
-    ['an extra key beside a good answer (SC6)', (h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [], note: 'x' })],
-    ['an extra key beside a refusal (SC6)', (h) => answerFrame({ v: 1, id: h.id, ok: false, code: 'parse_failed', detail: 'parser text' })],
-    ['a JSON array', () => answerFrame([])],
+describe('caps as frames arrive (SC6): never at end', () => {
+  it('a frame prefix of PARSER_ROW_MAX_BYTES + 1 is answer_too_large at once, its body never sent [red if: the body is read before the prefix check (it would wait for the deadline)]', async () => {
+    const s = await raw((h, _b, c) => { c.write(j({ v: 1, id: h.id, ok: true })); c.write(be32(PARSER_ROW_MAX_BYTES + 1)); return null; });
+    const t0 = Date.now();
+    expect(await ask(s.path, 1_500)).toEqual({ ok: false, code: 'answer_too_large' });
+    expect(Date.now() - t0).toBeLessThan(1_000);
+  });
+  it('the 20,001st row is too_many_rows when it arrives, with no end ever sent [red if: the row cap is checked at end only (this would be parser_timeout)]', async () => {
+    const s = await raw((h, _b, c) => { c.write(Buffer.concat([j({ v: 1, id: h.id, ok: true }), ...new Array(PARSER_ROWS_MAX + 1).fill(j({}))])); return null; });
+    expect(await ask(s.path, 5_000)).toEqual({ ok: false, code: 'too_many_rows' });
+  });
+  it('a running total over PARSER_ANSWER_MAX_BYTES in small rows is answer_too_large when it passes, with no end [red if: the total is checked at end, or per frame only]', async () => {
+    const big = j({ memo: 'm'.repeat(60_000) });
+    const n = Math.ceil((PARSER_ANSWER_MAX_BYTES + 1) / big.length);
+    expect(n, 'fewer rows than the row cap, so only the byte total can refuse').toBeLessThan(PARSER_ROWS_MAX);
+    const s = await raw((h, _b, c) => { c.write(Buffer.concat([j({ v: 1, id: h.id, ok: true }), ...new Array(n).fill(big)])); return null; });
+    expect(await ask(s.path, 5_000)).toEqual({ ok: false, code: 'answer_too_large' });
+  });
+});
+
+describe('answer_invalid: the order and shape of frames (SC6)', () => {
+  const CASES: [string, (id: string) => Buffer][] = [
+    ['a row before the head', (id) => Buffer.concat([j(ROW), stream(id, [])])],
+    ['a second head', (id) => Buffer.concat([j({ v: 1, id, ok: true }), stream(id, [])])],
+    ['a frame after end', (id) => Buffer.concat([stream(id, [ROW]), j(ROW)])],
+    ['a frame after a refusal frame', (id) => Buffer.concat([j({ v: 1, id, ok: true }), j(ROW), j({ v: 1, id, ok: false, code: 'parse_failed' }), j(ROW)])],
+    ['end.rows above the rows counted', (id) => stream(id, [ROW], 2)],
+    ['end.rows below the rows counted', (id) => stream(id, [ROW, ROW], 1)],
+    ['a head whose id is not the request\'s', () => stream('00000000-0000-4000-8000-000000000000', [])],
+    ['an end whose id is not the request\'s', (id) => Buffer.concat([j({ v: 1, id, ok: true }), j({ v: 1, id: '00000000-0000-4000-8000-000000000000', end: true, rows: 0 })])],
+    ['a head with v 2', (id) => Buffer.concat([j({ v: 2, id, ok: true }), j({ v: 1, id, end: true, rows: 0 })])],
+    ['an extra key on the head', (id) => Buffer.concat([j({ v: 1, id, ok: true, note: 'x' }), j({ v: 1, id, end: true, rows: 0 })])],
+    ['an extra key on the end', (id) => Buffer.concat([j({ v: 1, id, ok: true }), j({ v: 1, id, end: true, rows: 0, note: 'x' })])],
+    ['an extra key beside a refusal', (id) => j({ v: 1, id, ok: false, code: 'parse_failed', detail: 'parser text' })],
+    ['an unknown refusal code', (id) => j({ v: 1, id, ok: false, code: 'nope' })],
+    ['a row frame that is not JSON', (id) => Buffer.concat([j({ v: 1, id, ok: true }), frame('{"a":'), j({ v: 1, id, end: true, rows: 1 })])],
+    ['invalid UTF-8 in a row frame', (id) => Buffer.concat([j({ v: 1, id, ok: true }), frame(Buffer.from([0x7b, 0x22, 0xc3, 0x28, 0x22, 0x3a, 0x31, 0x7d])), j({ v: 1, id, end: true, rows: 1 })])],
+    ['end.rows not an integer', (id) => Buffer.concat([j({ v: 1, id, ok: true }), j({ v: 1, id, end: true, rows: '0' })])],
+    ['a JSON array as the head', () => j([])],
   ];
   for (const [name, make] of CASES) {
     it(`${name} [red if: it is admitted, or reported as another code]`, async () => {
-      const s = await raw((h) => make(h));
+      const s = await raw((h) => make(h.id));
       expect(await ask(s.path)).toEqual({ ok: false, code: 'answer_invalid' });
     });
   }
+  it('rows then a refusal frame: the refusal\'s code, and the rows are dropped [red if: the rows before the refusal are returned]', async () => {
+    const s = await raw((h) => Buffer.concat([j({ v: 1, id: h.id, ok: true }), j(ROW), j(ROW), j({ v: 1, id: h.id, ok: false, code: 'parse_failed' })]));
+    expect(await ask(s.path)).toEqual({ ok: false, code: 'parse_failed' });
+  });
 });
 
 describe('the parser\'s own refusals map to the ruled codes', () => {
@@ -125,24 +172,14 @@ describe('the parser\'s own refusals map to the ruled codes', () => {
     ['parser_busy', 'parser_unavailable'], ['parser_crashed', 'parser_crashed'], ['parser_timeout', 'parser_timeout'],
   ];
   for (const [from, to] of MAP) {
-    it(`${from} → ${to} [red if: the mapping changes]`, async () => {
-      const s = await raw((h) => answerFrame({ v: 1, id: h.id, ok: false, code: from }));
+    it(`a refusal head ${from} → ${to} [red if: the mapping changes]`, async () => {
+      const s = await raw((h) => j({ v: 1, id: h.id, ok: false, code: from }));
       expect(await ask(s.path)).toEqual({ ok: false, code: to });
     });
   }
 });
 
-describe('size: refused from the length prefix, before the body is read', () => {
-  it('a prefix of PARSER_ANSWER_MAX_BYTES + 1 is answer_too_large at once, with no body ever sent [red if: the client waits for the body, so this ends as parser_timeout]', async () => {
-    const s = await raw((_h, _b, c) => { c.write(be32(PARSER_ANSWER_MAX_BYTES + 1)); return null; });
-    const t0 = Date.now();
-    expect(await ask(s.path, 1_500)).toEqual({ ok: false, code: 'answer_too_large' });
-    expect(Date.now() - t0).toBeLessThan(1_000);
-  });
-  it('a prefix exactly at the cap is admitted: with no body it waits and ends as parser_timeout [red if: the cap is exclusive]', async () => {
-    const s = await raw((_h, _b, c) => { c.write(be32(PARSER_ANSWER_MAX_BYTES)); return null; });
-    expect(await ask(s.path, 300)).toEqual({ ok: false, code: 'parser_timeout' });
-  });
+describe('the input', () => {
   it('a body over PARSER_INPUT_MAX_BYTES is input_too_large without connecting [red if: the worker sends it and lets the parser refuse]', async () => {
     const s = await raw(() => null);
     const big = { format: 'fake-rows/1' as const, bytes: new Uint8Array(PARSER_INPUT_MAX_BYTES + 1) };
@@ -150,18 +187,14 @@ describe('size: refused from the length prefix, before the body is read', () => 
     expect(s.connections()).toBe(0);
   });
   it('a body exactly at PARSER_INPUT_MAX_BYTES is sent', async () => {
-    const s = await raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [] }));
+    const s = await raw((h) => stream(h.id, []));
     const at = { format: 'fake-rows/1' as const, bytes: new Uint8Array(PARSER_INPUT_MAX_BYTES) };
     expect(await requestRows(socketTransport(s.path), at, 5_000)).toEqual({ ok: true, rows: [] });
     expect(s.seen[0]!.body.length).toBe(PARSER_INPUT_MAX_BYTES);
   });
 });
 
-describe('a misbehaving parser', () => {
-  const rowsServer = () => raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [ROW] }));
-  it('a well-behaved one returns the rows [red if: the client loses them]', async () => {
-    expect(await ask((await rowsServer()).path)).toEqual({ ok: true, rows: [ROW] });
-  });
+describe('one total deadline, and a close before end (SC6)', () => {
   it('silent: parser_timeout at the injected deadline, not before and not long after [red if: no deadline]', async () => {
     const s = await raw(() => null);
     const t0 = Date.now();
@@ -170,43 +203,52 @@ describe('a misbehaving parser', () => {
     expect(took).toBeGreaterThanOrEqual(280);
     expect(took).toBeLessThan(3_000);
   });
-  it('dribble (one byte every 50 ms of a valid answer that would take seconds): parser_timeout on the TOTAL deadline [red if: the deadline resets on each byte (slowloris)]', async () => {
-    const s = await raw((h, _b, c) => {
-      const all = answerFrame({ v: 1, id: h.id, ok: true, rows: new Array(50).fill(ROW) });
-      let i = 0;
-      const t = setInterval(() => { if (c.destroyed || i >= all.length) { clearInterval(t); return; } c.write(all.subarray(i, i + 1)); i++; }, 50);
-      c.on('close', () => clearInterval(t));
-      return null;
-    });
-    const t0 = Date.now();
-    expect(await ask(s.path, 400)).toEqual({ ok: false, code: 'parser_timeout' });
-    expect(Date.now() - t0).toBeLessThan(3_000);
+  it('silent after the head: parser_timeout [red if: the head stops the clock]', async () => {
+    const s = await raw((h, _b, c) => { c.write(j({ v: 1, id: h.id, ok: true })); return null; });
+    expect(await ask(s.path, 300)).toEqual({ ok: false, code: 'parser_timeout' });
   });
-  it('forever (a prefix at the cap, then bytes without end): parser_timeout, and the client\'s memory stays bounded [red if: the client buffers past the frame]', async () => {
-    const s = await raw((_h, _b, c) => {
-      c.write(be32(PARSER_ANSWER_MAX_BYTES));
-      const chunk = Buffer.alloc(64 * 1024, 0x20);
-      const pump = () => { while (!c.destroyed && c.write(chunk)); };
+  it('dribble (one row every 200 ms, never end): parser_timeout on the TOTAL deadline [red if: the deadline resets per frame]', async () => {
+    const s = await raw((h, _b, c) => { c.write(j({ v: 1, id: h.id, ok: true })); drip(c, new Array(100).fill(j(ROW)), 200); return null; });
+    const t0 = Date.now();
+    expect(await ask(s.path, 700)).toEqual({ ok: false, code: 'parser_timeout' });
+    expect(Date.now() - t0).toBeLessThan(2_000);
+  });
+  it('a whole answer dribbled past the deadline is parser_timeout, though every frame came in time [red if: the clock is per frame]', async () => {
+    const s = await raw((h, _b, c) => { drip(c, [j({ v: 1, id: h.id, ok: true }), ...new Array(6).fill(j(ROW)), j({ v: 1, id: h.id, end: true, rows: 6 })], 150, true); return null; });
+    expect(await ask(s.path, 600)).toEqual({ ok: false, code: 'parser_timeout' });
+  });
+  it('end, then the socket kept open: parser_timeout (the deadline runs to EOF after end) [red if: end alone completes the exchange while the parser holds the socket]', async () => {
+    const s = await raw((h, _b, c) => { c.write(stream(h.id, [ROW])); return null; });
+    expect(await ask(s.path, 400)).toEqual({ ok: false, code: 'parser_timeout' });
+  });
+  it('rows then a close before end: parser_crashed, every row dropped [red if: a close reads as complete]', async () => {
+    const s = await raw((h, _b, c) => { c.end(Buffer.concat([j({ v: 1, id: h.id, ok: true }), j(ROW), j(ROW)])); return null; });
+    expect(await ask(s.path, 2_000)).toEqual({ ok: false, code: 'parser_crashed' });
+  });
+  it('a close inside a frame: parser_crashed, at once [red if: a truncated frame waits for the deadline]', async () => {
+    const s = await raw((h, _b, c) => { c.end(Buffer.concat([j({ v: 1, id: h.id, ok: true }), j(ROW).subarray(0, 9)])); return null; });
+    const t0 = Date.now();
+    expect(await ask(s.path, 2_000)).toEqual({ ok: false, code: 'parser_crashed' });
+    expect(Date.now() - t0).toBeLessThan(1_500);
+  });
+  it('closed before any byte: parser_crashed [red if: an empty answer reads as no rows]', async () => {
+    const s = await raw((_h, _b, c) => { c.destroy(); return null; });
+    expect(await ask(s.path, 2_000)).toEqual({ ok: false, code: 'parser_crashed' });
+  });
+  it('the client holds at most one frame: memory bounded while rows stream to the cap [red if: the client buffers the socket]', async () => {
+    const s = await raw((h, _b, c) => {
+      c.write(j({ v: 1, id: h.id, ok: true }));
+      const row = j({ memo: 'm'.repeat(60_000) });
+      const pump = () => { while (!c.destroyed && c.write(row)); };
       c.on('drain', pump);
       pump();
       return null;
     });
     const before = process.memoryUsage().arrayBuffers + process.memoryUsage().heapUsed;
-    const r = await ask(s.path, 1_000);
-    expect(r.ok).toBe(false);
-    expect(['answer_invalid', 'parser_timeout']).toContain((r as { code: string }).code);
+    const r = await ask(s.path, 3_000);
+    expect(r).toEqual({ ok: false, code: 'answer_too_large' });
     const after = process.memoryUsage().arrayBuffers + process.memoryUsage().heapUsed;
-    expect(after - before, 'wide margin: one frame is at most 16 MiB').toBeLessThan(64 * 1024 * 1024);
-  });
-  it('crash (socket closed mid-answer): answer_invalid, at once [red if: a truncated answer resolves, or waits for the deadline]', async () => {
-    const s = await raw((h, _b, c) => { c.write(answerFrame({ v: 1, id: h.id, ok: true, rows: [ROW] }).subarray(0, 12)); c.destroy(); return null; });
-    const t0 = Date.now();
-    expect(await ask(s.path, 2_000)).toEqual({ ok: false, code: 'answer_invalid' });
-    expect(Date.now() - t0).toBeLessThan(1_500);
-  });
-  it('closed before any byte: parser_crashed (the server died; Addendum 1 d) [red if: an empty answer reads as no rows]', async () => {
-    const s = await raw((_h, _b, c) => { c.destroy(); return null; });
-    expect(await ask(s.path, 2_000)).toEqual({ ok: false, code: 'parser_crashed' });
+    expect(after - before, 'wide margin: the rows kept are at most 16 MiB').toBeLessThan(64 * 1024 * 1024);
   });
 });
 
@@ -217,7 +259,7 @@ describe('no parser', () => {
     expect(Date.now() - t0).toBeLessThan(1_000);
   });
   it('a symlink to a live listener is parser_unavailable, and the listener sees no connection (SC6: lstat) [red if: the path is followed]', async () => {
-    const s = await raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [] }));
+    const s = await raw((h) => stream(h.id, []));
     const link = join(dir, `link${n++}.sock`);
     const { symlinkSync } = await import('node:fs');
     symlinkSync(s.path, link);
@@ -227,10 +269,6 @@ describe('no parser', () => {
   });
   it('a path where nothing listens (a stale file) is parser_unavailable [red if: only ENOENT is mapped]', async () => {
     const path = sock();
-    const srv = createServer();
-    await new Promise<void>((r) => srv.listen(path, r));
-    // node unlinks the socket on close; a plain file in its place gives the same refusal (ECONNREFUSED on Linux, ENOTSOCK/ECONNREFUSED on macOS).
-    await new Promise((r) => srv.close(r));
     const { writeFileSync } = await import('node:fs');
     writeFileSync(path, '');
     expect(await ask(path, 2_000)).toEqual({ ok: false, code: 'parser_unavailable' });

@@ -250,3 +250,63 @@ describe('S4: the fakes through the real parser land what main landed', () => {
     expect([b.inserted, b.duplicate]).toEqual([0, 50]);
   });
 });
+
+// SC8 (security-conditions.md @ 6b0bcd02b; Addendum 3): nothing reaches the database before `end` is read, counted and matched. A raw parser
+// written here sends the head and N good rows, then pauses until the test releases it: zero INSERT attempts while paused; then either a refusal
+// frame (zero ever) or end (the rows go in). Plant: insert each row as it arrives → INSERTs seen while paused, and left after a refusal.
+describe('SC8: no row reaches the database before end', () => {
+  async function paused(n: number) {
+    const { createServer } = await import('node:net');
+    const path = join(mkdtempSync(join(dir, 'pause-')), 'p.sock');
+    let release!: (how: 'end' | 'refuse') => void;
+    const gate = new Promise<'end' | 'refuse'>((r) => { release = r; });
+    let sent!: () => void;
+    const rowsSent = new Promise<void>((r) => { sent = r; });
+    const fr = (o: unknown) => { const b = Buffer.from(JSON.stringify(o)); const l = Buffer.alloc(4); l.writeUInt32BE(b.length); return Buffer.concat([l, b]); };
+    const srv = createServer((c) => {
+      let buf = Buffer.alloc(0);
+      let started = false;
+      c.on('error', () => undefined);
+      c.on('data', async (d) => {
+        buf = Buffer.concat([buf, d]);
+        if (started || buf.length < 4) return;
+        const hl = buf.readUInt32BE(0);
+        if (buf.length < 4 + hl + 4 || buf.length < 8 + hl + buf.readUInt32BE(4 + hl)) return;
+        started = true;
+        const id = JSON.parse(buf.subarray(4, 4 + hl).toString()).id;
+        c.write(Buffer.concat([fr({ v: 1, id, ok: true }), ...Array.from({ length: n }, (_, i) => fr(ROW({ providerTxnId: `sc8-${i}-${k}` })))]), () => sent());
+        const how = await gate;
+        c.end(how === 'end' ? fr({ v: 1, id, end: true, rows: n }) : fr({ v: 1, id, ok: false, code: 'parse_failed' }));
+      });
+    });
+    await new Promise<void>((r) => srv.listen(path, r));
+    fakes.push({ close: () => new Promise<void>((r) => srv.close(() => r())) });
+    return { path, release, rowsSent };
+  }
+  it('N rows then a pause: zero INSERT attempts while paused; then a refusal frame: zero ever, and the code is the refusal\'s [red if: rows are inserted as they arrive]', async () => {
+    const x = target('fake', ['acct-1']);
+    const p = await paused(5);
+    const before = inserts();
+    const ran = refused(x, p.path);
+    await p.rowsSent;
+    await new Promise((r) => setTimeout(r, 750)); // the worker has had the rows for a while
+    expect(inserts() - before, 'no INSERT before end').toBe(0);
+    p.release('refuse');
+    const e = await ran;
+    expect(e.code).toBe('parse_failed');
+    expect(inserts() - before, 'none after the refusal either').toBe(0);
+    expect(count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${x.t.connectionId}'`)).toBe(0);
+  }, 30_000);
+  it('control: the same pause then end: zero while paused, then the N rows go in [red if: the pause test is vacuous]', async () => {
+    const x = target('fake', ['acct-1']);
+    const p = await paused(5);
+    const before = inserts();
+    const ran = run(x, p.path);
+    await p.rowsSent;
+    await new Promise((r) => setTimeout(r, 750));
+    expect(inserts() - before).toBe(0);
+    p.release('end');
+    expect((await ran).inserted).toBe(5);
+    expect(inserts() - before).toBe(5);
+  }, 30_000);
+});

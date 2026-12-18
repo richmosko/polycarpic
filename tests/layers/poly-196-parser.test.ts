@@ -81,9 +81,9 @@ describe('apps/parser holds no reach', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'apps/parser/package.json'), 'utf8'));
     expect(Object.keys(pkg.dependencies ?? {})).toEqual(['@poly/parse']);
   });
-  it('the child is spawned with --max-old-space-size=64, --disallow-code-generation-from-strings, env {} and cwd "/" [red if: a flag or the empty environment is dropped]', () => {
+  it('the child is spawned with --max-old-space-size=32 (Addendum 3), --disallow-code-generation-from-strings, env {} and cwd "/" [red if: a flag or the empty environment is dropped]', () => {
     const text = src('apps/parser/src').filter((f) => !f.endsWith('/child.ts')).map((f) => stripComments(readFileSync(f, 'utf8'))).join('\n');
-    expect(text).toMatch(/--max-old-space-size=(\$\{\s*PARSER_CHILD_HEAP_MB\s*\}|64)/);
+    expect(text).toMatch(/--max-old-space-size=(\$\{\s*PARSER_CHILD_HEAP_MB\s*\}|32)/);
     expect(text).toContain('--disallow-code-generation-from-strings');
     expect(text).toMatch(/env\s*:\s*\{\s*\}/);
     expect(text).toMatch(/cwd\s*:\s*['"]\/['"]/);
@@ -149,5 +149,9 @@ describe('layers.json (§8)', () => {
 describe('bin/polycarpic', () => {
   it('dispatches `parser` to apps/parser/src/main.ts [red if: the entrypoint word is missing]', () => {
     expect(readFileSync(join(root, 'bin/polycarpic'), 'utf8')).toMatch(/^\s*parser\)\s+exec node [^\n]*"\$here\/apps\/parser\/src\/main\.ts" "\$@"\s*;;/m);
+    // Addendum 3: the server itself runs with a 32 MB heap and one V8 worker thread
+    const line = /^\s*parser\)\s+exec node ([^\n]*)"\$here\/apps\/parser/m.exec(readFileSync(join(root, 'bin/polycarpic'), 'utf8'))?.[1] ?? '';
+    expect(line).toContain('--max-old-space-size=32');
+    expect(line).toContain('--v8-pool-size=1');
   });
 });
