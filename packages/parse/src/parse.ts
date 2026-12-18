@@ -30,6 +30,8 @@ function lineRow(line: Uint8Array): ParsedRow {
     throw new ParseError('fake-rows/1: a line is not UTF-8 JSON');
   }
   if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new ParseError('fake-rows/1: a line is not an object');
+  // The pre-Addendum-3 whole-document form ({format, rows}) is refused, never read as one row.
+  if (Object.hasOwn(v, 'format') && Object.hasOwn(v, 'rows')) throw new ParseError('fake-rows/1: the old whole-document form');
   return v as ParsedRow;
 }
 

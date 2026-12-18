@@ -139,7 +139,8 @@ export async function requestRows(transport: ParserTransport, input: FetchedInpu
       if (r.done) return { ok: false, code: 'parser_crashed' };
       const d = asDoc(r.value);
       if (d === null) return { ok: false, code: 'answer_invalid' };
-      if (isEnd(d, id)) return d.rows === rows.length ? await last({ ok: true, rows }) : { ok: false, code: 'answer_invalid' };
+      // Any frame naming `end` is an end: one with a wrong id, count or key is answer_invalid, never taken as a row.
+      if (Object.hasOwn(d, 'end')) return !isEnd(d, id) ? { ok: false, code: 'answer_invalid' } : d.rows === rows.length ? await last({ ok: true, rows }) : { ok: false, code: 'answer_invalid' };
       const late = refusalOf(d, id);
       if (late !== null) return await last({ ok: false, code: late });
       if (rows.length === PARSER_ROWS_MAX) return { ok: false, code: 'too_many_rows' };

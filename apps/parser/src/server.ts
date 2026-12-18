@@ -175,6 +175,7 @@ function runChild(
     });
     started(child);
     let settled = false;
+    let wake = (): void => undefined;
     // Addendum 3: the answer is relayed as it comes; only frame prefixes are read. `pre` holds a prefix split across chunks.
     let pre = 0;
     let preBytes = 0;
@@ -186,6 +187,7 @@ function runChild(
     const finish = (refusal: ParserRefusal | null): void => {
       if (settled) return;
       settled = true;
+      wake();
       clearTimeout(timer);
       killGroup(child);
       if (refusal === null) {
@@ -200,6 +202,7 @@ function runChild(
     const overCap = (): void => {
       if (settled) return;
       settled = true;
+      wake();
       clearTimeout(timer);
       killGroup(child);
       sock.destroy();
@@ -251,8 +254,17 @@ function runChild(
       stdin.write(prefix);
       try {
         for await (const c of reader.stream(bodyLen)) {
-          if (settled) return;
-          if (!stdin.write(c)) await new Promise<void>((r) => { stdin.once('drain', r); stdin.once('close', r); });
+          // An answer that ends early (a refusal, a crash) leaves the rest of the body to be read and dropped, so the worker's send is
+          // never reset; the connection deadline still bounds it.
+          if (settled) continue;
+          // A full pipe waits for drain; a pipe the child has closed (exit, crash) is not waited on, and a request that ends meanwhile wakes it.
+          if (!stdin.write(c) && !stdin.destroyed) {
+            await new Promise<void>((r) => {
+              stdin.once('drain', r);
+              stdin.once('close', r);
+              wake = r;
+            });
+          }
         }
         bodyRead();
         stdin.end();
