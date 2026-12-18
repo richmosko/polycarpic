@@ -59,3 +59,7 @@ Scope added by the Principal, 2026-12-17: an "As far back as the bank goes" choi
 ### @team-lead — 2026-12-17
 
 The Principal approved the drawing at cfc31185e (DESIGN 0.64.0) and the build, 2026-12-18. Plan item 10 records the drawing and the lead's two calls (institution name, no declared depth). Build team: qa-253 (pins first), backend-253, frontend-253; seceng at the review.
+
+### @team-lead — 2026-12-17
+
+Decision by the Principal, 2026-12-18: the `map` rate limit rises from the default 10 to 60 per user per minute, the same as `account`; the address limit keeps its ratio. Found by qa-253 on 593ca4606: Save sends one PATCH per provider account, so a login sharing 11 or more accounts could never be saved in one press. Option not taken: one batch route per Save (a new write path). The limit was the default, never set for this route; the role check and step-up are what guard a link. A 429 on a card reads "<account> wasn't saved: too many changes in one minute. Wait a minute, then press Save again." and the window sends no further requests in that Save after the first 429. SECURITY states the number.
