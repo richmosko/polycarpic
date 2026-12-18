@@ -16,7 +16,9 @@ export function seedConnUsers(o: { db: string; hash: string; must: Must }): Conn
 
 /** POLY-204: Sync Co holds one connection per Sync now state, seeded (no worker runs in e2e); Sched Co is Settings › Imports' own entity. */
 export type SyncSeed = { entity: string; press: string; pending: string; done: string; spent: string; stuckOld: string; stuckFresh: string; sched: string; off: { entity: string; ok: string; sick: string } };
-export type SeededConn = { entity: string; linked: string; stuck: string; create: { entity: string; linked: string }; bare: string; sync: SyncSeed };
+/** POLY-196f: Fail Co, one linked connection whose last batch failed with a row code (row_field, 3 rows). */
+export type FailSeed = { entity: string; failed: string };
+export type SeededConn = { entity: string; linked: string; stuck: string; create: { entity: string; linked: string }; bare: string; sync: SyncSeed; fail: FailSeed };
 
 export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ConnUsers }): SeededConn {
   const { db, must, users: u } = o;
@@ -72,5 +74,10 @@ export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, d
   // each has a finished sync, so the card draws its last-sync line, the one that carries Next import (a never-run card has none to carry)
   for (const c of [offOk, offSick]) must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, inserted)
     VALUES ('${offEntity}', '${c}', 'done', now() - interval '3 hours', now() - interval '3 hours', current_date - 30, current_date, 0)`, db);
-  return { entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare, sync: { entity: syncEntity, press, pending, done, spent, stuckOld, stuckFresh, sched, off: { entity: offEntity, ok: offOk, sick: offSick } } };
+  // POLY-196f: its own entity, so no other case's card count changes
+  const failEntity = mk('Fail Co');
+  const failed = make('fail-a', failEntity);
+  must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, failure_code, failure_rows)
+    VALUES ('${failEntity}', '${failed}', 'failed', now() - interval '1 hour', now() - interval '1 hour', current_date - 30, current_date, 'row_field', 3)`, db);
+  return { fail: { entity: failEntity, failed }, entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare, sync: { entity: syncEntity, press, pending, done, spent, stuckOld, stuckFresh, sched, off: { entity: offEntity, ok: offOk, sick: offSick } } };
 }

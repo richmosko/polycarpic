@@ -62,6 +62,8 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'insert:public.provider_account.account_type', 'insert:public.provider_account.institution_name', 'update:public.provider_account.first_import_from',
     'insert:public.import_batch.entity_id', 'insert:public.import_batch.connection_id', 'insert:public.import_batch.status', 'insert:public.import_batch.range_from', 'insert:public.import_batch.range_to',
     'update:public.import_batch.status', 'update:public.import_batch.finished_at', 'update:public.import_batch.inserted', 'update:public.import_batch.duplicate',
+    -- POLY-196 (0066): the worker records a failed batch's code and refused-row count
+    'update:public.import_batch.failure_code', 'update:public.import_batch.failure_rows',
     'insert:public.raw_transaction.entity_id', 'insert:public.raw_transaction.connection_id', 'insert:public.raw_transaction.batch_id', 'insert:public.raw_transaction.provider_account_id', 'insert:public.raw_transaction.posted_date', 'insert:public.raw_transaction.amount', 'insert:public.raw_transaction.currency', 'insert:public.raw_transaction.payee', 'insert:public.raw_transaction.memo', 'insert:public.raw_transaction.provider_category', 'insert:public.raw_transaction.provider_txn_id', 'insert:public.raw_transaction.dedup_hash',
     'insert:public.raw_transaction_payload.raw_transaction_id', 'insert:public.raw_transaction_payload.entity_id', 'insert:public.raw_transaction_payload.payload',
     -- POLY-191 (ruling §3, addendum 5): exactly the drafts' and rules' write columns; poly_worker holds none (D2), no UPDATE on draft_line or rule

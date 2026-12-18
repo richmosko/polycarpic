@@ -40,8 +40,8 @@ const L = async (): Promise<any> => (await import('../../packages/ledger/src/ind
 
 /** A batch on `connection`, as the importer leaves it. */
 function batch(world: World, connection: string, status: 'done' | 'failed' | 'running', started: string, finished: string | null): void {
-  must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to)
-    VALUES ('${world.e}', '${connection}', '${status}', TIMESTAMPTZ '${started}', ${finished ? `TIMESTAMPTZ '${finished}'` : 'NULL'}, DATE '2026-01-01', DATE '2026-03-10')`, db);
+  must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, failure_code)
+    VALUES ('${world.e}', '${connection}', '${status}', TIMESTAMPTZ '${started}', ${finished ? `TIMESTAMPTZ '${finished}'` : 'NULL'}, DATE '2026-01-01', DATE '2026-03-10', ${status === 'failed' ? "'internal'" : 'NULL'})`, db);
 }
 /** A savings custodial whose current feed version is on a new linked connection; returns [custodial, connection]. */
 async function fedOn(world: World, name: string): Promise<[string, string]> {
