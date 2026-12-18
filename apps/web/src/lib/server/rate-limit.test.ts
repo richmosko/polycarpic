@@ -53,21 +53,26 @@ describe('the offer rate limiter', () => {
   });
 });
 
-// POLY-64 (arch-ruling §6): the link and map routes call limit('link', ...) and limit('map', ...). Each is its own action with its own 10-per-account bucket.
+// POLY-64 (arch-ruling §6): the link and map routes call limit('link', ...) and limit('map', ...). Each is its own action with its own bucket: link 10 per account, map 60 (POLY-253).
 describe('the link and map actions', () => {
   it("LimitedAction names 'link' and 'map' [red if: the routes would have to cast, or share another action's bucket]", () => {
     const src = readFileSync(new URL('./rate-limit.ts', import.meta.url), 'utf8');
     const union = /export type LimitedAction = ([^;]+);/.exec(src)?.[1] ?? '';
     for (const a of ['link', 'map']) expect(union, a).toContain(`'${a}'`);
   });
-  it('link and map each admit 10 per account and refuse the 11th, independently of each other and of send [red if: they share a bucket]', () => {
+  it('link admits 10 per account and map 60 (POLY-253), each refusing the next, independently of each other and of send [red if: they share a bucket, or map keeps the default]', () => {
     const { limiter } = clock();
     for (let i = 0; i < PER_ACCOUNT; i++) expect(limiter.take('link' as never, 'u1', '10.0.0.1'), `link ${i}`).toBe(true);
     expect(limiter.take('link' as never, 'u1', '10.0.0.1')).toBe(false);
     expect(limiter.take('map' as never, 'u1', '10.0.0.2'), 'map has its own bucket').toBe(true);
     expect(limiter.take('send', 'u1', '10.0.0.3'), 'send has its own bucket').toBe(true);
-    for (let i = 1; i < PER_ACCOUNT; i++) limiter.take('map' as never, 'u1', '10.0.0.2');
-    expect(limiter.take('map' as never, 'u1', '10.0.0.2')).toBe(false);
+    for (let i = 1; i < 60; i++) expect(limiter.take('map' as never, 'u1', '10.0.0.2'), `map ${i}`).toBe(true);
+    expect(limiter.take('map' as never, 'u1', '10.0.0.2'), 'the 61st map').toBe(false);
+  });
+  it('map admits 180 per client address across accounts and refuses the 181st (the ratio of 10 to 30) [red if: the address limit stays at 30]', () => {
+    const { limiter } = clock();
+    for (let i = 0; i < 180; i++) expect(limiter.take('map' as never, `u${Math.floor(i / 60)}`, '10.0.0.9'), `map ${i}`).toBe(true);
+    expect(limiter.take('map' as never, 'u9', '10.0.0.9')).toBe(false);
   });
 });
 

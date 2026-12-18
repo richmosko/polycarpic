@@ -107,19 +107,19 @@ describe('PATCH: the mapping', () => {
     expect(JSON.stringify([row(w.pa), mapped(w.e)])).toBe(before);
   });
 
-  // Ten a minute per account, then 429 too_many with no write (K23); the 10th is the positive.
-  it("ten maps in a minute pass and the eleventh is 429 too_many with the row unchanged [red if: the 'map' action has no limit or a different one]", async () => {
+  // Sixty a minute per account (POLY-253, the Principal's decision), then 429 too_many with no write (K23); the 60th is the positive.
+  it("sixty maps in a minute pass and the sixty-first is 429 too_many with the row unchanged [red if: the 'map' action has no limit or a different one]", async () => {
     const left = 60_000 - (Date.now() % 60_000);
-    if (left < 15_000) await new Promise((r) => setTimeout(r, left + 200));
+    if (left < 30_000) await new Promise((r) => setTimeout(r, left + 200));
     const w = await world();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 60; i++) {
       const r = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null });
       expect(r.status, `request ${i + 1}: ${r.text}`).toBe(200);
     }
     expect(row(w.pa)[0]).toBe('NULL');
-    const eleventh = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null });
-    expect(refusal(eleventh)).toEqual(refused(429, 'too_many'));
-    expect(row(w.pa)[0], 'the eleventh wrote nothing').toBe('NULL');
+    const over = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null });
+    expect(refusal(over)).toEqual(refused(429, 'too_many'));
+    expect(row(w.pa)[0], 'the sixty-first wrote nothing').toBe('NULL');
   });
 });
 
