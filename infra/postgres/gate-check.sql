@@ -20,9 +20,7 @@ WITH logins AS (
          ('public.entity_import_settings')
 ), tbls_read(t) AS (
   -- POLY-137, POLY-169 R9: these tables are read by no runtime login role (poly_backup reads them through pg_read_all_data)
-  VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code'),
-         -- POLY-194: the revoke queue; only poly_authz's definers touch it
-         ('app.connection_request')
+  VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code')
 ), betterauth(t) AS (
   VALUES ('public."user"'), ('public.session'), ('public.account'), ('public.verification'),
          ('public.two_factor'), ('public.passkey')
@@ -318,6 +316,20 @@ WITH logins AS (
   UNION ALL
   SELECT 'FAIL ' || t || ': ' || r || ' holds SELECT'
   FROM tbls_read CROSS JOIN runtime WHERE to_regclass(t) IS NOT NULL AND has_any_column_privilege(r, to_regclass(t), 'SELECT')
+  -- 15b. (POLY-194, POLY-204 G5, SC1) the request queue: a runtime role reads at most its five columns (poly_app's, never who asked or the id),
+  -- and writes nothing; only poly_authz's definers write it
+  UNION ALL
+  SELECT 'FAIL app.connection_request.' || a.attname || ': ' || r || ' holds SELECT'
+  FROM runtime CROSS JOIN pg_attribute a
+  WHERE a.attrelid = to_regclass('app.connection_request') AND a.attnum > 0 AND NOT a.attisdropped
+    AND a.attname NOT IN ('entity_id', 'connection_id', 'kind', 'requested_at', 'done_at')
+    AND has_column_privilege(r, a.attrelid, a.attnum, 'SELECT')
+  UNION ALL
+  SELECT 'FAIL app.connection_request: ' || r || ' holds ' || p
+  FROM runtime CROSS JOIN (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) v(p)
+  WHERE to_regclass('app.connection_request') IS NOT NULL
+    AND (has_table_privilege(r, to_regclass('app.connection_request'), p)
+         OR (p IN ('INSERT', 'UPDATE') AND has_any_column_privilege(r, to_regclass('app.connection_request'), p)))
   -- 16. and 20. the guards run the right function, and the two method-hold triggers are BEFORE UPDATE OF the named columns
   UNION ALL
   SELECT 'FAIL trigger ' || name || ' on ' || tbl || ': does not run ' || fn
