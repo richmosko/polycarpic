@@ -68,6 +68,11 @@ describe('a refused map is logged with entity and refusal code, and no bank text
     expect(sunk.lines.join('\n')).not.toContain(tomorrow);
   });
 
+  it('the schema declares `refusal` as exactly the pinned codes, never free text  [red if: the key is widened to a string that could carry bank text]', async () => {
+    const schema = (await import('../../packages/config/log.schema.json', { with: { type: 'json' } })).default as { properties: Record<string, unknown> };
+    expect(schema.properties.refusal).toEqual({ type: 'string', enum: ['not_found', 'step_up_required', 'busy', 'invalid', 'hand_entry_after', 'feed_open', 'feed_overlap', 'import_posted', 'future_date', 'link_unavailable'] });
+  });
+
   it('an accepted map logs provider_account.mapped and no map_refused (positive control)', async () => {
     const g = await unfed(w);
     sunk.lines.length = 0;
