@@ -4,7 +4,7 @@
 import { sql, type JobTarget, type Tx } from '@poly/db';
 import type { Opener } from '@poly/secrets';
 import type { ImportAdapter, Range } from './adapter.ts';
-import { fakeAdapter, personaAdapterFor } from './adapters.ts';
+import { fakeAdapter, personaAdapterFor, providerHistoryDays } from './adapters.ts';
 import { canonicalAmount, dedupHash, normalizePayee } from './hash.ts';
 import { cleanBankText } from './text.ts';
 
@@ -29,6 +29,20 @@ export function adapterFor(provider: string, opener: Opener): ImportAdapter {
   throw new Error(`no import adapter for provider ${provider}`);
 }
 
+const DAY_MS = 86_400_000;
+const isoDay = (t: number): string => new Date(t).toISOString().slice(0, 10);
+
+/**
+ * POLY-253: the range one account is read over. An account whose first import has not finished (`firstImportFrom` set by the map) reads from its feed
+ * start, no further back than the provider's declared depth before `window.to` (no cap when it declares none), and never less than the window.
+ */
+export function accountRange(window: Range, firstImportFrom: string | null, historyDays: number | null): Range {
+  if (firstImportFrom === null) return window;
+  const floor = historyDays === null ? firstImportFrom : isoDay(Date.parse(`${window.to}T00:00:00Z`) - historyDays * DAY_MS);
+  const start = firstImportFrom > floor ? firstImportFrom : floor;
+  return { from: start < window.from ? start : window.from, to: window.to };
+}
+
 function scope(target: JobTarget): { entityId: string; connectionId: string } {
   if (!target.connectionId) throw new TypeError('ingest: a connection is required');
   return { entityId: target.entityId, connectionId: target.connectionId };
@@ -38,22 +52,28 @@ export async function ingest(tx: Tx, credentialOpener: Opener, target: JobTarget
   const { entityId, connectionId } = scope(target);
   const conn = (await tx.execute(sql`SELECT provider FROM public.provider_connection WHERE id = ${connectionId}`)).rows as Row[];
   if (conn.length !== 1) throw new Error('ingest: the connection is not visible to this job');
-  const adapter = adapterFor(conn[0]!.provider as string, credentialOpener);
+
+  const provider = conn[0]!.provider as string;
+  const adapter = adapterFor(provider, credentialOpener);
+
+  // POLY-253: each tracked account's range; the batch records the least `from` any account is read from.
+  const accounts = (await tx.execute(sql`SELECT id, provider_account_ref, first_import_from::text AS first_import_from FROM public.provider_account
+    WHERE connection_id = ${connectionId} AND tracked ORDER BY provider_account_ref`)).rows as Row[];
+  const depth = providerHistoryDays(provider);
+  const rangeOf = new Map(accounts.map((a) => [a.id as string, accountRange(range, (a.first_import_from as string | null) ?? null, depth)]));
+  const from = [...rangeOf.values()].reduce((m, r) => (r.from < m ? r.from : m), range.from);
 
   const batchId = (
     (await tx.execute(sql`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to)
-      VALUES (${entityId}, ${connectionId}, 'running', ${range.from}, ${range.to}) RETURNING id`)).rows as Row[]
+      VALUES (${entityId}, ${connectionId}, 'running', ${from}, ${range.to}) RETURNING id`)).rows as Row[]
   )[0]!.id as string;
-
-  const accounts = (await tx.execute(sql`SELECT id, provider_account_ref FROM public.provider_account
-    WHERE connection_id = ${connectionId} AND tracked ORDER BY provider_account_ref`)).rows as Row[];
 
   let read = 0;
   let inserted = 0;
   for (const acct of accounts) {
     const ref = acct.provider_account_ref as string;
     const accountId = acct.id as string;
-    const txns = await adapter.fetchTransactions(null, ref, range);
+    const txns = await adapter.fetchTransactions(null, ref, rangeOf.get(accountId)!);
     // The ordinal separates identical rows of one day. Adapter order is the order; it is used only when there is no provider txn id.
     const seen = new Map<string, number>();
     for (const t of txns) {
@@ -82,6 +102,13 @@ export async function ingest(tx: Tx, credentialOpener: Opener, target: JobTarget
     }
   }
   const duplicate = read - inserted;
+  // POLY-253: the first import of each account read here has finished with this batch. A failed run rolls this back with everything else.
+  // One statement; each mark is cleared only if it is still the start this run read (a remap mid-run keeps its own first import).
+  const firsts = accounts.filter((a) => a.first_import_from !== null).map((a) => ({ id: a.id as string, f: a.first_import_from as string }));
+  if (firsts.length > 0) {
+    await tx.execute(sql`UPDATE public.provider_account p SET first_import_from = NULL FROM jsonb_to_recordset(${JSON.stringify(firsts)}::jsonb) AS x(id uuid, f date)
+      WHERE p.connection_id = ${connectionId} AND p.id = x.id AND p.first_import_from = x.f`);
+  }
   await tx.execute(sql`UPDATE public.import_batch SET status = 'done', finished_at = now(), inserted = ${inserted}, duplicate = ${duplicate} WHERE id = ${batchId}`);
   return { batchId, inserted, duplicate };
 }

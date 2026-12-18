@@ -58,6 +58,10 @@ export const providerAccount = pgTable(
     numberMask: text('number_mask'),
     tracked: boolean('tracked').notNull().default(true),
     custodialAccountId: uuid('custodial_account_id'),
+    // POLY-253 (migration 0064): the account type and institution the provider sent, both untrusted and bounded; the feed start the first import reads from.
+    accountType: text('account_type'),
+    institutionName: text('institution_name'),
+    firstImportFrom: date('first_import_from'),
   },
   (t) => [
     foreignKey({ name: 'provider_account_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }).onDelete('cascade'),
@@ -67,6 +71,8 @@ export const providerAccount = pgTable(
     check('provider_account_ref_check', sql`char_length(${t.providerAccountRef}) BETWEEN 1 AND 200`),
     check('provider_account_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 80`),
     check('provider_account_number_mask_check', sql`${t.numberMask} ~ '^[0-9A-Z]{4}$'`),
+    check('provider_account_account_type_check', sql`${t.accountType} IN ('checking','savings','brokerage','crypto_wallet','credit_card')`),
+    check('provider_account_institution_name_check', sql`char_length(${t.institutionName}) BETWEEN 1 AND 80 AND ${t.institutionName} = btrim(${t.institutionName}) AND ${t.institutionName} !~ ${TEXT_CONTROLS}`),
   ],
 ).enableRLS();
 

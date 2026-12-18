@@ -49,7 +49,9 @@ describe('the committed schema', () => {
       // POLY-211 ruling Addendum 3: journal.manual_posted and journal.manual_corrected
       'entry_kind', 'line_count',
       // POLY-222 ruling §5 (SC8): journal.import_ungrouped
-      'entry_count'].sort());
+      'entry_count',
+      // POLY-253 seams §2: provider_account.map_refused
+      'refusal'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
     // D30, D40: nothing that could carry a payee, memo, amount, account or database text

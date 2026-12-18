@@ -23,7 +23,7 @@ describe('the registry', () => {
 
   it("a persona's discovered accounts carry its profile's refs, names and last-four masks  [red if: the mask is dropped on the way to the link]", () => {
     for (const [id, profile] of Object.entries(PERSONAS)) {
-      expect(discoveredAccounts(id as keyof typeof PERSONAS)).toEqual(profile.accounts.map((a) => ({ ref: a.ref, name: a.name, numberMask: a.numberMask })));
+      expect(discoveredAccounts(id as keyof typeof PERSONAS)).toEqual(profile.accounts.map((a) => ({ ref: a.ref, name: a.name, numberMask: a.numberMask, accountType: a.kind === 'card' ? 'credit_card' : a.kind })));
       for (const a of discoveredAccounts(id as keyof typeof PERSONAS)) expect(a.numberMask).toMatch(/^[0-9A-Z]{4}$/);
     }
     expect(discoveredAccounts('fake')).toEqual(FAKE_ACCOUNTS.map((a) => ({ ...a })));
