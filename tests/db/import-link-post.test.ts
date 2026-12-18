@@ -94,11 +94,11 @@ describe('POST: a link with a valid recipient key', () => {
     expect(r.status, r.text).toBe(201);
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(Object.keys(r.body).sort()).toEqual(['accounts', 'connection']);
-    expect(Object.keys(r.body.connection).sort()).toEqual(['id', 'linkHealth', 'provider', 'sourceType']);
+    expect(Object.keys(r.body.connection).sort()).toEqual(['historyDays', 'id', 'linkHealth', 'provider', 'sourceType']);
     expect(r.body.connection).toMatchObject({ provider: 'fake', linkHealth: 'ok' });
     expect(r.body.accounts).toHaveLength(3);
     for (const a of r.body.accounts) {
-      expect(Object.keys(a).sort()).toEqual(['custodialAccountId', 'id', 'name', 'numberMask', 'tracked']);
+      expect(Object.keys(a).sort()).toEqual(['accountType', 'custodialAccountId', 'historyFrom', 'id', 'institutionName', 'name', 'numberMask', 'tracked']);
       expect(a).toMatchObject({ tracked: true, custodialAccountId: null });
     }
     expect(rowsOf(t.e)).toBe(JSON.stringify([1, 3, 1, 1]));

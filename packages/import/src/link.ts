@@ -36,8 +36,8 @@ const INSTITUTION_MAX = 80;
 
 /**
  * POLY-253: the provider's account type and institution as they are stored and answered. Both are untrusted. A type is kept only when it is one of the
- * five, never by likeness; an institution is NFC, loses every refused character, is trimmed and cut to 80 code points (and to 80 UTF-16 units, the
- * create body's measure), so the stored value always passes the custodial create body. Empty is null.
+ * five, never by likeness; an institution is NFC, loses every refused character, is trimmed and cut to 80 code points (the create body's
+ * measure and the column's), so the stored value always passes the custodial create body. Empty is null.
  */
 export function providerAccountLabels(info: ProviderAccountInfo): { accountType: ProviderAccountType | null; institutionName: string | null } {
   const t: unknown = info.accountType;
@@ -45,9 +45,7 @@ export function providerAccountLabels(info: ProviderAccountInfo): { accountType:
   const raw: unknown = info.institutionName;
   let institutionName: string | null = null;
   if (typeof raw === 'string') {
-    const chars = [...raw.normalize('NFC').replace(INSTITUTION_REFUSED, '').trim()].slice(0, INSTITUTION_MAX);
-    while (chars.join('').length > INSTITUTION_MAX) chars.pop();
-    const cut = chars.join('').trim();
+    const cut = [...raw.normalize('NFC').replace(INSTITUTION_REFUSED, '').trim()].slice(0, INSTITUTION_MAX).join('').trim();
     institutionName = cut === '' ? null : cut;
   }
   return { accountType, institutionName };

@@ -182,7 +182,7 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 describe('one source of truth for the db package files', () => {
   it('the journal and the snapshot carry 0063 (POLY-190)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0063_/); // POLY-190 (POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
+    expect(journal.at(-1)!.tag).toMatch(/^0064_/); // POLY-253 (POLY-190: 0063; POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
   });
 });
 
@@ -191,7 +191,7 @@ describe('poly_journal on provider_account (Addendum 5 section 8, compared whole
     AND has_column_privilege('poly_journal', 'public.provider_account', a.attname, '${priv}') ORDER BY 1`).map((r) => r[0]);
   it('SELECT (connection_id, tracked) and UPDATE (custodial_account_id, tracked), no INSERT, and no table-level privilege', () => {
     expect(cols('SELECT'), '0040:42 gave (id, entity_id, custodial_account_id); 0055 adds connection_id and tracked').toEqual(['connection_id', 'custodial_account_id', 'entity_id', 'id', 'tracked']);
-    expect(cols('UPDATE')).toEqual(['custodial_account_id', 'tracked']);
+    expect(cols('UPDATE'), 'POLY-253 0064 adds first_import_from, set by the map').toEqual(['custodial_account_id', 'first_import_from', 'tracked']);
     expect(cols('INSERT')).toEqual([]);
     expect(one(db, `SELECT (has_table_privilege('poly_journal', 'public.provider_account', 'DELETE') OR has_table_privilege('poly_journal', 'public.provider_account', 'INSERT'))::text`)).toBe('false');
   });

@@ -105,7 +105,7 @@ describe('poly_worker on the import tables (K13, RC3)', () => {
     const ins = cols('poly_worker', 'public.provider_account', 'INSERT');
     expect(ins.length, 'positive: it can insert').toBeGreaterThan(0);
     for (const c of ['custodial_account_id', 'tracked']) expect(ins, `INSERT ${c}`).not.toContain(c);
-    expect(cols('poly_worker', 'public.provider_account', 'UPDATE')).toEqual(['name']);
+    expect(cols('poly_worker', 'public.provider_account', 'UPDATE'), 'POLY-253 0064: the first import clears first_import_from').toEqual(['first_import_from', 'name']);
   });
   it('import_batch: SELECT, INSERT, and UPDATE of status, finished_at and the three counts only [red if: the range or the connection is updatable]', () => {
     expect(cols('poly_worker', 'public.import_batch', 'SELECT')).toEqual(ALL('public.import_batch'));

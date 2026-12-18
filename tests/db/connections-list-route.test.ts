@@ -14,8 +14,8 @@ beforeAll(async () => { await H.init(); });
 afterAll(async () => { await H.close(); });
 const NF = refused(404, 'not_found');
 const TOP = ['canLink', 'canMap', 'connections', 'linkOn', 'providers']; // POLY-205 §6.3 adds linkOn
-const CONN = ['accounts', 'canUnlink', 'forReview', 'id', 'lastBatch', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'running', 'sourceType', 'state', 'unlinkedAt'];
-const ACCT = ['custodialAccountId', 'id', 'lastRow', 'name', 'numberMask', 'tracked'];
+const CONN = ['accounts', 'canUnlink', 'forReview', 'historyDays', 'id', 'lastBatch', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'running', 'sourceType', 'state', 'unlinkedAt'];
+const ACCT = ['accountType', 'custodialAccountId', 'historyFrom', 'id', 'institutionName', 'lastRow', 'name', 'numberMask', 'tracked']; // POLY-253 adds accountType, historyFrom, institutionName and the connection's historyDays
 const BATCH = ['duplicate', 'finishedAt', 'inserted', 'startedAt', 'status'];
 const FORBIDDEN = ['linkedByUserId', 'linked_by_user_id', 'enc', 'ciphertext', 'keyId', 'key_id', 'algVersion', 'alg_version', 'createdXid', 'created_xid', 'grantHash', 'grant_hash', 'requestedByUserId'];
 const keysDeep = (v: unknown, out: string[] = []): string[] => {

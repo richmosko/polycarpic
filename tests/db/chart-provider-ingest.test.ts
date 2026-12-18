@@ -11,6 +11,7 @@ const S = vi.hoisted(() => ({ txns: [] as unknown[] }));
 vi.mock('../../packages/import/src/adapters.ts', () => ({
   fakeAdapter: () => ({ id: 'fake', capabilities: ['transactions'], connect: async () => null, listAccounts: async () => [], fetchBalances: async () => [], revoke: async () => {}, fetchTransactions: async () => S.txns }),
   personaAdapterFor: () => null,
+  providerHistoryDays: () => null,
 }));
 
 let f: ImportFx;

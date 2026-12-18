@@ -15,12 +15,14 @@ import type { RequestHandler } from './$types';
 const log = createLogger({ service: 'web' });
 
 /** The refusal codes the map line carries (log.schema.json `refusal`); a failure that is not one of them is a 500 and logs no map_refused line. */
-const REFUSALS = new Set(['bad_date', 'hand_entry_after', 'feed_open', 'feed_overlap', 'import_posted', 'future_date', 'link_unavailable', 'step_up_required']);
+const REFUSALS = new Set(['hand_entry_after', 'feed_open', 'feed_overlap', 'import_posted', 'future_date', 'link_unavailable', 'step_up_required']);
 function refusalOf(e: unknown): string | null {
   if (isBusy(e)) return 'busy';
   if (e instanceof LedgerRefused) return 'not_found';
-  if (e instanceof LedgerInputError && REFUSALS.has(e.code)) return e.code;
-  return null;
+  if (!(e instanceof LedgerInputError)) return null;
+  // A missing or malformed feed start is answered 400 invalid, so it is logged as the code the caller reads.
+  if (e.code === 'bad_date') return 'invalid';
+  return REFUSALS.has(e.code) ? e.code : null;
 }
 
 export const PATCH: RequestHandler = ({ locals, params, request }) =>
