@@ -7,6 +7,7 @@ import type { Opener, Sealed } from '@poly/secrets';
 import { dbEnv } from './helpers/api';
 import { seedGrant } from './helpers/job';
 import { ID, importFixture, must, scratchEntity, seedAccount, seedConnection, seedRaw, seedBatch, type ImportFx } from './helpers/import';
+import { startTestParser, type TestParser } from './helpers/parser';
 
 // The stand-in for the opener (it opens nothing): it hands out the seeded plaintext for a connection, after an optional hook (used to revoke between the schedule read and the entry).
 const W = vi.hoisted(() => ({ grants: new Map<string, Uint8Array>(), beforeOpen: null as null | ((connectionId: string) => void) }));
@@ -23,8 +24,9 @@ vi.mock('../../packages/secrets/src/open.ts', () => ({
 
 let f: ImportFx;
 let db: string;
-let st: any; let dbm: any; let ingest: (tx: any, opener: Opener, target: { entityId: string; connectionId: string }, range: { from: string; to: string }) => Promise<{ inserted: number; duplicate: number; batchId: string }>;
+let st: any; let dbm: any; let ingest: (tx: any, opener: Opener, transport: unknown, target: { entityId: string; connectionId: string }, range: { from: string; to: string }) => Promise<{ inserted: number; duplicate: number; batchId: string }>;
 let refs: { ref: string; name: string }[];
+let P: TestParser;
 const M = ID.manager;
 const RANGE = { from: '2026-01-01', to: '2026-01-31' };
 const NEVER_OPEN = { use: async () => { throw new Error('the fake source must not open anything'); } } as unknown as Opener;
@@ -37,7 +39,7 @@ function target(entity: string) {
   for (const a of refs) seedAccount(db, entity, connectionId, a.ref, a.name);
   return { t: { entityId: entity, connectionId }, grant: seedGrant(db, entity, connectionId) };
 }
-const poll = (t: { entityId: string; connectionId: string }, grant: Buffer) => dbm.withSystem('import_poll', t, new Uint8Array(grant), (tx: any) => ingest(tx, NEVER_OPEN, t, RANGE));
+const poll = (t: { entityId: string; connectionId: string }, grant: Buffer) => dbm.withSystem('import_poll', t, new Uint8Array(grant), (tx: any) => ingest(tx, NEVER_OPEN, P.transport, t, RANGE));
 
 beforeAll(async () => {
   f = await importFixture();
@@ -50,8 +52,9 @@ beforeAll(async () => {
   ({ ingest } = (await import('../../packages/import/src/ingest.ts')) as any);
   const { fakeAdapter } = await import('../../packages/import/src/fake.ts');
   refs = (await fakeAdapter(NEVER_OPEN).listAccounts(SEALED)).map((a: any) => ({ ref: a.ref, name: a.name }));
+  P = await startTestParser({ env: true }); // the real importPoll below reads PARSER_SOCKET
 });
-afterAll(async () => { await st?.close?.(); await f?.close(); });
+afterAll(async () => { await P?.close(); await st?.close?.(); await f?.close(); });
 
 describe('a poll under the real marker', () => {
   it('first run inserts the fake source\'s rows for this connection only, closes its batch done with the counts, and writes the payloads [red if: the rows land under another scope, or the batch stays running]', async () => {
@@ -109,7 +112,8 @@ describe('a poll under the real marker', () => {
     const t = { entityId: f.S.entity, connectionId };
     const grant = seedGrant(db, f.S.entity, connectionId);
     let expected = 0;
-    for (const a of persona1.accounts) expected += (await adapter.fetchTransactions(null, a.ref, RANGE)).length;
+    const { parseInput } = await import('../../packages/parse/src/parse.ts');
+    for (const a of persona1.accounts) { const input = await adapter.fetchTransactionInput(null, a.ref, RANGE); expected += parseInput(input.format, input.bytes).length; }
     expect(expected, 'positive: the persona yields rows in the range').toBeGreaterThan(0);
     const first = await poll(t, grant);
     expect(first.inserted).toBe(expected);
@@ -124,7 +128,7 @@ describe('a poll under the real marker', () => {
   it('a revoked grant, a wrong grant: the poll writes nothing and the database refuses [red if: a run proceeds without a valid grant]', async () => {
     const a = target(f.S.entity);
     const before = count(`SELECT count(*) FROM public.raw_transaction`);
-    const wrong = dbm.withSystem('import_poll', a.t, new Uint8Array(32).fill(5), (tx: any) => ingest(tx, NEVER_OPEN, a.t, RANGE));
+    const wrong = dbm.withSystem('import_poll', a.t, new Uint8Array(32).fill(5), (tx: any) => ingest(tx, NEVER_OPEN, P.transport, a.t, RANGE));
     await expect(wrong).rejects.toThrow(/job grant refused/);
     expect(count(`SELECT count(*) FROM public.raw_transaction`)).toBe(before);
     must(`UPDATE app.job_grant SET revoked_at = now() WHERE connection_id = '${a.t.connectionId}'`, db);

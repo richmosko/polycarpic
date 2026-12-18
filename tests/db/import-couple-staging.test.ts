@@ -9,6 +9,7 @@ import { must } from './helpers/sql';
 import { dbEnv } from './helpers/api';
 import { PERSONAS, generatePersonaRows } from '../../packages/import/src/personas/index.ts';
 import type { PersonaProfile } from '../../packages/import/src/personas/profile.ts';
+import { startTestParser, type TestParser } from './helpers/parser';
 
 const H = harness();
 let w: WebApi;
@@ -22,11 +23,13 @@ type Who = { id: string; handle: string };
 const world = {} as { ann: Who; ben: Who; personA: string; personB: string; household: string; range: { from: string; to: string }; conn: Record<string, string> };
 const count = (sql: string) => Number(must(sql, H.db).rows[0]![0]);
 
+let P: TestParser;
 beforeAll(async () => {
   await H.init();
   w = await H.web('staging');
+  P = await startTestParser();
 }, 60_000);
-afterAll(async () => { await H.close(); });
+afterAll(async () => { await P?.close(); await H.close(); });
 
 const create = async (who: Who, name: string, type: 'person' | 'household', taxClassification: string) => {
   const r = await w.api('POST', '/api/v1/entities', { handle: who.handle, body: { name, type, taxClassification } });
@@ -97,7 +100,7 @@ describe('the staging steps, through the routes', () => {
       const grant = await createOpener({ ...binding, purpose: 'job_grant' }, ring);
       const cred = await createOpener({ ...binding, purpose: 'credential' }, ring);
       const target = { entityId: row.entityId, connectionId: row.connectionId };
-      await grant.use(row.grant, (g) => withSystem('import_poll', target, g, (tx: any) => ingest(tx, cred, target, range)));
+      await grant.use(row.grant, (g) => withSystem('import_poll', target, g, (tx: any) => ingest(tx, cred, P.transport, target, range)));
     }
     // Each entity holds exactly its persona's rows for the window, account by account.
     for (const [entity, id] of [[personA, ids.a], [personB, ids.b], [household, ids.h]] as const) {

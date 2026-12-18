@@ -73,7 +73,8 @@ beforeAll(async () => {
     CREATE TRIGGER qa196_count_insert BEFORE INSERT ON public.raw_transaction FOR EACH ROW EXECUTE FUNCTION qa196.count_insert();
     GRANT USAGE ON SCHEMA qa196 TO poly_worker; GRANT EXECUTE ON FUNCTION qa196.count_insert() TO poly_worker;`, db);
   const { serve } = await import('../../apps/parser/src/main.ts');
-  REAL_SOCK = join(dir, 'real.sock');
+  // its own directory: the real server treats any other entry beside its socket as residue (SC5) and exits 70
+  REAL_SOCK = join(mkdtempSync(join(dir, 'real-')), 'parser.sock');
   realParser = await (serve as any)(REAL_SOCK);
 }, 60_000);
 afterAll(async () => {

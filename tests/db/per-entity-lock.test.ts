@@ -17,6 +17,7 @@ import {
   GOVERNANCE, NOT_FOUND, ON_ITS_OWN, RLS, ROLE_NAMES, company, enrolAgain, expectRefusal, lockOnly, member, num, operatorReset, rowsAs,
   seatAs, seedBooks, sharedEntity, bankRow, tryAs, val, visibleTables, type Books, type Member, type Shared,
 } from './helpers/locked';
+import { startTestParser, type TestParser } from './helpers/parser';
 
 // T14: the real importPoll against the real database. The opener opens nothing (it hands out the seeded grant), and `ingest` is the
 // real one with a hook before it, so a reset can be committed after the job has entered its marker.
@@ -34,16 +35,20 @@ vi.mock('../../packages/import/src/index.ts', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../packages/import/src/index.ts')>();
   return {
     ...real,
-    ingest: async (tx: Parameters<typeof real.ingest>[0], opener: Parameters<typeof real.ingest>[1], target: Parameters<typeof real.ingest>[2], range: Parameters<typeof real.ingest>[3]) => {
+    // POLY-196: ingest(tx, opener, transport, target, range, limits?): the target is the fourth argument.
+    ingest: async (...args: Parameters<typeof real.ingest>) => {
+      const target = args[3];
       J.ingested.push(target.connectionId);
       await J.beforeIngest?.(target.connectionId);
-      return real.ingest(tx, opener, target, range);
+      return real.ingest(...args);
     },
   };
 });
 
 let db: string;
-beforeAll(() => { db = cloneMigrated(); uncapInstanceMail(db); });
+let P: TestParser;
+beforeAll(async () => { db = cloneMigrated(); uncapInstanceMail(db); P = await startTestParser({ env: true }); }); // POLY-196: the real importPoll reads PARSER_SOCKET
+afterAll(async () => { await P?.close(); });
 
 /** The positive case: the statement as `user` writes exactly one row. Rolled back, so each case starts from the same rows. */
 async function writesOne(user: string, sql: string, values: unknown[], o: { fresh?: boolean; db?: string } = {}): Promise<void> {

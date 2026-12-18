@@ -197,3 +197,53 @@ class LintGuardAgree(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Isolating(unittest.TestCase):
+    """security-conditions.md @ 34655431c, "Each check holds alone": the policy fixture widens the second check (the per-service `keys`, the
+    secret listing), and the case is judged by the guard's network rule directly (no policy load, so `_policy_self_check` does not run).
+    Only the check under test can then refuse; its plant admits the case."""
+
+    def setUp(self):
+        self.guard, self.Refusal = guard_module()
+        with open(REPO_POLICY, encoding="utf-8") as fh:
+            self.policy = json.load(fh)
+
+    def judge(self, pol, services):
+        with self.assertRaises(self.Refusal) as cm:
+            self.guard._networks(pol, {"services": services}, services)
+        return cm.exception.name
+
+    def admitted(self, pol, services):
+        self.guard._networks(pol, {"services": services}, services)
+
+    def parser_fixture(self, **sp):
+        pol = copy.deepcopy(self.policy["projects"]["staging"])
+        pol["services"]["parser"]["keys"] = sorted(set(pol["services"]["parser"]["keys"]) | set(sp.pop("keys", [])))
+        pol["services"]["parser"].update(sp)
+        return pol
+
+    def parser(self, **kv):
+        s = {"network_mode": "none", "environment": {k: "/run/parser/parser.sock" for k in self.policy["projects"]["staging"]["services"]["parser"]["env_keys"]}}
+        s.update(kv)
+        return {"parser": s}
+
+    def test_control_the_shipped_parser_is_admitted_by_the_network_rule(self):
+        self.admitted(self.parser_fixture(), self.parser())
+
+    def test_sc1_b_none_on_worker_with_network_mode_in_its_keys_is_refused_by_the_name_rule(self):
+        pol = copy.deepcopy(self.policy["projects"]["staging"])
+        pol["services"]["worker"]["keys"] = sorted(set(pol["services"]["worker"]["keys"]) | {"network_mode"})
+        self.assertNotIn("worker", pol.get("noNetwork") or [])
+        self.assertEqual(self.judge(pol, {"worker": {"network_mode": "none"}}), "guard-key")
+
+    def test_sc2_each_key_on_the_parser_with_its_policy_widened_is_refused_by_the_no_network_rule(self):
+        for label, sp, kv in [
+            ("a secret", {"keys": ["secrets"], "secrets": {"db_password_worker__worker": "/etc/polycarpic/secrets/db_password_worker"}}, {"secrets": [{"source": "db_password_worker__worker", "target": "db_password_worker"}]}),
+            ("a port", {"keys": ["ports"], "ports": [{"target": 9000, "published": "9000", "protocol": "tcp"}]}, {"ports": [{"target": 9000, "published": "9000", "protocol": "tcp"}]}),
+            ("an env_file", {"keys": ["env_file"], "env_files": ["/etc/polycarpic/staging-host.env"]}, {"env_file": ["/etc/polycarpic/staging-host.env"]}),
+            ("a dependency", {"keys": ["depends_on"]}, {"depends_on": {"postgres": {"condition": "service_started"}}}),
+            ("a network", {"keys": ["networks"], "networks": {"default": []}}, {"networks": {"default": None}}),
+        ]:
+            with self.subTest(label):
+                self.assertEqual(self.judge(self.parser_fixture(**sp), self.parser(**kv)), "guard-network")
