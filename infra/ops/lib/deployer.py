@@ -932,7 +932,7 @@ def _apply(project, ctx, rdir, digest, tag, commit, cur, first, owner, judged, r
             return _rollback_auto(project, ctx, digest, cur, owns, live_probe, run=run)
     code, _, _ = _compose(ctx, stack.up_argv(judged[project], project))
     _note(ctx, project, "up", digest)
-    up_ok = code == 0 and stack.wait_healthy(ctx, project, rdir, stack.services_for(project), extra=live_probe, judged=judged[project])
+    up_ok = code == 0 and stack.wait_healthy(ctx, project, rdir, stack.services_for(project, judged=judged[project]), extra=live_probe, judged=judged[project])
     if up_ok and owns:
         up_ok = stack.wait_healthy(ctx, "edge", rdir, ["caddy"], check_http=False, extra=live_probe, judged=judged["edge"])
     if up_ok:
@@ -1101,7 +1101,7 @@ def restore(project, ctx, ptr, owns=None, probe=None, keep=False):
     except Refusal:
         return False
     code, _, _ = _compose(ctx, stack.up_argv(pj, project))
-    ok = code == 0 and stack.wait_healthy(ctx, project, rdir, stack.services_for(project), extra=probe, judged=pj)
+    ok = code == 0 and stack.wait_healthy(ctx, project, rdir, stack.services_for(project, judged=pj), extra=probe, judged=pj)
     if owner:
         try:
             code = _edge_up(ctx, ej, ptr["digest"])

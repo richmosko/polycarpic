@@ -3,6 +3,7 @@
 Every compose argv fixes the project, the file and the env files itself; a release directory appears only as the value of
 `-f`, `--env-file` or `--project-directory` (S7). The host executes nothing from a release.
 """
+import json
 import os
 import re
 
@@ -109,8 +110,16 @@ def wait_healthy(ctx, project, rdir, services, wait=HEALTH_WAIT, check_http=True
         ctx.sleep(POLL)
 
 
-def services_for(project, edge=False):
-    svcs = ["postgres", "web", "auth", "worker", "parser"]
+def services_for(project, edge=False, judged=None):
+    """The long-running services the health wait expects. `parser` only when the judged render holds it, so a rollback to the last release without a
+    parser (the one before POLY-196) is judged on its own services and not left unhealthy for want of a container it never had."""
+    svcs = ["postgres", "web", "auth", "worker"]
+    try:
+        with open(judged.path, encoding="utf-8") as fh:
+            if "parser" in (json.load(fh).get("services") or {}):
+                svcs.append("parser")
+    except (AttributeError, OSError, ValueError, TypeError):
+        svcs.append("parser")  # an unreadable render is not a reason to skip a check
     return svcs + ["caddy"] if edge else svcs
 
 
