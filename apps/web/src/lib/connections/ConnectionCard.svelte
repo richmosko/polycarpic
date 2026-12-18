@@ -118,7 +118,7 @@
     </span>
     <span class="flex flex-none flex-wrap justify-end gap-1.5 max-[760px]:justify-start">
       <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs {badgeClass[badge.tone]}">
-        {#if badge.label === 'Unlinking'}<Icon name="unlink" class="size-3" />{:else}<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{/if}{badge.label}
+        {#if badge.label === 'Unlinking'}<Icon name="unlink" class="size-3" />{:else if badge.label === 'Syncing'}<Icon name="refresh-cw" class="size-3" />{:else}<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{/if}{badge.label}
       </span>
     </span>
   </div>
