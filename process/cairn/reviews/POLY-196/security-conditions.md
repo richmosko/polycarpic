@@ -5,6 +5,7 @@ Read against `ruling.md` @ 954a64fd9, both inventories, `test-plan.md`, ARCH 1.7
 The ruling stands except where a condition below adds to it; **SC3 and SC5 change the ruling's compose block** (no `/tmp` tmpfs; `pids_limit` is a gate; `ipc: none`, `cpus`, `memswap_limit` added).
 Thirteen conditions. Each names the test that proves it and the planted fault that must turn that test red for its own reason
 (the asserted code or message, never a bare failure). A plant run is read only against a green parent run of the same file.
+**Each check holds alone.** Where a second check would also refuse the case (the guard's per-service `keys` list, mostly), the test that proves the first check widens the second in its own fixture, so only the check under test can refuse. Two checks together are not enough: `keys` and `noNetwork` sit in the same installed policy and one edit can widen both.
 SECURITY 1.67.0 carries them as C-98 and threats T-116 to T-120.
 
 ## Boundary (compose, lint, guard)
@@ -14,12 +15,14 @@ One list: `compose-allow.json` `projects.<p>.noNetwork: ["parser"]`. The lint re
 Both lint checks change: the raw `BYPASS` loop and the rendered rule. The guard's `_networks` `fail("key")` admits `network_mode` only when `name in noNetwork` and the value is `"none"`.
 - Test: lint and guard cases, each asserting the rule id: `none` on `worker` → refused; `host`, `bridge`, `container:x`, `service:worker`, `None`, `" none"` on `parser` → refused; `network_mode: service:parser` on `worker` → refused; `none` on `parser` → admitted (control).
 - Plants: (a) guard drops the value test (name only) → `host` on `parser` admitted, red; (b) guard drops the name test (value only) → `none` on `worker` admitted, red; (c) lint keeps its own list in `policy.json` with `worker` added → the lint/guard agreement test red.
+- Isolating case for (b): a policy fixture whose `worker.keys` includes `network_mode`, judged directly (no policy load), `none` on `worker` → refused by the noNetwork name rule; plant (b) → admitted, red.
 
 **SC2. A no-network service carries nothing else, and the installed policy cannot say otherwise.**
 Guard, on load: a `noNetwork` entry with any `secrets`, `env_files`, `networks`, `ports`, or more than one bind → `guard-policy` refusal (the policy refuses itself).
 Guard and lint, on render: the parser with `networks`, `secrets`, `env_file`, `ports`, a second bind, `volumes_from`, `links`, `extra_hosts`, `dns`, `pid`, `uts`, `cgroup`, `userns_mode`, or any environment key but `PARSER_SOCKET` (`env_exact: ["PARSER_SOCKET"]`) → refused.
 - Test: one case per key, asserting the rule; one policy-load case per field.
 - Plants: delete the `secrets` check → `secrets: [db_password_worker__worker]` on `parser` admitted, red; delete `env_exact` → `DATABASE_HOST` admitted, red; delete the policy self-check → a policy granting `parser` a secret loads, red.
+- Isolating case for the `secrets` plant: a policy fixture whose `parser.keys` includes `secrets` and whose `parser.secrets` lists `db_password_worker__worker`, judged directly (the load-time self-check is not run), `secrets: [db_password_worker__worker]` on `parser` → refused by the no-network rule; plant → admitted, red. The same pattern for any other SC2 key whose plant stays green.
 
 **SC3. The parser's container pins, held by lint, guard and the running container.**
 `user` 10008:10008 / 10108:10108 (no other service has either id); `read_only`; `cap_drop: [ALL]`; `no-new-privileges:true`; `ulimits core 0`; `mem_limit` = `memswap_limit` (no swap); **`pids_limit` required (a gate: a fork bomb otherwise exhausts the box's pids); 32, or 64 if the recorded `pids.peak` exceeds 24 (ruling Addendum 2: the limit counts threads; child and health exec run with `--v8-pool-size=1`)**; **`ipc: none`** (no `/dev/shm`); **`cpus: 1`**; **no `tmpfs`** (SC5). All pinned values in the guard's `pins`, not keys alone.
