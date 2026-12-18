@@ -88,3 +88,44 @@ describe('T14: the unlink route', () => {
     expect(refusal(await del(w, stale(t.owner.id), t.e, ZERO))).toEqual(refused(429, 'too_many'));
   });
 });
+
+// POLY-204 scope 5 (ruling.md @ a7ce38417 §3 page data; lead decision 6): Retry unlink. The list's canAskAgain is true when the connection is
+// unlinking, its revoke request is at least ASK_AGAIN_AFTER_MS (120 s) old, and the caller may unlink it (an owner, or the manager who linked it).
+// The retry is the same DELETE, with unlink's second-step check. Red today: canAskAgain does not exist.
+describe('POLY-204: Retry unlink on a stuck connection', () => {
+  const ageRequest = (c: string, secs: number) => must(`UPDATE app.connection_request SET requested_at = now() - make_interval(secs => ${secs}) WHERE connection_id = '${c}' AND kind = 'revoke' AND done_at IS NULL`, H.db);
+  const askAgain = async (w: WebApi, who: { handle: string }, e: string, c: string) => {
+    const r = await w.api('GET', base(e), { handle: who.handle });
+    expect(r.status, r.text).toBe(200);
+    return r.body.connections.find((x: any) => x.id === c)?.canAskAgain;
+  };
+  it('owner and the linking manager: true at 121 s, false at 60 s; another manager and a viewer: false  [red if: the age or the who-rule is missing]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    expect((await del(w, t.manager.handle, t.e, c)).status).toBe(202);
+    ageRequest(c, 60);
+    expect(await askAgain(w, t.owner, t.e, c), 'inside the window').toBe(false);
+    ageRequest(c, 121);
+    expect([await askAgain(w, t.owner, t.e, c), await askAgain(w, t.manager, t.e, c), await askAgain(w, t.manager2, t.e, c), await askAgain(w, t.viewer, t.e, c)]).toEqual([true, true, false, false]);
+  });
+  it('a linked connection never offers it  [red if: canAskAgain ignores the state]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    expect(await askAgain(w, t.owner, t.e, c)).toBe(false);
+  });
+  it('the retry: the requester lost the role; the owner with a stale step-up is 403 step_up_required, with a fresh one 202 and the request re-stamped to the owner; canAskAgain is false again  [red if: the retry skips the second step, or does not re-stamp]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    expect((await del(w, t.manager.handle, t.e, c)).status).toBe(202);
+    must(`DELETE FROM public.membership WHERE entity_id = '${t.e}' AND user_id = '${t.manager.id}'`, H.db);
+    ageRequest(c, 300);
+    expect(await askAgain(w, t.owner, t.e, c)).toBe(true);
+    expect(refusal(await del(w, stale(t.owner.id), t.e, c))).toEqual(refused(403, 'step_up_required'));
+    expect((await del(w, t.owner.handle, t.e, c)).status).toBe(202);
+    expect(must(`SELECT requested_by_user_id::text, now() - requested_at < interval '1 minute' FROM app.connection_request WHERE connection_id = '${c}' AND kind = 'revoke' AND done_at IS NULL`, H.db).rows).toEqual([[t.owner.id, 't']]);
+    expect(await askAgain(w, t.owner, t.e, c)).toBe(false);
+  });
+});

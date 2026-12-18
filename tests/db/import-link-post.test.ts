@@ -99,9 +99,10 @@ describe('POST: a link with a valid recipient key', () => {
     expect(r.body.accounts).toHaveLength(3);
     for (const a of r.body.accounts) {
       expect(Object.keys(a).sort()).toEqual(['accountType', 'custodialAccountId', 'historyFrom', 'id', 'institutionName', 'name', 'numberMask', 'tracked']);
-      expect(a).toMatchObject({ tracked: true, custodialAccountId: null });
+      expect(a, 'POLY-204: not tracked until the user chooses').toMatchObject({ tracked: false, custodialAccountId: null });
     }
     expect(rowsOf(t.e)).toBe(JSON.stringify([1, 3, 1, 1]));
+    expect(one(`SELECT count(*) FILTER (WHERE tracked) FROM public.provider_account WHERE connection_id = '${r.body.connection.id}'`), 'POLY-204: the stored rows too').toBe('0');
     // RC1: the linker is the caller, taken by the database from the marker.
     expect(one(`SELECT linked_by_user_id FROM public.provider_connection WHERE id = '${r.body.connection.id}'`)).toBe(t[who].id);
     // the fake source stores no credential (CHECK), and the connection row's sealed columns are NULL

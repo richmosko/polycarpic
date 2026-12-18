@@ -152,7 +152,7 @@ export async function exportWorld(db: string): Promise<ExportWorld> {
   const chk = await api('POST', `/api/v1/entities/${e2}/custodial-accounts`, { handle: w.owner.handle, body: { name: 'checking B', institution: 'Bank B', accountType: 'checking' } });
   expect(chk.status, chk.text).toBe(201);
   const connection = one(db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${e2}', 'fake', 'aggregator', '${w.owner.id}') RETURNING id`);
-  const providerAccount = one(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${e2}', '${connection}', 'fake-b-001', 'Acct B', '${chk.body.id}') RETURNING id`);
+  const providerAccount = one(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${e2}', '${connection}', 'fake-b-001', 'Acct B', '${chk.body.id}', true) RETURNING id`);
   const batch = one(db, `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${e2}', '${connection}', 'done', DATE '2026-01-01', DATE '2026-01-31', now()) RETURNING id`);
   const cash = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e2}' AND custodial_account_id = '${chk.body.id}'`);
   const b: World = { ...w, e: e2, custodial: chk.body.id, cash, income: await categoryOf(db, e2, w.owner.handle, 'income', 'Wages', 'ordinary_income'), expenses: await categoryOf(db, e2, w.owner.handle, 'living_expense', 'Groceries', 'not_deductible'), suspense: acctByKey(db, e2, 'suspense').id, connection, providerAccount, batch };
