@@ -322,12 +322,12 @@ class Status(OpsTest):
             self.assertTrue(l.endswith(shown), l)
 
     def test_app_digest_falls_back_to_the_image_id_when_the_reference_has_no_digest(self):
-        self.refs = {"web": "ghcr.io/x/y:v1", "auth": "ghcr.io/x/y:v1", "worker": "ghcr.io/x/y:v1"}
+        self.refs = {"web": "ghcr.io/x/y:v1", "auth": "ghcr.io/x/y:v1", "worker": "ghcr.io/x/y:v1", "parser": "ghcr.io/x/y:v1"}
         self.assertEqual(self.find(self.go(), "app", "prod"), line("OK", "app", "prod", "sha256:cdcdcdcdcdcd, deployed 2026-11-22 18:21Z (19 m)"))
 
     def test_app_red_for_each_unhealthy_stopped_or_missing_service(self):
-        ok = {"postgres": ("running", "healthy"), "web": ("running", "healthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy")}
-        for svc, bad in (("web", ("running", "unhealthy")), ("postgres", ("running", "starting")), ("worker", ("exited", "")), ("auth", None)):
+        ok = {"postgres": ("running", "healthy"), "web": ("running", "healthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy"), "parser": ("running", "healthy")}
+        for svc, bad in (("web", ("running", "unhealthy")), ("postgres", ("running", "starting")), ("worker", ("exited", "")), ("auth", None), ("parser", ("running", "unhealthy"))):
             self.prod = dict(ok)
             if bad is None:
                 del self.prod[svc]
@@ -338,7 +338,7 @@ class Status(OpsTest):
             self.assertIn(svc, l)
 
     def test_app_no_health_check_running_is_ok_and_differing_images_are_red(self):
-        self.prod = {"postgres": ("running", "healthy"), "web": ("running", ""), "auth": ("running", "healthy"), "worker": ("running", "healthy")}
+        self.prod = {"postgres": ("running", "healthy"), "web": ("running", ""), "auth": ("running", "healthy"), "worker": ("running", "healthy"), "parser": ("running", "healthy")}
         self.assertTrue(self.find(self.go(), "app", "prod").startswith("OK   app       prod     "))
         self.prod = None
         self.refs = {"auth": "ghcr.io/richmosko/polycarpic@sha256:" + "ee" * 32}

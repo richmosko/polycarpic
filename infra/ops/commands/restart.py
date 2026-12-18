@@ -1,7 +1,7 @@
 """restart: restart services of the project and wait for them to be healthy (R9)."""
 from lib import compose, sauth
 
-HELP = "restart services (postgres web auth worker; caddy on prod) and wait for health (--staging for staging)"
+HELP = "restart services (postgres web auth worker parser; caddy on prod) and wait for health (--staging for staging)"
 WAIT = 120
 
 

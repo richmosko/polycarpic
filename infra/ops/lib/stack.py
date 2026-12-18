@@ -13,7 +13,7 @@ HEALTH_WAIT = 120
 POLL = 5
 FETCH = "fetch('http://127.0.0.1:3000/api/v1/health',{signal:AbortSignal.timeout(5000)}).then(r=>{console.log(r.status);process.exit(0)}).catch(()=>process.exit(1))"
 PREMIGRATION = re.compile(r"premigration-set [0-9]{8}T[0-9]{6}Z dump-[^ =]+\.age=[0-9a-f]{64} globals-[^ =]+\.age=[0-9a-f]{64}")
-APP_SERVICES = ("migrate", "web", "auth", "worker")
+APP_SERVICES = ("migrate", "web", "auth", "worker", "parser")
 
 
 def base(judged, project=None):
@@ -79,7 +79,7 @@ def wait_healthy(ctx, project, rdir, services, wait=HEALTH_WAIT, check_http=True
     """R7: every long-running service running, healthy and on this release's image; then web answers 200 on its health route.
     `extra`, when given, is one more thing that must be true in the same poll (the probe through Caddy, A13)."""
     env = refs(rdir)
-    want = {"postgres": env["POLY_POSTGRES_IMAGE"], "web": env["POLY_APP_IMAGE"], "auth": env["POLY_APP_IMAGE"], "worker": env["POLY_APP_IMAGE"],
+    want = {"postgres": env["POLY_POSTGRES_IMAGE"], "web": env["POLY_APP_IMAGE"], "auth": env["POLY_APP_IMAGE"], "worker": env["POLY_APP_IMAGE"], "parser": env["POLY_APP_IMAGE"],
             "caddy": env["POLY_CADDY_IMAGE"]}
     start = ctx.epoch()
 
@@ -110,7 +110,7 @@ def wait_healthy(ctx, project, rdir, services, wait=HEALTH_WAIT, check_http=True
 
 
 def services_for(project, edge=False):
-    svcs = ["postgres", "web", "auth", "worker"]
+    svcs = ["postgres", "web", "auth", "worker", "parser"]
     return svcs + ["caddy"] if edge else svcs
 
 

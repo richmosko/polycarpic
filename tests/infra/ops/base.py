@@ -374,8 +374,8 @@ def inspect_json(ref=APP_REF, created="2026-11-22T18:21:00.000000000Z", started=
 
 
 def stack(runner, project="prod", services=None, refs=None, created=None, started=None, restarts=None, pids=None):
-    """Install the ps and inspect answers for one compose project. services default: postgres, web, auth, worker running and healthy."""
-    services = services if services is not None else {"postgres": ("running", "healthy"), "web": ("running", "healthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy")}
+    """Install the ps and inspect answers for one compose project. services default: postgres, web, auth, worker, parser running and healthy."""
+    services = services if services is not None else {"postgres": ("running", "healthy"), "web": ("running", "healthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy"), "parser": ("running", "healthy")}
     proj = "polycarpic-" + project
     names = {s: "%s-%s-1" % (proj, s) for s in services}
     runner.on(("compose", "-p", proj, "ps", "-a", "--format", "json"), out=ps_json(services, names))

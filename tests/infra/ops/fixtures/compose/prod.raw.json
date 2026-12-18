@@ -399,6 +399,53 @@
       },
       "user": "10006:10006"
     },
+    "parser": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "parser"
+      ],
+      "environment": {
+        "PARSER_SOCKET": "/run/parser/parser.sock"
+      },
+      "healthcheck": {
+        "interval": "60s",
+        "test": [
+          "CMD",
+          "/app/bin/polycarpic",
+          "parser",
+          "health"
+        ],
+        "timeout": "5s"
+      },
+      "image": "${POLY_APP_IMAGE:?}",
+      "mem_limit": "128m",
+      "network_mode": "none",
+      "pids_limit": 32,
+      "read_only": true,
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp"
+      ],
+      "ulimits": {
+        "core": 0
+      },
+      "user": "10008:10008",
+      "volumes": [
+        {
+          "bind": {
+            "create_host_path": true
+          },
+          "source": "/srv/polycarpic/parser-prod",
+          "target": "/run/parser",
+          "type": "bind"
+        }
+      ]
+    },
     "postgres": {
       "cap_drop": [
         "ALL"
@@ -689,6 +736,7 @@
         "DATABASE_PORT": "5432",
         "DATABASE_SSLMODE": "disable",
         "DATABASE_USER": "poly_worker",
+        "PARSER_SOCKET": "/run/parser/parser.sock",
         "PLAID_ENV": "production",
         "RESEND_API_KEY_FILE": "/run/secrets/resend_api_key"
       },
@@ -732,7 +780,18 @@
       "ulimits": {
         "core": 0
       },
-      "user": "10002:10002"
+      "user": "10002:10002",
+      "volumes": [
+        {
+          "bind": {
+            "create_host_path": true
+          },
+          "read_only": true,
+          "source": "/srv/polycarpic/parser-prod",
+          "target": "/run/parser",
+          "type": "bind"
+        }
+      ]
     }
   },
   "x-app-image": "${POLY_APP_IMAGE:?}",

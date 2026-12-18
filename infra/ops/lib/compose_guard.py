@@ -456,7 +456,7 @@ def _service(sp, name, svc, raw_svc, plain, images, rdir, bind_addr):
         fail("pinned")
     if svc.get("image") != images.get(sp["image"]):
         fail("image")
-    for k in ("logging", "ulimits", "mem_limit", "tmpfs"):  # F14: these values are pinned as well as their keys; a missing pin means the key must be absent
+    for k in ("logging", "ulimits", "mem_limit", "tmpfs", "pids_limit"):  # F14: these values are pinned as well as their keys; a missing pin means the key must be absent
         if svc.get(k) != sp.get("pins", {}).get(k):
             fail("pinned")
     if sp.get("env_exact") is not None:  # S20: `{$NAME}` is substituted before the Caddyfile is parsed, so its environment is exactly the three `${NAME:?}` forms
@@ -563,5 +563,15 @@ def _networks(pol, plain, services):
                 fail("network")
             if set(cfg or {}) - {"aliases"}:
                 fail("network")
-        if svc.get("network_mode"):
+        # POLY-196: `network_mode` is allowed only as the exact value the policy names for the service (`none`, the parser sandbox), and a service so named
+        # joins no network and holds no secret, port, env_file or file-or-database variable
+        want = pol["services"][name].get("network_mode")
+        if svc.get("network_mode") != want:
             fail("key")
+        if want is not None:
+            if want != "none" or joined or svc.get("secrets") or svc.get("ports") or svc.get("env_file") or svc.get("depends_on") or svc.get("dns"):
+                fail("network")
+            env = svc.get("environment") or {}
+            keys = list(env) if isinstance(env, dict) else [str(e).split("=", 1)[0] for e in env]
+            if any(k.endswith("_FILE") or k.startswith("DATABASE_") for k in keys):
+                fail("env")

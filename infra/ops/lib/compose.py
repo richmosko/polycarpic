@@ -7,7 +7,7 @@ SECRET_LINE = re.compile(r"  ([a-z0-9_]+)__([a-z0-9-]+): \{file: (/\S+)\}")
 SECRET_ROOT = {"prod": "/etc/polycarpic/secrets/", "staging": "/etc/polycarpic/staging-secrets/"}
 FILES = {"prod": ("prod.yml", "edge.yml"), "staging": ("staging.yml",)}
 GIDS = {"postgres": 999, "web": 10001, "worker": 10002, "migrate": 10003, "backup": 10004, "uploader": 10005,
-        "operator": 10006, "auth": 10007, "caddy": 10010}
+        "operator": 10006, "auth": 10007, "parser": 10008, "caddy": 10010}
 
 
 def gid(project, service):
@@ -17,7 +17,7 @@ def gid(project, service):
     return number + 100 if project == "staging" and number not in (0, 999) else number
 
 
-LONG_RUNNING = ("postgres", "web", "auth", "worker", "caddy")
+LONG_RUNNING = ("postgres", "web", "auth", "worker", "parser", "caddy")
 
 
 class ComposeError(Exception):

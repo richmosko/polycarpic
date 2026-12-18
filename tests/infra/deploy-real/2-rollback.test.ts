@@ -56,10 +56,10 @@ suite('T-real part 2: a release whose web never answers is rolled back', () => {
       expect(stateFile('in-progress'), 'no mark is left').toBeNull();
       expect((stateFile('current') ?? '').split(' ')[0], 'release 1 is still current').toBe(first);
       expect(stateFile('quarantine') ?? '', 'a box fault bans no digest').not.toContain(second);
-      const imgs = Object.entries(containerImages()).filter(([n]) => /-(web|auth|worker)-/.test(n));
+      const imgs = Object.entries(containerImages()).filter(([n]) => /-(web|auth|worker|parser)-/.test(n));
       expect(imgs.length).toBeGreaterThanOrEqual(3);
       for (const [n, i] of imgs) expect(i, `${n} runs release 1`).toBe(i.replace(/@.*/, '') + '@' + first);
-      for (const c of containers().filter((x) => /-(web|auth|worker|postgres)-/.test(x.name))) expect(c.status, c.name).toMatch(/\(healthy\)/);
+      for (const c of containers().filter((x) => /-(web|auth|worker|parser|postgres)-/.test(x.name))) expect(c.status, c.name).toMatch(/\(healthy\)/);
     } finally {
       putRoot(vfile, original!);
       root(['rm', '-f', `${STATE}/interrupted`, `${STATE}/alert`]);

@@ -177,7 +177,7 @@ class RestoreNeedsNoWrite(u.Helpers):
         self.assertEqual((self.state("staging", "in-progress") or "").strip(), x2, "%s: the mark is still there" % what)
         self.assertIn(x2, self.state("staging", "quarantine") or "", "%s: the candidate is quarantined" % what)
         stopped = sorted(e[1] for e in self.world.stop_log if e[0] == "stop")
-        self.assertEqual(stopped, ["cid-polycarpic-staging-%s-1" % s for s in ("auth", "web", "worker")], "%s: the candidate's three are stopped, not Postgres" % what)
+        self.assertEqual(stopped, ["cid-polycarpic-staging-%s-1" % s for s in ("auth", "parser", "web", "worker")], "%s: the candidate's four are stopped, not Postgres" % what)
         self.assertEqual(self.alert_name("staging"), "rollback-unhealthy", what)
 
     def test_a_restore_that_must_save_and_cannot_with_a_changed_environment_is_refused_and_the_old_release_is_not_upped(self):

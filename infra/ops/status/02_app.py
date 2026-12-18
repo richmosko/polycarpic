@@ -1,11 +1,11 @@
-"""status item app: the four long-running services of each project, healthy and on one image (R7)."""
+"""status item app: the five long-running services of each project, healthy and on one image (R7)."""
 import re
 
 from lib import compose, ts
 from lib.out import Line, stamp
 
 PROJECTS = ("prod", "staging")
-NEED = ("postgres", "web", "auth", "worker")
+NEED = ("postgres", "web", "auth", "worker", "parser")
 
 
 def _word(text):
@@ -75,12 +75,12 @@ def _one(ctx, project):
             bad.append("%s %s" % (svc, _word(r.get("Health"))))
     if bad:
         return Line("RED", "app", project, ", ".join(bad))
-    info = {s: compose.inspect(ctx, by[s].get("Name", "")) for s in ("web", "auth", "worker")}
+    info = {s: compose.inspect(ctx, by[s].get("Name", "")) for s in ("web", "auth", "worker", "parser")}
     memory = _auth_memory(ctx, info["auth"])
     if memory:
         return Line("RED", "app", project, ", ".join(memory))
     if len({compose.image_ref(i) for i in info.values()}) != 1:
-        return Line("RED", "app", project, "web, auth and worker run different images")
+        return Line("RED", "app", project, "web, auth, worker and parser run different images")
     created = ts.parse_docker((info["web"] or {}).get("Created", ""))
     when = "deployed %s (%s)" % (stamp(created), ts.age(ctx.epoch() - created)) if created is not None else "deployed ?"
     return Line("OK", "app", project, "%s, %s" % (_digest(info["web"]), when))

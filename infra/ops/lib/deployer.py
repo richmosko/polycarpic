@@ -110,7 +110,7 @@ def clear_transient(ctx, project):
 
 
 # ---- F2, R1: an interrupted run (power loss, systemd's kill, Ctrl-C) is found by `in-progress`, which is kept by default
-STOP_SERVICES = ("web", "auth", "worker")
+STOP_SERVICES = ("web", "auth", "worker", "parser")
 STOP_CLIENT = 60
 MARK_HELP = "in-progress is malformed; after checking: sudo rm /var/lib/polycarpic/state/deploy/%s/in-progress"
 
@@ -163,7 +163,7 @@ def _keep_ref(project, ctx, cur):
 
 
 def stand_down(project, ctx, keep_ref=None):
-    """R1.2: stop (never `down`, `rm` or remove) this project's `web`, `auth`, `worker` (edge: `caddy`) except containers of `keep_ref`, which is `current`'s
+    """R1.2: stop (never `down`, `rm` or remove) this project's `web`, `auth`, `worker`, `parser` (edge: `caddy`) except containers of `keep_ref`, which is `current`'s
     own reference; Postgres stays. Read back by a second listing, never by the exit code. -> True when nothing but a kept container is shown running."""
     cproject = "polycarpic-" + project
     services = ("caddy",) if project == "edge" else STOP_SERVICES

@@ -58,7 +58,7 @@ class StandDown(Base):
         fail_up_of(self.world, x1)
         r = self.deploy("staging")
         self.assertEqual((r.rc, last(r)), (1, "deploy: rollback-unhealthy"), r.err)
-        self.assertEqual(stopped_services(self.world), ["auth", "web", "worker"], "the candidate's three, not postgres")
+        self.assertEqual(stopped_services(self.world), ["auth", "parser", "web", "worker"], "the candidate's four, not postgres")
         no_removal(self, self.world)
         self.assertEqual((self.state("staging", "in-progress") or "").strip(), x2, "mark kept")
         self.assertEqual(self.alert_name("staging"), "rollback-unhealthy")
@@ -129,7 +129,7 @@ class FirstDeployCut(Base):
         x = self.cut_first_deploy(KeyboardInterrupt())
         with self.assertRaises(KeyboardInterrupt):
             self.deploy("staging", cmd="first-deploy")
-        self.assertEqual(stopped_services(self.world), ["auth", "web", "worker"], "postgres stays")
+        self.assertEqual(stopped_services(self.world), ["auth", "parser", "web", "worker"], "postgres stays")
         no_removal(self, self.world)
         self.assertEqual(self.alert_name("staging"), "interrupted")
         self.world.raise_cmd = {}
@@ -149,7 +149,7 @@ class FirstDeployCut(Base):
         self.world.stop_log.clear()
         r = self.deploy("staging", cmd="first-deploy")
         self.assertEqual(r.rc, 0, r.err)
-        self.assertEqual(stopped_services(self.world), ["auth", "web", "worker"], "the next run stopped the never-healthy candidate before its own `up`")
+        self.assertEqual(stopped_services(self.world), ["auth", "parser", "web", "worker"], "the next run stopped the never-healthy candidate before its own `up`")
         self.assertEqual(self.state("staging", "current").split()[0], x)
 
     def test_a_first_deploy_that_ends_unhealthy_without_a_cut_is_stopped_too(self):
@@ -161,7 +161,7 @@ class FirstDeployCut(Base):
         self.world.hang = {"exec"}
         self.world.hang_from = len(self.world.up_marks) + 1  # after Postgres's `up`
         self.deploy("staging", cmd="first-deploy")
-        self.assertEqual(stopped_services(self.world), ["auth", "web", "worker"])
+        self.assertEqual(stopped_services(self.world), ["auth", "parser", "web", "worker"])
 
     def test_sighup_and_sigterm_take_ctrl_cs_path_and_the_handlers_are_put_back(self):
         """mutants: the SIGHUP handler removed; the SIGTERM handler removed; not put back"""
@@ -191,7 +191,7 @@ class FirstDeployCut(Base):
             except BaseException:
                 pass
             self.assertEqual((signal.getsignal(signal.SIGHUP), signal.getsignal(signal.SIGTERM)), before, "%s: handlers put back" % sig.name)
-            self.assertEqual(stopped_services(self.world), ["auth", "web", "worker"], "%s: stopped" % sig.name)
+            self.assertEqual(stopped_services(self.world), ["auth", "parser", "web", "worker"], "%s: stopped" % sig.name)
             self.assertEqual(self.alert_name("staging"), "interrupted", sig.name)
 
 

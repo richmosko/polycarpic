@@ -16,7 +16,7 @@ const KINDS = ['edge', 'prod', 'staging'];
 const violations = [];
 const SERVICE_EXEC = {
   postgres: { command: ['postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf'] },
-  web: { command: ['web'] }, auth: { command: ['auth'] }, worker: { command: ['worker'] }, migrate: { command: ['migrate'] },
+  web: { command: ['web'] }, auth: { command: ['auth'] }, worker: { command: ['worker'] }, migrate: { command: ['migrate'] }, parser: { command: ['parser'] },
   operator: { entrypoint: ['/app/bin/polycarpic', 'cli'] },
 };
 const v = (id, file, msg) => violations.push(`[${id}] ${file}: ${msg}`);
@@ -78,6 +78,7 @@ const renderEnv = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', 
 for (const k of ['POLY_POSTGRES_IMAGE', 'POLY_BIND_ADDR']) if (process.env[k]) renderEnv[k] = process.env[k];
 for (const k of ['DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT', 'XDG_RUNTIME_DIR']) if (process.env[k]) renderEnv[k] = process.env[k];
 
+const noNetwork = new Set(policy.noNetwork ?? []);
 const BYPASS = { network_mode: 'network-mode', privileged: 'privileged', cap_add: 'cap-add', devices: 'devices', sysctls: 'sysctls', extra_hosts: 'extra-hosts', links: 'links', external_links: 'links', group_add: 'group-add', build: 'no-build', extends: 'bypass' };
 const SECRETISH = /(SECRET|PASSWORD|PASSWD|TOKEN|KEY|CREDENTIAL|DSN|DATABASE_URL)/;
 const varsIn = (s) => [...String(s).matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]);
@@ -116,7 +117,17 @@ for (const [kind, path] of Object.entries(files)) {
   try { raw = parse(readFileSync(path, 'utf8'), { merge: true }) ?? {}; } catch (e) { v('render-error', rel, `YAML: ${e.message}`); continue; }
   if (raw.include) v('bypass', rel, 'include is not allowed');
   for (const [sn, s] of Object.entries(raw.services ?? {})) {
-    for (const [key, id] of Object.entries(BYPASS)) if (s[key] !== undefined) v(id, rel, `${sn}: ${key} is not allowed`);
+    // POLY-196: `network_mode` is allowed only as the exact value `none`, only on a service `policy.noNetwork` names, and such a service holds no network, secret, env_file, port or secret-bearing variable
+    for (const [key, id] of Object.entries(BYPASS)) {
+      if (key === 'network_mode' && s[key] === 'none' && noNetwork.has(sn)) continue;
+      if (s[key] !== undefined) v(id, rel, `${sn}: ${key} is not allowed`);
+    }
+    if (noNetwork.has(sn)) {
+      if (s.network_mode !== 'none') v('no-network', rel, `${sn}: a no-network service must set network_mode: none`);
+      for (const key of ['networks', 'secrets', 'env_file', 'ports', 'depends_on', 'links', 'extra_hosts', 'dns']) if (s[key] !== undefined) v('no-network', rel, `${sn}: ${key} is not allowed on a no-network service`);
+      const envKeys = Array.isArray(s.environment) ? s.environment.map((e) => String(e).split('=')[0]) : Object.keys(s.environment ?? {});
+      for (const ek of envKeys) if (/_FILE$/.test(ek) || /^DATABASE_/.test(ek)) v('no-network', rel, `${sn}: environment ${ek} is not allowed on a no-network service`);
+    }
     for (const key of ['pid', 'ipc', 'userns_mode']) if (s[key] === 'host') v('host-namespace', rel, `${sn}: ${key}: host`);
     // S27: the whole env_file list, empty included, read from the raw YAML: same length and order, each path the exact string, only `path` and `required: true`
     {
@@ -243,7 +254,8 @@ for (const [kind, cfg] of Object.entries(rendered)) {
     if (!s.healthcheck || s.healthcheck.disable || !list(s.healthcheck.test).length) v('healthcheck', rel, `${at}: healthcheck required`);
     if (!/@sha256:[0-9a-f]{64}$/.test(String(s.image ?? ''))) v('image-digest', rel, `${at}: image must end @sha256:<64 hex> (got ${s.image})`);
     if (s.build) v('no-build', rel, `${at}: build: not allowed`);
-    if (s.network_mode) v('network-mode', rel, `${at}: network_mode`);
+    if (s.network_mode && !(s.network_mode === 'none' && noNetwork.has(sn))) v('network-mode', rel, `${at}: network_mode`);
+    if (noNetwork.has(sn) && (list(Object.keys(s.networks ?? {})).length || list(s.secrets).length || list(s.ports).length)) v('no-network', rel, `${at}: a no-network service joins no network and holds no secret or port`);
     for (const key of ['pid', 'ipc', 'userns_mode']) if (s[key] === 'host') v('host-namespace', rel, `${at}: ${key}: host`);
     if (s.privileged) v('privileged', rel, `${at}: privileged`);
     if (list(s.cap_add).length) v('cap-add', rel, `${at}: cap_add`);

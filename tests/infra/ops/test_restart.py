@@ -21,7 +21,7 @@ class Restart(OpsTest):
 
     def test_unknown_service_exits_2_listing_the_valid_names_and_runs_nothing(self):
         r = self.go(["frobnicate"], {})
-        self.assertEqual((r.rc, r.err, r.runner.calls), (2, "restart: unknown service frobnicate; available: auth, caddy, postgres, web, worker\n", []))
+        self.assertEqual((r.rc, r.err, r.runner.calls), (2, "restart: unknown service frobnicate; available: auth, caddy, parser, postgres, web, worker\n", []))
 
     def test_profiled_and_staging_only_names_are_unknown(self):
         for argv in (["operator"], ["migrate"], ["--staging", "caddy"], ["-x"]):

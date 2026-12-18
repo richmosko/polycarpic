@@ -45,7 +45,7 @@ gid_of() { # service [secrets root]
   local g
   case "$1" in
     postgres) g=999 ;; web) g=10001 ;; worker) g=10002 ;; migrate) g=10003 ;; backup) g=10004 ;;
-    uploader) g=10005 ;; operator) g=10006 ;; auth) g=10007 ;; caddy) g=10010 ;; host) g=0 ;;
+    uploader) g=10005 ;; operator) g=10006 ;; auth) g=10007 ;; parser) g=10008 ;; caddy) g=10010 ;; host) g=0 ;;
     *) g='' ;;
   esac
   local root=${2:-}
@@ -239,6 +239,12 @@ expect_inflight_acl=$(printf '%s\n' 'default:group::---' 'default:mask::r--' 'de
 for d in pg-prod pg-staging; do
   got=$(stat -c '%a %u:%g' "$DATA/$d" 2> /dev/null || echo missing)
   [ "$got" = "700 999:999" ] || h7="$h7 $d is $got (want 700 999:999);"
+done
+# POLY-196: the parser sandbox's socket directories (provision.sh carries the same values). The socket inside is the parser's, made by it.
+for pair in parser-prod:2750:10008:10002 parser-staging:2750:10108:10102; do
+  d=${pair%%:*}; rest=${pair#*:}; want_mode=${rest%%:*}; want_own=${rest#*:}
+  got=$(stat -c '%a %u:%g' "$DATA/$d" 2> /dev/null || echo missing)
+  [ "$got" = "$want_mode $want_own" ] || h7="$h7 $d is $got (want $want_mode $want_own);"
 done
 for pair in spool/wal:999:999 spool/dump:10004:10004 spool/premigration:10004:10004; do
   d=${pair%%:*}; own=${pair#*:}
