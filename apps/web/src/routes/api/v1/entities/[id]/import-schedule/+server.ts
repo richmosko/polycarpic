@@ -29,7 +29,8 @@ export const PUT: RequestHandler = ({ locals, params, request }) =>
     limit('schedule', locals, request);
     const entityId = entityOf(params);
     if (!entityId) return refuse(404, 'not_found');
-    if (!(await withEntityRead(handle, (tx) => canChangeImportSchedule(tx, entityId)))) return refuse(404, 'not_found');
+    // POLY-244: a write handler never opens the read settings; the standing check is its own session transaction.
+    if (!(await withSession(handle, (tx) => canChangeImportSchedule(tx, entityId)))) return refuse(404, 'not_found');
     const body = await readBody(request, importScheduleBody);
     try {
       const saved = await withSession(handle, (tx) => writeImportSchedule(tx, entityId, body.schedule));
