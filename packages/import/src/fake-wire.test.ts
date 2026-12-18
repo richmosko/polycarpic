@@ -30,7 +30,7 @@ async function through(adapter: any, refs: string[], range = RANGE) {
     const parsed = parseInput(input.format, input.bytes);
     const checked = validateRows(parsed, { accountRef: ref, range });
     if (!checked.ok) throw new Error(`the fake's own rows were refused: ${checked.code} ${JSON.stringify(checked.first)}`);
-    for (const t of checked.rows as any[]) tuples.push(JSON.stringify([t.providerAccountRef, t.postedDate, t.amount, t.currency, t.payee, t.memo, t.providerTxnId, t.providerCategory ?? null, t.payload]));
+    for (const t of checked.rows as any[]) tuples.push(JSON.stringify([ref, t.postedDate, t.amount, t.currency, t.payee, t.memo, t.providerTxnId, t.providerCategory ?? null, t.payload]));
   }
   tuples.sort();
   return { n: tuples.length, sha: createHash('sha256').update(tuples.join('\n')).digest('hex'), maxBytes };

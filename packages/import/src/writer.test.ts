@@ -1,8 +1,10 @@
 // POLY-196 (ruling.md @ 954a64fd §5 writer.ts, §1 C7/Q3/Q5): validateRows is pure; every row of an answer is checked, the refused ones
 // counted, and the first named by index and field, never by value. Each refusal asserts its code AND its field, beside a passing neighbour, so
-// deleting one check turns its own case red. Titles end [red if: <wrong build>]. Red today: writer.ts does not exist.
-// ASSUMED (the ruling leaves these open; backend says if the build differs): `first.field` names the key for a missing or unknown key and the
-// field for a wrong type; payload depth counts the payload object itself as 1; a refused row's `first.field` for a non-object row is null.
+// deleting one check turns its own case red. Addendum 1: a repeated providerTxnId in one answer is row_duplicate. Addendum 2 / seceng SC8:
+// no cut, code points, NFC expansion, depth walk bounded, the widened CONTROLS class. Titles end [red if: <wrong build>].
+// Seam @ 6bb8dc495: `first.field` names a missing key or a wrong-typed field, and is null for an unknown key (its name is hostile text, never
+// reported) and for a row that is not an object; payload depth: the payload object is 1 and every value one deeper (a leaf counts);
+// CleanRow carries no providerAccountRef (it equals the ask).
 import { describe, expect, it } from 'vitest';
 import { validateRows, type RowAsk } from './writer.ts';
 
@@ -25,18 +27,17 @@ const refused = (rows: unknown[], ask: RowAsk = ASK) => {
 /** One bad row, alone: its code and field. */
 const one = (bad: unknown, ask: RowAsk = ASK) => { const r = refused([bad], ask); return [r.code, r.first.field]; };
 const s = (n: number, ch = 'a') => ch.repeat(n);
-const nest = (depth: number): Record<string, unknown> => { let o: Record<string, unknown> = { leaf: 1 }; for (let i = 1; i < depth; i++) o = { n: o }; return o; };
+/** A payload whose deepest value sits at `depth` (the payload object is 1). */
+const nest = (depth: number): Record<string, unknown> => { let o: Record<string, unknown> = { leaf: 1 }; for (let i = 2; i < depth; i++) o = { n: o }; return o; };
 
 describe('a well-formed answer', () => {
   it('passes, with every field kept [red if: a field is dropped or renamed on the way to CleanRow]', () => {
     const [c] = ok([row({ providerTxnId: 'tx-1', memo: 'note' })]);
-    expect(c).toMatchObject({ providerAccountRef: 'acct-1', postedDate: '2026-01-15', amount: '-12.34', currency: 'USD', payee: 'Corner Cafe', memo: 'note', providerTxnId: 'tx-1', providerCategory: 'FOOD', payload: { source: 'qa' } });
+    expect(c).toMatchObject({ postedDate: '2026-01-15', amount: '-12.34', currency: 'USD', payee: 'Corner Cafe', memo: 'note', providerTxnId: 'tx-1', providerCategory: 'FOOD', payload: { source: 'qa' } });
   });
   it('an empty answer is no rows', () => expect(ok([])).toEqual([]));
   it('providerCategory may be absent', () => { const r = row(); delete r.providerCategory; expect(ok([r])).toHaveLength(1); });
-  it('two rows with one providerTxnId both pass (Q3: the database counts the second as a duplicate) [red if: a repeated id refuses the batch]', () => {
-    expect(ok([row({ providerTxnId: 'same' }), row({ providerTxnId: 'same', amount: '-1.00' })])).toHaveLength(2);
-  });
+  it('distinct providerTxnIds pass', () => expect(ok([row({ providerTxnId: 'a' }), row({ providerTxnId: 'b' })])).toHaveLength(2));
   it('identical twin rows with no txn id both pass (the ordinal tells them apart later) [red if: twins are merged or refused]', () => {
     expect(ok([row(), row()])).toHaveLength(2);
   });
@@ -53,10 +54,10 @@ describe('row_shape: not a plain object, a missing or unknown key, a wrong type'
     it(`a row that is ${name} [red if: it is admitted or throws]`, () => expect(refused([v]).code).toBe('row_shape'));
   }
   it('a missing key names the key [red if: a missing payee passes]', () => { const r = row(); delete r.payee; expect(one(r)).toEqual(['row_shape', 'payee']); });
-  it('an unknown key names the key: a row cannot carry an entity [red if: unknown keys are ignored]', () => expect(one(row({ entityId: '00000000-0000-4000-8000-000000000001' }))).toEqual(['row_shape', 'entityId']));
+  it('an unknown key is row_shape with no field: a row cannot carry an entity, and the key\'s text is never reported [red if: unknown keys are ignored, or the hostile key name is echoed]', () => expect(one(row({ entityId: '00000000-0000-4000-8000-000000000001' }))).toEqual(['row_shape', null]));
   it('a JSON `__proto__` key is an unknown key, and no prototype is touched [red if: CleanRow is built by spread or Object.assign]', () => {
     const parsed = JSON.parse(JSON.stringify(row()).replace('{', '{"__proto__":{"polluted":true},'));
-    expect(one(parsed)).toEqual(['row_shape', '__proto__']);
+    expect(one(parsed)).toEqual(['row_shape', null]);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
   it('a `__proto__` key inside the payload stays a plain own key and no prototype is touched [red if: the payload is copied by assignment]', () => {
@@ -69,6 +70,24 @@ describe('row_shape: not a plain object, a missing or unknown key, a wrong type'
   for (const [field, v] of TYPES) {
     it(`${field} of the wrong type [red if: it is coerced]`, () => expect(one(row({ [field]: v }))).toEqual(['row_shape', field]));
   }
+});
+
+describe('row_duplicate (Addendum 1)', () => {
+  it('a providerTxnId repeated in one answer is row_duplicate, the repeat named [red if: the repeat passes to ON CONFLICT and is counted]', () => {
+    const r = refused([row({ providerTxnId: 'same' }), row({ providerTxnId: 'other' }), row({ providerTxnId: 'same', amount: '-1.00' })]);
+    expect(r.code).toBe('row_duplicate');
+    expect(r.first).toEqual({ index: 2, field: 'providerTxnId' });
+    expect(r.refused).toBe(1);
+  });
+  it('a third copy counts again: two refused [red if: only the first repeat is counted]', () => {
+    expect(refused([row({ providerTxnId: 'x' }), row({ providerTxnId: 'x' }), row({ providerTxnId: 'x' })]).refused).toBe(2);
+  });
+  it('null ids never collide (structural rows are told apart by the ordinal later) [red if: null is treated as an id]', () => {
+    expect(ok([row({ providerTxnId: null }), row({ providerTxnId: null })])).toHaveLength(2);
+  });
+  it('ids are compared exactly: case and whitespace differ [red if: ids are normalised before the comparison]', () => {
+    expect(ok([row({ providerTxnId: 'Ab' }), row({ providerTxnId: 'ab' }), row({ providerTxnId: 'ab ' })])).toHaveLength(3);
+  });
 });
 
 describe('row_account', () => {
@@ -128,6 +147,26 @@ describe('payee and memo: cleaned, then refused over length, never cut (C7)', ()
   it('length is measured after cleaning: 200 letters plus controls pass [red if: the cap is applied before cleaning]', () => {
     expect(ok([row({ payee: s(200) + '‮\u0000\u0007' })])[0]!.payee).toBe(s(200));
   });
+  it('201 astral code points are row_field (counted as 201, not 402 UTF-16 units, and not let through) [red if: the cap counts .length or cuts]', () => {
+    expect(one(row({ payee: s(201, '\u{1F600}') }))).toEqual(['row_field', 'payee']);
+  });
+  it('an NFC expansion past the cap is refused: 101 U+0958 become 202 code points [red if: length is measured before NFC]', () => {
+    expect('\u0958'.normalize('NFC')).toHaveLength(2);
+    expect(one(row({ payee: s(101, '\u0958') }))).toEqual(['row_field', 'payee']);
+    expect(ok([row({ payee: s(100, '\u0958') })])).toHaveLength(1);
+  });
+  for (const [name, ch] of [['U+2028', '\u2028'], ['U+2029', '\u2029'], ['U+200B', '\u200B'], ['U+200C', '\u200C'], ['U+200D', '\u200D'], ['U+2060', '\u2060'], ['U+FEFF', '\uFEFF'], ['U+E0001', '\u{E0001}'], ['U+E0041', '\u{E0041}'], ['U+E007F', '\u{E007F}']] as const) {
+    it(`${name} is removed from payee and memo (Addendum 2: the widened CONTROLS class) [red if: that range is dropped from the class]`, () => {
+      const [c] = ok([row({ payee: `A${ch}B`, memo: `m${ch}` })]);
+      expect([c!.payee, c!.memo]).toEqual(['AB', 'm']);
+    });
+  }
+  it('U+E0080, just past the tag block, is kept [red if: the class is widened past the ruling]', () => {
+    expect(ok([row({ payee: 'A\u{E0080}B' })])[0]!.payee).toBe('A\u{E0080}B');
+  });
+  it('a payee empty after cleaning is kept as "" (Addendum 1 b) [red if: it is refused or stored NULL]', () => {
+    expect(ok([row({ payee: '\u202E\u0000' })])[0]!.payee).toBe('');
+  });
   it('500 memo code points pass, 501 are row_field', () => {
     expect(ok([row({ memo: s(500) })])).toHaveLength(1);
     expect(one(row({ memo: s(501) }))).toEqual(['row_field', 'memo']);
@@ -154,13 +193,17 @@ describe('payload (Q5)', () => {
     expect(one(row({ payload: sized(32_769) }))).toEqual(['row_field', 'payload']);
   });
   it('the byte cap counts UTF-8 bytes: 16,384 two-byte characters is over [red if: the cap counts UTF-16 units]', () => {
-    const p = { p: s(16_380, 'é') }; // 32,760 + 8 bytes of JSON
+    const p = { p: s(16_381, 'é') }; // 32,762 + 8 bytes of JSON: 32,770
     expect(Buffer.byteLength(JSON.stringify(p))).toBeGreaterThan(32_768);
     expect(one(row({ payload: p }))).toEqual(['row_field', 'payload']);
   });
   it('depth 32 passes, depth 33 is row_field [red if: the depth check is removed or off by one]', () => {
     expect(ok([row({ payload: nest(32) })])).toHaveLength(1);
     expect(one(row({ payload: nest(33) }))).toEqual(['row_field', 'payload']);
+  });
+  it('a payload 10,000 deep is row_field, not a RangeError (the walk stops at 33) [red if: an unbounded recursive walk]', () => {
+    let deep: Record<string, unknown> = {}; for (let i = 0; i < 10_000; i++) deep = { n: deep };
+    expect(one(row({ payload: deep }))).toEqual(['row_field', 'payload']);
   });
   it('arrays count toward depth', () => {
     let a: unknown = 1; for (let i = 1; i < 33; i++) a = [a];

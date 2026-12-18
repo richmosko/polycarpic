@@ -107,6 +107,8 @@ describe('answer_invalid: what the worker cannot read', () => {
     ['invalid UTF-8 in the frame', (h) => frame(Buffer.concat([Buffer.from(`{"v":1,"id":"${h.id}","ok":true,"rows":["`), Buffer.from([0xc3, 0x28]), Buffer.from('"]}')]))],
     ['a frame that ends before its length (the parser closed early)', (h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [] }).subarray(0, 10)],
     ['an unknown refusal code', (h) => answerFrame({ v: 1, id: h.id, ok: false, code: 'nope' })],
+    ['an extra key beside a good answer (SC6)', (h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [], note: 'x' })],
+    ['an extra key beside a refusal (SC6)', (h) => answerFrame({ v: 1, id: h.id, ok: false, code: 'parse_failed', detail: 'parser text' })],
     ['a JSON array', () => answerFrame([])],
   ];
   for (const [name, make] of CASES) {
@@ -202,9 +204,9 @@ describe('a misbehaving parser', () => {
     expect(await ask(s.path, 2_000)).toEqual({ ok: false, code: 'answer_invalid' });
     expect(Date.now() - t0).toBeLessThan(1_500);
   });
-  it('closed before any byte: answer_invalid [red if: an empty answer reads as no rows]', async () => {
+  it('closed before any byte: parser_crashed (the server died; Addendum 1 d) [red if: an empty answer reads as no rows]', async () => {
     const s = await raw((_h, _b, c) => { c.destroy(); return null; });
-    expect(await ask(s.path, 2_000)).toEqual({ ok: false, code: 'answer_invalid' });
+    expect(await ask(s.path, 2_000)).toEqual({ ok: false, code: 'parser_crashed' });
   });
 });
 
@@ -213,6 +215,15 @@ describe('no parser', () => {
     const t0 = Date.now();
     expect(await ask(join(dir, 'absent.sock'), 2_000)).toEqual({ ok: false, code: 'parser_unavailable' });
     expect(Date.now() - t0).toBeLessThan(1_000);
+  });
+  it('a symlink to a live listener is parser_unavailable, and the listener sees no connection (SC6: lstat) [red if: the path is followed]', async () => {
+    const s = await raw((h) => answerFrame({ v: 1, id: h.id, ok: true, rows: [] }));
+    const link = join(dir, `link${n++}.sock`);
+    const { symlinkSync } = await import('node:fs');
+    symlinkSync(s.path, link);
+    expect(await ask(link)).toEqual({ ok: false, code: 'parser_unavailable' });
+    expect(s.connections()).toBe(0);
+    expect(await ask(s.path), 'control: the listener itself answers').toEqual({ ok: true, rows: [] });
   });
   it('a path where nothing listens (a stale file) is parser_unavailable [red if: only ENOENT is mapped]', async () => {
     const path = sock();

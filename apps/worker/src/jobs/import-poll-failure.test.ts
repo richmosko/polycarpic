@@ -84,6 +84,11 @@ describe('the failure record (§3, §7)', () => {
     expect({ code: failure.code, rows: failure.rows }).toEqual({ code: 'row_field', rows: 3 });
     expect(fields).toMatchObject({ targets: 1, polled: 0, failed: 1 });
   });
+  it('a row_duplicate carries its count', async () => {
+    H.ingestImpl = async () => { throw new ImportFailure('row_duplicate', 2, { index: 1, field: 'providerTxnId' }); };
+    await runPoll();
+    expect(H.failedCalls[0]![3]).toMatchObject({ code: 'row_duplicate', rows: 2 });
+  });
   for (const code of ['parser_unavailable', 'parser_timeout', 'parser_crashed', 'parse_failed', 'input_too_large', 'answer_too_large', 'too_many_rows', 'answer_invalid', 'run_timeout']) {
     it(`${code} is recorded as ${code} with no row count [red if: the mapping loses the code]`, async () => {
       H.ingestImpl = async () => { throw new ImportFailure(code, null); };
@@ -107,10 +112,17 @@ describe('the failure record (§3, §7)', () => {
 
 describe('the log line', () => {
   it('import_poll.target carries failure_code and failure_rows, and no row value [red if: the code is missing, or payee text is logged]', async () => {
-    H.ingestImpl = async () => { throw new ImportFailure('row_account', 2); };
+    H.ingestImpl = async () => { throw new ImportFailure('row_account', 2, { index: 4, field: 'providerAccountRef' }); };
     const { log } = await runPoll();
     const call = log.error.mock.calls.find((c: unknown[]) => c[0] === 'import_poll.target');
     expect(call).toBeDefined();
-    expect(call![1]).toMatchObject({ job: 'import_poll', entity_id: E1, connection_id: C1, failure_code: 'row_account', failure_rows: 2 });
+    expect(call![1]).toMatchObject({ job: 'import_poll', entity_id: E1, connection_id: C1, failure_code: 'row_account', failure_rows: 2, index: 4, field: 'providerAccountRef' });
+  });
+  it('an ImportFailure is logged without its err.message (SC9) [red if: err.message is logged for an ImportFailure]', async () => {
+    const e = new ImportFailure('answer_invalid');
+    (e as any).message = 'QA196MARKER';
+    H.ingestImpl = async () => { throw e; };
+    const { log } = await runPoll();
+    expect(JSON.stringify(log.error.mock.calls, (_k, v) => (v instanceof Error ? { message: v.message, ...v } : v))).not.toContain('QA196MARKER');
   });
 });

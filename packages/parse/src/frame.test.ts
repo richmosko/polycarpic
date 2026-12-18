@@ -1,9 +1,9 @@
 // POLY-196 (ruling.md @ 954a64fd §5 frame.ts): a frame is a uint32 big-endian length, then that many bytes. readFrame refuses a length over
 // its max from the prefix alone, before reading the body. Titles end [red if: <wrong build>]. Red today: packages/parse does not exist.
-// ASSUMED: readFrame(stream, max) takes a node Readable and resolves the body bytes, or rejects; encodeFrame returns a Uint8Array.
+// Seam @ 6bb8dc495: readFrame(byteReader(source), max); FrameTooLarge over max, FrameTruncated on a short source.
 import { PassThrough, Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { encodeFrame, readFrame } from './frame.ts';
+import { byteReader, encodeFrame, FrameTooLarge, FrameTruncated, readFrame } from './frame.ts';
 
 const prefix = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
 
@@ -22,24 +22,24 @@ describe('readFrame', () => {
     const a = Buffer.from(encodeFrame(Buffer.from('first')));
     const b = Buffer.from(encodeFrame(Buffer.from('second')));
     const all = Buffer.concat([a, b]);
-    const s = Readable.from([...all].map((x) => Buffer.from([x])), { objectMode: false });
+    const s = byteReader(Readable.from([...all].map((x) => Buffer.from([x]))));
     expect(Buffer.from(await readFrame(s, 100)).toString()).toBe('first');
     expect(Buffer.from(await readFrame(s, 100)).toString()).toBe('second');
   });
 
   it('a body exactly at max is read [red if: the cap is exclusive]', async () => {
-    const s = Readable.from([Buffer.from(encodeFrame(Buffer.alloc(64, 0x61)))]);
+    const s = byteReader(Readable.from([Buffer.from(encodeFrame(Buffer.alloc(64, 0x61)))]));
     expect((await readFrame(s, 64)).length).toBe(64);
   });
 
   it('a prefix over max is refused at once, with no body sent and the stream left open [red if: the reader waits for the body before checking]', async () => {
     const s = new PassThrough();
     s.write(prefix(65)); // the body never comes and the stream never ends: a reader that waits for it hangs, and this test times out
-    await expect(readFrame(s, 64)).rejects.toThrow();
+    await expect(readFrame(byteReader(s), 64)).rejects.toThrow(FrameTooLarge);
   }, 2_000);
 
   it('a stream that ends inside the prefix or inside the body is refused [red if: a short frame resolves with what arrived]', async () => {
-    await expect(readFrame(Readable.from([Buffer.from([0, 0])]), 64)).rejects.toThrow();
-    await expect(readFrame(Readable.from([Buffer.concat([prefix(10), Buffer.from('abc')])]), 64)).rejects.toThrow();
+    await expect(readFrame(byteReader(Readable.from([Buffer.from([0, 0])])), 64)).rejects.toThrow(FrameTruncated);
+    await expect(readFrame(byteReader(Readable.from([Buffer.concat([prefix(10), Buffer.from('abc')])])), 64)).rejects.toThrow(FrameTruncated);
   });
 });

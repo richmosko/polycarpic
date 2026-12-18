@@ -1,8 +1,8 @@
 // POLY-196 (ruling.md @ 954a64fd §5 parse.ts): parseInput(format, bytes) reads `fake-rows/1` and throws ParseError on anything else.
 // It is not the validator (the worker's writer is); it refuses what it cannot read. Titles end [red if: <wrong build>].
-// Red today: packages/parse does not exist. ASSUMED: ParseError is exported from ./parse.ts.
+// Red today: packages/parse does not exist. Seam @ 6bb8dc495: an unknown format throws UnknownFormat (answered unknown_format).
 import { describe, expect, it } from 'vitest';
-import { ParseError, parseInput } from './parse.ts';
+import { ParseError, parseInput, UnknownFormat } from './parse.ts';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const ROW = { providerAccountRef: 'a-1', postedDate: '2026-01-15', amount: '-1.00', currency: 'USD', payee: 'P', memo: '', providerTxnId: null, payload: { k: 1 } };
@@ -30,7 +30,8 @@ describe('parseInput fake-rows/1', () => {
     });
   }
 
-  it('an unknown format id is a ParseError before the body is read [red if: an unknown format falls through to the fake parser]', () => {
-    expect(() => parseInput('ofx/2' as never, enc('{"format":"fake-rows/1","rows":[]}'))).toThrow(ParseError);
+  it('an unknown format id is UnknownFormat, not a ParseError, before the body is read [red if: an unknown format falls through to the fake parser]', () => {
+    expect(() => parseInput('ofx/2' as never, enc('{"format":"fake-rows/1","rows":[]}'))).toThrow(UnknownFormat);
+    expect(() => parseInput('ofx/2' as never, enc('{"format":"fake-rows/1","rows":[]}'))).not.toThrow(ParseError);
   });
 });

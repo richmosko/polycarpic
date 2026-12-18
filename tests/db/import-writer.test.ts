@@ -6,8 +6,8 @@
 //  - the writer's caps are at or under the database's CHECKs, and a payload at the writer's cap passes the database's;
 //  - the fakes through the real parser land the same counts as main's direct path.
 // Titles end [red if: <wrong build>]. Red today: ingest takes no transport, and writer.ts, failure.ts and packages/parse do not exist.
-// ASSUMED: startFakeParser({ path, behaviour: 'rows', rows }) answers every request with `rows`; serve(path) from apps/parser/src/main.ts
-// resolves to { close() }.
+// Seam @ 6bb8dc495: startFakeParser({ path, behaviour, rows | bytes }). ASSUMED: serve(path) from apps/parser/src/main.ts resolves to { close() }.
+// Addendum 1: a repeated id in one answer is row_duplicate. seceng SC9: no parser text reaches a message, a log or a column.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -146,10 +146,19 @@ describe('what the writer keeps', () => {
     await run(x, await fakeWith([ROW({ payee: 'A‮B\u0000C', memo: 'm⁦e\u0007mo', providerTxnId: 'clean-1' })]));
     expect(must(`SELECT payee, memo FROM public.raw_transaction WHERE connection_id = '${x.t.connectionId}'`, db).rows).toEqual([['ABC', 'memo']]);
   });
-  it('a repeated providerTxnId in one answer is a counted duplicate, not a refusal (Q3) [red if: the batch is refused]', async () => {
+  it('a repeated providerTxnId in one answer is row_duplicate and nothing is written (Addendum 1) [red if: the repeat reaches ON CONFLICT and is counted]', async () => {
     const x = target('fake', ['acct-1']);
-    const r = await run(x, await fakeWith([ROW({ providerTxnId: 'dup' }), ROW({ providerTxnId: 'dup', amount: '-1.00' })]));
-    expect([r.inserted, r.duplicate]).toEqual([1, 1]);
+    const before = inserts();
+    const e = await refused(x, await fakeWith([ROW({ providerTxnId: 'dup' }), ROW({ providerTxnId: 'dup', amount: '-1.00' })]));
+    expect({ code: e.code, rows: e.rows }).toEqual({ code: 'row_duplicate', rows: 1 });
+    expect(inserts() - before).toBe(0);
+  });
+  it('the same id on a later run is still a counted duplicate, not a refusal [red if: the cross-run path is refused]', async () => {
+    const x = target('fake', ['acct-1']);
+    const sock = await fakeWith([ROW({ providerTxnId: 'again' })]);
+    expect((await run(x, sock)).inserted).toBe(1);
+    const r = await run(x, sock);
+    expect([r.inserted, r.duplicate]).toEqual([0, 1]);
   });
   it('a payload at the writer\'s 32,768-byte cap, as many small keys, passes the database\'s 65,536 pg_column_size CHECK (Q5, unmeasured in the ruling) [red if: jsonb\'s binary form outgrows the margin]', async () => {
     const payload: Record<string, number> = {};
@@ -179,6 +188,31 @@ describe('C6: the writer\'s caps are at or under the database\'s CHECKs', () => 
   it('the account ref cap equals provider_account\'s', () => {
     const d = must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.provider_account'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) ILIKE '%provider_account_ref%'`, db).rows.map((r) => r[0]).join(' ');
     expect(lim.ACCOUNT_REF_MAX).toBeLessThanOrEqual(num(d));
+  });
+});
+
+describe('SC9: a failure record leaks nothing', () => {
+  const MARKER = 'QA196MARKERzq';
+  const allText = (connectionId: string) => must(`SELECT coalesce(string_agg(b::text, '|'), '') FROM public.import_batch b WHERE connection_id = '${connectionId}'`, db).rows[0]![0]!;
+  it('an answer that is not JSON and holds a marker: answer_invalid, and the marker is in no message and no column [red if: a JSON.parse message is carried]', async () => {
+    const x = target('fake', ['acct-1']);
+    const path = join(dir, `m${k++}.sock`);
+    const body = Buffer.from(`{"v":1,"id":"${MARKER}`);
+    const framed = Buffer.concat([Buffer.from([0, 0, 0, body.length]), body]);
+    fakes.push(await testing.startFakeParser({ path, behaviour: 'bytes', bytes: new Uint8Array(framed) }));
+    const e = await refused(x, path);
+    expect(e.code).toBe('answer_invalid');
+    expect(String((e as unknown as Error).message) + JSON.stringify(e)).not.toContain(MARKER);
+    await dbm.withSystem('import_poll', x.t, new Uint8Array(x.grant), (tx: any) => imp.recordFailedBatch(tx, x.t, RANGE, e));
+    expect(allText(x.t.connectionId)).not.toContain(MARKER);
+  });
+  it('a refused row holding the marker: row_field, and the marker is in no message and no column', async () => {
+    const x = target('fake', ['acct-1']);
+    const e = await refused(x, await fakeWith([ROW({ payee: MARKER + 'p'.repeat(200) })]));
+    expect(e.code).toBe('row_field');
+    expect(String((e as unknown as Error).message) + JSON.stringify(e)).not.toContain(MARKER);
+    await dbm.withSystem('import_poll', x.t, new Uint8Array(x.grant), (tx: any) => imp.recordFailedBatch(tx, x.t, RANGE, e));
+    expect(allText(x.t.connectionId)).not.toContain(MARKER);
   });
 });
 

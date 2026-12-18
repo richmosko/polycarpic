@@ -93,6 +93,47 @@ describe('apps/parser holds no reach', () => {
   });
 });
 
+describe('SC10, SC4: who may parse, and the socket mode at creation', () => {
+  /** Names a source takes from a module, static or dynamic. */
+  const namesFrom = (text: string, mod: RegExp) => {
+    const t = stripComments(text);
+    const out: string[] = [];
+    for (const m of t.matchAll(/import\s+(?!type\b)\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g)) if (mod.test(m[2]!)) for (const p of m[1]!.split(',')) out.push(p.trim().split(/\s+as\s+/)[0]!.trim());
+    for (const m of t.matchAll(/const\s*\{([^}]*)\}\s*=\s*await\s+import\(\s*['"]([^'"]+)['"]\s*\)/g)) if (mod.test(m[2]!)) for (const p of m[1]!.split(',')) out.push(p.trim().split(/\s*:\s*/)[0]!.trim());
+    for (const m of t.matchAll(/import\s+\*\s+as\s+(\w+)\s+from\s*['"]([^'"]+)['"]/g)) if (mod.test(m[2]!) && new RegExp(`\\b${m[1]}\\.parseInput\\b`).test(t)) out.push('parseInput');
+    return out.filter(Boolean);
+  };
+  const PARSE = /^@poly\/parse$|packages\/parse\/src\/(index|parse)(\.ts)?$|^\.\.?\/parse(\.ts)?$/;
+  it('the scanner sees parseInput in each import shape [red if: the scanner is blind]', () => {
+    expect(namesFrom(`import { parseInput } from '@poly/parse';`, PARSE)).toContain('parseInput');
+    expect(namesFrom(`import { encodeFakeRows, parseInput as p } from '@poly/parse';`, PARSE)).toContain('parseInput');
+    expect(namesFrom(`const { parseInput } = await import('@poly/parse');`, PARSE)).toContain('parseInput');
+    expect(namesFrom(`import * as P from '@poly/parse';\nP.parseInput(f, b);`, PARSE)).toContain('parseInput');
+  });
+  it('outside packages/parse, only apps/parser imports parseInput [red if: ingest or any worker code parses (SC10)]', () => {
+    const files = [...src('packages'), ...src('apps')].filter((f) => !f.includes('/packages/parse/') && !f.includes('/tests/'));
+    const hits = files.filter((f) => namesFrom(readFileSync(f, 'utf8'), PARSE).includes('parseInput')).map(rel);
+    expect(hits.every((h) => h.startsWith('apps/parser/')), hits.join(', ')).toBe(true);
+  });
+  it('no non-test source imports @poly/parse/testing [red if: the fake parser is reachable from shipped code]', () => {
+    const files = [...src('packages'), ...src('apps')].filter((f) => !f.includes('/tests/') && !f.endsWith('/packages/parse/src/testing.ts'));
+    const hits = files.filter((f) => specifiers(readFileSync(f, 'utf8')).some((s) => s === '@poly/parse/testing' || /parse\/src\/testing(\.ts)?$/.test(s))).map(rel);
+    expect(hits).toEqual([]);
+  });
+  it('the server sets umask 0117 before it listens (SC4: the socket is 0660 from creation) [red if: the mode is set by chmod after listen]', () => {
+    const text = src('apps/parser/src').map((f) => stripComments(readFileSync(f, 'utf8'))).join('\n');
+    const u = text.search(/process\.umask\(\s*0o117\s*\)/);
+    const l = text.search(/\.listen\(/);
+    expect(u, 'umask 0o117 is set').toBeGreaterThanOrEqual(0);
+    expect(l, 'listen is called').toBeGreaterThanOrEqual(0);
+    expect(u).toBeLessThan(l);
+  });
+  it('the child and the health exec run with --v8-pool-size=1 (Addendum 2: the pids limit counts threads) [red if: the flag is dropped]', () => {
+    const text = src('apps/parser/src').map((f) => stripComments(readFileSync(f, 'utf8'))).join('\n') + readFileSync(join(root, 'bin/polycarpic'), 'utf8');
+    expect((text.match(/--v8-pool-size=1/g) ?? []).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('layers.json (§8)', () => {
   it('parse allows nothing; parser allows parse only; import and worker allow parse [red if: a layer entry widens]', () => {
     const L = JSON.parse(readFileSync(join(root, 'layers.json'), 'utf8')).packages;
@@ -106,6 +147,6 @@ describe('layers.json (§8)', () => {
 
 describe('bin/polycarpic', () => {
   it('dispatches `parser` to apps/parser/src/main.ts [red if: the entrypoint word is missing]', () => {
-    expect(readFileSync(join(root, 'bin/polycarpic'), 'utf8')).toMatch(/^\s*parser\)\s+exec node "\$here\/apps\/parser\/src\/main\.ts" "\$@"\s*;;/m);
+    expect(readFileSync(join(root, 'bin/polycarpic'), 'utf8')).toMatch(/^\s*parser\)\s+exec node [^\n]*"\$here\/apps\/parser\/src\/main\.ts" "\$@"\s*;;/m);
   });
 });

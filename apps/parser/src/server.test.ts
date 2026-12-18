@@ -1,10 +1,13 @@
 // POLY-196 (ruling.md @ 954a64fd §5 apps/parser, §1 C3/Q6/I7): the parser service as the image runs it, `bin/polycarpic parser`, with a real
 // child per request. No container: the container properties are tests/infra/image/parser-sandbox.test.ts. Titles end [red if: <wrong build>].
 // Red today: bin/polycarpic has no `parser` word and apps/parser does not exist.
-// ASSUMED: a ping answer is { v: 1, id, ok: true, rows: [] }; the server takes one connection at a time, so a second connection while the
-// first is open is answered parser_busy; serve(path, { childDeadlineMs }) accepts an injected child deadline for tests.
+// Ruling Addendum 2 / seceng SC4, SC5, SC7, SC11: start refusal exits 78; residue exits 70; umask 0117 before listen; on start every entry of the
+// socket dir is removed; serve(path, { childScript }) is the tests-only child. The process and SysV residue checks read /proc inside the
+// container's PID namespace, so they are proven in tests/infra/image/parser-sandbox.test.ts; the directory check is proven here.
+// ASSUMED: a ping answer is { v: 1, id, ok: true, ... }; one connection at a time (a second is parser_busy); serve(path, { childDeadlineMs })
+// accepts an injected child deadline for tests; the server's per-connection read deadline is at most PARSER_REQUEST_DEADLINE_MS.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,7 +19,8 @@ const BIN = join(ROOT, 'bin', 'polycarpic');
 const dir = mkdtempSync(join(tmpdir(), 'poly196-parser-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 let n = 0;
-const sockPath = () => join(dir, `p${n++}.sock`);
+/** Each server gets its own directory: on start the server removes every entry of the directory it listens in. */
+const sockPath = () => join(mkdtempSync(join(dir, `d${n++}-`)), 'parser.sock');
 const procs: ChildProcess[] = [];
 afterEach(() => { while (procs.length) procs.pop()!.kill('SIGKILL'); });
 
@@ -62,16 +66,22 @@ const tx = (id = randomUUID()) => ({ v: 1, id, kind: 'transactions', format: 'fa
 describe('start (§5: refuses a secret-bearing or unconfigured environment)', () => {
   const refuses = (env: Record<string, string>, needle: RegExp) => {
     const r = spawnSync('sh', [BIN, 'parser'], { env: { ...BASE_ENV(), ...env }, encoding: 'utf8', timeout: 10_000 });
-    expect(r.status, r.stderr).not.toBe(0);
+    expect(r.status, r.stderr).toBe(78);
     expect(r.signal).toBeNull();
     expect(r.stderr + r.stdout).toMatch(needle);
   };
-  it('without PARSER_SOCKET it exits non-zero naming the variable [red if: it picks a default path]', () => refuses({}, /PARSER_SOCKET/));
+  it('without PARSER_SOCKET it exits 78 naming the variable [red if: it picks a default path]', () => refuses({}, /PARSER_SOCKET/));
   it('with any *_FILE variable it refuses, naming it [red if: a secret file path is tolerated]', () => refuses({ PARSER_SOCKET: sockPath(), DATABASE_PASSWORD_FILE: '/run/secrets/x' }, /DATABASE_PASSWORD_FILE/));
   it('with any DATABASE_* variable it refuses [red if: a database address is tolerated]', () => refuses({ PARSER_SOCKET: sockPath(), DATABASE_HOST: 'postgres' }, /DATABASE_HOST/));
   it('a plain environment starts and listens, with the socket 0660 [red if: the refusals also refuse the good case, or the mode is wider]', async () => {
     const { path } = await start();
     expect(statSync(path).mode & 0o777).toBe(0o660);
+  });
+  it('on start every other entry of the socket directory is removed (SC5 b) [red if: a file left by an earlier child survives a restart]', async () => {
+    const p = sockPath();
+    writeFileSync(join(dirname(p), 'left-behind'), 'x');
+    await start({}, p);
+    expect(readdirSync(dirname(p))).toEqual(['parser.sock']);
   });
   it('a stale file at the socket path is replaced [red if: a leftover socket stops the restart]', async () => {
     const p = sockPath();
@@ -174,4 +184,85 @@ describe('the child deadline (injected)', () => {
       expect((await request(path, tx(id), body([ROW]))).answer).toEqual({ v: 1, id, ok: false, code: 'parser_timeout' });
     } finally { await srv.close(); }
   }, 15_000);
+});
+
+describe('SC7: a stalled worker never holds the server busy', () => {
+  it('a connection that sends a header and stops is dropped by the read deadline, and the next connection is served [red if: no read deadline]', async () => {
+    const { path } = await start();
+    const stalled = connect(path);
+    await new Promise((r) => stalled.on('connect', r));
+    stalled.on('error', () => undefined);
+    stalled.write(frame(JSON.stringify(tx())));
+    const t0 = Date.now();
+    let served = false;
+    while (Date.now() - t0 < 20_000 && !served) {
+      const r = await request(path, tx(), body([ROW]));
+      served = r.answer?.ok === true;
+      if (!served) await new Promise((x) => setTimeout(x, 500));
+    }
+    stalled.destroy();
+    expect(served, 'served within 20 s (the read deadline is at most 10 s)').toBe(true);
+  }, 30_000);
+});
+
+describe('SC5: residue in the socket directory stops the server (exit 70)', () => {
+  /** Runs serve(path, { childScript }) in its own process, since a residue exit ends the process. */
+  function runner(path: string, childScript: string): ChildProcess {
+    const main = join(ROOT, 'apps', 'parser', 'src', 'main.ts');
+    const code = `const { serve } = await import(${JSON.stringify(main)}); await serve(${JSON.stringify(path)}, { childScript: ${JSON.stringify(childScript)} });`;
+    const proc = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...BASE_ENV(), PARSER_SOCKET: path }, stdio: ['ignore', 'pipe', 'pipe'] });
+    procs.push(proc);
+    return proc;
+  }
+  async function listening(path: string, proc: ChildProcess) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < 10_000) {
+      if (proc.exitCode !== null) throw new Error(`runner exited ${proc.exitCode}`);
+      if (existsSync(path) && statSync(path).isSocket()) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error('runner did not listen');
+  }
+  const exited = (proc: ChildProcess, ms: number) => new Promise<number | null>((resolve) => {
+    if (proc.exitCode !== null) return resolve(proc.exitCode);
+    const t = setTimeout(() => resolve(null), ms);
+    proc.on('exit', (c) => { clearTimeout(t); resolve(c); });
+  });
+  /** A child script that writes a file beside the socket and exits without answering. */
+  const leaver = (path: string) => {
+    const f = join(mkdtempSync(join(dir, 'child-')), 'leaver.mjs');
+    writeFileSync(f, `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(join(dirname(path), 'residue'))}, 'x');\nprocess.exit(0);\n`);
+    return f;
+  };
+
+  it('a child that leaves a file: the next request ends the server with 70 [red if: the directory check is skipped]', async () => {
+    const path = sockPath();
+    const proc = runner(path, leaver(path));
+    await listening(path, proc);
+    const first = await request(path, tx(), body([ROW]));
+    expect(first.answer?.ok ?? false, 'the leaving child gave no rows').toBe(false);
+    expect(existsSync(join(dirname(path), 'residue'))).toBe(true);
+    await request(path, tx(), body([ROW])).catch(() => undefined);
+    expect(await exited(proc, 10_000)).toBe(70);
+  }, 30_000);
+
+  it('a child that leaves a file: a ping ends the server with 70 too [red if: the ping skips the residue check]', async () => {
+    const path = sockPath();
+    const proc = runner(path, leaver(path));
+    await listening(path, proc);
+    await request(path, tx(), body([ROW]));
+    await exchange(path, frame(JSON.stringify({ v: 1, id: randomUUID(), kind: 'ping' }))).catch(() => undefined);
+    expect(await exited(proc, 10_000)).toBe(70);
+  }, 30_000);
+
+  it('control: a clean child script leaves the server running [red if: the residue check fires on its own socket]', async () => {
+    const path = sockPath();
+    const f = join(mkdtempSync(join(dir, 'child-')), 'clean.mjs');
+    writeFileSync(f, 'process.exit(0);\n');
+    const proc = runner(path, f);
+    await listening(path, proc);
+    await request(path, tx(), body([ROW]));
+    await request(path, tx(), body([ROW]));
+    expect(await exited(proc, 1_000)).toBeNull();
+  }, 30_000);
 });

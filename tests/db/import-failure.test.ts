@@ -1,4 +1,4 @@
-// POLY-196 (ruling.md @ 954a64fd §3): migration 0066_import_failure. import_batch gains failure_code and failure_rows; a failed batch always
+// POLY-196 (ruling.md §3, Addendum 1; seceng SC9): migration 0066_import_failure. import_batch gains failure_code and failure_rows; a failed batch always
 // has a code, a running or done one never; the row codes carry a count >= 1 and the others none; old failed batches are backfilled
 // 'unrecorded'; poly_worker may update the two columns. Refusals assert the SQLSTATE and the constraint name, each beside an admitted twin.
 // Titles end [red if: <wrong build>]. Red today: there is no migration 0066.
@@ -12,9 +12,9 @@ import { ID, importFixture, must, seedBatch, seedConnection, type ImportFx } fro
 
 const CODES = [
   'parser_unavailable', 'parser_timeout', 'parser_crashed', 'parse_failed', 'input_too_large', 'answer_too_large', 'too_many_rows', 'answer_invalid',
-  'row_shape', 'row_field', 'row_range', 'row_account', 'run_timeout', 'internal', 'unrecorded',
+  'row_shape', 'row_field', 'row_range', 'row_account', 'row_duplicate', 'run_timeout', 'internal', 'unrecorded',
 ];
-const ROW_CODES = ['row_shape', 'row_field', 'row_range', 'row_account'];
+const ROW_CODES = ['row_shape', 'row_field', 'row_range', 'row_account', 'row_duplicate'];
 
 let f: ImportFx;
 let db: string;
@@ -44,6 +44,11 @@ describe('the columns and the grant', () => {
     expect([priv('poly_worker', 'failure_code'), priv('poly_worker', 'failure_rows')]).toEqual(['t', 't']);
     expect([priv('poly_app', 'failure_code'), priv('poly_app', 'failure_rows')]).toEqual(['f', 'f']);
   });
+  it('an UPDATE of failure_code by poly_app is 42501 (SC9) [red if: the columns are granted to web]', () => {
+    const r = psql(`UPDATE public.import_batch SET failure_code = 'internal'`, db, { role: 'poly_app' });
+    expect(r.sqlstate, r.err).toBe('42501');
+    expect(r.err).toMatch(/permission denied/i);
+  });
   it('the three named CHECKs exist on import_batch [red if: a check is dropped or renamed]', () => {
     const names = must(`SELECT conname FROM pg_constraint WHERE conrelid = 'public.import_batch'::regclass AND contype = 'c' AND conname LIKE 'import_batch_failure%' ORDER BY 1`, db).rows.map((r) => r[0]);
     expect(names).toEqual(['import_batch_failure_check', 'import_batch_failure_code_check', 'import_batch_failure_rows_check']);
@@ -58,7 +63,7 @@ describe('import_batch_failure_check: failed if and only if a code', () => {
   it('done with no code is admitted', () => expect(set('done', null, null).ok).toBe(true));
 });
 
-describe('import_batch_failure_code_check: the 15 codes', () => {
+describe('import_batch_failure_code_check: the 16 codes', () => {
   for (const code of CODES) {
     it(`${code} is admitted [red if: the CHECK lacks it]`, () => expect(set('failed', code, ROW_CODES.includes(code) ? 1 : null).ok).toBe(true));
   }
