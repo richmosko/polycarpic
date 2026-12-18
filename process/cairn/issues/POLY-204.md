@@ -17,9 +17,9 @@ Split from POLY-194 at its inventory (2026-12-09, `process/cairn/reviews/POLY-19
 
 ## Acceptance criteria
 
-- [ ] Sync now runs one poll for one connection and shows its batch result.
-- [ ] The import schedule is set per entity and the worker follows it.
-- [ ] A viewer sees no sync or schedule control.
+- [x] Sync now runs one poll for one connection and shows its batch result. (tests/db/import-sync-request.test.ts, import-schedule-due.test.ts, apps/web/tests/e2e/connections-sync-cases.ts; reviews/POLY-204/verdict-qa.md)
+- [x] The import schedule is set per entity and the worker follows it. (tests/db/import-schedule.test.ts, import-schedule-due.test.ts, apps/web/tests/e2e/settings-imports.spec.ts; verdict-qa.md)
+- [x] A viewer sees no sync or schedule control. (connections-sync-cases.ts and settings-imports.spec.ts viewer tests; SC12 404s in tests/db; verdict-qa.md)
 
 ## Comments
 
