@@ -298,6 +298,8 @@ const ledger = await import('@poly/ledger');
 // POLY-192: Conn Co holds one custodial account (the map-step specs choose among accounts); Bare Co holds none and nothing creates one (the no-custodial-account states).
 await tenantBy(dbIndex as never, db)(connUsers.owner, (tx: any) => ledger.createCustodialAccount(tx, { entityId: connSeed.entity, name: 'Conn Checking', institution: 'Conn Bank', accountType: 'checking' }));
 writeSecret('connections.json', connSeed);
+// POLY-253d (connect-save.spec.ts): one entity per Save test, held by the connections owner and viewer.
+writeSecret('connect-save.json', await (await import('./connect-save-fixtures.ts')).seedSave({ db, must, asUserSql, users: connUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('dashboard.json', await seedDash({ db, must, asUserSql, users: dashUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 // POLY-226 (dashboard-rows.spec.ts): Dash Rows, held by the dashboard's owner and viewer; every kind of account row (dashboard-rows-fixtures.ts).
 writeSecret('dashboard-rows.json', await (await import('./dashboard-rows-fixtures.ts')).seedDashRows({ db, must, asUserSql, users: dashUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));

@@ -1,0 +1,232 @@
+// POLY-253d: New connection and Change accounts… press Save (DESIGN 0.64.0 § 5.19, styled-screens/connections.html #map-attach, #map-create, #map-type-missing,
+// #map-create-none, #map-partial, #change-create). Names are the seam pins (process/cairn/reviews/POLY-253/seams.md § 4). One entity per test
+// (connect-save-fixtures.ts). Titles end [red if: <mutation>].
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { longDate } from '../../src/lib/transactions/format';
+import { base, seed, stampStepUp, test } from './support.ts';
+import { SAVE_ENTITIES, type SaveKey, type SeededSave } from './connect-save-fixtures.ts';
+
+const ids = () => seed<SeededSave>('connect-save.json');
+const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/conn-${who}.json` });
+const DAY = 86_400_000;
+const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10);
+const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
+const PERSONA_DEPTH = 730; // seams § 1: every persona declares 730 days
+
+async function sql(statement: string): Promise<string[][]> {
+  const s = seed<{ db: string; testServer: unknown }>('seeds.json');
+  process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
+  const { must } = await import('../../../../tests/db/helpers/sql.ts');
+  return must(statement, s.db).rows;
+}
+
+type Sent = { method: string; path: string; body: unknown };
+function record(page: Page): Sent[] {
+  const sent: Sent[] = [];
+  page.on('request', (r: Request) => {
+    const path = new URL(r.url()).pathname;
+    if ((r.method() === 'PATCH' && /\/provider-accounts\//.test(path)) || (r.method() === 'POST' && /\/custodial-accounts$/.test(path))) sent.push({ method: r.method(), path, body: r.postDataJSON() });
+  });
+  return sent;
+}
+
+/** Opens New connection on `key`'s entity, picks `provider`, and waits for the map step. Returns the dialog and the link's account ids by name. */
+async function toMap(page: Page, key: SaveKey, provider: 'Persona 1' | 'Fake source'): Promise<{ dialog: Locator; pa: Record<string, string> }> {
+  await stampStepUp('conn-owner@e2e.test');
+  await page.goto(`${base}/custodial-accounts/connections?entity=${ids()[key]}`);
+  await page.getByRole('button', { name: 'New connection' }).first().click();
+  await page.getByRole('radio', { name: new RegExp(provider) }).click();
+  const linked = page.waitForResponse((r) => r.request().method() === 'POST' && /\/connections$/.test(new URL(r.url()).pathname));
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const body = (await (await linked).json()) as { accounts: { id: string; name: string }[] };
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeVisible();
+  return { dialog, pa: Object.fromEntries(body.accounts.map((a) => [a.name, a.id])) };
+}
+
+const card = (dialog: Locator, name: string) => dialog.getByRole('group', { name: new RegExp(`^${name}`) });
+const choiceOf = (c: Locator, key: SaveKey) => c.getByRole('combobox', { name: `Where it goes in ${SAVE_ENTITIES[key]}` });
+const earliest = (c: Locator) => c.getByRole('checkbox', { name: 'Earliest available date' });
+const feedStart = (c: Locator) => c.getByLabel('Feed start', { exact: true });
+const selected = (c: Locator, key: SaveKey) => choiceOf(c, key).locator('option:checked');
+const custodialId = async (entity: string, name: string) => (await sql(`SELECT id FROM public.custodial_account WHERE entity_id = '${entity}' AND name = '${name}'`))[0]?.[0];
+const openFeed = async (entity: string, custodial: string) =>
+  (await sql(`SELECT starts_on::text FROM public.custodial_feed_current WHERE entity_id = '${entity}' AND custodial_account_id = '${custodial}' AND ends_on IS NULL`)).map((r) => r[0]);
+
+test.describe('New connection: Save', () => {
+  test.use(state('owner'));
+
+  test('attach: Everyday Checking starts on Save Checking ··4417 with Earliest available date checked and the date today less 730 days; Save sends that feedStart and opens the feed  [red if: Save sends no feedStart (the POLY-253 fault), or the checkbox default is wrong]', async ({ page }) => {
+    const sent = record(page);
+    const { dialog, pa } = await toMap(page, 'attach', 'Persona 1');
+    const chk = card(dialog, 'Everyday Checking');
+    await expect(selected(chk, 'attach')).toHaveText('Save Checking ··4417');
+    await expect(earliest(chk)).toBeChecked();
+    await expect(earliest(chk)).toBeEnabled();
+    await expect(feedStart(chk)).toBeDisabled();
+    await expect(feedStart(chk)).toHaveValue(daysAgo(PERSONA_DEPTH));
+    for (const other of ['High-Yield Savings', 'Rewards Visa', 'Brokerage Cash']) await choiceOf(card(dialog, other), 'attach').selectOption({ label: 'Not tracked' });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(/Couldn.t save/)).toHaveCount(0);
+    const entity = ids().attach;
+    const target = await custodialId(entity, 'Save Checking');
+    const patch = sent.find((s) => s.path.endsWith(`/provider-accounts/${pa['Everyday Checking']}`));
+    expect(patch?.body).toEqual({ custodialAccountId: target, feedStart: daysAgo(PERSONA_DEPTH) });
+    expect(sent.filter((s) => s.method === 'POST'), 'nothing created').toEqual([]);
+    expect(await openFeed(entity, target!)).toEqual([daysAgo(PERSONA_DEPTH)]);
+  });
+
+  test('an account with an entry by hand: the checkbox is unchecked and disabled, the date the day after that entry and editable; Save sends it  [red if: an account with entries is offered the earliest available date]', async ({ page }) => {
+    const sent = record(page);
+    const { dialog, pa } = await toMap(page, 'hand', 'Persona 1');
+    const chk = card(dialog, 'Everyday Checking');
+    await expect(selected(chk, 'hand')).toHaveText('Hand Checking ··4417');
+    await expect(earliest(chk)).not.toBeChecked();
+    await expect(earliest(chk)).toBeDisabled();
+    await expect(feedStart(chk)).toBeEnabled();
+    const start = dayAfter(ids().handDate);
+    await expect(feedStart(chk)).toHaveValue(start);
+    for (const other of ['High-Yield Savings', 'Rewards Visa', 'Brokerage Cash']) await choiceOf(card(dialog, other), 'hand').selectOption({ label: 'Not tracked' });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    const patch = sent.find((s) => s.path.endsWith(`/provider-accounts/${pa['Everyday Checking']}`));
+    expect(patch?.body).toEqual({ custodialAccountId: await custodialId(ids().hand, 'Hand Checking'), feedStart: start });
+  });
+
+  test('create and attach: with no custodial account every card starts on Create new account, nothing is written before Save, and Save adds four accounts from the feed (one renamed) and opens their feeds  [red if: Create is missing, something is written before Save, or a created account is not linked]', async ({ page }) => {
+    const sent = record(page);
+    const entity = ids().create;
+    const { dialog } = await toMap(page, 'create', 'Persona 1');
+    await expect(dialog.getByText(`${SAVE_ENTITIES.create} has no custodial account yet. Each account starts on Create new account. Choose Not tracked for any you don't want to import.`)).toBeVisible();
+    const names = ['Everyday Checking', 'High-Yield Savings', 'Rewards Visa', 'Brokerage Cash'];
+    for (const n of names) {
+      await expect(selected(card(dialog, n), 'create')).toHaveText('Create new account');
+      await expect(earliest(card(dialog, n))).toBeChecked();
+    }
+    await expect(dialog.getByText('4 of 4 tracked · 4 new')).toBeVisible();
+    const visa = card(dialog, 'Rewards Visa');
+    await visa.getByRole('button', { name: 'Edit' }).click();
+    await expect(visa.getByLabel('Name')).toHaveValue('Rewards Visa');
+    await expect(visa.getByLabel('Last 4')).toHaveValue('3096');
+    await expect(visa.getByLabel('Institution')).toHaveValue('Persona 1');
+    await expect(visa.getByRole('combobox', { name: 'Account type' }).locator('option:checked')).toHaveText('Credit card');
+    await visa.getByLabel('Name').fill('Family Visa');
+    expect(await sql(`SELECT count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}'`), 'nothing written before Save').toEqual([['0']]);
+    expect(sent).toEqual([]);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('Persona 1 connected: 4 accounts tracked, 4 added to Custodial Accounts.')).toBeVisible();
+    const posts = sent.filter((s) => s.method === 'POST').map((s) => s.body);
+    expect(posts).toEqual(expect.arrayContaining([
+      { name: 'Everyday Checking', institution: 'Persona 1', accountType: 'checking', numberLast4: '4417' },
+      { name: 'High-Yield Savings', institution: 'Persona 1', accountType: 'savings', numberLast4: '8820' },
+      { name: 'Family Visa', institution: 'Persona 1', accountType: 'credit_card', numberLast4: '3096' },
+      { name: 'Brokerage Cash', institution: 'Persona 1', accountType: 'brokerage', numberLast4: '7712' },
+    ]));
+    expect(posts).toHaveLength(4);
+    for (const n of ['Everyday Checking', 'High-Yield Savings', 'Family Visa', 'Brokerage Cash']) {
+      const id = await custodialId(entity, n);
+      expect(id, `${n} was added`).toBeTruthy();
+      expect(await openFeed(entity, id!), `${n}'s feed is open`).toEqual([daysAgo(PERSONA_DEPTH)]);
+    }
+  });
+
+  test('a refused card beside a saved one: the saved card stays saved, the refusals name their accounts, and the second Save sends only the rest and adds nothing twice  [red if: a refusal hides the saved rows, or the second Save creates the account again]', async ({ page }) => {
+    const sent = record(page);
+    const entity = ids().partial;
+    const { dialog, pa } = await toMap(page, 'partial', 'Persona 1');
+    await expect(selected(card(dialog, 'Everyday Checking'), 'partial')).toHaveText('Partial Checking ··4417');
+    await choiceOf(card(dialog, 'Brokerage Cash'), 'partial').selectOption({ label: 'Not tracked' });
+    // The server's refusals are the db tests'; here the window's handling: feed_open on the attach, and a failed link after Rewards Visa is added.
+    let visaFailed = false;
+    await page.route(`**/provider-accounts/${pa['Everyday Checking']}`, (r) => r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'feed_open' }) }));
+    await page.route(`**/provider-accounts/${pa['Rewards Visa']}`, (r) => {
+      if (visaFailed) return r.continue();
+      visaFailed = true;
+      return r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'internal' }) });
+    });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('alert').filter({ hasText: '1 of 3 saved' })).toBeVisible();
+    await expect(card(dialog, 'Everyday Checking').getByRole('alert')).toContainText('Partial Checking was not linked. It took a feed from another connection after this opened, and an account takes one feed at a time.');
+    await expect(card(dialog, 'Rewards Visa').getByRole('alert')).toContainText('Rewards Visa was added, but not linked. The server didn’t save the link, so nothing imports into it yet. Press Save to link it; it is not added again.');
+    const savings = card(dialog, 'High-Yield Savings');
+    await expect(savings.getByText(`Added and linked. Feed start ${longDate(daysAgo(PERSONA_DEPTH))}.`)).toBeVisible();
+    await expect(savings.getByText(`History is still arriving from ${longDate(daysAgo(PERSONA_DEPTH))}.`)).toBeVisible();
+    await expect(choiceOf(savings, 'partial')).toHaveCount(0);
+    await expect(dialog.getByText('3 of 4 tracked · 2 still to save')).toBeVisible();
+    const visaId = await custodialId(entity, 'Rewards Visa');
+    await expect(selected(card(dialog, 'Rewards Visa'), 'partial')).toHaveText('Rewards Visa ··3096');
+
+    await page.unroute(`**/provider-accounts/${pa['Everyday Checking']}`);
+    const before = sent.length;
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    const second = sent.slice(before);
+    expect(second.filter((s) => s.method === 'POST'), 'nothing is added again').toEqual([]);
+    expect(second.map((s) => s.path.split('/').pop()).sort(), 'only the two cards still to save; a saved card is not sent again').toEqual([pa['Everyday Checking'], pa['Rewards Visa']].sort());
+    expect(second.find((s) => s.path.endsWith(pa['Rewards Visa']!))?.body).toEqual({ custodialAccountId: visaId, feedStart: daysAgo(PERSONA_DEPTH) });
+    expect(await sql(`SELECT name, count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}' GROUP BY name ORDER BY name`)).toEqual([['High-Yield Savings', '1'], ['Partial Checking', '1'], ['Rewards Visa', '1']]);
+  });
+
+  test('a provider that declares no depth: the checkbox is unchecked and disabled and the date 30 days back, editable; a created account with no type sent waits on Choose a type and nothing is sent  [red if: a depth or a type is guessed]', async ({ page }) => {
+    const sent = record(page);
+    const { dialog, pa } = await toMap(page, 'nodepth', 'Fake source');
+    const chk = card(dialog, 'Fake Checking');
+    await expect(selected(chk, 'nodepth')).toHaveText('Nodepth Checking ··0001');
+    await expect(earliest(chk)).not.toBeChecked();
+    await expect(earliest(chk)).toBeDisabled();
+    await expect(feedStart(chk)).toBeEnabled();
+    await expect(feedStart(chk)).toHaveValue(daysAgo(30));
+    const sav = card(dialog, 'Fake Savings');
+    await expect(selected(sav, 'nodepth')).toHaveText('Create new account');
+    await expect(earliest(sav)).toBeDisabled();
+    await expect(feedStart(sav)).toHaveValue(daysAgo(30));
+    await expect(sav.getByRole('combobox', { name: 'Account type' }).locator('option:checked')).toHaveText('Choose a type');
+    await choiceOf(card(dialog, 'Fake Card'), 'nodepth').selectOption({ label: 'Not tracked' });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(sav.getByText('Choose the account type.')).toBeVisible();
+    await expect(dialog.getByText('Choose an account type for Fake Savings to save.')).toBeVisible();
+    expect(sent, 'nothing is sent while a type is missing').toEqual([]);
+    await sav.getByRole('combobox', { name: 'Account type' }).selectOption({ label: 'Savings' });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(sent.find((s) => s.path.endsWith(`/provider-accounts/${pa['Fake Checking']}`))?.body).toEqual({ custodialAccountId: await custodialId(ids().nodepth, 'Nodepth Checking'), feedStart: daysAgo(30) });
+    expect(sent.filter((s) => s.method === 'POST').map((s) => s.body)).toEqual([{ name: 'Fake Savings', institution: 'Fake source', accountType: 'savings', numberLast4: '0002' }]);
+  });
+});
+
+test.describe('Change accounts…: Create', () => {
+  test.use(state('owner'));
+  test('offers Create new account, preselected with no custodial account, and Save adds the account and opens its feed  [red if: Change accounts… has no Create]', async ({ page }) => {
+    const sent = record(page);
+    const { change: entity, changeConnection } = ids();
+    await stampStepUp('conn-owner@e2e.test');
+    await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+    await page.locator(`section[aria-labelledby="conn-${changeConnection}"]`).getByRole('button', { name: 'Change accounts…' }).click();
+    const dialog = page.getByRole('dialog');
+    const sav = card(dialog, 'High-Yield Savings');
+    await expect(selected(sav, 'change')).toHaveText('Create new account');
+    await expect(earliest(sav)).toBeChecked();
+    await expect(feedStart(sav)).toHaveValue(daysAgo(PERSONA_DEPTH));
+    await sav.getByRole('combobox', { name: 'Account type' }).selectOption({ label: 'Savings' });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(sent.filter((s) => s.method === 'POST').map((s) => s.body)).toEqual([{ name: 'High-Yield Savings', institution: 'Persona 1', accountType: 'savings', numberLast4: '8820' }]);
+    const id = await custodialId(entity, 'High-Yield Savings');
+    expect(await openFeed(entity, id!)).toEqual([daysAgo(PERSONA_DEPTH)]);
+  });
+});
+
+test.describe('the viewer', () => {
+  test.use(state('viewer'));
+  test('sees the connection with no Change accounts…, no New connection, no choice, no Feed start and no Create  [red if: a viewer is drawn a control of the window]', async ({ page }) => {
+    const { change: entity, changeConnection } = ids();
+    await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+    await expect(page.locator(`section[aria-labelledby="conn-${changeConnection}"]`)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Change accounts|New connection|Unlink/ })).toHaveCount(0);
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: 'Earliest available date' })).toHaveCount(0);
+    await expect(page.getByText('Create new account')).toHaveCount(0);
+  });
+});
