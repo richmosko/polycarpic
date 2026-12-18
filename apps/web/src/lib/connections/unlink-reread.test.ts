@@ -107,3 +107,13 @@ describe('the unlinking re-read', () => {
     expect(pending).toBeNull();
   });
 });
+
+// POLY-204 ruling §3: REREAD_FOR_MS is set from @poly/import's ASK_AGAIN_AFTER_MS, so the ask-again control appears exactly when the page stops re-reading.
+import { ASK_AGAIN_AFTER_MS } from '@poly/import';
+describe('POLY-204: the re-read window is the ask-again window', () => {
+  it('both are 120 s and equal  [red if: the two drift, so Retry unlink shows while the page still re-reads, or a gap opens after]', () => {
+    expect(REREAD_FOR_MS).toBe(120_000);
+    expect(ASK_AGAIN_AFTER_MS).toBe(120_000);
+    expect(REREAD_FOR_MS).toBe(ASK_AGAIN_AFTER_MS);
+  });
+});

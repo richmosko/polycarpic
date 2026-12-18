@@ -92,3 +92,40 @@ describe('the default clock', () => {
     expect(limiter.take('send', 'held', '10.0.0.1')).toBe(true);
   });
 });
+
+// POLY-204 ruling §3 (a7ce38417): POST …/connections/{cid}/sync calls limit('sync', …) and PUT …/import-schedule calls limit('schedule', …), each at the
+// default 10 per account and 30 per address, and each first in its handler (the order is limit, standing, body).
+describe('POLY-204: the sync and schedule actions', () => {
+  const route = (rel: string) => readFileSync(new URL(`../../routes/api/v1/entities/[id]/${rel}/+server.ts`, import.meta.url), 'utf8');
+  it("LimitedAction names 'sync' and 'schedule', and neither has its own number (the default 10/30)  [red if: an action is missing, or given a posting-sized limit]", () => {
+    const src = readFileSync(new URL('./rate-limit.ts', import.meta.url), 'utf8');
+    const union = /export type LimitedAction = ([^;]+);/.exec(src)?.[1] ?? '';
+    for (const a of ['sync', 'schedule']) expect(union, a).toContain(`'${a}'`);
+    const posting = /const POSTING_PER_ACCOUNT[^=]*= \{([^}]*)\}/.exec(src)?.[1] ?? '';
+    expect(posting, 'positive control: the table was found').toContain('map:');
+    for (const a of ['sync', 'schedule']) expect(posting, a).not.toMatch(new RegExp(`\\b${a}\\s*:`));
+  });
+  it('sync and schedule each admit 10 per account and refuse the 11th, in buckets apart from each other and from unlink  [red if: they share a bucket]', () => {
+    const { limiter } = clock();
+    for (let i = 0; i < PER_ACCOUNT; i++) expect(limiter.take('sync' as never, 'u1', '10.0.0.1'), `sync ${i}`).toBe(true);
+    expect(limiter.take('sync' as never, 'u1', '10.0.0.1')).toBe(false);
+    expect(limiter.take('schedule' as never, 'u1', '10.0.0.1'), 'schedule has its own bucket').toBe(true);
+    expect(limiter.take('unlink', 'u1', '10.0.0.1'), 'unlink has its own bucket').toBe(true);
+  });
+  it("the sync route's first statement in POST is limit('sync', …)  [red if: the route is unlimited, or the limit runs after the definer]", () => {
+    const src = route('connections/[cid]/sync');
+    const body = src.slice(src.indexOf('export const POST'));
+    expect(body, 'positive control: the handler exists').toContain('withHandle');
+    const first = /withHandle\(locals, async \([^)]*\) => \{\s*([^\n;]+);/.exec(body)?.[1] ?? '';
+    expect(first).toMatch(/^limit\('sync', locals, request\)$/);
+  });
+  it("the schedule route's PUT starts with limit('schedule', …); its GET is not limited by schedule  [red if: the PUT is unlimited, or a read spends the write bucket]", () => {
+    const src = route('import-schedule');
+    const put = src.slice(src.indexOf('export const PUT'));
+    const first = /withHandle\(locals, async \([^)]*\) => \{\s*([^\n;]+);/.exec(put)?.[1] ?? '';
+    expect(first).toMatch(/^limit\('schedule', locals, request\)$/);
+    const get = src.slice(src.indexOf('export const GET'), src.indexOf('export const PUT') > src.indexOf('export const GET') ? src.indexOf('export const PUT') : undefined);
+    expect(get, 'positive control: the GET exists').toContain('export const GET');
+    expect(get).not.toContain("limit('schedule'");
+  });
+});

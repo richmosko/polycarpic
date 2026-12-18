@@ -4,6 +4,16 @@ Scope items are the lead's 2026-12-18 comment in `process/cairn/issues/POLY-204.
 seam (section 2); the ruling may rename them, and the tests follow the ruling. backend-204's `inventory.md` was not pushed when this
 was written; where the two differ, the inventory's reading of the code wins and I revise here.
 
+**Reconciled with `ruling.md` (a7ce38417) and the lead's decisions; these override the rows below.** S2: a second Sync now on a
+pending row answers 202 with no write (`outcome 'open'`); S4/S6/S7: the worker writes nothing to `connection_request` (R1: a batch with
+`started_at >= requested_at` satisfies the row), a requester's later loss of role does not cancel the run, and a row on a connection that
+left `linked` is inert; S3/V2: any manager or owner of the entity may ask (no own-link rule); V1: 404 `not_found`, 409 `link_unhealthy`,
+429 `provider_limit` with `retryAt`; P1–P3: `entity_import_settings.schedule` text in (`6h`,`12h`,`daily`,`off`), no row = `6h`; P4:
+`isDue(setting, lastRunAt, now)` in `apps/worker/src/jobs/import-due.ts` with the ruled six-step order; P7: tick `IMPORT_POLL_EVERY_MS = 60_000`;
+U1/U3: Retry unlink for an owner **or the manager who linked**, with unlink's second-step check, window `ASK_AGAIN_AFTER_MS = 120_000`;
+K1: `recipientLogFields` → `credential_public_key.state` `{ state, key_id }`; R4: order is limit, standing, body; R3: the provider limit
+is enforced in `app.request_sync` and `isDue`. Not in the seam yet: lead decision 7 (stale warning hidden when Off) — no function named.
+
 Every refusal test asserts the status or SQLSTATE **and** the code or message text, beside a positive case the same guard admits.
 Every row below names the planted fault that must turn it red; a test that stays green on its plant is rewritten before the tests-red gate.
 

@@ -65,3 +65,47 @@ describe('parseRecipient (RC10b)', () => {
     expect(JSON.stringify(parseRecipient(`K1 ${b64(KEY)}`))).not.toContain(b64(KEY));
   });
 });
+
+// POLY-204 scope 6, ruling §3 "Other" (a7ce38417) and inventory §6: web's start-up key-state line was passed to the logger as its event name,
+// so the logger wrote `log.invalid_event` with dropped 1. recipientLogLine becomes recipientLogFields(s) → { event: 'credential_public_key.state',
+// fields: { state, key_id? } }, and main.ts logs it with log.info(event, fields). Red today: recipientLogFields does not exist.
+import { readFileSync } from 'node:fs';
+import { Writable } from 'node:stream';
+import { createLogger } from '@poly/config/log';
+import * as recipientModule from './recipient.ts';
+
+const captured = (): { lines: Record<string, unknown>[]; stream: Writable } => {
+  const lines: Record<string, unknown>[] = [];
+  const stream = new Writable({ write(chunk, _enc, cb) { for (const l of String(chunk).split('\n')) if (l.trim()) lines.push(JSON.parse(l)); cb(); } });
+  return { lines, stream };
+};
+const fieldsOf = (s: unknown) => (recipientModule as any).recipientLogFields(s) as { event: string; fields: Record<string, unknown> };
+
+describe('the start-up key-state line (POLY-204 scope 6)', () => {
+  it('ok: event credential_public_key.state, fields exactly { state: ok, key_id: k1 }  [red if: the sentence is still the event, or a field is renamed]', () => {
+    expect(fieldsOf(parseRecipient(GOOD))).toEqual({ event: 'credential_public_key.state', fields: { state: 'ok', key_id: 'k1' } });
+  });
+  it('unset and invalid carry the state and no key_id  [red if: a key_id is invented, or the state is lost]', () => {
+    expect(fieldsOf(parseRecipient(undefined))).toEqual({ event: 'credential_public_key.state', fields: { state: 'unset' } });
+    expect(fieldsOf(parseRecipient('k1 not-a-key'))).toEqual({ event: 'credential_public_key.state', fields: { state: 'invalid' } });
+  });
+  it('through the real logger the line is written with that event, state and key_id, no dropped key and no key bytes  [red if: the logger still drops it as log.invalid_event]', async () => {
+    const { lines, stream } = captured();
+    const log = createLogger({ service: 'web', stream } as any);
+    const { event, fields } = fieldsOf(parseRecipient(GOOD));
+    log.info(event, fields);
+    await new Promise((r) => setImmediate(r));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ event: 'credential_public_key.state', state: 'ok', key_id: 'k1' });
+    expect(lines[0]).not.toHaveProperty('dropped');
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain(b64(KEY));
+    expect(text).not.toContain('log.invalid_event');
+  });
+  it('main.ts logs recipientLogFields through log.info(event, fields), and recipientLogLine is gone  [red if: main.ts still passes the sentence]', () => {
+    const main = readFileSync(new URL('../../main.ts', import.meta.url), 'utf8');
+    expect(main).not.toContain('recipientLogLine');
+    expect(main).toContain('recipientLogFields(recipientState())');
+    expect('recipientLogLine' in recipientModule).toBe(false);
+  });
+});
