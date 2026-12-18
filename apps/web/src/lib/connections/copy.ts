@@ -166,7 +166,7 @@ export const scheduleLine = (label: string, entity: string, manager: boolean): {
   strong: `Import schedule: ${label}`,
   rest: ` for every connection of ${entity}. ${manager ? 'Change it in ' : 'An owner or manager changes it in '}`,
 });
-export const SCHEDULE_LINK = 'Settings › Import schedule';
+export const SCHEDULE_LINK = 'Settings › Imports';
 export const scheduleOffTitle = (entity: string): string => `Scheduled imports are off for ${entity}`;
 export const scheduleOffBody = (manager: boolean): string =>
   `A connection imports only when ${presser(manager)} Sync now on it. A newly chosen account’s first import still runs on its own. ${manager ? 'Change it in ' : 'An owner or manager changes this in '}`;

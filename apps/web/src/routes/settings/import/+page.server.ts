@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { readSchedule } from '../../../lib/connections/api';
 import type { PageServerLoad } from './$types';
 
-// POLY-204: Settings › Import schedule, for the selected entity. Every member reads the value (D11); only a manager or owner gets the select, and the
+// POLY-204: Settings › Imports (the Import schedule card), for the selected entity. Every member reads the value (D11); only a manager or owner gets the select, and the
 // PUT refuses anyone else regardless. An entity the caller is not a member of is the shell's Page not found.
 export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
   if (!locals.handle) error(401);

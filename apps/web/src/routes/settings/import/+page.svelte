@@ -1,5 +1,5 @@
 <script lang="ts">
-  // POLY-204: Settings › Import schedule (DESIGN flow 5.19, styled-screens/settings.html #import and #import-refs). One select for the entity, saved on
+  // POLY-204: Settings › Imports, the Import schedule card (DESIGN flow 5.19, styled-screens/settings.html #import and #import-refs). One select for the entity, saved on
   // change with no Save button; a refused save puts the select back on the saved value. A viewer reads the value as text.
   import { writeSchedule } from '../../../lib/connections/api';
   import { SCHEDULE_FIELD, SCHEDULE_HELP, SCHEDULE_HELP_OFF, SCHEDULE_HELP_VIEWER, SCHEDULE_INFO_TAIL, SCHEDULE_LABEL, SCHEDULE_TITLE, scheduleSaveFailed } from '../../../lib/connections/copy';
@@ -52,7 +52,7 @@
   }
 </script>
 
-<svelte:head><title>Import schedule · Settings · Polycarpic</title></svelte:head>
+<svelte:head><title>Imports · Settings · Polycarpic</title></svelte:head>
 
 <SettingsNav />
 

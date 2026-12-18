@@ -161,7 +161,7 @@
   // New connection needs a provider to choose from; a server that offers none shows #no-providers to every role.
   const noProviders = $derived((view?.providers.length ?? 0) === 0);
   const canNew = $derived((view?.canLink ?? false) && (view?.linkOn ?? false) && !noProviders);
-  // POLY-204: the schedule is set in Settings › Import schedule, for this entity.
+  // POLY-204: the schedule is set in Settings › Imports, for this entity.
   const scheduleHref = $derived(`/settings/import?entity=${data.entity?.id ?? ''}`);
   const jeLink = 'text-foreground underline underline-offset-2 hover:no-underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none';
 </script>
