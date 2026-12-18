@@ -148,7 +148,8 @@
   <Frame title="Change where {fixed.providerName}’s accounts go" wide {busy} {returnFocus} {onclose}>
     <p class="text-muted-foreground mb-4 text-[13px]">{CHANGE_LEAD}</p>
     {#if partial}
-      {@const box = partialBox(Object.keys(saved).length, Object.keys(saved).length + pending.length)}
+      {@const done = Object.values(saved).filter((v) => v.name).length}
+      {@const box = partialBox(done, done + pending.length)}
       <div role="alert" tabindex="-1" use:first class="mb-4 grid grid-cols-[24px_1fr] gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3.5 outline-none [border-color:color-mix(in_srgb,var(--destructive)_40%,var(--card))] [background:color-mix(in_srgb,var(--destructive)_6%,var(--card))]">
         <Icon name="circle-x" class="text-destructive mt-0.5 size-5" />
         <p class="m-0 text-[15px] font-semibold">{box.title}</p>

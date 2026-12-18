@@ -286,18 +286,18 @@
     {:else if step === 'map' && linked}
       <p class="text-muted-foreground mb-3 text-[13px]">Connected to {provider?.name}. It shared {linked.accounts.length} {linked.accounts.length === 1 ? 'account' : 'accounts'}.</p>
       {#if partial}
-        {@const box = partialBox(Object.keys(saved).length, linked.accounts.length)}
+        {@const done = Object.values(saved).filter((v) => v.name).length}
+        {@const box = partialBox(done, done + pending.length)}
         <div role="alert" tabindex="-1" use:first class="mb-4 grid grid-cols-[24px_1fr] gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3.5 outline-none [border-color:color-mix(in_srgb,var(--destructive)_40%,var(--card))] [background:color-mix(in_srgb,var(--destructive)_6%,var(--card))]">
           <Icon name="circle-x" class="text-destructive mt-0.5 size-5" />
           <p class="m-0 text-[15px] font-semibold">{box.title}</p>
           <p class="col-start-2 m-0">{box.body}</p>
         </div>
       {:else if targets.length === 0}
-        <section aria-labelledby="map-none-t" class="border-border mb-4 grid grid-cols-[24px_1fr] gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3.5">
-          <Icon name="info" class="mt-0.5 size-5" />
-          <h3 id="map-none-t" class="m-0 text-[15px] font-semibold">{NO_CUSTODIAL_NOTE.title(entityName)}</h3>
-          <p class="col-start-2 m-0">{NO_CUSTODIAL_NOTE.body}</p>
-        </section>
+        <div role="note" class="border-border mb-4 flex items-start gap-2.5 rounded-lg border px-4 py-3.5">
+          <Icon name="info" class="mt-0.5 size-5 flex-none" />
+          <p class="m-0"><strong class="font-semibold">{NO_CUSTODIAL_NOTE.title(entityName)}.</strong> {NO_CUSTODIAL_NOTE.body}</p>
+        </div>
       {/if}
       <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:cards {historyDays} {today} {refusals} {refusedDays} {saved} arriving={Object.fromEntries(Object.entries(saved).flatMap(([id, v]) => (v.feedStart ? [[id, v.feedStart]] : [])))} {tried} disabled={saving} />
       {#if !partial}
