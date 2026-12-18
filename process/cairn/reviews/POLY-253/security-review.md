@@ -1,6 +1,6 @@
 # POLY-253 security review (seceng, POLY-253e)
 
-Covers `git diff main...ae17d3f80`. Verdict: **pass, with F1 to fix before merge** (doc wording; no code change). No risk needs accepting.
+Covers `git diff main...ae17d3f80`, plus 3cc581c02 (the F1 fix, ARCH only). Verdict at 3cc581c02: **pass**. No risk needs accepting.
 
 | # | Axis | Result | Evidence read |
 |---|---|---|---|
@@ -12,11 +12,11 @@ Covers `git diff main...ae17d3f80`. Verdict: **pass, with F1 to fix before merge
 | 6 | Map limit 10 → 60 per user, 180 per address | Holds | Nothing else relied on 10: the controls on a map are the definer's role check and step-up. Unit and db pins updated; SECURITY states the number. A 429 is thrown by `limit()` before the try, so it writes no `map_refused` line. That is the same as every other limited route and loses nothing: a 429 carries no choice and no bank text. |
 | 7 | First import range | Holds, with A1 | `accountRange` never goes back past `window.to − historyDays` for a provider that declares a depth; the worker reads only accounts of its own job connection (RLS + `connection_id`), and clears the mark only where it is unchanged since the read. Another entity's data cannot be reached. The feed start has no lower bound, so with a null depth the read is uncapped: today only `fake`, which is refused in production and returns rows only for 2020–2029. Exporting `first_import_from` reveals nothing new: the same date is already in the exported feed range. |
 | 8 | `fake` as the no-depth case; removed e2e test | Holds | Using `fake` for null depth weakens no guard (no real provider exists yet; see A1). The removed `custodial-create.spec.ts` test asserted the state "no account, Done saves all untracked", which the approved drawing replaced; `connect-save-cases.ts` "create and attach" covers the new state and Skip-for-now untracked remains in `connections.spec.ts`. |
-| 9 | SECURITY 1.65.0, ARCH 1.68.0 | SECURITY holds; **ARCH: F1** | SECURITY C-row text is accurate and present-tense. ARCH provider_account row says `first_import_from` is "cleared by the worker alone"; the map definer also clears it on an unmap or a remap that opens no feed. Sent to backend-253. |
+| 9 | SECURITY 1.65.0, ARCH 1.68.1 | Holds (F1 fixed) | SECURITY C-row text is accurate and present-tense. ARCH provider_account row says `first_import_from` is "cleared by the worker alone"; the map definer also clears it on an unmap or a remap that opens no feed. Sent to backend-253. |
 
 ## Findings
 
-- **F1 (fix before merge, doc).** ARCH provider_account row: wording above. Owner backend-253 (author of the ARCH edit). The 0064 grants comment says the same; comment only.
+- **F1 (doc), fixed at 3cc581c02** (ARCH 1.68.1): the row now says the map definer writes and clears the mark and the finishing import clears it. The 0064 grants comment keeps the old wording; a comment only.
 
 ## Advisories (no action this loop)
 
