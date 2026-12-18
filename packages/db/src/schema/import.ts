@@ -90,12 +90,24 @@ export const importBatch = pgTable(
     rangeTo: date('range_to', { mode: 'string' }).notNull(),
     inserted: integer('inserted').notNull().default(0),
     duplicate: integer('duplicate').notNull().default(0),
+    // POLY-196 §3: why a run failed, and for a row refusal how many rows the writer refused. Both NULL unless the batch failed.
+    failureCode: text('failure_code'),
+    failureRows: integer('failure_rows'),
   },
   (t) => [
     foreignKey({ name: 'import_batch_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }),
     unique('import_batch_entity_id_connection_id_id_key').on(t.entityId, t.connectionId, t.id),
     check('import_batch_status_check', sql`${t.status} IN ('running','done','failed')`),
     check('import_batch_counts_check', sql`${t.inserted} >= 0 AND ${t.duplicate} >= 0`),
+    check('import_batch_failure_check', sql`(${t.status} = 'failed') = (${t.failureCode} IS NOT NULL)`),
+    check(
+      'import_batch_failure_code_check',
+      sql`${t.failureCode} IN ('parser_unavailable','parser_timeout','parser_crashed','parse_failed','input_too_large','answer_too_large','too_many_rows','answer_invalid','row_shape','row_field','row_range','row_account','row_duplicate','run_timeout','internal','unrecorded')`,
+    ),
+    check(
+      'import_batch_failure_rows_check',
+      sql`CASE WHEN ${t.failureCode} IN ('row_shape','row_field','row_range','row_account','row_duplicate') THEN ${t.failureRows} IS NOT NULL AND ${t.failureRows} >= 1 ELSE ${t.failureRows} IS NULL END`,
+    ),
     // POLY-204: the due read's last runs per connection.
     index('import_batch_connection_started_idx').on(t.connectionId, t.startedAt.desc().nullsFirst()),
   ],
