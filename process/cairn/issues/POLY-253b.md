@@ -1,7 +1,7 @@
 ---
 id: POLY-253b
 title: Connect window: server side
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-253
 blocked_by: []

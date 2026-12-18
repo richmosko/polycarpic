@@ -1,7 +1,7 @@
 ---
 id: POLY-253e
 title: Connect window: security review
-status: todo
+status: done
 milestone: POLY-M2c
 parent: POLY-253
 blocked_by: []

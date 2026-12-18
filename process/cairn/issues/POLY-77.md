@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-14
+updated: 2026-12-17
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -110,3 +110,7 @@ From POLY-216 (A2, Principal 2026-12-12): a bank row dated on or before a linked
 ### @team-lead — 2026-12-13
 
 From POLY-220 (the Principal closed R-47 on 2026-12-13): a file import of history must read the custodial feed ranges (`custodial_feed_current`, ARCH feed ranges, SECURITY C-96). A manager can move a feed start earlier with step-up, a reason and an audit event, and adjustments can then be dated on those days; an imported file covering the same days would count them twice unless the import is checked against the ranges and against adjustments already dated there. seceng rules this at the adapter's ruling; one candidate control is refusing a move earlier than the earliest row the bank reports.
+
+### @team-lead — 2026-12-17
+
+Notes from POLY-253 and the Principal's discussion of 2026-12-17, for this issue's plan. From memory of Plaid's API, to be confirmed against its documentation here: `/transactions/sync` is cursor-based (added, modified, removed) and not billed per call; `/transactions/refresh` is the billable add-on; webhooks announce new data; history depth is set per Item when the link is made (up to about 24 months), so the adapter declares its depth in days and each account's feed start filters what is offered. The first pull is slow and announced by webhook: the "History is still arriving" line must hold until it ends. From seceng's review of POLY-253: add a check that every adapter the importer can serve is in the provider registry, so none is served with no declared depth and an uncapped first read (`packages/import/src/history-depth.test.ts` covers registry entries only). Institution name comes from the bank, not "Plaid".
