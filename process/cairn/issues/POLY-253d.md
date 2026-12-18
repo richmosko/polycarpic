@@ -1,7 +1,7 @@
 ---
 id: POLY-253d
 title: Connect window: tests and validate
-status: todo
+status: in-progress
 milestone: POLY-M2c
 parent: POLY-253
 blocked_by: []

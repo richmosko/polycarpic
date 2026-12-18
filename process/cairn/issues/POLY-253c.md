@@ -1,7 +1,7 @@
 ---
 id: POLY-253c
 title: Connect window: the screens
-status: todo
+status: in-progress
 milestone: POLY-M2c
 parent: POLY-253
 blocked_by: []
