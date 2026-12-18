@@ -1,14 +1,14 @@
 ---
 id: POLY-253
 title: Connect window: save and create accounts
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [import]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/261
 created: 2026-12-17
 updated: 2026-12-17
 ---
@@ -63,3 +63,7 @@ The Principal approved the drawing at cfc31185e (DESIGN 0.64.0) and the build, 2
 ### @team-lead — 2026-12-17
 
 Decision by the Principal, 2026-12-18: the `map` rate limit rises from the default 10 to 60 per user per minute, the same as `account`; the address limit keeps its ratio. Found by qa-253 on 593ca4606: Save sends one PATCH per provider account, so a login sharing 11 or more accounts could never be saved in one press. Option not taken: one batch route per Save (a new write path). The limit was the default, never set for this route; the role check and step-up are what guard a link. A 429 on a card reads "<account> wasn't saved: too many changes in one minute. Wait a minute, then press Save again." and the window sends no further requests in that Save after the first 429. SECURITY states the number.
+
+### @team-lead — 2026-12-17
+
+PR opened: https://github.com/richmosko/polycarpic/pull/261. Closes when it merges. qa-engineer's verdict: process/cairn/reviews/POLY-253/verdict-qa.md; seceng's: process/cairn/reviews/POLY-253/security-review.md (pass, covering 35455528a; later commits are tests, docs and tracker). CI run 50244492050 on 35455528a was green except one stale pin of the old map limit in tests/db/posting-bulk.test.ts, fixed at e8d8de86e.
