@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstat } from 'node:fs/promises';
 import { connect } from 'node:net';
-import { byteReader, decodeJson, encodeFrame, encodeJson, FrameInvalid, FrameTooLarge, PARSER_ANSWER_MAX_BYTES, PARSER_INPUT_MAX_BYTES, PARSER_REFUSALS, PARSER_ROW_MAX_BYTES, PARSER_ROWS_MAX, readFrame, type ParseHeader, type ParserRefusal } from '@poly/parse';
+import { byteReader, decodeJson, encodeFrame, encodeJson, FrameInvalid, PARSER_ANSWER_MAX_BYTES, PARSER_INPUT_MAX_BYTES, PARSER_REFUSALS, PARSER_ROW_MAX_BYTES, PARSER_ROWS_MAX, type ParseHeader, type ParserRefusal } from '@poly/parse';
 import type { FetchedInput } from './adapter.ts';
 import { ImportFailure, type ImportFailureCode } from './failure.ts';
 
@@ -13,7 +13,7 @@ export interface ParserTransport {
    * (no socket), parser_timeout (the deadline, from connect to the last byte), answer_too_large (a frame over PARSER_ROW_MAX_BYTES, or the
    * running total over the answer cap). A close or a reset in the middle of a frame ends the frames; the caller sees no `end`.
    */
-  exchange(header: ParseHeader, body: Uint8Array, deadlineMs: number): AsyncGenerator<Uint8Array>;
+  exchange(header: ParseHeader, body: Uint8Array, deadlineMs: number): AsyncGenerator<Uint8Array, void, number | undefined>;
 }
 
 const UNAVAILABLE = new Set(['ENOENT', 'ECONNREFUSED', 'EACCES', 'ENOTSOCK', 'EAGAIN']);
@@ -21,7 +21,7 @@ const UNAVAILABLE = new Set(['ENOENT', 'ECONNREFUSED', 'EACCES', 'ENOTSOCK', 'EA
 /** The transport over the sandbox's unix socket. `maxAnswer` is for tests; the worker uses the default. */
 export function socketTransport(path: string, maxAnswer: number = PARSER_ANSWER_MAX_BYTES): ParserTransport {
   return {
-    async *exchange(header, body, deadlineMs) {
+    async *exchange(header, body, deadlineMs): AsyncGenerator<Uint8Array, void, number | undefined> {
       // SC6: the parser owns the directory, so the path must be a socket, never a symlink to somewhere else.
       const st = await lstat(path).catch(() => null);
       if (!st?.isSocket()) throw new ImportFailure('parser_unavailable');
@@ -44,22 +44,29 @@ export function socketTransport(path: string, maxAnswer: number = PARSER_ANSWER_
       };
       const reader = byteReader(counted());
       let total = 0;
+      // The caller may lower the next frame's cap (`next(max)`): after the 20,000th row only an end frame fits (SC7).
+      let cap = PARSER_ROW_MAX_BYTES;
       try {
         for (;;) {
           let frame: Uint8Array;
           try {
-            frame = await readFrame(reader, PARSER_ROW_MAX_BYTES);
+            // SC7: every cap is checked from the length prefix, before a byte of the frame's body is read; never left to the server.
+            const p = await reader.read(4);
+            const len = new DataView(p.buffer, p.byteOffset, 4).getUint32(0, false);
+            if (len > cap) throw cap < PARSER_ROW_MAX_BYTES ? new ImportFailure('too_many_rows') : new ImportFailure('answer_too_large');
+            total += 4 + len;
+            if (total > maxAnswer) throw new ImportFailure('answer_too_large');
+            frame = await reader.read(len);
           } catch (e) {
             if (timedOut) throw new ImportFailure('parser_timeout');
-            if (e instanceof FrameTooLarge) throw new ImportFailure('answer_too_large');
+            if (e instanceof ImportFailure) throw e;
             const code = (e as NodeJS.ErrnoException).code;
             if (got === 0 && code !== undefined && UNAVAILABLE.has(code)) throw new ImportFailure('parser_unavailable');
             // The socket ended or was reset: the frames end here.
             return;
           }
-          total += 4 + frame.length;
-          if (total > maxAnswer) throw new ImportFailure('answer_too_large');
-          yield frame;
+          const next: unknown = yield frame;
+          cap = typeof next === 'number' ? next : PARSER_ROW_MAX_BYTES;
         }
       } finally {
         clearTimeout(timer);
@@ -78,6 +85,9 @@ const REFUSAL_CODE: Readonly<Record<ParserRefusal, ImportFailureCode>> = {
   parser_crashed: 'parser_crashed',
   parser_timeout: 'parser_timeout',
 };
+
+/** The end frame's largest size: `{"v":1,"id":"<uuid>","end":true,"rows":20000}` is 68 bytes. */
+const END_MAX_BYTES = 128;
 
 export type RowsAnswer = { ok: true; rows: unknown[] } | { ok: false; code: ImportFailureCode };
 
@@ -112,29 +122,29 @@ export async function requestRows(transport: ParserTransport, input: FetchedInpu
   if (input.bytes.length > PARSER_INPUT_MAX_BYTES) return { ok: false, code: 'input_too_large' };
   const id = randomUUID();
   const frames = transport.exchange({ v: 1, id, kind: 'transactions', format: input.format }, input.bytes, deadlineMs);
+  /** Nothing may follow a refusal or the end (SC7): a further frame is answer_invalid. Read to EOF under the same deadline. */
+  const last = async (a: RowsAnswer): Promise<RowsAnswer> => ((await frames.next()).done ? a : { ok: false, code: 'answer_invalid' });
   try {
     const first = await frames.next();
     if (first.done) return { ok: false, code: 'parser_crashed' };
     const head = asDoc(first.value);
     if (head === null) return { ok: false, code: 'answer_invalid' };
     const refused = refusalOf(head, id);
-    if (refused !== null) return { ok: false, code: refused };
+    if (refused !== null) return await last({ ok: false, code: refused });
     if (!keysAre(head, ['v', 'id', 'ok']) || head.v !== 1 || head.id !== id || head.ok !== true) return { ok: false, code: 'answer_invalid' };
     const rows: unknown[] = [];
-    for await (const f of frames) {
-      const d = asDoc(f);
+    for (;;) {
+      // At the row cap, the next frame must be the end, which is far under END_MAX_BYTES: a longer one is a further row.
+      const r = await frames.next(rows.length === PARSER_ROWS_MAX ? END_MAX_BYTES : undefined);
+      if (r.done) return { ok: false, code: 'parser_crashed' };
+      const d = asDoc(r.value);
       if (d === null) return { ok: false, code: 'answer_invalid' };
-      if (isEnd(d, id)) {
-        if (d.rows !== rows.length) return { ok: false, code: 'answer_invalid' };
-        if (!(await frames.next()).done) return { ok: false, code: 'answer_invalid' };
-        return { ok: true, rows };
-      }
+      if (isEnd(d, id)) return d.rows === rows.length ? await last({ ok: true, rows }) : { ok: false, code: 'answer_invalid' };
       const late = refusalOf(d, id);
-      if (late !== null) return { ok: false, code: late };
+      if (late !== null) return await last({ ok: false, code: late });
+      if (rows.length === PARSER_ROWS_MAX) return { ok: false, code: 'too_many_rows' };
       rows.push(d);
-      if (rows.length > PARSER_ROWS_MAX) return { ok: false, code: 'too_many_rows' };
     }
-    return { ok: false, code: 'parser_crashed' };
   } catch (e) {
     if (e instanceof ImportFailure) return { ok: false, code: e.code };
     throw e;

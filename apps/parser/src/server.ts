@@ -3,7 +3,7 @@
 // prefix, a fresh child parses, and its one answer frame is relayed. A second connection is answered `parser_busy`; a ping never starts a
 // child. Before every child and on every ping the server looks for residue (SC5) and exits 70 on any, so Docker restarts it clean.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { lstatSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,6 +134,23 @@ const killGroup = (child: ChildProcess): void => {
   }
 };
 
+/** True where the kernel has a per-process OOM score (Linux); elsewhere (a developer's Mac) the SC12 check is passed over. */
+const HAS_OOM_SCORE = existsSync('/proc/self/oom_score_adj');
+
+/** SC12: waits until `/proc/<child>/oom_score_adj` reads 1000. False when the child exits first, or the request ends. */
+async function oomReady(child: ChildProcess, ended: () => boolean): Promise<boolean> {
+  if (!HAS_OOM_SCORE) return true;
+  for (;;) {
+    if (ended() || child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return false;
+    try {
+      if (readFileSync(`/proc/${child.pid}/oom_score_adj`, 'utf8').trim() === '1000') return true;
+    } catch {
+      return false;
+    }
+    await new Promise((r) => setTimeout(r, 2));
+  }
+}
+
 /**
  * Runs one child over one request (POLY-196 Addendum 3). The server holds neither the body nor the answer: the body's bytes are piped from
  * the socket to the child's stdin as they arrive, and the answer's from the child's stdout to the socket, with backpressure both ways. A
@@ -226,6 +243,8 @@ function runChild(
     // The body: the header frame, the length prefix, then the bytes as they arrive. The read deadline ends when the last byte is read.
     void (async () => {
       const stdin = child.stdin!;
+      // SC12: the child must have made itself the OOM victim before it gets a byte; else it is killed and answered parser_crashed.
+      if (!(await oomReady(child, () => settled))) return finish(null);
       const prefix = Buffer.alloc(4);
       prefix.writeUInt32BE(bodyLen);
       stdin.write(encodeFrame(encodeJson(header)));
@@ -271,6 +290,10 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
   const handle = async (sock: Socket): Promise<void> => {
     const reader = byteReader(sock);
     const deadline = setTimeout(() => sock.destroy(), readDeadlineMs);
+    // SC7: one deadline for the whole connection, both directions: a worker that stops reading the answer cannot hold the server. The
+    // socket's close kills the child's group (runChild) before the server is free again.
+    const connection = setTimeout(() => sock.destroy(), readDeadlineMs + childDeadlineMs);
+    sock.once('close', () => clearTimeout(connection));
     let header: ParseHeader | null = null;
     let claimed = false;
     let bodyLen = 0;
