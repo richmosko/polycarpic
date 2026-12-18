@@ -1,7 +1,9 @@
-// POLY-253d: New connection and Change accounts… press Save (DESIGN 0.64.0 § 5.19, styled-screens/connections.html #map-attach, #map-create, #map-type-missing,
+// POLY-253d: New connection and Change accounts… press Save. Declared from connections.spec.ts (imported there), never a spec of its own: that file's
+// "switched off" tests retire the server's key for a moment, and every test that opens New connection must run in the same worker, one after another.
+// Formerly connect-save.spec.ts. (DESIGN 0.64.0 § 5.19, styled-screens/connections.html #map-attach, #map-create, #map-type-missing,
 // #map-create-none, #map-partial, #change-create). Names are the seam pins (process/cairn/reviews/POLY-253/seams.md § 4). One entity per test
 // (connect-save-fixtures.ts). Titles end [red if: <mutation>].
-import { expect, type Browser, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
 import { longDate } from '../../src/lib/transactions/format';
 import { base, seed, stampStepUp, test } from './support.ts';
 import { MANY, SAVE_ENTITIES, saveEmail, type SaveKey, type SeededSave } from './connect-save-fixtures.ts';
@@ -9,10 +11,15 @@ import { MANY, SAVE_ENTITIES, saveEmail, type SaveKey, type SeededSave } from '.
 const ids = () => seed<SeededSave>('connect-save.json');
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/conn-${who}.json` });
 /** Each Save test signs in as its own entity's manager (connect-save-fixtures.ts): the map route's 10-a-minute limit is per user. */
+const opened: BrowserContext[] = [];
 async function as(browser: Browser, key: SaveKey): Promise<Page> {
   await stampStepUp(saveEmail(key));
-  return (await browser.newContext({ storageState: `tests/e2e/.auth/save-${key}.json` })).newPage();
+  const context = await browser.newContext({ storageState: `tests/e2e/.auth/save-${key}.json` });
+  opened.push(context);
+  return context.newPage();
 }
+// A context outlives its test unless closed (the browser is the worker's): a page left open keeps polling and takes the failure snapshot of the next test.
+test.afterEach(async () => { for (const c of opened.splice(0)) await c.close(); });
 const DAY = 86_400_000;
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10);
 const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
@@ -224,6 +231,37 @@ test.describe('New connection: a Not tracked card that fails', () => {
     await expect(dialog).toHaveCount(0);
     expect(sent.slice(before).map((s) => s.path.split('/').pop()), 'only the failed card is sent again').toEqual([pa['Brokerage Cash']]);
     expect(sent.slice(before)[0]!.body).toEqual({ custodialAccountId: null });
+  });
+});
+
+test.describe('New connection: a 429 in the middle of a Save', () => {
+  test('stops the Save at the 429: the card before it stays saved, nothing more is sent, the rest say why, and the next Save adds nothing twice  [red if: the Save goes on after a 429, or a second Save creates an account again]', async ({ browser }) => {
+    const page = await as(browser, 'limit');
+    const sent = record(page);
+    const entity = ids().limit;
+    const { dialog, pa } = await toMap(page, 'limit', 'Persona 1');
+    const NAMES = ['Everyday Checking', 'High-Yield Savings', 'Rewards Visa', 'Brokerage Cash'];
+    for (const n of NAMES) await expect(selected(card(dialog, n), 'limit')).toHaveText('Create new account');
+    await page.route(`**/provider-accounts/${pa['High-Yield Savings']}`, (r) => r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ code: 'too_many' }) }));
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('alert').filter({ hasText: '1 of 4 saved' })).toBeVisible();
+    // Card order: Everyday Checking is created and linked; High-Yield Savings is created, its link answers 429, and nothing after it is sent.
+    expect(sent.map((x) => `${x.method} ${x.method === 'PATCH' ? x.path.split('/').pop() : ''}`)).toEqual(['POST ', `PATCH ${pa['Everyday Checking']}`, 'POST ', `PATCH ${pa['High-Yield Savings']}`]);
+    await expect(card(dialog, 'Everyday Checking').getByText(`Added and linked. Feed start ${longDate(daysAgo(PERSONA_DEPTH))}.`)).toBeVisible();
+    for (const n of ['High-Yield Savings', 'Rewards Visa', 'Brokerage Cash'])
+      await expect(card(dialog, n).getByRole('alert'), n).toHaveText(`${n} wasn’t saved: too many changes in one minute. Wait a minute, then press Save again.`);
+    await expect(dialog.getByText('4 of 4 tracked · 3 still to save')).toBeVisible();
+    expect(await sql(`SELECT name FROM public.custodial_account WHERE entity_id = '${entity}' ORDER BY name`)).toEqual([['Everyday Checking'], ['High-Yield Savings']]);
+
+    await page.unroute(`**/provider-accounts/${pa['High-Yield Savings']}`);
+    const before = sent.length;
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    const second = sent.slice(before);
+    expect(second.filter((x) => x.method === 'POST').map((x) => (x.body as { name: string }).name).sort(), 'only the two never added are created').toEqual(['Brokerage Cash', 'Rewards Visa']);
+    expect(second.filter((x) => x.method === 'PATCH').map((x) => x.path.split('/').pop()).sort(), 'Everyday Checking is not sent again').toEqual([pa['High-Yield Savings'], pa['Rewards Visa'], pa['Brokerage Cash']].sort());
+    expect(await sql(`SELECT name, count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}' GROUP BY name ORDER BY name`)).toEqual(NAMES.slice().sort().map((n) => [n, '1']));
+    for (const n of NAMES) expect(await openFeed(entity, (await custodialId(entity, n))!), n).toEqual([daysAgo(PERSONA_DEPTH)]);
   });
 });
 

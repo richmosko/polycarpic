@@ -18,6 +18,7 @@ export const SAVE_ENTITIES = {
   change: 'Save Change Co',
   untrack: 'Save Untrack Co',
   many: 'Save Many Co',
+  limit: 'Save Limit Co',
 } as const;
 export type SaveKey = keyof typeof SAVE_ENTITIES;
 /** One manager per Save test: the map route allows 10 PATCHes a minute per user, so tests that share a user would refuse each other's saves. Signed in by serve.ts. */

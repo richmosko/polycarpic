@@ -4,6 +4,8 @@
 import { expect } from '@playwright/test';
 import { base, seed, stampStepUp, test } from './support.ts';
 import type { SeededConn } from './connections-fixtures.ts';
+// POLY-253d: the Save tests of New connection and Change accounts…, declared here so they run in this file's worker before "switched off" below.
+import './connect-save-cases.ts';
 
 const ids = () => seed<SeededConn>('connections.json');
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/conn-${who}.json` });
@@ -49,7 +51,7 @@ test.describe('the map step', () => {
     await page.getByRole('radio', { name: /Persona 1/ }).click();
     await page.getByRole('button', { name: 'Continue' }).click();
     // the step shows a disabled Skip while the accounts load; the map step is the one that says how many are tracked
-    await expect(page.getByText(`${ACCOUNTS} of ${ACCOUNTS} tracked`)).toBeVisible();
+    await expect(page.getByRole('dialog').getByText(new RegExp(`^${ACCOUNTS} of ${ACCOUNTS} tracked`))).toBeVisible();
     return { before, patches };
   }
   test('Skip for now sends one PATCH per account, each body exactly {custodialAccountId:null} (Addendum 5 section 6), and the new card tracks nothing  [red if: Skip sends nothing, a different body, or leaves accounts tracked and unmapped]', async ({ page }) => {
@@ -81,7 +83,7 @@ test.describe('the map step', () => {
 
 // POLY-205 §6.5, DESIGN 5.19 "Switched off", KP21. The seam: serve.ts seeds the worker's published key k1 (no worker runs here), and the GET reads it on every request, so this spec
 // retires that row as the superuser and puts it back in `finally`. The page's linkOn is then false with web's own key file unchanged. This file's tests run one after another in one
-// worker, and no other spec uses New connection, so the toggle reaches no other test.
+// worker, and every other test that uses New connection is declared in this file (connect-save-cases.ts, imported above), so the toggle reaches no other test.
 test.describe('switched off (the key is not published)', () => {
   const sql = async (statement: string) => {
     const s = seed<{ db: string; testServer: unknown }>('seeds.json');

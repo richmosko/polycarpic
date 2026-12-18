@@ -1,8 +1,9 @@
 # POLY-202: populating staging with the couple persona
 
-For the Principal, on staging, with the screens as they are on this branch. **These steps were run once here, through the real routes, in
-`tests/db/import-couple-staging.test.ts` (a fresh database): route B whole, and route A's step of creating further Persons. They have not
-been run on staging.** The run on staging writes to staging and is the Principal's.
+For the Principal, on staging, with the connect window as built in POLY-253. **Route B and route A's creating of Persons were run once
+through the real routes in `tests/db/import-couple-staging.test.ts` (a fresh database). The window's steps below (New connection, each card
+on Create new account, Earliest available date, Save) were run in the browser tests of POLY-253 (`apps/web/tests/e2e/connect-save-cases.ts`)
+with Persona 1. None of it has been run on staging.** The run on staging writes to staging and is the Principal's.
 
 The couple is two people and their household: **Ann** (provider `Persona 2a`), **Ben** (`Persona 2b`) and the household **Ann and Ben**
 (`Persona 2h`).
@@ -12,15 +13,18 @@ that each person sees only their own Person and the shared Household, at the cos
 
 ## Linking one entity's persona (used by both routes)
 
-With the entity chosen in the entity selector:
+With the entity chosen in the entity selector. No custodial account is made by hand first: the connect window makes them.
 
-1. Open **Custodial Accounts**, press **New account**, and make one custodial account for each of the persona's accounts in the table
-   below: its Name and Last 4, Institution `Persona Bank`, and its Account type. Press **Add account** for each. Do this before step 2:
-   the connection exists as soon as a provider is chosen.
-2. Open **Custodial Accounts → Connections**, press **New connection**, choose the persona, press **Continue**.
-3. When the accounts appear ("Choose where each account goes"), pick for each the custodial account of the same name and last four, and give
-   each a **Feed start** 30 days before today. Press **Save**. Do not press **Skip for now** or **Done** with nothing chosen: every account
-   is then **Not tracked** and nothing imports.
+1. Open **Custodial Accounts → Connections**, press **New connection**, choose the persona, press **Continue** (it may ask you to confirm it
+   is you).
+2. When the accounts appear ("Choose where each account goes"), each account is a card. An entity with no custodial account says so above
+   the cards, and every card starts on **Create new account**, with Name and Last 4 from the feed, Institution the persona's name
+   (`Persona 2a`, …) and the Account type the persona sends. Change nothing unless you want other names.
+3. Each card's **Feed start** has **Earliest available date** checked, the date greyed at today less 24 months (the personas share 730 days).
+   Leave it checked. Press **Save** once: each account is added to Custodial Accounts and linked. The window closes with "Persona 2a
+   connected: 3 accounts tracked, 3 added to Custodial Accounts." Do not press **Skip for now**: every account is then **Not tracked** and
+   nothing imports.
+4. If a card says why it was not saved, the others stay saved: fix that card and press **Save** again; nothing is added twice.
 
 ## Route A: one sign-in (recommended)
 
@@ -44,7 +48,7 @@ sign-in already has its own Person from sign-up: A's is Ann's, B's is Ben's. If 
 
 ## The accounts
 
-Institution `Persona Bank` for every one.
+What the window fills on each card; the Institution is the persona's name (Persona 2a, Persona 2b or Persona 2h).
 
 | Persona (provider) | Name | Last 4 | Account type |
 |---|---|---|---|
@@ -59,7 +63,12 @@ Institution `Persona Bank` for every one.
 
 ## After the import (both routes)
 
-The worker polls every hour and imports the last 30 days; the rows are then on **Transactions** for each entity.
+The worker polls every hour. The first import of each newly linked account reads from its feed start, so it brings in the full 24 months;
+until it ends, the account's card on Connections says "History is still arriving from <date>." Later imports read the last 30 days. The rows
+are then on **Transactions** for each entity, in For review.
+
+**A Household shows only its own books** until matching and roll-up land (POLY-71, POLY-111 and POLY-118): `Ann and Ben` shows the joint
+accounts' rows, not Ann's or Ben's, and a transfer between a person and the Household appears as two unmatched rows, one in each entity.
 
 - Each entity holds its own rows: Ann's salary in Ann, Ben's in Ben, rent, utilities and groceries in the Household's joint account.
 - Each person's monthly contribution leaves their own checking and arrives in the joint account one to three business days later.

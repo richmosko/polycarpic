@@ -264,29 +264,9 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
   });
 });
 
-// DESIGN 5.19 #connect-map-none: an entity with no custodial account (Bare Co: nothing creates one) draws the box and one button, Done, in the map step.
-test.describe('the map step with no custodial account', () => {
-  test.use({ storageState: 'tests/e2e/.auth/conn-owner.json' });
-  test('shows the note, every account Not tracked, Done and no Skip for now, and Done saves each account untracked  [red if: a choice is offered, Skip for now is drawn, or Done sends something else]', async ({ page }) => {
-    const entity = ids().bare;
-    await stampStepUp('conn-owner@e2e.test');
-    await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
-    const patches: unknown[] = [];
-    page.on('request', (r) => { if (r.method() === 'PATCH') patches.push(r.postDataJSON()); });
-    await page.getByRole('button', { name: 'New connection' }).first().click();
-    await page.getByRole('radio', { name: /Persona 1/ }).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
-    const d = page.getByRole('dialog');
-    await expect(d.getByText(/has no custodial account yet/)).toBeVisible();
-    await expect(d.getByRole('link', { name: 'Custodial Accounts' })).toBeVisible();
-    await expect(d.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);
-    for (const sel of await d.locator('select').all()) await expect(sel.locator('option')).toHaveText(['Not tracked']);
-    await d.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect.poll(() => patches.length).toBe(4);
-    for (const b of patches) expect(b).toEqual({ custodialAccountId: null });
-  });
-});
+// DESIGN 5.19 #map-create-none (POLY-253): an entity with no custodial account offers Create new account on every card. That state is tested in
+// connect-save-cases.ts ("create and attach"), declared from connections.spec.ts: every test that opens New connection runs in that file's worker,
+// because its "switched off" tests retire the server's key for a moment.
 
 test.describe('the viewer', () => {
   test.use({ storageState: 'tests/e2e/.auth/conn-viewer.json' });
