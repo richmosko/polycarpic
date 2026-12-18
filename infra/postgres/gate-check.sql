@@ -15,7 +15,9 @@ WITH logins AS (
   VALUES ('public.ledger_account'), ('public.entity'), ('public.entity_type'), ('app.entity_write_seq'), ('public.tax_tag'),
          ('public.chart_template'), ('public.chart_template_account'), ('public.chart_template_for_type'), ('public.provider_category_map'),
          -- POLY-220: the feed range versions
-         ('public.custodial_feed_range')
+         ('public.custodial_feed_range'),
+         -- POLY-204: the entity's import schedule
+         ('public.entity_import_settings')
 ), tbls_read(t) AS (
   -- POLY-137, POLY-169 R9: these tables are read by no runtime login role (poly_backup reads them through pg_read_all_data)
   VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code'),
@@ -60,6 +62,8 @@ WITH logins AS (
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)', 'poly_authz', 'poly_app'), -- POLY-64 (seceng add1dc63)
          -- POLY-194: a user's unlink, and the worker's finish
          ('app.unlink_connection(uuid,uuid)', 'poly_authz', 'poly_app'), ('app.finish_unlink()', 'poly_authz', 'poly_worker'),
+         -- POLY-204: Sync now
+         ('app.request_sync(uuid,uuid)', 'poly_authz', 'poly_app'),
          -- POLY-205: the worker's publish of its public keys
          ('app.publish_credential_keys(text[],bytea[])', 'poly_authz', 'poly_worker'),
          ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
@@ -121,6 +125,8 @@ WITH logins AS (
          ('app.refuse_open_export()', 'poly_govern'),
          -- POLY-194: the connection's state audit and the re-stamp audit
          ('app.audit_connection_state()', 'poly_govern'), ('app.audit_connection_request()', 'poly_govern'),
+         -- POLY-204: the import schedule's audit
+         ('app.audit_import_schedule()', 'poly_govern'),
          -- POLY-205: the key replacement's audit
          ('app.audit_credential_key_replaced()', 'poly_govern'),
          -- POLY-65: the chart template writer, the journal line's postability check, and the category and bank-category audits
@@ -151,6 +157,8 @@ WITH logins AS (
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)'),
          -- POLY-194: the user's unlink
          ('app.unlink_connection(uuid,uuid)'),
+         -- POLY-204: Sync now
+         ('app.request_sync(uuid,uuid)'),
          -- POLY-166: the lock's four caller-bound definers
          ('app.my_locked_count()'), ('app.own_person_present()'), ('app.seat_locked_self(uuid)'), ('app.role_entities(text)'),
          -- POLY-110: the export's begin and complete, and the re-check
