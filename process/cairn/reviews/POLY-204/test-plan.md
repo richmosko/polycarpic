@@ -12,7 +12,11 @@ left `linked` is inert; S3/V2: any manager or owner of the entity may ask (no ow
 `isDue(setting, lastRunAt, now)` in `apps/worker/src/jobs/import-due.ts` with the ruled six-step order; P7: tick `IMPORT_POLL_EVERY_MS = 60_000`;
 U1/U3: Retry unlink for an owner **or the manager who linked**, with unlink's second-step check, window `ASK_AGAIN_AFTER_MS = 120_000`;
 K1: `recipientLogFields` → `credential_public_key.state` `{ state, key_id }`; R4: order is limit, standing, body; R3: the provider limit
-is enforced in `app.request_sync` and `isDue`. Not in the seam yet: lead decision 7 (stale warning hidden when Off) — no function named.
+is enforced in `app.request_sync` and `isDue`. Since ruling §5–§6 (7830c38a4) and `security-conditions.md`: viewers **read** the schedule (D11: GET 200, V3 flipped); Sync now and first
+imports stop at `perDay − SYNC_RESERVE_PER_DAY` (20 for the fake family), an unknown provider is 429 `provider_limit` with `retryAt: null` (SC5);
+the worker keeps an attempt log (`import-attempts.ts`, SC6); SC1–SC12 each have a named test in the files below. Composite proof for T2/SC10: the
+link leaves every account untracked (`import-link-post`) and an all-untracked connection imports nothing (`import-schedule-due`). D9 (`stale`
+hidden under Off) is a frontend unit test against `copy.ts` once frontend-204 names the function.
 
 Every refusal test asserts the status or SQLSTATE **and** the code or message text, beside a positive case the same guard admits.
 Every row below names the planted fault that must turn it red; a test that stays green on its plant is rewritten before the tests-red gate.

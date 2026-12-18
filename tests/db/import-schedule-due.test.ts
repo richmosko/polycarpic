@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated, dbEnv } from './helpers/api';
 import { business } from './helpers/founder';
+import { openSuper } from './helpers/ledger';
 import { seedAccount, seedConnection } from './helpers/import';
 import { asWorker, seedGrant } from './helpers/job';
 import { member, seatAs } from './helpers/locked';
@@ -47,7 +48,10 @@ async function target(o: { schedule?: string; tracked?: boolean } = {}): Promise
   const conn = seedConnection(db, entity, linker.id);
   for (const a of refs) seedAccount(db, entity, conn, a.ref, a.name, null, o.tracked ?? true);
   J.grants.set(conn, seedGrant(db, entity, conn));
-  if (o.schedule) must(`INSERT INTO public.entity_import_settings (entity_id, schedule) VALUES ('${entity}', '${o.schedule}')`, db);
+  if (o.schedule) { // under the linker's session marker: the stamp trigger refuses any other writer (SC3)
+    const c = await openSuper(db, linker.id, 'session');
+    try { await c.q(`INSERT INTO public.entity_import_settings (entity_id, schedule) VALUES ($1, $2)`, [entity, o.schedule]); await c.commit(); } finally { await c.end(); }
+  }
   return { entity, linker: linker.id, conn };
 }
 const batchAt = (t: T, secsAgo: number, status = 'done') =>
@@ -88,6 +92,14 @@ describe('job_schedule(import_poll): the due facts', () => {
     expect((await facts(t)).allowance_run_at).toBeNull();
     batchAt(t, 600 + 23 * 1800);
     expect(new Date((await facts(t)).allowance_run_at).toISOString()).toBe(new Date(one(`SELECT started_at FROM public.import_batch WHERE connection_id = '${t.conn}' ORDER BY started_at DESC OFFSET 23 LIMIT 1`)!).toISOString());
+  });
+
+  it('SC5: reserve_run_at is the start of the 20th latest batch (perDay 24 - 4); null with 19  [red if: the reserve counts perDay]', async () => {
+    const t = await target();
+    for (let i = 0; i < 19; i++) batchAt(t, 600 + i * 1800);
+    expect((await facts(t)).reserve_run_at).toBeNull();
+    batchAt(t, 600 + 19 * 1800);
+    expect(new Date((await facts(t)).reserve_run_at).toISOString()).toBe(new Date(one(`SELECT started_at FROM public.import_batch WHERE connection_id = '${t.conn}' ORDER BY started_at DESC OFFSET 19 LIMIT 1`)!).toISOString());
   });
 
   it('sync_requested is true while no batch started at or after requested_at, false once one has (R1)  [red if: done_at is read instead of the batch]', async () => {
@@ -154,6 +166,24 @@ describe('importPoll(log, now) runs only the due targets (R4)', () => {
     const fresh = await target();
     await poll();
     expect([batches(t), batches(fresh)]).toEqual([1, 1]);
+  });
+
+  it('SC5: with 20 batches in 24 h a sync request does not run, but the 6h schedule still does once due  [red if: the reserve is ignored, or it also stops the schedule]', async () => {
+    const asked = await target({ schedule: 'daily' });
+    for (let i = 0; i < 20; i++) batchAt(asked, 7 * 3600 + i * 1200);
+    requestSync(asked, asked.linker);
+    const scheduled = await target();
+    for (let i = 0; i < 20; i++) batchAt(scheduled, 7 * 3600 + i * 1200);
+    await poll();
+    expect([batches(asked), batches(scheduled)]).toEqual([20, 21]);
+  });
+
+  it('SC8: an untracked account with first_import_from set does not make an Off connection due  [red if: first_import_pending counts untracked accounts]', async () => {
+    const t = await target({ schedule: 'off', tracked: false });
+    must(`UPDATE public.provider_account SET first_import_from = DATE '2025-01-01' WHERE connection_id = '${t.conn}'`, db);
+    await poll();
+    await poll();
+    expect(batches(t)).toBe(0);
   });
 
   it('the requester losing their role does not cancel the run: it is the linker\'s (R2, S7)  [red if: the run resolves the requester]', async () => {

@@ -1,8 +1,16 @@
 // POLY-204: POST /api/v1/entities/{id}/connections/{cid}/sync (Sync now) and the GET list's sync fields, on a real database through the real hooks.
 // Source: process/cairn/reviews/POLY-204/ruling.md @ a7ce38417 §2 R1–R3, §3 (app.request_sync, routes, page data, grant G5); the lead's decisions 3–4.
-// Order: limit, then standing, then body. Refusals assert status and exact body. Allowance for the fake family: 24 a day, 600 s gap.
+// Order: limit, then standing, then body. Refusals assert status and exact body. Allowance for the fake family: 24 a day, 600 s gap; Sync now's share
+// is 24 - SYNC_RESERVE_PER_DAY (4) = 20 (SC5, ruling §6 @ 7830c38a4). security-conditions.md SC1, SC5, SC7, SC9, SC12.
 // Titles end [red if: <wrong build>]. Red today: the route, app.request_sync and the page fields do not exist.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Writable } from 'node:stream';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const sunk = vi.hoisted(() => ({ lines: [] as string[] }));
+vi.mock('../../packages/config/src/log.ts', async (orig) => {
+  const m: any = await orig();
+  return { ...m, createLogger: (o: any) => m.createLogger({ ...o, stream: new Writable({ write(c, _e, cb) { sunk.lines.push(String(c)); cb(); } }) }) };
+});
 import { base, harness, type WebApi, type World } from './helpers/connections';
 import { sessionWithHandle } from './helpers/handle';
 import { expectRefusal, lockOnly, rowsAs, tryAs } from './helpers/locked';
@@ -15,6 +23,7 @@ afterAll(async () => { await H.close(); });
 const NF = refused(404, 'not_found');
 const ZERO = '00000000-0000-4000-8000-000000000000';
 const GAP = 600;
+const SHARE = 20; // perDay 24 - SYNC_RESERVE_PER_DAY 4
 const sync = (w: WebApi, handle: string, e: string, c: string) => w.api('POST', `${base(e)}/${c}/sync`, { handle });
 const one = (sql: string) => must(sql, H.db).rows[0]?.[0] ?? null;
 const linkAs = async (w: WebApi, who: { handle: string }, t: World, provider = 'fake') => {
@@ -158,24 +167,34 @@ describe('Sync now: the provider allowance (R3)', () => {
     expect((await sync(w, t.manager.handle, t.e, c)).status).toBe(202);
   });
 
-  it('24 batches in the last 24 h, the latest 1 h ago: 429 provider_limit, retryAt = the 24th latest start + 24 h; failed and scheduled batches count  [red if: only done or only asked runs are counted]', async () => {
+  it('SC5: 20 batches (perDay - 4) in the last 24 h, the latest 1 h ago: 429 provider_limit, retryAt = the 20th latest start + 24 h; failed and scheduled batches count  [red if: compared with perDay, or only done or asked runs counted]', async () => {
     const w = await H.web();
     const t = await H.world(w);
     const c = await linkAs(w, t.manager, t);
-    for (let i = 0; i < 24; i++) batch(t, c, 3600 + i * 2400, i % 3 === 0 ? 'failed' : 'done'); // 1 h … ~16.3 h ago
+    for (let i = 0; i < SHARE; i++) batch(t, c, 3600 + i * 2400, i % 3 === 0 ? 'failed' : 'done'); // 1 h … ~13.7 h ago
     const r = await sync(w, t.manager.handle, t.e, c);
     expect(r.status, r.text).toBe(429);
     expect(r.body.code).toBe('provider_limit');
-    expect(new Date(r.body.retryAt).toISOString()).toBe(isoAt(`SELECT started_at + interval '24 hours' FROM public.import_batch WHERE connection_id = '${c}' ORDER BY started_at DESC OFFSET 23 LIMIT 1`));
+    expect(new Date(r.body.retryAt).toISOString()).toBe(isoAt(`SELECT started_at + interval '24 hours' FROM public.import_batch WHERE connection_id = '${c}' ORDER BY started_at DESC OFFSET ${SHARE - 1} LIMIT 1`));
   });
 
-  it('23 batches in the last 24 h and a 24th 25 h ago: 202  [red if: the window is wider than 24 h]', async () => {
+  it('19 batches in the last 24 h and a 20th 25 h ago: 202  [red if: the window is wider than 24 h, or the share is under 20]', async () => {
     const w = await H.web();
     const t = await H.world(w);
     const c = await linkAs(w, t.manager, t);
-    for (let i = 0; i < 23; i++) batch(t, c, 3600 + i * 2400);
+    for (let i = 0; i < SHARE - 1; i++) batch(t, c, 3600 + i * 2400);
     batch(t, c, 25 * 3600);
     expect((await sync(w, t.manager.handle, t.e, c)).status).toBe(202);
+  });
+
+  it('SC5: a provider outside the registry is always 429 provider_limit with retryAt null, never-run included  [red if: an unknown provider gets a Sync now share]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    must(`UPDATE public.provider_connection SET provider = 'plaid' WHERE id = '${c}'`, H.db);
+    const r = await sync(w, t.manager.handle, t.e, c);
+    expect([r.status, r.body]).toEqual([429, { code: 'provider_limit', retryAt: null }]);
+    expect(requests(c)).toEqual([]);
   });
 
   it('the allowance is per connection: a spent connection does not refuse its sibling on the same entity  [red if: the count is per entity]', async () => {
@@ -186,6 +205,56 @@ describe('Sync now: the provider allowance (R3)', () => {
     batch(t, spent, 60);
     expect(refusal(await sync(w, t.manager.handle, t.e, spent)).status).toBe(429);
     expect((await sync(w, t.manager.handle, t.e, other)).status).toBe(202);
+  });
+});
+
+describe('SC7: every refusal past the role check is reachable only by a manager of the path\'s entity', () => {
+  it('a manager of both A and B: POST /entities/A/connections/{B\'s cid}/sync is 404, no row; the right path is 202  [red if: the definer matches the connection on its id alone]', async () => {
+    const w = await H.web();
+    const a = await H.world(w);
+    const b = await H.world(w);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${b.e}', '${a.manager.id}', 'manager')`, H.db);
+    const cb = await linkAs(w, b.manager, b);
+    expect(refusal(await sync(w, a.manager.handle, a.e, cb))).toEqual(NF);
+    expect(requests(cb)).toEqual([]);
+    expect((await sync(w, a.manager.handle, b.e, cb)).status).toBe(202);
+  });
+  it('a viewer on an unhealthy, allowance-spent connection: 404, never 409 or 429  [red if: health or allowance is checked before the role]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    batch(t, c, 30);
+    must(`UPDATE public.provider_connection SET link_health = 'token_expired' WHERE id = '${c}'`, H.db);
+    expect(refusal(await sync(w, t.viewer.handle, t.e, c))).toEqual(NF);
+    expect(refusal(await sync(w, t.manager.handle, t.e, c)), 'positive control: the manager is told the health').toEqual(refused(409, 'link_unhealthy'));
+  });
+});
+
+describe('SC9: the connection.sync_requested line', () => {
+  const lines = () => sunk.lines.flatMap((l) => l.split('\n')).filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>).filter((l) => l.event === 'connection.sync_requested');
+  const own = (l: Record<string, unknown>) => Object.keys(l).filter((k) => !['commit', 'req_id', 'level', 'ts', 'service', 'event'].includes(k)).sort();
+  it('queued and open log outcome ok; provider_limit and link_unhealthy refused; not_found denied; each with exactly { outcome, user_id, entity_id, connection_id } and no dropped key  [red if: the outcome is the definer\'s word, or a key is missing or dropped]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    const spent = await linkAs(w, t.manager, t);
+    batch(t, spent, 30);
+    const sick = await linkAs(w, t.manager, t);
+    must(`UPDATE public.provider_connection SET link_health = 'token_expired' WHERE id = '${sick}'`, H.db);
+    sunk.lines.length = 0;
+    await sync(w, t.manager.handle, t.e, c); // queued
+    await sync(w, t.manager.handle, t.e, c); // open
+    await sync(w, t.manager.handle, t.e, spent);
+    await sync(w, t.manager.handle, t.e, sick);
+    await sync(w, t.viewer.handle, t.e, c);
+    const got = lines();
+    expect(got.map((l) => [l.outcome, l.connection_id])).toEqual([['ok', c], ['ok', c], ['refused', spent], ['refused', sick], ['denied', c]]);
+    for (const l of got) {
+      expect(own(l), JSON.stringify(l)).toEqual(['connection_id', 'entity_id', 'outcome', 'user_id']);
+      expect(l.entity_id).toBe(t.e);
+    }
+    expect(got.slice(0, 4).every((l) => l.user_id === t.manager.id)).toBe(true);
+    expect(got[4]!.user_id).toBe(t.viewer.id);
   });
 });
 
@@ -260,5 +329,26 @@ describe('G5: poly_app reads the request channel without the requester', () => {
     const outsider = await rowsAs(H.db, t.outsider.id, `SELECT requested_at FROM app.connection_request WHERE connection_id = $1`, [c]);
     expect(outsider, 'an outsider sees none').toHaveLength(0);
     await expectRefusal(tryAs(H.db, t.manager.id, `SELECT requested_by_user_id FROM app.connection_request WHERE connection_id = $1`, [c]), { code: '42501', message: 'permission denied for table connection_request' });
+  });
+  it('SC1: poly_app\'s privileges on connection_request are SELECT of exactly five columns, nothing else; FORCE RLS stays  [red if: a sixth column, or a write privilege]', () => {
+    const cols = (p: string) => must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'app.connection_request'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND has_column_privilege('poly_app', 'app.connection_request', a.attname, '${p}') ORDER BY a.attname`, H.db).rows.map((r) => r[0]);
+    expect(cols('SELECT')).toEqual(['connection_id', 'done_at', 'entity_id', 'kind', 'requested_at']);
+    for (const p of ['INSERT', 'UPDATE']) expect(cols(p), p).toEqual([]);
+    for (const p of ['DELETE', 'TRUNCATE']) expect(one(`SELECT has_table_privilege('poly_app', 'app.connection_request', '${p}')`), p).toBe('f');
+    expect(one(`SELECT relforcerowsecurity FROM pg_class WHERE oid = 'app.connection_request'::regclass`)).toBe('t');
+  });
+  it('SC1: a member of A (viewer) and B (manager), with a request open on A, B and a third entity C: reads A\'s and B\'s rows, never C\'s  [red if: the policy is USING (true)]', async () => {
+    const w = await H.web();
+    const a = await H.world(w);
+    const b = await H.world(w);
+    const c = await H.world(w);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${b.e}', '${a.viewer.id}', 'manager')`, H.db);
+    const ca = await linkAs(w, a.manager, a);
+    const cb = await linkAs(w, b.manager, b);
+    const cc = await linkAs(w, c.manager, c);
+    for (const [t, cid] of [[a, ca], [b, cb], [c, cc]] as const) expect((await sync(w, t.manager.handle, t.e, cid)).status).toBe(202);
+    const seen = await rowsAs(H.db, a.viewer.id, `SELECT connection_id::text AS c FROM app.connection_request WHERE connection_id = ANY($1::uuid[]) ORDER BY 1`, [[ca, cb, cc]]);
+    expect(seen.map((r: any) => r.c).sort()).toEqual([ca, cb].sort());
   });
 });

@@ -15,8 +15,14 @@ const H = vi.hoisted(() => ({
   ingestCalls: [] as { opener: any; target: any; range: any }[],
   ingestImpl: null as null | ((o: { opener: any; target: any; range: any }) => Promise<unknown>),
   credentialUse: vi.fn(),
+  attempts: null as null | { record: (...a: unknown[]) => void; latest: (...a: unknown[]) => Date | null },
 }));
 
+// POLY-204 SC6 (ruling §6): import-poll.ts's module-level attempt log would carry one test's attempts into the next (every test polls C1 and C2 at the
+// same faked time), so createAttemptLog hands out a delegate to a log made fresh for each test from the real module.
+vi.mock('./import-attempts.ts', () => ({
+  createAttemptLog: () => ({ record: (...a: unknown[]) => H.attempts?.record(...a), latest: (...a: unknown[]) => H.attempts?.latest(...a) ?? null }),
+}));
 vi.mock('../../../../packages/db/src/schedule.ts', () => ({ readSchedule: vi.fn(async () => H.rows) }));
 vi.mock('../../../../packages/db/src/index.ts', async (orig) => ({
   ...((await orig()) as object),
@@ -55,7 +61,7 @@ const C2 = '00000000-0000-4000-8000-0000000000c2';
 const SEALED = (n: number) => ({ enc: new Uint8Array([n]), ciphertext: new Uint8Array([n, n]), key_id: 'k1', alg_version: 1 as const });
 // POLY-204 ruling §3: job_schedule's due facts, camelCased on ScheduleRow (the field names are this test's reading of the ruled columns).
 // The default row was never run on a 6h schedule, so it is due: every pre-204 test below keeps its meaning.
-const FACTS = { schedule: '6h', lastRunAt: null as Date | null, allowanceRunAt: null as Date | null, syncRequested: false, firstImportPending: false };
+const FACTS = { schedule: '6h', lastRunAt: null as Date | null, allowanceRunAt: null as Date | null, reserveRunAt: null as Date | null, syncRequested: false, firstImportPending: false };
 const row = (entityId: string, connectionId: string, n: number, facts: Partial<typeof FACTS> = {}) => ({ entityId, connectionId, provider: 'fake', grant: SEALED(n), ...FACTS, ...facts });
 const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() });
 const loadJob = async (log = logger()) => {
@@ -75,6 +81,10 @@ beforeEach(() => {
   H.rows = [row(E1, C1, 1), row(E2, C2, 2)];
   H.bindings.length = 0; H.grantBytes.clear(); H.withSystemCalls.length = 0; H.ingestCalls.length = 0; H.ingestImpl = null; H.inside.depth = 0;
   H.credentialUse.mockReset();
+  H.attempts = null;
+});
+beforeEach(async () => {
+  try { H.attempts = (await vi.importActual<any>('./import-attempts.ts')).createAttemptLog(); } catch { H.attempts = null; } // absent before the build
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -175,6 +185,30 @@ describe('POLY-204 R4: the poll runs only the due targets, decided in the worker
     const { job } = await loadJob();
     await job.run();
     expect(H.ingestCalls).toEqual([]);
+  });
+});
+
+describe('SC6 (ruling §6): an attempt is counted even when its failure cannot be recorded', () => {
+  it('ingest and recordFailedBatch both throw; importPoll at now and now + 60 s on one attempt log calls ingest once for that target  [red if: the attempt is not recorded before pollOne]', async () => {
+    H.rows = [row(E1, C1, 1)]; // never run per the database, so only the attempt log can hold it back
+    H.ingestImpl = async () => { throw new Error('provider down'); }; // recordFailedBatch is not in the mocked ingest module, so it throws too
+    const { importPoll } = (await import('./import-poll.ts')) as any;
+    const { createAttemptLog } = (await vi.importActual<any>('./import-attempts.ts'));
+    const attempts = createAttemptLog();
+    const log = logger();
+    const t0 = new Date('2026-12-06T12:00:00Z');
+    await importPoll(log, t0, attempts).catch(() => {});
+    await importPoll(log, new Date(t0.getTime() + 60_000), attempts).catch(() => {});
+    expect(H.ingestCalls.map((c) => c.target.connectionId)).toEqual([C1]);
+    expect(attempts.latest(C1, 1)?.toISOString(), 'the attempt is in the log').toBe(t0.toISOString());
+  });
+  it('a fresh attempt log (a new worker) reads the database only: the same never-run target is polled  [red if: the log is shared beyond the instance passed]', async () => {
+    H.rows = [row(E1, C1, 1)];
+    const { importPoll } = (await import('./import-poll.ts')) as any;
+    const { createAttemptLog } = (await vi.importActual<any>('./import-attempts.ts'));
+    await importPoll(logger(), new Date('2026-12-06T12:00:00Z'), createAttemptLog());
+    await importPoll(logger(), new Date('2026-12-06T12:01:00Z'), createAttemptLog());
+    expect(H.ingestCalls).toHaveLength(2);
   });
 });
 

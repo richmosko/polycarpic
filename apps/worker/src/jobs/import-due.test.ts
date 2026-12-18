@@ -1,6 +1,7 @@
 // POLY-204 ruling §3 (a7ce38417): the pure due decision. isDue(setting, lastRunAt, now) in ./import-due.ts, steps in the ruled order:
 // (1) min gap since the last run → false; (2) the per-day allowance's oldest counted run inside 24 h → false; (3) a sync request or a pending
-// first import → true; (4) off → false; (5) never run → true; (6) now - lastRunAt >= the schedule's seconds → true (equal is due).
+// first import → true unless the reserve is spent (perDay <= SYNC_RESERVE_PER_DAY, or reserveRunAt inside 24 h: SC5, ruling §6); (4) off → false;
+// (5) never run → true; (6) now - lastRunAt >= the schedule's seconds → true (equal is due). Ruling @ 7830c38a4.
 // Titles end [red if: <wrong build>]. Red today: ./import-due.ts does not exist.
 import { describe, expect, it } from 'vitest';
 import { isDue, type DueSetting } from './import-due.ts';
@@ -9,7 +10,7 @@ const NOW = new Date('2026-12-18T12:00:00Z');
 const ago = (s: number): Date => new Date(NOW.getTime() - s * 1000);
 const H = 3600;
 const ALLOW = { perDay: 24, minGapSeconds: 600 };
-const set = (o: Partial<DueSetting> = {}): DueSetting => ({ schedule: '6h', syncRequested: false, firstImportPending: false, allowanceRunAt: null, allowance: ALLOW, ...o });
+const set = (o: Partial<DueSetting> = {}): DueSetting => ({ schedule: '6h', syncRequested: false, firstImportPending: false, allowanceRunAt: null, reserveRunAt: null, allowance: ALLOW, ...o });
 
 describe('the schedule (steps 4–6)', () => {
   it.each([
@@ -63,6 +64,32 @@ describe('the allowance bounds every run (steps 1–2, R3)', () => {
 
   it('a null lastRunAt skips step 1 and a null allowanceRunAt skips step 2  [red if: null is read as now]', () => {
     expect(isDue(set({ syncRequested: true, allowanceRunAt: null }), null, NOW)).toBe(true);
+  });
+});
+
+describe('SC5: the reserve keeps 4 runs a day for the schedule', () => {
+  it('a sync request or a first import with reserveRunAt inside 24 h is not due by step 3; under off it is not due at all  [red if: user-caused runs spend the schedule\'s share]', () => {
+    expect(isDue(set({ syncRequested: true, reserveRunAt: ago(H) }), ago(H), NOW), '6h, last run 1 h ago: the schedule does not make it due either').toBe(false);
+    expect(isDue(set({ firstImportPending: true, schedule: 'off', reserveRunAt: ago(23 * H) }), ago(H), NOW)).toBe(false);
+    expect(isDue(set({ syncRequested: true, schedule: 'off', reserveRunAt: ago(24 * H) }), ago(H), NOW), 'at 24 h the reserve is free again').toBe(true);
+  });
+  it('the schedule still runs when the reserve is spent: 6h, last run 7 h ago, reserveRunAt 1 h ago → due  [red if: the reserve also stops scheduled runs]', () => {
+    expect(isDue(set({ syncRequested: true, reserveRunAt: ago(H) }), ago(7 * H), NOW)).toBe(true);
+    expect(isDue(set({ reserveRunAt: ago(H) }), null, NOW), 'never run, no request').toBe(true);
+  });
+  it('a provider with perDay <= 4 never makes a run due by step 3; with 5 it does  [red if: the reserve is compared with < or ignores perDay]', () => {
+    expect(isDue(set({ syncRequested: true, schedule: 'off', allowance: { perDay: 4, minGapSeconds: 60 } }), null, NOW)).toBe(false);
+    expect(isDue(set({ firstImportPending: true, schedule: 'off', allowance: { perDay: 4, minGapSeconds: 60 } }), null, NOW)).toBe(false);
+    expect(isDue(set({ syncRequested: true, schedule: 'off', allowance: { perDay: 5, minGapSeconds: 60 } }), null, NOW)).toBe(true);
+  });
+});
+
+describe('SC4: an unknown provider fails safe (1 a day, 86400 s)', () => {
+  it('a batch 1 s ago, a sync request and a first import: not due; never run under 6h: due by schedule, and a sync request alone under off: not due  [red if: the allowance fails open]', () => {
+    const UNKNOWN = { perDay: 1, minGapSeconds: 86_400 };
+    expect(isDue(set({ allowance: UNKNOWN, syncRequested: true, firstImportPending: true }), ago(1), NOW)).toBe(false);
+    expect(isDue(set({ allowance: UNKNOWN }), null, NOW)).toBe(true);
+    expect(isDue(set({ allowance: UNKNOWN, schedule: 'off', syncRequested: true }), null, NOW)).toBe(false);
   });
 });
 

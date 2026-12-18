@@ -109,6 +109,15 @@ describe('POLY-204: Retry unlink on a stuck connection', () => {
     ageRequest(c, 121);
     expect([await askAgain(w, t.owner, t.e, c), await askAgain(w, t.manager, t.e, c), await askAgain(w, t.manager2, t.e, c), await askAgain(w, t.viewer, t.e, c)]).toEqual([true, true, false, false]);
   });
+  it('SC11: a manager who did not link it gets 404 on the retry; the row keeps its requester  [red if: the retry widens the who-rule]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    expect((await del(w, t.manager.handle, t.e, c)).status).toBe(202);
+    ageRequest(c, 300);
+    expect(refusal(await del(w, t.manager2.handle, t.e, c))).toEqual(NF);
+    expect(must(`SELECT requested_by_user_id::text FROM app.connection_request WHERE connection_id = '${c}' AND kind = 'revoke' AND done_at IS NULL`, H.db).rows).toEqual([[t.manager.id]]);
+  });
   it('a linked connection never offers it  [red if: canAskAgain ignores the state]', async () => {
     const w = await H.web();
     const t = await H.world(w);

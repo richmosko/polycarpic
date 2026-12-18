@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { isFakeProvider, LINKABLE_PROVIDERS, providerSyncAllowance } from './adapters.ts';
 import { ASK_AGAIN_AFTER_MS } from './list.ts';
-import { DEFAULT_IMPORT_SCHEDULE, IMPORT_SCHEDULES, SCHEDULE_SECONDS } from './schedule.ts';
+import { DEFAULT_IMPORT_SCHEDULE, IMPORT_SCHEDULES, SCHEDULE_SECONDS, SYNC_RESERVE_PER_DAY } from './schedule.ts';
 
 describe('the import schedule choices (the Principal, 2026-12-17)', () => {
   it('are exactly 6h, 12h, daily, off in that order, default 6h  [red if: Every 2 hours is offered, or the default is another]', () => {
@@ -32,8 +32,17 @@ describe('R3: every linkable provider declares its sync allowance', () => {
     expect(providerSyncAllowance('plaid-not-yet')).toEqual({ perDay: 1, minGapSeconds: 86_400 });
     expect(providerSyncAllowance('')).toEqual({ perDay: 1, minGapSeconds: 86_400 });
   });
-  it('the per-day count leaves room for Sync now above the tightest schedule (6h = 4 a day)  [red if: a provider\'s allowance is spent by the schedule alone]', () => {
-    for (const p of LINKABLE_PROVIDERS) expect(providerSyncAllowance(p.id).perDay, p.id).toBeGreaterThan(4);
+  it('SC5: the reserve is 4 (the most a schedule runs a day) and every declared provider has perDay >= 5  [red if: the reserve moves, or a provider leaves Sync now no share]', () => {
+    expect(SYNC_RESERVE_PER_DAY).toBe(4);
+    expect(86_400 / SCHEDULE_SECONDS['6h']).toBe(SYNC_RESERVE_PER_DAY);
+    for (const p of LINKABLE_PROVIDERS) expect(providerSyncAllowance(p.id).perDay, p.id).toBeGreaterThanOrEqual(SYNC_RESERVE_PER_DAY + 1);
+  });
+  it('SC4: the lookup never returns undefined or a non-positive value, for any id  [red if: `?? undefined` for an unknown id]', () => {
+    for (const id of ['fake', 'nope', '', 'FAKE', 'fake-persona-999']) {
+      const a = providerSyncAllowance(id);
+      expect(Number.isInteger(a.perDay) && a.perDay >= 1, id).toBe(true);
+      expect(Number.isInteger(a.minGapSeconds) && a.minGapSeconds >= 1, id).toBe(true);
+    }
   });
 });
 
