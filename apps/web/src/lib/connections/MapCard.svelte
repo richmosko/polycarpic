@@ -91,7 +91,7 @@
       <input
         {id}
         type="date"
-        class="{field} fs-date w-[11.5rem] flex-none disabled:bg-muted disabled:text-muted-foreground disabled:border-dashed max-[760px]:w-auto max-[760px]:flex-[1_1_100%]"
+        class="{field.replace('w-full ', '')} fs-date w-[11.5rem] flex-none disabled:bg-muted disabled:text-muted-foreground disabled:border-dashed max-[760px]:w-auto max-[760px]:flex-[1_1_100%]"
         bind:value={card.date}
         min={feedStartMin(floor) ?? undefined}
         max={today}

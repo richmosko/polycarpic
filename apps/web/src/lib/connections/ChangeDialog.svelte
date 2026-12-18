@@ -169,9 +169,11 @@
     {/if}
     {#snippet footer()}
       <span class="text-muted-foreground mr-auto text-[13px]">{footerCount(tracked, fixed.accounts.length, adds, partial ? pending.length : null)}</span>
-      {#if hint}<span class="text-muted-foreground text-[13px]" id="change-hint">{hint}</span>{/if}
+      {#if hint}<span class="text-muted-foreground min-w-0 flex-[1_1_16rem] text-[13px]" id="change-hint">{hint}</span>{/if}
+      <span class="ml-auto flex flex-none justify-end gap-2">
       <button type="button" class={btnText} onclick={onclose}>{partial ? 'Close' : 'Cancel'}</button>
       <button type="button" aria-disabled={busy || hint ? 'true' : undefined} aria-describedby={hint ? 'change-hint' : undefined} class={btnMain} onclick={(e) => void save(false, e)}>Save</button>
+      </span>
     {/snippet}
   </Frame>
 {/if}

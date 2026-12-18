@@ -331,13 +331,15 @@
         <button type="button" aria-disabled="true" class="{btnMain} opacity-50">Save</button>
       {:else if step === 'map'}
         <span class="text-muted-foreground mr-auto text-[13px]">{footerCount(trackedCount, linked?.accounts.length ?? 0, adds, partial ? pending.length : null)}</span>
-        {#if hint}<span class="text-muted-foreground text-[13px]" id="map-hint">{hint}</span>{/if}
+        {#if hint}<span class="text-muted-foreground min-w-0 flex-[1_1_16rem] text-[13px]" id="map-hint">{hint}</span>{/if}
+        <span class="ml-auto flex flex-none justify-end gap-2">
         {#if partial}
           <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => !saving && closeUnsaved()}>Close</button>
         {:else}
           <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => void skip()}>Skip for now</button>
         {/if}
         <button type="button" class={btnMain} aria-disabled={saving || hint ? 'true' : undefined} aria-describedby={hint ? 'map-hint' : undefined} onclick={(e) => void save(false, e)}>Save</button>
+        </span>
       {:else if step === 'none'}
         <button type="button" class={btnText} onclick={onclose}>Close</button>
         <button
