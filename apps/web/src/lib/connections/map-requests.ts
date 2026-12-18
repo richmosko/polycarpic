@@ -37,13 +37,19 @@ export type SaveRun = { outcomes: Record<string, CardOutcome>; /** Added before 
 export async function saveCards(entity: string, entityName: string, plans: CardPlan[], fetcher: typeof fetch = fetch): Promise<SaveRun> {
   const outcomes: Record<string, CardOutcome> = {};
   const created: Record<string, string> = {};
-  for (const p of plans) {
+  // A 429 ends the Save there: the card it hit and every card not yet sent say so, and nothing more is sent until the next press.
+  const tooMany = (from: number) => {
+    for (const q of plans.slice(from)) outcomes[q.id] = { status: 'refused', refusal: { kind: 'too_many', name: q.name }, ...(created[q.id] ?? q.createdId ? { createdId: created[q.id] ?? q.createdId! } : {}) };
+    return { outcomes, created, stepUp: false };
+  };
+  for (const [i, p] of plans.entries()) {
     let custodialId: string | null = p.choice === '' ? null : p.choice;
     let added = false;
     if (p.choice === CREATE) {
       if (p.createdId) custodialId = p.createdId;
       else {
         const r = await createCustodial(entity, bodyOf(p.create!), fetcher);
+        if (r.status === 429) return tooMany(i);
         if (r.status !== 201 || !r.id) {
           outcomes[p.id] = { status: 'refused', refusal: r.status === 404 ? { kind: 'create_refused', entity: entityName } : { kind: 'create_failed', name: p.name } };
           continue;
@@ -60,6 +66,7 @@ export async function saveCards(entity: string, entityName: string, plans: CardP
     }
     const createdId = created[p.id] ?? p.createdId;
     if (needsStepUp(m)) return { outcomes, created, stepUp: true };
+    if (m.status === 429) return tooMany(i);
     const keep = createdId ? { createdId } : {};
     if (m.status === 409 && m.code === 'hand_entry_after' && m.body?.date) outcomes[p.id] = { status: 'refused', refusal: { kind: 'hand_entry_after', name: p.name, date: m.body.date }, ...keep };
     else if (m.status === 409 && m.code === 'feed_open') outcomes[p.id] = { status: 'refused', refusal: { kind: 'feed_open', name: p.name }, ...keep };

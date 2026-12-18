@@ -65,7 +65,7 @@
   const endsFeed = $derived(pending.some((a) => ending(a)));
   const tracked = $derived(Object.values(cards).filter((k) => k.choice !== '').length);
   const hint = $derived(tried ? blockOf(needs, cards, { historyDays, today, refusedDays }) : '');
-  const partial = $derived(Object.keys(saved).length > 0 && pending.length > 0);
+  const partial = $derived((Object.keys(saved).length > 0 || Object.keys(refusals).length > 0) && pending.length > 0);
   const stepUpLine = $derived(feeds > 0 ? MAP_MFA : endsFeed ? FEED_FIELD.endStepUpLine : '');
 
   async function save(checked = false, e?: MouseEvent) {

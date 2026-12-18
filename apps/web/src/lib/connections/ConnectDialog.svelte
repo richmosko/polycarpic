@@ -81,7 +81,7 @@
   const adds = $derived(needs.filter((n) => n.adds).length);
   const feeds = $derived(needs.filter((n) => n.opens).length);
   const hint = $derived(tried ? blockOf(needs, cards, { historyDays, today, refusedDays }) : '');
-  const partial = $derived(Object.keys(saved).length > 0 && pending.length > 0);
+  const partial = $derived((Object.keys(saved).length > 0 || Object.keys(refusals).length > 0) && pending.length > 0);
 
   async function go(checked: boolean) {
     if (!provider || step === 'discovering') return;

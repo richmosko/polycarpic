@@ -94,4 +94,18 @@ describe('Save card by card (POLY-253)', () => {
     expect(run.outcomes.p1).toEqual({ status: 'refused', refusal: { kind: 'untrack_failed', name: 'Everyday Checking' } });
     expect(refusalWords({ kind: 'untrack_failed', name: 'Everyday Checking' })).toEqual({ strong: 'Everyday Checking wasn’t saved as Not tracked.', rest: ' Try again.' });
   });
+  it('a 429 stops the Save: that card and every unsent one say so, an added account is kept, and nothing more is sent [red if: the Save goes on after a 429, or an account is added twice]', async () => {
+    const r = script([[200, {}], [201, { id: 'new-1' }], [429, { code: 'too_many' }]]);
+    const run = await saveCards('e', 'Family Trust', [
+      { id: 'p1', choice: 't3', feedStart: '2024-12-17', name: 'Visa' },
+      { id: 'p2', choice: CREATE, create: make, feedStart: '2024-12-17', name: 'Rewards Visa' },
+      { id: 'p3', choice: 't1', feedStart: '2026-12-02', name: 'Primary Checking' },
+    ], r.f);
+    expect(r.sent).toHaveLength(3);
+    expect(run.outcomes.p1?.status).toBe('saved');
+    expect(run.outcomes.p2).toEqual({ status: 'refused', refusal: { kind: 'too_many', name: 'Rewards Visa' }, createdId: 'new-1' });
+    expect(run.outcomes.p3).toEqual({ status: 'refused', refusal: { kind: 'too_many', name: 'Primary Checking' } });
+    const w = refusalWords({ kind: 'too_many', name: 'Primary Checking' });
+    expect(`${w.strong}${w.rest}`).toBe('Primary Checking wasn’t saved: too many changes in one minute. Wait a minute, then press Save again.');
+  });
 });

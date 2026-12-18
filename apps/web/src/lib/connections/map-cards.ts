@@ -154,7 +154,8 @@ export type Refusal =
   | { kind: 'create_refused'; entity: string }
   | { kind: 'added_not_linked'; name: string }
   | { kind: 'failed'; name: string }
-  | { kind: 'untrack_failed'; name: string };
+  | { kind: 'untrack_failed'; name: string }
+  | { kind: 'too_many'; name: string };
 
 /** A refused card's note (DESIGN 5.19 A refused row), in POLY-220's words. */
 export function refusalWords(r: Refusal): { strong: string; rest: string } {
@@ -171,6 +172,8 @@ export function refusalWords(r: Refusal): { strong: string; rest: string } {
       return { strong: `${r.name} was added, but not linked.`, rest: ' The server didn’t save the link, so nothing imports into it yet. Press Save to link it; it is not added again.' };
     case 'failed':
       return { strong: `${r.name} was not linked.`, rest: ' The server didn’t save it. Try again.' };
+    case 'too_many':
+      return { strong: `${r.name} wasn’t saved: too many changes in one minute.`, rest: ' Wait a minute, then press Save again.' };
     case 'untrack_failed':
       return { strong: `${r.name} wasn’t saved as Not tracked.`, rest: ' Try again.' };
   }
