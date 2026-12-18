@@ -14,6 +14,17 @@ import type { RequestHandler } from './$types';
 
 const log = createLogger({ service: 'web' });
 
+/** The refusal codes the map line carries (log.schema.json `refusal`); a failure that is not one of them is a 500 and logs no map_refused line. */
+const REFUSALS = new Set(['hand_entry_after', 'feed_open', 'feed_overlap', 'import_posted', 'future_date', 'link_unavailable', 'step_up_required']);
+function refusalOf(e: unknown): string | null {
+  if (isBusy(e)) return 'busy';
+  if (e instanceof LedgerRefused) return 'not_found';
+  if (!(e instanceof LedgerInputError)) return null;
+  // A missing or malformed feed start is answered 400 invalid, so it is logged as the code the caller reads.
+  if (e.code === 'bad_date') return 'invalid';
+  return REFUSALS.has(e.code) ? e.code : null;
+}
+
 export const PATCH: RequestHandler = ({ locals, params, request }) =>
   withHandle(locals, async (handle) => {
     const body = await readBody(request, mapBody);
@@ -27,6 +38,9 @@ export const PATCH: RequestHandler = ({ locals, params, request }) =>
       log.info('provider_account.mapped', { outcome: 'ok', entity_id: ids.data.id });
       return reply(200, account);
     } catch (e) {
+      // POLY-253: a refused map is its own line, with the entity and the refusal's code only: no name, mask, date, institution or type.
+      const code = refusalOf(e);
+      if (code !== null) log.info('provider_account.map_refused', { outcome: 'refused', entity_id: ids.data.id, refusal: code });
       // POLY-190 C6: a lock wait past lock_timeout, or a lost deadlock, on the entity's counter or write sequence.
       if (isBusy(e)) return refuse(409, 'busy');
       // Not a manager, no such account, or another entity's custodial account: one answer. Anything else is a logged 500, never not_found.

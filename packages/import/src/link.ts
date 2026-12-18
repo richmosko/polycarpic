@@ -4,7 +4,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql, type Tx } from '@poly/db';
 import { BindingInvalid, PublicKeyInvalid, seal, type Recipient } from '@poly/secrets';
-import { discoveredAccounts, type LinkableProviderId } from './adapters.ts';
+import type { ProviderAccountInfo, ProviderAccountType } from './adapter.ts';
+import { discoveredAccounts, providerHistoryDays, type LinkableProviderId } from './adapters.ts';
 import { keyState, type KeyState } from './credential-key.ts';
 
 export interface MappedAccount {
@@ -13,13 +14,41 @@ export interface MappedAccount {
   numberMask: string | null;
   tracked: boolean;
   custodialAccountId: string | null;
+  /** POLY-253: the type the provider reported, one of the five, else null. */
+  accountType: ProviderAccountType | null;
+  /** POLY-253: the institution the provider named, cleaned and bounded; null when it named none. */
+  institutionName: string | null;
+  /** POLY-253: the feed start the account's first import reads from, while that import has not finished; else null. */
+  historyFrom: string | null;
   /** POLY-220 (ruling §4): the posted date of the account's latest raw row of any status, null when it has none. Set by the connections read only. */
   lastRow?: string | null;
 }
 
 export interface LinkResult {
-  connection: { id: string; provider: string; sourceType: string; linkHealth: string };
+  connection: { id: string; provider: string; sourceType: string; linkHealth: string; historyDays: number | null };
   accounts: MappedAccount[];
+}
+
+const PROVIDER_ACCOUNT_TYPES: readonly ProviderAccountType[] = ['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card'];
+/** The characters the custodial create body refuses in its text (apps/web schemas.ts `custodialText`), and lone surrogates, which no column stores. */
+const INSTITUTION_REFUSED = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]|\p{Cs}/gu;
+const INSTITUTION_MAX = 80;
+
+/**
+ * POLY-253: the provider's account type and institution as they are stored and answered. Both are untrusted. A type is kept only when it is one of the
+ * five, never by likeness; an institution is NFC, loses every refused character, is trimmed and cut to 80 code points (the create body's
+ * measure and the column's), so the stored value always passes the custodial create body. Empty is null.
+ */
+export function providerAccountLabels(info: ProviderAccountInfo): { accountType: ProviderAccountType | null; institutionName: string | null } {
+  const t: unknown = info.accountType;
+  const accountType = typeof t === 'string' && (PROVIDER_ACCOUNT_TYPES as readonly string[]).includes(t) ? (t as ProviderAccountType) : null;
+  const raw: unknown = info.institutionName;
+  let institutionName: string | null = null;
+  if (typeof raw === 'string') {
+    const cut = [...raw.normalize('NFC').replace(INSTITUTION_REFUSED, '').trim()].slice(0, INSTITUTION_MAX).join('').trim();
+    institutionName = cut === '' ? null : cut;
+  }
+  return { accountType, institutionName };
 }
 
 /** The step-up is stale: the route answers 403 step_up_required. Thrown before any write. */
@@ -65,6 +94,9 @@ const toAccount = (r: Row): MappedAccount => ({
   numberMask: (r.number_mask as string | null) ?? null,
   tracked: r.tracked as boolean,
   custodialAccountId: (r.custodial_account_id as string | null) ?? null,
+  accountType: (r.account_type as ProviderAccountType | null) ?? null,
+  institutionName: (r.institution_name as string | null) ?? null,
+  historyFrom: (r.first_import_from as string | null) ?? null,
 });
 
 export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: Recipient, provider: LinkableProviderId): Promise<LinkResult> {
@@ -89,9 +121,10 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
 
   const accounts: MappedAccount[] = [];
   for (const a of discoveredAccounts(provider)) {
-    const r = (await tx.execute(sql`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask)
-      VALUES (${scope.entityId}, ${connectionId}, ${a.ref}, ${a.name}, ${a.numberMask})
-      RETURNING id, name, number_mask, tracked, custodial_account_id`)).rows as Row[];
+    const labels = providerAccountLabels(a);
+    const r = (await tx.execute(sql`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask, account_type, institution_name)
+      VALUES (${scope.entityId}, ${connectionId}, ${a.ref}, ${a.name}, ${a.numberMask}, ${labels.accountType}, ${labels.institutionName})
+      RETURNING id, name, number_mask, tracked, custodial_account_id, account_type, institution_name, first_import_from::text AS first_import_from`)).rows as Row[];
     accounts.push(toAccount(r[0]!));
   }
 
@@ -121,5 +154,8 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
   } finally {
     grant.fill(0);
   }
-  return { connection: { id: connectionId, provider: conn.provider as string, sourceType: conn.source_type as string, linkHealth: conn.link_health as string }, accounts };
+  return {
+    connection: { id: connectionId, provider: conn.provider as string, sourceType: conn.source_type as string, linkHealth: conn.link_health as string, historyDays: providerHistoryDays(provider) },
+    accounts,
+  };
 }

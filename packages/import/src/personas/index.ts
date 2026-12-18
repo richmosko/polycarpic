@@ -1,6 +1,6 @@
 // The persona adapters. Each persona is a full ImportAdapter keyed by its provider id; like `fake` it stores no credential.
 import type { Opener, Sealed } from '@poly/secrets';
-import type { ImportAdapter, ProviderAccountInfo, Range, RawTxn, ReportedBalance } from '../adapter.ts';
+import type { ImportAdapter, ProviderAccountInfo, ProviderAccountType, Range, RawTxn, ReportedBalance } from '../adapter.ts';
 import { balanceAt, generatePersonaRows } from './generate.ts';
 import { persona1 } from './persona-1.ts';
 import { persona2a } from './persona-2a.ts';
@@ -21,7 +21,12 @@ export const PERSONAS = {
   'fake-persona-2h': persona2h,
 } as const satisfies Readonly<Record<string, PersonaProfile>>;
 
-export const personaAccounts = (profile: PersonaProfile): ProviderAccountInfo[] => profile.accounts.map((a) => ({ ref: a.ref, name: a.name, numberMask: a.numberMask }));
+/** A persona account's kind as the custodial type it is reported as. */
+const TYPE_OF_KIND: Readonly<Record<PersonaProfile['accounts'][number]['kind'], ProviderAccountType>> = { checking: 'checking', savings: 'savings', card: 'credit_card', brokerage: 'brokerage' };
+
+/** A persona's accounts with their type; a persona names no institution. */
+export const personaAccounts = (profile: PersonaProfile): ProviderAccountInfo[] =>
+  profile.accounts.map((a) => ({ ref: a.ref, name: a.name, numberMask: a.numberMask, accountType: TYPE_OF_KIND[a.kind] }));
 
 export function personaAdapter(profile: PersonaProfile, _opener: Opener): ImportAdapter {
   return {

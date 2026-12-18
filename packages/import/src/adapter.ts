@@ -8,11 +8,18 @@ export interface Range {
   to: string;
 }
 
+/** The custodial account types a provider may report: the custodial list less `tax_authority`, which no provider account ever is. */
+export type ProviderAccountType = 'checking' | 'savings' | 'brokerage' | 'crypto_wallet' | 'credit_card';
+
 export interface ProviderAccountInfo {
   ref: string;
   name: string;
   /** The last four characters only, never a number (SECURITY A-9). */
   numberMask: string | null;
+  /** The account's type as the provider reports it. Untrusted: link.ts keeps it only when it is one of the five, never by likeness. */
+  accountType?: ProviderAccountType;
+  /** The institution that holds the account, as the provider names it. Untrusted text: link.ts cleans and bounds it. */
+  institutionName?: string;
 }
 
 export interface RawTxn {

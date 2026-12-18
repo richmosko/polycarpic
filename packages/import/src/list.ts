@@ -3,7 +3,8 @@
 // and the linker is only ever answered as "me or not" (computed in SQL; the user id is not returned).
 import { sql, type Tx } from '@poly/db';
 import type { Recipient } from '@poly/secrets';
-import { LINKABLE_PROVIDERS, linkableProviders } from './adapters.ts';
+import type { ProviderAccountType } from './adapter.ts';
+import { LINKABLE_PROVIDERS, linkableProviders, providerHistoryDays } from './adapters.ts';
 import { keyState, type KeyState } from './credential-key.ts';
 import type { MappedAccount } from './link.ts';
 
@@ -21,6 +22,8 @@ export interface ConnectionView {
   providerName: string;
   sourceType: string;
   linkHealth: string;
+  /** POLY-253: the history depth the provider declares, in days; null when none. */
+  historyDays: number | null;
   state: string;
   linkedAt: string;
   unlinkedAt: string | null;
@@ -48,7 +51,8 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
   if (conns.length === 0) return [];
 
   const accts = (
-    await tx.execute(sql`SELECT a.connection_id, a.id, a.name, a.number_mask, a.tracked, a.custodial_account_id
+    await tx.execute(sql`SELECT a.connection_id, a.id, a.name, a.number_mask, a.tracked, a.custodial_account_id,
+        a.account_type, a.institution_name, a.first_import_from::text AS first_import_from
       FROM public.provider_account a WHERE a.entity_id = ${entityId} ORDER BY a.provider_account_ref`)
   ).rows as Row[];
 
@@ -80,6 +84,9 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
       numberMask: (a.number_mask as string | null) ?? null,
       tracked: a.tracked as boolean,
       custodialAccountId: (a.custodial_account_id as string | null) ?? null,
+      accountType: (a.account_type as ProviderAccountType | null) ?? null,
+      institutionName: (a.institution_name as string | null) ?? null,
+      historyFrom: (a.first_import_from as string | null) ?? null,
       lastRow: lastRowBy.get(a.id as string) ?? null,
     });
     accountsBy.set(a.connection_id as string, list);
@@ -97,6 +104,7 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
       providerName: nameOf(c.provider as string),
       sourceType: c.source_type as string,
       linkHealth: c.link_health as string,
+      historyDays: providerHistoryDays(c.provider as string),
       state: c.state as string,
       linkedAt: iso(c.created_at),
       unlinkedAt: c.unlinked_at ? iso(c.unlinked_at) : null,

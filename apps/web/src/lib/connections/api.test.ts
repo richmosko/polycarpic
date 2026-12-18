@@ -10,10 +10,10 @@ const link = (accounts: unknown, status = 201) => linkConnection('e', 'fake', fe
 describe('the link answer', () => {
   it('gives the connection and its accounts when every account is the shape [red if: a good answer is refused]', async () => {
     const r = await link([good]);
-    expect(r.body).toEqual({ connectionId: ID, accounts: [good] });
+    expect(r.body).toEqual({ connectionId: ID, accounts: [good], historyDays: null });
   });
   it('an empty account list is a link with nothing to map [red if: none-found reads as a failure]', async () => {
-    expect((await link([])).body).toEqual({ connectionId: ID, accounts: [] });
+    expect((await link([])).body).toEqual({ connectionId: ID, accounts: [], historyDays: null });
   });
   it.each([
     ['a wrong type', [{ ...good, tracked: 'yes' }]],

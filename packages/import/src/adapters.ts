@@ -17,7 +17,12 @@ export interface LinkableProvider {
   description: string;
   /** The connect dialog's eyebrow group: banks, cards and brokerages; files; test data. Every fake-family entry is `test`. */
   group: 'bank' | 'file' | 'test';
+  /** How far back the provider shares history, in whole days; null when it declares none (POLY-253). */
+  historyDays: number | null;
 }
+
+/** POLY-253: every persona generates two years of history. */
+const PERSONA_HISTORY_DAYS = 730;
 
 /** `fake`, or an id that starts `fake-`: served in process, never a network adapter, never a credential. */
 export const isFakeProvider = (id: string): boolean => id === 'fake' || id.startsWith('fake-');
@@ -32,12 +37,17 @@ const PERSONA_TEXT: Readonly<Record<keyof typeof PERSONAS, { name: string; descr
 
 /** `fake` first, then one entry per persona, built from PERSONAS and never typed out as a list. */
 export const LINKABLE_PROVIDERS: readonly LinkableProvider[] = [
-  { id: 'fake', name: 'Fake source', description: 'Three accounts and a fixed set of sample transactions. No bank is contacted.', group: 'test' },
-  ...(Object.keys(PERSONAS) as (keyof typeof PERSONAS)[]).map((id): LinkableProvider => ({ id, ...PERSONA_TEXT[id], group: 'test' })),
+  { id: 'fake', name: 'Fake source', description: 'Three accounts and a fixed set of sample transactions. No bank is contacted.', group: 'test', historyDays: null },
+  ...(Object.keys(PERSONAS) as (keyof typeof PERSONAS)[]).map((id): LinkableProvider => ({ id, ...PERSONA_TEXT[id], group: 'test', historyDays: PERSONA_HISTORY_DAYS })),
 ];
 
 /** The providers a caller may link in this mode: every fake-family id is removed in production (N11). */
 export const linkableProviders = (appEnv: string): readonly LinkableProvider[] => LINKABLE_PROVIDERS.filter((p) => !(appEnv === 'production' && isFakeProvider(p.id)));
+
+/** The history depth a provider declares, in days; null when it declares none or the id is not in the registry. */
+export function providerHistoryDays(provider: string): number | null {
+  return LINKABLE_PROVIDERS.find((p) => p.id === provider)?.historyDays ?? null;
+}
 
 export const isLinkableProvider = (id: string): id is LinkableProviderId => LINKABLE_PROVIDERS.some((p) => p.id === id);
 

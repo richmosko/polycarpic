@@ -1539,3 +1539,9 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** a hook on the lead's side that drops duplicate idle notices: tried, it does not run on teammate traffic; the old 500-character cap, which keeps both deliveries.
 **Approved by:** the Principal, 2026-12-16 ("approve, build all three changes in POLY-236").
 **Supersedes:** 2026-12-14 — A teammate's closing text is one line; 2026-12-14 — A teammate's closing text: a hard cap of 500 characters.
+
+### 2026-12-18 — POLY-253: the provider-account map limit is 60 a minute
+**Decision:** The `map` rate limit is 60 per user per minute (180 per address), the same as `account`. The connect window keeps one request per provider account on Save.
+**Why:** Save sends one map request per provider account, so at the default of 10 a login that shares 11 or more accounts could never be saved in one press (found by qa-engineer on the built window). The 10 was the default for every action, never set for this route. A link is guarded by the role check, the linked-connection check and step-up on every request; the limit only brakes a confirmed owner on their own entity.
+**Alternatives considered:** one batch route per Save with the limit left at 10: a new write path to build and review, against the loop's plan, for little added protection.
+**Approved by:** the Principal, 2026-12-18 ("yes, raise the link limit to 60").

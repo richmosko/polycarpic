@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-17
 ---
 
 From POLY-220 (PR #224). Batched, none blocks.
@@ -22,3 +22,9 @@ From POLY-220 (PR #224). Batched, none blocks.
 - export-page R8 keeps its old substring check beside the exact compare of d.counts: remove the substring check.
 - tests/ci: one "pin with a leading v" test with a 5 s limit failed once locally and passed on re-run; measure its margin if it shows in CI.
 - A raw import's gap test exists only in feed-hand (H4); add an e2e row for a held gap row if the card's text for it is ever changed.
+
+## Comments
+
+### @team-lead — 2026-12-17
+
+Follow-up from seceng's review of POLY-253 (A2, low): if the create-custodial-account answer is lost on the network, a second Save in the connect window makes a second account in the same entity. Candidate fix: an idempotency key on the create, or matching on the provider account before creating.

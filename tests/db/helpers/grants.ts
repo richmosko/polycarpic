@@ -117,7 +117,11 @@ export const EXPORT_GRANTS = [
   'poly_worker routine app.export_mail_actor(uuid) [EXECUTE]',
 ];
 /** POLY-220 (ruling §3.5): the feed audit trigger function is poly_govern's, executed by the trigger owner path. */
-export const FEED_GRANTS = ['poly_govern routine app.audit_feed_range() [EXECUTE]'];
+export const FEED_GRANTS = [
+  'poly_govern routine app.audit_feed_range() [EXECUTE]',
+  // POLY-253 (0064): the first import clears the feed-start mark the map set.
+  'poly_worker column public.provider_account.first_import_from [UPDATE]',
+];
 export const LOCK_GRANTS = ['poly_govern routine app.reset_pending(uuid) [EXECUTE]', 'poly_govern routine app.seat_locked(uuid,uuid) [EXECUTE]'];
 
 export const RESET_CODE_GRANTS = [

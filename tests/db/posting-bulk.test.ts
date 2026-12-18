@@ -393,15 +393,25 @@ describe('rate limits (D42, D45, D52; addendum 8 per-address table; RR2)', () =>
     expect(refusal(await call(w.owner.handle, from))).toEqual(refused(429, 'too_many'));
     expect((await call(w.owner.handle)).status, 'the same account from another address is under its own limit').toBe(404);
   });
-  it('the actions that existed keep their limit: the 11th provider-account map is 429 (RR2)', async () => {
+  // POLY-253 (Principal @ 71fb7d0a9): the map limit is 60 a minute per account. A run that crosses a minute boundary is detected and run once more from the start of a
+  // fresh window (as import-link.test.ts does): a crossing, never a retry for colour.
+  it('the provider-account map keeps its own limit: the 61st in a minute is 429 (RR2; 60 since POLY-253)', async () => {
     const w = await world(db);
     const call = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial, feedStart: '2026-01-05' } });
-    await aligned();
-    expect(await times(10, call)).toEqual([404]);
-    expect(refusal(await call())).toEqual(refused(429, 'too_many'));
-  });
+    const minute = () => Math.floor(Date.now() / 60_000);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await (attempt === 0 ? aligned() : new Promise((r) => setTimeout(r, 60_000 - (Date.now() % 60_000) + 100)));
+      const began = minute();
+      expect(await times(60, call)).toEqual([404]);
+      const last = await call();
+      if (minute() !== began) continue;
+      expect(refusal(last)).toEqual(refused(429, 'too_many'));
+      return;
+    }
+    throw new Error('two runs crossed a minute boundary: 61 requests took over a minute');
+  }, 180_000);
   // POLY-65 F4: the bank-category PUT has its own bucket (60 a minute per account), apart from the shared `map` bucket that gave a 429 to a race of 24 saves.
-  // Mutants: the PUT counts against `map` (the 11th is 429), the limit is absent, or the 61st still writes.
+  // Mutants: the PUT counts against `map` (the map after 61 saves is then the 62nd and 429), the limit is absent, or the 61st still writes.
   it('the bank-category PUT: 60 saves in a minute pass, the 61st by the same account is 429 too_many and writes nothing; the provider-account map keeps its own bucket', async () => {
     const w = await world(db);
     const target = plantCategory(db, w.e, 'living_expense', 'Rate Target', 'not_deductible');

@@ -3,7 +3,13 @@
 
 import type { FeedTarget } from './feed-start';
 
-export type MappedAccount = { id: string; name: string; numberMask: string | null; tracked: boolean; custodialAccountId: string | null; /** The date of the latest raw row, any status: where an ended feed would end (POLY-220 §4). */ lastRow?: string | null };
+export type MappedAccount = { id: string; name: string; numberMask: string | null; tracked: boolean; custodialAccountId: string | null; /** The date of the latest raw row, any status: where an ended feed would end (POLY-220 §4). */ lastRow?: string | null;
+  /** POLY-253: the custodial type the provider sent (untrusted: kept only when it is an offered key), and the institution name it sent. */
+  accountType?: string | null;
+  institutionName?: string | null;
+  /** POLY-253: the feed start while the first import of its feed has not finished; null once it has. */
+  historyFrom?: string | null;
+};
 export type Batch = { status: 'running' | 'done' | 'failed'; startedAt: string; finishedAt: string | null; inserted: number; duplicate: number };
 export type Connection = {
   id: string;
@@ -20,8 +26,10 @@ export type Connection = {
   running: boolean;
   lastBatch: Batch | null;
   forReview: number;
+  /** POLY-253: how far back the provider goes, in days; null when it declares none. */
+  historyDays: number | null;
 };
-export type Provider = { id: string; name: string; description?: string; group?: string };
+export type Provider = { id: string; name: string; description?: string; group?: string; historyDays?: number | null };
 export type ConnectionsView = { canLink: boolean; canMap: boolean; linkOn: boolean; providers: Provider[]; connections: Connection[] };
 
 /** A custodial account the mapping selects offer: the page's own list, never a typed one. */
@@ -33,12 +41,25 @@ const str = (v: unknown): v is string => typeof v === 'string';
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const bool = (v: unknown): v is boolean => typeof v === 'boolean';
 const strOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string';
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A declared depth: a whole number of days, else none. */
+export const depthOf = (v: unknown): number | null => (num(v) && Number.isInteger(v) && v > 0 && v <= 36_600 ? v : null);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function account(v: unknown): MappedAccount | null {
   const o = obj(v);
   if (!o || !str(o.id) || !UUID.test(o.id) || !str(o.name) || !strOrNull(o.numberMask) || !bool(o.tracked) || !strOrNull(o.custodialAccountId)) return null;
-  return { id: o.id, name: o.name, numberMask: o.numberMask, tracked: o.tracked, custodialAccountId: o.custodialAccountId, ...(str(o.lastRow) || o.lastRow === null ? { lastRow: o.lastRow } : {}) };
+  return {
+    id: o.id,
+    name: o.name,
+    numberMask: o.numberMask,
+    tracked: o.tracked,
+    custodialAccountId: o.custodialAccountId,
+    ...(str(o.lastRow) || o.lastRow === null ? { lastRow: o.lastRow } : {}),
+    ...(strOrNull(o.accountType) ? { accountType: o.accountType } : {}),
+    ...(strOrNull(o.institutionName) ? { institutionName: o.institutionName } : {}),
+    ...(o.historyFrom === null || (str(o.historyFrom) && DAY.test(o.historyFrom)) ? { historyFrom: o.historyFrom } : {}),
+  };
 }
 /** The link answer's accounts: every drawn key type-checked, or null when any account is not the shape (the dialog then shows its error). */
 export function parseAccounts(data: unknown): MappedAccount[] | null {
@@ -75,12 +96,13 @@ function connection(v: unknown): Connection | null {
     running: o.running,
     lastBatch: last,
     forReview: o.forReview,
+    historyDays: depthOf(o.historyDays),
   };
 }
 function provider(v: unknown): Provider | null {
   const o = obj(v);
   if (!o || !str(o.id) || !str(o.name)) return null;
-  return { id: o.id, name: o.name, ...(str(o.description) ? { description: o.description } : {}), ...(str(o.group) ? { group: o.group } : {}) };
+  return { id: o.id, name: o.name, ...(str(o.description) ? { description: o.description } : {}), ...(str(o.group) ? { group: o.group } : {}), ...('historyDays' in o ? { historyDays: depthOf(o.historyDays) } : {}) };
 }
 
 /** The reply as the page draws it, or null when any part of it is not the shape above. */

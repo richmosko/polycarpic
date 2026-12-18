@@ -93,6 +93,7 @@ INSERT INTO want_col VALUES
   ('public.provider_account','provider_account_ref','INSERT'),
   ('public.provider_account','name','INSERT'),
   ('public.provider_account','number_mask','INSERT'),
+  ('public.provider_account','account_type','INSERT'), ('public.provider_account','institution_name','INSERT'), -- POLY-253 0064
   ('public.provider_account','tracked','UPDATE'),
   -- POLY-216 (SC3, ruling §2): no INSERT column on import_batch, raw_transaction or raw_transaction_payload; 0054 revokes the 20 rows that stood here (only the worker writes bank rows).
   -- POLY-191 (ruling §3, addendum 5; D18): no actor, version or timestamp column is writable.

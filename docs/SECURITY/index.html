@@ -26,7 +26,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.63.0</span>
+    <span><strong>Version:</strong> 1.65.0</span>
     <span><strong>Last updated:</strong> 2026-12-17</span>
   </div>
 </header>
@@ -540,7 +540,7 @@ flowchart TB
           <li>no earlier than the account's last feed end;</li>
           <li>later than every live hand line on the account.</li>
         </ul>
-        Unmapping or remapping the last such provider account ends the feed, at the day after the latest bank row, import or adjustment. A tracked-only change touches no feed and needs no step-up. Each mapping change writes <code>provider_account.mapped</code> (the provider account and the old and new custodial account ids). Each feed version writes <code>custodial_feed.started</code> or <code>custodial_feed.ended</code>.<p class="ctl-meta"><strong>The route.</strong> <code>PATCH /api/v1/entities/{id}/provider-accounts/{pa}</code>:</p>
+        Unmapping or remapping the last such provider account ends the feed, at the day after the latest bank row, import or adjustment. A tracked-only change touches no feed and needs no step-up. Each mapping change writes <code>provider_account.mapped</code> (the provider account and the old and new custodial account ids). The map route's rate limit, <code>map</code>, is 60 per account and 180 per client address per minute; the role check and step-up are what guard a map. A refused map writes the log line <code>provider_account.map_refused</code> with the entity and the refusal code only (<code>refusal</code>, an enum), never a name, mask, date, institution or type. The account type and institution name a provider sends are untrusted: a type outside the five custodial types other than tax authority is dropped, never mapped by likeness, and the institution is stored cleaned and bounded under a database CHECK. Each feed version writes <code>custodial_feed.started</code> or <code>custodial_feed.ended</code>.<p class="ctl-meta"><strong>The route.</strong> <code>PATCH /api/v1/entities/{id}/provider-accounts/{pa}</code>:</p>
         <ul>
           <li>Its body is strict.</li>
           <li><code>not_found</code> is 404 and <code>step_up_required</code> is 403.</li>

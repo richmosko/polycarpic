@@ -2,8 +2,9 @@
 // with persona 1 linked (the owner's link, Unlink offered) and persona 1 stuck unlinking (the worker never runs in the e2e app, so it stays so). Superuser seeding.
 import { createHash, randomBytes } from 'node:crypto';
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
-export type ConnUsers = Record<'owner' | 'viewer', string>;
-const PEOPLE: [key: keyof ConnUsers, name: string][] = [['owner', 'Con Owner'], ['viewer', 'Cy Viewer']];
+// `idle` is keepalive.spec.ts N34's own viewer: that test ages its user's session by 25 hours, so it must share no user with a test in another worker.
+export type ConnUsers = Record<'owner' | 'viewer' | 'idle', string>;
+const PEOPLE: [key: keyof ConnUsers, name: string][] = [['owner', 'Con Owner'], ['viewer', 'Cy Viewer'], ['idle', 'Ida Idle']];
 
 export function seedConnUsers(o: { db: string; hash: string; must: Must }): ConnUsers {
   return Object.fromEntries(PEOPLE.map(([key, name]) => {
@@ -21,7 +22,7 @@ export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, d
     // POLY-209: bare keeps this fixture's chart as before 0060
     must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
     const id = must(`SELECT id FROM public.entity WHERE name = '${name}'`, db).rows[0]![0]!;
-    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer'), ('${id}', '${u.idle}', 'viewer')`, db);
     return id;
   };
   const entity = mk('Conn Co');

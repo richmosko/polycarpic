@@ -284,7 +284,7 @@ for (const key of ['owner', 'coowner', 'manager', 'viewer'] as const) {
 // POLY-194f (connections-fixtures.ts): the Connections page's owner and viewer, enrolled and signed in here, and one entity nobody else lists.
 const { seedConnUsers, seedConn } = await import('./connections-fixtures.ts');
 const connUsers = seedConnUsers({ db, hash, must });
-for (const key of ['owner', 'viewer'] as const) {
+for (const key of ['owner', 'viewer', 'idle'] as const) {
   const f = await enrolTotp(`conn-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `conn-${key}.json`), JSON.stringify(state(f.verified)));
 }
@@ -298,6 +298,14 @@ const ledger = await import('@poly/ledger');
 // POLY-192: Conn Co holds one custodial account (the map-step specs choose among accounts); Bare Co holds none and nothing creates one (the no-custodial-account states).
 await tenantBy(dbIndex as never, db)(connUsers.owner, (tx: any) => ledger.createCustodialAccount(tx, { entityId: connSeed.entity, name: 'Conn Checking', institution: 'Conn Bank', accountType: 'checking' }));
 writeSecret('connections.json', connSeed);
+// POLY-253d (connect-save.spec.ts): one entity per Save test, held by the connections owner and viewer.
+const saveFx = await import('./connect-save-fixtures.ts');
+const saveManagers = saveFx.seedSaveUsers({ db, hash, must });
+for (const key of Object.keys(saveManagers) as (keyof typeof saveManagers)[]) {
+  const f = await enrolTotp(saveFx.saveEmail(key));
+  writeFileSync(join(here, '.auth', `save-${key}.json`), JSON.stringify(state(f.verified)));
+}
+writeSecret('connect-save.json', await saveFx.seedSave({ db, must, asUserSql, users: connUsers, managers: saveManagers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('dashboard.json', await seedDash({ db, must, asUserSql, users: dashUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 // POLY-226 (dashboard-rows.spec.ts): Dash Rows, held by the dashboard's owner and viewer; every kind of account row (dashboard-rows-fixtures.ts).
 writeSecret('dashboard-rows.json', await (await import('./dashboard-rows-fixtures.ts')).seedDashRows({ db, must, asUserSql, users: dashUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));

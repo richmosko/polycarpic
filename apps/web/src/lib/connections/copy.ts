@@ -125,13 +125,6 @@ export function trackedLine(accounts: Pick<MappedAccount, 'tracked'>[]): string 
 
 export const maskOf = (m: string | null): string | null => (m === null ? null : `··${m}`);
 
-/** The last four of a custodial account picked as default for a provider account with the same last four, else Not tracked. */
-export function defaultTarget(mask: string | null, targets: { id: string; mask: string | null }[]): string | null {
-  if (mask === null) return null;
-  const same = targets.filter((t) => t.mask === maskOf(mask));
-  return same.length === 1 ? same[0]!.id : null;
-}
-
 export const PAGE_INTRO = (entity: string): string =>
   `A connection links ${entity} to a bank or other provider, so transactions import on their own. They arrive in For review as drafts until a manager or owner posts them.`;
 export const EMPTY_TITLE = 'No connections yet';
@@ -141,8 +134,6 @@ export const EMPTY_VIEWER = (entity: string): string => `An owner or manager of 
 
 export const CONNECT_LEAD = (entity: string): string => `Choose where ${entity}’s transactions come from.`;
 export const CONNECT_MFA = 'Connecting asks for multi-factor authentication (MFA) first, a quick check that it’s really you.';
-export const MAP_HELP_LEAD = 'A tracked account’s transactions import into the custodial account you choose. ';
-export const MAP_HELP_TAIL = ' means nothing is imported from it; you can change this later.';
 export const CHANGE_LEAD = 'Changes apply to the next import. What was already imported stays where it is.';
 
 export const stepUpAction = (provider: string, entity: string): string => `Connecting ${provider} to ${entity}`;
@@ -193,12 +184,6 @@ const GROUPS: Record<string, string> = { bank: 'Banks, cards and brokerages', fi
 export const groupLabel = (g: string | undefined): string => (g === undefined ? '' : (GROUPS[g] ?? g));
 export const groupOrder = (g: string | undefined): number => (g === 'bank' ? 0 : g === 'file' ? 1 : g === 'test' ? 3 : 2);
 export const markOf = (g: string | undefined): 'landmark' | 'file' | 'flask-conical' => (g === 'test' ? 'flask-conical' : g === 'file' ? 'file' : 'landmark');
-
-/** The entity has no custodial account (POLY-192; DESIGN connections `#connect-map-none`, `#no-custodial`, `#no-custodial-viewer`). */
-export const noCustodialTitle = (entity: string): string => `${entity} has no custodial account yet`;
-export const NO_CUSTODIAL_MAP_1 = 'A custodial account is where an account’s transactions import, so for now each account is Not tracked and nothing imports. The connection is kept either way.';
-export const NO_CUSTODIAL_MAP_2_LEAD = 'Add accounts in ';
-export const NO_CUSTODIAL_MAP_2_TAIL = ', then choose them with Change accounts… on this connection’s card.';
 export const noCustodialCardLead = (entity: string, provider: string): string => `${entity} has no custodial account yet, so nothing from ${provider} can be tracked.`;
 export const NO_CUSTODIAL_CARD_ACT = ' Add accounts in ';
 export const NO_CUSTODIAL_CARD_ACT_TAIL = ', then choose them here with Change accounts…';

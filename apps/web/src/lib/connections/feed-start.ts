@@ -46,16 +46,11 @@ export function feedStartProblem(name: string, t: FeedTarget, value: string, tod
   return null;
 }
 
-export const feedStartHint = (name: string): string => `Fix the feed start for ${name} to save.`;
-export const feedStartHintEmpty = (name: string): string => `Choose a feed start for ${name} to save.`;
 export const FEED_FIELD = {
   label: 'Feed start',
   open: (start: string, name: string) => `Feed start ${longDate(start)}. To change it, use Move feed start on ${name}’s card.`,
-  stepUpLine: 'Saving a feed start asks for multi-factor authentication (MFA) if you haven’t confirmed it’s you in the last 5 minutes.',
   endStepUpLine: 'Ending a feed asks for multi-factor authentication (MFA) if you haven’t confirmed it’s you in the last 5 minutes.',
-  stepUpAction: (name: string, start: string) => `Starting ${name}’s feed on ${longDate(start)}`,
   endStepUpAction: (name: string) => `Ending ${name}’s feed`,
-  mapHelp: 'A tracked account’s transactions import into the custodial account you choose, from its feed start (the bank feed’s start date) on. Before that day its entries are kept by hand.',
 } as const;
 
 /** The caution note when Not tracked ends the account's feed: it takes entries by hand from the day after the latest transaction received. `lastRow` undefined: the day is not known to the page. */

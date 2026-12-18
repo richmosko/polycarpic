@@ -43,8 +43,8 @@ describe('the tables (0037)', () => {
   });
   it('provider_account, import_batch and raw_transaction carry exactly the ruled columns', () => {
     expect(cols('public', 'provider_account')).toEqual([
-      'connection_id:uuid:NO', 'custodial_account_id:uuid:YES', 'entity_id:uuid:NO', 'id:uuid:NO', 'name:text:NO', 'number_mask:text:YES',
-      'provider_account_ref:text:NO', 'tracked:boolean:NO']);
+      'account_type:text:YES', 'connection_id:uuid:NO', 'custodial_account_id:uuid:YES', 'entity_id:uuid:NO', 'first_import_from:date:YES', 'id:uuid:NO', // POLY-253 0064: three
+      'institution_name:text:YES', 'name:text:NO', 'number_mask:text:YES', 'provider_account_ref:text:NO', 'tracked:boolean:NO']);
     expect(cols('public', 'import_batch')).toEqual([
       'connection_id:uuid:NO', 'duplicate:integer:NO', 'entity_id:uuid:NO', 'finished_at:timestamp with time zone:YES', 'id:uuid:NO', 'inserted:integer:NO',
       'range_from:date:NO', 'range_to:date:NO', 'started_at:timestamp with time zone:NO', 'status:text:NO']);

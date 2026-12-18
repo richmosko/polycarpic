@@ -1,6 +1,7 @@
 <script lang="ts">
   // POLY-194: Custodial Accounts › Connections (DESIGN flow 5.19). The list is the GET's; a viewer sees it with no control drawn. Link and unlink
   // ask for a fresh multi-factor check inside their own dialogs. Sync now and the import schedule are POLY-204's and are not on this page.
+  import { invalidateAll } from '$app/navigation';
   import { onDestroy, onMount } from 'svelte';
   import { claimReturn } from '../../../lib/auth/reauth-return';
   import { readConnections } from '../../../lib/connections/api';
@@ -47,6 +48,12 @@
     const next = await readConnections(data.entity.id);
     if (next && data.entity) fresh = next;
     return next;
+  }
+
+  // After a save the custodial accounts are read again too: an account the window added is named on the card and offered in the next window.
+  async function reload(): Promise<void> {
+    await invalidateAll();
+    await refresh();
   }
 
   // A return from "Sign in again" lands here holding the page-only item; nothing to reopen, so it is just cleared.
@@ -179,7 +186,7 @@
       targets={data.targets}
       secondStep={data.secondStep}
       returnFocus={focusBack}
-      onchanged={refresh}
+      onchanged={() => void reload()}
       ondone={(line) => (status = line)}
       onunlink={(id) => {
         void refresh().then(() => {
@@ -189,7 +196,7 @@
       onclose={() => (dialog = null)}
     />
   {:else if dialog?.kind === 'change' && target(dialog.id) && view.canMap}
-    <ChangeDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} targets={data.targets} secondStep={data.secondStep} returnFocus={focusBack} onsaved={refresh} onclose={() => (dialog = null)} />
+    <ChangeDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} targets={data.targets} secondStep={data.secondStep} returnFocus={focusBack} onsaved={() => void reload()} onclose={() => (dialog = null)} />
   {:else if dialog?.kind === 'unlink' && target(dialog.id)}
     <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} secondStep={data.secondStep} targets={data.targets} returnFocus={focusBack} onrequested={requested} onstale={() => void refresh()} onclose={() => (dialog = null)} />
   {/if}

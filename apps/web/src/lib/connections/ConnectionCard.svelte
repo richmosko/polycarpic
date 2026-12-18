@@ -6,6 +6,8 @@
   // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
   const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
   import { countLine, noCustodialCardLead, NO_CUSTODIAL_CARD_ACT, NO_CUSTODIAL_CARD_ACT_TAIL, NO_CUSTODIAL_CARD_VIEWER_LEAD, NO_CUSTODIAL_LINK, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingOffLine, unlinkingSlowLine, waitingLine } from './copy';
+  import InfoPop from './InfoPop.svelte';
+  import { arrivingInfo, arrivingLine } from './map-cards';
   import type { Connection, Target } from './types';
 
   let {
@@ -57,6 +59,8 @@
   const readOnly = $derived(c.state !== 'linked');
   // With no custodial account in the entity the generic unmapped note is replaced by one that says why and where to add them (POLY-192).
   const noTargets = $derived(targets.length === 0 && c.state === 'linked' && c.accounts.length > 0);
+  // POLY-253: while a tracked account's first import has not finished, the card says from when history is arriving, in place of its sync line.
+  const arriving = $derived(c.state === 'linked' ? (c.accounts.flatMap((a) => (a.tracked && a.historyFrom ? [a.historyFrom] : [])).sort()[0] ?? null) : null);
   const canChange = $derived(canMap && c.state === 'linked' && c.accounts.length > 0);
 </script>
 
@@ -93,6 +97,11 @@
   {:else if c.state === 'unlinked'}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal">
       <Icon name="unlink" class="mr-1 inline size-3.5 align-[-3px]" />{unlinkedHead}{#if c.forReview > 0}: <a class={link} href={reviewHref}>{stillWaitingLine(c.forReview)}</a>{:else}.{/if}
+    </p>
+  {:else if arriving}
+    <p class="conn-row-arriving text-muted-foreground m-0 mt-3 flex items-center gap-1.5 text-[13px] leading-normal" data-testid="history-arriving">
+      <Icon name="rotate-cw" class="size-3.5 flex-none" /><span>{arrivingLine(arriving)}</span>
+      <InfoPop label="About history arriving" id="arr-{c.id}"><p class="m-0">{arrivingInfo(c.providerName, arriving)}</p></InfoPop>
     </p>
   {:else if c.running}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="rotate-cw" class="mr-1 inline size-3.5 align-[-3px]" />{syncingLine(c.lastBatch)}</p>
