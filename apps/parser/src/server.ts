@@ -46,7 +46,7 @@ export interface ServeOptions {
   readDeadlineMs?: number;
   /** Tests only: the residue check, and what happens when it finds residue (default: exit 70). */
   checkResidue?: () => string | null;
-  onResidue?: (what: string) => void;
+  onResidue?: (what: string, detail?: Record<string, unknown>) => void;
   /** Tests only: how a child's group is killed (a no-op proves the reap bound). */
   kill?: (child: ChildProcess) => void;
 }
@@ -66,21 +66,23 @@ const pong = (id: string): Uint8Array =>
   Buffer.concat([encodeFrame(encodeJson({ v: 1, id, ok: true } satisfies ParseAnswerHead)), encodeFrame(encodeJson({ v: 1, id, end: true, rows: 0 } satisfies ParseAnswerEnd))]);
 
 /** Every process in this pid namespace's /proc, with its ppid and process group. Empty where there is no /proc. */
-function processes(): { pid: number; ppid: number; pgid: number }[] {
+type Proc = { pid: number; ppid: number; pgid: number; state?: string; comm?: string };
+function processes(): Proc[] {
   let names: string[];
   try {
     names = readdirSync('/proc');
   } catch {
     return [];
   }
-  const out: { pid: number; ppid: number; pgid: number }[] = [];
+  const out: Proc[] = [];
   for (const n of names) {
     if (!/^\d+$/.test(n)) continue;
     try {
       const stat = readFileSync(`/proc/${n}/stat`, 'utf8');
       // pid (comm) state ppid pgrp ...: comm may hold spaces and parens, so split after the last ')'.
       const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-      out.push({ pid: Number(n), ppid: Number(rest[1]), pgid: Number(rest[2]) });
+      // state and comm are kept for the exit-70 evidence line only; no rule reads them.
+      out.push({ pid: Number(n), ppid: Number(rest[1]), pgid: Number(rest[2]), state: rest[0], comm: stat.slice(stat.indexOf('(') + 1, stat.lastIndexOf(')')).slice(0, 16) });
     } catch {
       // the process ended between the listing and the read
     }
@@ -103,7 +105,7 @@ const nonEmptyTable = (path: string): boolean => {
  */
 export interface ProcessTable {
   /** The processes in this pid namespace, with ppid and process group (default: read from /proc). */
-  read: () => { pid: number; ppid: number; pgid: number }[];
+  read: () => Proc[];
   /** Waits before the confirming re-scan (default: blocks 50 ms; tests pass a no-op). */
   pause: () => void;
   /** Whether the container rule applies (default: this process is PID 1). */
@@ -114,24 +116,17 @@ export interface ProcessTable {
 
 /** A residue process as a scan saw it: ids and the chain of parents only (no cmdline: SC9 keeps argument text out of logs). */
 export interface ResidueProcess {
+  rule: 'pid1' | 'broken' | 'past_group';
   pid: number;
-  ppid: number;
-  pgid: number;
-  chain: number[];
+  /** The chain of parents as read, from the offender up: each with ppid, pgid, state and comm (null where the table had no entry). */
+  chain: { pid: number; ppid: number | null; pgid: number | null; state: string | null; comm: string | null }[];
   live: number | null;
   self: number;
+  procs: number;
 }
 
-const comm = (pid: number): string | null => {
-  try {
-    return readFileSync(`/proc/${pid}/comm`, 'utf8').trim().slice(0, 16);
-  } catch {
-    return null;
-  }
-};
 const reportResidue = (found: { first: ResidueProcess; second: ResidueProcess }): void => {
-  const named = (r: ResidueProcess) => ({ ...r, comm: r.chain.map(comm) });
-  process.stderr.write(`${JSON.stringify({ msg: 'parser residue', reason: 'process', first: named(found.first), second: named(found.second) })}\n`);
+  process.stderr.write(`${JSON.stringify({ msg: 'parser residue', reason: 'process', first: found.first, second: found.second })}\n`);
 };
 
 const sleep50 = (): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
@@ -177,14 +172,20 @@ export function residueCheck(
      */
     /** One full scan of a fresh table: true when a process is residue. */
     /** One full scan of a fresh table: the first residue process with its chain of parents, or null. */
-    const scan = (all: readonly { pid: number; ppid: number; pgid: number }[]): ResidueProcess | null => {
+    const scan = (all: readonly Proc[]): ResidueProcess | null => {
+      const byPid = new Map(all.map((p) => [p.pid, p]));
       const parent = new Map(all.map((p) => [p.pid, p.ppid]));
       for (const p of all) {
         if (p.pid === process.pid || p.pid === live || (inContainer && p.pid === 1)) continue;
-        if (inContainer ? chainOf(p.pid, parent) !== 'outside' : pastGroups.has(p.pgid)) {
-          const chain: number[] = [];
-          for (let at: number | undefined = p.pid; at !== undefined && chain.length < 16; at = at === 1 ? undefined : parent.get(at)) chain.push(at);
-          return { pid: p.pid, ppid: p.ppid, pgid: p.pgid, chain, live, self: process.pid };
+        const ended = inContainer ? chainOf(p.pid, parent) : pastGroups.has(p.pgid) ? 'past_group' : 'outside';
+        if (ended !== 'outside') {
+          const chain: ResidueProcess['chain'] = [];
+          for (let at: number | undefined = p.pid; at !== undefined && chain.length < 16; at = at === 1 ? undefined : parent.get(at)) {
+            const q = byPid.get(at);
+            chain.push({ pid: at, ppid: q?.ppid ?? null, pgid: q?.pgid ?? null, state: q?.state ?? null, comm: q?.comm ?? null });
+          }
+          // rule: which test failed — the chain reached PID 1, broke on a parent missing from the table, or (outside a container) a past group.
+          return { rule: ended, pid: p.pid, chain, live, self: process.pid, procs: all.length };
         }
       }
       return null;
@@ -254,7 +255,7 @@ function runChild(
   started: (child: ChildProcess) => void,
   bodyRead: () => void,
   kill: (child: ChildProcess) => void,
-  stuck: (what: string) => void,
+  stuck: (what: string, detail: Record<string, unknown>) => void,
 ): Promise<void> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [`--max-old-space-size=${PARSER_CHILD_HEAP_MB}`, '--v8-pool-size=1', '--disallow-code-generation-from-strings', script], {
@@ -275,11 +276,12 @@ function runChild(
     const release = (): void => void reaped.then(resolve);
     // The health check counts parser_busy as healthy, so a request that never ends must end the server: busy past the child deadline plus
     // the bound, or a child not reaped within the bound of its kill, exits 70 and Docker restarts it.
-    const busyBound = setTimeout(() => stuck('busy'), deadlineMs + PARSER_REAP_BOUND_MS);
+    const evidence = (): Record<string, unknown> => ({ child: child.pid ?? null, state: child.pid === undefined ? null : (processes().find((p) => p.pid === child.pid)?.state ?? null), settled });
+    const busyBound = setTimeout(() => stuck('busy', evidence()), deadlineMs + PARSER_REAP_BOUND_MS);
     let reapBound: NodeJS.Timeout | undefined;
     const killChild = (): void => {
       kill(child);
-      reapBound ??= setTimeout(() => stuck('unreaped'), PARSER_REAP_BOUND_MS);
+      reapBound ??= setTimeout(() => stuck('unreaped', evidence()), PARSER_REAP_BOUND_MS);
     };
     void reaped.then(() => {
       clearTimeout(busyBound);
@@ -394,8 +396,8 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
   const readDeadlineMs = opts.readDeadlineMs ?? PARSER_READ_DEADLINE_MS;
   const onResidue =
     opts.onResidue ??
-    ((what: string) => {
-      process.stderr.write(`${JSON.stringify({ msg: 'parser exits 70', reason: what })}\n`);
+    ((what: string, detail?: Record<string, unknown>) => {
+      process.stderr.write(`${JSON.stringify({ msg: 'parser exits 70', reason: what, ...detail })}\n`);
       process.exit(EXIT_RESIDUE);
     });
   const killWith = opts.kill ?? killGroup;
@@ -457,7 +459,7 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
       await runChild(script, childDeadlineMs, header, bodyLen, reader, sock, (c) => {
         live = c;
         if (c.pid !== undefined) pastGroups.add(c.pid);
-      }, () => clearTimeout(deadline), killWith, (what) => onResidue(what));
+      }, () => clearTimeout(deadline), killWith, (what, detail) => onResidue(what, detail));
       // SC5 (c): nothing of the request is kept; the answer was relayed as it came.
     } finally {
       if (!streaming) clearTimeout(deadline);
