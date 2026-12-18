@@ -6,6 +6,7 @@ import { base, seed, stampStepUp, test } from './support.ts';
 import type { SeededConn } from './connections-fixtures.ts';
 // POLY-253d: the Save tests of New connection and Change accounts…, declared here so they run in this file's worker before "switched off" below.
 import './connect-save-cases.ts';
+import './connect-popovers-cases.ts';
 
 const ids = () => seed<SeededConn>('connections.json');
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/conn-${who}.json` });
