@@ -1,8 +1,8 @@
 // One request's parse (POLY-196 ruling §5, SC5, SC12). Spawned fresh per request by the server with an empty environment, cwd `/`, its own
-// process group, `--max-old-space-size=64 --v8-pool-size=1 --disallow-code-generation-from-strings`. Reads the header and body frames on
-// stdin, writes one answer frame on stdout, exits. The server kills the whole group after the answer or at the deadline.
+// process group, `--max-old-space-size=32 --v8-pool-size=1 --disallow-code-generation-from-strings`. Reads the header and body frames on
+// stdin, writes the answer's frames on stdout as it parses (Addendum 3), exits. The server kills the whole group after the answer or at the deadline.
 import { writeFileSync } from 'node:fs';
-import { byteReader, decodeJson, encodeFrame, encodeJson, PARSER_HEADER_MAX_BYTES, PARSER_INPUT_MAX_BYTES, ParseError, parseInput, readHeader, UnknownFormat, type ParseAnswer, type ParserRefusal } from '@poly/parse';
+import { byteReader, decodeJson, encodeFrame, encodeJson, PARSER_HEADER_MAX_BYTES, PARSER_INPUT_MAX_BYTES, ParseError, parseStream, readHeader, UnknownFormat, type ParseAnswerEnd, type ParseAnswerHead } from '@poly/parse';
 
 // SC12: an OOM takes this child, never the server. Written before any input is read; only a missing /proc (not Linux) is passed over.
 try {
@@ -11,58 +11,46 @@ try {
   if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
 }
 
-/** A refusal, as one frame. */
-const refuse = (id: string, code: ParserRefusal): void => {
-  process.stdout.write(encodeFrame(encodeJson({ v: 1, id, ok: false, code } satisfies ParseAnswer)), () => process.exit(0));
+const out = process.stdout;
+/** Writes one frame, waiting on `drain` when the pipe is full: the child never holds more than one row's bytes. */
+const frame = async (v: unknown): Promise<void> => {
+  if (!out.write(encodeFrame(encodeJson(v)))) await new Promise<void>((r) => out.once('drain', r));
 };
-
-/**
- * POLY-196 Addendum 3: the answer is encoded row by row and written as a list of buffers, never as one string of the whole answer, so the
- * child's peak is the input, its rows and their bytes, not a second copy of everything as a string.
- */
-const answerRows = (id: string, rows: unknown[]): void => {
-  const parts: Buffer[] = [];
-  let pending = `{"v":1,"id":${JSON.stringify(id)},"ok":true,"rows":[`;
-  for (let i = 0; i < rows.length; i++) {
-    pending += (i === 0 ? '' : ',') + JSON.stringify(rows[i]);
-    rows[i] = undefined; // each row is released once encoded
-    if (pending.length >= 65_536) {
-      parts.push(Buffer.from(pending));
-      pending = '';
-    }
-  }
-  parts.push(Buffer.from(`${pending}]}`));
-  let len = 0;
-  for (const b of parts) len += b.length;
-  const prefix = Buffer.alloc(4);
-  prefix.writeUInt32BE(len);
-  let left = parts.length + 1;
-  const done = (): void => {
-    if (--left === 0) process.exit(0);
-  };
-  process.stdout.write(prefix, done);
-  for (const b of parts) process.stdout.write(b, done);
-};
+const exit = (): void => void out.write(new Uint8Array(0), () => process.exit(0));
 
 const reader = byteReader(process.stdin);
-const header = readHeader(decodeJson(await (async () => {
-  const len = new DataView((await reader.read(4)).buffer).getUint32(0, false);
-  if (len > PARSER_HEADER_MAX_BYTES) process.exit(65);
-  return reader.read(len);
-})()));
+const len32 = async (): Promise<number> => {
+  const b = await reader.read(4);
+  return new DataView(b.buffer, b.byteOffset, 4).getUint32(0, false);
+};
+const hlen = await len32();
+if (hlen > PARSER_HEADER_MAX_BYTES) process.exit(65);
+const header = readHeader(decodeJson(await reader.read(hlen)));
 if (header === null || header.kind !== 'transactions') process.exit(65);
-const len = new DataView((await reader.read(4)).buffer).getUint32(0, false);
+const id = header.id;
+const len = await len32();
 if (len > PARSER_INPUT_MAX_BYTES) process.exit(65);
 
-let rows: unknown[] | null = null;
-let code: ParserRefusal | null = null;
+// Addendum 3: a head, one frame per row as it is parsed, then the end. A refusal after some rows ends the answer; the worker drops the rows.
+let rows: AsyncGenerator<unknown>;
 try {
-  // The body is read in one buffer and goes out of scope with this call: only the rows outlive the parse.
-  rows = parseInput(header.format!, await reader.read(len));
+  rows = parseStream(header.format!, reader.stream(len));
 } catch (e) {
-  if (e instanceof UnknownFormat) code = 'unknown_format';
-  else if (e instanceof ParseError) code = 'parse_failed';
-  else throw e;
+  if (!(e instanceof UnknownFormat)) throw e;
+  await frame({ v: 1, id, ok: false, code: 'unknown_format' } satisfies ParseAnswerHead);
+  exit();
+  throw e; // not reached: exit() ends the process once the frame is flushed
 }
-if (rows === null) refuse(header.id, code ?? 'parse_failed');
-else answerRows(header.id, rows);
+await frame({ v: 1, id, ok: true } satisfies ParseAnswerHead);
+let n = 0;
+try {
+  for await (const row of rows) {
+    await frame(row);
+    n++;
+  }
+  await frame({ v: 1, id, end: true, rows: n } satisfies ParseAnswerEnd);
+} catch (e) {
+  if (!(e instanceof ParseError)) throw e;
+  await frame({ v: 1, id, ok: false, code: 'parse_failed' } satisfies ParseAnswerHead);
+}
+exit();

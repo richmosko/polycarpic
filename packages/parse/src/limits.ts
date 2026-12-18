@@ -14,8 +14,12 @@ export const PARSER_CHILD_DEADLINE_MS = 8_000;
 export const PARSER_REQUEST_DEADLINE_MS = 10_000;
 /** The worker's total across every request of one import run. */
 export const IMPORT_RUN_DEADLINE_MS = 60_000;
-/** The child's --max-old-space-size. */
-export const PARSER_CHILD_HEAP_MB = 64;
+/** The child's --max-old-space-size (Addendum 3: every parser works in bounded pieces). */
+export const PARSER_CHILD_HEAP_MB = 32;
+/** One frame of a streamed answer (a head, one row, or the end); the server kills a child that sends a longer one. */
+export const PARSER_ROW_MAX_BYTES = 65_536;
+/** One NDJSON line of `fake-rows/1`; a longer line is parse_failed. */
+export const PARSER_LINE_MAX_BYTES = 65_536;
 
 /** Field caps in code points, each equal to its DB CHECK. */
 export const PAYEE_MAX = 200;

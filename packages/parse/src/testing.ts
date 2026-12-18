@@ -1,5 +1,5 @@
 // A stand-in parser service on a unix socket, for the worker's client tests (POLY-196 ruling §5). Never imported by shipped code.
-// Behaviours: `rows` answers the given rows (or parses the body as fake-rows/1); `forever` reads the request and never answers; `dribble`
+// Behaviours: `rows` answers the given rows (or parses the body as fake-rows/1) as a head, row frames and an end; `forever` reads the request and never answers; `dribble`
 // sends a valid answer one byte at a time, `dribbleMs` apart; `silent` closes without answering; `crash` answers `parser_crashed`;
 // `bytes` writes the given raw bytes as-is (no frame added); `busy` answers `parser_busy` without reading the request.
 import { rm } from 'node:fs/promises';
@@ -45,6 +45,9 @@ export async function startFakeParser(opts: FakeParserOptions): Promise<FakePars
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let accepted = 0;
 
+  /** Addendum 3: an ok head, one frame per row, and the end with the count. */
+  const streamed = (id: string, rows: readonly unknown[]): Buffer =>
+    Buffer.concat([encodeFrame(encodeJson({ v: 1, id, ok: true })), ...rows.map((r) => encodeFrame(encodeJson(r))), encodeFrame(encodeJson({ v: 1, id, end: true, rows: rows.length }))]);
   const answer = (sock: Socket, id: string, body: unknown): void => {
     sock.end(encodeFrame(encodeJson({ v: 1, id: opts.answerId ?? id, ...(body as object) })));
   };
@@ -72,10 +75,10 @@ export async function startFakeParser(opts: FakeParserOptions): Promise<FakePars
         answer(sock, header.id, { ok: false, code: 'parser_crashed' });
         return;
       case 'rows':
-        answer(sock, header.id, { ok: true, rows: opts.rows ?? parseInput(header.format ?? '', body) });
+        sock.end(streamed(opts.answerId ?? header.id, opts.rows ?? parseInput(header.format ?? '', body)));
         return;
       case 'dribble': {
-        const bytes = encodeFrame(encodeJson({ v: 1, id: opts.answerId ?? header.id, ok: true, rows: opts.rows ?? parseInput(header.format ?? '', body) }));
+        const bytes = streamed(opts.answerId ?? header.id, opts.rows ?? parseInput(header.format ?? '', body));
         let i = 0;
         const step = (): void => {
           if (sock.destroyed) return;

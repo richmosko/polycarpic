@@ -11,7 +11,7 @@ case "$cmd" in
   web)     exec node "$here/apps/web/src/main.ts" "$@" ;;
   auth)    exec node "$here/apps/auth/src/main.ts" "$@" ;;
   worker)  exec node "$here/apps/worker/src/main.ts" "$@" ;;
-  parser)  exec node "$here/apps/parser/src/main.ts" "$@" ;;
+  parser)  exec node --max-old-space-size=32 --v8-pool-size=1 "$here/apps/parser/src/main.ts" "$@" ;;
   migrate) exec node "$here/apps/migrate/src/cli.ts" "$@" ;;
   cli)     exec node "$here/apps/worker/src/cli/main.ts" "$@" ;;
   status)  exec node "$here/apps/web/src/ops/cli-status.ts" "$@" ;;

@@ -20,9 +20,12 @@ import {
   PARSER_CHILD_HEAP_MB,
   PARSER_HEADER_MAX_BYTES,
   PARSER_INPUT_MAX_BYTES,
+  PARSER_ROW_MAX_BYTES,
   readFrame,
   readHeader,
   type ByteReader,
+  type ParseAnswerEnd,
+  type ParseAnswerHead,
   type ParseHeader,
   type ParserRefusal,
 } from '@poly/parse';
@@ -51,7 +54,11 @@ export interface ParserServer {
   close(): Promise<void>;
 }
 
-const answerBytes = (id: string, body: { ok: true; rows: [] } | { ok: false; code: ParserRefusal }): Uint8Array => encodeFrame(encodeJson({ v: 1, id, ...body }));
+/** A one-frame answer: a refusal head, which ends the answer (Addendum 3). */
+const answerBytes = (id: string, body: { ok: false; code: ParserRefusal }): Uint8Array => encodeFrame(encodeJson({ v: 1, id, ...body } satisfies ParseAnswerHead));
+/** A ping's answer: an ok head and an end with no rows. */
+const pong = (id: string): Uint8Array =>
+  Buffer.concat([encodeFrame(encodeJson({ v: 1, id, ok: true } satisfies ParseAnswerHead)), encodeFrame(encodeJson({ v: 1, id, end: true, rows: 0 } satisfies ParseAnswerEnd))]);
 
 /** Every process in this pid namespace's /proc, with its ppid and process group. Empty where there is no /proc. */
 function processes(): { pid: number; ppid: number; pgid: number }[] {
@@ -151,47 +158,65 @@ function runChild(
     });
     started(child);
     let settled = false;
-    let head: Buffer | null = Buffer.alloc(0);
-    let want = -1;
+    // Addendum 3: the answer is relayed as it comes; only frame prefixes are read. `pre` holds a prefix split across chunks.
+    let pre = 0;
+    let preBytes = 0;
+    let left = 0;
+    let total = 0;
     let relayed = 0;
-    const finish = (answer: Uint8Array | null): void => {
+    const atBoundary = (): boolean => left === 0 && preBytes === 0;
+    /** Ends the answer: a whole answer is closed; a refusal is sent when the worker is at a frame boundary; otherwise the socket is destroyed. */
+    const finish = (refusal: ParserRefusal | null): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       killGroup(child);
-      if (want >= 0 && relayed === 4 + want) sock.end();
-      else if (relayed === 0 && answer !== null) sock.end(answer);
+      if (refusal === null) {
+        if (relayed > 0 && atBoundary()) sock.end();
+        else if (relayed === 0) sock.end(answerBytes(header.id, { ok: false, code: 'parser_crashed' }));
+        else sock.destroy();
+      } else if (atBoundary()) sock.end(answerBytes(header.id, { ok: false, code: refusal }));
       else sock.destroy();
       resolve();
     };
-    const timer = setTimeout(() => finish(answerBytes(header.id, { ok: false, code: 'parser_timeout' })), deadlineMs);
-    const crashed = (): void => finish(answerBytes(header.id, { ok: false, code: 'parser_crashed' }));
+    /** A frame or a running total over its cap: the child is killed and the socket destroyed; nothing more is relayed. */
+    const overCap = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      killGroup(child);
+      sock.destroy();
+      resolve();
+    };
+    const timer = setTimeout(() => finish('parser_timeout'), deadlineMs);
+    const crashed = (): void => finish(null);
     sock.once('close', () => finish(null));
 
-    child.stdout!.on('data', (data: Buffer) => {
+    child.stdout!.on('data', (chunk: Buffer) => {
       if (settled) return;
-      let chunk = data;
-      if (head !== null) {
-        head = Buffer.concat([head, data]);
-        if (head.length < 4) return;
-        want = head.readUInt32BE(0);
-        chunk = head;
-        head = null;
-        // Over the answer cap: the prefix alone is relayed; the worker refuses it as answer_too_large before reading anything else.
-        if (want > PARSER_ANSWER_MAX_BYTES) {
-          sock.write(chunk.subarray(0, 4));
-          relayed = 4;
-          want = 0;
-          return finish(null);
+      for (let i = 0; i < chunk.length; ) {
+        if (left > 0) {
+          const n = Math.min(left, chunk.length - i);
+          left -= n;
+          i += n;
+          continue;
+        }
+        pre = (pre * 256 + chunk[i]!) >>> 0;
+        preBytes++;
+        i++;
+        if (preBytes === 4) {
+          if (pre > PARSER_ROW_MAX_BYTES) return overCap();
+          total += 4 + pre;
+          if (total > PARSER_ANSWER_MAX_BYTES) return overCap();
+          left = pre;
+          pre = preBytes = 0;
         }
       }
-      const part = chunk.subarray(0, Math.min(chunk.length, 4 + want - relayed));
-      relayed += part.length;
-      if (!sock.write(part)) {
+      relayed += chunk.length;
+      if (!sock.write(chunk)) {
         child.stdout!.pause();
         sock.once('drain', () => child.stdout!.resume());
       }
-      if (relayed === 4 + want) finish(null);
     });
     child.on('error', crashed);
     // 'close' comes after stdout has ended, so a complete answer is always relayed first.
@@ -215,7 +240,7 @@ function runChild(
       } catch {
         bodyRead();
         // The worker stopped sending: there is no request to answer.
-        finish(null);
+        overCap();
       }
     })();
   });
@@ -271,7 +296,7 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
       }
       // A ping is its header alone.
       if (header.kind === 'ping') {
-        if (clean()) sock.end(answerBytes(header.id, { ok: true, rows: [] }));
+        if (clean()) sock.end(pong(header.id));
         return;
       }
       if (!isParserFormat(header.format)) return void sock.end(answerBytes(header.id, { ok: false, code: 'unknown_format' }));

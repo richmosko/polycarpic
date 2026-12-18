@@ -32,7 +32,13 @@ export interface ParseHeader {
 export type ParserRefusal = 'parse_failed' | 'unknown_format' | 'input_too_large' | 'frame_invalid' | 'parser_busy' | 'parser_crashed' | 'parser_timeout';
 export const PARSER_REFUSALS: readonly ParserRefusal[] = ['parse_failed', 'unknown_format', 'input_too_large', 'frame_invalid', 'parser_busy', 'parser_crashed', 'parser_timeout'];
 
-export type ParseAnswer = { v: 1; id: string; ok: true; rows: ParsedRow[] } | { v: 1; id: string; ok: false; code: ParserRefusal };
+/**
+ * Addendum 3: an answer is a stream of frames. A head first: `ok: true`, or `ok: false` with a code, which ends the answer. Then one frame per
+ * row. Then the end, carrying the count of row frames. A refusal head after some rows ends the answer and the rows are dropped.
+ */
+export type ParseAnswerHead = { v: 1; id: string; ok: true } | { v: 1; id: string; ok: false; code: ParserRefusal };
+export type ParseAnswerEnd = { v: 1; id: string; end: true; rows: number };
+export type ParseAnswer = ParseAnswerHead | ParsedRow | ParseAnswerEnd;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
