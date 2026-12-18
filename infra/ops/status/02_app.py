@@ -57,6 +57,33 @@ def _auth_memory(ctx, info):
     return out
 
 
+def _parser_drift(info):
+    """POLY-196 SC13: what `docker inspect` of the parser says against the pins its compose file and the guard hold: no network, a read-only root, every capability
+    dropped, no new privileges, a task limit, memory equal to memory plus swap, no shared memory, and one bind mount. Anything unread is a fault."""
+    hc = (info or {}).get("HostConfig")
+    if not isinstance(hc, dict):
+        return ["parser hardening unread"]
+    out = []
+    if hc.get("NetworkMode") != "none":
+        out.append("parser network is not none")
+    if hc.get("ReadonlyRootfs") is not True:
+        out.append("parser root is writable")
+    if "ALL" not in [str(c).upper() for c in hc.get("CapDrop") or []]:
+        out.append("parser keeps capabilities")
+    if not any(re.fullmatch(r"no-new-privileges(:true|=true)?", str(o)) for o in hc.get("SecurityOpt") or []):
+        out.append("parser may gain privileges")
+    if not (isinstance(hc.get("PidsLimit"), int) and hc["PidsLimit"] > 0):
+        out.append("parser has no task limit")
+    if not (isinstance(hc.get("Memory"), int) and hc["Memory"] > 0 and hc.get("MemorySwap") == hc["Memory"]):
+        out.append("parser memory is not capped or can swap")
+    if hc.get("IpcMode") != "none":
+        out.append("parser has shared memory")
+    mounts = (info or {}).get("Mounts")
+    if not isinstance(mounts, list) or len(mounts) != 1 or (mounts[0] or {}).get("Type") != "bind":
+        out.append("parser mounts are not exactly one bind")
+    return out
+
+
 def _one(ctx, project):
     rows = compose.ps(ctx, "polycarpic-" + project)
     if rows is None:
@@ -79,6 +106,9 @@ def _one(ctx, project):
     memory = _auth_memory(ctx, info["auth"])
     if memory:
         return Line("RED", "app", project, ", ".join(memory))
+    drift = _parser_drift(info["parser"])
+    if drift:
+        return Line("RED", "app", project, ", ".join(drift))
     if len({compose.image_ref(i) for i in info.values()}) != 1:
         return Line("RED", "app", project, "web, auth, worker and parser run different images")
     created = ts.parse_docker((info["web"] or {}).get("Created", ""))

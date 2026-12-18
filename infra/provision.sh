@@ -296,6 +296,19 @@ fs.suid_dumpable=0"
   fi
 }
 
+# The parser sandbox (POLY-196 SC5 d): a child process must not read its server's memory through ptrace. Ubuntu's default is already 1; it is written
+# down so a later change shows here, and checked live by provision-check H28.
+parser_host() {
+  local conf=/etc/sysctl.d/51-polycarpic-parser.conf got
+  put_file "$conf" 0644 "kernel.yama.ptrace_scope=1"
+  if [ "$(sysctl -n kernel.yama.ptrace_scope)" != 1 ]; then
+    sysctl -q -p "$conf"
+    got=$(sysctl -n kernel.yama.ptrace_scope)
+    [ "$got" = 1 ] || die "kernel.yama.ptrace_scope is '$got' after applying $conf (want 1)"
+    change "ptrace_scope set to 1 (sysctl)"
+  fi
+}
+
 data_volume() {
   local state=$1 key=$ETC/luks.key
   install -d -m 0755 "$ETC"
@@ -617,6 +630,7 @@ stage_host() {
   systemctl enable --now unattended-upgrades > /dev/null 2>&1 || true
   no_swap
   no_core_dumps
+  parser_host
   data_volume "$state"
   data_dirs
   state_files

@@ -402,6 +402,7 @@
       "cap_drop": [
         "ALL"
       ],
+      "cpus": 1,
       "command": [
         "parser"
       ],
@@ -410,15 +411,14 @@
         "PARSER_SOCKET": "/run/parser/parser.sock"
       },
       "image": "ghcr.io/richmosko/polycarpic@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "ipc": "none",
       "mem_limit": "134217728",
+      "memswap_limit": "134217728",
       "network_mode": "none",
       "pids_limit": 32,
       "read_only": true,
       "security_opt": [
         "no-new-privileges:true"
-      ],
-      "tmpfs": [
-        "/tmp"
       ],
       "ulimits": {
         "core": {}

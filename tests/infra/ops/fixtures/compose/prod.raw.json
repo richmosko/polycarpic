@@ -406,6 +406,7 @@
       "command": [
         "parser"
       ],
+      "cpus": 1,
       "environment": {
         "PARSER_SOCKET": "/run/parser/parser.sock"
       },
@@ -420,16 +421,15 @@
         "timeout": "5s"
       },
       "image": "${POLY_APP_IMAGE:?}",
+      "ipc": "none",
       "mem_limit": "128m",
+      "memswap_limit": "128m",
       "network_mode": "none",
       "pids_limit": 32,
       "read_only": true,
       "restart": "unless-stopped",
       "security_opt": [
         "no-new-privileges:true"
-      ],
-      "tmpfs": [
-        "/tmp"
       ],
       "ulimits": {
         "core": 0

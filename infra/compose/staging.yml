@@ -157,9 +157,12 @@ services:
     network_mode: none
     environment:
       PARSER_SOCKET: /run/parser/parser.sock
+    # SC3: no tmpfs (nothing writable but the socket directory), no /dev/shm, no swap, one cpu, a task limit (it counts threads)
+    ipc: none
+    cpus: 1
     mem_limit: 128m
+    memswap_limit: 128m
     pids_limit: 32
-    tmpfs: [/tmp]
     volumes:
       - /srv/polycarpic/parser-staging:/run/parser
     healthcheck:

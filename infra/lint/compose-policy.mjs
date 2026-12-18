@@ -78,7 +78,6 @@ const renderEnv = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', 
 for (const k of ['POLY_POSTGRES_IMAGE', 'POLY_BIND_ADDR']) if (process.env[k]) renderEnv[k] = process.env[k];
 for (const k of ['DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT', 'XDG_RUNTIME_DIR']) if (process.env[k]) renderEnv[k] = process.env[k];
 
-const noNetwork = new Set(policy.noNetwork ?? []);
 const BYPASS = { network_mode: 'network-mode', privileged: 'privileged', cap_add: 'cap-add', devices: 'devices', sysctls: 'sysctls', extra_hosts: 'extra-hosts', links: 'links', external_links: 'links', group_add: 'group-add', build: 'no-build', extends: 'bypass' };
 const SECRETISH = /(SECRET|PASSWORD|PASSWD|TOKEN|KEY|CREDENTIAL|DSN|DATABASE_URL)/;
 const varsIn = (s) => [...String(s).matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]);
@@ -117,16 +116,21 @@ for (const [kind, path] of Object.entries(files)) {
   try { raw = parse(readFileSync(path, 'utf8'), { merge: true }) ?? {}; } catch (e) { v('render-error', rel, `YAML: ${e.message}`); continue; }
   if (raw.include) v('bypass', rel, 'include is not allowed');
   for (const [sn, s] of Object.entries(raw.services ?? {})) {
-    // POLY-196: `network_mode` is allowed only as the exact value `none`, only on a service `policy.noNetwork` names, and such a service holds no network, secret, env_file, port or secret-bearing variable
+    // POLY-196 SC1, SC2: `network_mode` is allowed only as the exact value `none`, only on a service `compose-allow.json` lists in `projects.<kind>.noNetwork`
+    // (the guard reads the same list); such a service holds nothing else: no network, secret, env_file, port, dependency or other namespace key, and exactly
+    // the environment keys its policy entry names.
+    const noNetwork = new Set(guardPolicy?.projects?.[kind]?.noNetwork ?? []);
     for (const [key, id] of Object.entries(BYPASS)) {
       if (key === 'network_mode' && s[key] === 'none' && noNetwork.has(sn)) continue;
       if (s[key] !== undefined) v(id, rel, `${sn}: ${key} is not allowed`);
     }
     if (noNetwork.has(sn)) {
       if (s.network_mode !== 'none') v('no-network', rel, `${sn}: a no-network service must set network_mode: none`);
-      for (const key of ['networks', 'secrets', 'env_file', 'ports', 'depends_on', 'links', 'extra_hosts', 'dns']) if (s[key] !== undefined) v('no-network', rel, `${sn}: ${key} is not allowed on a no-network service`);
+      for (const key of ['networks', 'secrets', 'env_file', 'ports', 'depends_on', 'volumes_from', 'links', 'extra_hosts', 'dns', 'pid', 'uts', 'cgroup', 'userns_mode', 'tmpfs'])
+        if (s[key] !== undefined) v('no-network', rel, `${sn}: ${key} is not allowed on a no-network service`);
       const envKeys = Array.isArray(s.environment) ? s.environment.map((e) => String(e).split('=')[0]) : Object.keys(s.environment ?? {});
-      for (const ek of envKeys) if (/_FILE$/.test(ek) || /^DATABASE_/.test(ek)) v('no-network', rel, `${sn}: environment ${ek} is not allowed on a no-network service`);
+      const wantKeys = guardPolicy?.projects?.[kind]?.services?.[sn]?.env_keys ?? [];
+      if (JSON.stringify([...envKeys].sort()) !== JSON.stringify([...wantKeys].sort())) v('no-network', rel, `${sn}: environment must be exactly ${wantKeys.join(', ') || 'empty'}`);
     }
     for (const key of ['pid', 'ipc', 'userns_mode']) if (s[key] === 'host') v('host-namespace', rel, `${sn}: ${key}: host`);
     // S27: the whole env_file list, empty included, read from the raw YAML: same length and order, each path the exact string, only `path` and `required: true`
@@ -244,8 +248,10 @@ for (const [kind, cfg] of Object.entries(rendered)) {
   const netName = (key) => nets[key]?.name ?? `${cfg.name}_${key}`;
   const matrix = policy.secretMatrix[kind] ?? {};
   const svcs = cfg.services ?? {};
+  const uidOwner = new Map(); // POLY-196 SC3: no two services of a project run as the same uid:gid, so a parser id is never another service's id
   for (const [sn, s] of Object.entries(svcs)) {
     const at = `${sn}`;
+    if (s.user != null && uidOwner.has(String(s.user))) v('user-unique', rel, `${at}: user ${s.user} is also ${uidOwner.get(String(s.user))}'s`); else if (s.user != null) uidOwner.set(String(s.user), sn);
     if (!/^[1-9]\d*:[1-9]\d*$/.test(String(s.user ?? ''))) v('user-nonroot', rel, `${at}: user must be an explicit non-root uid:gid (got ${s.user ?? 'none'})`);
     if (s.read_only !== true) v('read-only', rel, `${at}: read_only: true required`);
     if (!list(s.cap_drop).map((c) => String(c).toUpperCase()).includes('ALL')) v('cap-drop', rel, `${at}: cap_drop: [ALL] required`);
@@ -254,8 +260,17 @@ for (const [kind, cfg] of Object.entries(rendered)) {
     if (!s.healthcheck || s.healthcheck.disable || !list(s.healthcheck.test).length) v('healthcheck', rel, `${at}: healthcheck required`);
     if (!/@sha256:[0-9a-f]{64}$/.test(String(s.image ?? ''))) v('image-digest', rel, `${at}: image must end @sha256:<64 hex> (got ${s.image})`);
     if (s.build) v('no-build', rel, `${at}: build: not allowed`);
+    const noNetwork = new Set(guardPolicy?.projects?.[kind]?.noNetwork ?? []);
     if (s.network_mode && !(s.network_mode === 'none' && noNetwork.has(sn))) v('network-mode', rel, `${at}: network_mode`);
-    if (noNetwork.has(sn) && (list(Object.keys(s.networks ?? {})).length || list(s.secrets).length || list(s.ports).length)) v('no-network', rel, `${at}: a no-network service joins no network and holds no secret or port`);
+    // POLY-196 SC3: the sandbox's pins. A no-network service has a task limit (the pids cgroup counts threads), no shared memory, one cpu, no swap and no tmpfs.
+    if (noNetwork.has(sn)) {
+      if (list(Object.keys(s.networks ?? {})).length || list(s.secrets).length || list(s.ports).length) v('no-network', rel, `${at}: a no-network service joins no network and holds no secret or port`);
+      if (!(Number(s.pids_limit) > 0)) v('no-network', rel, `${at}: pids_limit is required`);
+      if (s.ipc !== 'none') v('no-network', rel, `${at}: ipc: none is required`);
+      if (!(Number(s.cpus) > 0)) v('no-network', rel, `${at}: cpus is required`);
+      if (!s.mem_limit || String(s.memswap_limit) !== String(s.mem_limit)) v('no-network', rel, `${at}: memswap_limit must equal mem_limit`);
+      if (list(s.tmpfs).length) v('no-network', rel, `${at}: tmpfs is not allowed`);
+    }
     for (const key of ['pid', 'ipc', 'userns_mode']) if (s[key] === 'host') v('host-namespace', rel, `${at}: ${key}: host`);
     if (s.privileged) v('privileged', rel, `${at}: privileged`);
     if (list(s.cap_add).length) v('cap-add', rel, `${at}: cap_add`);

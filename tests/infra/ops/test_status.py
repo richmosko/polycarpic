@@ -94,7 +94,7 @@ class Status(OpsTest):
 
     def go(self, **_):
         r = Runner(None)
-        stack(r, "prod", self.prod, self.refs, created=self.created, started=self.started, restarts=self.restarts["prod"], pids=self.pids["prod"])
+        stack(r, "prod", self.prod, self.refs, created=self.created, started=self.started, restarts=self.restarts["prod"], pids=self.pids["prod"], parser_host=getattr(self, "parser_host", None))
         stack(r, "staging", self.staging if self.staging is not None else self.prod, self.refs, restarts=self.restarts["staging"], pids=self.pids["staging"])
         stack(r, "edge", self.edge)
         logs = self.logs if self.logs is not None else ["%s 2026-11-21 19:00:00.000 UTC [1] LOG:  database system is ready to accept connections" % ts(-H(hours=23, minutes=50))]
@@ -345,6 +345,17 @@ class Status(OpsTest):
         l = self.find(self.go(), "app", "prod")
         self.assertTrue(l.startswith("RED  app       prod     "), l)
         self.assertIn("image", l)
+
+    def test_app_red_when_the_parsers_hardening_drifted(self):
+        """POLY-196 SC13: one planted difference at a time in `docker inspect` of the parser; the line is RED and names it."""
+        for key, value, word in (("NetworkMode", "bridge", "network"), ("ReadonlyRootfs", False, "writable"), ("CapDrop", [], "capabilities"), ("SecurityOpt", [], "privileges"),
+                                 ("PidsLimit", 0, "task limit"), ("MemorySwap", 268435456, "swap"), ("IpcMode", "private", "shared memory")):
+            self.parser_host = {key: value}
+            l = self.find(self.go(), "app", "prod")
+            self.assertTrue(l.startswith("RED  app       prod     "), "%s: %s" % (key, l))
+            self.assertIn(word, l, key)
+        self.parser_host = None
+        self.assertTrue(self.find(self.go(), "app", "prod").startswith("OK   app       prod     "))
 
     def test_app_wait_when_the_project_has_no_containers(self):
         self.prod = {}

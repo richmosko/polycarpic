@@ -126,6 +126,9 @@
      "name": "polycarpic-prod_upload-net"
     }
    },
+   "noNetwork": [
+    "parser"
+   ],
    "services": {
     "auth": {
      "command": [
@@ -367,33 +370,37 @@
      ],
      "entrypoint": null,
      "env_files": [],
+     "env_keys": [
+      "PARSER_SOCKET"
+     ],
      "image": "app",
      "keys": [
       "cap_drop",
       "command",
+      "cpus",
       "entrypoint",
       "environment",
       "healthcheck",
       "image",
+      "ipc",
       "mem_limit",
+      "memswap_limit",
       "network_mode",
       "pids_limit",
       "read_only",
       "restart",
       "security_opt",
-      "tmpfs",
       "ulimits",
       "user",
       "volumes"
      ],
-     "network_mode": "none",
      "networks": {},
      "pins": {
+      "cpus": 1,
+      "ipc": "none",
       "mem_limit": "134217728",
+      "memswap_limit": "134217728",
       "pids_limit": 32,
-      "tmpfs": [
-       "/tmp"
-      ],
       "ulimits": {
        "core": 0
       }
@@ -696,6 +703,9 @@
      "name": "polycarpic-edge-staging"
     }
    },
+   "noNetwork": [
+    "parser"
+   ],
    "services": {
     "auth": {
      "command": [
@@ -871,33 +881,37 @@
      ],
      "entrypoint": null,
      "env_files": [],
+     "env_keys": [
+      "PARSER_SOCKET"
+     ],
      "image": "app",
      "keys": [
       "cap_drop",
       "command",
+      "cpus",
       "entrypoint",
       "environment",
       "healthcheck",
       "image",
+      "ipc",
       "mem_limit",
+      "memswap_limit",
       "network_mode",
       "pids_limit",
       "read_only",
       "restart",
       "security_opt",
-      "tmpfs",
       "ulimits",
       "user",
       "volumes"
      ],
-     "network_mode": "none",
      "networks": {},
      "pins": {
+      "cpus": 1,
+      "ipc": "none",
       "mem_limit": "134217728",
+      "memswap_limit": "134217728",
       "pids_limit": 32,
-      "tmpfs": [
-       "/tmp"
-      ],
       "ulimits": {
        "core": 0
       }
