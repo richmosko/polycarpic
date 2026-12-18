@@ -7,9 +7,18 @@ dir (infra route A), fakes crossing as bytes (backend C2a), a fresh child per re
 Where the ruling picks otherwise, the affected rows are marked **(ruling)**. No test is written until the ruling lands. Every test title
 carries `[red if: ...]`; every planted fault is run once at tests-red and once at build-green.
 
-Refusal codes are backend's §3 set: `sandbox_unavailable`, `timeout`, `input_too_large`, `output_too_large`, `frame_invalid`,
-`row_invalid` (with index and field, never the value), `parse_failed`. A `row_invalid` test asserts the **field** too, so each field check
-has its own red.
+**Reconciled with ruling.md @ 954a64fd.** The codes are the ruling's 15 `ImportFailureCode`s (§3) and the writer's four `RowRefusal`s
+(`row_shape`, `row_field`, `row_range`, `row_account`); every `row_*` test asserts the code **and** `first.field`. Where the tables below
+use earlier names, read: `deadline` → `parser_timeout`, `bytes_too_many` → `answer_too_large`, `rows_too_many` → `too_many_rows`,
+`encoding` → `answer_invalid`, `service_down` → `parser_unavailable`, `service_crash` → `answer_invalid` (socket) or `parser_crashed`
+(child). Settled by the ruling: duplicate txn ids are counted duplicates (Q3); payee and memo are cleaned then refused over length, never
+cut (C7); the count is `failure_rows` in migration 0066; `network_mode: none`; the code lives in `packages/parse` and `apps/parser`.
+
+Red tests at stage 2 (no container): `packages/parse/src/{limits,frame,parse}.test.ts`; `packages/import/src/{writer,parser-client,
+failure,fake-wire}.test.ts`; `apps/parser/src/server.test.ts`; `apps/worker/src/jobs/import-poll-failure.test.ts`;
+`packages/config/src/parser-socket.test.ts`; `tests/layers/poly-196-parser.test.ts`; `tests/db/import-failure.test.ts`,
+`tests/db/import-writer.test.ts`. Container (later, under the lead's slot): `tests/infra/image/parser-sandbox.test.ts` (§3) and the memory
+step (§5).
 
 Facts read from the tree at e20e5f33 that shape the plan:
 - `packages/import/src/ingest.ts` calls `adapter.fetchTransactions` and inserts each row in the same loop. It **ignores `t.providerAccountRef`**:
