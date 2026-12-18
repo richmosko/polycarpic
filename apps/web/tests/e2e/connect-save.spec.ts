@@ -184,7 +184,9 @@ test.describe('New connection: Save', () => {
     await expect(feedStart(sav)).toHaveValue(daysAgo(30));
     await expect(sav.getByRole('combobox', { name: 'Account type' }).locator('option:checked')).toHaveText('Choose a type');
     await choiceOf(card(dialog, 'Fake Card'), 'nodepth').selectOption({ label: 'Not tracked' });
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    // Save carries aria-disabled while a type is missing; it is still pressable (DESIGN #map-type-missing marks the field when pressed), so the click is forced.
+    await expect(dialog.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
+    await dialog.getByRole('button', { name: 'Save' }).click({ force: true });
     await expect(sav.getByText('Choose the account type.')).toBeVisible();
     await expect(dialog.getByText('Choose an account type for Fake Savings to save.')).toBeVisible();
     expect(sent, 'nothing is sent while a type is missing').toEqual([]);
