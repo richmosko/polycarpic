@@ -66,7 +66,7 @@ lengths in code points, equal to the DB's `char_length` (200 astral characters p
 - Plants: log `err.message` from the `JSON.parse` error → marker in the log, red; grant the columns to `poly_app` → no 42501, red.
 
 **SC10. Every failure counts, and nothing parses outside the parser.**
-Each of the 14 producible codes → batch `failed` with that code, attempt recorded before the call; a `parser_timeout` run is followed by no run inside the allowance gap (POLY-204 SC5, SC6); the worker starts and runs other jobs with no socket. `parseInput` is imported by `apps/parser` alone; `@poly/parse/testing` by tests alone; `PARSER_SOCKET` required for `worker` in every `APP_ENV`.
+Each of the 15 producible codes (all 16 but `unrecorded`) → batch `failed` with that code, attempt recorded before the call; a `parser_timeout` run is followed by no run inside the allowance gap (POLY-204 SC5, SC6); the worker starts and runs other jobs with no socket. `parseInput` is imported by `apps/parser` alone; `@poly/parse/testing` by tests alone; `PARSER_SOCKET` required for `worker` in every `APP_ENV`.
 - Test: `import-poll` db and unit cases per code; layer rules; registry test.
 - Plants: record the attempt after the call → the timeout case leaves no attempt, red; `ingest` imports `parseInput` → layer red naming the file; worker imports `testing` → layer red.
 
