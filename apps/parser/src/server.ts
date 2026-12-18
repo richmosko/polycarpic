@@ -96,7 +96,39 @@ const nonEmptyTable = (path: string): boolean => {
  * with what it forks (a chain of parents ending at ppid 0, the health check) is residue, and so is any SysV or POSIX message-queue object. Outside a container (a test host, where this
  * process has other children) only a process left in a past child's group is residue; the setsid case is proven in the image job. The directory must hold the socket alone.
  */
-export function residueCheck(socketPath: string, socketIno: () => number | null, liveChild: () => number | null, pastGroups: ReadonlySet<number>): () => string | null {
+export interface ProcessTable {
+  /** The processes in this pid namespace, with ppid and process group (default: read from /proc). */
+  read: () => { pid: number; ppid: number; pgid: number }[];
+  /** Waits before the one re-read of a broken chain (default: blocks 50 ms; tests pass a no-op). */
+  pause: () => void;
+  /** Whether the container rule applies (default: this process is PID 1). */
+  inContainer: boolean;
+}
+
+const sleep50 = (): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+
+/** How a process's chain of parents ends: at an outside exec (ppid 0, not PID 1), at PID 1, or broken by a parent missing from the table. */
+function chainOf(pid: number, parent: ReadonlyMap<number, number>): 'outside' | 'pid1' | 'broken' {
+  for (let at = pid, hops = 0; hops < 4096; hops++) {
+    // Never walk through PID 1: its ppid is 0, which would exempt every orphan.
+    if (at === 1) return 'pid1';
+    const pp = parent.get(at);
+    if (pp === undefined) return 'broken';
+    if (pp === 0) return 'outside';
+    at = pp;
+  }
+  return 'broken';
+}
+
+export function residueCheck(
+  socketPath: string,
+  socketIno: () => number | null,
+  liveChild: () => number | null,
+  pastGroups: ReadonlySet<number>,
+  table: Partial<ProcessTable> = {},
+): () => string | null {
+  const read = table.read ?? processes;
+  const pause = table.pause ?? sleep50;
   return () => {
     const dir = dirname(socketPath);
     for (const e of readdirSync(dir)) {
@@ -105,25 +137,29 @@ export function residueCheck(socketPath: string, socketIno: () => number | null,
       if (ino !== null && lstatSync(join(dir, e)).ino !== ino) return 'dir_entry';
     }
     const live = liveChild();
-    const inContainer = process.pid === 1;
-    const all = processes();
+    const inContainer = table.inContainer ?? process.pid === 1;
+    const all = read();
     const parent = new Map(all.map((p) => [p.pid, p.ppid]));
     /**
-     * In an outside exec's tree (the health check and what its shell forks, e.g. `$(dirname …)`): the chain of parents reaches a process
-     * whose parent is 0 and that is not PID 1. A child that escapes is reparented to PID 1, so it can never join such a tree. A chain
-     * broken by a parent missing from the snapshot counts as residue.
+     * SC5 "Exec tree" (@ 86f401925): exempt only a process whose chain of parents reaches a ppid-0 process other than PID 1 before PID 1:
+     * an outside exec (the health check) and what it forks, e.g. bin/polycarpic's `$(dirname …)`. A child that escapes is reparented to
+     * PID 1 and can never join such a tree. A chain broken by a vanished parent is read again once after 50 ms; still broken, or now under
+     * PID 1, it is residue. Nothing is exempted by cmdline, comm, session, pgid or uid.
      */
+    let reread: Map<number, number> | null = null;
     const fromOutside = (pid: number): boolean => {
-      for (let at = pid, hops = 0; hops < 64; hops++) {
-        const pp = parent.get(at);
-        if (pp === undefined || at === 1) return false;
-        if (pp === 0) return true;
-        at = pp;
+      const first = chainOf(pid, parent);
+      if (first !== 'broken') return first === 'outside';
+      if (reread === null) {
+        pause();
+        reread = new Map(read().map((p) => [p.pid, p.ppid]));
       }
-      return false;
+      // Gone by the re-read: it exited, and is not left behind.
+      if (!reread.has(pid)) return true;
+      return chainOf(pid, reread) === 'outside';
     };
     for (const p of all) {
-      if (p.pid === process.pid || p.pid === live) continue;
+      if (p.pid === process.pid || p.pid === live || (inContainer && p.pid === 1)) continue;
       if (inContainer) {
         if (!fromOutside(p.pid)) return 'process';
       } else if (pastGroups.has(p.pgid)) return 'process';
