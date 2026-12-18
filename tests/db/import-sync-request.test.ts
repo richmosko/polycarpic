@@ -229,6 +229,23 @@ describe('SC7: every refusal past the role check is reachable only by a manager 
     expect(refusal(await sync(w, t.viewer.handle, t.e, c))).toEqual(NF);
     expect(refusal(await sync(w, t.manager.handle, t.e, c)), 'positive control: the manager is told the health').toEqual(refused(409, 'link_unhealthy'));
   });
+  // seceng-204 @ 8f15bfa20: the request row's composite key hides an id-only match when the request would be written; these two never reach
+  // the insert, so only the definer's (id, entity) match answers them.
+  it('a manager of A only: B\'s unhealthy connection and B\'s spent connection, asked under A\'s path, are each 404, never 409 or 429; nothing written  [red if: the definer matches the connection on its id alone]', async () => {
+    const w = await H.web();
+    const a = await H.world(w);
+    const b = await H.world(w);
+    const sick = await linkAs(w, b.manager, b);
+    must(`UPDATE public.provider_connection SET link_health = 'token_expired' WHERE id = '${sick}'`, H.db);
+    const spent = await linkAs(w, b.manager, b);
+    for (let i = 0; i < SHARE; i++) batch(b, spent, 3600 + i * 60);
+    expect(refusal(await sync(w, a.manager.handle, a.e, sick)), 'unhealthy').toEqual(NF);
+    expect(refusal(await sync(w, a.manager.handle, a.e, spent)), 'spent').toEqual(NF);
+    expect([...requests(sick), ...requests(spent)]).toEqual([]);
+    // positive controls: B's own manager is told each reason
+    expect(refusal(await sync(w, b.manager.handle, b.e, sick))).toEqual(refused(409, 'link_unhealthy'));
+    expect((await sync(w, b.manager.handle, b.e, spent)).status).toBe(429);
+  });
 });
 
 describe('SC9: the connection.sync_requested line', () => {
