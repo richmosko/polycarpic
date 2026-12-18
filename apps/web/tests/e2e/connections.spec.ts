@@ -7,6 +7,7 @@ import type { SeededConn } from './connections-fixtures.ts';
 // POLY-253d: the Save tests of New connection and Change accounts…, declared here so they run in this file's worker before "switched off" below.
 import './connect-save-cases.ts';
 import './connect-popovers-cases.ts';
+import './connections-sync-cases.ts'; // POLY-204: Sync now, Retry unlink and the schedule line, for Sync Co
 
 const ids = () => seed<SeededConn>('connections.json');
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/conn-${who}.json` });
@@ -69,16 +70,17 @@ test.describe('the map step', () => {
     await expect(page.getByText(NO_CUSTODIAL, { exact: true })).toHaveCount(before.unmapped);
   });
   for (const how of ['X', 'Escape'] as const)
-    test(`${how} sends no PATCH, and the new card shows "${NO_CUSTODIAL}" on every account with the note  [red if: closing saves, or the link's defaults are not drawn as unmapped]`, async ({ page }) => {
+    // POLY-204 item 4: a provider account is not tracked until the user chooses (provider_account.tracked defaults to false), so a dialog closed
+    // before the choice leaves every new account Not tracked, the row's drawn word, and none of them "${NO_CUSTODIAL}".
+    test(`${how} sends no PATCH, and the new card shows every account Not tracked, none "${NO_CUSTODIAL}"  [red if: closing saves, or the link tracks an account the user never chose]`, async ({ page }) => {
       const { before, patches } = await toMapStep(page);
       if (how === 'X') await page.getByRole('button', { name: 'Close' }).click();
       else await page.keyboard.press('Escape');
       await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);
-      await expect(page.getByText(NO_CUSTODIAL, { exact: true })).toHaveCount(before.unmapped + ACCOUNTS);
-      await expect(page.getByText(/accounts? (has|have) no custodial account yet\./).first()).toBeVisible();
+      await expect(page.getByText('Not tracked', { exact: true })).toHaveCount(before.untracked + ACCOUNTS);
       await page.waitForTimeout(500);
       expect(patches).toEqual([]);
-      await expect(page.getByText('Not tracked', { exact: true })).toHaveCount(before.untracked);
+      await expect(page.getByText(NO_CUSTODIAL, { exact: true })).toHaveCount(before.unmapped);
     });
 });
 

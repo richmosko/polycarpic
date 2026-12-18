@@ -1582,6 +1582,20 @@ a.btn { text-decoration: none; }
 .kv-row .kv-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .kv-row .kv-help { font-size: 12px; color: var(--muted-foreground); }
 .kv-row .kv-value { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+/* A setting's label with its (i) beside it; "Saved" beside a select that saves on change. */
+.kv-label-line { display: inline-flex; align-items: center; gap: 2px; }
+.sched-saved { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted-foreground); }
+.sched-saved .icon { color: var(--positive); }
+.kv-label .fs-pop { left: -8px; right: auto; }
+@media (max-width: 760px) {
+  /* The label and its help take the row's width, the select goes under; the (i)'s pop-over spans the row. */
+  .kv-row:has(.kv-label-line) { position: relative; flex-wrap: wrap; }
+  .kv-row:has(.kv-label-line) > .kv-label { flex: 1 1 100%; }
+  .kv-label-line .fs-info-wrap { position: static; }
+  .kv-label-line .fs-pop { left: 0; right: 0; width: auto; top: 44px; }
+}
+.sched-ref { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--border); }
+.sched-ref-cap { display: block; font-size: 11px; color: var(--muted-foreground); }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .select.select-inline, .input.input-inline { width: auto; min-width: 140px; }
 .input.input-pct { width: 88px; text-align: right; font-family: var(--font-mono); }
@@ -3205,6 +3219,20 @@ ol.backup-codes { margin-top: 0; }
   .conn-map-row { grid-template-columns: 1fr; gap: 6px; }
   .conn-dialog .je-modal-footer { flex-wrap: wrap; }
   .conn-map-count { flex-basis: 100%; }
+}
+/* A card action with its (i) beside it. The sync group (Sync now, or Retry unlink on a stuck unlink)
+   leads the actions row at the left; Change accounts… and Unlink… stay at the right. A later
+   "Refresh from bank" joins the sync group, so the row keeps its two halves. */
+.conn-btn-info { display: inline-flex; align-items: center; gap: 2px; }
+.conn-actions .conn-sync { margin-right: auto; }
+.conn-sync .fs-pop { left: -8px; right: auto; }
+/* Schedule Off: the card's next-import line, under its last sync. */
+.conn-next { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.conn-status .conn-next .icon { margin-right: 0; }
+@media (max-width: 760px) {
+  .conn-actions .conn-sync { flex: 1 1 100%; margin-right: 0; }
+  .conn-actions .conn-sync .btn { flex: 1 1 auto; }
+  .conn-sync .fs-pop { left: auto; right: -4px; }
 }
 .conn-sched-line { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; font-size: 13px; color: var(--muted-foreground); }
 .conn-sched-line strong { color: var(--foreground); font-weight: 600; }

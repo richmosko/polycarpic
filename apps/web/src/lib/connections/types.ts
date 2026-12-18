@@ -23,14 +23,43 @@ export type Connection = {
   linkedByMe: boolean;
   canUnlink: boolean;
   accounts: MappedAccount[];
-  running: boolean;
   lastBatch: Batch | null;
   forReview: number;
   /** POLY-253: how far back the provider goes, in days; null when it declares none. */
   historyDays: number | null;
+  /** POLY-204: Sync now is drawn (manager or owner, linked, link healthy). */
+  canSync: boolean;
+  /** POLY-204: when the open Sync now request was made; null when none is pending. While it is set the card shows Syncing. */
+  syncRequestedAt: string | null;
+  /** POLY-204: when the provider's sync allowance frees again; null when Sync now is free. Display only: the server decides. */
+  syncFreeAt: string | null;
+  /** POLY-204: Retry unlink is drawn (unlinking past the re-read window, and the caller may unlink it). */
+  canAskAgain: boolean;
 };
 export type Provider = { id: string; name: string; description?: string; group?: string; historyDays?: number | null };
-export type ConnectionsView = { canLink: boolean; canMap: boolean; linkOn: boolean; providers: Provider[]; connections: Connection[] };
+export type ConnectionsView = {
+  canLink: boolean;
+  canMap: boolean;
+  linkOn: boolean;
+  providers: Provider[];
+  connections: Connection[];
+  /** POLY-204: the caller may change the import schedule (manager or owner). */
+  canSchedule: boolean;
+  /** POLY-204 D11: the entity's import schedule, read by every member; null when it could not be read. */
+  importSchedule: ScheduleView | null;
+};
+
+/** POLY-204: the entity's import schedule, in the drawn order. */
+export const SCHEDULES = ['6h', '12h', 'daily', 'off'] as const;
+export type Schedule = (typeof SCHEDULES)[number];
+export type ScheduleView = { schedule: Schedule; isDefault: boolean };
+export const isSchedule = (v: unknown): v is Schedule => typeof v === 'string' && (SCHEDULES as readonly string[]).includes(v);
+/** GET …/import-schedule: the value, or null when the reply is not the shape. */
+export function parseSchedule(data: unknown): ScheduleView | null {
+  const o = obj(data);
+  if (!o || !isSchedule(o.schedule) || !bool(o.isDefault)) return null;
+  return { schedule: o.schedule, isDefault: o.isDefault };
+}
 
 /** A custodial account the mapping selects offer: the page's own list, never a typed one. */
 export type Target = { id: string; name: string; mask: string | null; feed?: FeedTarget };
@@ -42,6 +71,8 @@ const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 const bool = (v: unknown): v is boolean => typeof v === 'boolean';
 const strOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A time the page formats: a string Date can read, or null. Anything else would draw "Invalid Date". */
+const isoOrNull = (v: unknown): v is string | null => v === null || (str(v) && !Number.isNaN(Date.parse(v)));
 /** A declared depth: a whole number of days, else none. */
 export const depthOf = (v: unknown): number | null => (num(v) && Number.isInteger(v) && v > 0 && v <= 36_600 ? v : null);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,7 +108,8 @@ function connection(v: unknown): Connection | null {
   const o = obj(v);
   if (!o || !str(o.id) || !UUID.test(o.id) || !str(o.provider) || !str(o.providerName) || !str(o.sourceType) || !str(o.linkHealth)) return null;
   if (o.state !== 'linked' && o.state !== 'unlinking' && o.state !== 'unlinked') return null;
-  if (!str(o.linkedAt) || !strOrNull(o.unlinkedAt) || !bool(o.linkedByMe) || !bool(o.canUnlink) || !bool(o.running) || !num(o.forReview) || !Array.isArray(o.accounts)) return null;
+  if (!str(o.linkedAt) || !strOrNull(o.unlinkedAt) || !bool(o.linkedByMe) || !bool(o.canUnlink) || !num(o.forReview) || !Array.isArray(o.accounts)) return null;
+  if (!bool(o.canSync) || !isoOrNull(o.syncRequestedAt) || !isoOrNull(o.syncFreeAt) || !bool(o.canAskAgain)) return null;
   const accounts = o.accounts.map(account);
   const last = batch(o.lastBatch);
   if (accounts.includes(null) || last === undefined) return null;
@@ -93,10 +125,13 @@ function connection(v: unknown): Connection | null {
     linkedByMe: o.linkedByMe,
     canUnlink: o.canUnlink,
     accounts: accounts as MappedAccount[],
-    running: o.running,
     lastBatch: last,
     forReview: o.forReview,
     historyDays: depthOf(o.historyDays),
+    canSync: o.canSync,
+    syncRequestedAt: o.syncRequestedAt,
+    syncFreeAt: o.syncFreeAt,
+    canAskAgain: o.canAskAgain,
   };
 }
 function provider(v: unknown): Provider | null {
@@ -108,9 +143,11 @@ function provider(v: unknown): Provider | null {
 /** The reply as the page draws it, or null when any part of it is not the shape above. */
 export function parseConnections(data: unknown): ConnectionsView | null {
   const o = obj(data);
-  if (!o || !bool(o.canLink) || !bool(o.canMap) || !bool(o.linkOn) || !Array.isArray(o.providers) || !Array.isArray(o.connections)) return null;
+  if (!o || !bool(o.canLink) || !bool(o.canMap) || !bool(o.linkOn) || !Array.isArray(o.providers) || !Array.isArray(o.connections) || !bool(o.canSchedule)) return null;
+  const importSchedule = o.importSchedule === null ? null : parseSchedule(o.importSchedule);
+  if (importSchedule === null && o.importSchedule !== null) return null;
   const providers = o.providers.map(provider);
   const connections = o.connections.map(connection);
   if (providers.includes(null) || connections.includes(null)) return null;
-  return { canLink: o.canLink, canMap: o.canMap, linkOn: o.linkOn, providers: providers as Provider[], connections: connections as Connection[] };
+  return { canLink: o.canLink, canMap: o.canMap, linkOn: o.linkOn, providers: providers as Provider[], connections: connections as Connection[], canSchedule: o.canSchedule, importSchedule };
 }

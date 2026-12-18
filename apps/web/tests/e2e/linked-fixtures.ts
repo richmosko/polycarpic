@@ -25,7 +25,7 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
   const savings = await make('Savings', 'Bank Y', 'savings', '5555');
   const card = await make('Travel Card', 'Bank Z', 'credit_card', '7777');
   const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
-  const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-linked-${entity}', 'Primary Checking', '${checking}') RETURNING id`);
+  const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${entity}', '${connection}', 'e2e-linked-${entity}', 'Primary Checking', '${checking}', true) RETURNING id`);
   const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${entity}', '${connection}', 'done', '2026-02-01', '2026-03-31', now()) RETURNING id`);
   const feedStart = '2026-02-20';
   const dupDate = '2026-03-10';
@@ -33,13 +33,13 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
     one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
       VALUES ('${entity}', '${connection}', '${batch}', '${account}', '${date}', ${amount}, 'USD', '${payee}', sha256(convert_to('${entity}|${payee}|${amount}|${date}|${n}', 'UTF8'))) RETURNING id`);
   // F2: the brokerage needs a feed start for Adjust balance to be offered (Spare Checking stays without one, for the disabled-menu case)
-  const brokerAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-broker-${entity}', 'Brokerage', '${brokerage}') RETURNING id`);
+  const brokerAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${entity}', '${connection}', 'e2e-broker-${entity}', 'Brokerage', '${brokerage}', true) RETURNING id`);
   one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
     VALUES ('${entity}', '${connection}', '${batch}', '${brokerAccount}', '${feedStart}', -3.00, 'USD', 'Broker fee', sha256(convert_to('${entity}|broker|1', 'UTF8'))) RETURNING id`);
-  const cardAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-card-${entity}', 'Travel Card', '${card}') RETURNING id`);
+  const cardAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${entity}', '${connection}', 'e2e-card-${entity}', 'Travel Card', '${card}', true) RETURNING id`);
   one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
     VALUES ('${entity}', '${connection}', '${batch}', '${cardAccount}', '${feedStart}', -25.00, 'USD', 'Card purchase', sha256(convert_to('${entity}|card|1', 'UTF8'))) RETURNING id`);
-  const savingsAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-savings-${entity}', 'Savings', '${savings}') RETURNING id`);
+  const savingsAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${entity}', '${connection}', 'e2e-savings-${entity}', 'Savings', '${savings}', true) RETURNING id`);
   one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
     VALUES ('${entity}', '${connection}', '${batch}', '${savingsAccount}', '${feedStart}', 1.00, 'USD', 'Interest', sha256(convert_to('${entity}|savings|1', 'UTF8'))) RETURNING id`);
   const savingsLedger = one(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${savings}'`);
@@ -63,7 +63,7 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
       SELECT n.id, '${entity}', '${savings}', n.id, 'backfilled', DATE '2026-02-10', '${connection}', '${savingsAccount}', NULL FROM n RETURNING id; RESET ROLE;`);
   // an ended feed (design spec, the actions menu, "Feed ended"): it ran Jan 5 to Jan 31, 2026 (ends_on is the first day after it)
   const closed = await make('Closed Savings', 'Bank Y', 'savings', '3131');
-  const closedAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${entity}', '${connection}', 'e2e-closed-${entity}', 'Closed Savings', '${closed}') RETURNING id`);
+  const closedAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${entity}', '${connection}', 'e2e-closed-${entity}', 'Closed Savings', '${closed}', true) RETURNING id`);
   const first = openFeed(closed, closedAccount, '2026-01-05');
   one(`SET ROLE poly_journal; INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, ends_on, connection_id, provider_account_id, actor_user_id)
     VALUES (gen_random_uuid(), '${entity}', '${closed}', '${first}', '${first}', 'ended', DATE '2026-01-05', DATE '2026-02-01', '${connection}', '${closedAccount}', '${u.owner}') RETURNING id; RESET ROLE;`);

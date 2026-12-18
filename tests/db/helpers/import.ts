@@ -22,10 +22,10 @@ export function seedConnection(db: string, entity: string, linker: string, o: Co
   return q1(db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id, link_health)
     VALUES ('${entity}', '${o.provider ?? 'fake'}', '${o.sourceType ?? 'aggregator'}', '${linker}', '${o.health ?? 'ok'}') RETURNING id`);
 }
-/** Superuser: a provider_account under a connection. Returns its id. */
-export function seedAccount(db: string, entity: string, connection: string, ref: string, name = `Acct ${ref}`, mask: string | null = null): string {
-  return q1(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask)
-    VALUES ('${entity}', '${connection}', '${ref}', '${name}', ${mask === null ? 'NULL' : `'${mask}'`}) RETURNING id`);
+/** Superuser: a provider_account under a connection. Returns its id. POLY-204 (ruling C7): `tracked` is named, true unless asked, since the column's default is false. */
+export function seedAccount(db: string, entity: string, connection: string, ref: string, name = `Acct ${ref}`, mask: string | null = null, tracked = true): string {
+  return q1(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask, tracked)
+    VALUES ('${entity}', '${connection}', '${ref}', '${name}', ${mask === null ? 'NULL' : `'${mask}'`}, ${tracked}) RETURNING id`);
 }
 /** Superuser: an import_batch. Returns its id. */
 export function seedBatch(db: string, entity: string, connection: string, status = 'running'): string {

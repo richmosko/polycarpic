@@ -19,7 +19,20 @@ export interface LinkableProvider {
   group: 'bank' | 'file' | 'test';
   /** How far back the provider shares history, in whole days; null when it declares none (POLY-253). */
   historyDays: number | null;
+  /** POLY-204 R3: the calls a connection may make, scheduled or asked, done or failed. Mirrored by app.provider_sync_allowance (pin test). */
+  sync: SyncAllowance;
 }
+
+/** POLY-204 R3: at most `perDay` runs per connection in any 24 hours, and no two within `minGapSeconds`. */
+export interface SyncAllowance {
+  perDay: number;
+  minGapSeconds: number;
+}
+
+/** The fake family contacts no bank (unmeasured; the ruling's numbers). */
+const FAKE_SYNC: SyncAllowance = Object.freeze({ perDay: 24, minGapSeconds: 600 });
+/** A provider not in the registry: one run a day, the database function's same fail-safe answer. */
+export const UNKNOWN_PROVIDER_SYNC: SyncAllowance = Object.freeze({ perDay: 1, minGapSeconds: 86_400 });
 
 /** POLY-253: every persona generates two years of history. */
 const PERSONA_HISTORY_DAYS = 730;
@@ -37,8 +50,8 @@ const PERSONA_TEXT: Readonly<Record<keyof typeof PERSONAS, { name: string; descr
 
 /** `fake` first, then one entry per persona, built from PERSONAS and never typed out as a list. */
 export const LINKABLE_PROVIDERS: readonly LinkableProvider[] = [
-  { id: 'fake', name: 'Fake source', description: 'Three accounts and a fixed set of sample transactions. No bank is contacted.', group: 'test', historyDays: null },
-  ...(Object.keys(PERSONAS) as (keyof typeof PERSONAS)[]).map((id): LinkableProvider => ({ id, ...PERSONA_TEXT[id], group: 'test', historyDays: PERSONA_HISTORY_DAYS })),
+  { id: 'fake', name: 'Fake source', description: 'Three accounts and a fixed set of sample transactions. No bank is contacted.', group: 'test', historyDays: null, sync: FAKE_SYNC },
+  ...(Object.keys(PERSONAS) as (keyof typeof PERSONAS)[]).map((id): LinkableProvider => ({ id, ...PERSONA_TEXT[id], group: 'test', historyDays: PERSONA_HISTORY_DAYS, sync: FAKE_SYNC })),
 ];
 
 /** The providers a caller may link in this mode: every fake-family id is removed in production (N11). */
@@ -47,6 +60,11 @@ export const linkableProviders = (appEnv: string): readonly LinkableProvider[] =
 /** The history depth a provider declares, in days; null when it declares none or the id is not in the registry. */
 export function providerHistoryDays(provider: string): number | null {
   return LINKABLE_PROVIDERS.find((p) => p.id === provider)?.historyDays ?? null;
+}
+
+/** The sync allowance a provider declares; the fake family (`fake`, `fake-*`) as the database's function, any other id UNKNOWN_PROVIDER_SYNC. */
+export function providerSyncAllowance(provider: string): SyncAllowance {
+  return LINKABLE_PROVIDERS.find((p) => p.id === provider)?.sync ?? (isFakeProvider(provider) ? FAKE_SYNC : UNKNOWN_PROVIDER_SYNC);
 }
 
 export const isLinkableProvider = (id: string): id is LinkableProviderId => LINKABLE_PROVIDERS.some((p) => p.id === id);

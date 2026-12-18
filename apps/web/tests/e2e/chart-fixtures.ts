@@ -56,7 +56,7 @@ export async function seedChart(o: { db: string; must: Must; asUserSql: (uid: st
 
   const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${person}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
   const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${person}', '${connection}', 'done', '2026-01-01', '2026-01-31', now()) RETURNING id`);
-  const pa = (cust: string, ref: string) => one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${person}', '${connection}', '${ref}', 'Acct ${ref}', '${cust}') RETURNING id`);
+  const pa = (cust: string, ref: string) => one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${person}', '${connection}', '${ref}', 'Acct ${ref}', '${cust}', true) RETURNING id`);
   const bankAcct = pa(checking, 'chart-checking');
   const cardAcct = pa(card, 'chart-card');
   const raw = (account: string, payee: string, amount: string, category: string | null, n: number) =>

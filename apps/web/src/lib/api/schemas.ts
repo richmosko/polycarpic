@@ -160,20 +160,35 @@ export const connectionView = z.strictObject({
   unlinkedAt: z.iso.datetime().nullable(),
   linkedByMe: z.boolean(),
   canUnlink: z.boolean(),
+  canSync: z.boolean(),
+  syncRequestedAt: z.iso.datetime().nullable(),
+  syncFreeAt: z.iso.datetime().nullable(),
+  canAskAgain: z.boolean(),
   accounts: providerAccount.array(),
-  running: z.boolean(),
   lastBatch: z.strictObject({ status: z.string(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), inserted: z.number().int(), duplicate: z.number().int() }).nullable(),
   forReview: z.number().int().min(0),
 });
 export const connectionsPageBody = z.strictObject({
   canLink: z.boolean(),
   canMap: z.boolean(),
+  canSchedule: z.boolean(),
+  importSchedule: z.strictObject({ schedule: z.enum(['6h', '12h', 'daily', 'off']), isDefault: z.boolean() }).nullable(),
   linkOn: z.boolean(),
   providers: z.strictObject({ id: z.string(), name: z.string(), description: z.string(), group: z.enum(['bank', 'file', 'test']), historyDays }).array(),
   connections: connectionView.array(),
 });
 export const unlinkedAnswer = z.strictObject({ id: z.uuid(), state: z.literal('unlinking') });
 export const connectionParams = z.strictObject({ id: z.uuid(), cid: z.uuid() });
+// POLY-204 ruling §3. Sync now answers 202 for a new or an already pending request; a spent provider allowance is 429 `provider_limit` with
+// the time it frees (ISO-8601 UTC), distinct from the route's own 429 `too_many`.
+export const syncAnswer = z.strictObject({ id: z.uuid(), state: z.literal('queued'), requestedAt: z.iso.datetime() });
+/** `retryAt` null: the provider leaves Sync now no share of its allowance (SC5). */
+export const providerLimitRefusal = z.strictObject({ code: z.literal('provider_limit'), retryAt: z.iso.datetime().nullable() });
+/** The four choices, in the drawn order. */
+export const importSchedule = z.enum(['6h', '12h', 'daily', 'off']);
+export const importScheduleBody = z.strictObject({ schedule: importSchedule });
+export const importScheduleView = z.strictObject({ schedule: importSchedule, isDefault: z.boolean() });
+export const importScheduleAnswer = z.strictObject({ schedule: importSchedule });
 export const memberParams = z.strictObject({ id: z.uuid(), userId: z.uuid() });
 export const health = z.strictObject({ ok: z.boolean() });
 
@@ -313,6 +328,9 @@ export const ERROR_CODES = [
   // POLY-225 §4: header search's query outside 2 to 100 characters or a body off its shape, and its 3 s limit
   'bad_query',
   'search_timeout',
+  // POLY-204 §3: Sync now on a connection whose link needs attention, and the provider's spent allowance (its body also carries retryAt)
+  'link_unhealthy',
+  'provider_limit',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */

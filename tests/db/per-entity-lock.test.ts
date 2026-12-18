@@ -496,11 +496,15 @@ describe('T14: the worker skips a locked linker (R9)', () => {
 
   const written = () => val(jobs, `SELECT (SELECT count(*) FROM public.raw_transaction) || '|' || (SELECT count(*) FROM public.import_batch) || '|' || (SELECT count(*) FROM public.raw_transaction_payload)`);
   const scheduled = async (): Promise<string[]> => (await (await import('../../packages/db/src/schedule.ts')).readSchedule()).map((r) => r.connectionId);
+  let runs = 0;
   const poll = async () => {
     const lines: string[] = [];
     const log = { info: () => {}, warn: () => {}, error: (event: string) => lines.push(event) };
     const { importPoll } = await import('../../apps/worker/src/jobs/import-poll.ts');
-    return { result: await importPoll(log as never), lines };
+    const { createAttemptLog } = await import('../../apps/worker/src/jobs/import-attempts.ts');
+    // POLY-204 (R4, SC6): each run is its own tick, a day after the last, with its own attempt log, so an earlier run's batch or failed attempt
+    // never makes a connection not due; what decides the targets here is the lock alone.
+    return { result: await importPoll(log as never, new Date(Date.now() + ++runs * 86_400_000), createAttemptLog()), lines };
   };
 
   it('a reset after the job has entered: one failed target, one error line, nothing written, ingest tried once [red if: the lock does not reach the job marker, or the run retries]', async () => {

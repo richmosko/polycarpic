@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-13
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 From POLY-220 (PR #224). Batched, none blocks.
@@ -28,3 +28,7 @@ From POLY-220 (PR #224). Batched, none blocks.
 ### @team-lead — 2026-12-17
 
 Follow-up from seceng's review of POLY-253 (A2, low): if the create-custodial-account answer is lost on the network, a second Save in the connect window makes a second account in the same entity. Candidate fix: an idempotency key on the create, or matching on the provider account before creating.
+
+### @team-lead — 2026-12-18
+
+From POLY-204 (2026-12-18): (1) a failed connection card should show when data was last good; the page data has no last finished sync today. (2) A connection with no tracked accounts still offers Sync now, which can only answer "nothing new"; grey it with a pointer to Change accounts. (3) Three old tests/db skips to explain: `web-server-limits` 1 (slow reader), `search-unanalyzed` 2. (4) tests/db ran 727 s locally against a 900 s cap and chromium 8.1 min: read the CI shard times against main and split if they near the cap.

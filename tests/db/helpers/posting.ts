@@ -61,10 +61,10 @@ export async function custodialOf(db: string, e: string, handle: string, account
   return { custodial, account: acct[0]?.[0] ?? null };
 }
 
-/** A tracked provider account under the world's connection, mapped to `custodial` (null: unmapped). */
-export function providerAccountOf(db: string, e: string, connection: string, custodial: string | null, ref: string): string {
-  return one(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id)
-    VALUES ('${e}', '${connection}', ${q(ref)}, ${q(`Acct ${ref}`)}, ${q(custodial)}) RETURNING id`);
+/** A tracked provider account under the world's connection, mapped to `custodial` (null: unmapped). POLY-204 (ruling C7): `tracked` is named, since the default is false. */
+export function providerAccountOf(db: string, e: string, connection: string, custodial: string | null, ref: string, tracked = true): string {
+  return one(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked)
+    VALUES ('${e}', '${connection}', ${q(ref)}, ${q(`Acct ${ref}`)}, ${q(custodial)}, ${tracked}) RETURNING id`);
 }
 
 /** A credit card with this many liability sub-accounts (the product makes one; 0 and 2 are reachable only through the database) and one bank transaction on it. */

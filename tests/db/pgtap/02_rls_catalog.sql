@@ -71,7 +71,9 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'insert:public.draft_line.entity_id', 'insert:public.draft_line.draft_id', 'insert:public.draft_line.line_no', 'insert:public.draft_line.account_id', 'insert:public.draft_line.side', 'insert:public.draft_line.amount', 'insert:public.draft_line.memo',
     'insert:public.rule.entity_id', 'insert:public.rule.match_kind', 'insert:public.rule.pattern', 'insert:public.rule.offset_account_id', 'insert:public.rule.source_raw_transaction_id',
     -- POLY-65 (S19): the bank-category map's write columns; version, created_by and the timestamps are set by trigger
-    'insert:public.provider_category_map.entity_id', 'insert:public.provider_category_map.provider', 'insert:public.provider_category_map.provider_category', 'insert:public.provider_category_map.account_id', 'update:public.provider_category_map.account_id']
+    'insert:public.provider_category_map.entity_id', 'insert:public.provider_category_map.provider', 'insert:public.provider_category_map.provider_category', 'insert:public.provider_category_map.account_id', 'update:public.provider_category_map.account_id',
+    -- POLY-204 SC3: a manager's schedule choice, the key and the value; updated_at is the stamp trigger's
+    'insert:public.entity_import_settings.entity_id', 'insert:public.entity_import_settings.schedule', 'update:public.entity_import_settings.schedule']
 $f$;
 
 CREATE FUNCTION pg_temp.battery_gaps(exempt text[], colallow text[] DEFAULT pg_temp.col_allow(), reasonex text[] DEFAULT pg_temp.reason_exemptions()) RETURNS TABLE (rel regclass, reason text) LANGUAGE sql AS $f$

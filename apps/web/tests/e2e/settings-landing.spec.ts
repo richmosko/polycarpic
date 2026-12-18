@@ -8,6 +8,7 @@ import { base, seed } from './support.ts';
 const SIGN_IN = '/settings/second-step';
 const SESSIONS = '/settings/sessions';
 const EXPORT = '/settings/export';
+const IMPORTS = '/settings/import'; // POLY-204: every member of the open entity has the Imports row (D11)
 
 /** Every path the browser's navigations were answered for. */
 function watchDocuments(page: Page): string[] {
@@ -48,12 +49,12 @@ for (const t of targets) {
 test.describe('the Settings section row', () => {
   test.use({ viewport: { width: 1409, height: 840 } });
   for (const [path, here, other] of [[SIGN_IN, 'Sign-in', 'Sessions'], [SESSIONS, 'Sessions', 'Sign-in']] as const) {
-    test(`${path}: one h1 "Settings"; the row has Sign-in, Sessions and (an owner) Export and marks ${here} current  [red if: no row, a second h1, or the wrong link current]`, async ({ page }) => {
+    test(`${path}: one h1 "Settings"; the row has Sign-in, Sessions, Imports (a member) and (an owner) Export and marks ${here} current  [red if: no row, a second h1, or the wrong link current]`, async ({ page }) => {
       await page.goto(`${base}${path}`, { waitUntil: 'networkidle' });
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
       const row = page.getByRole('navigation', { name: 'Settings', exact: true });
-      await expect(row.getByRole('link')).toHaveText(['Sign-in', 'Sessions', 'Export']);
+      await expect(row.getByRole('link')).toHaveText(['Sign-in', 'Sessions', 'Imports', 'Export']);
       await expect(row.getByRole('link', { name: here, exact: true })).toHaveAttribute('aria-current', 'page');
       await expect(row.getByRole('link', { name: other, exact: true })).not.toHaveAttribute('aria-current', /.*/);
       await expect(row.getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute('href', new RegExp('^' + SIGN_IN + '(\\?entity=[0-9a-f-]+)?$'));
@@ -108,18 +109,18 @@ test.describe('the row keeps the entity and nothing else (B10)', () => {
   test.use({ storageState: 'tests/e2e/.auth/ent-mona.json', viewport: { width: 1409, height: 840 } });
   const hrefs = async (page: Page) => page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').evaluateAll((as) => as.map((a) => [a.textContent?.trim(), a.getAttribute('href')]));
 
-  test('with an entity: all three links carry exactly ?entity=, though the URL also has link and next  [red if: the row drops the entity or copies another key]', async ({ page }) => {
+  test('with an entity: all four links carry exactly ?entity=, though the URL also has link and next  [red if: the row drops the entity or copies another key]', async ({ page }) => {
     const { familyTrust } = seed<SeededEntities>('entities.json');
     await page.goto(`${base}${SIGN_IN}?entity=${familyTrust}&link=ok&next=%2Fentities`, { waitUntil: 'networkidle' });
-    expect(await hrefs(page)).toEqual([['Sign-in', `${SIGN_IN}?entity=${familyTrust}`], ['Sessions', `${SESSIONS}?entity=${familyTrust}`], ['Export', `${EXPORT}?entity=${familyTrust}`]]);
+    expect(await hrefs(page)).toEqual([['Sign-in', `${SIGN_IN}?entity=${familyTrust}`], ['Sessions', `${SESSIONS}?entity=${familyTrust}`], ['Imports', `${IMPORTS}?entity=${familyTrust}`], ['Export', `${EXPORT}?entity=${familyTrust}`]]);
   });
 
   test('with no entity: the links are the bare literal paths, though the URL has link and next  [red if: link or next is copied]', async ({ page }) => {
     await page.goto(`${base}${SIGN_IN}?link=ok&next=%2Fentities`, { waitUntil: 'networkidle' });
     const rows = await hrefs(page);
-    expect(rows.map((r) => r[0])).toEqual(['Sign-in', 'Sessions', 'Export']);
-    for (const [, href] of rows) expect(href).toMatch(/^\/settings\/(second-step|sessions|export)(\?entity=[0-9a-f-]+)?$/);
-    expect(rows.map((r) => String(r[1]).includes('link=') || String(r[1]).includes('next='))).toEqual([false, false, false]);
+    expect(rows.map((r) => r[0])).toEqual(['Sign-in', 'Sessions', 'Imports', 'Export']);
+    for (const [, href] of rows) expect(href).toMatch(/^\/settings\/(second-step|sessions|import|export)(\?entity=[0-9a-f-]+)?$/);
+    expect(rows.map((r) => String(r[1]).includes('link=') || String(r[1]).includes('next='))).toEqual([false, false, false, false]);
   });
 
   test('Sessions via the row keeps the entity on the Sessions page too  [red if: the entity is lost between settings pages]', async ({ page }) => {
@@ -134,9 +135,9 @@ test.describe('the row keeps the entity and nothing else (B10)', () => {
 // POLY-110 R8: Export is offered to an owner of the open entity only.
 test.describe('the row for a non-owner (POLY-110 R8)', () => {
   test.use({ storageState: 'tests/e2e/.auth/ent-jolee.json', viewport: { width: 1409, height: 840 } });
-  test('a manager of the open entity sees Sign-in and Sessions and no Export  [red if: a non-owner is offered Export]', async ({ page }) => {
+  test('a manager of the open entity sees Sign-in, Sessions and Imports and no Export  [red if: a non-owner is offered Export]', async ({ page }) => {
     const { familyTrust } = seed<SeededEntities>('entities.json');
     await page.goto(`${base}${SIGN_IN}?entity=${familyTrust}`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link')).toHaveText(['Sign-in', 'Sessions']);
+    await expect(page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link')).toHaveText(['Sign-in', 'Sessions', 'Imports']);
   });
 });

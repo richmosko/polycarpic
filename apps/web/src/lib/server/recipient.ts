@@ -21,9 +21,11 @@ export function parseRecipient(raw: string | undefined): RecipientState {
   return { state: 'ok', recipient };
 }
 
-/** The start-up line: key state only, never bytes. */
-export const recipientLogLine = (s: RecipientState): string =>
-  s.state === 'ok' ? `credential public key: ok (key_id ${s.recipient.key_id})` : `credential public key: ${s.state}`;
+/** The start-up line (POLY-204): a dotted event and the key's state, with its id when ok; never bytes. */
+export const recipientLogFields = (s: RecipientState): { event: 'credential_public_key.state'; fields: { state: RecipientState['state']; key_id?: string } } =>
+  s.state === 'ok'
+    ? { event: 'credential_public_key.state', fields: { state: 'ok', key_id: s.recipient.key_id } }
+    : { event: 'credential_public_key.state', fields: { state: s.state } };
 
 let cached: RecipientState | undefined;
 

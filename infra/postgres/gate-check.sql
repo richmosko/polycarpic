@@ -15,12 +15,12 @@ WITH logins AS (
   VALUES ('public.ledger_account'), ('public.entity'), ('public.entity_type'), ('app.entity_write_seq'), ('public.tax_tag'),
          ('public.chart_template'), ('public.chart_template_account'), ('public.chart_template_for_type'), ('public.provider_category_map'),
          -- POLY-220: the feed range versions
-         ('public.custodial_feed_range')
+         ('public.custodial_feed_range'),
+         -- POLY-204: the entity's import schedule
+         ('public.entity_import_settings')
 ), tbls_read(t) AS (
   -- POLY-137, POLY-169 R9: these tables are read by no runtime login role (poly_backup reads them through pg_read_all_data)
-  VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code'),
-         -- POLY-194: the revoke queue; only poly_authz's definers touch it
-         ('app.connection_request')
+  VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code')
 ), betterauth(t) AS (
   VALUES ('public."user"'), ('public.session'), ('public.account'), ('public.verification'),
          ('public.two_factor'), ('public.passkey')
@@ -60,6 +60,8 @@ WITH logins AS (
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)', 'poly_authz', 'poly_app'), -- POLY-64 (seceng add1dc63)
          -- POLY-194: a user's unlink, and the worker's finish
          ('app.unlink_connection(uuid,uuid)', 'poly_authz', 'poly_app'), ('app.finish_unlink()', 'poly_authz', 'poly_worker'),
+         -- POLY-204: Sync now
+         ('app.request_sync(uuid,uuid)', 'poly_authz', 'poly_app'),
          -- POLY-205: the worker's publish of its public keys
          ('app.publish_credential_keys(text[],bytea[])', 'poly_authz', 'poly_worker'),
          ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
@@ -121,6 +123,8 @@ WITH logins AS (
          ('app.refuse_open_export()', 'poly_govern'),
          -- POLY-194: the connection's state audit and the re-stamp audit
          ('app.audit_connection_state()', 'poly_govern'), ('app.audit_connection_request()', 'poly_govern'),
+         -- POLY-204: the import schedule's audit
+         ('app.audit_import_schedule()', 'poly_govern'),
          -- POLY-205: the key replacement's audit
          ('app.audit_credential_key_replaced()', 'poly_govern'),
          -- POLY-65: the chart template writer, the journal line's postability check, and the category and bank-category audits
@@ -151,6 +155,8 @@ WITH logins AS (
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)'),
          -- POLY-194: the user's unlink
          ('app.unlink_connection(uuid,uuid)'),
+         -- POLY-204: Sync now
+         ('app.request_sync(uuid,uuid)'),
          -- POLY-166: the lock's four caller-bound definers
          ('app.my_locked_count()'), ('app.own_person_present()'), ('app.seat_locked_self(uuid)'), ('app.role_entities(text)'),
          -- POLY-110: the export's begin and complete, and the re-check
@@ -310,6 +316,20 @@ WITH logins AS (
   UNION ALL
   SELECT 'FAIL ' || t || ': ' || r || ' holds SELECT'
   FROM tbls_read CROSS JOIN runtime WHERE to_regclass(t) IS NOT NULL AND has_any_column_privilege(r, to_regclass(t), 'SELECT')
+  -- 15b. (POLY-194, POLY-204 G5, SC1) the request queue: a runtime role reads at most its five columns (poly_app's, never who asked or the id),
+  -- and writes nothing; only poly_authz's definers write it
+  UNION ALL
+  SELECT 'FAIL app.connection_request.' || a.attname || ': ' || r || ' holds SELECT'
+  FROM runtime CROSS JOIN pg_attribute a
+  WHERE a.attrelid = to_regclass('app.connection_request') AND a.attnum > 0 AND NOT a.attisdropped
+    AND a.attname NOT IN ('entity_id', 'connection_id', 'kind', 'requested_at', 'done_at')
+    AND has_column_privilege(r, a.attrelid, a.attnum, 'SELECT')
+  UNION ALL
+  SELECT 'FAIL app.connection_request: ' || r || ' holds ' || p
+  FROM runtime CROSS JOIN (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) v(p)
+  WHERE to_regclass('app.connection_request') IS NOT NULL
+    AND (has_table_privilege(r, to_regclass('app.connection_request'), p)
+         OR (p IN ('INSERT', 'UPDATE') AND has_any_column_privilege(r, to_regclass('app.connection_request'), p)))
   -- 16. and 20. the guards run the right function, and the two method-hold triggers are BEFORE UPDATE OF the named columns
   UNION ALL
   SELECT 'FAIL trigger ' || name || ' on ' || tbl || ': does not run ' || fn

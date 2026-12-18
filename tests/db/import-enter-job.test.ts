@@ -191,8 +191,10 @@ describe('C-60: a valid grant and no principal is P0002 (K19, W14, RC9)', () => 
 
 describe('job_schedule (K3, wrong build 16)', () => {
   const CALL = 'SELECT * FROM app.job_schedule($1)';
-  const COLS = ['entity_id', 'connection_id', 'provider', 'grant_enc', 'grant_ciphertext', 'grant_key_id', 'grant_alg_version'];
-  it('returns exactly the seven named columns in order, one row per resolvable grant, as poly_worker  [red if: it returns the linker or the hash, or the order differs]', async () => {
+  const COLS = ['entity_id', 'connection_id', 'provider', 'grant_enc', 'grant_ciphertext', 'grant_key_id', 'grant_alg_version',
+    // POLY-204 (ruling R4): the due facts, read by isDue; no linker, no hash
+    'schedule', 'last_run_at', 'allowance_run_at', 'reserve_run_at', 'sync_requested', 'first_import_pending'];
+  it('returns exactly the thirteen named columns in order (POLY-204: the six due facts after the seven), one row per resolvable grant, as poly_worker  [red if: it returns the linker or the hash, or the order differs]', async () => {
     const t = isolated();
     const r = await asWorker(db, (q) => q(CALL, [JOB]));
     expect(r.fields.map((x: any) => x.name)).toEqual(COLS);

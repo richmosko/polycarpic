@@ -15,14 +15,15 @@ describe('the Settings section row', () => {
     expect(tabs()).toEqual(['Sign-in', 'Sessions']);
   });
 
+  // POLY-204 D11: Imports (the import schedule) is read by every member of the selected entity, a viewer as text; never while held or with no entity.
   it('offers Export to an owner of the selected entity only  [red if: a manager, a viewer or a held user is offered Export]', () => {
     const as = (role: string, held = false) => {
       page.data = { held, switcher: [{ id: 'e1', role }], current: 'e1' };
       return tabs();
     };
-    expect(as('owner')).toEqual(['Sign-in', 'Sessions', 'Export']);
-    expect(as('manager')).toEqual(['Sign-in', 'Sessions']);
-    expect(as('viewer')).toEqual(['Sign-in', 'Sessions']);
+    expect(as('owner')).toEqual(['Sign-in', 'Sessions', 'Imports', 'Export']);
+    expect(as('manager')).toEqual(['Sign-in', 'Sessions', 'Imports']);
+    expect(as('viewer')).toEqual(['Sign-in', 'Sessions', 'Imports']);
     expect(as('owner', true)).toEqual(['Sign-in']);
   });
 });

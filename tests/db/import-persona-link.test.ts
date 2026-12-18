@@ -71,6 +71,8 @@ describe('T3: the route accepts every registered id and nothing else', () => {
     const c = r.body.connection.id as string;
     const n = r.body.accounts.length;
     expect(n).toBe(PERSONAS[id as keyof typeof PERSONAS].accounts.length);
+    // POLY-204: a link now leaves every account untracked, so the fixture tracks them first, or this test would pass on a PATCH that ignores tracked.
+    must(`UPDATE public.provider_account SET tracked = true WHERE connection_id = '${c}'`, db());
     for (const a of r.body.accounts) {
       const p = await w.api('PATCH', `/api/v1/entities/${t.e}/provider-accounts/${a.id}`, { handle: t.manager.handle, body: { custodialAccountId: null } });
       expect(p.status, p.text).toBe(200);

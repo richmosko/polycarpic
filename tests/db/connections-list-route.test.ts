@@ -13,8 +13,9 @@ const H = harness();
 beforeAll(async () => { await H.init(); });
 afterAll(async () => { await H.close(); });
 const NF = refused(404, 'not_found');
-const TOP = ['canLink', 'canMap', 'connections', 'linkOn', 'providers']; // POLY-205 §6.3 adds linkOn
-const CONN = ['accounts', 'canUnlink', 'forReview', 'historyDays', 'id', 'lastBatch', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'running', 'sourceType', 'state', 'unlinkedAt'];
+const TOP = ['canLink', 'canMap', 'canSchedule', 'connections', 'importSchedule', 'linkOn', 'providers']; // POLY-205 §6.3 adds linkOn; POLY-204 adds canSchedule and importSchedule
+// POLY-204 ruling §3: `running` is gone (never true); canAskAgain, canSync, syncFreeAt and syncRequestedAt are added.
+const CONN = ['accounts', 'canAskAgain', 'canSync', 'canUnlink', 'forReview', 'historyDays', 'id', 'lastBatch', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'sourceType', 'state', 'syncFreeAt', 'syncRequestedAt', 'unlinkedAt'];
 const ACCT = ['accountType', 'custodialAccountId', 'historyFrom', 'id', 'institutionName', 'lastRow', 'name', 'numberMask', 'tracked']; // POLY-253 adds accountType, historyFrom, institutionName and the connection's historyDays
 const BATCH = ['duplicate', 'finishedAt', 'inserted', 'startedAt', 'status'];
 const FORBIDDEN = ['linkedByUserId', 'linked_by_user_id', 'enc', 'ciphertext', 'keyId', 'key_id', 'algVersion', 'alg_version', 'createdXid', 'created_xid', 'grantHash', 'grant_hash', 'requestedByUserId'];
@@ -45,7 +46,7 @@ describe('T13: the list', () => {
     expect(r.body.connections).toHaveLength(1);
     const x = r.body.connections[0];
     expect(Object.keys(x).sort()).toEqual(CONN);
-    expect(x).toMatchObject({ id: c, provider: 'fake', state: 'linked', canUnlink: false, linkedByMe: false, running: false, forReview: 0, unlinkedAt: null });
+    expect(x).toMatchObject({ id: c, provider: 'fake', state: 'linked', canUnlink: false, linkedByMe: false, syncRequestedAt: null, syncFreeAt: null, canAskAgain: false, forReview: 0, unlinkedAt: null });
     expect(x.accounts.length, 'positive control: accounts are listed').toBeGreaterThan(0);
     for (const a of x.accounts) expect(Object.keys(a).sort()).toEqual(ACCT);
     const keys = keysDeep(r.body);
@@ -80,7 +81,7 @@ describe('T13: the list', () => {
     const ts = await H.world(ws);
     expect((await list(ws, ts.manager, ts.e)).body.providers).toEqual(LINKABLE_PROVIDERS);
   });
-  it('a pending and a finished unlink show as unlinking and unlinked with canUnlink false, and the rows still count for review; running and lastBatch follow the batches [red if: state, forReview or the batch summary are not read]', async () => {
+  it('a pending and a finished unlink show as unlinking and unlinked with canUnlink false, and the rows still count for review; lastBatch follows the batches [red if: state, forReview or the batch summary are not read]', async () => {
     const w = await H.web();
     const t = await H.world(w);
     const c = await linkAs(w, t.manager, t);
@@ -90,7 +91,8 @@ describe('T13: the list', () => {
     seedRaw(H.db, t.e, c, done, acct, 2);
     seedBatch(H.db, t.e, c, 'running');
     let x = (await list(w, t.viewer, t.e)).body.connections[0];
-    expect(x).toMatchObject({ forReview: 2, running: true });
+    expect(x).toMatchObject({ forReview: 2 });
+    expect(x).not.toHaveProperty('running');
     expect(Object.keys(x.lastBatch).sort()).toEqual(BATCH);
     const del = await w.api('DELETE', `${base(t.e)}/${c}`, { handle: t.owner.handle });
     expect(del.status, del.text).toBe(202);

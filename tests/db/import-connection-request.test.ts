@@ -16,10 +16,11 @@ const cols = (role: string, table: string, priv: string): string[] => q(`SELECT 
 const tablePriv = (role: string, table: string, priv: string): boolean => q(`SELECT has_table_privilege('${role}', '${table}', '${priv}')`)[0]![0] === 't';
 
 describe('T12: app.connection_request', () => {
-  it('no login role holds any privilege on app.connection_request, table or column; PUBLIC holds none; the definers\' owner does (so the zeros are not an empty read) [red if: a grant to a login role or PUBLIC]', () => {
+  it('no login role holds any privilege on app.connection_request, table or column, except POLY-204 G5: poly_app SELECT on five columns; PUBLIC holds none; the definers\' owner does (so the zeros are not an empty read) [red if: another grant to a login role or PUBLIC]', () => {
     for (const r of LOGINS) {
       for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) expect(tablePriv(r, T, p), `${r} ${p}`).toBe(false);
-      for (const p of ['SELECT', 'INSERT', 'UPDATE']) expect(cols(r, T, p), `${r} column ${p}`).toEqual([]);
+      expect(cols(r, T, 'SELECT'), `${r} column SELECT`).toEqual(r === 'poly_app' ? ['connection_id', 'done_at', 'entity_id', 'kind', 'requested_at'] : []);
+      for (const p of ['INSERT', 'UPDATE']) expect(cols(r, T, p), `${r} column ${p}`).toEqual([]);
     }
     expect(q(`SELECT c.relname FROM pg_class c, aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a WHERE a.grantee = 0 AND c.oid = '${T}'::regclass`)).toEqual([]);
     expect(tablePriv('poly_authz', T, 'SELECT') && tablePriv('poly_authz', T, 'INSERT'), 'positive control: poly_authz holds the table').toBe(true);
@@ -28,7 +29,9 @@ describe('T12: app.connection_request', () => {
   });
   it('row-level security is enabled and forced [red if: RLS is off or not forced]', () => {
     expect(q(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = '${T}'::regclass`)).toEqual([['t', 't']]);
-    expect(q(`SELECT DISTINCT roles::text FROM pg_policies WHERE schemaname = 'app' AND tablename = 'connection_request'`), 'every policy is for poly_authz alone').toEqual([['{poly_authz}']]);
+    // POLY-204 G5 / SC1: one SELECT policy for poly_app, has_role(entity_id, 'viewer'); every other policy is poly_authz's.
+    expect(q(`SELECT roles::text, cmd, qual FROM pg_policies WHERE schemaname = 'app' AND tablename = 'connection_request' AND NOT ('poly_authz' = ANY(roles))`))
+      .toEqual([['{poly_app}', 'SELECT', "app.has_role(entity_id, 'viewer'::text)"]]);
   });
   it('TRUNCATE is refused 42501 or by the guard, even for the owner: connection_request_91_no_truncate is ENABLE ALWAYS [red if: the trigger is missing or not ALWAYS]', async () => {
     expect(q(`SELECT tgenabled FROM pg_trigger WHERE tgrelid = '${T}'::regclass AND tgname = 'connection_request_91_no_truncate'`)).toEqual([['A']]);

@@ -76,7 +76,7 @@ export async function seedDashRows(o: { db: string; must: Must; asUserSql: (uid:
   // the feeds: one connection each, planted after every entry
   const feed = (cust: string, ref: string): string => {
     const conn = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${e}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
-    const pa = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${e}', '${conn}', 'rows-${ref}', 'Acct rows-${ref}', '${cust}') RETURNING id`);
+    const pa = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${e}', '${conn}', 'rows-${ref}', 'Acct rows-${ref}', '${cust}', true) RETURNING id`);
     must(`BEGIN; SET LOCAL ROLE poly_journal; INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, kind, starts_on, connection_id, provider_account_id)
       SELECT n.id, '${e}', '${cust}', n.id, 'backfilled', DATE '${dayAgo(60)}', '${conn}', '${pa}' FROM (SELECT gen_random_uuid() AS id) n; COMMIT;`, db);
     return conn;

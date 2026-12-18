@@ -66,7 +66,7 @@ export async function seedSearch(o: { db: string; must: Must; asUserSql: (uid: s
   const books = (owner: string, e: string, c: string, ref: string, offset: string) => {
     const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${e}', 'fake', 'aggregator', '${owner}') RETURNING id`);
     const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${e}', '${connection}', 'done', '2026-01-01', '2026-09-30', now()) RETURNING id`);
-    const pa = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${e}', '${connection}', '${ref}-${e}', '${ref}', '${c}') RETURNING id`);
+    const pa = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${e}', '${connection}', '${ref}-${e}', '${ref}', '${c}', true) RETURNING id`);
     one(`SET ROLE poly_journal; WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO public.custodial_feed_range
       (id, entity_id, custodial_account_id, feed_id, kind, starts_on, connection_id, provider_account_id, actor_user_id)
       SELECT n.id, '${e}', '${c}', n.id, 'started', DATE '2026-01-01', '${connection}', '${pa}', '${owner}' FROM n RETURNING id; RESET ROLE;`);

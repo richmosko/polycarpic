@@ -85,6 +85,11 @@
       "amount",
       "memo"
     ],
+    "public.entity_import_settings": [
+      "entity_id",
+      "schedule",
+      "updated_at"
+    ],
     "public.entity_journal_counter": [
       "entity_id",
       "last_number",

@@ -170,7 +170,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -266,7 +268,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -642,7 +646,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -738,7 +744,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -834,7 +842,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -930,7 +940,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -1026,7 +1038,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -1122,7 +1136,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -1392,7 +1408,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -1488,7 +1506,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -1691,7 +1711,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -1787,7 +1809,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -1883,7 +1907,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2061,7 +2087,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2157,7 +2185,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2253,7 +2283,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2349,7 +2381,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2445,7 +2479,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2541,7 +2577,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2637,7 +2675,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2733,7 +2773,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2866,7 +2908,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -2962,7 +3006,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3058,7 +3104,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3154,7 +3202,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3250,7 +3300,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3346,7 +3398,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3442,7 +3496,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3538,7 +3594,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3740,7 +3798,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3836,7 +3896,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -3932,7 +3994,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4028,7 +4092,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4124,7 +4190,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4220,7 +4288,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4316,7 +4386,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4412,7 +4484,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4624,7 +4698,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4720,7 +4796,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4816,7 +4894,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -4912,7 +4992,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5008,7 +5090,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5104,7 +5188,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5200,7 +5286,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5296,7 +5384,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5613,7 +5703,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5709,7 +5801,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5805,7 +5899,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5901,7 +5997,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -5997,7 +6095,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -6093,7 +6193,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -6189,7 +6291,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -6579,7 +6683,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -6675,7 +6781,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -6771,7 +6879,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -6867,7 +6977,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -6963,7 +7075,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -7496,7 +7610,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -7592,7 +7708,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -7688,7 +7806,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -7784,7 +7904,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -7832,6 +7954,9 @@
                       "type": "boolean"
                     },
                     "canMap": {
+                      "type": "boolean"
+                    },
+                    "canSchedule": {
                       "type": "boolean"
                     },
                     "connections": {
@@ -7944,6 +8069,12 @@
                             },
                             "type": "array"
                           },
+                          "canAskAgain": {
+                            "type": "boolean"
+                          },
+                          "canSync": {
+                            "type": "boolean"
+                          },
                           "canUnlink": {
                             "type": "boolean"
                           },
@@ -8036,9 +8167,6 @@
                           "providerName": {
                             "type": "string"
                           },
-                          "running": {
-                            "type": "boolean"
-                          },
                           "sourceType": {
                             "type": "string"
                           },
@@ -8049,6 +8177,30 @@
                               "unlinked"
                             ],
                             "type": "string"
+                          },
+                          "syncFreeAt": {
+                            "anyOf": [
+                              {
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "syncRequestedAt": {
+                            "anyOf": [
+                              {
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "unlinkedAt": {
                             "anyOf": [
@@ -8075,14 +8227,46 @@
                           "unlinkedAt",
                           "linkedByMe",
                           "canUnlink",
+                          "canSync",
+                          "syncRequestedAt",
+                          "syncFreeAt",
+                          "canAskAgain",
                           "accounts",
-                          "running",
                           "lastBatch",
                           "forReview"
                         ],
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "importSchedule": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "isDefault": {
+                              "type": "boolean"
+                            },
+                            "schedule": {
+                              "enum": [
+                                "6h",
+                                "12h",
+                                "daily",
+                                "off"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "schedule",
+                            "isDefault"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "linkOn": {
                       "type": "boolean"
@@ -8136,6 +8320,8 @@
                   "required": [
                     "canLink",
                     "canMap",
+                    "canSchedule",
+                    "importSchedule",
                     "linkOn",
                     "providers",
                     "connections"
@@ -8228,7 +8414,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -8324,7 +8512,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -8420,7 +8610,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -8726,7 +8918,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -8822,7 +9016,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -8918,7 +9114,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9014,7 +9212,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9110,7 +9310,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9206,7 +9408,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9302,7 +9506,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9458,7 +9664,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9554,7 +9762,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9650,7 +9860,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9746,7 +9958,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -9767,6 +9981,497 @@
           }
         ],
         "summary": "Unlink a connection: stop its imports and ask the provider to revoke access; what was imported stays (owners, and managers on their own links, with a fresh confirmation)"
+      }
+    },
+    "/api/v1/entities/{id}/connections/{cid}/sync": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "requestedAt": {
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                      "type": "string"
+                    },
+                    "state": {
+                      "const": "queued",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "requestedAt"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Queued, or already pending"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such connection, the caller is below manager, or the connection is not linked"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "link_unhealthy: the link needs attention first"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": "provider_limit",
+                      "type": "string"
+                    },
+                    "retryAt": {
+                      "anyOf": [
+                        {
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "retryAt"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many (the route's limit), or provider_limit with retryAt: the provider's allowance frees at that time"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Sync now: ask the worker to import one connection on its next tick; one pending request at a time, within the provider's allowance (managers and owners)"
       }
     },
     "/api/v1/entities/{id}/copy-preview": {
@@ -9945,7 +10650,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -10041,7 +10748,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -10137,7 +10846,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -10354,7 +11065,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -10450,7 +11163,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -10546,7 +11261,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -10730,7 +11447,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -10826,7 +11545,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -10922,7 +11643,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -11018,7 +11741,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -11114,7 +11839,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -11354,7 +12081,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -11450,7 +12179,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -11546,7 +12277,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -11642,7 +12375,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -11738,7 +12473,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -11975,7 +12712,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12071,7 +12810,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12167,7 +12908,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12263,7 +13006,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12359,7 +13104,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12534,7 +13281,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12630,7 +13379,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12726,7 +13477,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12822,7 +13575,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -12975,7 +13730,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -13095,7 +13852,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -13191,7 +13950,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -13287,7 +14048,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -13477,7 +14240,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -13573,7 +14338,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -13669,7 +14436,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -13765,7 +14534,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -13861,7 +14632,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -14233,7 +15006,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -14329,7 +15104,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -14425,7 +15202,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -14521,7 +15300,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -14617,7 +15398,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -14734,7 +15517,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -14830,7 +15615,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -14947,7 +15734,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -15354,7 +16143,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -15450,7 +16241,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -15546,7 +16339,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -15642,7 +16437,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -15738,7 +16535,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -15834,7 +16633,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16068,7 +16869,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16164,7 +16967,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16260,7 +17065,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16356,7 +17163,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16452,7 +17261,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16548,7 +17359,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16644,7 +17457,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16740,7 +17555,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16863,7 +17680,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -16959,7 +17778,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -17055,7 +17876,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -17151,7 +17974,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -17247,7 +18072,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -17343,7 +18170,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -17655,7 +18484,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -17751,7 +18582,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -17847,7 +18680,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -17943,7 +18778,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18039,7 +18876,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18135,7 +18974,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18231,7 +19072,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18252,6 +19095,1013 @@
           }
         ],
         "summary": "Re-check an export's ledger head against the current ledger (owners; the body is the file's first line)"
+      }
+    },
+    "/api/v1/entities/{id}/import-schedule": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "isDefault": {
+                      "type": "boolean"
+                    },
+                    "schedule": {
+                      "enum": [
+                        "6h",
+                        "12h",
+                        "daily",
+                        "off"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "schedule",
+                    "isDefault"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The schedule"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, or the caller is below manager"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The entity's import schedule, and whether it is the default (managers and owners)"
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "schedule": {
+                    "enum": [
+                      "6h",
+                      "12h",
+                      "daily",
+                      "off"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "schedule"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "schedule": {
+                      "enum": [
+                        "6h",
+                        "12h",
+                        "daily",
+                        "off"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "schedule"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Saved"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid: the body is not exactly { schedule } with one of the four choices"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, or the caller is below manager"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "before_opening",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use",
+                        "unbalanced",
+                        "inactive_account",
+                        "not_postable",
+                        "future_date",
+                        "already_corrected",
+                        "opening_exists",
+                        "not_correctable",
+                        "not_adjustable",
+                        "before_feed",
+                        "in_feed_range",
+                        "hand_entry_after",
+                        "import_posted",
+                        "in_hand_range",
+                        "feed_overlap",
+                        "feed_open",
+                        "import_check",
+                        "ungroup_groups",
+                        "ungroup_unmatched",
+                        "combine_entries",
+                        "contra_has_entries",
+                        "contra_has_children",
+                        "contra_parent",
+                        "copy_source",
+                        "copy_too_large",
+                        "copy_row",
+                        "same_parent",
+                        "cycle",
+                        "wrong_class",
+                        "too_deep",
+                        "move_too_large",
+                        "preview_stale",
+                        "busy",
+                        "parent_inactive",
+                        "reserved_name",
+                        "bad_query",
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Choose the entity's import schedule: every 6 hours, every 12 hours, daily or off (managers and owners)"
       }
     },
     "/api/v1/entities/{id}/invitations": {
@@ -18431,7 +20281,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18527,7 +20379,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18623,7 +20477,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18790,7 +20646,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18886,7 +20744,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -18982,7 +20842,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -19078,7 +20940,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -19174,7 +21038,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -19270,7 +21136,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -19366,7 +21234,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -19755,7 +21625,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -19851,7 +21723,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -19947,7 +21821,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -20043,7 +21919,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -20139,7 +22017,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -20446,7 +22326,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -20542,7 +22424,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -20638,7 +22522,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -20734,7 +22620,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -20887,7 +22775,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -21007,7 +22897,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -21103,7 +22995,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -21256,7 +23150,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -21376,7 +23272,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -21631,7 +23529,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -21727,7 +23627,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -21823,7 +23725,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -21919,7 +23823,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -22072,7 +23978,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -22192,7 +24100,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -22288,7 +24198,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -22441,7 +24353,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -22561,7 +24475,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -23121,7 +25037,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -23217,7 +25135,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -23313,7 +25233,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -23409,7 +25331,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -23808,7 +25732,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -23904,7 +25830,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -24000,7 +25928,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -24096,7 +26026,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -24249,7 +26181,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -24369,7 +26303,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -24465,7 +26401,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -24618,7 +26556,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -24738,7 +26678,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -24978,7 +26920,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -25074,7 +27018,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -25170,7 +27116,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -25266,7 +27214,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -25419,7 +27369,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -25539,7 +27491,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -25635,7 +27589,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -25788,7 +27744,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -25908,7 +27866,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -26073,7 +28033,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -26169,7 +28131,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -26265,7 +28229,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -26426,7 +28392,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -26522,7 +28490,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -26618,7 +28588,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -26714,7 +28686,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -26810,7 +28784,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27019,7 +28995,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27115,7 +29093,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27211,7 +29191,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27307,7 +29289,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27403,7 +29387,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27499,7 +29485,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27669,7 +29657,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27765,7 +29755,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27861,7 +29853,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -27957,7 +29951,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -28053,7 +30049,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -28149,7 +30147,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -28245,7 +30245,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -28518,7 +30520,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -28614,7 +30618,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -28710,7 +30716,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -28806,7 +30814,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -28959,7 +30969,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     },
@@ -29079,7 +31091,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -29175,7 +31189,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -29271,7 +31287,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -29505,7 +31523,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -29601,7 +31621,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -29697,7 +31719,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -29895,7 +31919,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -29991,7 +32017,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30087,7 +32115,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30183,7 +32213,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30279,7 +32311,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30375,7 +32409,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30471,7 +32507,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30567,7 +32605,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30700,7 +32740,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30796,7 +32838,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30892,7 +32936,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -30988,7 +33034,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -31084,7 +33132,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -31180,7 +33230,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -31276,7 +33328,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -31445,7 +33499,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -31541,7 +33597,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -31637,7 +33695,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -31733,7 +33793,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -31914,7 +33976,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32010,7 +34074,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32147,7 +34213,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32243,7 +34311,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32339,7 +34409,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32435,7 +34507,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32616,7 +34690,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32712,7 +34788,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32881,7 +34959,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -32977,7 +35057,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33073,7 +35155,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33169,7 +35253,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33265,7 +35351,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33361,7 +35449,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33524,7 +35614,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33620,7 +35712,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33716,7 +35810,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33812,7 +35908,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -33908,7 +36006,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -34004,7 +36104,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -34139,7 +36241,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -34235,7 +36339,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -34331,7 +36437,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -34427,7 +36535,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -34523,7 +36633,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -34619,7 +36731,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -35126,7 +37240,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -35222,7 +37338,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -35318,7 +37436,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -35414,7 +37534,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -35510,7 +37632,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }
@@ -35606,7 +37730,9 @@
                         "parent_inactive",
                         "reserved_name",
                         "bad_query",
-                        "search_timeout"
+                        "search_timeout",
+                        "link_unhealthy",
+                        "provider_limit"
                       ],
                       "type": "string"
                     }

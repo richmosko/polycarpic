@@ -121,6 +121,8 @@ export const FEED_GRANTS = [
   'poly_govern routine app.audit_feed_range() [EXECUTE]',
   // POLY-253 (0064): the first import clears the feed-start mark the map set.
   'poly_worker column public.provider_account.first_import_from [UPDATE]',
+  // POLY-204 (0065): the schedule's audit trigger function is poly_govern's, as audit_feed_range
+  'poly_govern routine app.audit_import_schedule() [EXECUTE]',
 ];
 export const LOCK_GRANTS = ['poly_govern routine app.reset_pending(uuid) [EXECUTE]', 'poly_govern routine app.seat_locked(uuid,uuid) [EXECUTE]'];
 

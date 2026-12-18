@@ -171,6 +171,9 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
       // POLY-220: a valid move body, so the answer under test is the lock's and not the body check's
       'POST /custodial-accounts/[ca]/feed-start': { date: '2026-01-10', reason: 'Locked probe' },
       'PUT /drafts/[rawTransactionId]': { draftVersion: 1, lines: null, memo: null },
+      // POLY-204: Sync now takes an empty JSON body (the hooks answer a bodyless POST 415); the schedule a valid choice
+      'POST /connections/[cid]/sync': {},
+      'PUT /import-schedule': { schedule: 'daily' },
     };
   };
 
