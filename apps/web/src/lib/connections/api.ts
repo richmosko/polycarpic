@@ -61,7 +61,8 @@ export const needsStepUp = (a: { status: number; code: string | null }): boolean
 export type SyncAnswer = { requestedAt: string } | { retryAt: string } | null;
 const isoOf = (v: unknown): string | null => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
 export async function syncConnection(entity: string, connection: string, fetcher: typeof fetch = fetch): Promise<Answer<SyncAnswer>> {
-  const r = await call('POST', `${base(entity)}/connections/${encodeURIComponent(connection)}/sync`, undefined, fetcher);
+  // Every changing /api/v1 request is JSON (hooks.server.ts, 415 otherwise); the route reads no body, so it is empty.
+  const r = await call('POST', `${base(entity)}/connections/${encodeURIComponent(connection)}/sync`, {}, fetcher);
   const d = r.data as { requestedAt?: unknown; retryAt?: unknown } | null;
   const requestedAt = r.status === 202 ? isoOf(d?.requestedAt) : null;
   const retryAt = r.status === 429 && r.code === 'provider_limit' ? isoOf(d?.retryAt) : null;
