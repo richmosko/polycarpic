@@ -66,6 +66,26 @@ describe('raw_transaction.provider_category (§1, S14)', () => {
   });
 });
 
+// POLY-196 (d2a19d6fb): the bank-text class includes the tag block (U+E0000-E007F, outside the parity test's U+3000 bound). Mutant: the escape
+// in BANK_TEXT_CONTROLS mistyped, so a tag character is stored.
+describe('POLY-196: a tag character in a bank category is refused', () => {
+  it('raw_transaction: U+E0001 and U+E007F are refused 23514 on raw_transaction_provider_category_text_check; plain text passes  [red if: the tag block is not in the class]', () => {
+    const { ins } = bank();
+    expect(ins('FOOD').ok, 'control').toBe(true);
+    for (const ch of ['\u{E0001}', '\u{E007F}']) expectRefused(ins(`FO${ch}OD`), '23514', /^new row for relation "raw_transaction" violates check constraint "raw_transaction_provider_category_text_check"$/, ch.codePointAt(0)!.toString(16));
+  });
+  it('provider_category_map: the same two are refused 23514 on provider_category_map_category_text_check; plain text passes', async () => {
+    const e = await entityOfType(f, O, 'trust');
+    const cat = plantCategory(f.db, e, 'living_expense', 'Groceries', 'not_deductible');
+    const map = (pc: string) => f.tenant(O, (tx) => f.q(tx, `INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) VALUES ($1, 'fake', $2, $3) RETURNING id`, [e, pc, cat]));
+    await map('FOOD'); // control
+    for (const ch of ['\u{E0001}', '\u{E007F}']) {
+      const x = await fail(map(`FO${ch}OD`));
+      expect([x.code, x.message], ch.codePointAt(0)!.toString(16)).toEqual(['23514', 'new row for relation "provider_category_map" violates check constraint "provider_category_map_category_text_check"']);
+    }
+  });
+});
+
 describe('provider_category_map (§1, S19)', () => {
   const world = async () => {
     const e = await entityOfType(f, O, 'trust');
