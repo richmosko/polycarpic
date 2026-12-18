@@ -505,6 +505,8 @@
     },
     {
       "id": "sync-now",
+      "requires": ["app.request_sync"],
+      "definer": "app.request_sync",
       "action": "Sync now",
       "tables": [],
       "cells": {
@@ -512,9 +514,14 @@
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
-      "db": false,
-      "note": "enforced by: Enqueues a worker job and never opens the credential in web (TB-4). Rate-limited per connection (minimum interval set in INFRA) against provider quota and cost."
+      "probe": [
+        {
+          "op": "insert",
+          "table": "app.request_sync",
+          "sql": "select * from app.request_sync(:entity, (select id from public.provider_connection where entity_id = :entity and state = 'linked' and link_health = 'ok' limit 1))"
+        }
+      ],
+      "note": "enforced by: app.request_sync (POLY-204): manager or owner of the entity, seat not locked, connection linked (every refusal not_found), then health, then one pending request, then the provider's allowance less the schedule's reserve of 4 a day (provider_limit). Enqueues for the worker and never opens the credential in web (TB-4)."
     },
     {
       "id": "post-split-group-correct",
@@ -621,8 +628,14 @@
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
-      "note": "enforced by: UPDATE policy on the entity's import settings: manager+. The interval is bounded below by the same INFRA minimum as Sync now."
+      "probe": [
+        {
+          "op": "insert",
+          "table": "public.entity_import_settings",
+          "sql": "insert into public.entity_import_settings (entity_id, schedule) values (:entity, '12h') on conflict (entity_id) do update set schedule = excluded.schedule"
+        }
+      ],
+      "note": "enforced by: INSERT and UPDATE policies on entity_import_settings, has_role manager, with a signed-in session marker (POLY-204 SC3). Any member reads the value (D11). The choices are a CHECK: every 6 hours, every 12 hours, daily, off; none is under the provider floor."
     },
     {
       "id": "entity-metadata",
