@@ -1,17 +1,19 @@
 <script lang="ts">
-  // Change accounts… on an existing connection (DESIGN #change-accounts): the same rows as the connect dialog's second step, on what was saved.
-  // The server refuses a viewer; the page does not draw the control for one (seceng N28: mapping stays open on an unlinked connection too).
-  // A choice that opens a feed needs a Feed start, and opening or ending one asks for Confirm it's you (POLY-220 §2): one PATCH per account, the rest saved.
+  // Change accounts… on an existing connection (DESIGN 5.19 #change-accounts, #change-create): the same cards as New connection's second step, on
+  // what was saved. The server refuses a viewer; the page does not draw the control for one (seceng N28: mapping stays open on an unlinked connection too).
+  // A choice that opens a feed needs a Feed start, and opening or ending one asks for Confirm it's you once for the whole save (POLY-220 §2); a card
+  // that adds an account is created first and then linked. Only the changed cards are sent; a refused one says why on its card, the rest are saved.
   import ConfirmItsYou from '../second-step/ConfirmItsYou.svelte';
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
-  import { mapProviderAccount, needsStepUp } from './api';
-  import { CHANGE_LEAD, MAP_HELP_LEAD, MAP_HELP_TAIL, SAVE_FAILED } from './copy';
-  import { FEED_FIELD, feedStartHint, feedStartHintEmpty, feedStartProblem, NO_FEED_TARGET } from './feed-start';
+  import { warnFields } from '../custodial/create';
+  import { CHANGE_LEAD, maskOf, SAVE_FAILED } from './copy';
+  import { FEED_FIELD } from './feed-start';
   import Icon from '../shell/Icon.svelte';
-  import { longDate } from '../transactions/format';
   import Frame from './Frame.svelte';
   import MapRows from './MapRows.svelte';
-  import type { Connection, Target } from './types';
+  import { blockOf, CREATE, footerCount, initCards, MAP_MFA, needOf, partialBox, saveCheckAction, saveNote, sentStart, type Refusal } from './map-cards';
+  import { saveCards, type CardPlan } from './map-requests';
+  import type { Connection, MappedAccount, Target } from './types';
 
   type SecondStep = { on: boolean; hasPassword: boolean; hasApp: boolean; hasPasskey: boolean; resume: unknown };
   let {
@@ -28,75 +30,92 @@
   // svelte-ignore state_referenced_locally
   const fixed = c;
   // svelte-ignore state_referenced_locally
-  let choice = $state<Record<string, string>>(Object.fromEntries(fixed.accounts.map((a) => [a.id, a.tracked ? (a.custodialAccountId ?? '') : ''])));
-  let feedStarts = $state<Record<string, string>>({});
-  /** `hand_entry_after`: provider account → the day an entry by hand was posted meanwhile. */
-  let refused = $state<Record<string, string>>({});
-  let refusedNames = $state<{ name: string; date: string }[]>([]);
+  const opening = targets;
+  const today = new Date().toISOString().slice(0, 10);
+  const historyDays = fixed.historyDays ?? null;
+  /** A card starts on what was saved; one tracked with no custodial account yet starts by the preselection. */
+  const initial = (a: MappedAccount): string | null => (a.tracked ? a.custodialAccountId : '');
+  let cards = $state(initCards(fixed.accounts, opening, historyDays, today, fixed.providerName, initial));
+  let saved = $state<Record<string, { name: string; mask: string | null; added: boolean; feedStart: string | null }>>({});
+  let refusals = $state<Record<string, Refusal>>({});
+  let refusedDays = $state<Record<string, string>>({});
   let busy = $state(false);
   let error = $state(false);
   let tried = $state(false);
   let step = $state<'edit' | 'check' | 'setup'>('edit');
-  /** What the check is for: the first change that needs it, named in Confirm it's you. */
   let asking = $state('');
-  const today = new Date().toISOString().slice(0, 10);
-  const tracked = $derived(Object.values(choice).filter((v) => v !== '').length);
+  let warnedAt = 0;
+
   const target = (id: string) => targets.find((t) => t.id === id);
-
-  const changes = $derived(fixed.accounts.filter((a) => (choice[a.id] || null) !== a.custodialAccountId || a.tracked !== ((choice[a.id] || null) !== null)));
-  /** The account of a change that opens a feed (a custodial account with no open feed). */
-  const opening = (id: string) => {
-    const t = target(choice[id] ?? '');
-    return t && !t.feed?.openStart ? t : null;
+  /** The custodial account a card now points at: a created account's id once added, null for Not tracked or Create not yet added. */
+  const chosen = (a: MappedAccount) => {
+    const k = cards[a.id]!;
+    return k.choice === CREATE ? (k.createdId ?? CREATE) : k.choice || null;
   };
-  const ending = (a: (typeof fixed.accounts)[number]) => {
+  const changed = (a: MappedAccount) => chosen(a) !== (a.tracked ? a.custodialAccountId : null) || (a.tracked && a.custodialAccountId === null && chosen(a) === null);
+  const ending = (a: MappedAccount) => {
     const t = a.tracked && a.custodialAccountId ? target(a.custodialAccountId) : undefined;
-    const others = fixed.accounts.some((o) => o.id !== a.id && o.tracked && o.custodialAccountId === a.custodialAccountId && (choice[o.id] || null) === a.custodialAccountId);
-    return t?.feed?.openStart && !others && (choice[a.id] || null) !== a.custodialAccountId ? { name: t.name, start: t.feed.openStart } : null;
+    const others = fixed.accounts.some((o) => o.id !== a.id && o.tracked && o.custodialAccountId === a.custodialAccountId && chosen(o) === a.custodialAccountId);
+    return t?.feed?.openStart && !others && chosen(a) !== a.custodialAccountId ? t : null;
   };
-  const badStart = $derived(changes.find((a) => { const t = opening(a.id); return t && feedStartProblem(t.name, t.feed ?? NO_FEED_TARGET, feedStarts[a.id] ?? '', today) !== null; }) ?? null);
-  const startsFeed = $derived(changes.some((a) => opening(a.id)));
-  const endsFeed = $derived(changes.some((a) => ending(a)));
-  const hint = $derived.by(() => {
-    if (!badStart) return '';
-    const t = opening(badStart.id)!;
-    return (feedStarts[badStart.id] ?? '') === '' ? feedStartHintEmpty(t.name) : feedStartHint(t.name);
-  });
-  const stepUpLine = $derived(startsFeed ? FEED_FIELD.stepUpLine : endsFeed ? FEED_FIELD.endStepUpLine : '');
+  const pending = $derived(fixed.accounts.filter((a) => !saved[a.id] && changed(a)));
+  const needs = $derived(pending.map((a) => needOf(a.id, cards[a.id]!, targets, false)));
+  const adds = $derived(needs.filter((n) => n.adds).length);
+  const feeds = $derived(needs.filter((n) => n.opens).length);
+  const endsFeed = $derived(pending.some((a) => ending(a)));
+  const tracked = $derived(Object.values(cards).filter((k) => k.choice !== '').length);
+  const hint = $derived(tried ? blockOf(needs, cards, { historyDays, today, refusedDays }) : '');
+  const partial = $derived(Object.keys(saved).length > 0 && pending.length > 0);
+  const stepUpLine = $derived(feeds > 0 ? MAP_MFA : endsFeed ? FEED_FIELD.endStepUpLine : '');
 
-  async function save(checked = false) {
-    if (busy) return;
+  async function save(checked = false, e?: MouseEvent) {
+    if (busy || (e && e.detail >= 2 && Date.now() - warnedAt < 600)) return;
     tried = true;
-    if (badStart) return;
+    if (blockOf(needs, cards, { historyDays, today, refusedDays })) return;
+    const warn = needs.filter((n) => n.adds && warnFields(cards[n.id]!.create).length > 0 && !cards[n.id]!.warned?.length);
+    if (warn.length) {
+      for (const n of warn) Object.assign(cards[n.id]!, { warned: warnFields(cards[n.id]!.create), open: true });
+      warnedAt = Date.now();
+      return;
+    }
+    if (Date.now() - warnedAt < 600) return;
+    if (pending.length === 0) return onclose();
+    if (!checked) {
+      const end = pending.map(ending).find((t) => t);
+      asking = feeds > 0 || adds > 0 ? saveCheckAction(adds, feeds) : end ? FEED_FIELD.endStepUpAction(end.name) : 'Saving these changes';
+    }
+    const plans: CardPlan[] = needs.map((n) => {
+      const k = cards[n.id]!;
+      return { id: n.id, choice: k.choice, create: k.create, ...(k.createdId ? { createdId: k.createdId } : {}), ...(n.opens ? { feedStart: sentStart(k, historyDays, today) } : {}), name: n.name };
+    });
     busy = true;
     error = false;
-    refusedNames = [];
-    let failed = false;
-    for (const a of changes) {
-      const next = choice[a.id] || null;
-      const t = opening(a.id);
-      const r = await mapProviderAccount(entity, a.id, next, t ? feedStarts[a.id] : undefined);
-      if (r.status === 200) continue;
-      if (needsStepUp(r) && !checked) {
-        // Nothing is lost: the accounts before this one were saved, and the check retries from this one on.
-        const e = ending(a);
-        asking = t ? FEED_FIELD.stepUpAction(t.name, feedStarts[a.id]!) : e ? FEED_FIELD.endStepUpAction(e.name) : 'Saving this change';
-        busy = false;
-        step = secondStep && !secondStep.on ? 'setup' : 'check';
-        return;
-      }
-      if (r.status === 409 && r.code === 'hand_entry_after' && r.body?.date && t) {
-        refused[a.id] = r.body.date;
-        refusedNames = [...refusedNames, { name: t.name, date: r.body.date }];
-        continue;
-      }
-      failed = true;
-    }
+    for (const n of needs) delete refusals[n.id];
+    const run = await saveCards(entity, entityName, plans);
     busy = false;
+    for (const [id, cid] of Object.entries(run.created)) cards[id]!.createdId = cid;
+    for (const [id, o] of Object.entries(run.outcomes)) {
+      const k = cards[id]!;
+      if (o.status === 'saved') {
+        const t = target(k.choice);
+        saved[id] = o.custodialId === null ? { name: '', mask: null, added: false, feedStart: null } : { name: t?.name ?? k.create.name.trim(), mask: t ? t.mask : k.create.numberLast4 ? maskOf(k.create.numberLast4) : null, added: o.added, feedStart: o.feedStart };
+      } else {
+        refusals[id] = o.refusal;
+        if (o.refusal.kind === 'hand_entry_after') refusedDays[id] = o.refusal.date;
+      }
+    }
     onsaved();
-    if (failed) error = true;
-    else if (refusedNames.length === 0) onclose();
+    if (run.stepUp) {
+      if (checked || !secondStep) error = true;
+      else step = secondStep.on ? 'check' : 'setup';
+      return;
+    }
+    if (pending.length === 0) onclose();
   }
+  const note = $derived(saveNote(adds, feeds));
+  const btnText = 'hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
+  const btnMain = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50';
+  const first = (node: HTMLElement) => node.focus();
 </script>
 
 {#if step === 'check' && secondStep}
@@ -128,15 +147,19 @@
 {:else}
   <Frame title="Change where {fixed.providerName}’s accounts go" wide {busy} {returnFocus} {onclose}>
     <p class="text-muted-foreground mb-4 text-[13px]">{CHANGE_LEAD}</p>
-    {#each refusedNames as n (n.name)}
-      <div role="alert" class="border-border mb-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
-        <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
-        <p class="m-0"><strong>{n.name} was not linked.</strong> An entry by hand dated {longDate(n.date)} was posted on it after this opened, so its feed must start after that. Choose a later feed start, then save again. The other choices were saved.</p>
+    {#if partial}
+      {@const box = partialBox(Object.keys(saved).length, Object.keys(saved).length + pending.length)}
+      <div role="alert" tabindex="-1" use:first class="mb-4 grid grid-cols-[24px_1fr] gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3.5 outline-none [border-color:color-mix(in_srgb,var(--destructive)_40%,var(--card))] [background:color-mix(in_srgb,var(--destructive)_6%,var(--card))]">
+        <Icon name="circle-x" class="text-destructive mt-0.5 size-5" />
+        <p class="m-0 text-[15px] font-semibold">{box.title}</p>
+        <p class="col-start-2 m-0">{box.body}</p>
       </div>
-    {/each}
-    <MapRows provider={fixed.providerName} entity={entityName} accounts={fixed.accounts} {targets} bind:choice bind:feedStarts {refused} {today} {tried} disabled={busy} />
-    <p class="text-muted-foreground mt-3 text-[13px]">A tracked account’s transactions import into the custodial account you choose, from its <strong class="text-foreground font-semibold">feed start</strong> (the bank feed’s start date) on. Before that day its entries are kept by hand. <strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
-    {#if stepUpLine}<p class="text-muted-foreground mt-2 text-[13px]">{stepUpLine}</p>{/if}
+    {/if}
+    <MapRows provider={fixed.providerName} entity={entityName} accounts={fixed.accounts} {targets} bind:cards {historyDays} {today} {refusals} {refusedDays} {saved} arriving={Object.fromEntries(Object.entries(saved).flatMap(([id, v]) => (v.feedStart ? [[id, v.feedStart]] : [])))} {tried} disabled={busy} />
+    {#if !partial && (adds > 0 || feeds > 0)}
+      <p class="text-muted-foreground mt-1 mb-0 flex items-start gap-1.5 text-[13px]"><Icon name="info" class="mt-0.5 size-3.5 flex-none" /><span><strong class="text-foreground font-semibold">{note.strong}</strong>{note.rest}</span></p>
+    {/if}
+    {#if stepUpLine}<p class="text-muted-foreground mt-1.5 mb-0 flex items-center gap-1.5 text-[13px]"><Icon name="shield" class="size-3.5 flex-none" />{stepUpLine}</p>{/if}
     {#if error}
       <div role="alert" class="border-border mt-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
         <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
@@ -144,9 +167,10 @@
       </div>
     {/if}
     {#snippet footer()}
-      <span class="text-muted-foreground mr-auto text-[13px]">{hint || `${tracked} of ${fixed.accounts.length} tracked`}</span>
-      <button type="button" class="hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none" onclick={onclose}>Cancel</button>
-      <button type="button" aria-disabled={busy || badStart ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50" onclick={() => void save()}>Save</button>
+      <span class="text-muted-foreground mr-auto text-[13px]">{footerCount(tracked, fixed.accounts.length, adds, partial ? pending.length : null)}</span>
+      {#if hint}<span class="text-muted-foreground text-[13px]" id="change-hint">{hint}</span>{/if}
+      <button type="button" class={btnText} onclick={onclose}>{partial ? 'Close' : 'Cancel'}</button>
+      <button type="button" aria-disabled={busy || hint ? 'true' : undefined} aria-describedby={hint ? 'change-hint' : undefined} class={btnMain} onclick={(e) => void save(false, e)}>Save</button>
     {/snippet}
   </Frame>
 {/if}

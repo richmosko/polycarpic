@@ -1,6 +1,6 @@
 // POLY-194: the Connections page's sentences, word for word from DESIGN 5.19 (styled-screens/connections.html). Titles end [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
-import { unlinkingLine, unlinkingOffLine, unlinkingSlowLine, attention, badgeOf, dayOf, defaultTarget, lastSyncHead, linkErrorOf, metaLine, resultParts, timeOf, trackedLine, unlinkConsequences, unlinkedBanner, unlinkError } from './copy';
+import { unlinkingLine, unlinkingOffLine, unlinkingSlowLine, attention, badgeOf, dayOf, lastSyncHead, linkErrorOf, metaLine, resultParts, timeOf, trackedLine, unlinkConsequences, unlinkedBanner, unlinkError } from './copy';
 
 const now = new Date(2026, 11, 9, 12, 0);
 const at = (m: number, d: number, h = 9, min = 41) => new Date(2026, m, d, h, min).toISOString();
@@ -123,16 +123,5 @@ describe('the other words', () => {
     expect(linkErrorOf(503)).toBe('unavailable');
     expect(linkErrorOf(500)).toBe('failed');
     expect(linkErrorOf(0)).toBe('failed');
-  });
-  it('a mapping defaults to the custodial account with the same last four, else Not tracked [red if: an ambiguous match is picked]', () => {
-    const t = [
-      { id: 'a', mask: '··1234' },
-      { id: 'b', mask: '··5678' },
-      { id: 'c', mask: '··5678' },
-    ];
-    expect(defaultTarget('1234', t)).toBe('a');
-    expect(defaultTarget('5678', t)).toBeNull();
-    expect(defaultTarget('0000', t)).toBeNull();
-    expect(defaultTarget(null, t)).toBeNull();
   });
 });

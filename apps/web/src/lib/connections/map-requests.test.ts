@@ -1,6 +1,7 @@
 // POLY-194 ruling §6 (b018af35): what the map step sends. Titles end [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
-import { saveChoices, skipAll } from './map-requests';
+import { CREATE } from './map-cards';
+import { saveCards, saveChoices, skipAll } from './map-requests';
 
 const recorder = (status = 200) => {
   const sent: { url: string; method: string; body: unknown }[] = [];
@@ -32,5 +33,59 @@ describe('the map step’s requests', () => {
     const r = recorder();
     await skipAll('e', [], r.f);
     expect(r.sent).toEqual([]);
+  });
+});
+
+describe('Save card by card (POLY-253)', () => {
+  const script = (answers: [number, unknown][]) => {
+    const sent: { url: string; method: string; body: unknown }[] = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      sent.push({ url: String(url), method: init?.method ?? 'GET', body: JSON.parse(String(init?.body)) });
+      const [status, body] = answers.shift() ?? [200, {}];
+      return new Response(JSON.stringify(body), { status });
+    }) as typeof fetch;
+    return { sent, f };
+  };
+  const make = { name: 'Rewards Visa', institution: 'Persona 1', accountType: 'credit_card', numberLast4: '3096' };
+  it('creates, then maps the new account with its feed start [red if: the link goes before the create, or without the feed start]', async () => {
+    const r = script([[201, { id: 'new-1' }], [200, {}]]);
+    const run = await saveCards('e', 'Family Trust', [{ id: 'p1', choice: CREATE, create: make, feedStart: '2024-12-17', name: 'Rewards Visa' }], r.f);
+    expect(r.sent.map((s) => [s.method, s.url, s.body])).toEqual([
+      ['POST', '/api/v1/entities/e/custodial-accounts', make],
+      ['PATCH', `${base}/p1`, { custodialAccountId: 'new-1', feedStart: '2024-12-17' }],
+    ]);
+    expect(run.outcomes.p1).toEqual({ status: 'saved', custodialId: 'new-1', added: true, feedStart: '2024-12-17' });
+  });
+  it('an account added but not linked says so, and the next save links it without adding it again [red if: an account is added twice]', async () => {
+    const r = script([[201, { id: 'new-1' }], [500, {}]]);
+    const first = await saveCards('e', 'Family Trust', [{ id: 'p1', choice: CREATE, create: make, feedStart: '2024-12-17', name: 'Rewards Visa' }], r.f);
+    expect(first.outcomes.p1).toEqual({ status: 'refused', refusal: { kind: 'added_not_linked', name: 'Rewards Visa' }, createdId: 'new-1' });
+    const again = script([[200, {}]]);
+    await saveCards('e', 'Family Trust', [{ id: 'p1', choice: CREATE, create: make, createdId: 'new-1', feedStart: '2024-12-17', name: 'Rewards Visa' }], again.f);
+    expect(again.sent.map((s) => s.method)).toEqual(['PATCH']);
+  });
+  it('a refused card keeps its reason and the others are saved [red if: one refusal stops or hides the rest]', async () => {
+    const r = script([[409, { code: 'hand_entry_after', date: '2026-12-12' }], [200, {}]]);
+    const run = await saveCards('e', 'Family Trust', [
+      { id: 'p1', choice: 't1', feedStart: '2026-12-02', name: 'Primary Checking' },
+      { id: 'p2', choice: 't3', feedStart: '2024-12-17', name: 'Visa' },
+    ], r.f);
+    expect(run.outcomes.p1).toEqual({ status: 'refused', refusal: { kind: 'hand_entry_after', name: 'Primary Checking', date: '2026-12-12' } });
+    expect(run.outcomes.p2?.status).toBe('saved');
+  });
+  it('stops at a step-up so one check covers the rest, keeping what was added [red if: the save goes on past the check or forgets an added account]', async () => {
+    const r = script([[201, { id: 'new-1' }], [403, { code: 'step_up_required' }]]);
+    const run = await saveCards('e', 'Family Trust', [
+      { id: 'p1', choice: CREATE, create: make, feedStart: '2024-12-17', name: 'Rewards Visa' },
+      { id: 'p2', choice: 't3', feedStart: '2024-12-17', name: 'Visa' },
+    ], r.f);
+    expect(run).toEqual({ outcomes: {}, created: { p1: 'new-1' }, stepUp: true });
+    expect(r.sent).toHaveLength(2);
+  });
+  it('a refused create names the entity on not_found and adds nothing [red if: a map is sent after a refused create]', async () => {
+    const r = script([[404, { code: 'not_found' }]]);
+    const run = await saveCards('e', 'Family Trust', [{ id: 'p1', choice: CREATE, create: make, feedStart: '2024-12-17', name: 'Rewards Visa' }], r.f);
+    expect(run.outcomes.p1).toEqual({ status: 'refused', refusal: { kind: 'create_refused', entity: 'Family Trust' } });
+    expect(r.sent).toHaveLength(1);
   });
 });

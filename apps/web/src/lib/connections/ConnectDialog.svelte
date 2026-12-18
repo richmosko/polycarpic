@@ -6,8 +6,10 @@
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
   import { linkConnection, needsStepUp, type Linked } from './api';
-  import { saveChoices, skipAll } from './map-requests';
-  import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, defaultTarget, groupLabel, groupOrder, linkErrorOf, markOf, MAP_HELP_LEAD, MAP_HELP_TAIL, noCustodialTitle, NO_CUSTODIAL_LINK, NO_CUSTODIAL_MAP_1, NO_CUSTODIAL_MAP_2_LEAD, NO_CUSTODIAL_MAP_2_TAIL, stepUpAction, type ConnectError } from './copy';
+  import { warnFields } from '../custodial/create';
+  import { saveCards, skipAll, type CardPlan } from './map-requests';
+  import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, groupLabel, groupOrder, linkErrorOf, markOf, maskOf, stepUpAction, type ConnectError } from './copy';
+  import { blockOf, connectedToast, footerCount, initCards, MAP_MFA, needOf, NO_CUSTODIAL_NOTE, partialBox, saveCheckAction, saveNote, sentStart, type CardState, type Refusal } from './map-cards';
   import Frame from './Frame.svelte';
   import MapRows from './MapRows.svelte';
   import type { Provider, Target } from './types';
@@ -40,17 +42,24 @@
     onclose: () => void;
   } = $props();
 
-  type Step = 'provider' | 'discovering' | 'map' | 'none' | 'check' | 'setup';
+  type Step = 'provider' | 'discovering' | 'map' | 'none' | 'check' | 'setup' | 'save-check' | 'save-setup';
   let step = $state<Step>('provider');
   let picked = $state<string | null>(null);
   let query = $state('');
   let error = $state<ConnectError | null>(null);
   let linked = $state<Linked | null>(null);
-  let choice = $state<Record<string, string>>({});
+  let cards = $state<Record<string, CardState>>({});
   let saving = $state(false);
   let saveError = $state(false);
-  let feedStarts = $state<Record<string, string>>({});
   let tried = $state(false);
+  /** After a Save: each card saved, or refused with its reason (DESIGN 5.19 A refused row). */
+  let saved = $state<Record<string, { name: string; mask: string | null; added: boolean; feedStart: string | null }>>({});
+  let refusals = $state<Record<string, Refusal>>({});
+  let refusedDays = $state<Record<string, string>>({});
+  let checkAction = $state('');
+  let warnedAt = 0;
+  let addedTotal = 0;
+  const today = new Date().toISOString().slice(0, 10);
 
   const provider = $derived(providers.find((p) => p.id === picked) ?? null);
   const showSearch = $derived(providers.length > 6);
@@ -65,7 +74,14 @@
     for (const p of shown) by.set(p.group ?? '', [...(by.get(p.group ?? '') ?? []), p]);
     return [...by.entries()].sort((a, b) => groupOrder(a[0]) - groupOrder(b[0]));
   });
-  const trackedCount = $derived(Object.values(choice).filter((v) => v !== '').length);
+  const historyDays = $derived(linked?.historyDays ?? null);
+  const trackedCount = $derived(Object.values(cards).filter((c) => c.choice !== '').length);
+  const pending = $derived(linked ? linked.accounts.filter((a) => !saved[a.id]) : []);
+  const needs = $derived(pending.filter((a) => cards[a.id]).map((a) => needOf(a.id, cards[a.id]!, targets, false)));
+  const adds = $derived(needs.filter((n) => n.adds).length);
+  const feeds = $derived(needs.filter((n) => n.opens).length);
+  const hint = $derived(tried ? blockOf(needs, cards, { historyDays, today, refusedDays }) : '');
+  const partial = $derived(Object.keys(saved).length > 0 && pending.length > 0);
 
   async function go(checked: boolean) {
     if (!provider || step === 'discovering') return;
@@ -83,24 +99,58 @@
     }
     linked = r.body;
     onchanged();
-    choice = Object.fromEntries(r.body.accounts.map((a) => [a.id, defaultTarget(a.numberMask, targets) ?? '']));
+    cards = initCards(r.body.accounts, targets, r.body.historyDays, today, provider.name);
     step = r.body.accounts.length === 0 ? 'none' : 'map';
   }
 
-  async function save() {
-    if (saving || !linked) return;
+  // Save writes card by card, each card's create first and then its link; one Confirm it's you covers the whole save, and a card added before
+  // the check is linked after it, never added again (DESIGN 5.19).
+  async function save(checked = false, e?: MouseEvent) {
+    if (saving || !linked || (e && e.detail >= 2 && Date.now() - warnedAt < 600)) return;
     tried = true;
-    saving = true;
-    saveError = false;
-    // Every account is sent: Not tracked is a decision too, and the link's own default is tracked and unmapped (ruling §6).
-    const failed = !(await saveChoices(entity, linked.accounts.map((a) => a.id), choice, undefined, feedStarts));
-    saving = false;
-    onchanged();
-    if (failed) {
-      saveError = true;
+    if (blockOf(needs, cards, { historyDays, today, refusedDays })) return;
+    // R-41 (warn): a created account's name or institution holding a long run of digits is shown once; Save again sends it.
+    const warn = needs.filter((n) => n.adds && warnFields(cards[n.id]!.create).length > 0 && !cards[n.id]!.warned?.length);
+    if (warn.length) {
+      for (const n of warn) Object.assign(cards[n.id]!, { warned: warnFields(cards[n.id]!.create), open: true });
+      warnedAt = Date.now();
       return;
     }
-    finish(trackedCount);
+    if (Date.now() - warnedAt < 600) return;
+    if (!checked) checkAction = saveCheckAction(adds, feeds);
+    const plans: CardPlan[] = needs.map((n) => {
+      const c = cards[n.id]!;
+      return { id: n.id, choice: c.choice, create: c.create, ...(c.createdId ? { createdId: c.createdId } : {}), ...(n.opens ? { feedStart: sentStart(c, historyDays, today) } : {}), name: n.name };
+    });
+    saving = true;
+    saveError = false;
+    for (const n of needs) delete refusals[n.id];
+    const run = await saveCards(entity, entityName, plans);
+    saving = false;
+    for (const [id, cid] of Object.entries(run.created)) {
+      cards[id]!.createdId = cid;
+      addedTotal += 1;
+    }
+    for (const [id, o] of Object.entries(run.outcomes)) {
+      const c = cards[id]!;
+      if (o.status === 'saved') {
+        const t = targets.find((x) => x.id === c.choice);
+        saved[id] = o.custodialId === null ? { name: '', mask: null, added: false, feedStart: null } : { name: t?.name ?? c.create.name.trim(), mask: t ? t.mask : c.create.numberLast4 ? maskOf(c.create.numberLast4) : null, added: o.added, feedStart: o.feedStart };
+      } else {
+        refusals[id] = o.refusal;
+        if (o.refusal.kind === 'hand_entry_after') refusedDays[id] = o.refusal.date;
+      }
+    }
+    onchanged();
+    if (run.stepUp) {
+      if (checked || !secondStep) saveError = true;
+      else step = !secondStep.on ? 'save-setup' : 'save-check';
+      return;
+    }
+    if (pending.length === 0) {
+      ondone(connectedToast(provider?.name ?? 'The connection', trackedCount, addedTotal));
+      onclose();
+    }
   }
   const finish = (n: number) => {
     ondone(`${provider?.name ?? 'The connection'} connected: ${n} ${n === 1 ? 'account' : 'accounts'} tracked.`);
@@ -153,6 +203,32 @@
     onclose={() => {
       step = 'provider';
     }}
+  />
+{:else if step === 'save-check' && secondStep}
+  <ConfirmItsYou
+    action={checkAction}
+    confirmLabel="Save"
+    hasPassword={secondStep.hasPassword}
+    hasApp={secondStep.hasApp}
+    hasPasskey={secondStep.hasPasskey}
+    {returnFocus}
+    returnTo={{ key: 'connect', entity }}
+    comeBack="You come back to Connections; finish with Change accounts… on its card"
+    onconfirmed={() => {
+      step = 'map';
+      void save(true);
+    }}
+    onclose={() => (step = 'map')}
+  />
+{:else if step === 'save-setup' && secondStep}
+  <SecondStepSetup
+    resume={secondStep.resume as never}
+    hasPassword={secondStep.hasPassword}
+    onfinish={() => {
+      step = 'map';
+      void save(true);
+    }}
+    onclose={() => (step = 'map')}
   />
 {:else if step === 'provider' || step === 'discovering' || ((step === 'map' || step === 'none') && linked)}
   <!-- One dialog for the four steps, so its escape layer and focus trap are never swapped between steps. -->
@@ -209,20 +285,26 @@
       </div>
     {:else if step === 'map' && linked}
       <p class="text-muted-foreground mb-3 text-[13px]">Connected to {provider?.name}. It shared {linked.accounts.length} {linked.accounts.length === 1 ? 'account' : 'accounts'}.</p>
-      {#if targets.length === 0}
-        <div role="note" class="border-border mb-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
-          <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
-          <div>
-            <p class="m-0 font-semibold">{noCustodialTitle(entityName)}</p>
-            <p class="text-muted-foreground m-0">{NO_CUSTODIAL_MAP_1}</p>
-            <p class="text-muted-foreground m-0 mt-2">{NO_CUSTODIAL_MAP_2_LEAD}<a href="/custodial-accounts" class="text-foreground underline underline-offset-2">{NO_CUSTODIAL_LINK}</a>{NO_CUSTODIAL_MAP_2_TAIL}</p>
-          </div>
+      {#if partial}
+        {@const box = partialBox(Object.keys(saved).length, linked.accounts.length)}
+        <div role="alert" tabindex="-1" use:first class="mb-4 grid grid-cols-[24px_1fr] gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3.5 outline-none [border-color:color-mix(in_srgb,var(--destructive)_40%,var(--card))] [background:color-mix(in_srgb,var(--destructive)_6%,var(--card))]">
+          <Icon name="circle-x" class="text-destructive mt-0.5 size-5" />
+          <p class="m-0 text-[15px] font-semibold">{box.title}</p>
+          <p class="col-start-2 m-0">{box.body}</p>
         </div>
+      {:else if targets.length === 0}
+        <section aria-labelledby="map-none-t" class="border-border mb-4 grid grid-cols-[24px_1fr] gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3.5">
+          <Icon name="info" class="mt-0.5 size-5" />
+          <h3 id="map-none-t" class="m-0 text-[15px] font-semibold">{NO_CUSTODIAL_NOTE.title(entityName)}</h3>
+          <p class="col-start-2 m-0">{NO_CUSTODIAL_NOTE.body}</p>
+        </section>
       {/if}
-      <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:choice bind:feedStarts {tried} disabled={saving} />
-      {#if targets.length > 0}
-        <p class="text-muted-foreground mt-3 text-[13px]">{MAP_HELP_LEAD}<strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
+      <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:cards {historyDays} {today} {refusals} {refusedDays} {saved} arriving={Object.fromEntries(Object.entries(saved).flatMap(([id, v]) => (v.feedStart ? [[id, v.feedStart]] : [])))} {tried} disabled={saving} />
+      {#if !partial}
+        {@const note = saveNote(adds, feeds)}
+        <p class="text-muted-foreground mt-1 mb-0 flex items-start gap-1.5 text-[13px]"><Icon name="info" class="mt-0.5 size-3.5 flex-none" /><span><strong class="text-foreground font-semibold">{note.strong}</strong>{note.rest}</span></p>
       {/if}
+      {#if feeds > 0}<p class="text-muted-foreground mt-1.5 mb-0 flex items-center gap-1.5 text-[13px]"><Icon name="shield" class="size-3.5 flex-none" />{MAP_MFA}</p>{/if}
       {#if saveError}
         <div role="alert" class="border-border mt-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
           <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
@@ -248,13 +330,14 @@
         <button type="button" aria-disabled="true" class="{btnText} opacity-50">Skip for now</button>
         <button type="button" aria-disabled="true" class="{btnMain} opacity-50">Save</button>
       {:else if step === 'map'}
-        <span class="text-muted-foreground mr-auto text-[13px]">{trackedCount} of {linked?.accounts.length} tracked</span>
-        {#if targets.length === 0}
-          <button type="button" class={btnMain} aria-disabled={saving ? 'true' : undefined} onclick={() => void skip()}>Done</button>
+        <span class="text-muted-foreground mr-auto text-[13px]">{footerCount(trackedCount, linked?.accounts.length ?? 0, adds, partial ? pending.length : null)}</span>
+        {#if hint}<span class="text-muted-foreground text-[13px]" id="map-hint">{hint}</span>{/if}
+        {#if partial}
+          <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => !saving && closeUnsaved()}>Close</button>
         {:else}
           <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => void skip()}>Skip for now</button>
-          <button type="button" class={btnMain} aria-disabled={saving ? 'true' : undefined} onclick={save}>Save</button>
         {/if}
+        <button type="button" class={btnMain} aria-disabled={saving || hint ? 'true' : undefined} aria-describedby={hint ? 'map-hint' : undefined} onclick={(e) => void save(false, e)}>Save</button>
       {:else if step === 'none'}
         <button type="button" class={btnText} onclick={onclose}>Close</button>
         <button
