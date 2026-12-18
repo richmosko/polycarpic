@@ -10,8 +10,8 @@ export class ParseError extends Error {
   }
 }
 
-/** The format is not one this parser knows: answered `unknown_format`. */
-export class UnknownFormat extends Error {
+/** The format is not one this parser knows: answered `unknown_format`. A ParseError, raised before the body is read. */
+export class UnknownFormat extends ParseError {
   constructor() {
     super('unknown format');
     this.name = 'UnknownFormat';

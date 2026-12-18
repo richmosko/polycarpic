@@ -19,6 +19,8 @@ export interface RowAsk {
 
 /** A row the writer accepted: cleaned, typed, with no key it did not set. */
 export interface CleanRow {
+  /** The ref asked for; a row for any other account was refused (row_account). */
+  providerAccountRef: string;
   postedDate: string;
   amount: string;
   currency: string;
@@ -59,12 +61,15 @@ const isCalendarDate = (s: string): boolean => {
   return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
 };
 
-/** A payload value: JSON types only, depth bounded, every key and string well-formed and free of U+0000. Recursion stops at the cap. */
+/**
+ * A payload value: JSON types only, every key and string well-formed and free of U+0000, and at most 32 nested objects or arrays (a scalar
+ * adds no depth). The walk stops at the 33rd container, so a 10,000-deep payload is refused, never a RangeError.
+ */
 function payloadOk(v: unknown, depth: number): boolean {
-  if (depth > PAYLOAD_MAX_DEPTH) return false;
   if (v === null || typeof v === 'boolean') return true;
   if (typeof v === 'number') return Number.isFinite(v);
   if (typeof v === 'string') return wellFormed(v) && !v.includes('\u0000');
+  if (depth > PAYLOAD_MAX_DEPTH) return false;
   if (Array.isArray(v)) return v.every((x) => payloadOk(x, depth + 1));
   if (!isPlainObject(v)) return false;
   for (const k of Object.keys(v)) {
@@ -79,8 +84,8 @@ const refuse = (code: RowRefusal, field: string | null): One => ({ ok: false, co
 
 function checkRow(v: unknown, ask: RowAsk): One {
   if (!isPlainObject(v)) return refuse('row_shape', null);
-  // An unknown key is hostile text: its name is never reported (the log carries field names from this module's own list only).
-  for (const k of Object.keys(v)) if (!KNOWN.has(k)) return refuse('row_shape', null);
+  // An unknown key is named in the result; the log line keeps a field only when it is one of this module's own names (its schema's enum).
+  for (const k of Object.keys(v)) if (!KNOWN.has(k)) return refuse('row_shape', k);
   for (const k of REQUIRED) if (!Object.hasOwn(v, k)) return refuse('row_shape', k);
   for (const k of ['providerAccountRef', 'postedDate', 'amount', 'currency', 'payee', 'memo'] as const) if (typeof v[k] !== 'string') return refuse('row_shape', k);
   if (v.providerTxnId !== null && typeof v.providerTxnId !== 'string') return refuse('row_shape', 'providerTxnId');
@@ -116,7 +121,7 @@ function checkRow(v: unknown, ask: RowAsk): One {
   const cat = category === null ? '' : cleanBankText(category, CATEGORY_MAX).trim();
   return {
     ok: true,
-    row: { postedDate, amount, currency, payee, memo, providerTxnId: txnId, providerCategory: cat === '' ? null : cat, payload },
+    row: { providerAccountRef: ref, postedDate, amount, currency, payee, memo, providerTxnId: txnId, providerCategory: cat === '' ? null : cat, payload },
   };
 }
 

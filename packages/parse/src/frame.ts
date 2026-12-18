@@ -60,10 +60,24 @@ export function byteReader(source: AsyncIterable<Uint8Array>): ByteReader {
   };
 }
 
-export async function readFrame(stream: ByteReader, max: number): Promise<Uint8Array> {
-  const len = new DataView((await stream.read(4)).buffer).getUint32(0, false);
+const readers = new WeakMap<object, ByteReader>();
+const isByteReader = (s: unknown): s is ByteReader => typeof (s as { read?: unknown }).read === 'function' && !(Symbol.asyncIterator in (s as object));
+
+/**
+ * One frame from a byte source: a node Readable (or any async byte iterable) or a ByteReader. Successive calls on one source continue where
+ * the last frame ended. A length over `max` is refused from the prefix alone, before any body byte is read.
+ */
+export async function readFrame(stream: ByteReader | AsyncIterable<Uint8Array>, max: number): Promise<Uint8Array> {
+  let reader: ByteReader;
+  if (isByteReader(stream)) reader = stream;
+  else {
+    reader = readers.get(stream) ?? byteReader(stream);
+    readers.set(stream, reader);
+  }
+  const p = await reader.read(4);
+  const len = new DataView(p.buffer, p.byteOffset, 4).getUint32(0, false);
   if (len > max) throw new FrameTooLarge(len);
-  return stream.read(len);
+  return reader.read(len);
 }
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });

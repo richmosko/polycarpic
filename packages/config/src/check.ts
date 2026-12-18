@@ -86,7 +86,8 @@ function providersOf(
 }
 
 const APP_ENVS = ['development', 'staging', 'production'] as const;
-const DB_USER: Record<Service, string> = { web: 'poly_app', auth: 'poly_auth', worker: 'poly_worker', migrate: 'poly_migrator', operator: 'poly_operator' };
+/** The parser has no database user: it never connects (POLY-196), so any DATABASE_USER is refused for it. */
+const DB_USER: Record<Service, string | null> = { web: 'poly_app', auth: 'poly_auth', worker: 'poly_worker', migrate: 'poly_migrator', operator: 'poly_operator', parser: null };
 const SSLMODES = ['disable', 'require', 'verify-full'];
 const MAX_SECRET_BYTES = 64 * 1024;
 /** Hosts that are never on the public DNS even where the public suffix list knows the final label. */
@@ -212,7 +213,9 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   if (!set('DATABASE_HOST')) add('DATABASE_HOST', 'not_set', 'DATABASE_HOST is not set');
   if (!set('DATABASE_NAME')) add('DATABASE_NAME', 'not_set', 'DATABASE_NAME is not set');
   if (env.DATABASE_PORT !== undefined && !/^\d+$/.test(env.DATABASE_PORT)) add('DATABASE_PORT', 'invalid', 'DATABASE_PORT must be an integer');
-  if (env.DATABASE_USER !== DB_USER[service]) add('DATABASE_USER', 'invalid', `DATABASE_USER must be ${DB_USER[service]}`);
+  const dbUser = DB_USER[service];
+  if (dbUser === null) add('DATABASE_USER', 'forbidden', `the ${service} has no database user`);
+  else if (env.DATABASE_USER !== dbUser) add('DATABASE_USER', 'invalid', `DATABASE_USER must be ${dbUser}`);
   if (!env.DATABASE_SSLMODE || !SSLMODES.includes(env.DATABASE_SSLMODE)) add('DATABASE_SSLMODE', 'invalid', `DATABASE_SSLMODE must be one of ${SSLMODES.join(' | ')}`);
 
   // plain-variable fallbacks, refused in every APP_ENV (S-2)
@@ -274,7 +277,7 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   // a unix socket address (107 bytes). Every other service refuses it.
   let parserSocket: string | undefined;
   const sock = set('PARSER_SOCKET');
-  if (service !== 'worker') {
+  if (service !== 'worker' && service !== 'parser') {
     if (sock !== undefined) add('PARSER_SOCKET', 'forbidden', `PARSER_SOCKET must not be set for ${service}`);
   } else if (sock === undefined) add('PARSER_SOCKET', 'not_set', 'PARSER_SOCKET is not set');
   else if (!sock.startsWith('/') || /[\s\0]/.test(sock) || Buffer.byteLength(sock) > 107) add('PARSER_SOCKET', 'invalid', 'PARSER_SOCKET must be an absolute socket path');

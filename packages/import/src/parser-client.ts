@@ -54,10 +54,12 @@ export function socketTransport(path: string, maxAnswer: number = PARSER_ANSWER_
             finish(null, buf.slice(4));
           }
         });
-        sock.on('end', () => finish(new ImportFailure(buf.length === 0 ? 'parser_crashed' : 'answer_invalid')));
+        // A close before a whole answer frame is answer_invalid, whether or not any byte came: an empty answer never reads as no rows.
+        sock.on('end', () => finish(new ImportFailure('answer_invalid')));
+        sock.on('close', () => finish(new ImportFailure('answer_invalid')));
         sock.on('error', (e: NodeJS.ErrnoException) => {
           if (buf.length === 0 && e.code !== undefined && UNAVAILABLE.has(e.code)) return finish(new ImportFailure('parser_unavailable'));
-          finish(new ImportFailure(buf.length === 0 ? 'parser_crashed' : 'answer_invalid'));
+          finish(new ImportFailure('answer_invalid'));
         });
       });
     },

@@ -201,7 +201,8 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
           if (busy) return void sock.end(answerBytes(header.id, { ok: false, code: 'parser_busy' }));
           busy = claimed = true;
         }
-        body = await readFrame(reader, PARSER_INPUT_MAX_BYTES);
+        // A ping is its header alone; a request's body is the second frame.
+        body = header.kind === 'ping' ? new Uint8Array(0) : await readFrame(reader, PARSER_INPUT_MAX_BYTES);
       } catch (e) {
         const id = header?.id ?? NIL_ID;
         if (e instanceof FrameTooLarge && header !== null) return void sock.end(answerBytes(id, { ok: false, code: 'input_too_large' }));

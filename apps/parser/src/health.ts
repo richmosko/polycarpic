@@ -16,7 +16,6 @@ export async function ping(socketPath: string, deadlineMs: number = HEALTH_DEADL
       sock.once('error', reject);
     });
     sock.write(encodeFrame(encodeJson({ v: 1, id, kind: 'ping' })));
-    sock.write(encodeFrame(new Uint8Array(0)));
     const a = decodeJson(await readFrame(byteReader(sock), 4_096)) as Record<string, unknown>;
     return a.v === 1 && a.id === id && (a.ok === true || (a.ok === false && a.code === 'parser_busy'));
   } catch {

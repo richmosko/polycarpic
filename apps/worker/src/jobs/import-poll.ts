@@ -4,7 +4,7 @@
 import type { Fields } from '@poly/config/log';
 import { withSystem } from '@poly/db';
 import { readSchedule, type ScheduleRow } from '@poly/db/schedule';
-import { ImportFailure, ingest, isImportSchedule, providerSyncAllowance, recordFailedBatch, SYNC_RESERVE_PER_DAY, type FailureRecord, type ParserTransport, type Range } from '@poly/import';
+import { ImportFailure, ingest, socketTransport, isImportSchedule, providerSyncAllowance, recordFailedBatch, SYNC_RESERVE_PER_DAY, type FailureRecord, type ParserTransport, type Range } from '@poly/import';
 import { jobAttempts, later, type AttemptLog } from './import-attempts.ts';
 import { isDue } from './import-due.ts';
 import { createOpener } from '@poly/secrets/open';
@@ -53,21 +53,31 @@ export function rowDue(row: ScheduleRow, now: Date, attempts: AttemptLog): boole
   return isDue(setting, later(row.lastRunAt, attempts.latest(row.connectionId, 1)), now);
 }
 
+/** The row fields a log line may name: an unknown key from a row is hostile text and is never logged (SC9). */
+const ROW_FIELDS = new Set(['providerAccountRef', 'postedDate', 'amount', 'currency', 'payee', 'memo', 'providerTxnId', 'providerCategory', 'payload']);
+
 /** The run's failure fields for the log: the code, the rows refused, and the first refused row's index and field, never a value. */
 function failureFields(e: unknown): Fields {
   const f = failureOf(e);
   const first = e instanceof ImportFailure ? e.first : null;
-  return { failure_code: f.code, ...(f.rows === null ? {} : { failure_rows: f.rows }), ...(first ? { index: first.index, ...(first.field === null ? {} : { field: first.field }) } : {}) };
+  const field = first?.field != null && ROW_FIELDS.has(first.field) ? { field: first.field } : {};
+  return { failure_code: f.code, ...(f.rows === null ? {} : { failure_rows: f.rows }), ...(first ? { index: first.index, ...field } : {}) };
 }
 
-/** No transport given: every run fails `parser_unavailable`. Never a parse in this process (POLY-196 C9). */
+/** No socket configured: every run fails `parser_unavailable`. Never a parse in this process (POLY-196 C9). */
 export const NO_PARSER: ParserTransport = {
   exchange: async () => {
     throw new ImportFailure('parser_unavailable');
   },
 };
 
-export async function importPoll(log: JobLog, now: Date = new Date(), attempts: AttemptLog = jobAttempts, transport: ParserTransport = NO_PARSER): Promise<Fields> {
+/** The run's transport: the sandbox socket named by PARSER_SOCKET (check-config refuses a worker without it), read at the run. */
+const runTransport = (): ParserTransport => {
+  const path = process.env.PARSER_SOCKET;
+  return path ? socketTransport(path) : NO_PARSER;
+};
+
+export async function importPoll(log: JobLog, now: Date = new Date(), attempts: AttemptLog = jobAttempts, transport: ParserTransport = runTransport()): Promise<Fields> {
   const targets = (await readSchedule()).filter((row) => rowDue(row, now, attempts));
   const range = lastDays(now, WINDOW_DAYS);
   let polled = 0;
