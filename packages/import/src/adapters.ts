@@ -62,9 +62,9 @@ export function providerHistoryDays(provider: string): number | null {
   return LINKABLE_PROVIDERS.find((p) => p.id === provider)?.historyDays ?? null;
 }
 
-/** The sync allowance a provider declares; an id outside the registry gets UNKNOWN_PROVIDER_SYNC. */
+/** The sync allowance a provider declares; the fake family (`fake`, `fake-*`) as the database's function, any other id UNKNOWN_PROVIDER_SYNC. */
 export function providerSyncAllowance(provider: string): SyncAllowance {
-  return LINKABLE_PROVIDERS.find((p) => p.id === provider)?.sync ?? UNKNOWN_PROVIDER_SYNC;
+  return LINKABLE_PROVIDERS.find((p) => p.id === provider)?.sync ?? (isFakeProvider(provider) ? FAKE_SYNC : UNKNOWN_PROVIDER_SYNC);
 }
 
 export const isLinkableProvider = (id: string): id is LinkableProviderId => LINKABLE_PROVIDERS.some((p) => p.id === id);

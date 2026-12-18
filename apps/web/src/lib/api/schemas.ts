@@ -160,14 +160,19 @@ export const connectionView = z.strictObject({
   unlinkedAt: z.iso.datetime().nullable(),
   linkedByMe: z.boolean(),
   canUnlink: z.boolean(),
+  canSync: z.boolean(),
+  syncRequestedAt: z.iso.datetime().nullable(),
+  syncFreeAt: z.iso.datetime().nullable(),
+  canAskAgain: z.boolean(),
   accounts: providerAccount.array(),
-  running: z.boolean(),
   lastBatch: z.strictObject({ status: z.string(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), inserted: z.number().int(), duplicate: z.number().int() }).nullable(),
   forReview: z.number().int().min(0),
 });
 export const connectionsPageBody = z.strictObject({
   canLink: z.boolean(),
   canMap: z.boolean(),
+  canSchedule: z.boolean(),
+  importSchedule: z.strictObject({ schedule: z.enum(['6h', '12h', 'daily', 'off']), isDefault: z.boolean() }).nullable(),
   linkOn: z.boolean(),
   providers: z.strictObject({ id: z.string(), name: z.string(), description: z.string(), group: z.enum(['bank', 'file', 'test']), historyDays }).array(),
   connections: connectionView.array(),
@@ -322,6 +327,9 @@ export const ERROR_CODES = [
   // POLY-225 §4: header search's query outside 2 to 100 characters or a body off its shape, and its 3 s limit
   'bad_query',
   'search_timeout',
+  // POLY-204 §3: Sync now on a connection whose link needs attention, and the provider's spent allowance (its body also carries retryAt)
+  'link_unhealthy',
+  'provider_limit',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */

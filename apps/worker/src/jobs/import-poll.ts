@@ -1,10 +1,11 @@
-// The import poll (POLY-64 ruling §5). Each run reads the schedule (the only read before a marker exists), and for every target builds two
+// The import poll (POLY-64 ruling §5; POLY-204 R4: each tick runs only the rows isDue admits). Each run reads the schedule (the only read before a marker exists), and for every target builds two
 // openers (K6): one for the sealed job grant, which never leaves this module, and one for the credential, which goes to `ingest`. The grant
 // is opened inside `use`, handed to withSystem as the bytes the opener gave, and zeroed by the opener when the callback settles (K9, RC8).
 import type { Fields } from '@poly/config/log';
 import { withSystem } from '@poly/db';
 import { readSchedule, type ScheduleRow } from '@poly/db/schedule';
-import { ingest, recordFailedBatch, type Range } from '@poly/import';
+import { ingest, isImportSchedule, providerSyncAllowance, recordFailedBatch, type Range } from '@poly/import';
+import { isDue } from './import-due.ts';
 import { createOpener } from '@poly/secrets/open';
 import type { JobLog } from './schedule.ts';
 
@@ -30,8 +31,15 @@ async function pollOne(row: ScheduleRow, range: Range): Promise<void> {
   });
 }
 
+/** POLY-204 R4: whether this tick runs the row, from the database's facts and the worker's clock. A schedule outside the set runs nothing. */
+export function rowDue(row: ScheduleRow, now: Date): boolean {
+  if (!isImportSchedule(row.schedule)) return false;
+  const setting = { schedule: row.schedule, syncRequested: row.syncRequested, firstImportPending: row.firstImportPending, allowanceRunAt: row.allowanceRunAt, allowance: providerSyncAllowance(row.provider) };
+  return isDue(setting, row.lastRunAt, now);
+}
+
 export async function importPoll(log: JobLog, now: Date = new Date()): Promise<Fields> {
-  const targets = await readSchedule();
+  const targets = (await readSchedule()).filter((row) => rowDue(row, now));
   const range = lastDays(now, WINDOW_DAYS);
   let polled = 0;
   let failed = 0;

@@ -56,7 +56,8 @@ export const providerAccount = pgTable(
     providerAccountRef: text('provider_account_ref').notNull(),
     name: text('name').notNull(),
     numberMask: text('number_mask'),
-    tracked: boolean('tracked').notNull().default(true),
+    // POLY-204: not tracked until the user chooses (the map sets it).
+    tracked: boolean('tracked').notNull().default(false),
     custodialAccountId: uuid('custodial_account_id'),
     // POLY-253 (migration 0064): the account type and institution the provider sent, both untrusted and bounded; the feed start the first import reads from.
     accountType: text('account_type'),
@@ -95,6 +96,8 @@ export const importBatch = pgTable(
     unique('import_batch_entity_id_connection_id_id_key').on(t.entityId, t.connectionId, t.id),
     check('import_batch_status_check', sql`${t.status} IN ('running','done','failed')`),
     check('import_batch_counts_check', sql`${t.inserted} >= 0 AND ${t.duplicate} >= 0`),
+    // POLY-204: the due read's last runs per connection.
+    index('import_batch_connection_started_idx').on(t.connectionId, t.startedAt.desc()),
   ],
 ).enableRLS();
 
@@ -218,6 +221,17 @@ export const providerCategoryMap = pgTable(
     check('provider_category_map_category_text_check', sql`${t.providerCategory} !~ ${TEXT_CONTROLS}`),
     check('provider_category_map_version_check', sql`${t.version} >= 1`),
   ],
+).enableRLS();
+
+// POLY-204 ruling §3: an entity's import schedule. Choices only: an entity with no row runs on '6h'. Rules, audit and write_seq in 0065.
+export const entityImportSettings = pgTable(
+  'entity_import_settings',
+  {
+    entityId: uuid('entity_id').primaryKey().references(() => entity.id),
+    schedule: text('schedule').notNull(),
+    updatedAt: tstz('updated_at').defaultNow().notNull(),
+  },
+  (t) => [check('entity_import_settings_schedule_check', sql`${t.schedule} IN ('6h','12h','daily','off')`)],
 ).enableRLS();
 
 // POLY-220 ruling §3.1: one row per version of one custodial feed range. Insert-only; app.guard_feed_range() and the definers in
