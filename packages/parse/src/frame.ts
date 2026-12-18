@@ -36,26 +36,58 @@ export function encodeFrame(bytes: Uint8Array): Uint8Array {
 
 /** Reads exact byte counts from an async byte source, keeping what is left over for the next read. */
 export interface ByteReader {
-  /** Exactly `n` bytes, or FrameTruncated when the source ends first. */
+  /** Exactly `n` bytes in one new buffer (one copy, never a growing re-copy), or FrameTruncated when the source ends first. */
   read(n: number): Promise<Uint8Array>;
+  /** Exactly `n` bytes as they arrive, never gathered: for relaying a body without holding it. FrameTruncated when the source ends first. */
+  stream(n: number): AsyncGenerator<Uint8Array>;
 }
 
+/** POLY-196 Addendum 3: a chunk queue; bytes are copied once, into the buffer `read` returns, so memory is linear in the frame. */
 export function byteReader(source: AsyncIterable<Uint8Array>): ByteReader {
   const it = source[Symbol.asyncIterator]();
-  let buf = new Uint8Array(0);
+  const chunks: Uint8Array[] = [];
+  let have = 0;
+  const pull = async (): Promise<void> => {
+    const r = await it.next();
+    if (r.done) throw new FrameTruncated();
+    if (r.value.length > 0) {
+      chunks.push(r.value);
+      have += r.value.length;
+    }
+  };
   return {
     async read(n) {
-      while (buf.length < n) {
-        const r = await it.next();
-        if (r.done) throw new FrameTruncated();
-        const next = new Uint8Array(buf.length + r.value.length);
-        next.set(buf, 0);
-        next.set(r.value, buf.length);
-        buf = next;
+      while (have < n) await pull();
+      const out = new Uint8Array(n);
+      let off = 0;
+      while (off < n) {
+        const c = chunks[0]!;
+        const take = Math.min(c.length, n - off);
+        out.set(take === c.length ? c : c.subarray(0, take), off);
+        off += take;
+        if (take === c.length) chunks.shift();
+        else chunks[0] = c.subarray(take);
       }
-      const out = buf.slice(0, n);
-      buf = buf.slice(n);
+      have -= n;
       return out;
+    },
+    async *stream(n) {
+      let left = n;
+      while (left > 0) {
+        if (chunks.length === 0) await pull();
+        const c = chunks.shift()!;
+        if (c.length <= left) {
+          have -= c.length;
+          left -= c.length;
+          yield c;
+        } else {
+          chunks.unshift(c.subarray(left));
+          have -= left;
+          const part = c.subarray(0, left);
+          left = 0;
+          yield part;
+        }
+      }
     },
   };
 }

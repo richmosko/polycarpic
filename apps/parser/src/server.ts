@@ -22,6 +22,7 @@ import {
   PARSER_INPUT_MAX_BYTES,
   readFrame,
   readHeader,
+  type ByteReader,
   type ParseHeader,
   type ParserRefusal,
 } from '@poly/parse';
@@ -126,8 +127,21 @@ const killGroup = (child: ChildProcess): void => {
   }
 };
 
-/** Runs one child over one request; resolves with the bytes to relay (an answer frame, or an over-cap prefix alone). */
-function runChild(script: string, deadlineMs: number, header: ParseHeader, body: Uint8Array, started: (child: ChildProcess) => void): Promise<Uint8Array> {
+/**
+ * Runs one child over one request (POLY-196 Addendum 3). The server holds neither the body nor the answer: the body's bytes are piped from
+ * the socket to the child's stdin as they arrive, and the answer's from the child's stdout to the socket, with backpressure both ways. A
+ * failure before any answer byte is relayed is answered with its code; after, the socket is destroyed (the worker reads answer_invalid).
+ */
+function runChild(
+  script: string,
+  deadlineMs: number,
+  header: ParseHeader,
+  bodyLen: number,
+  reader: ByteReader,
+  sock: Socket,
+  started: (child: ChildProcess) => void,
+  bodyRead: () => void,
+): Promise<void> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [`--max-old-space-size=${PARSER_CHILD_HEAP_MB}`, '--v8-pool-size=1', '--disallow-code-generation-from-strings', script], {
       env: {},
@@ -137,30 +151,73 @@ function runChild(script: string, deadlineMs: number, header: ParseHeader, body:
     });
     started(child);
     let settled = false;
-    let buf = Buffer.alloc(0);
+    let head: Buffer | null = Buffer.alloc(0);
     let want = -1;
-    const done = (bytes: Uint8Array): void => {
+    let relayed = 0;
+    const finish = (answer: Uint8Array | null): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       killGroup(child);
-      resolve(bytes);
+      if (want >= 0 && relayed === 4 + want) sock.end();
+      else if (relayed === 0 && answer !== null) sock.end(answer);
+      else sock.destroy();
+      resolve();
     };
-    const timer = setTimeout(() => done(answerBytes(header.id, { ok: false, code: 'parser_timeout' })), deadlineMs);
-    child.stdout!.on('data', (chunk: Buffer) => {
-      buf = Buffer.concat([buf, chunk]);
-      if (want < 0 && buf.length >= 4) {
-        want = buf.readUInt32BE(0);
+    const timer = setTimeout(() => finish(answerBytes(header.id, { ok: false, code: 'parser_timeout' })), deadlineMs);
+    const crashed = (): void => finish(answerBytes(header.id, { ok: false, code: 'parser_crashed' }));
+    sock.once('close', () => finish(null));
+
+    child.stdout!.on('data', (data: Buffer) => {
+      if (settled) return;
+      let chunk = data;
+      if (head !== null) {
+        head = Buffer.concat([head, data]);
+        if (head.length < 4) return;
+        want = head.readUInt32BE(0);
+        chunk = head;
+        head = null;
         // Over the answer cap: the prefix alone is relayed; the worker refuses it as answer_too_large before reading anything else.
-        if (want > PARSER_ANSWER_MAX_BYTES) return done(buf.subarray(0, 4));
+        if (want > PARSER_ANSWER_MAX_BYTES) {
+          sock.write(chunk.subarray(0, 4));
+          relayed = 4;
+          want = 0;
+          return finish(null);
+        }
       }
-      if (want >= 0 && buf.length >= 4 + want) done(buf.subarray(0, 4 + want));
+      const part = chunk.subarray(0, Math.min(chunk.length, 4 + want - relayed));
+      relayed += part.length;
+      if (!sock.write(part)) {
+        child.stdout!.pause();
+        sock.once('drain', () => child.stdout!.resume());
+      }
+      if (relayed === 4 + want) finish(null);
     });
-    child.on('error', () => done(answerBytes(header.id, { ok: false, code: 'parser_crashed' })));
-    // 'close' comes after stdout has ended, so a complete answer is always taken first.
-    child.on('close', () => done(answerBytes(header.id, { ok: false, code: 'parser_crashed' })));
+    child.on('error', crashed);
+    // 'close' comes after stdout has ended, so a complete answer is always relayed first.
+    child.on('close', crashed);
     child.stdin!.on('error', () => undefined);
-    child.stdin!.end(Buffer.concat([encodeFrame(encodeJson(header)), encodeFrame(body)]));
+
+    // The body: the header frame, the length prefix, then the bytes as they arrive. The read deadline ends when the last byte is read.
+    void (async () => {
+      const stdin = child.stdin!;
+      const prefix = Buffer.alloc(4);
+      prefix.writeUInt32BE(bodyLen);
+      stdin.write(encodeFrame(encodeJson(header)));
+      stdin.write(prefix);
+      try {
+        for await (const c of reader.stream(bodyLen)) {
+          if (settled) return;
+          if (!stdin.write(c)) await new Promise<void>((r) => { stdin.once('drain', r); stdin.once('close', r); });
+        }
+        bodyRead();
+        stdin.end();
+      } catch {
+        bodyRead();
+        // The worker stopped sending: there is no request to answer.
+        finish(null);
+      }
+    })();
   });
 }
 
@@ -191,7 +248,8 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
     const deadline = setTimeout(() => sock.destroy(), readDeadlineMs);
     let header: ParseHeader | null = null;
     let claimed = false;
-    let body: Uint8Array;
+    let bodyLen = 0;
+    let streaming = false;
     try {
       try {
         header = readHeader(decodeJson(await readFrame(reader, PARSER_HEADER_MAX_BYTES)));
@@ -200,31 +258,32 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
         if (header.kind === 'transactions') {
           if (busy) return void sock.end(answerBytes(header.id, { ok: false, code: 'parser_busy' }));
           busy = claimed = true;
+          // The body's length from its prefix alone (SC7); the bytes themselves are never gathered here (Addendum 3).
+          const p = await reader.read(4);
+          bodyLen = new DataView(p.buffer, p.byteOffset, 4).getUint32(0, false);
+          if (bodyLen > PARSER_INPUT_MAX_BYTES) throw new FrameTooLarge(bodyLen);
         }
-        // A ping is its header alone; a request's body is the second frame.
-        body = header.kind === 'ping' ? new Uint8Array(0) : await readFrame(reader, PARSER_INPUT_MAX_BYTES);
       } catch (e) {
         const id = header?.id ?? NIL_ID;
         if (e instanceof FrameTooLarge && header !== null) return void sock.end(answerBytes(id, { ok: false, code: 'input_too_large' }));
         if (e instanceof FrameTooLarge || e instanceof FrameInvalid) return void sock.end(answerBytes(id, { ok: false, code: 'frame_invalid' }));
         return void sock.destroy();
-      } finally {
-        clearTimeout(deadline);
       }
+      // A ping is its header alone.
       if (header.kind === 'ping') {
         if (clean()) sock.end(answerBytes(header.id, { ok: true, rows: [] }));
         return;
       }
       if (!isParserFormat(header.format)) return void sock.end(answerBytes(header.id, { ok: false, code: 'unknown_format' }));
       if (!clean()) return void sock.destroy();
-      const answer = await runChild(script, childDeadlineMs, header, body, (c) => {
+      streaming = true;
+      await runChild(script, childDeadlineMs, header, bodyLen, reader, sock, (c) => {
         live = c;
         if (c.pid !== undefined) pastGroups.add(c.pid);
-      });
-      live = null;
-      // SC5 (c): nothing of the request is kept; the answer is relayed and dropped.
-      sock.end(answer);
+      }, () => clearTimeout(deadline));
+      // SC5 (c): nothing of the request is kept; the answer was relayed as it came.
     } finally {
+      if (!streaming) clearTimeout(deadline);
       live = null;
       if (claimed) busy = false;
     }

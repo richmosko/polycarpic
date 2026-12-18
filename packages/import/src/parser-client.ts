@@ -23,7 +23,9 @@ export function socketTransport(path: string, maxAnswer: number = PARSER_ANSWER_
       if (!st?.isSocket()) throw new ImportFailure('parser_unavailable');
       return new Promise<Uint8Array>((resolve, reject) => {
         let settled = false;
-        let buf = new Uint8Array(0);
+        // Addendum 3: chunks are kept as they come and copied once, into the answer, when the frame is whole: linear, never a re-copy.
+        const chunks: Buffer[] = [];
+        let got = 0;
         let want = -1;
         const sock = connect(path);
         const finish = (err: ImportFailure | null, value?: Uint8Array): void => {
@@ -40,26 +42,25 @@ export function socketTransport(path: string, maxAnswer: number = PARSER_ANSWER_
           sock.write(encodeFrame(body));
         });
         sock.on('data', (chunk: Buffer) => {
-          const next = new Uint8Array(buf.length + chunk.length);
-          next.set(buf, 0);
-          next.set(chunk, buf.length);
-          buf = next;
-          if (want < 0 && buf.length >= 4) {
-            want = new DataView(buf.buffer, buf.byteOffset, 4).getUint32(0, false);
+          if (settled) return;
+          chunks.push(chunk);
+          got += chunk.length;
+          if (want < 0 && got >= 4) {
+            const head = Buffer.concat(chunks, got);
+            chunks.length = 0;
+            chunks.push(head);
+            want = head.readUInt32BE(0);
             if (want > maxAnswer) return finish(new ImportFailure('answer_too_large'));
           }
-          if (want >= 0 && buf.length > 4 + want) return finish(new ImportFailure('answer_invalid'));
-          if (want >= 0 && buf.length === 4 + want) {
-            // Complete. Bytes after the frame, before the close, would be answer_invalid above; a complete frame is taken at once.
-            finish(null, buf.slice(4));
-          }
+          if (want >= 0 && got > 4 + want) return finish(new ImportFailure('answer_invalid'));
+          if (want >= 0 && got === 4 + want) finish(null, new Uint8Array(Buffer.concat(chunks, got).subarray(4)));
         });
         // A close before any byte is the server dying (parser_crashed, Addendum 1 d); a close inside a frame is answer_invalid. Never no rows.
-        const closed = (): void => finish(new ImportFailure(buf.length === 0 ? 'parser_crashed' : 'answer_invalid'));
+        const closed = (): void => finish(new ImportFailure(got === 0 ? 'parser_crashed' : 'answer_invalid'));
         sock.on('end', closed);
         sock.on('close', closed);
         sock.on('error', (e: NodeJS.ErrnoException) => {
-          if (buf.length === 0 && e.code !== undefined && UNAVAILABLE.has(e.code)) return finish(new ImportFailure('parser_unavailable'));
+          if (got === 0 && e.code !== undefined && UNAVAILABLE.has(e.code)) return finish(new ImportFailure('parser_unavailable'));
           closed();
         });
       });

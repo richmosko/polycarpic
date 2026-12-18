@@ -11,8 +11,37 @@ try {
   if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
 }
 
-const out = (answer: ParseAnswer): void => {
-  process.stdout.write(encodeFrame(encodeJson(answer)), () => process.exit(0));
+/** A refusal, as one frame. */
+const refuse = (id: string, code: ParserRefusal): void => {
+  process.stdout.write(encodeFrame(encodeJson({ v: 1, id, ok: false, code } satisfies ParseAnswer)), () => process.exit(0));
+};
+
+/**
+ * POLY-196 Addendum 3: the answer is encoded row by row and written as a list of buffers, never as one string of the whole answer, so the
+ * child's peak is the input, its rows and their bytes, not a second copy of everything as a string.
+ */
+const answerRows = (id: string, rows: unknown[]): void => {
+  const parts: Buffer[] = [];
+  let pending = `{"v":1,"id":${JSON.stringify(id)},"ok":true,"rows":[`;
+  for (let i = 0; i < rows.length; i++) {
+    pending += (i === 0 ? '' : ',') + JSON.stringify(rows[i]);
+    rows[i] = undefined; // each row is released once encoded
+    if (pending.length >= 65_536) {
+      parts.push(Buffer.from(pending));
+      pending = '';
+    }
+  }
+  parts.push(Buffer.from(`${pending}]}`));
+  let len = 0;
+  for (const b of parts) len += b.length;
+  const prefix = Buffer.alloc(4);
+  prefix.writeUInt32BE(len);
+  let left = parts.length + 1;
+  const done = (): void => {
+    if (--left === 0) process.exit(0);
+  };
+  process.stdout.write(prefix, done);
+  for (const b of parts) process.stdout.write(b, done);
 };
 
 const reader = byteReader(process.stdin);
@@ -24,15 +53,16 @@ const header = readHeader(decodeJson(await (async () => {
 if (header === null || header.kind !== 'transactions') process.exit(65);
 const len = new DataView((await reader.read(4)).buffer).getUint32(0, false);
 if (len > PARSER_INPUT_MAX_BYTES) process.exit(65);
-const body = await reader.read(len);
 
+let rows: unknown[] | null = null;
 let code: ParserRefusal | null = null;
-let rows: ReturnType<typeof parseInput> = [];
 try {
-  rows = parseInput(header.format!, body);
+  // The body is read in one buffer and goes out of scope with this call: only the rows outlive the parse.
+  rows = parseInput(header.format!, await reader.read(len));
 } catch (e) {
   if (e instanceof UnknownFormat) code = 'unknown_format';
   else if (e instanceof ParseError) code = 'parse_failed';
   else throw e;
 }
-out(code === null ? { v: 1, id: header.id, ok: true, rows } : { v: 1, id: header.id, ok: false, code });
+if (rows === null) refuse(header.id, code ?? 'parse_failed');
+else answerRows(header.id, rows);
