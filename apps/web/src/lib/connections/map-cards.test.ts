@@ -60,9 +60,9 @@ describe('Create new account', () => {
   it('a missing type blocks Save with the footer hint [red if: a created account saves with no type]', () => {
     const cards = initCards([acct('a', '3096', { name: 'Rewards Visa' })], targets, 730, today, 'Persona 1');
     expect(cards.a!.open).toBe(true);
-    expect(blockOf([needOf('a', cards.a!, targets, false)], cards, { historyDays: 730, today, refusedDays: {} })).toBe('Choose an account type for Rewards Visa to save.');
+    expect(blockOf([needOf('a', cards.a!, targets, false, 'Rewards Visa')], cards, { historyDays: 730, today, refusedDays: {} })).toBe('Choose an account type for Rewards Visa to save.');
     cards.a!.create.accountType = 'credit_card';
-    expect(blockOf([needOf('a', cards.a!, targets, false)], cards, { historyDays: 730, today, refusedDays: {} })).toBe('');
+    expect(blockOf([needOf('a', cards.a!, targets, false, 'Rewards Visa')], cards, { historyDays: 730, today, refusedDays: {} })).toBe('');
   });
 });
 
@@ -82,6 +82,7 @@ describe('words', () => {
       strong: 'Rewards Visa was added, but not linked.',
       rest: ' The server didn’t save the link, so nothing imports into it yet. Press Save to link it; it is not added again.',
     });
+    expect(needOf('n', { ...initCards([acct('n', null)], targets, 730, today, 'Persona 1').n!, choice: '' }, targets, false, 'Everyday Checking').name).toBe('Everyday Checking');
     expect(refusalWords({ kind: 'create_failed', name: 'Rewards Visa' }).strong).toBe('Rewards Visa wasn’t added.');
   });
 });

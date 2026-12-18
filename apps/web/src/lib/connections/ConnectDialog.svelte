@@ -77,7 +77,7 @@
   const historyDays = $derived(linked?.historyDays ?? null);
   const trackedCount = $derived(Object.values(cards).filter((c) => c.choice !== '').length);
   const pending = $derived(linked ? linked.accounts.filter((a) => !saved[a.id]) : []);
-  const needs = $derived(pending.filter((a) => cards[a.id]).map((a) => needOf(a.id, cards[a.id]!, targets, false)));
+  const needs = $derived(pending.filter((a) => cards[a.id]).map((a) => needOf(a.id, cards[a.id]!, targets, false, a.name)));
   const adds = $derived(needs.filter((n) => n.adds).length);
   const feeds = $derived(needs.filter((n) => n.opens).length);
   const hint = $derived(tried ? blockOf(needs, cards, { historyDays, today, refusedDays }) : '');

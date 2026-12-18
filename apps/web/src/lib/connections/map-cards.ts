@@ -249,11 +249,12 @@ export function startProblem(o: { card: CardState; feed: FeedTarget | undefined;
 /** What one card asks of Save. */
 export type CardNeed = { id: string; adds: boolean; opens: boolean; name: string; feed: FeedTarget | undefined };
 
-/** The card's need for its current choice; `stays` is the custodial account it already feeds, so nothing opens. */
-export function needOf(id: string, card: CardState, targets: Target[], stays: boolean): CardNeed {
+/** The card's need for its current choice; `stays` is the custodial account it already feeds, so nothing opens. `own` is the provider account's
+ * name, which a Not tracked card's words use: it has no custodial account to name. */
+export function needOf(id: string, card: CardState, targets: Target[], stays: boolean, own: string): CardNeed {
   if (card.choice === CREATE) return { id, adds: !card.createdId, opens: true, name: card.create.name.trim(), feed: undefined };
   const t = targets.find((x) => x.id === card.choice);
-  return { id, adds: false, opens: !!t && !t.feed?.openStart && !stays, name: t?.name ?? '', feed: t?.feed };
+  return { id, adds: false, opens: !!t && !t.feed?.openStart && !stays, name: t?.name ?? own, feed: t?.feed };
 }
 
 /** The footer hint for the first card Save can't send, or ''. */

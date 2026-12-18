@@ -59,7 +59,7 @@
     return t?.feed?.openStart && !others && chosen(a) !== a.custodialAccountId ? t : null;
   };
   const pending = $derived(fixed.accounts.filter((a) => !saved[a.id] && changed(a)));
-  const needs = $derived(pending.map((a) => needOf(a.id, cards[a.id]!, targets, false)));
+  const needs = $derived(pending.map((a) => needOf(a.id, cards[a.id]!, targets, false, a.name)));
   const adds = $derived(needs.filter((n) => n.adds).length);
   const feeds = $derived(needs.filter((n) => n.opens).length);
   const endsFeed = $derived(pending.some((a) => ending(a)));
