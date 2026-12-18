@@ -1,5 +1,5 @@
 {
-  "id": "2ea3890e-2ec1-4063-b218-e1142885da0f",
+  "id": "0c876b02-bc24-46e0-8392-d3131bfa8b2e",
   "prevId": "a58b50be-03ef-4fe6-97d0-2aeb8fbfb81d",
   "version": "7",
   "dialect": "postgresql",
@@ -1593,7 +1593,7 @@
         },
         "provider_category_map_category_text_check": {
           "name": "provider_category_map_category_text_check",
-          "value": "\"provider_category_map\".\"provider_category\" !~ '[\\x01-\\x1f\\x7f-\\x9f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]'"
+          "value": "\"provider_category_map\".\"provider_category\" !~ '[\\x01-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2060\\u2066-\\u2069\\ufeff\\U000e0000-\\U000e007f]'"
         },
         "provider_category_map_version_check": {
           "name": "provider_category_map_version_check",
@@ -1988,7 +1988,7 @@
         },
         "raw_transaction_provider_category_text_check": {
           "name": "raw_transaction_provider_category_text_check",
-          "value": "\"raw_transaction\".\"provider_category\" !~ '[\\x01-\\x1f\\x7f-\\x9f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]'"
+          "value": "\"raw_transaction\".\"provider_category\" !~ '[\\x01-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2060\\u2066-\\u2069\\ufeff\\U000e0000-\\U000e007f]'"
         },
         "raw_transaction_memo_check": {
           "name": "raw_transaction_memo_check",
