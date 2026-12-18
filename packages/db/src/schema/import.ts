@@ -97,7 +97,7 @@ export const importBatch = pgTable(
     check('import_batch_status_check', sql`${t.status} IN ('running','done','failed')`),
     check('import_batch_counts_check', sql`${t.inserted} >= 0 AND ${t.duplicate} >= 0`),
     // POLY-204: the due read's last runs per connection.
-    index('import_batch_connection_started_idx').on(t.connectionId, t.startedAt.desc()),
+    index('import_batch_connection_started_idx').on(t.connectionId, t.startedAt.desc().nullsFirst()),
   ],
 ).enableRLS();
 

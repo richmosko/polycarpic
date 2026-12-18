@@ -8,7 +8,7 @@ CREATE TABLE "entity_import_settings" (
 ALTER TABLE "entity_import_settings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "provider_account" ALTER COLUMN "tracked" SET DEFAULT false;--> statement-breakpoint
 ALTER TABLE "entity_import_settings" ADD CONSTRAINT "entity_import_settings_entity_id_entity_id_fk" FOREIGN KEY ("entity_id") REFERENCES "public"."entity"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "import_batch_connection_started_idx" ON "import_batch" USING btree ("connection_id","started_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "import_batch_connection_started_idx" ON "import_batch" USING btree ("connection_id","started_at" DESC NULLS FIRST);--> statement-breakpoint
 
 -- POLY-204 (ruling §2, §3): the hand-written half. Runs as session_user poly_migrator with SET ROLE poly_owner active (src/migrate.ts).
 -- Order: grants and policies (G1 to G5), entity_import_settings' rules and FORCE, poly_authz's definers (allowance, schedule read, request),
@@ -113,7 +113,7 @@ CREATE FUNCTION app.job_schedule(p_job text)
         LEFT JOIN LATERAL (SELECT b.started_at FROM public.import_batch b WHERE b.connection_id = c.id AND b.entity_id = c.entity_id
                              AND (SELECT pa.per_day FROM app.provider_sync_allowance(c.provider) pa) > 4
                            ORDER BY b.started_at DESC
-                           OFFSET (SELECT pg_catalog.greatest(pa.per_day - 5, 0) FROM app.provider_sync_allowance(c.provider) pa) LIMIT 1) rr ON true
+                           OFFSET (SELECT greatest(pa.per_day - 5, 0) FROM app.provider_sync_allowance(c.provider) pa) LIMIT 1) rr ON true
        WHERE p_job IN ('import_poll', 'connection_revoke') AND g.revoked_at IS NULL AND p_job = ANY (g.jobs);
   END
   $fn$;--> statement-breakpoint
@@ -168,7 +168,7 @@ CREATE FUNCTION app.request_sync(p_entity uuid, p_connection uuid) RETURNS TABLE
     END IF;
     SELECT b.started_at INTO v_nth FROM public.import_batch b WHERE b.connection_id = p_connection AND b.entity_id = p_entity
       ORDER BY b.started_at DESC OFFSET v_per - 5 LIMIT 1;
-    v_retry := pg_catalog.greatest(v_last + pg_catalog.make_interval(secs => v_gap), v_nth + interval '24 hours');
+    v_retry := greatest(v_last + pg_catalog.make_interval(secs => v_gap), v_nth + interval '24 hours');
     IF v_retry IS NOT NULL AND v_retry > pg_catalog.now() THEN
       RETURN QUERY SELECT 'provider_limit'::text, v_retry;
       RETURN;
