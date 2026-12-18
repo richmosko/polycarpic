@@ -136,9 +136,15 @@ export const providerAccount = z.strictObject({
   tracked: z.boolean(),
   custodialAccountId: z.uuid().nullable(),
   lastRow: z.iso.date().nullable().optional(),
+  // POLY-253 seams §2: the provider's type and institution (untrusted, stored cleaned), and the feed start while the first import is pending.
+  accountType: z.enum(['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card']).nullable(),
+  institutionName: z.string().min(1).max(80).nullable(),
+  historyFrom: z.iso.date().nullable(),
 });
+/** POLY-253: the history depth a provider declares, in whole days; null when it declares none. */
+const historyDays = z.number().int().min(1).nullable();
 export const linkedConnection = z.strictObject({
-  connection: z.strictObject({ id: z.uuid(), provider: z.string(), sourceType: z.string(), linkHealth: z.string() }),
+  connection: z.strictObject({ id: z.uuid(), provider: z.string(), sourceType: z.string(), linkHealth: z.string(), historyDays }),
   accounts: providerAccount.array(),
 });
 // POLY-194 §4. One connection as the page reads it. Nothing sealed, no grant, no user id: `linkedByMe` and `canUnlink` are the caller's own.
@@ -148,6 +154,7 @@ export const connectionView = z.strictObject({
   providerName: z.string(),
   sourceType: z.string(),
   linkHealth: z.string(),
+  historyDays,
   state: z.enum(['linked', 'unlinking', 'unlinked']),
   linkedAt: z.iso.datetime(),
   unlinkedAt: z.iso.datetime().nullable(),
@@ -162,7 +169,7 @@ export const connectionsPageBody = z.strictObject({
   canLink: z.boolean(),
   canMap: z.boolean(),
   linkOn: z.boolean(),
-  providers: z.strictObject({ id: z.string(), name: z.string(), description: z.string(), group: z.enum(['bank', 'file', 'test']) }).array(),
+  providers: z.strictObject({ id: z.string(), name: z.string(), description: z.string(), group: z.enum(['bank', 'file', 'test']), historyDays }).array(),
   connections: connectionView.array(),
 });
 export const unlinkedAnswer = z.strictObject({ id: z.uuid(), state: z.literal('unlinking') });
