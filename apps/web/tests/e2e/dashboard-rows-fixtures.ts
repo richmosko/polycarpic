@@ -82,8 +82,8 @@ export async function seedDashRows(o: { db: string; must: Must; asUserSql: (uid:
     return conn;
   };
   const batch = (conn: string, status: 'done' | 'failed', finished: string) =>
-    must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to)
-      VALUES ('${e}', '${conn}', '${status}', TIMESTAMPTZ '${finished}' - interval '5 minutes', TIMESTAMPTZ '${finished}', DATE '${dayAgo(60)}', DATE '${dayAgo(0)}')`, db);
+    must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, failure_code)
+      VALUES ('${e}', '${conn}', '${status}', TIMESTAMPTZ '${finished}' - interval '5 minutes', TIMESTAMPTZ '${finished}', DATE '${dayAgo(60)}', DATE '${dayAgo(0)}', ${status === 'failed' ? "'internal'" : 'NULL'})`, db);
   batch(feed(chk, 'chk'), 'done', ago(16 * 3_600_000 + 60_000));
   const cH = feed(stale, 'stale');
   batch(cH, 'done', ago(9 * DAY + 3_600_000));
