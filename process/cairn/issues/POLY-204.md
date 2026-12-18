@@ -62,3 +62,7 @@ The Principal approved the plan and the Full tier on 2026-12-18 and gave the lea
 ### @architect — 2026-12-18
 
 Ruling (POLY-204e): read `process/cairn/reviews/POLY-204/ruling.md`. Seven choices ruled within the lead's seven decisions; one addition: the provider allowance bounds every run, first import included. ARCH 1.69.0 §2.4, §3.1 and §7.7 carry the standing rules.
+
+### @team-lead — 2026-12-18
+
+Lead's decisions under the Principal's grant (2026-12-18), for the ruling: (1) Sync now reuses the import_poll job, due by schedule or by an open sync request; (2) a pending first import makes a connection due whatever the schedule, Off included; (3) limits per provider on the adapter, a refused Sync now answers with its own code and the time it is free again; (4) viewers get 404 on sync and schedule routes, Sync now takes no second-step check; (5) tracked defaults to false, existing rows keep their value; (6) Retry unlink is shown to whoever may unlink (an owner, or the manager who linked it) with the same second-step check; (7) the stale warning is hidden when the schedule is Off. Drawing approved at 325e16393 (DESIGN 0.65.0), desktop and phone read by the lead; the unused `#map-saved-off` state is to be removed.
