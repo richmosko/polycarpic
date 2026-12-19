@@ -172,8 +172,9 @@ test.describe('New connection: Save', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByRole('alert').filter({ hasText: '1 of 3 saved' })).toBeVisible();
     await expect(card(dialog, 'Everyday Checking').getByRole('alert')).toContainText('Partial Checking was not linked. It took a feed from another connection after this opened, and an account takes one feed at a time.');
-    // the sentence after a lost create answer waits on designer-221's ruling (asked 2026-12-19); the card names its account
-    await expect(card(dialog, 'Rewards Visa').getByRole('alert')).toContainText('Rewards Visa');
+    // design.md C1 create_failed (1bfc5ec20): a lost answer cannot say whether the account was added; the row stays on Create new account
+    await expect(card(dialog, 'Rewards Visa').getByRole('alert')).toContainText('Rewards Visa may not have been added. The server didn’t confirm the save, so it may or may not have gone through. Press Save again: if it was added, it is kept as it is and not added twice.');
+    await expect(selected(card(dialog, 'Rewards Visa'), 'partial')).toHaveText('Create new account');
     const savings = card(dialog, 'High-Yield Savings');
     await expect(savings.getByText(`Added and linked. Feed start ${longDate(daysAgo(PERSONA_DEPTH))}.`)).toBeVisible();
     await expect(savings.getByText(`History is still arriving from ${longDate(daysAgo(PERSONA_DEPTH))}.`)).toBeVisible();
