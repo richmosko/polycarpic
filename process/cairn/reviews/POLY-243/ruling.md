@@ -135,6 +135,17 @@ readers. Trigger state is transactional, so no other session ever sees a trigger
   If it is not 0, bring the Principal a choice: renumber those rows to `5010-NNN` (their numbers change, written as `account.renumbered`),
   or hold the migration.
 
+## Addendum 1 (SC12, SC15 of security-ruling.md @ a06165672)
+
+- **K3, amended:** `journal_line_postable` refuses an untagged, non-system income/expense account when any ancestor's key is in
+  {income, investment_expense, deductible_expense, living_expense, legacy_expenses, **expenses**}. An account directly under Expenses is
+  therefore never postable, even if K4 is ever bypassed. P6 is unchanged: on today's data the answer is the same with or without
+  `expenses` in the set.
+- **K4, amended:** every writer, `poly_app` included, that inserts a row under Expenses other than the three seeded groups is refused
+  **23514 with R5's text** ("ledger account % cannot sit under account %"). R5 runs before the `poly_app` block, as it does today for an
+  insert under Suspense or the other closed parents, so the body is not reordered and the 42501 in K4 is withdrawn. A move under Expenses
+  keeps M4's text (`v_closed`). qa pins 23514 for the add cases (a), (c) and (d) of SC15.
+
 ## 4. Not in this loop
 
 ARCH and DESIGN text (no bump yet). POLY-239 to POLY-242. Per-type Equity names (POLY-257). The forward revert migration (R1).
