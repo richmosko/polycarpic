@@ -1,7 +1,7 @@
 // POLY-196 SC5 "Exec tree" and reap bound (security-conditions.md @ 360fc780c): the container rule over an injected process table, and a
 // child that is never reaped ending the server. Titles end [red if: <wrong build>].
 import type { ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -142,4 +142,56 @@ describe('SC5 reap bound', () => {
     expect(ok).toBe(40);
     expect(seen).toEqual([]);
   }, 30_000);
+
+  it('a ping that ends while a request runs leaves its child live: no residue [red if: any connection clears the live child]', async () => {
+    const d = tmp();
+    mkdirSync(join(d, 's'));
+    const sock = join(d, 's', 'parser.sock');
+    // A child that runs 800 ms, so pings land while it is the live child. It names itself in a file the injected table reads, as a process
+    // under PID 1 in a container would be seen: residue unless it is the live child.
+    const pidFile = join(d, 'child.pid');
+    const slow = join(d, 'slow.mjs');
+    writeFileSync(slow, `import { writeFileSync, rmSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(pidFile)}, String(process.pid));\nsetTimeout(() => { rmSync(${JSON.stringify(pidFile)}); process.exit(0); }, 800);\n`);
+    const seen: string[] = [];
+    srv = await serve(sock, {
+      childScript: slow,
+      onResidue: (what) => seen.push(what),
+      processTable: {
+        inContainer: true,
+        pause: () => undefined,
+        report: () => undefined,
+        read: () => {
+          try {
+            const pid = Number(readFileSync(pidFile, 'utf8'));
+            return [{ pid, ppid: 1, pgid: pid }];
+          } catch {
+            return [];
+          }
+        },
+      },
+    });
+    const frame = (b: Buffer): Buffer => {
+      const p = Buffer.alloc(4);
+      p.writeUInt32BE(b.length);
+      return Buffer.concat([p, b]);
+    };
+    const send = (header: object, body?: string): Promise<string> =>
+      new Promise((resolve) => {
+        const c = connect(sock);
+        const got: Buffer[] = [];
+        c.on('data', (b: Buffer) => got.push(b));
+        c.on('error', () => resolve('error'));
+        c.on('close', () => resolve(Buffer.concat(got).toString('latin1')));
+        c.write(frame(Buffer.from(JSON.stringify(header))));
+        if (body !== undefined) c.write(frame(Buffer.from(body)));
+      });
+    const request = send({ v: 1, id: '00000000-0000-4000-8000-000000000101', kind: 'transactions', format: 'fake-rows/1' }, '{}\n');
+    await new Promise((r) => setTimeout(r, 200));
+    const first = await send({ v: 1, id: '00000000-0000-4000-8000-000000000102', kind: 'ping' });
+    const second = await send({ v: 1, id: '00000000-0000-4000-8000-000000000103', kind: 'ping' });
+    await request;
+    expect(first).toContain('"ok":true');
+    expect(second).toContain('"ok":true');
+    expect(seen).toEqual([]);
+  }, 15_000);
 });

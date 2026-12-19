@@ -47,6 +47,8 @@ export interface ServeOptions {
   /** Tests only: the residue check, and what happens when it finds residue (default: exit 70). */
   checkResidue?: () => string | null;
   onResidue?: (what: string, detail?: Record<string, unknown>) => void;
+  /** Tests only: the process table the default residue check reads (see residueCheck). */
+  processTable?: Partial<ProcessTable>;
   /** Tests only: how a child's group is killed (a no-op proves the reap bound). */
   kill?: (child: ChildProcess) => void;
 }
@@ -416,7 +418,7 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
   let live: ChildProcess | null = null;
   let socketIno: number | null = null;
   const pastGroups = new Set<number>();
-  const residue = opts.checkResidue ?? residueCheck(socketPath, () => socketIno, () => live?.pid ?? null, pastGroups);
+  const residue = opts.checkResidue ?? residueCheck(socketPath, () => socketIno, () => live?.pid ?? null, pastGroups, opts.processTable);
   const clean = (): boolean => {
     const what = residue();
     if (what === null) return true;
@@ -435,6 +437,7 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
     let claimed = false;
     let bodyLen = 0;
     let streaming = false;
+    let mine: ChildProcess | null = null;
     try {
       try {
         header = readHeader(decodeJson(await readFrame(reader, PARSER_HEADER_MAX_BYTES)));
@@ -463,13 +466,14 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
       if (!clean()) return void sock.destroy();
       streaming = true;
       await runChild(script, childDeadlineMs, header, bodyLen, reader, sock, (c) => {
-        live = c;
+        live = mine = c;
         if (c.pid !== undefined) pastGroups.add(c.pid);
       }, () => clearTimeout(deadline), killWith, (what, detail) => onResidue(what, detail));
       // SC5 (c): nothing of the request is kept; the answer was relayed as it came.
     } finally {
       if (!streaming) clearTimeout(deadline);
-      live = null;
+      // Only the request whose child it is clears the live child, after its reap: a ping or a busy refusal ending meanwhile never does.
+      if (mine !== null && live === mine) live = null;
       if (claimed) busy = false;
     }
   };
