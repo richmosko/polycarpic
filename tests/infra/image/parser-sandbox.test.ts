@@ -425,10 +425,10 @@ describe('memory: Addendum 3\'s gate (1, 4 and 8 MiB, a health exec running)', (
       hwm[mib] = c.serverHwmKb;
     }, 180_000);
   }
-  // measured 3.8 to 3.9 MiB (acc3eebac, three runs); a server holding the 8 MiB body adds at least 8 MiB more
-  it('the server\'s own peak is flat: 8 MiB minus 1 MiB is under 6 MiB [red if: the server buffers the body or the answer]', () => {
+  // measured 3.4 to 6.7 MiB over ten runs (563c25928); a server holding the body adds about 7 MiB more (1 MiB to 8 MiB of body)
+  it('the server\'s own peak is flat: 8 MiB minus 1 MiB is under 10 MiB [red if: the server buffers the body or the answer]', () => {
     expect(hwm[1], 'the 1 MiB run recorded').toBeGreaterThan(0);
-    expect(hwm[8]! - hwm[1]!).toBeLessThan(6 * 1024);
+    expect(hwm[8]! - hwm[1]!).toBeLessThan(10 * 1024);
   });
 });
 
