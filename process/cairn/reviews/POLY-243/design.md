@@ -1,6 +1,6 @@
 # POLY-243 design note: five top levels
 
-Owner: ux-designer. Drawings are proposal states added beside the current ones; the current states stay until the Principal decides, then every state follows the chosen shape.
+Owner: ux-designer. **Decided (POLY-243 comments):** 1A Expenses 5000, investment group 5010; 2A "Equity"; 3B short names Investment / Deductible / Non-deductible expenses, Corporation keeps its own. The winning shape is folded into the standing drawings (every chart table and grouped picker); the proposal states below no longer exist. Drawings are proposal states added beside the current ones; the current states stay until the Principal decides, then every state follows the chosen shape.
 
 ## Drawings
 

@@ -3987,16 +3987,26 @@ ol.backup-codes { margin-top: 0; }
 .fs-earliest input { margin: 0; accent-color: var(--primary); width: 16px; height: 16px; }
 .conn-map-row label.fs-earliest.is-disabled { color: var(--muted-foreground); cursor: not-allowed; }
 @media (max-width: 760px) { .conn-map-row label.fs-earliest { flex: 1 1 0; } }
-/* Five top levels: Expenses is a top-level row; the three expense groups sit one level under it in a lighter band. */
-.five-tops .cat-subgroup { background: color-mix(in oklab, var(--muted) 50%, var(--card)); }
-.five-tops .cat-subgroup .cat-name { font-family: inherit; }
-.five-tops .cat-num-tbd { color: var(--muted-foreground); font-weight: 400; }
-.five-tops .cat-depth-2 .cat-name { padding-left: 42px; }
-.five-tops .cat-depth-3 .cat-name { padding-left: 116px; }
-.five-tops .cat-depth-4 .cat-name { padding-left: 158px; }
+/* Expenses is a top level; the three expense groups sit one level under it in a lighter band. Each level indents the name
+ one even step. Where rows carry a chevron or its spacer, a row without one adds the spacer's 32px so names keep the step. */
+.cat-steps .cat-subgroup { background: color-mix(in oklab, var(--muted) 50%, var(--card)); }
+.cat-steps .cat-subgroup .cat-name { font-family: inherit; }
+.cat-steps .cat-depth-2 .cat-name { padding-left: 42px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-2:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 74px; }
+.cat-steps .cat-depth-3 .cat-name { padding-left: 84px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-3:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 116px; }
+.cat-steps .cat-depth-4 .cat-name { padding-left: 126px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-4:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 158px; }
+.cat-steps .cat-depth-5 .cat-name { padding-left: 168px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-5:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 200px; }
 @media (max-width: 760px) {
-  .five-tops .cat-depth-2 .cat-name { padding-left: 12px; }
-  .five-tops .cat-depth-3 .cat-name { padding-left: 56px; }
-  .five-tops .cat-depth-4 .cat-name { padding-left: 68px; }
+  .cat-steps .cat-depth-2 .cat-name { padding-left: 12px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-2:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 44px; }
+  .cat-steps .cat-depth-3 .cat-name { padding-left: 24px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-3:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 56px; }
+  .cat-steps .cat-depth-4 .cat-name { padding-left: 36px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-4:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 68px; }
+  .cat-steps .cat-depth-5 .cat-name { padding-left: 48px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-5:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 80px; }
 }
 .combo-cap { padding: 10px 8px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); }
