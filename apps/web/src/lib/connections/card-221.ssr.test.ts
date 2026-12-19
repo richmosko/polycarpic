@@ -1,7 +1,9 @@
-// POLY-221 C2 and C3 on the connection card, server-rendered, word for word from process/cairn/reviews/POLY-221/design.md. Titles end [red if: <mutation>].
+// POLY-221 C1 (already_linked), C2 and C3 on the connection page, server-rendered, word for word from process/cairn/reviews/POLY-221/design.md. Titles end [red if: <mutation>].
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import ConnectionCard from './ConnectionCard.svelte';
+import MapCard from './MapCard.svelte';
+import { allSavedBox, allSavedCount, initCards } from './map-cards';
 import type { Batch, Connection } from './types';
 
 const ID = '0f8fad5b-d9cb-469f-a165-708677289510';
@@ -55,5 +57,26 @@ describe('C3: no tracked accounts dims Sync now', () => {
   it('a card with one tracked account, and a card with no accounts, are unchanged  [red if: the check reads "some untracked" or "no accounts"]', () => {
     expect(html(conn())).not.toContain('sync-untracked');
     expect(html(conn({ accounts: [] }))).not.toContain('sync-untracked');
+  });
+});
+
+describe('C1: a row the first, lost Save had already added and linked (already_linked)', () => {
+  const a = { id: 'p1', name: 'Rewards Visa', numberMask: '3096', tracked: true, custodialAccountId: null };
+  const card = initCards([a], [], 730, '2026-12-18', 'Persona 1')['p1']!;
+  const row = (saved: Record<string, unknown>, arriving: string | null = '2024-12-17') =>
+    text(render(MapCard, { props: { a, provider: 'Persona 1', entity: 'Family Trust', targets: [], card, historyDays: 730, today: '2026-12-18', saved: saved as never, arriving } }).body);
+  it('reads saved with the stored start, and the note in place of history arriving  [red if: it reads as a refusal, or names the start that was sent]', () => {
+    const out = row({ name: 'Rewards Visa', mask: '··3096', added: true, feedStart: '2024-12-17', already: true });
+    expect(out).toContain('Added and linked. Feed start Dec 17, 2024.');
+    expect(out).toContain('Rewards Visa was already added and linked. An earlier Save went through, so nothing was added twice and nothing changed. Its feed start stays Dec 17, 2024. To change it, use Move feed start… on its card in Custodial Accounts .');
+    expect(out).not.toContain('History is still arriving');
+    expect(out).not.toContain('was not linked');
+  });
+  it('a plain saved row has no note  [red if: the note shows on every saved row]', () => {
+    expect(row({ name: 'Rewards Visa', mask: '··3096', added: true, feedStart: '2024-12-17' })).not.toContain('already added');
+  });
+  it('the top box and the footer count  [red if: the box reads as a partial save]', () => {
+    expect(allSavedBox(4, 1)).toEqual({ title: 'All 4 saved', body: 'One account was already saved, so it stays as it was; its row says what that means.' });
+    expect(allSavedCount(4, 4)).toBe('4 of 4 tracked · all saved');
   });
 });
