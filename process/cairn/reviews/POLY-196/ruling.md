@@ -205,3 +205,7 @@ Two facts: **`exited`** (set by the child's `'exit'`: libuv has reaped it, so it
 (15) a ping in Draining, with a new ppid-1 process at the old pid: residue
 
 Plants: restore `live = null` in `handle()`'s `finally` and (12) goes red; exempt `live` in Draining and (15) goes red.
+
+## Memory limit (lead decision on qa's container measurement @ f9c5f618d)
+
+`mem_limit` = `memswap_limit` = **160m** in prod and staging. `pids_limit` stays **32**. Measured in the container: `memory.peak` was at most 100.3 MiB at the 8 MiB input cap, with a health check running beside it (not always at the peak); usage was flat within 10 MiB from 1 to 8 MiB; `pids.peak` was 14. That leaves about 60 MiB spare (the rule is at least 32 MiB). Records: `memory.md` (devops-196). The box's sum of limits rises by 2 × 160m.
