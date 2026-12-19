@@ -33,17 +33,19 @@ export const PATCH: RequestHandler = ({ locals, params, request }) =>
     if (!ids.success) throw new HttpError(404, 'not_found');
     try {
       const feed = body.feedStart === undefined ? {} : { feedStart: body.feedStart };
-      // POLY-221 C1: a create body adds the custodial account and maps it in the one transaction; a replay of it answers the mapping that stands.
-      const account = await withSession(handle, (tx) =>
+      // POLY-221 C1: a create body adds the custodial account and maps it in the one transaction; a replay of it keeps the account that stands.
+      const done = await withSession(handle, async (tx) =>
         'create' in body
           ? createAndMapProviderAccount(tx, ids.data.id, ids.data.pa, {
               create: { name: body.create.name, institution: body.create.institution, accountType: body.create.accountType, ...(body.create.numberLast4 === undefined ? {} : { numberLast4: body.create.numberLast4.toUpperCase() }) },
               ...feed,
             })
-          : mapProviderAccount(tx, ids.data.id, ids.data.pa, { custodialAccountId: body.custodialAccountId, ...feed }),
+          : { account: await mapProviderAccount(tx, ids.data.id, ids.data.pa, { custodialAccountId: body.custodialAccountId, ...feed }), created: false, mapped: true },
       );
-      log.info('provider_account.mapped', { outcome: 'ok', entity_id: ids.data.id });
-      return reply(200, account);
+      // seceng L3: the create path logs as POST custodial-accounts does; a replay that changed nothing logs no map line.
+      if (done.created) log.info('custodial.created', { outcome: 'ok', entity_id: ids.data.id });
+      if (done.mapped) log.info('provider_account.mapped', { outcome: 'ok', entity_id: ids.data.id });
+      return reply(200, done.account);
     } catch (e) {
       // POLY-253: a refused map is its own line, with the entity and the refusal's code only: no name, mask, date, institution or type.
       const code = refusalOf(e);

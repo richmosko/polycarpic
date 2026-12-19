@@ -128,33 +128,44 @@ export async function mapProviderAccount(
 /**
  * POLY-221 C1: add a custodial account for a provider account and map it, in the caller's transaction, so a lost answer and a second Save leave one
  * account. As the caller under RLS: the standing first (a member who may not map, or an account not visible, is LedgerRefused and nothing is written),
- * then an advisory lock on the provider account, so two Saves for it run one after the other. A provider account already mapped to a custodial account
- * whose name, institution, type and mask equal the create is answered as it stands; otherwise the create and the map run, and a refusal of the map
- * rolls the create back with it.
+ * then an advisory lock on the entity and the provider account, so two Saves for it run one after the other. A provider account already mapped to a
+ * custodial account whose name, institution, type and mask equal the create keeps that account: with the same feed start (or none sent) it is answered
+ * as it stands; with another feed start the normal map runs on it through the definer and meets its refusals. Otherwise the create and the map run,
+ * and a refusal of the map rolls the create back with it. `created` says whether an account was added, `mapped` whether the map ran.
  */
 export async function createAndMapProviderAccount(
   tx: Tx,
   entityId: string,
   providerAccountId: string,
   change: { create: Omit<CreateCustodialInput, 'entityId'>; feedStart?: string | null },
-): Promise<MappedProviderAccount> {
+): Promise<{ account: MappedProviderAccount; created: boolean; mapped: boolean }> {
   if (!UUID.test(entityId) || !UUID.test(providerAccountId)) throw new LedgerRefused();
   const standing = await tx.execute<{ manager: boolean }>(sql`SELECT coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`);
   if (!standing.rows[0]!.manager) throw new LedgerRefused();
-  await tx.execute(sql`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('provider_account_map:' || ${providerAccountId}, 0))`);
+  // Keyed on the entity too (POLY-221 seceng L1): only the entity's own managers contend for it.
+  await tx.execute(sql`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('provider_account_map:' || ${entityId} || ':' || ${providerAccountId}, 0))`);
   const c = change.create;
   const mask = c.numberLast4 === undefined ? null : c.numberLast4.toUpperCase();
-  const cur = await tx.execute<{ id: string; name: string; number_mask: string | null; tracked: boolean; custodial_account_id: string | null; equal: boolean }>(sql`
+  const feed = change.feedStart === undefined || change.feedStart === null ? {} : { feedStart: change.feedStart };
+  const cur = await tx.execute<{ id: string; name: string; number_mask: string | null; tracked: boolean; custodial_account_id: string | null; equal: boolean; open_start: string | null }>(sql`
     SELECT p.id, p.name, p.number_mask, p.tracked, p.custodial_account_id,
-           (k.id IS NOT NULL AND k.name = ${c.name} AND k.institution = ${c.institution} AND k.account_type = ${c.accountType} AND k.number_mask IS NOT DISTINCT FROM ${mask}) AS equal
+           (k.id IS NOT NULL AND k.name = ${c.name} AND k.institution = ${c.institution} AND k.account_type = ${c.accountType} AND k.number_mask IS NOT DISTINCT FROM ${mask}) AS equal,
+           (SELECT max(f.starts_on)::text FROM public.custodial_feed_current f
+             WHERE f.entity_id = ${entityId}::uuid AND f.custodial_account_id = p.custodial_account_id AND f.ends_on IS NULL) AS open_start
       FROM public.provider_account p
       LEFT JOIN public.custodial_account k ON k.entity_id = p.entity_id AND k.id = p.custodial_account_id
      WHERE p.entity_id = ${entityId}::uuid AND p.id = ${providerAccountId}::uuid`);
   const r = cur.rows[0];
   if (!r) throw new LedgerRefused();
-  if (r.equal) return { id: r.id, name: r.name, numberMask: r.number_mask, tracked: r.tracked, custodialAccountId: r.custodial_account_id };
+  if (r.equal) {
+    // seceng L2: the same account, never a second; another feed start goes through the definer like any map.
+    if (feed.feedStart === undefined || feed.feedStart === r.open_start) {
+      return { account: { id: r.id, name: r.name, numberMask: r.number_mask, tracked: r.tracked, custodialAccountId: r.custodial_account_id }, created: false, mapped: false };
+    }
+    return { account: await mapProviderAccount(tx, entityId, providerAccountId, { custodialAccountId: r.custodial_account_id!, ...feed }), created: false, mapped: true };
+  }
   const made = await createCustodialAccount(tx, { entityId, ...c });
-  return mapProviderAccount(tx, entityId, providerAccountId, { custodialAccountId: made.id, ...(change.feedStart === undefined ? {} : { feedStart: change.feedStart }) });
+  return { account: await mapProviderAccount(tx, entityId, providerAccountId, { custodialAccountId: made.id, ...feed }), created: true, mapped: true };
 }
 
 /** The reason of a move: 1 to 500 code points of its NFC form, no control or bidirectional character (POLY-216 R5's rule). Refused, never cut. */
