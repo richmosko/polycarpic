@@ -283,4 +283,31 @@ describe('ChildSlot with serve(): pings and busy connections never write the slo
     expect(await send(sock, tx(3), '{}\n')).not.toContain('parser_busy');
     expect(seen).toEqual([]);
   }, 15_000);
+
+  it('Claimed: a header with no body holds the slot only until the read deadline; then the next request runs [red if: a bodiless header keeps the server busy]', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'pc-'));
+    dirs.push(d);
+    mkdirSync(join(d, 's'));
+    const sock = join(d, 's', 'parser.sock');
+    srv = await serve(sock, { readDeadlineMs: 300, checkResidue: () => null });
+    const held = connect(sock);
+    held.on('error', () => undefined);
+    held.write(frame(Buffer.from(JSON.stringify(tx(1)))));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await send(sock, tx(2), '{}\n'), 'claimed: busy').toContain('"code":"parser_busy"');
+    await new Promise((r) => setTimeout(r, 400));
+    expect(await send(sock, tx(3), '{}\n'), 'the read deadline released the claim').not.toContain('parser_busy');
+    held.destroy();
+  }, 15_000);
+});
+
+describe('Claimed exempts nothing', () => {
+  it('a claimed slot (no child yet) has no live and no exempt pid: the pre-spawn scan exempts nothing [red if: Claimed exempts a pid]', () => {
+    const slot = new ChildSlot({ deadlineMs: DEADLINE, reapBoundMs: BOUND, kill: () => undefined, stuck: () => undefined });
+    expect(slot.claim()).toBe(true);
+    expect([slot.state, slot.busy, slot.live, slot.exempt]).toEqual(['claimed', true, null, null]);
+    expect(slot.claim(), 'a second claim is refused').toBe(false);
+    slot.release();
+    expect([slot.state, slot.busy]).toEqual(['free', false]);
+  });
 });
