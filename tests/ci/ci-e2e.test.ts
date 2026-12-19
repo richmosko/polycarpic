@@ -1,4 +1,4 @@
-// POLY-128 ruling R9, changed by POLY-133g: Playwright runs in its own `e2e` job, four legs, one runner each.
+// POLY-128 ruling R9, changed by POLY-133g: Playwright runs in its own `e2e` job, five legs, one runner each.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
