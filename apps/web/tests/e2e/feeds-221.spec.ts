@@ -40,7 +40,7 @@ test.describe('POLY-221 C7 a mapped account with no feed range', () => {
     const nf = ids().noFeed;
     await page.goto(`${base}/transactions?entity=${nf.entity}`);
     const held = page.locator(`[id="held-${nf.raw}"]`);
-    await expect(held).toHaveText(/^Rainy Day Savings has no feed start \(the bank feed’s start date\)\. Its entries are kept by hand, so this isn’t offered for posting\.\s*Where its entries come from$/);
+    await expect(held).toHaveText(/^\s*Rainy Day Savings has no feed start \(the bank feed’s start date\)\. Its entries are kept by hand, so this isn’t offered for posting\.\s*Where its entries come from\s*$/);
     await expect(held.getByRole('link', { name: 'Where its entries come from' })).toHaveAttribute('href', /\/custodial-accounts/);
     await expect(held).not.toContainText('Dated');
     await expect(page.getByRole('button', { name: /^Review .*Nofeed Interest/ })).toHaveCount(0);

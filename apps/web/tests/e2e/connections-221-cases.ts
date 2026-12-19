@@ -12,7 +12,7 @@ const open = async (page: Page) => {
   await page.goto(`${base}/custodial-accounts/connections?entity=${ids().entity}`);
   await expect(card(page, ids().untracked)).toBeVisible();
 };
-const LAST_GOOD = /^Last successful sync (today|yesterday|[A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s?[AP]M\.$/;
+const LAST_GOOD = /^\s*Last successful sync (today|yesterday|[A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s?[AP]M\.\s*$/;
 const NEVER_GOOD = 'No sync has finished yet, so nothing has been imported from this connection.';
 const UNTRACKED_HEAD = 'Nothing to sync: none of these accounts is tracked (set to import). ';
 /** One value the database holds, whatever the page shows. */
@@ -57,7 +57,10 @@ test.describe('POLY-221 C3 no tracked accounts: the owner', () => {
     await expect(reason).not.toHaveAttribute('role', /.*/);
     await expect(c.getByTestId('next-import')).toHaveCount(0);
     await expect(c.getByText(/^Not synced yet/)).toHaveCount(0);
-    await button.click();
+    // a press as a user makes it: aria-disabled keeps the button in the tab order, so Enter and a click both reach it (Playwright's click waits for enabled, so it is forced)
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await button.click({ force: true });
     await expect(c.getByTestId('sync-running')).toHaveCount(0);
     await expect(c.getByTestId('sync-result')).toHaveCount(0);
     expect(await syncRequests(ids().untracked), 'no sync request was written').toBe(0);

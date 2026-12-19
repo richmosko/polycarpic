@@ -67,17 +67,21 @@ describe('C1 create and map in one command', () => {
     expect(mappedTo(pa)).toBe(r.body.custodialAccountId);
   });
 
-  it('a map refused after the create rolls the create back: a different body on a provider account whose feed is open leaves no new account  [red if: the create commits without its map]', async () => {
+  it('a map the definer refuses after the create rolls the create back: a feed start after today, and a provider account on an unlinking connection, leave no account  [red if: the create commits without its map]', async () => {
+    const total = () => n(`SELECT count(*) FROM public.custodial_account WHERE entity_id = '${w.e}'`);
+    const before = total();
+    const future = one(`SELECT (current_date + 3)::text`);
     const pa = freshPa();
-    const first = `Open ${seq}`;
-    const a = await mapRoute(w, nextManager(w).handle, pa, body(first));
-    expect(a.status, a.text).toBe(200);
-    const before = n(`SELECT count(*) FROM public.custodial_account WHERE entity_id = '${w.e}'`);
-    const r = await mapRoute(w, nextManager(w).handle, pa, body(`${first} renamed`));
-    expect(r.status, r.text).toBeGreaterThanOrEqual(400);
-    expect(r.status, r.text).toBeLessThan(500);
-    expect(n(`SELECT count(*) FROM public.custodial_account WHERE entity_id = '${w.e}'`), 'no account was left behind').toBe(before);
-    expect(mappedTo(pa), 'the mapping stands').toBe(a.body.custodialAccountId);
+    const r = await mapRoute(w, nextManager(w).handle, pa, body(`Future ${seq}`, { feedStart: future }));
+    const k = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id, state) VALUES ('${w.e}', 'fake', 'aggregator', '${w.owner.id}', 'unlinking') RETURNING id`);
+    const off = providerAccountOf(db, w.e, k, null, `c1-off-${++seq}-${w.e.slice(0, 8)}`);
+    const u = await mapRoute(w, nextManager(w).handle, off, body(`Unlinking ${seq}`));
+    for (const x of [r, u]) {
+      expect(x.status, x.text).toBeGreaterThanOrEqual(400);
+      expect(x.status, x.text).toBeLessThan(500);
+    }
+    expect(total(), 'no account was left behind').toBe(before);
+    expect([mappedTo(pa), mappedTo(off)]).toEqual(['', '']);
   });
 
   it('a viewer and an outsider are refused and nothing is created; a body with both forms is 400  [red if: the create runs before the standing check]', async () => {
