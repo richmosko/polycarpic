@@ -124,11 +124,9 @@ describe('R8 card counts are current, over the derived list', () => {
   it('the page data names Accounts, Journal entries, Raw imports and Drafts with the live counts for the entity, and "N records in all" over the derived tables (POLY-204: entity_import_settings is one)', async () => {
     const w: World = x.w;
     const d = await load({ handle: w.owner.handle, current: w.e, switcher: [entry(w.e, 'owner')], entity: w.e });
-    const text = JSON.stringify(d);
     const count = (t: string) => Number(sql(`SELECT count(*) FROM ${t} WHERE entity_id = '${w.e}'`, db).rows[0]![0]);
     const total = ['public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter', 'public.ledger_account', 'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account', 'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule', 'public.provider_category_map', 'public.custodial_feed_range', 'public.journal_entry_original', 'public.entity_import_settings'].reduce((n, t) => n + count(t), 0);
-    for (const n of [count('public.ledger_account'), count('public.journal_entry'), count('public.raw_transaction'), count('public.draft'), total]) expect(text, `the count ${n}`).toContain(String(n));
-    // the substring check above can be met by a uuid or a timestamp; the named fields are compared exactly (R8 once stayed green on a stale total of 46 against 47)
+    // POLY-221 C8: the named fields are compared exactly, and only so (a substring check was met by a uuid or a timestamp; R8 once stayed green on a stale total of 46 against 47)
     expect((d as any).counts, 'the counts by name, the total a number').toEqual({ accounts: count('public.ledger_account'), journalEntries: count('public.journal_entry'), rawImports: count('public.raw_transaction'), drafts: count('public.draft'), total });
   });
 });

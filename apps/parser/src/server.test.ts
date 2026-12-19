@@ -395,10 +395,12 @@ process.stdin.on('data', async (c) => {
     } finally { await s.close(); }
   }, 40_000);
   // Isolating case (seceng @ 34655431c: a check covered by a second needs a case only it can pass). A child deadline that lands on a frame
-  // boundary answers parser_timeout with sock.end(), which waits on a worker that never reads: the slot is free, but the socket and its
-  // unsent bytes stay. Only the connection deadline (read + child) destroys it. Frames are exactly 65,536 bytes so the relay pauses on a boundary.
+  // boundary answers parser_timeout with sock.end(): the slot is free, but a worker that never reads never sees the end, so the socket stays
+  // half-open. Only the connection deadline (read + child) destroys it. POLY-221 C8: the child writes its head and then nothing, so the
+  // relay is on a boundary whatever size the pipe reads in (the POLY-196 case streamed 65,536-byte frames and could pause mid-frame on Linux,
+  // where it passed by a destroy and proved nothing). The case then reads what was sent: a parser_timeout end proves it took the boundary path.
   it('a stalled reader\'s socket is destroyed by the connection deadline, even after a child timeout answered on a frame boundary [red if: the connection deadline is removed]', async () => {
-    const s = await withChild(child(`const row = { m: 'm'.repeat(65_524) }; const go = () => { for (;;) { if (!w(row)) return process.stdout.once('drain', go); } }; go();`), { childDeadlineMs: 1_000, readDeadlineMs: 1_000 });
+    const s = await withChild(child(`setInterval(() => {}, 1000);`), { childDeadlineMs: 1_000, readDeadlineMs: 1_000 });
     try {
       const c = connect(s.path);
       await new Promise((r) => c.on('connect', r));
@@ -409,7 +411,16 @@ process.stdin.on('data', async (c) => {
       const t0 = Date.now();
       while (Date.now() - t0 < 8_000 && (await open()) > 0) await new Promise((x) => setTimeout(x, 100));
       const left = await open();
+      // What the worker would have read: the head, then the timeout on a boundary (a destroy would have sent no end frame).
+      let got = Buffer.alloc(0);
+      c.on('data', (d: Buffer) => { got = Buffer.concat([got, d]); });
+      const ended = new Promise((r) => { c.once('end', r); c.once('close', r); });
+      c.resume();
+      await Promise.race([ended, new Promise((r) => setTimeout(r, 2_000))]);
       c.destroy();
+      const frames: any[] = [];
+      for (let i = 0; i + 4 <= got.length && i + 4 + got.readUInt32BE(i) <= got.length; i += 4 + got.readUInt32BE(i)) frames.push(JSON.parse(got.subarray(i + 4, i + 4 + got.readUInt32BE(i)).toString('utf8')));
+      expect(frames.map((f) => f.code ?? (f.ok === true ? 'head' : '?')), 'the head, then parser_timeout on a boundary').toEqual(['head', 'parser_timeout']);
       expect(left, 'the server holds no socket 8 s after a 2 s connection deadline').toBe(0);
     } finally { await s.close(); }
   }, 30_000);

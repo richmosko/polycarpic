@@ -9,6 +9,7 @@
 // (13,807,512 at 48 months): 326, 1,320 and 845 ms. Titles end [red if: <wrong build>].
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
+import { must } from './helpers/sql';
 import { connect, disconnect } from './helpers/web-api';
 import { count, one, type World } from './helpers/posting';
 import { personaBook } from './helpers/persona-book';
@@ -33,6 +34,10 @@ for (const months of [24, 48]) {
     beforeAll(async () => {
       db = cloneMigrated();
       connect(db);
+      // POLY-221 C8: no autovacuum on the read tables, so an autoanalyze during the long seed under full-battery load cannot fail the
+      // "no statistics yet" precondition below. A failed beforeAll reports this describe's two tests as skipped, not failed (the two
+      // "spo"/"pay" skips of the local POLY-204 battery, the same fault dashboard-hand-book showed).
+      must(['journal_entry', 'journal_line', 'raw_transaction', 'draft'].map((t) => `ALTER TABLE public.${t} SET (autovacuum_enabled = false);`).join(' '), db);
       ({ w } = await personaBook(db, months));
       for (const x of WATCHED) own[x] = count(db, `SELECT count(*) FROM public.${x} WHERE entity_id = '${w.e}'`);
       expect(one(db, "SELECT count(*) FROM pg_stat_user_tables WHERE relname IN ('journal_entry', 'journal_line', 'raw_transaction', 'draft') AND (last_analyze IS NOT NULL OR last_autoanalyze IS NOT NULL)"), 'the fixture: no statistics yet').toBe('0');
