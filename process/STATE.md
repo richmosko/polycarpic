@@ -15,14 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Feeds follow-ups
-- **Issue:** POLY-221 (cairn)
-- **Milestone:** POLY-M2c
-- **Branch:** `feature/poly-221-feeds-follow-ups`
-- **Started:** 2026-12-19
-- **Goal:** Clear the batched follow-ups from the feeds loops (POLY-220, 253, 204, 196) before the milestone closes.
-- **Status:** In Progress
-- **Next:** POLY-239 to POLY-243 as one loop, on the Principal's go-ahead; its final commit closes POLY-M2c.
+_None. POLY-221 (Feeds follow-ups) merged 2026-12-19 via PR [#265](https://github.com/richmosko/polycarpic/pull/265) — DESIGN 0.67.0, no migration; follow-up on POLY-256._
+
+- **Next:** POLY-239 to POLY-243 as one loop, then POLY-256; each waits for the Principal's go-ahead. The last one's final commit closes POLY-M2c.
 
 - **Before it:** POLY-204 (Sync now and import schedule) merged 2026-12-18 via PR [#263](https://github.com/richmosko/polycarpic/pull/263) — ARCH 1.69.2, SECURITY 1.66.0, DESIGN 0.65.0, migration 0065; follow-ups on POLY-77 and POLY-221.
 

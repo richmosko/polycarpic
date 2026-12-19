@@ -1,7 +1,7 @@
 ---
 id: POLY-221a
 title: Feeds follow-ups: tests and verdict
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-221
 blocked_by: []

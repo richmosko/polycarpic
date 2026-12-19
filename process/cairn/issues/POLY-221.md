@@ -1,14 +1,14 @@
 ---
 id: POLY-221
 title: Feeds follow-ups
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/265
 created: 2026-12-13
 updated: 2026-12-18
 ---
@@ -74,3 +74,7 @@ Lead's rulings under the Principal's grant (2026-12-19), C1 after seceng's revie
 - L2, final form: a replay with equal account fields and a different feed start answers 409 with its own refusal code `already_linked` (not `feed_open`, whose card text is false here; not 200, which would drop the changed start silently). It writes nothing, keeps the one account, and carries the existing account id and its stored feed start. A replay with the same or no start answers 200. The card's text is designer-221's ruling in `design.md`. SC6 asserts the new code. My earlier L2 ruling (run the normal map with the new start) is withdrawn: the definer treats a re-map to the same account as a no-op.
 - The dashboard's "Fed N ago" keeps reading the range's own connection: it reports when data arrived.
 - Designer's rulings for C2, C3, C4, C5 and C7 in `design.md` accepted as written; C5 is chevron left.
+
+### @team-lead — 2026-12-18
+
+PR opened: https://github.com/richmosko/polycarpic/pull/265. Closes when it merges. Also ruled in this loop: the C7 hold applies only where G5 would pass the row, so every G5 refusal comes first; the non-member SC5 case is required, not optional. Follow-up filed: POLY-256 (chromium shard 2 at 92% of its leg guard; tests/db battery 815 s locally). Cost at PR open about $41 against $60 to 90.

@@ -1,7 +1,7 @@
 ---
 id: POLY-221e
 title: Feeds follow-ups: review of the create-account fix
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-221
 blocked_by: []

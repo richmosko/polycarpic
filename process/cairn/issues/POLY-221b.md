@@ -1,7 +1,7 @@
 ---
 id: POLY-221b
 title: Feeds follow-ups: server changes
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-221
 blocked_by: []

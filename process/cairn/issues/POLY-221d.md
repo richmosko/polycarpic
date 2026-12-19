@@ -1,7 +1,7 @@
 ---
 id: POLY-221d
 title: Feeds follow-ups: wording and drawings
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-221
 blocked_by: []
