@@ -39,3 +39,7 @@ Order: architect and ux-designer prepare the three decisions (options, mechanics
 ### @team-lead — 2026-12-19
 
 Decision 1 (the Principal, 2026-12-19): option A. A new Expenses root takes 5000; the investment expense group moves to 5010; 6000, 7000 and every category keep their numbers. Decisions 2 (Equity name) and 3 (Corporation and short group names) are still open.
+
+### @team-lead — 2026-12-19
+
+Decision 2 (the Principal, 2026-12-19): option A. The 3000 top level stays "Equity" everywhere in this loop. Per-entity-type names are filed as POLY-257. Decision 3 (names under Expenses) is still open.
