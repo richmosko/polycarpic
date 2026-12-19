@@ -23,6 +23,22 @@ From POLY-220 (PR #224). Batched, none blocks.
 - tests/ci: one "pin with a leading v" test with a 5 s limit failed once locally and passed on re-run; measure its margin if it shows in CI.
 - A raw import's gap test exists only in feed-hand (H4); add an e2e row for a held gap row if the card's text for it is ever changed.
 
+## Acceptance criteria
+
+Scope approved by the Principal 2026-12-19: every item above and in the comments, one Standard loop.
+
+- [ ] C1 A lost answer to create-custodial-account followed by a second Save leaves one account, not two.
+- [ ] C2 A failed connection card shows when its data was last good; the page data carries the last finished sync.
+- [ ] C3 A connection with no tracked accounts shows Sync now disabled with a pointer to Change accounts.
+- [ ] C4 The relative-day wording for a sync across UTC midnight matches the designer's ruling, and the test asserts it exactly.
+- [ ] C5 The custodial card's chevron sits on the side the designer rules, in the page and the drawing.
+- [ ] C6 "Fed by" names a linked connection when the account has one.
+- [ ] C7 A mapped account with no ranges is held with neither date, with the designer's text, and is not offered for posting.
+- [ ] C8 Test hygiene: dashboard-hand-book passes inside the full battery; auth-routing-pool waits on the transaction's end; failure-reason reads its codes from failure.ts; the SC7 isolating case fails on its planted fault on Linux or is replaced by one that does; the three old skips each carry a reason or are removed; export-page R8 has only the exact compare.
+- [ ] C9 Records: permission-matrix.json states the map-linked-account rule as it is; POLY-196 memory.md holds the first box reading; CI shard times for tests/db and chromium are read against main and the 15-minute cap, with a split only if a shard is within 20% of it.
+
+Who does what (sub-issues a to e): qa-engineer C8, C9, the e2e rows and the verdict; backend-lead C1, C2 (data), C6, C7 (server), the permission-matrix wording; frontend-lead C2, C3, C4, C5, C7 (page); ux-designer the rulings for C2, C3, C4, C5, C7 in `process/cairn/reviews/POLY-221/design.md` first, then DESIGN; seceng reviews C1 only, at the exact sha. Not in scope unless it shows: the "pin with a leading v" margin and the held-gap e2e row.
+
 ## Comments
 
 ### @team-lead — 2026-12-17
