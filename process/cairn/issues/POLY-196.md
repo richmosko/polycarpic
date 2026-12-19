@@ -1,14 +1,14 @@
 ---
 id: POLY-196
 title: Import parser sandbox
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: [POLY-64]
 assignee: null
 labels: []
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/264
 created: 2026-12-06
 updated: 2026-12-18
 ---
@@ -31,3 +31,8 @@ Feature started. Branch: `feature/poly-196-import-parser-sandbox`. The Principal
 ### @team-lead — 2026-12-18
 
 The Principal approved the plan and the Full tier on 2026-12-18 with the same grant as POLY-204: the lead makes the loop's decisions and gives an executive review summary before the merge; a risk that needs accepting, and a measured memory above 200 MB, go to the Principal. Scope: (1) a parser service in the compose stack with no network, no secret file, no database socket, read-only, non-root; (2) bytes in, plain typed rows out, with size and time limits; (3) the worker's writer validates every row before any write and refuses malformed or oversized input with a counted, visible failure; (4) today's fake and persona feeds routed through it; (5) the container's memory measured and recorded. The isolation method (a separate service, POLY-145 option e3) was approved on 2026-11-13. Real parsers wait for POLY-77.
+
+### @team-lead — 2026-12-18
+
+PR opened: https://github.com/richmosko/polycarpic/pull/264. Closes when it merges.
+Lead decisions under the Principal's grant: socket on a shared directory with the parser on no network; fresh child per request; any refused row fails the batch with a stored code and count; a repeated id within one answer is refused (row_duplicate); cleanBankText also strips line separators, zero-width and tag characters; streamed answer with the worker enforcing every cap (Addendum 3) after a measured out-of-memory kill inside the caps; child lifecycle as one state machine (Addendum 4) after three bookkeeping exits; mem_limit 160m from a measured 101.8 MiB peak; all 13 security conditions accepted, none as a risk. Cost about $94 against $120 to 180.

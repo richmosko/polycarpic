@@ -118,3 +118,12 @@ Notes from POLY-253 and the Principal's discussion of 2026-12-17, for this issue
 ### @team-lead — 2026-12-18
 
 From POLY-204 (2026-12-18). (1) BLOCKING before the first real-bank adapter makes a call: write the batch row as running and commit it before each provider call, with the daily limit counting it; a failure updates the row. POLY-204's in-memory attempt log is emptied by a worker restart or crash loop, and failed unrecorded runs can reach almost twice the daily limit in one worker's lifetime (seceng SC6, `process/cairn/reviews/POLY-204/security-review.md`). Shipping a real adapter without it is a risk for the Principal to accept. (2) Nothing sets link health `stale` today; when Plaid does, decide the card's wording and whether Sync now refuses it (`link_unhealthy`). (3) "Refresh from bank" (billable) sits beside Sync now in the drawn group; webhooks come first for Plaid. (4) A declared provider must allow at least 5 runs a day (reserve of 4).
+
+### @team-lead — 2026-12-18
+
+From POLY-196 (parser sandbox), for real parsers:
+- Every parser fits `@poly/parse` and works in bounded pieces: one row at a time, lines of at most 64 KiB, a 32 MB heap. It is gated by the image job at 1, 4 and 8 MiB.
+- Input is capped at 8 MiB and 20,000 rows per answer. A busy account's first two-year Plaid import can exceed that (about 1 to 2 KB per transaction) and would fail on every retry: the adapter must fetch by cursor so no single answer nears the cap.
+- A provider transaction id repeated within one answer refuses the batch (`row_duplicate`). Banks are known to reuse OFX ids: check this rule before an OFX parser ships.
+- Import-file uploads are capped at 8 MiB.
+- seceng follow-ups: an unknown refusal code mid-stream fails as `row_shape`, not `answer_invalid`; the policy self-check does not stop a policy edit adding keys such as `pid` to a noNetwork service.

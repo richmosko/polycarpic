@@ -1,7 +1,7 @@
 ---
 id: POLY-196f
 title: Parser sandbox: failure wording
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-196
 blocked_by: []

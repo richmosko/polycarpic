@@ -1,7 +1,7 @@
 ---
 id: POLY-196a
 title: Parser sandbox: the ruling
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-196
 blocked_by: []

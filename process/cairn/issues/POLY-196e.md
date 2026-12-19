@@ -1,7 +1,7 @@
 ---
 id: POLY-196e
 title: Parser sandbox: tests and validate
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-196
 blocked_by: []

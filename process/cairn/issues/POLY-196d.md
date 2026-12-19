@@ -1,7 +1,7 @@
 ---
 id: POLY-196d
 title: Parser sandbox: compose and gate
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-196
 blocked_by: []
