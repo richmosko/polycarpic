@@ -41,3 +41,14 @@ Applies to a linked card that has accounts and none tracked (`accounts.length > 
 - **Where:** the held line under the row in For review (Transactions › Review and Post), the same `eye-off` line as the dated cases.
 - **Text:** "`<account>` has no feed start (the bank feed’s start date). Its entries are kept by hand, so this isn’t offered for posting. [Where its entries come from]" The link goes to Custodial Accounts, as on the dated cases.
 - No Post button and no bulk-select, as the dated cases. On the custodial card the held section uses its existing no-date form ("`<source>` sent these for days kept by hand. They are kept as sent, …").
+
+## C1 Connect window: Save again on an account already added and linked (`already_linked`)
+
+The answer carries the account and its stored feed start. It is a saved outcome, not a refusal: nothing went wrong and nothing is left to do in the window.
+
+- **The row** turns to its saved form, as any saved row: its arrow, the account with the **New** badge, and the positive line "Added and linked. Feed start `<stored feed start>`." The date is the stored one from the answer, never the one sent.
+- **Under it, a muted note** (`info` icon, the history-arriving line's layout, `role="note"`, test id `already-linked`): "**`<account>` was already added and linked.** An earlier Save went through, so nothing was added twice and nothing changed. Its feed start stays `<stored feed start>`. To change it, use Move feed start… on its card in [Custodial Accounts]." The link goes to Custodial Accounts.
+- **The window stays open** so the note is read, even when every row is saved. With no row refused, the box at the top is the positive one, `role="status"`, focused after Save (`tabindex="-1"`): title "All `<n>` saved", body "One account was already saved, so it stays as it was; its row says what that means." The footer reads "`<n>` of `<n>` tracked · all saved" with **Close** only (primary). With another row refused, the danger box and its count stay as they are, and this row counts as saved.
+- **Screen reader:** focus lands on the top box, read as "All 4 saved. One account was already saved…"; tabbing down reaches the row, its "Added and linked…" line and the note, then the Custodial Accounts link.
+- **Phone:** the row stacks as other saved rows; the note wraps under the positive line; Close is full width.
+- Drawn: `connections.html#map-already-linked`.
