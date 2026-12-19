@@ -405,16 +405,15 @@ describe('memory: Addendum 3\'s gate (1, 4 and 8 MiB, a health exec running)', (
       expect(Buffer.byteLength(body)).toBeGreaterThan(mib * 1024 * 1024 * 0.97);
       expect(Buffer.byteLength(body)).toBeLessThanOrEqual(8 * 1024 * 1024);
       const p = start();
-      let stop = false;
       let checks = 0;
-      // two loops, so a health exec (a third node) is running through the whole request, not only between calls
-      const loop = async () => { while (!stop) { await new Promise<void>((r) => spawn('docker', ['exec', p.name, '/app/bin/polycarpic', 'parser', 'health']).on('close', () => r())); checks++; } };
-      const health = Promise.all([loop(), loop()]);
-      await new Promise((r) => setTimeout(r, 300)); // both loops have an exec in flight before the request starts
+      // One health check at a time, as Docker runs them, held running through the request: a loop inside one exec (its chain reaches the
+      // exec's ppid-0 shell, so it is exempt) runs `parser health` back to back for 4 s; the request starts 300 ms in and ends well inside.
+      const loopSh = 'e=$(($(date +%s)+4)); n=0; while [ "$(date +%s)" -lt "$e" ]; do /app/bin/polycarpic parser health >/dev/null 2>&1; n=$((n+1)); done; echo "$n"';
+      const health = new Promise<void>((r) => { const h = spawn('docker', ['exec', p.name, 'sh', '-c', loopSh]); let o = ''; h.stdout.on('data', (d: Buffer) => { o += d; }); h.on('close', () => { checks = Number(o.trim()) || 0; r(); }); });
+      await new Promise((r) => setTimeout(r, 300));
       const t0 = Date.now();
       const answer = await clientAsync(p.vol, body);
       const ms = Date.now() - t0;
-      stop = true;
       await health;
       const alive = running(p.name);
       const st = alive ? null : JSON.parse(must(['inspect', p.name]))[0].State;
@@ -425,8 +424,8 @@ describe('memory: Addendum 3\'s gate (1, 4 and 8 MiB, a health exec running)', (
       expect(answer).toMatchObject({ ok: true, rows: n, end: n });
       if (c.swap !== null) expect(c.swap).toBe(0);
       if (c.pids !== null) expect(c.pids, 'pids.peak: the ruling raises the limit to 64 if this exceeds 24').toBeLessThanOrEqual(24);
-      expect(c.max - c.peak, 'Addendum 3: the limit leaves at least 32 MiB over the peak').toBeGreaterThanOrEqual(32 * 1024 * 1024);
       hwm[mib] = c.serverHwmKb;
+      expect(c.max - c.peak, 'Addendum 3: the limit leaves at least 32 MiB over the peak').toBeGreaterThanOrEqual(32 * 1024 * 1024);
     }, 180_000);
   }
   // measured 3.4 to 6.7 MiB over ten runs (563c25928); a server holding the body adds about 7 MiB more (1 MiB to 8 MiB of body)
