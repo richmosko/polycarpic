@@ -170,7 +170,7 @@ Two facts: **`exited`** (set by the child's `'exit'`: libuv has reaped it, so it
 | Free | start; or `settled && exited` | null | false | none |
 | Running | spawn with a pid | pid | true | child deadline; busy bound (deadline + reap bound) |
 | Killing | settle while `!exited` (sends the group SIGKILL) | pid | true | child deadline cleared; reap bound armed **once, here only** |
-| Draining | `exited && !settled` (the answer may still be in the pipe) | pid | true | child deadline kept; reap bound cleared |
+| Draining | `exited && !settled` (the answer may still be in the pipe) | pid, **not exempt** | true | child deadline kept; reap bound cleared |
 
 | Event (any order) | Action |
 |---|---|
@@ -184,7 +184,7 @@ Two facts: **`exited`** (set by the child's `'exit'`: libuv has reaped it, so it
 | reap bound fires | exit 70 `unreaped` |
 | busy bound fires | exit 70 `busy` (any state but Free) |
 
-**Residue scan:** before a spawn, only in Free (the busy check guarantees it); on a ping, in any state, exempting `live`. Ping and busy connections read the slot and never write it.
+**Residue scan:** before a spawn, only in Free (the busy check guarantees it), exempting nothing; on a ping, in any state, exempting `slot.exempt()` = `live` while `!exited` (Running, Killing) and nothing once exited (Draining, Free): a reaped pid can be reused (seceng SC5 @ bbea08dc6). Ping and busy connections read the slot and never write it.
 
 **One unit test per ordering**, on a fake child with emitted events and fake timers:
 (1) data, stdout end, exit, close
@@ -201,5 +201,6 @@ Two facts: **`exited`** (set by the child's `'exit'`: libuv has reaped it, so it
 (12) a ping while Running: the slot is unchanged and the child is exempt
 (13) a busy connection while Running: the slot is unchanged
 (14) a ping after Free: live is null
+(15) a ping in Draining, with a new ppid-1 process at the old pid: residue
 
-Plant: restore `live = null` in `handle()`'s `finally` and (12) goes red.
+Plants: restore `live = null` in `handle()`'s `finally` and (12) goes red; exempt `live` in Draining and (15) goes red.
