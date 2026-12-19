@@ -91,6 +91,8 @@ box$ sudo polycarpic-ops status
 ```
 `<previous>` is the main commit before the POLY-196 merge (`git log --oneline origin/main` on the laptop; write it down before step 2). Expect `app staging` OK on the old digest; `deploy staging` can stay RED `interrupted` until a later release deploys healthy. A migration in the failed release (0066) is not undone. If this does not bring the old release up, stop and change nothing else.
 
+A note on step 8: CI's `deploy-real` rolls staging back between two releases that both carry a parser (same tree), and shows the parser healthy on the first release's digest afterwards. The case in this runbook, a rollback to a release with no parser at all, has only the unit test (`test_deploy_flow`); on the box expect the parser left stopped.
+
 ## Not run on a real box
 
 - Steps 3, 5, 6, 7 and 8's outputs: every output above is a prediction from the code and the CI tests.

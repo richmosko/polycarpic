@@ -94,6 +94,10 @@ describe('secret files under per-service directories (R8, ruling A1)', () => {
     expect(new Set(ids.map((i) => i.split(':')[0])).size).toBe(svcs.length); // red: shared uid
     expect(new Set(ids.map((i) => i.split(':')[1])).size).toBe(svcs.length); // red: shared gid
     for (const n of svcs) {
+      if (!(s.cfg.services[n].secrets ?? []).length) { // POLY-196: a service with no secret has no directory (the parser: a secret directory for it is a fault)
+        expect(s.root(`test -e ${dirOf(n)}; echo $?`).out, `${n} has no secret directory`).toBe('1');
+        continue;
+      }
       const d = s.root(`stat -c "%u:%g %a" ${dirOf(n)}`).out;
       expect(d, n).toBe(`0:${gidOf(n)} 750`);
       expect(s.root(`stat -c "%a" ${dirOf(n)}/* | sort -u`).out, n).toBe('440');

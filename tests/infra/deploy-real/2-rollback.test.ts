@@ -114,13 +114,13 @@ suite('T-real part 2: a release whose web never answers is rolled back', () => {
   });
 
   it('the first release is healthy again, on its own digests', () => {
-    const imgs = Object.entries(containerImages()).filter(([n]) => /-(web|auth|worker)-/.test(n));
-    expect(imgs.length).toBeGreaterThanOrEqual(3);
+    const imgs = Object.entries(containerImages()).filter(([n]) => /-(web|auth|worker|parser)-/.test(n));
+    expect(imgs.length).toBeGreaterThanOrEqual(4);
     for (const [n, i] of imgs) expect(i, `${n} runs the first release`).toBe(i.replace(/@.*/, '') + '@' + first);
-    for (const c of containers().filter((x) => /-(web|auth|worker|postgres)-/.test(x.name))) expect(c.status, c.name).toMatch(/\(healthy\)/);
+    for (const c of containers().filter((x) => /-(web|auth|worker|parser|postgres)-/.test(x.name))) expect(c.status, c.name).toMatch(/\(healthy\)/);
     // B3: exactly one container per service, all healthy, nothing else (no leftover candidate)
     const all = projectContainers();
-    expect(all.map((c) => c.service).sort(), `the project's containers: ${all.map((c) => c.name).join(', ')}`).toEqual(['auth', 'postgres', 'web', 'worker']);
+    expect(all.map((c) => c.service).sort(), `the project's containers: ${all.map((c) => c.name).join(', ')}`).toEqual(['auth', 'parser', 'postgres', 'web', 'worker']);
     for (const c of all) expect(c.status, c.name).toMatch(/\(healthy\)/);
   });
 
