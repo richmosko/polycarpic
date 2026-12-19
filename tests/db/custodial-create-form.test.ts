@@ -96,7 +96,7 @@ describe('conditions 2 and 3: nothing new on the write side', () => {
     expect(row.tables).toContain('public.custodial_account');
     expect(JSON.stringify(row)).not.toMatch(/step.?up|reauth|fresh/i);
   });
-  it('createCustodialAccount's callers outside tests are the route and the connect window's create-and-map (POLY-221 C1) [red if: a form action or another module writes custodial accounts]', () => {
+  it('createCustodialAccount\'s callers outside tests are the route and the connect window\'s create-and-map (POLY-221 C1) [red if: a form action or another module writes custodial accounts]', () => {
     const root = fileURLToPath(new URL('../../', import.meta.url));
     const callers: string[] = [];
     const walk = (dir: string) => {
