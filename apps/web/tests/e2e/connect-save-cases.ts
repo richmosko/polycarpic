@@ -41,6 +41,10 @@ function record(page: Page): Sent[] {
   });
   return sent;
 }
+/** POLY-221 C1: a card that adds an account sends one PATCH { create, feedStart } (no POST); these are the create bodies, in order. */
+const creates = (xs: Sent[]): unknown[] =>
+  xs.filter((s) => s.method === 'PATCH' && typeof s.body === 'object' && s.body !== null && 'create' in s.body).map((s) => (s.body as { create: unknown }).create);
+const createdNames = (xs: Sent[]): string[] => creates(xs).map((c) => (c as { name: string }).name).sort();
 
 /** Opens New connection on `key`'s entity, picks `provider`, and waits for the map step. Returns the dialog and the link's account ids by name. */
 async function toMap(page: Page, key: SaveKey, provider: 'Persona 1' | 'Fake source'): Promise<{ dialog: Locator; pa: Record<string, string> }> {
@@ -84,7 +88,8 @@ test.describe('New connection: Save', () => {
     const target = await custodialId(entity, 'Save Checking');
     const patch = sent.find((s) => s.path.endsWith(`/provider-accounts/${pa['Everyday Checking']}`));
     expect(patch?.body).toEqual({ custodialAccountId: target, feedStart: daysAgo(PERSONA_DEPTH) });
-    expect(sent.filter((s) => s.method === 'POST'), 'nothing created').toEqual([]);
+    expect(creates(sent), 'nothing created').toEqual([]);
+    expect(sent.filter((s) => s.method === 'POST'), 'no POST: C1 creates through the map').toEqual([]);
     expect(await openFeed(entity, target!)).toEqual([daysAgo(PERSONA_DEPTH)]);
   });
 
@@ -130,7 +135,8 @@ test.describe('New connection: Save', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('Persona 1 connected: 4 accounts tracked, 4 added to Custodial Accounts.')).toBeVisible();
-    const posts = sent.filter((s) => s.method === 'POST').map((s) => s.body);
+    const posts = creates(sent);
+    expect(sent.filter((s) => s.method === 'POST'), 'no POST: C1 creates through the map').toEqual([]);
     expect(posts).toEqual(expect.arrayContaining([
       { name: 'Everyday Checking', institution: 'Persona 1', accountType: 'checking', numberLast4: '4417' },
       { name: 'High-Yield Savings', institution: 'Persona 1', accountType: 'savings', numberLast4: '8820' },
@@ -145,41 +151,47 @@ test.describe('New connection: Save', () => {
     }
   });
 
-  test('a refused card beside a saved one: the saved card stays saved, the refusals name their accounts, and the second Save sends only the rest and adds nothing twice  [red if: a refusal hides the saved rows, or the second Save creates the account again]', async ({ browser }) => {
+  test('a refused card beside a saved one: the saved card stays saved, the refusals name their accounts; a create whose answer was lost is sent again and adds nothing twice (POLY-221 C1)  [red if: a refusal hides the saved rows, or the second Save creates the account again]', async ({ browser }) => {
     const page = await as(browser, 'partial');
     const sent = record(page);
     const entity = ids().partial;
     const { dialog, pa } = await toMap(page, 'partial', 'Persona 1');
     await expect(selected(card(dialog, 'Everyday Checking'), 'partial')).toHaveText('Partial Checking ··4417');
     await choiceOf(card(dialog, 'Brokerage Cash'), 'partial').selectOption({ label: 'Not tracked' });
-    // The server's refusals are the db tests'; here the window's handling: feed_open on the attach, and a failed link after Rewards Visa is added.
+    // The server's refusals are the db tests'; here the window's handling: feed_open on the attach, and (POLY-221 C1) Rewards Visa's create-and-map
+    // committed on the server with its answer lost on the way back: the request goes through, the window is told 500.
     let visaFailed = false;
     await page.route(`**/provider-accounts/${pa['Everyday Checking']}`, (r) => r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'feed_open' }) }));
-    await page.route(`**/provider-accounts/${pa['Rewards Visa']}`, (r) => {
+    await page.route(`**/provider-accounts/${pa['Rewards Visa']}`, async (r) => {
       if (visaFailed) return r.continue();
       visaFailed = true;
+      const committed = await r.fetch();
+      expect(committed.status(), 'the server committed the create-and-map').toBe(200);
       return r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'internal' }) });
     });
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByRole('alert').filter({ hasText: '1 of 3 saved' })).toBeVisible();
     await expect(card(dialog, 'Everyday Checking').getByRole('alert')).toContainText('Partial Checking was not linked. It took a feed from another connection after this opened, and an account takes one feed at a time.');
-    await expect(card(dialog, 'Rewards Visa').getByRole('alert')).toContainText('Rewards Visa was added, but not linked. The server didn’t save the link, so nothing imports into it yet. Press Save to link it; it is not added again.');
+    // design.md C1 create_failed (1bfc5ec20): a lost answer cannot say whether the account was added; the row stays on Create new account
+    await expect(card(dialog, 'Rewards Visa').getByRole('alert')).toContainText('Rewards Visa may not have been added. The server didn’t confirm the save, so it may or may not have gone through. Press Save again: if it was added, it is kept as it is and not added twice.');
+    await expect(selected(card(dialog, 'Rewards Visa'), 'partial')).toHaveText('Create new account');
     const savings = card(dialog, 'High-Yield Savings');
     await expect(savings.getByText(`Added and linked. Feed start ${longDate(daysAgo(PERSONA_DEPTH))}.`)).toBeVisible();
     await expect(savings.getByText(`History is still arriving from ${longDate(daysAgo(PERSONA_DEPTH))}.`)).toBeVisible();
     await expect(choiceOf(savings, 'partial')).toHaveCount(0);
     await expect(dialog.getByText('3 of 4 tracked · 2 still to save')).toBeVisible();
     const visaId = await custodialId(entity, 'Rewards Visa');
-    await expect(selected(card(dialog, 'Rewards Visa'), 'partial')).toHaveText('Rewards Visa ··3096');
+    expect(visaId, 'the lost answer\'s account exists on the server').toBeTruthy();
 
     await page.unroute(`**/provider-accounts/${pa['Everyday Checking']}`);
     const before = sent.length;
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
     const second = sent.slice(before);
-    expect(second.filter((s) => s.method === 'POST'), 'nothing is added again').toEqual([]);
+    expect(second.filter((s) => s.method === 'POST'), 'no POST').toEqual([]);
     expect(second.map((s) => s.path.split('/').pop()).sort(), 'only the two cards still to save; a saved card is not sent again').toEqual([pa['Everyday Checking'], pa['Rewards Visa']].sort());
-    expect(second.find((s) => s.path.endsWith(pa['Rewards Visa']!))?.body).toEqual({ custodialAccountId: visaId, feedStart: daysAgo(PERSONA_DEPTH) });
+    expect(createdNames(second), 'the lost create is sent again, the same body').toEqual(['Rewards Visa']);
+    expect(await sql(`SELECT custodial_account_id::text FROM public.provider_account WHERE id = '${pa['Rewards Visa']}'`), 'mapped to the one account').toEqual([[visaId]]);
     expect(await sql(`SELECT name, count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}' GROUP BY name ORDER BY name`)).toEqual([['High-Yield Savings', '1'], ['Partial Checking', '1'], ['Rewards Visa', '1']]);
   });
 
@@ -208,7 +220,7 @@ test.describe('New connection: Save', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
     expect(sent.find((s) => s.path.endsWith(`/provider-accounts/${pa['Fake Checking']}`))?.body).toEqual({ custodialAccountId: await custodialId(ids().nodepth, 'Nodepth Checking'), feedStart: daysAgo(30) });
-    expect(sent.filter((s) => s.method === 'POST').map((s) => s.body)).toEqual([{ name: 'Fake Savings', institution: 'Fake source', accountType: 'savings', numberLast4: '0002' }]);
+    expect(creates(sent)).toEqual([{ name: 'Fake Savings', institution: 'Fake source', accountType: 'savings', numberLast4: '0002' }]);
   });
 });
 
@@ -245,23 +257,67 @@ test.describe('New connection: a 429 in the middle of a Save', () => {
     await page.route(`**/provider-accounts/${pa['High-Yield Savings']}`, (r) => r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ code: 'too_many' }) }));
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByRole('alert').filter({ hasText: '1 of 4 saved' })).toBeVisible();
-    // Card order: Everyday Checking is created and linked; High-Yield Savings is created, its link answers 429, and nothing after it is sent.
-    expect(sent.map((x) => `${x.method} ${x.method === 'PATCH' ? x.path.split('/').pop() : ''}`)).toEqual(['POST ', `PATCH ${pa['Everyday Checking']}`, 'POST ', `PATCH ${pa['High-Yield Savings']}`]);
+    // Card order: Everyday Checking is created and linked in one PATCH; High-Yield Savings' create-and-map answers 429 (nothing made), and nothing after it is sent.
+    expect(sent.map((x) => `${x.method} ${x.path.split('/').pop()}`)).toEqual([`PATCH ${pa['Everyday Checking']}`, `PATCH ${pa['High-Yield Savings']}`]);
+    expect(createdNames(sent)).toEqual(['Everyday Checking', 'High-Yield Savings']);
     await expect(card(dialog, 'Everyday Checking').getByText(`Added and linked. Feed start ${longDate(daysAgo(PERSONA_DEPTH))}.`)).toBeVisible();
     for (const n of ['High-Yield Savings', 'Rewards Visa', 'Brokerage Cash'])
       await expect(card(dialog, n).getByRole('alert'), n).toHaveText(`${n} wasn’t saved: too many changes in one minute. Wait a minute, then press Save again.`);
     await expect(dialog.getByText('4 of 4 tracked · 3 still to save')).toBeVisible();
-    expect(await sql(`SELECT name FROM public.custodial_account WHERE entity_id = '${entity}' ORDER BY name`)).toEqual([['Everyday Checking'], ['High-Yield Savings']]);
+    expect(await sql(`SELECT name FROM public.custodial_account WHERE entity_id = '${entity}' ORDER BY name`)).toEqual([['Everyday Checking']]);
 
     await page.unroute(`**/provider-accounts/${pa['High-Yield Savings']}`);
     const before = sent.length;
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
     const second = sent.slice(before);
-    expect(second.filter((x) => x.method === 'POST').map((x) => (x.body as { name: string }).name).sort(), 'only the two never added are created').toEqual(['Brokerage Cash', 'Rewards Visa']);
+    expect(createdNames(second), 'only the three never added are created').toEqual(['Brokerage Cash', 'High-Yield Savings', 'Rewards Visa']);
     expect(second.filter((x) => x.method === 'PATCH').map((x) => x.path.split('/').pop()).sort(), 'Everyday Checking is not sent again').toEqual([pa['High-Yield Savings'], pa['Rewards Visa'], pa['Brokerage Cash']].sort());
     expect(await sql(`SELECT name, count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}' GROUP BY name ORDER BY name`)).toEqual(NAMES.slice().sort().map((n) => [n, '1']));
     for (const n of NAMES) expect(await openFeed(entity, (await custodialId(entity, n))!), n).toEqual([daysAgo(PERSONA_DEPTH)]);
+  });
+});
+
+test.describe('New connection: Save again on an account already added and linked (POLY-221 C1)', () => {
+  test('a lost answer, then another feed start and Save: 409 already_linked reads as saved with the stored start and the note; All 4 saved (every row counts, Not tracked included), Close only; one account  [red if: the window reads already_linked as a refusal, or a second account is made]', async ({ browser }) => {
+    const page = await as(browser, 'linked');
+    const sent = record(page);
+    const entity = ids().linked;
+    const { dialog, pa } = await toMap(page, 'linked', 'Persona 1');
+    for (const n of ['High-Yield Savings', 'Rewards Visa', 'Brokerage Cash']) await choiceOf(card(dialog, n), 'linked').selectOption({ label: 'Not tracked' });
+    const chk = card(dialog, 'Everyday Checking');
+    await expect(selected(chk, 'linked')).toHaveText('Create new account');
+    let lost = false;
+    await page.route(`**/provider-accounts/${pa['Everyday Checking']}`, async (r) => {
+      if (lost) return r.continue();
+      lost = true;
+      const committed = await r.fetch();
+      expect(committed.status(), 'the server committed the create-and-map').toBe(200);
+      return r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'internal' }) });
+    });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(chk.getByRole('alert')).toContainText('Everyday Checking may not have been added.');
+    const stored = daysAgo(PERSONA_DEPTH);
+    expect(await openFeed(entity, (await custodialId(entity, 'Everyday Checking'))!), 'the first Save went through').toEqual([stored]);
+    await earliest(chk).uncheck();
+    await feedStart(chk).fill(daysAgo(100));
+    const before = sent.length;
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    const again = sent.slice(before);
+    expect(again.map((s) => (s.body as { feedStart?: string }).feedStart), 'the second Save sends the new start').toEqual([daysAgo(100)]);
+    const note = chk.getByTestId('already-linked');
+    await expect(note).toHaveAttribute('role', 'note');
+    await expect(note).toHaveText(new RegExp(`^\\s*Everyday Checking was already added and linked\\. An earlier Save went through, so nothing was added twice and nothing changed\\. Its feed start stays ${longDate(stored)}\\. To change it, use Move feed start… on its card in Custodial Accounts\\.\\s*$`));
+    await expect(note.getByRole('link', { name: 'Custodial Accounts' })).toHaveAttribute('href', /\/custodial-accounts/);
+    await expect(dialog, 'the window stays open so the note is read').toBeVisible();
+    const top = dialog.getByRole('status').filter({ hasText: 'All 4 saved' });
+    await expect(top).toContainText('One account was already saved, so it stays as it was; its row says what that means.');
+    await expect(top).toBeFocused();
+    await expect(dialog.getByText('1 of 4 tracked · all saved')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true }).last()).toBeVisible();
+    expect(await sql(`SELECT name, count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}' GROUP BY name`), 'one account').toEqual([['Everyday Checking', '1']]);
+    expect(await openFeed(entity, (await custodialId(entity, 'Everyday Checking'))!), 'the start is unchanged').toEqual([stored]);
   });
 });
 
@@ -280,7 +336,7 @@ test.describe('Change accounts…: Create', () => {
     await sav.getByRole('combobox', { name: 'Account type' }).selectOption({ label: 'Savings' });
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
-    expect(sent.filter((s) => s.method === 'POST').map((s) => s.body)).toEqual([{ name: 'High-Yield Savings', institution: 'Persona 1', accountType: 'savings', numberLast4: '8820' }]);
+    expect(creates(sent)).toEqual([{ name: 'High-Yield Savings', institution: 'Persona 1', accountType: 'savings', numberLast4: '8820' }]);
     const id = await custodialId(entity, 'High-Yield Savings');
     expect(await openFeed(entity, id!)).toEqual([daysAgo(PERSONA_DEPTH)]);
   });
@@ -299,7 +355,7 @@ test.describe('Change accounts…: twelve accounts in one Save', () => {
     for (const l of MANY) await expect(selected(card(dialog, `Many Account ${l}`), 'many')).toHaveText('Create new account');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0, { timeout: 30_000 });
-    expect(sent.filter((x) => x.method === 'POST')).toHaveLength(MANY.length);
+    expect(creates(sent)).toHaveLength(MANY.length);
     expect(sent.filter((x) => x.method === 'PATCH')).toHaveLength(MANY.length);
     expect(statuses.filter((x) => x >= 400), 'no request refused').toEqual([]);
     for (const l of MANY) {

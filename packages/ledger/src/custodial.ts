@@ -491,10 +491,17 @@ export async function linkedInfo(tx: Tx, entityId: string, manager: boolean): Pr
        AND app.feed_start_at(r.entity_id, p.custodial_account_id, r.posted_date) IS NOT NULL
      GROUP BY p.custodial_account_id`);
   const ranges = await tx.execute<{ custodial: string; id: string; start: string; end: string | null; name: string | null; mask: string | null; institution: string | null; unlinked_at: string | null }>(sql`
-    SELECT f.custodial_account_id AS custodial, f.id, f.starts_on::text AS start, f.ends_on::text AS end, p.name, p.number_mask AS mask, k.provider AS institution, k.unlinked_at::text AS unlinked_at
+    SELECT f.custodial_account_id AS custodial, f.id, f.starts_on::text AS start, f.ends_on::text AS end, p.name, p.mask, p.institution, p.unlinked_at
       FROM public.custodial_feed_current f
-      LEFT JOIN public.provider_account p ON p.entity_id = f.entity_id AND p.id = f.provider_account_id
-      LEFT JOIN public.provider_connection k ON k.entity_id = p.entity_id AND k.id = p.connection_id
+      -- POLY-221 C6: an open range names a linked connection's account mapped to it when there is one, its own account first; an ended range names its own.
+      LEFT JOIN LATERAL (
+        SELECT q.name, q.number_mask AS mask, k.provider AS institution, k.unlinked_at::text AS unlinked_at
+          FROM public.provider_account q
+          JOIN public.provider_connection k ON k.entity_id = ${entityId}::uuid AND k.id = q.connection_id
+         WHERE q.entity_id = ${entityId}::uuid
+           AND (q.id = f.provider_account_id OR (f.ends_on IS NULL AND q.custodial_account_id = f.custodial_account_id AND k.state = 'linked'))
+         ORDER BY (k.state = 'linked') DESC, (q.id = f.provider_account_id) DESC, q.id
+         LIMIT 1) p ON true
      WHERE f.entity_id = ${entityId}::uuid
      ORDER BY f.starts_on, f.id`);
   const hand = await tx.execute<{ custodial: string; n: string; date: string; journal_number: string }>(sql`

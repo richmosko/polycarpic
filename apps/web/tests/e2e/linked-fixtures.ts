@@ -6,7 +6,7 @@
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
 type Ledger = typeof import('@poly/ledger');
-export type SeededLinked = { entity: string; db: string; checking: string; brokerage: string; bare: string; card: string; savings: string; closed: string; feedStart: string; dupDate: string };
+export type SeededLinked = { entity: string; db: string; checking: string; brokerage: string; bare: string; card: string; savings: string; closed: string; feedStart: string; dupDate: string; noFeed: { entity: string; account: string; raw: string } };
 
 export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: Record<'owner' | 'viewer', string>; tenant: Tenant; L: Ledger }): Promise<SeededLinked> {
   const { db, must, users: u, tenant, L } = o;
@@ -67,5 +67,16 @@ export async function seedLinked(o: { db: string; must: Must; asUserSql: (uid: s
   const first = openFeed(closed, closedAccount, '2026-01-05');
   one(`SET ROLE poly_journal; INSERT INTO public.custodial_feed_range (id, entity_id, custodial_account_id, feed_id, supersedes_id, kind, starts_on, ends_on, connection_id, provider_account_id, actor_user_id)
     VALUES (gen_random_uuid(), '${entity}', '${closed}', '${first}', '${first}', 'ended', DATE '2026-01-05', DATE '2026-02-01', '${connection}', '${closedAccount}', '${u.owner}') RETURNING id; RESET ROLE;`);
-  return { entity, db, checking, brokerage, bare, card, savings, closed, feedStart, dupDate };
+  // POLY-221 C7: its own entity (no Linked Trust count changes), Nofeed Trust: a provider account mapped to a custodial account with no feed range at
+  // all (the product never makes one: the map opens a range), one imported row. For review holds it with neither date and offers no Post.
+  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Nofeed Trust', 'trust_grantor', 'bare');\nCOMMIT;`, db, { role: 'poly_app' });
+  const nfEntity = one(`SELECT id FROM public.entity WHERE name = 'Nofeed Trust'`);
+  const nfCustodial = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: nfEntity, name: 'Rainy Day Savings', institution: 'Bank Z', accountType: 'savings', numberLast4: '7070' })).id);
+  const nfConnection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${nfEntity}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
+  const nfAccount = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id, tracked) VALUES ('${nfEntity}', '${nfConnection}', 'e2e-nofeed-${nfEntity}', 'Rainy Day Savings', '${nfCustodial}', true) RETURNING id`);
+  const nfBatch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${nfEntity}', '${nfConnection}', 'done', '2026-02-01', '2026-03-31', now()) RETURNING id`);
+  const nfRaw = one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
+    VALUES ('${nfEntity}', '${nfConnection}', '${nfBatch}', '${nfAccount}', '2026-03-02', 12.50, 'USD', 'Nofeed Interest', sha256(convert_to('${nfEntity}|nofeed|1', 'UTF8'))) RETURNING id`);
+  if (one(`SELECT count(*) FROM public.custodial_feed_range WHERE custodial_account_id = '${nfCustodial}'`) !== '0') throw new Error('the fixture: Rainy Day Savings must have no feed range');
+  return { entity, db, checking, brokerage, bare, card, savings, closed, feedStart, dupDate, noFeed: { entity: nfEntity, account: nfCustodial, raw: nfRaw } };
 }

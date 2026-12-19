@@ -1,6 +1,7 @@
 // The two review-side reads over journal rows (POLY-216 R10, R8), computed on read as the caller. They live here because journal SQL belongs in
 // @poly/ledger (POLY-108 U5); @poly/posting calls them to decorate the For review rows.
 import { sql, type Tx } from '@poly/db';
+import { lockedLegAccounts } from './reads.ts';
 
 export interface AdjustmentMatch { entryId: string; journalNumber: string; date: string; amount: string }
 export interface OpeningBefore { journalNumber: string; date: string }
@@ -55,26 +56,32 @@ export async function openingsBefore(tx: Tx, entityId: string, rawIds: readonly 
   return out;
 }
 
-export type HeldInfo = { feedStart: string } | { feedEnd: string };
+export type HeldInfo = { feedStart: string } | { feedEnd: string } | { noRange: true };
 
 /**
  * POLY-220 V1, from the review side: per raw row mapped to a custodial account whose date no current range covers, why it is held. `feedStart` is the next
- * range's start after the row's date; `feedEnd` is the end of the range just before it, when no later range exists. A covered or unmapped row has no entry.
+ * range's start after the row's date; `feedEnd` is the end of the range just before it, when no later range exists; `noRange` when an account G5 would pass (it has its
+ * bank leg) has no current range at all (POLY-221 C7), so neither date. A covered or unmapped row has no entry.
  */
 export async function heldInfo(tx: Tx, entityId: string, rawIds: readonly string[]): Promise<Map<string, HeldInfo>> {
   const out = new Map<string, HeldInfo>();
   if (rawIds.length === 0) return out;
-  const res = await tx.execute<{ raw: string; next_start: string | null; prev_end: string | null }>(sql`
-    SELECT r.id AS raw,
+  const res = await tx.execute<{ raw: string; custodial: string; next_start: string | null; prev_end: string | null }>(sql`
+    SELECT r.id AS raw, p.custodial_account_id AS custodial,
            (SELECT min(f.starts_on)::text FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid AND f.custodial_account_id = p.custodial_account_id AND f.starts_on > r.posted_date) AS next_start,
            (SELECT max(f.ends_on)::text FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid AND f.custodial_account_id = p.custodial_account_id AND f.ends_on <= r.posted_date) AS prev_end
       FROM public.raw_transaction r
       JOIN public.provider_account p ON p.entity_id = ${entityId}::uuid AND p.id = r.provider_account_id AND p.custodial_account_id IS NOT NULL
      WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})
        AND app.feed_start_at(r.entity_id, p.custodial_account_id, r.posted_date) IS NULL`);
+  // POLY-221 C7: no range at all holds a row only when G5 would pass it, so G5 keeps precedence: the account has the bank leg G5 reads (the same
+  // lockedLegAccounts). A crypto wallet, a tax authority or a card with no single liability account has none and meets G5's own refusal instead.
+  const bare = [...new Set(res.rows.filter((m) => m.next_start === null && m.prev_end === null).map((m) => m.custodial))];
+  const legs = await lockedLegAccounts(tx, entityId, bare);
   for (const m of res.rows) {
     if (m.next_start !== null) out.set(m.raw, { feedStart: m.next_start });
     else if (m.prev_end !== null) out.set(m.raw, { feedEnd: m.prev_end });
+    else if (legs.get(m.custodial)) out.set(m.raw, { noRange: true });
   }
   return out;
 }

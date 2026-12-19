@@ -1,12 +1,12 @@
 <script lang="ts">
   // One connection (DESIGN 5.19, styled-screens/connections.html `.conn-card`). Controls come from the GET's `canLink`, `canUnlink`, `canSync` and
-  // `canAskAgain`; a control the server would refuse is not drawn (absent, not disabled). Sync now is disabled only for a spent provider allowance.
+  // `canAskAgain`; a control the server would refuse is not drawn (absent, not disabled). Sync now is disabled for a spent provider allowance, and when no account is tracked (POLY-221 C3).
   import Icon from '../shell/Icon.svelte';
   import { btnGhost, btnOutline, card, result as result_, resultBody, resultTitle, tone } from '../export/styles';
   // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
   const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
   import { syncConnection } from './api';
-  import { allowanceLine, nextImportOff, showsNextImport, notSyncedOff, retryInfo, shownHealth, syncInfo, syncRefusal, syncResult, countLine, noCustodialCardLead, NO_CUSTODIAL_CARD_ACT, NO_CUSTODIAL_CARD_ACT_TAIL, NO_CUSTODIAL_CARD_VIEWER_LEAD, NO_CUSTODIAL_LINK, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, retryError, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingOffLine, unlinkingSlowLine, waitingLine } from './copy';
+  import { allowanceLine, lastGoodLine, untrackedLine, nextImportOff, showsNextImport, notSyncedOff, retryInfo, shownHealth, syncInfo, syncRefusal, syncResult, countLine, noCustodialCardLead, NO_CUSTODIAL_CARD_ACT, NO_CUSTODIAL_CARD_ACT_TAIL, NO_CUSTODIAL_CARD_VIEWER_LEAD, NO_CUSTODIAL_LINK, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, retryError, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingOffLine, unlinkingSlowLine, waitingLine } from './copy';
   import InfoPop from './InfoPop.svelte';
   import { arrivingInfo, arrivingLine } from './map-cards';
   import type { Batch, Connection, Target } from './types';
@@ -72,10 +72,12 @@
   // POLY-204 Sync now: drawn from `canSync`; unavailable (aria-disabled, described by its line) while the provider's allowance is spent.
   const showSync = $derived(c.state === 'linked' && c.canSync);
   const freeAt = $derived(showSync && !syncing && c.syncFreeAt !== null && Date.parse(c.syncFreeAt) > now.getTime() ? c.syncFreeAt : null);
+  // POLY-221 C3: a linked card with accounts and none tracked has nothing to sync: Sync now dims with the reason, for every role.
+  const untracked = $derived(c.state === 'linked' && c.accounts.length > 0 && !c.accounts.some((a) => a.tracked));
   let refusal = $state('');
   let pressing = $state(false);
   async function sync() {
-    if (pressing || syncing || freeAt) return;
+    if (pressing || syncing || freeAt || untracked) return;
     pressing = true;
     refusal = '';
     const r = await syncConnection(entityId, c.id);
@@ -148,13 +150,18 @@
     </p>
   {:else if syncing && c.syncRequestedAt}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal" data-testid="sync-running"><Icon name="refresh-cw" class="mr-1 inline size-3.5 align-[-3px]" />{syncingLine(c.syncRequestedAt, showSync)}</p>
+  {:else if failed}
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal" data-testid="last-good">
+      <Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />{lastGoodLine(c.lastSyncedAt, now)}
+      {#if c.forReview > 0}<a class="{link} ml-1" href={reviewHref}>{waitingLine(c.forReview)}</a>{/if}
+    </p>
   {:else if head && parts}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal">
       <Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />{head}: {#if parts.strong}<strong class="text-foreground font-semibold">{parts.strong}</strong>{/if}{parts.rest}.
       {#if c.forReview > 0}<a class="{link} ml-1" href={reviewHref}>{waitingLine(c.forReview)}</a>{/if}
-      {#if showsNextImport(c, off)}<span class="mt-0.5 flex items-center gap-1" data-testid="next-import"><Icon name="circle-pause" class="size-3.5 flex-none" />{nextImportOff(manager)}</span>{/if}
+      {#if showsNextImport(c, off) && !untracked}<span class="mt-0.5 flex items-center gap-1" data-testid="next-import"><Icon name="circle-pause" class="size-3.5 flex-none" />{nextImportOff(manager)}</span>{/if}
     </p>
-  {:else if !failed && !warn}
+  {:else if !failed && !warn && !untracked}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />{off ? notSyncedOff(manager) : NOT_SYNCED}</p>
   {/if}
 
@@ -201,7 +208,11 @@
   {#if c.state === 'linked' && c.canUnlink === false && canLink}
     <p class="text-muted-foreground m-0 mt-3 text-[13px]">{OTHERS_UNLINK}</p>
   {/if}
-  {#if freeAt}
+  {#if untracked}
+    <p id="sync-untracked-{c.id}" class="text-muted-foreground m-0 mt-3 flex items-start gap-1.5 text-[13px]" data-testid="sync-untracked">
+      <Icon name="circle-alert" class="mt-0.5 size-3.5 flex-none" /><span>{untrackedLine(canChange, entityName)}</span>
+    </p>
+  {:else if freeAt}
     <p id="sync-limit-{c.id}" role="status" class="text-muted-foreground m-0 mt-3 flex items-start gap-1.5 text-[13px]" data-testid="sync-limit">
       <Icon name="clock" class="mt-0.5 size-3.5 flex-none" /><span>{allowanceLine(c.providerName, freeAt, now)}</span>
     </p>
@@ -224,9 +235,9 @@
           <button
             type="button"
             class="{btnOutline} text-[13px] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            aria-disabled={syncing || freeAt || pressing ? 'true' : undefined}
+            aria-disabled={syncing || freeAt || pressing || untracked ? 'true' : undefined}
             aria-busy={syncing ? 'true' : undefined}
-            aria-describedby={freeAt ? `sync-limit-${c.id}` : undefined}
+            aria-describedby={untracked ? `sync-untracked-${c.id}` : freeAt ? `sync-limit-${c.id}` : undefined}
             data-testid="sync-now"
             onclick={() => void sync()}
           ><Icon name="refresh-cw" class="size-4" />{syncing ? 'Syncing…' : 'Sync now'}</button>

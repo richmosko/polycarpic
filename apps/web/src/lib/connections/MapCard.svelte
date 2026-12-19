@@ -8,7 +8,7 @@
   import { maskOf } from './copy';
   import { endNote, feedStartMin, FEED_FIELD } from './feed-start';
   import InfoPop from './InfoPop.svelte';
-  import { arrivingInfo, arrivingLine, CREATE, createProblems, createSummary, daysBack, feedStartInfo, feedStartOf, floorOf, typeInfo, startProblem, MAP_TYPE_OPTIONS, refusalWords, savedLine, sentType, sourceLine, startFor, type CardState, type Refusal } from './map-cards';
+  import { alreadyNote, arrivingInfo, arrivingLine, CREATE, createProblems, createSummary, daysBack, feedStartInfo, feedStartOf, floorOf, typeInfo, startProblem, MAP_TYPE_OPTIONS, refusalWords, savedLine, sentType, sourceLine, startFor, type CardState, type Refusal } from './map-cards';
   import type { MappedAccount, Target } from './types';
 
   let {
@@ -43,7 +43,7 @@
     refusedDay?: string | null;
     refusal?: Refusal | null;
     /** The card was saved: it turns to text. */
-    saved?: { name: string; mask: string | null; added: boolean; feedStart: string | null } | null;
+    saved?: { name: string; mask: string | null; added: boolean; feedStart: string | null; already?: boolean } | null;
     /** The feed start while the first import of its feed has not finished. */
     arriving?: string | null;
     disabled?: boolean;
@@ -136,7 +136,12 @@
     {#if saved.name}
       <div class="conn-card-body border-border col-span-full flex min-w-0 flex-col gap-2.5 border-t border-dashed pt-2.5">
         <p class="conn-row-saved m-0 flex items-center gap-1.5 text-[13px] text-[color-mix(in_srgb,var(--positive)_75%,var(--foreground))] dark:text-[var(--positive)]"><Icon name="circle-check" class="size-3.5 flex-none" /><span>{savedLine(saved.added, saved.feedStart)}</span></p>
-        {#if arriving}
+        {#if saved.already}
+          {@const n = alreadyNote(saved.name, saved.feedStart)}
+          <p class="conn-row-arriving text-muted-foreground m-0 flex items-start gap-1.5 text-[13px]" role="note" data-testid="already-linked">
+            <Icon name="info" class="mt-0.5 size-3.5 flex-none" /><span><strong class="text-foreground font-semibold">{n.strong}</strong>{n.rest}{n.act}<a class="text-foreground underline underline-offset-2 hover:no-underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none" href="/custodial-accounts">Custodial Accounts</a>.</span>
+          </p>
+        {:else if arriving}
           <p class="conn-row-arriving text-muted-foreground m-0 flex items-center gap-1.5 text-[13px]">
             <Icon name="rotate-cw" class="size-3.5 flex-none" /><span>{arrivingLine(arriving)}</span>
             <InfoPop label="About history arriving" id="arr-{a.id}"><p class="m-0">{arrivingInfo(provider, arriving)}</p></InfoPop>

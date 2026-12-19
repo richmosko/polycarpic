@@ -9,6 +9,7 @@ import './connect-save-cases.ts';
 import './connect-popovers-cases.ts';
 import './connections-failure-cases.ts'; // POLY-196f: a failed sync's reason, count and the administrator line by role
 import './connections-sync-cases.ts'; // POLY-204: Sync now, Retry unlink and the schedule line, for Sync Co
+import './connections-221-cases.ts'; // POLY-221: a failed card's last good sync (C2) and Sync now with nothing tracked (C3), for Good Co
 
 const ids = () => seed<SeededConn>('connections.json');
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/conn-${who}.json` });

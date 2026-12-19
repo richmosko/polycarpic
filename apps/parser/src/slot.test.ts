@@ -271,7 +271,8 @@ describe('ChildSlot with serve(): pings and busy connections never write the slo
     await new Promise((r) => setTimeout(r, 200));
     expect(await send(sock, tx(2), '{}\n')).toContain('"code":"parser_busy"');
     expect(await send(sock, tx(3), '{}\n'), 'still busy: the refusal did not free the slot').toContain('"code":"parser_busy"');
-    expect(await send(sock, ping(4))).toContain('"ok":true');
+    const pinged = await send(sock, ping(4));
+    expect(pinged, `the ping after two refusals; seen: ${JSON.stringify(seen)}`).toContain('"ok":true');
     await request;
     expect(seen).toEqual([]);
   }, 15_000);

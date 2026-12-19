@@ -38,6 +38,9 @@ for (const book of BOOKS) {
     beforeAll(async () => {
       db = cloneMigrated();
       connect(db);
+      // POLY-221 C8: no autovacuum on the read tables, so an autoanalyze during the long seed under full-battery load cannot give them
+      // statistics before the "as loaded" case (it did, twice, at POLY-196). Autovacuum's ANALYZE is the only one off; the test's own runs.
+      must('ALTER TABLE public.journal_entry SET (autovacuum_enabled = false); ALTER TABLE public.journal_line SET (autovacuum_enabled = false); ALTER TABLE public.ledger_account SET (autovacuum_enabled = false)', db);
       const L: any = await import('../../packages/ledger/src/index.ts');
       w = await fedWorld(db);
       const today = utcToday(db);

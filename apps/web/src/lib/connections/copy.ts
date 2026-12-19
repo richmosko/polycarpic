@@ -4,10 +4,13 @@ import type { Batch, Connection, MappedAccount } from './types';
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-/** "today", or "Nov 2" (with the year when it is not this one). */
+/** "today", "yesterday" (the viewer's local day before), or "Nov 2" (with the year when it is not this one). POLY-221 C4. */
 export function dayOf(iso: string, now: Date): string {
   const d = new Date(iso);
   if (sameDay(d, now)) return 'today';
+  const before = new Date(now);
+  before.setDate(now.getDate() - 1);
+  if (sameDay(d, before)) return 'yesterday';
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
 }
 
@@ -98,7 +101,14 @@ export function attention(
   return { title: `${p} needs attention`, body: `${ended(`Imports from ${p} have stopped`)} ${action}` };
 }
 
-export const NOT_SYNCED = 'Not synced yet. The first import runs on its own; new transactions arrive in For review.';
+/** POLY-221 C2: a failed card's clock line, from `lastSyncedAt` (the newest finished sync), or the never-finished sentence. */
+export const lastGoodLine = (lastSyncedAt: string | null, now: Date): string =>
+  lastSyncedAt ? `Last successful sync ${dayOf(lastSyncedAt, now)}, ${timeOf(lastSyncedAt)}.` : 'No sync has finished yet, so nothing has been imported from this connection.';
+/** POLY-221 C3: why Sync now is dimmed on a card with accounts and none tracked; the pointer is Change accounts… when the card has it. */
+export const untrackedLine = (canChange: boolean, entity: string): string =>
+  `Nothing to sync: none of these accounts is tracked (set to import). ${canChange ? 'Choose the ones to import with Change accounts…' : `An owner or manager of ${entity} chooses the ones to import.`}`;
+
+export const NOT_SYNCED ='Not synced yet. The first import runs on its own; new transactions arrive in For review.';
 /** Who presses Sync now, in the Off wording: "you" for a manager or owner, else "an owner or manager". */
 const presser = (manager: boolean): string => (manager ? 'you press' : 'an owner or manager presses');
 export const notSyncedOff = (manager: boolean): string => `Not synced yet. The first import runs on its own; after it, this connection imports only when ${presser(manager)} Sync now.`;

@@ -18,7 +18,10 @@ export function seedConnUsers(o: { db: string; hash: string; must: Must }): Conn
 export type SyncSeed = { entity: string; press: string; pending: string; done: string; spent: string; stuckOld: string; stuckFresh: string; sched: string; off: { entity: string; ok: string; sick: string } };
 /** POLY-196f: Fail Co, one linked connection whose last batch failed with a row code (row_field, 3 rows). */
 export type FailSeed = { entity: string; failed: string };
-export type SeededConn = { entity: string; linked: string; stuck: string; create: { entity: string; linked: string }; bare: string; sync: SyncSeed; fail: FailSeed };
+/** POLY-221: Good Co. lastGood: a finished batch 5 h ago, then a failed one 1 h ago (C2). neverGood: one failed batch, nothing finished (C2).
+ *  untracked: linked, its one account not tracked (C3). */
+export type Feeds221Seed = { entity: string; entityName: string; lastGood: string; neverGood: string; untracked: string };
+export type SeededConn = { entity: string; linked: string; stuck: string; create: { entity: string; linked: string }; bare: string; sync: SyncSeed; fail: FailSeed; feeds221: Feeds221Seed };
 
 export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ConnUsers }): SeededConn {
   const { db, must, users: u } = o;
@@ -79,5 +82,17 @@ export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, d
   const failed = make('fail-a', failEntity);
   must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, failure_code, failure_rows)
     VALUES ('${failEntity}', '${failed}', 'failed', now() - interval '1 hour', now() - interval '1 hour', current_date - 30, current_date, 'row_field', 3)`, db);
-  return { fail: { entity: failEntity, failed }, entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare, sync: { entity: syncEntity, press, pending, done, spent, stuckOld, stuckFresh, sched, off: { entity: offEntity, ok: offOk, sick: offSick } } };
+  // POLY-221: its own entity, so no other case's card count changes
+  const goodEntity = mk('Good Co');
+  const goodBatch = (c: string, status: 'done' | 'failed', ago: string) => must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to${status === 'failed' ? ', failure_code' : ''})
+    VALUES ('${goodEntity}', '${c}', '${status}', now() - interval '${ago}', now() - interval '${ago}', current_date - 30, current_date${status === 'failed' ? ", 'parser_timeout'" : ''})`, db);
+  const lastGood = make('good-last', goodEntity);
+  goodBatch(lastGood, 'done', '5 hours');
+  goodBatch(lastGood, 'failed', '1 hour');
+  const neverGood = make('good-never', goodEntity);
+  goodBatch(neverGood, 'failed', '1 hour');
+  const untracked = make('good-untracked', goodEntity);
+  must(`UPDATE public.provider_account SET tracked = false WHERE connection_id = '${untracked}'`, db);
+  const feeds221 = { entity: goodEntity, entityName: 'Good Co', lastGood, neverGood, untracked };
+  return { feeds221, fail: { entity: failEntity, failed }, entity, linked, stuck, create: { entity: createEntity, linked: createLinked }, bare, sync: { entity: syncEntity, press, pending, done, spent, stuckOld, stuckFresh, sched, off: { entity: offEntity, ok: offOk, sick: offSick } } };
 }

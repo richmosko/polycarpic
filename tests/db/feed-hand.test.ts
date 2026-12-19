@@ -313,6 +313,18 @@ describe('H4 imports (T4, B1, SC3): a raw row on an uncovered day is refused at 
     expect(await refusedByRoute(late)).toEqual(R220.inHandRangeEnd(E));
     expect(Number(must(`SELECT count(*) FROM public.draft WHERE raw_transaction_id = '${late.id}' AND entry_id IS NOT NULL`, db).rows[0]![0]), 'nothing was posted').toBe(0);
   });
+  // POLY-221 C7 (design.md C7; HeldInfo's third form { noRange: true }, frontend-221 @ 53060b238): a mapped account with no range at all (the product never
+  // makes one, the map opens a range) was offered in the list and refused only at commit. Defence in depth: the list holds it, and the route refuses it first.
+  it('C7: a row on a mapped account with no range: the list holds it with neither date ({ noRange: true }), the post is 409 in_hand_range with neither date  [red if: heldInfo needs a next start or a previous end to hold]', async () => {
+    const f = await ranged('none');
+    const r = raw(w, { providerAccount: f.pa, date: S, amount: '-9.00' });
+    const g = await ranged('open');
+    const covered = raw(w, { providerAccount: g.pa, date: S, amount: '-9.00' }); // positive control: a covered row on a ranged account is not held
+    expect(await listed(r.id)).toEqual({ noRange: true });
+    expect(await listed(covered.id)).toBeNull();
+    expect(await refusedByRoute(r)).toEqual({ status: 409, body: { code: 'in_hand_range' } });
+    expect(Number(must(`SELECT count(*) FROM public.draft WHERE raw_transaction_id = '${r.id}' AND entry_id IS NOT NULL`, db).rows[0]![0]), 'nothing was posted').toBe(0);
+  });
   it('B1: SET CONSTRAINTS draft_48_import_feed IMMEDIATE, then link a held row\'s draft: the check fires (the draft trigger exists and is deferred)', async () => {
     const f = await ranged('open');
     const held = raw(w, { providerAccount: f.pa, date: '2026-03-01', amount: '-3.00' });

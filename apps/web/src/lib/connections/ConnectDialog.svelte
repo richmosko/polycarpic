@@ -9,7 +9,7 @@
   import { warnFields } from '../custodial/create';
   import { saveCards, skipAll, type CardPlan } from './map-requests';
   import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, groupLabel, groupOrder, linkErrorOf, markOf, maskOf, stepUpAction, type ConnectError } from './copy';
-  import { blockOf, connectedToast, footerCount, initCards, MAP_MFA, needOf, NO_CUSTODIAL_NOTE, partialBox, saveCheckAction, saveNote, sentStart, type CardState, type Refusal } from './map-cards';
+  import { allSavedBox, allSavedCount, blockOf, connectedToast, footerCount, initCards, MAP_MFA, needOf, NO_CUSTODIAL_NOTE, partialBox, saveCheckAction, saveNote, sentStart, type CardState, type Refusal } from './map-cards';
   import Frame from './Frame.svelte';
   import MapRows from './MapRows.svelte';
   import type { Provider, Target } from './types';
@@ -53,7 +53,7 @@
   let saveError = $state(false);
   let tried = $state(false);
   /** After a Save: each card saved, or refused with its reason (DESIGN 5.19 A refused row). */
-  let saved = $state<Record<string, { name: string; mask: string | null; added: boolean; feedStart: string | null }>>({});
+  let saved = $state<Record<string, { name: string; mask: string | null; added: boolean; feedStart: string | null; already?: boolean }>>({});
   let refusals = $state<Record<string, Refusal>>({});
   let refusedDays = $state<Record<string, string>>({});
   let checkAction = $state('');
@@ -81,6 +81,9 @@
   const adds = $derived(needs.filter((n) => n.adds).length);
   const feeds = $derived(needs.filter((n) => n.opens).length);
   const hint = $derived(tried ? blockOf(needs, cards, { historyDays, today, refusedDays }) : '');
+  // POLY-221 C1: every row saved and one or more already saved by an earlier, lost answer: the window stays open on the calm box, Close only.
+  const alreadyCount = $derived(Object.values(saved).filter((v) => v.already).length);
+  const allSaved = $derived(!!linked && pending.length === 0 && alreadyCount > 0);
   const partial = $derived((Object.keys(saved).length > 0 || Object.keys(refusals).length > 0) && pending.length > 0);
 
   async function go(checked: boolean) {
@@ -135,7 +138,8 @@
       const c = cards[id]!;
       if (o.status === 'saved') {
         const t = targets.find((x) => x.id === c.choice);
-        saved[id] = o.custodialId === null ? { name: '', mask: null, added: false, feedStart: null } : { name: t?.name ?? c.create.name.trim(), mask: t ? t.mask : c.create.numberLast4 ? maskOf(c.create.numberLast4) : null, added: o.added, feedStart: o.feedStart };
+        const already = 'already' in o && o.already === true;
+        saved[id] = o.custodialId === null ? { name: '', mask: null, added: false, feedStart: null } : { name: t?.name ?? c.create.name.trim(), mask: t ? t.mask : c.create.numberLast4 ? maskOf(c.create.numberLast4) : null, added: o.added, feedStart: o.feedStart, ...(already ? { already } : {}) };
       } else {
         refusals[id] = o.refusal;
         if (o.refusal.kind === 'hand_entry_after') refusedDays[id] = o.refusal.date;
@@ -147,7 +151,7 @@
       else step = !secondStep.on ? 'save-setup' : 'save-check';
       return;
     }
-    if (pending.length === 0) {
+    if (pending.length === 0 && alreadyCount === 0) {
       ondone(connectedToast(provider?.name ?? 'The connection', trackedCount, addedTotal));
       onclose();
     }
@@ -285,7 +289,14 @@
       </div>
     {:else if step === 'map' && linked}
       <p class="text-muted-foreground mb-3 text-[13px]">Connected to {provider?.name}. It shared {linked.accounts.length} {linked.accounts.length === 1 ? 'account' : 'accounts'}.</p>
-      {#if partial}
+      {#if allSaved}
+        {@const box = allSavedBox(Object.keys(saved).length, alreadyCount)}
+        <div role="status" tabindex="-1" use:first class="mb-4 grid grid-cols-[24px_1fr] gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3.5 outline-none [border-color:color-mix(in_srgb,var(--positive)_35%,var(--card))] [background:color-mix(in_srgb,var(--positive)_8%,var(--card))]" data-testid="all-saved">
+          <Icon name="circle-check" class="text-positive mt-0.5 size-5" />
+          <p class="m-0 text-[15px] font-semibold">{box.title}</p>
+          <p class="col-start-2 m-0">{box.body}</p>
+        </div>
+      {:else if partial}
         {@const done = Object.values(saved).filter((v) => v.name).length}
         {@const box = partialBox(done, done + pending.length)}
         <div role="alert" tabindex="-1" use:first class="mb-4 grid grid-cols-[24px_1fr] gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3.5 outline-none [border-color:color-mix(in_srgb,var(--destructive)_40%,var(--card))] [background:color-mix(in_srgb,var(--destructive)_6%,var(--card))]">
@@ -300,7 +311,7 @@
         </div>
       {/if}
       <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:cards {historyDays} {today} {refusals} {refusedDays} {saved} arriving={Object.fromEntries(Object.entries(saved).flatMap(([id, v]) => (v.feedStart ? [[id, v.feedStart]] : [])))} {tried} disabled={saving} />
-      {#if !partial}
+      {#if !partial && !allSaved}
         {@const note = saveNote(adds, feeds)}
         <p class="text-muted-foreground mt-1 mb-0 flex items-start gap-1.5 text-[13px]"><Icon name="info" class="mt-0.5 size-3.5 flex-none" /><span><strong class="text-foreground font-semibold">{note.strong}</strong>{note.rest}</span></p>
       {/if}
@@ -329,6 +340,9 @@
       {:else if step === 'discovering'}
         <button type="button" aria-disabled="true" class="{btnText} opacity-50">Skip for now</button>
         <button type="button" aria-disabled="true" class="{btnMain} opacity-50">Save</button>
+      {:else if step === 'map' && allSaved}
+        <span class="text-muted-foreground mr-auto text-[13px]">{allSavedCount(trackedCount, linked?.accounts.length ?? 0)}</span>
+        <button type="button" class="{btnMain} max-[760px]:flex-1" onclick={() => { ondone(connectedToast(provider?.name ?? 'The connection', trackedCount, addedTotal)); onchanged(); onclose(); }}>Close</button>
       {:else if step === 'map'}
         <span class="text-muted-foreground mr-auto text-[13px]">{footerCount(trackedCount, linked?.accounts.length ?? 0, adds, partial ? pending.length : null)}</span>
         {#if hint}<span class="text-muted-foreground min-w-0 flex-[1_1_16rem] text-[13px]" id="map-hint">{hint}</span>{/if}

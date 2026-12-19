@@ -44,3 +44,7 @@ The image gate (`tests/infra/image/parser-sandbox.test.ts`, "memory") runs on th
 At 160m the smallest spare over the peak is 58.2 MiB (160 − 101.8), with a health check running. The gate asserts at least 32 MiB. 8 MiB + 1 is refused, and an unbounded child dies while the server lives. The full image test passed 34/34 at a311ec5bd.
 
 **One `parser health` process** is measured on an idle server at 160m (idle `memory.peak` 32.3 MiB). Ten health checks one after another raise it to 60.4 MiB, so about 28 MiB each. Two at once add 29.4 MiB each, and three at once add 29.0 MiB each. The health process's own VmHWM is 75–76 MiB, which includes shared file pages. So it costs about 29 MiB, not the 20 MiB measured for `auth`. Docker runs one health check at a time, so the case that counts is peak with one health check: at most 101.8 MiB, plus 32 MiB, gives 134 MiB. 160m covers it.
+
+## The staging box's first reading
+
+Read by the lead on the staging box at 2026-12-19 03:58Z, release 2c02d3c7 (staging-steps.md step 7, `docker stats --no-stream`), the parser at rest: **27.5 MiB of its 160 MiB** limit, **4 pids** (of 32). This is the first figure from the box itself; the table above is from the lead's Docker host. It is a resting figure, so it does not test the 134 MiB peak with one health check; a reading during an import would. Recorded in POLY-221 (C9).

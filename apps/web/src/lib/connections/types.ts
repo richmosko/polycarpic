@@ -36,6 +36,8 @@ export type Connection = {
   syncFreeAt: string | null;
   /** POLY-204: Retry unlink is drawn (unlinking past the re-read window, and the caller may unlink it). */
   canAskAgain: boolean;
+  /** POLY-221 C2: when the newest finished (`done`) sync finished, whatever the last batch is; null when none has. */
+  lastSyncedAt: string | null;
 };
 export type Provider = { id: string; name: string; description?: string; group?: string; historyDays?: number | null };
 export type ConnectionsView = {
@@ -114,6 +116,9 @@ function connection(v: unknown): Connection | null {
   if (o.state !== 'linked' && o.state !== 'unlinking' && o.state !== 'unlinked') return null;
   if (!str(o.linkedAt) || !strOrNull(o.unlinkedAt) || !bool(o.linkedByMe) || !bool(o.canUnlink) || !num(o.forReview) || !Array.isArray(o.accounts)) return null;
   if (!bool(o.canSync) || !isoOrNull(o.syncRequestedAt) || !isoOrNull(o.syncFreeAt) || !bool(o.canAskAgain)) return null;
+  // POLY-221 C2: a key the server leaves out reads as null (never finished); a wrong type refuses the reply.
+  const lastSyncedAt = o.lastSyncedAt === undefined ? null : o.lastSyncedAt;
+  if (!isoOrNull(lastSyncedAt)) return null;
   const accounts = o.accounts.map(account);
   const last = batch(o.lastBatch);
   if (accounts.includes(null) || last === undefined) return null;
@@ -136,6 +141,7 @@ function connection(v: unknown): Connection | null {
     syncRequestedAt: o.syncRequestedAt,
     syncFreeAt: o.syncFreeAt,
     canAskAgain: o.canAskAgain,
+    lastSyncedAt,
   };
 }
 function provider(v: unknown): Provider | null {

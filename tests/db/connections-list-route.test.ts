@@ -15,7 +15,7 @@ afterAll(async () => { await H.close(); });
 const NF = refused(404, 'not_found');
 const TOP = ['canLink', 'canMap', 'canSchedule', 'connections', 'importSchedule', 'linkOn', 'providers']; // POLY-205 §6.3 adds linkOn; POLY-204 adds canSchedule and importSchedule
 // POLY-204 ruling §3: `running` is gone (never true); canAskAgain, canSync, syncFreeAt and syncRequestedAt are added.
-const CONN = ['accounts', 'canAskAgain', 'canSync', 'canUnlink', 'forReview', 'historyDays', 'id', 'lastBatch', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'sourceType', 'state', 'syncFreeAt', 'syncRequestedAt', 'unlinkedAt'];
+const CONN = ['accounts', 'canAskAgain', 'canSync', 'canUnlink', 'forReview', 'historyDays', 'id', 'lastBatch', 'lastSyncedAt', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'sourceType', 'state', 'syncFreeAt', 'syncRequestedAt', 'unlinkedAt'];
 const ACCT = ['accountType', 'custodialAccountId', 'historyFrom', 'id', 'institutionName', 'lastRow', 'name', 'numberMask', 'tracked']; // POLY-253 adds accountType, historyFrom, institutionName and the connection's historyDays
 const BATCH = ['duplicate', 'failureCode', 'failureRows', 'finishedAt', 'inserted', 'startedAt', 'status']; // POLY-196f: a failed batch's reason
 const FORBIDDEN = ['linkedByUserId', 'linked_by_user_id', 'enc', 'ciphertext', 'keyId', 'key_id', 'algVersion', 'alg_version', 'createdXid', 'created_xid', 'grantHash', 'grant_hash', 'requestedByUserId'];
@@ -46,7 +46,7 @@ describe('T13: the list', () => {
     expect(r.body.connections).toHaveLength(1);
     const x = r.body.connections[0];
     expect(Object.keys(x).sort()).toEqual(CONN);
-    expect(x).toMatchObject({ id: c, provider: 'fake', state: 'linked', canUnlink: false, linkedByMe: false, syncRequestedAt: null, syncFreeAt: null, canAskAgain: false, forReview: 0, unlinkedAt: null });
+    expect(x).toMatchObject({ id: c, provider: 'fake', state: 'linked', canUnlink: false, linkedByMe: false, syncRequestedAt: null, syncFreeAt: null, canAskAgain: false, forReview: 0, unlinkedAt: null, lastSyncedAt: null });
     expect(x.accounts.length, 'positive control: accounts are listed').toBeGreaterThan(0);
     for (const a of x.accounts) expect(Object.keys(a).sort()).toEqual(ACCT);
     const keys = keysDeep(r.body);

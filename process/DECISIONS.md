@@ -1558,3 +1558,9 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** a network alias with no route (weaker than no network at all; the guard rule was narrowed instead); a child per request with no long-lived server (slower, and the leftover check needs an owner); validating rows as they arrive (no gain: all-or-nothing holds either way); counting a repeated id within one answer as a duplicate (none of the test feeds repeats one; rechecked for OFX in POLY-77); a 128m limit (4 MiB short of the 32 MiB spare rule); exempting the health check from the leftover scan by name (a hiding place; ancestry is used).
 **Approved by:** the lead under the Principal's grant for this loop ("approve, dispatch the team with the same grant", 2026-12-18); the isolation method (option e3) by the Principal, 2026-11-13 (POLY-145).
 
+
+### 2026-12-19 — POLY-221: an account added from a linked bank account is created and linked in one request
+**Decision:** The connect window's "Add a new account" sends one request that creates the custodial account and maps it, matched on the provider account under a per-entity advisory lock; a repeat with equal fields answers the existing mapping, and a repeat with a different feed start is refused as `already_linked` and writes nothing.
+**Why:** A lost answer followed by a second Save made a second account. Matching on the provider account also holds for two tabs and two members, the normal case with live feeds, and needs no migration and no stored key.
+**Alternatives considered:** An idempotency key on the create (covers one window's retries only, needs a table and a sweep); answering 200 on a changed feed start (drops the change silently); answering `feed_open` (its card text is false here).
+**Approved by:** team-lead under the Principal's grant of 2026-12-19; seceng review pass

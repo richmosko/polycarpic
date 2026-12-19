@@ -174,11 +174,16 @@ describe('a lease dies with its transaction (S3, P3)', () => {
   });
 
   it('currentClient() on a dead store throws TransactionEnded, it does not return null  [red if: returns null, silently falling through to the plain pool]', async () => {
+    // POLY-221 C8: the late call waits on the transaction's end, not a fixed 100 ms (that raced a slow commit on CI, run 50423283149). The
+    // continuation is registered inside the transaction, so it runs in that transaction's store, after tenant() has resolved.
     let late: Promise<unknown> | undefined;
+    let txEnded!: () => void;
+    const ended = new Promise<void>((r) => { txEnded = r; });
     await tenant(U1, async () => {
-      late = new Promise((res, rej) => setTimeout(() => { try { res(e.dba.currentClient()); } catch (x) { rej(x); } }, 100));
+      late = ended.then(() => e.dba.currentClient());
       late.catch(() => {});
     });
+    txEnded();
     await expect(late).rejects.toThrow(/TransactionEnded/);
   });
 

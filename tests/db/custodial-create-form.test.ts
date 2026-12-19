@@ -96,7 +96,7 @@ describe('conditions 2 and 3: nothing new on the write side', () => {
     expect(row.tables).toContain('public.custodial_account');
     expect(JSON.stringify(row)).not.toMatch(/step.?up|reauth|fresh/i);
   });
-  it('createCustodialAccount has one caller outside tests: the route [red if: a form action or another module writes custodial accounts]', () => {
+  it('createCustodialAccount\'s callers outside tests are the route and the connect window\'s create-and-map (POLY-221 C1) [red if: a form action or another module writes custodial accounts]', () => {
     const root = fileURLToPath(new URL('../../', import.meta.url));
     const callers: string[] = [];
     const walk = (dir: string) => {
@@ -108,7 +108,7 @@ describe('conditions 2 and 3: nothing new on the write side', () => {
       }
     };
     for (const top of ['apps', 'packages']) walk(join(root, top));
-    // the definition is a "caller" of itself in this grep; the route is the one use
-    expect(callers.sort()).toEqual(['apps/web/src/routes/api/v1/entities/[id]/custodial-accounts/+server.ts', 'packages/ledger/src/custodial.ts']);
+    // the definition is a "caller" of itself in this grep; the route is one use, and POLY-221 C1's createAndMapProviderAccount (feeds.ts, seceng-reviewed) the other
+    expect(callers.sort()).toEqual(['apps/web/src/routes/api/v1/entities/[id]/custodial-accounts/+server.ts', 'packages/ledger/src/custodial.ts', 'packages/ledger/src/feeds.ts']);
   });
 });

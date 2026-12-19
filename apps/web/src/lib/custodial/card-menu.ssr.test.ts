@@ -32,3 +32,14 @@ describe('the actions menu on a custodial card', () => {
     expect(html(NEVER_FED, { handlers: false })).not.toContain('Actions for');
   });
 });
+
+describe('the feed disclosure on a custodial card (POLY-221 C5)', () => {
+  it('sits left of the name, points right when closed, and is named Show <name> details  [red if: it sits beside the card menu, or keeps the old name]', () => {
+    const out = html(NEVER_FED);
+    const chev = out.indexOf('data-testid="card-disclosure"');
+    expect(chev).toBeGreaterThan(-1);
+    expect(chev).toBeLessThan(out.indexOf('<h3'));
+    expect(out).toContain('aria-label="Show Boat Fund details"');
+    expect(out).toContain('aria-expanded="false"');
+  });
+});
