@@ -10,12 +10,13 @@ Owner: ux-designer. Drawings are proposal states added beside the current ones; 
 | Template chart, Corporation, option A | `chart-templates.html#five-corp` | Corporation group names kept under Expenses |
 | Template chart, Corporation, option B | `chart-templates.html#five-corp-b` | One set of short names for every template |
 | Equity wording, option B | `chart-templates.html#five-capital` | "Equity (Capital)" on the class row |
+| New entity › template preview, Corporation | `chart-templates.html#five-preview-corp` | Same shape in the preview; its line reads "under Income and the three expense groups" |
 | Add account picker | `chart-templates.html#five-picker` | "Expenses" caption above the three group headers |
 | GL balances | `general-ledger.html#chart-five` | Expenses row carries the Expenses total |
 | GL balances, Equity (Capital) | `general-ledger.html#chart-five-capital` | Option B on a ledger with balances |
 | Balance sheet map, Equity (Capital) | `general-ledger.html#map-five-capital` | Option B on the map's labels and totals |
 
-Every state renders at desktop and at phone width (760px and below). The Expenses row's number cell shows a dash until the Principal picks the number.
+Every state renders at desktop and at phone width (760px and below). The Expenses row's number cell shows a dash until the Principal picks the number. The architect's options paper (`options.md`) offers two: **Expenses 5000, with the investment group renumbered 5010**, or **Expenses unnumbered, with 5000/6000/7000 kept**. Either one fills the dash; no other drawn line changes. For design, the unnumbered option reads cleaner, because no group number moves and the picker headers and Move's "belongs to 5000" wording stay as they are. The numbered option gives Expenses a number like every other top level. That is a ledger call, and I lean neither way.
 
 ## 1. How the shape reads
 
@@ -41,9 +42,9 @@ Every state renders at desktop and at phone width (760px and below). The Expense
 
 ## 3. Does the extra level make anything worse?
 
-- **Chart, desktop:** every category moves one indent step right (42px), and a third-level account sits 82px in. That is acceptable at 1280.
-- **Chart, phone:** at the specified 40px step, names were squeezed ("Entertainmen/t" broke mid-word, and "Rental property" wrapped beside its count). Inside this issue the phone step drops to 12px a level (12 / 24 / 36px), the same step the deep-chart rule already uses (`chart-deep.css`, account-move). `#chart-five` on a phone shows it fits.
-- **Pickers:** no deeper paths and no extra header, by the caption rule above. Nothing gets worse.
+- **Chart, desktop:** every category moves one 42px indent step right, and each level below it takes another 42px. That is acceptable at 1280.
+- **Chart, phone:** at the specified 40px step, names were squeezed ("Entertainmen/t" broke mid-word, and "Rental property" wrapped beside its count). Inside this issue the phone step drops to 12px a level (rows that have a chevron or its spacer count it inside the step), the same step the deep-chart rule already uses (`chart-deep.css`, account-move). `#chart-five` on a phone shows it fits.
+- **Pickers:** no deeper paths and no extra header, by the caption rule above. Nothing gets worse. The architect confirms the picker's group is the root today (`picker.ts`), so the caption rule needs the group taken one level down for expense accounts. Paths need the same (`search.ts`, `reads.ts`), or every path gains "Expenses ›".
 - **Today's first-level rule:** under it, the three groups sit flush with Expenses, which is where the shape reads weakest. The lighter band carries the difference until POLY-239 indents the first level. These drawings assume today's rule. With POLY-239, the groups move one step right and every category one more. POLY-240 and POLY-241 (picker indent, multi-level expansion) would revisit the caption; the caption is drawn so it can become a real level there. POLY-242 is not touched.
 
 ## DESIGN text that changes once decided (no edits made yet)
