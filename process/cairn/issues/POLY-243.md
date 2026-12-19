@@ -43,3 +43,7 @@ Decision 1 (the Principal, 2026-12-19): option A. A new Expenses root takes 5000
 ### @team-lead — 2026-12-19
 
 Decision 2 (the Principal, 2026-12-19): option A. The 3000 top level stays "Equity" everywhere in this loop. Per-entity-type names are filed as POLY-257. Decision 3 (names under Expenses) is still open.
+
+### @team-lead — 2026-12-19
+
+Decision 3 (the Principal, 2026-12-19): option B. Person, Trust, base and bare templates take the short names "Investment expenses", "Deductible expenses", "Non-deductible expenses"; Corporation keeps "Operating expenses", "Deductible contributions", "Non-deductible expenses". Existing entities are renamed only where a row still carries the old seeded name. All three decisions are in: A / A / B.
