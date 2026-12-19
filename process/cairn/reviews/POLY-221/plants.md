@@ -13,9 +13,11 @@ Control: `tests/db/feeds-221.test.ts` 12/12 and `tests/db/feed-hand.test.ts` gre
 | SC2 a | `if (r.equal)` made `if (false && r.equal)` | SC2 | the replay is not the same account |
 | SC2 b | `.toUpperCase()` removed from feeds.ts only | SC2 | **stays green.** The route upper-cases numberLast4 before the ledger is called, so the ledger's own upper-casing is a duplicate. |
 | SC2 b' | `.toUpperCase()` removed from feeds.ts and the route | SC2 | the replay is not the same account |
+| SC2 b (isolating) | `.toUpperCase()` removed from feeds.ts only, tree 60f241347 | SC2 below the route (createAndMapProviderAccount called directly with `cd34`) | "the second call creates nothing": `[true, true]`, expected `[true, false]`. The route case stays green, as above. Control green. |
 | SC3 | the standing check (`has_role … manager`) deleted | SC3 | "viewer": the equal replay answers 200 with the mapping |
 | SC4 | the route creates the account in its own withSession before the create-and-map | SC4 | "no custodial account": 4, expected 3 |
 | SC5 | `p.entity_id = ${entityId}` dropped from the match | SC5 | 409 already_linked carrying B's custodialAccountId, expected 404 not_found. The plant leaks another entity's account id. |
+| SC5 (non-member) | the same entity-bind plant, tree 60f241347 | SC5 for a manager of A alone | **stays 404, as required**: RLS hides B's row from a non-member, so RLS is the second barrier. In the same run the both-member SC5 case went red (409 already_linked with B's id). Control green. |
 | SC6 | the 202af7c04 form: an equal replay with another start maps the kept account again | SC6 | 200, expected 409 already_linked |
 | C6 | the lateral read names the range's own provider account only | C6 open range | `[null, 'Old feed', false]`, expected `[null, 'Linked feed', true]` |
 | C7 | heldInfo's `{ noRange: true }` branch deleted | feed-hand C7 | `held` null, expected `{ noRange: true }` |
