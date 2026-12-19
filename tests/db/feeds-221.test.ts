@@ -137,6 +137,22 @@ describe('C1 create and map in one command', () => {
     expect(mappedEvents(pa), 'one mapped event').toBe(1);
   });
 
+  // The lead's isolating rule (POLY-196): the route and the ledger both upper-case the mask, so a route case cannot see the ledger's own. This one
+  // calls the ledger below the route with a lower-case mask, so feeds.ts's .toUpperCase() alone is what it proves.
+  it('SC2, below the route: createAndMapProviderAccount called twice with a lower-case mask (cd34) answers one account, stored upper-case  [red if: the ledger matches the mask as sent]', async () => {
+    const { createAndMapProviderAccount } = await import('../../packages/ledger/src/index.ts');
+    const pa = freshPa();
+    const name = `Ledger ${seq}`;
+    const create = { name, institution: 'Bank C1', accountType: 'savings' as const, numberLast4: 'cd34' };
+    const call = () => asUser(nextManager(w), (_q, tx) => createAndMapProviderAccount(tx, w.e, pa, { create, feedStart: '2026-01-05' }));
+    const a = await call();
+    const b = await call();
+    expect([a.created, b.created], 'the second call creates nothing').toEqual([true, false]);
+    expect(b.account.custodialAccountId).toBe(a.account.custodialAccountId);
+    expect(accounts(name), 'one custodial account').toBe(1);
+    expect(one(`SELECT coalesce(number_mask, '') FROM public.custodial_account WHERE id = '${a.account.custodialAccountId}'`)).toBe('CD34');
+  });
+
   it('SC3: a viewer and a locked-seat manager each send an EQUAL replay of a manager\'s mapping: 404 not_found, nothing added, the provider account unchanged  [red if: the standing check is dropped (the equal replay answers 200)]', async () => {
     const pa = freshPa();
     const name = `Seat ${seq}`;
