@@ -78,11 +78,11 @@ describe('words', () => {
   });
   it('each refusal names the account [red if: a refused card does not say which account or why]', () => {
     expect(refusalWords({ kind: 'hand_entry_after', name: 'Primary Checking', date: '2026-12-12' }).strong).toBe('Primary Checking was not linked.');
-    expect(refusalWords({ kind: 'added_not_linked', name: 'Rewards Visa' })).toEqual({
-      strong: 'Rewards Visa was added, but not linked.',
-      rest: ' The server didn’t save the link, so nothing imports into it yet. Press Save to link it; it is not added again.',
-    });
     expect(needOf('n', { ...initCards([acct('n', null)], targets, 730, today, 'Persona 1').n!, choice: '' }, targets, false, 'Everyday Checking').name).toBe('Everyday Checking');
-    expect(refusalWords({ kind: 'create_failed', name: 'Rewards Visa' }).strong).toBe('Rewards Visa wasn’t added.');
+    // POLY-221 C1: a failed or lost create cannot say whether it was added [red if: the old "wasn't added" words, which a lost answer makes false]
+    expect(refusalWords({ kind: 'create_failed', name: 'Rewards Visa' })).toEqual({
+      strong: 'Rewards Visa may not have been added.',
+      rest: ' The server didn’t confirm the save, so it may or may not have gone through. Press Save again: if it was added, it is kept as it is and not added twice.',
+    });
   });
 });

@@ -164,7 +164,6 @@ export type Refusal =
   | { kind: 'feed_open'; name: string }
   | { kind: 'create_failed'; name: string }
   | { kind: 'create_refused'; entity: string }
-  | { kind: 'added_not_linked'; name: string }
   | { kind: 'failed'; name: string }
   | { kind: 'untrack_failed'; name: string }
   | { kind: 'too_many'; name: string };
@@ -177,11 +176,10 @@ export function refusalWords(r: Refusal): { strong: string; rest: string } {
     case 'feed_open':
       return { strong: `${r.name} was not linked.`, rest: ' It took a feed from another connection after this opened, and an account takes one feed at a time. Choose another account, or Create new account.' };
     case 'create_failed':
-      return { strong: `${r.name} wasn’t added.`, rest: ' Nothing was saved for it. Try again.' };
+      // POLY-221 design.md C1 (1bfc5ec20): create and link are one request, so a failed or lost answer cannot say whether the account was added.
+      return { strong: `${r.name} may not have been added.`, rest: ' The server didn’t confirm the save, so it may or may not have gone through. Press Save again: if it was added, it is kept as it is and not added twice.' };
     case 'create_refused':
       return { strong: `${CREATE_COPY.notFoundTitle(r.entity)}.`, rest: ` ${CREATE_COPY.notFound}` };
-    case 'added_not_linked':
-      return { strong: `${r.name} was added, but not linked.`, rest: ' The server didn’t save the link, so nothing imports into it yet. Press Save to link it; it is not added again.' };
     case 'failed':
       return { strong: `${r.name} was not linked.`, rest: ' The server didn’t save it. Try again.' };
     case 'too_many':
