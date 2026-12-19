@@ -407,7 +407,10 @@ describe('memory: Addendum 3\'s gate (1, 4 and 8 MiB, a health exec running)', (
       const p = start();
       let stop = false;
       let checks = 0;
-      const health = (async () => { while (!stop) { await new Promise<void>((r) => spawn('docker', ['exec', p.name, '/app/bin/polycarpic', 'parser', 'health']).on('close', () => r())); checks++; } })();
+      // two loops, so a health exec (a third node) is running through the whole request, not only between calls
+      const loop = async () => { while (!stop) { await new Promise<void>((r) => spawn('docker', ['exec', p.name, '/app/bin/polycarpic', 'parser', 'health']).on('close', () => r())); checks++; } };
+      const health = Promise.all([loop(), loop()]);
+      await new Promise((r) => setTimeout(r, 300)); // both loops have an exec in flight before the request starts
       const t0 = Date.now();
       const answer = await clientAsync(p.vol, body);
       const ms = Date.now() - t0;
@@ -422,6 +425,7 @@ describe('memory: Addendum 3\'s gate (1, 4 and 8 MiB, a health exec running)', (
       expect(answer).toMatchObject({ ok: true, rows: n, end: n });
       if (c.swap !== null) expect(c.swap).toBe(0);
       if (c.pids !== null) expect(c.pids, 'pids.peak: the ruling raises the limit to 64 if this exceeds 24').toBeLessThanOrEqual(24);
+      expect(c.max - c.peak, 'Addendum 3: the limit leaves at least 32 MiB over the peak').toBeGreaterThanOrEqual(32 * 1024 * 1024);
       hwm[mib] = c.serverHwmKb;
     }, 180_000);
   }
