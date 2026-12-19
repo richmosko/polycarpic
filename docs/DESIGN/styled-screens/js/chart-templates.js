@@ -2,7 +2,7 @@
 // Each state names its page (entities or ledger), which sets the breadcrumb, the active nav item and the entity selector.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["new-person", "new-household", "new-trust", "new-business", "new-holding", "chooser-open", "chooser-own-only", "chooser-other", "chooser-copy", "creating", "copy-refused", "copy-row-refused", "copy-too-many", "preview-trust", "preview-corp", "preview-copy", "created-copy", "created", "chart-trust", "chart-viewer", "chart-search", "chart-search-none", "chart-corp", "picker", "picker-search", "picker-none"];
+  var states = ["new-person", "new-household", "new-trust", "new-business", "new-holding", "chooser-open", "chooser-own-only", "chooser-other", "chooser-copy", "creating", "copy-refused", "copy-row-refused", "copy-too-many", "preview-trust", "preview-corp", "preview-copy", "created-copy", "created", "chart-trust", "chart-viewer", "chart-search", "chart-search-none", "chart-corp", "picker", "picker-search", "picker-none", "five-trust", "five-corp", "five-corp-b", "five-capital", "five-picker"];
   var crumbs = { entities: 'Entities', ledger: 'General Ledger' };
   var nav = { entities: 'entities.html', ledger: 'general-ledger.html' };
   var set = function () {
