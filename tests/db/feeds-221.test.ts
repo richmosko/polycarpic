@@ -55,7 +55,7 @@ describe('C1 create and map in one command', () => {
   });
 
   // seceng SC1 (security-review.md): the race is held by the test, not by sleeping and not by pg_locks (tests/ci C5). Every statement passes through a hook
-  // on pg's Client.query. The first call (W) to take the provider-account lock has its COMMIT held back; it is let go when the second call (L) sends its
+  // on pg's Client.query. The first call (W) to read the match has its COMMIT held back; it is let go when the second call (L) sends its
   // own advisory lock (L then waits on W's lock until W commits) or, with no lock in the build, L's custodial INSERT (so W commits under L's open work).
   it('SC1: two create-and-maps at once, each with a fresh step-up: both 200 with the same account, one account, one provider_account.mapped event  [red if: the advisory lock is dropped (two accounts), or the route runs repeatable read (the second is 500)]', async () => {
     const pa = freshPa();
@@ -67,10 +67,10 @@ describe('C1 create and map in one command', () => {
     let wAtCommit!: () => void;
     const atCommit = new Promise<void>((r) => { wAtCommit = r; });
     let heldOn: string | null = null;
-    const safety = setTimeout(() => { heldOn ??= 'timeout'; release(); }, 10_000);
+    const safety = setTimeout(() => { heldOn ??= 'timeout'; release(); wAtCommit(); }, 10_000);
     pg.Client.prototype.query = function (this: unknown, ...q: any[]) {
       const text = textOf(q);
-      if (wClient === null && ADVISORY.test(text) && text.includes('provider_account_map')) wClient = this;
+      if (wClient === null && /\bAS equal\b/.test(text)) wClient = this; // W: the first call to read the match (with or without a lock before it)
       else if (this === wClient && /^\s*COMMIT\b/i.test(text)) { wAtCommit(); return gate.then(() => orig.apply(this, q)); }
       else if (wClient !== null && this !== wClient && heldOn === null && ((ADVISORY.test(text) && text.includes('provider_account_map')) || /insert\s+into\s+("?public"?\.)?"?custodial_account"?[\s(]/i.test(text))) {
         heldOn = ADVISORY.test(text) ? 'lock' : 'insert';
@@ -160,10 +160,10 @@ describe('C1 create and map in one command', () => {
     const sib = await mapRoute(w, nextManager(w).handle, freshPa(), body(`Sibling ${seq}`, { mask: '5151' }));
     expect(sib.status, sib.text).toBe(200);
     const ledgerNames = () => must(`SELECT string_agg(name, '|' ORDER BY id) FROM public.ledger_account WHERE entity_id = '${w.e}'`, db).rows[0]![0];
-    const [accts, ledgers, names, audits] = [total(), n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`), ledgerNames(), n(`SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`)];
     const stale = signedIn(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${stale.id}', 'manager')`, db);
     const handle = sessionWithHandle(db, stale.id).handle; // a session with no step-up stamp
+    const [accts, ledgers, names, audits] = [total(), n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`), ledgerNames(), n(`SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`)];
     const r = await mapRoute(w, handle, pa, body(`Stale ${seq}`, { mask: '6262' }));
     expect([r.status, r.body?.code], r.text).toEqual([403, 'step_up_required']);
     expect(total(), 'no custodial account').toBe(accts);
