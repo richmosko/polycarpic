@@ -49,3 +49,17 @@ Every plant below was run on tree 199fb4a82. The image was rebuilt from that tre
 - **SC8** (zero INSERTs before end): `tests/db/import-writer.test.ts` has a control case (end gives 5 INSERTs) beside the zero case. No writer plant was run.
 - **SC9** (failure record leaks nothing) and **SC10** (every failure counts): red-first tests only (`import-poll-failure.test.ts`, the failure-code cases). No plant.
 - **SC12** line cap and 8 MiB + 1 refusal: tests pass. No plant.
+
+## Third round: seceng's "Before merge" list (security-review.md @ ab661252c)
+
+All plants ran on tree dd3e9f548 and were reverted, with a clean `git status` after. The list's SC9 (`err` logged for an ImportFailure), SC10 (`ingest` imports `parseInput`) and SC11 (the `DATABASE_` refusal removed) are in the second round above, at 199fb4a82.
+
+| SC | Plant (fault put in) | Test | Commit | Red assertion |
+|---|---|---|---|---|
+| SC6 | the deadline is reset on each chunk (`timer.refresh()`) | `packages/import/src/parser-client.test.ts` | dd3e9f548 | "dribble (one row every 200 ms, never end): parser_timeout on the TOTAL deadline"; "a whole answer dribbled past the deadline is parser_timeout, though every frame came in time" |
+| SC6 | the 16 MiB total is checked only when the socket ends, not per frame | same | dd3e9f548 | "a running total over PARSER_ANSWER_MAX_BYTES in small rows is answer_too_large when it passes, with no end"; "the client holds at most one frame: memory bounded while rows stream to the cap" |
+| SC6 | the `lstat` socket check dropped | same | dd3e9f548 | "a symlink to a live listener is parser_unavailable, and the listener sees no connection (SC6: lstat)" |
+| SC8 | payee cleaned with `cleanBankText(s, 200)` (cut, not refused) | `packages/import/src/writer.test.ts` | dd3e9f548 | "201 payee code points are row_field, not cut to 200" (plus 4 more: 201 astral, NFC expansion, three-of-five count, no value echoed) |
+| SC8 | `codePoints` counts `s.length` (UTF-16 units) | same | dd3e9f548 | "200 payee code points pass, counted as code points not UTF-16 units" |
+| SC8 | `row_account` drops `ref !== ask.accountRef` | same | dd3e9f548 | "a row naming another account is refused, not filed under the asked one" (plus 3 more: case and whitespace, three-of-five count, first refused row's code) |
+| SC10 | the attempt is recorded after `pollOne` succeeds | `apps/worker/src/jobs` | dd3e9f548 | "a failed run still records the attempt before the call, so the next tick does not retry at once"; "ingest and recordFailedBatch both throw; importPoll at now and now + 60 s … calls ingest once" |
