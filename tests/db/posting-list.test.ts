@@ -42,8 +42,9 @@ describe('a card without exactly one liability account (addendum 12, seceng cond
   // loads G5's card_account_missing, not the hold. The range the fixture plants is removed (superuser, replica) so the card has none.
   it('C7: 0 liability accounts and no range: loads card_account_missing with held null, never the no-range hold  [red if: the hold takes over a row G5 refuses]', async () => {
     const w = await world(db);
-    const card = await cardWith(w, 0);
-    must(`BEGIN; SET LOCAL session_replication_role = replica; DELETE FROM public.custodial_feed_range WHERE custodial_account_id = '${card.custodial}'; COMMIT;`, db);
+    // cardWith(w, 0) without its backfilled range (ranges are append-only): a bare card, its provider account and one bank row
+    const custodial = one(db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${w.e}', 'bare card no range', 'Card Co', 'credit_card') RETURNING id`);
+    const card = { custodial, r: raw(w, { amount: '-12.00', providerAccount: providerAccountOf(db, w.e, w.connection, custodial, `card-nr-${custodial}`) }) };
     expect(count(db, `SELECT count(*) FROM public.custodial_feed_range WHERE custodial_account_id = '${card.custodial}'`), 'the fixture: no range').toBe(0);
     const row = rowOf(await load(w, 'manager'), card.r);
     expect([row.blocked, row.held ?? null]).toEqual(['card_account_missing', null]);
