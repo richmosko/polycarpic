@@ -415,6 +415,7 @@ describe('memory: Addendum 3\'s gate (1, 4 and 8 MiB, a health exec running)', (
       await health;
       const alive = running(p.name);
       const st = alive ? null : JSON.parse(must(['inspect', p.name]))[0].State;
+      if (!alive) process.stderr.write(`parser-exit-log ${sh(['logs', p.name]).err.split('\n').filter((l) => l.includes('parser')).slice(-3).join(' | ')}\n`);
       const c = alive ? probe(p.name, `const fs=require('fs');const r=(f)=>{try{return Number(fs.readFileSync('/sys/fs/cgroup/'+f,'utf8').trim())}catch{return null}};const s=fs.readFileSync('/proc/1/status','utf8');console.log(JSON.stringify({peak:r('memory.peak'),swap:r('memory.swap.peak'),max:r('memory.max'),pids:r('pids.peak'),serverHwmKb:Number(/VmHWM:\\s*(\\d+)/.exec(s)[1])}))`) : {};
       process.stderr.write(`parser-memory ${JSON.stringify({ mib, bytes: Buffer.byteLength(body), rows: n, ms, healthChecks: checks, answer, serverExit: st?.ExitCode, oomKilled: st?.OOMKilled, memoryPeak: c.peak, swapPeak: c.swap, memoryMax: c.max, pidsPeak: c.pids, serverHwmKb: c.serverHwmKb })}\n`); // stderr: the image job greps the log, and vitest drops a passing test's console
       expect(alive, 'the server survived').toBe(true);
