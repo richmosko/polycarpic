@@ -167,8 +167,9 @@ Two facts: **`exited`** (set by the child's `'exit'`: libuv has reaped it, so it
 
 | State | Entered by | `live` | `busy` | Timers |
 |---|---|---|---|---|
-| Free | start; or `settled && exited` | null | false | none |
-| Running | spawn with a pid | pid | true | child deadline; busy bound (deadline + reap bound) |
+| Free | start; or `settled && exited`; or `release()` from Claimed | null | false | none |
+| Claimed | a `transactions` header read in Free (§5: busy is claimed at the header, before the body prefix and the spawn) | null | true | none of the slot's; the connection's read deadline bounds it |
+| Running | spawn with a pid, from Claimed | pid | true | child deadline; busy bound (deadline + reap bound) |
 | Killing | settle while `!exited` (sends the group SIGKILL) | pid | true | child deadline cleared; reap bound armed **once, here only** |
 | Draining | `exited && !settled` (the answer may still be in the pipe) | pid, **not exempt** | true | child deadline kept; reap bound cleared |
 
@@ -184,7 +185,7 @@ Two facts: **`exited`** (set by the child's `'exit'`: libuv has reaped it, so it
 | reap bound fires | exit 70 `unreaped` |
 | busy bound fires | exit 70 `busy` (any state but Free) |
 
-**Residue scan:** before a spawn, only in Free (the busy check guarantees it), exempting nothing; on a ping, in any state, exempting `slot.exempt()` = `live` while `!exited` (Running, Killing) and nothing once exited (Draining, Free): a reaped pid can be reused (seceng SC5 @ bbea08dc6). Ping and busy connections read the slot and never write it.
+**Residue scan:** before a spawn, only in Claimed (no child exists yet), exempting nothing; `release()` leaves only Claimed, for a request that ends before its child; on a ping, in any state, exempting `slot.exempt()` = `live` while `!exited` (Running, Killing) and nothing once exited (Draining, Free): a reaped pid can be reused (seceng SC5 @ bbea08dc6). Ping and busy connections read the slot and never write it.
 
 **One unit test per ordering**, on a fake child with emitted events and fake timers:
 (1) data, stdout end, exit, close
