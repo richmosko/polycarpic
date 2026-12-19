@@ -55,11 +55,12 @@ export async function openingsBefore(tx: Tx, entityId: string, rawIds: readonly 
   return out;
 }
 
-export type HeldInfo = { feedStart: string } | { feedEnd: string };
+export type HeldInfo = { feedStart: string } | { feedEnd: string } | { noRange: true };
 
 /**
  * POLY-220 V1, from the review side: per raw row mapped to a custodial account whose date no current range covers, why it is held. `feedStart` is the next
- * range's start after the row's date; `feedEnd` is the end of the range just before it, when no later range exists. A covered or unmapped row has no entry.
+ * range's start after the row's date; `feedEnd` is the end of the range just before it, when no later range exists; `noRange` when the account has no
+ * current range at all (POLY-221 C7), so neither date. A covered or unmapped row has no entry.
  */
 export async function heldInfo(tx: Tx, entityId: string, rawIds: readonly string[]): Promise<Map<string, HeldInfo>> {
   const out = new Map<string, HeldInfo>();
@@ -75,6 +76,7 @@ export async function heldInfo(tx: Tx, entityId: string, rawIds: readonly string
   for (const m of res.rows) {
     if (m.next_start !== null) out.set(m.raw, { feedStart: m.next_start });
     else if (m.prev_end !== null) out.set(m.raw, { feedEnd: m.prev_end });
+    else out.set(m.raw, { noRange: true });
   }
   return out;
 }

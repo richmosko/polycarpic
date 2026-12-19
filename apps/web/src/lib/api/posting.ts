@@ -21,7 +21,8 @@ const STATUS = {
   rule_limit_reached: 422,
 } as const satisfies Partial<Record<ErrorCode, number>>;
 
-export function answerRefusal(refusal: { code: keyof typeof STATUS; gate?: Gate | undefined; held?: { feedStart: string } | { feedEnd: string } | undefined }): Response {
-  if (refusal.code === 'in_hand_range') return reply(409, { code: refusal.code, ...(refusal.held ?? {}) });
+export function answerRefusal(refusal: { code: keyof typeof STATUS; gate?: Gate | undefined; held?: { feedStart: string } | { feedEnd: string } | { noRange: true } | undefined }): Response {
+  // POLY-221 C7: an account with no range is refused with neither date.
+  if (refusal.code === 'in_hand_range') return reply(409, { code: refusal.code, ...(refusal.held && !('noRange' in refusal.held) ? refusal.held : {}) });
   return reply(STATUS[refusal.code], refusal.code === 'gate_failed' ? { code: refusal.code, gate: refusal.gate } : { code: refusal.code });
 }
