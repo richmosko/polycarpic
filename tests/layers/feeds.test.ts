@@ -13,8 +13,8 @@ describe('POLY-220: the map is Books work (Addendum 2)', () => {
     expect(layers.reservedLiterals.map_provider_account).toEqual(['packages/ledger/src/feeds.ts']);
     expect(layers.reservedLiterals.move_feed_start).toEqual(['packages/ledger/src/feeds.ts']);
   });
-  it("@poly/import's allow list stays [db, secrets]: no import -> ledger policy  [red if: the map was left in @poly/import and a dependency added]", () => {
-    expect(layers.packages.import.allow).toEqual(['db', 'secrets']);
+  it("@poly/import's allow list is [db, secrets, parse] (POLY-196 added parse): no import -> ledger policy  [red if: the map was left in @poly/import and a dependency added]", () => {
+    expect([...layers.packages.import.allow].sort()).toEqual(['db', 'parse', 'secrets']);
     const pkg = JSON.parse(read('packages/import/package.json'));
     expect(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })).not.toContain('@poly/ledger');
   });

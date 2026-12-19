@@ -45,7 +45,7 @@ gid_of() { # service [secrets root]
   local g
   case "$1" in
     postgres) g=999 ;; web) g=10001 ;; worker) g=10002 ;; migrate) g=10003 ;; backup) g=10004 ;;
-    uploader) g=10005 ;; operator) g=10006 ;; auth) g=10007 ;; caddy) g=10010 ;; host) g=0 ;;
+    uploader) g=10005 ;; operator) g=10006 ;; auth) g=10007 ;; parser) g=10008 ;; caddy) g=10010 ;; host) g=0 ;;
     *) g='' ;;
   esac
   local root=${2:-}
@@ -114,6 +114,8 @@ for line in sys.stdin:
             print("pool %s overlaps the fixed range %s;" % (n, r))
 ')
   [ -z "$ov" ] || h3="$h3 $ov"
+  # POLY-196 SC13: Docker's default seccomp profile is on (the parser's child process runs under it; `--security-opt seccomp=unconfined` is refused by the lint)
+  [ "$(jq -r '[.SecurityOptions[]? | select(startswith("name=seccomp"))] | length' <<< "$info_json")" -ge 1 ] || h3="$h3 the daemon's seccomp profile is off;"
 fi
 if [ -f /etc/docker/daemon.json ]; then
   [ "$(jq -c '[.["log-opts"]["max-size"], .["log-opts"]["max-file"], .["userland-proxy"]]' /etc/docker/daemon.json 2> /dev/null)" = '["10m","5",false]' ] \
@@ -239,6 +241,16 @@ expect_inflight_acl=$(printf '%s\n' 'default:group::---' 'default:mask::r--' 'de
 for d in pg-prod pg-staging; do
   got=$(stat -c '%a %u:%g' "$DATA/$d" 2> /dev/null || echo missing)
   [ "$got" = "700 999:999" ] || h7="$h7 $d is $got (want 700 999:999);"
+done
+# POLY-196: the parser sandbox's socket directories (provision.sh carries the same values). The socket inside is the parser's, made by it.
+for pair in parser-prod:2750:10008:10002 parser-staging:2750:10108:10102; do
+  d=${pair%%:*}; rest=${pair#*:}; want_mode=${rest%%:*}; want_own=${rest#*:}
+  got=$(stat -c '%a %u:%g' "$DATA/$d" 2> /dev/null || echo missing)
+  [ "$got" = "$want_mode $want_own" ] || h7="$h7 $d is $got (want $want_mode $want_own);"
+  # nothing in it but the socket the parser made (SC4, SC5); a stray file or link is the parser's residue check's to refuse, and the box check's to name
+  if [ -d "$DATA/$d" ]; then
+    while IFS= read -r f; do h7="$h7 $d holds $(basename "$f"), not only parser.sock as a socket;"; done < <(find "$DATA/$d" -mindepth 1 \( ! -name parser.sock -o ! -type s \) 2> /dev/null)
+  fi
 done
 for pair in spool/wal:999:999 spool/dump:10004:10004 spool/premigration:10004:10004; do
   d=${pair%%:*}; own=${pair#*:}
@@ -487,6 +499,13 @@ got27=$(sysctl -n fs.suid_dumpable 2> /dev/null || true)
 got27=$(dpkg-query -W -f='${Status}' apport 2> /dev/null || true)
 [ -z "$got27" ] || [[ "$got27" == *not-installed ]] || h27="$h27 the apport package is present ($got27);"
 report H27 "core dumps" "$h27" "sudo bash provision.sh --stage host ... purges apport and sets /etc/sysctl.d/50-polycarpic-core.conf"
+
+# ------------------------------------------------------------------ H28 parser sandbox host (POLY-196 SC5 d)
+# The LIVE value: a process of the parser's child cannot read the server's memory through ptrace while ptrace_scope is at least 1.
+h28=''
+got28=$(sysctl -n kernel.yama.ptrace_scope 2> /dev/null || true)
+case "$got28" in 1 | 2 | 3) ;; *) h28="$h28 kernel.yama.ptrace_scope is '$got28' (want 1 or more);" ;; esac
+report H28 "parser sandbox host" "$h28" "sudo bash provision.sh --stage host ... writes /etc/sysctl.d/51-polycarpic-parser.conf and applies it"
 
 # The render home (POLY-160 R7): absent is `/` (as the ops tool does); one that exists is used only as a real directory, owned by root, mode 0755 and empty.
 rh=/

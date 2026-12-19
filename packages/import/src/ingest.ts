@@ -1,12 +1,15 @@
-// One import run on a job's transaction (ruling §3). The batch is inserted, the adapter fetched, and each row inserted with
-// ON CONFLICT (entity_id, dedup_hash) DO NOTHING (K26): the counts come from what RETURNING gave back, never from the input.
+// One import run on a job's transaction (ruling §3; POLY-196). The batch is inserted; for each tracked account the adapter fetches bytes, the
+// parser sandbox turns them into rows, the writer checks every row and only then inserts them (K26). Any failure throws ImportFailure and
+// the whole run rolls back; `recordFailedBatch` then records the code in a second transaction.
 // The run sees no grant; the worker's marker (job_entity_id / job_connection_id) is what the policies read.
 import { sql, type JobTarget, type Tx } from '@poly/db';
+import { IMPORT_RUN_DEADLINE_MS, PARSER_REQUEST_DEADLINE_MS } from '@poly/parse';
 import type { Opener } from '@poly/secrets';
 import type { ImportAdapter, Range } from './adapter.ts';
 import { fakeAdapter, personaAdapterFor, providerHistoryDays } from './adapters.ts';
-import { canonicalAmount, dedupHash, normalizePayee } from './hash.ts';
-import { cleanBankText } from './text.ts';
+import { ImportFailure, type FailureRecord } from './failure.ts';
+import { requestRows, type ParserTransport } from './parser-client.ts';
+import { validateRows, writeRows } from './writer.ts';
 
 export type { Range } from './adapter.ts';
 
@@ -48,7 +51,17 @@ function scope(target: JobTarget): { entityId: string; connectionId: string } {
   return { entityId: target.entityId, connectionId: target.connectionId };
 }
 
-export async function ingest(tx: Tx, credentialOpener: Opener, target: JobTarget, range: Range): Promise<IngestResult> {
+/** Tests inject small deadlines and a clock; the worker passes none. */
+export interface IngestLimits {
+  runDeadlineMs?: number;
+  requestDeadlineMs?: number;
+  now?: () => number;
+}
+
+export async function ingest(tx: Tx, credentialOpener: Opener, transport: ParserTransport, target: JobTarget, range: Range, limits: IngestLimits = {}): Promise<IngestResult> {
+  const runDeadlineMs = limits.runDeadlineMs ?? IMPORT_RUN_DEADLINE_MS;
+  const requestDeadlineMs = limits.requestDeadlineMs ?? PARSER_REQUEST_DEADLINE_MS;
+  const now = limits.now ?? Date.now;
   const { entityId, connectionId } = scope(target);
   const conn = (await tx.execute(sql`SELECT provider FROM public.provider_connection WHERE id = ${connectionId}`)).rows as Row[];
   if (conn.length !== 1) throw new Error('ingest: the connection is not visible to this job');
@@ -68,38 +81,25 @@ export async function ingest(tx: Tx, credentialOpener: Opener, target: JobTarget
       VALUES (${entityId}, ${connectionId}, 'running', ${from}, ${range.to}) RETURNING id`)).rows as Row[]
   )[0]!.id as string;
 
+  const started = now();
   let read = 0;
   let inserted = 0;
   for (const acct of accounts) {
     const ref = acct.provider_account_ref as string;
     const accountId = acct.id as string;
-    const txns = await adapter.fetchTransactions(null, ref, rangeOf.get(accountId)!);
-    // The ordinal separates identical rows of one day. Adapter order is the order; it is used only when there is no provider txn id.
-    const seen = new Map<string, number>();
-    for (const t of txns) {
-      read++;
-      let ordinal = 0;
-      if (t.providerTxnId === null) {
-        const key = JSON.stringify([t.postedDate, canonicalAmount(t.amount), normalizePayee(t.payee)]);
-        ordinal = seen.get(key) ?? 0;
-        seen.set(key, ordinal + 1);
-      }
-      const hash = Buffer.from(
-        t.providerTxnId !== null
-          ? dedupHash({ providerAccountId: accountId, providerTxnId: t.providerTxnId })
-          : dedupHash({ providerAccountId: accountId, providerTxnId: null, postedDate: t.postedDate, amount: t.amount, payee: t.payee, ordinal }),
-      );
-      // The bank's category: cleaned, cut to the column's 100, trimmed; empty is NULL. Outside the hash and the ordinal above.
-      const category = t.providerCategory === undefined ? '' : cleanBankText(t.providerCategory, 100).trim();
-      const row = (await tx.execute(sql`INSERT INTO public.raw_transaction
-          (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, provider_category, memo, provider_txn_id, dedup_hash)
-        VALUES (${entityId}, ${connectionId}, ${batchId}, ${accountId}, ${t.postedDate}, ${t.amount}, ${t.currency}, ${t.payee}, ${category === '' ? null : category}, ${t.memo === '' ? null : t.memo}, ${t.providerTxnId}, ${hash})
-        ON CONFLICT (entity_id, dedup_hash) DO NOTHING RETURNING id`)).rows as Row[];
-      if (row.length === 0) continue;
-      inserted++;
-      await tx.execute(sql`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload)
-        VALUES (${row[0]!.id as string}, ${entityId}, ${JSON.stringify(t.payload)}::jsonb)`);
-    }
+    const accountRange = rangeOf.get(accountId)!;
+    const input = await adapter.fetchTransactionInput(null, ref, accountRange);
+    // The run's deadline bounds each request: a request cut short by the run's budget is the run's timeout, not the parser's.
+    const left = runDeadlineMs - (now() - started);
+    if (left <= 0) throw new ImportFailure('run_timeout');
+    const byRun = left < requestDeadlineMs;
+    const answer = await requestRows(transport, input, byRun ? left : requestDeadlineMs);
+    if (!answer.ok) throw new ImportFailure(answer.code === 'parser_timeout' && byRun ? 'run_timeout' : answer.code);
+    const check = validateRows(answer.rows, { accountRef: ref, range: accountRange });
+    if (!check.ok) throw new ImportFailure(check.code, check.refused, check.first);
+    const w = await writeRows(tx, { entityId, connectionId }, batchId, accountId, check.rows);
+    read += w.read;
+    inserted += w.inserted;
   }
   const duplicate = read - inserted;
   // POLY-253: the first import of each account read here has finished with this batch. A failed run rolls this back with everything else.
@@ -114,15 +114,15 @@ export async function ingest(tx: Tx, credentialOpener: Opener, target: JobTarget
 }
 
 /**
- * The failed-run record (RC8): a second job transaction, under the same grant, after `ingest` threw and its own transaction rolled back.
- * It carries no error text, only the range and the status.
+ * The failed-run record (RC8; POLY-196 §3): a second job transaction, under the same grant, after `ingest` threw and its own transaction
+ * rolled back. It carries no error text: the range, the status, the failure code and, for a row refusal, the rows refused.
  */
-export async function recordFailedBatch(tx: Tx, target: JobTarget, range: Range): Promise<string> {
+export async function recordFailedBatch(tx: Tx, target: JobTarget, range: Range, failure: FailureRecord): Promise<string> {
   const { entityId, connectionId } = scope(target);
   const id = (
     (await tx.execute(sql`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to)
       VALUES (${entityId}, ${connectionId}, 'running', ${range.from}, ${range.to}) RETURNING id`)).rows as Row[]
   )[0]!.id as string;
-  await tx.execute(sql`UPDATE public.import_batch SET status = 'failed', finished_at = now() WHERE id = ${id}`);
+  await tx.execute(sql`UPDATE public.import_batch SET status = 'failed', finished_at = now(), failure_code = ${failure.code}, failure_rows = ${failure.rows} WHERE id = ${id}`);
   return id;
 }

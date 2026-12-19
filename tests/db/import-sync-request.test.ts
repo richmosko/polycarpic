@@ -35,8 +35,8 @@ const linkAs = async (w: WebApi, who: { handle: string }, t: World, provider = '
 const requests = (c: string) => must(`SELECT kind, requested_by_user_id::text, requested_at, (done_at IS NULL)::text FROM app.connection_request WHERE connection_id = '${c}' AND kind = 'sync'`, H.db).rows;
 /** Superuser: a batch of `c` that started `secsAgo` seconds ago (status done unless named). */
 const batch = (t: World, c: string, secsAgo: number, status = 'done') =>
-  must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to)
-    VALUES ('${t.e}', '${c}', '${status}', now() - make_interval(secs => ${secsAgo}), now() - make_interval(secs => ${secsAgo}), DATE '2026-01-01', DATE '2026-01-31')`, H.db);
+  must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, failure_code)
+    VALUES ('${t.e}', '${c}', '${status}', now() - make_interval(secs => ${secsAgo}), now() - make_interval(secs => ${secsAgo}), DATE '2026-01-01', DATE '2026-01-31', ${status === 'failed' ? "'unrecorded'" : 'NULL'})`, H.db);
 const isoAt = (sql: string) => new Date(one(sql)!).toISOString();
 const listed = async (w: WebApi, handle: string, t: World, c: string) => {
   const r = await w.api('GET', base(t.e), { handle });

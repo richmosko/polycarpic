@@ -7,6 +7,14 @@ import type { Range, RawTxn } from '../adapter.ts';
 import { COUPLE, COUPLE_HARD_CASES, coupleExpected, persona2a, persona2b, persona2h, type CoupleLeg, type CouplePair } from './couple.ts';
 import { PERSONAS, personaAdapter } from './index.ts';
 import type { PersonaProfile } from './profile.ts';
+import { parseInput } from '@poly/parse';
+import type { ImportAdapter } from '../../src/adapter.ts';
+
+/** POLY-196: an adapter now fetches bytes; the rows are what the sandbox parses from them. */
+const rowsOf = async (a: ImportAdapter, cred: Parameters<ImportAdapter['fetchTransactionInput']>[0], ref: string, r: Range): Promise<RawTxn[]> => {
+  const input = await a.fetchTransactionInput(cred, ref, r);
+  return parseInput(input.format, input.bytes) as RawTxn[];
+};
 
 // The first test generates every couple row on a cold runner: 272 ms here, 5,386 ms on CI (PR #261, run 50247793239). A wide margin, not a budget.
 vi.setConfig({ testTimeout: 60_000 });
@@ -28,7 +36,7 @@ const TRANSFER = /^TRANSFER_(IN|OUT)_ACCOUNT_TRANSFER$/;
 // A window well inside every profile's history, so a pair is never cut by a history edge; legs are compared inside it.
 const W: Range = { from: '2024-01-01', to: '2027-12-31' };
 
-const fetch = (p: PersonaProfile, ref: string, r: Range) => personaAdapter(p, opener).fetchTransactions(SEALED, ref, r);
+const fetch = (p: PersonaProfile, ref: string, r: Range) => rowsOf(personaAdapter(p, opener), SEALED, ref, r);
 const cache = new Map<string, Promise<RawTxn[]>>();
 /** Every row of an account over the profile's whole history, read once per file. */
 const history = (p: PersonaProfile, ref: string) => {

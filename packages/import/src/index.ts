@@ -1,12 +1,15 @@
 export const name = '@poly/import';
-export type { Capability, ImportAdapter, ProviderAccountInfo, ProviderAccountType, Range, RawTxn, ReportedBalance } from './adapter.ts';
+export type { Capability, FetchedInput, ImportAdapter, ProviderAccountInfo, ProviderAccountType, Range, RawTxn, ReportedBalance } from './adapter.ts';
 export { cleanBankText, normalizeForRule, rulePattern } from './text.ts';
 export { dedupHash, canonicalAmount, normalizePayee, type DedupInput } from './hash.ts';
-export { fakeAdapter, FAKE_ACCOUNTS, LINKABLE_PROVIDERS, linkableProviders, isFakeProvider, isLinkableProvider, discoveredAccounts, providerHistoryDays, providerSyncAllowance, UNKNOWN_PROVIDER_SYNC, type LinkableProvider, type SyncAllowance, type LinkableProviderId } from './adapters.ts';
+export { fakeAdapter, fakeRows, FAKE_ACCOUNTS, LINKABLE_PROVIDERS, linkableProviders, isFakeProvider, isLinkableProvider, discoveredAccounts, providerHistoryDays, providerSyncAllowance, UNKNOWN_PROVIDER_SYNC, type LinkableProvider, type SyncAllowance, type LinkableProviderId } from './adapters.ts';
 export { ASK_AGAIN_AFTER_MS, connectionsPage, listConnections, type ConnectionBatch, type ConnectionsPage, type ConnectionView } from './list.ts';
 export { keyState, type KeyState } from './credential-key.ts';
 export { ConnectionNotFound, revokeConnection, unlinkConnection } from './unlink.ts';
-export { accountRange, ingest, recordFailedBatch, type IngestResult } from './ingest.ts';
+export { accountRange, ingest, recordFailedBatch, type IngestLimits, type IngestResult } from './ingest.ts';
+export { IMPORT_FAILURE_CODES, ImportFailure, ROW_REFUSALS, type FailureRecord, type ImportFailureCode, type RowRefusal } from './failure.ts';
+export { requestRows, socketTransport, type ParserTransport, type RowsAnswer } from './parser-client.ts';
+export { validateRows, writeRows, type CleanRow, type RowAsk, type RowCheck } from './writer.ts';
 export { linkFake, LinkRefused, providerAccountLabels, LinkUnavailable, StepUpRequired, type LinkResult, type MappedAccount } from './link.ts';
 export { canChangeImportSchedule, DEFAULT_IMPORT_SCHEDULE, IMPORT_SCHEDULES, SYNC_RESERVE_PER_DAY, isImportSchedule, readImportSchedule, SCHEDULE_SECONDS, ScheduleNotFound, writeImportSchedule, type ImportSchedule, type ImportScheduleView } from './schedule.ts';
 export { LinkUnhealthy, requestSync, type SyncRequestOutcome } from './sync.ts';

@@ -104,7 +104,7 @@ class B3StopFlag(Base):
         self.deploy("staging")
         self.assertEqual(self.world.stop_unknown_flags, [], "an unknown flag reached `docker stop`")
         argvs = [a for a in self.world.docker_log if a[:2] == ["docker", "stop"]]
-        self.assertEqual(len(argvs), 3, argvs)
+        self.assertEqual(len(argvs), 4, argvs)
         for a in argvs:
             self.assertEqual(a[2:4], ["-t", "30"], a)
-        self.assertEqual(stopped_services(self.world), ["auth", "web", "worker"], "the stops worked")
+        self.assertEqual(stopped_services(self.world), ["auth", "parser", "web", "worker"], "the stops worked")

@@ -17,7 +17,7 @@ const TOP = ['canLink', 'canMap', 'canSchedule', 'connections', 'importSchedule'
 // POLY-204 ruling §3: `running` is gone (never true); canAskAgain, canSync, syncFreeAt and syncRequestedAt are added.
 const CONN = ['accounts', 'canAskAgain', 'canSync', 'canUnlink', 'forReview', 'historyDays', 'id', 'lastBatch', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'sourceType', 'state', 'syncFreeAt', 'syncRequestedAt', 'unlinkedAt'];
 const ACCT = ['accountType', 'custodialAccountId', 'historyFrom', 'id', 'institutionName', 'lastRow', 'name', 'numberMask', 'tracked']; // POLY-253 adds accountType, historyFrom, institutionName and the connection's historyDays
-const BATCH = ['duplicate', 'finishedAt', 'inserted', 'startedAt', 'status'];
+const BATCH = ['duplicate', 'failureCode', 'failureRows', 'finishedAt', 'inserted', 'startedAt', 'status']; // POLY-196f: a failed batch's reason
 const FORBIDDEN = ['linkedByUserId', 'linked_by_user_id', 'enc', 'ciphertext', 'keyId', 'key_id', 'algVersion', 'alg_version', 'createdXid', 'created_xid', 'grantHash', 'grant_hash', 'requestedByUserId'];
 const keysDeep = (v: unknown, out: string[] = []): string[] => {
   if (Array.isArray(v)) v.forEach((x) => keysDeep(x, out));

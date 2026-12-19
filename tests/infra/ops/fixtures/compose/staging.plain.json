@@ -294,6 +294,52 @@
         "interval": "1m0s"
       }
     },
+    "parser": {
+      "restart": "unless-stopped",
+      "cap_drop": [
+        "ALL"
+      ],
+      "cpus": 1,
+      "command": [
+        "parser"
+      ],
+      "entrypoint": null,
+      "environment": {
+        "PARSER_SOCKET": "/run/parser/parser.sock"
+      },
+      "image": "ghcr.io/richmosko/polycarpic@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "ipc": "none",
+      "mem_limit": "167772160",
+      "memswap_limit": "167772160",
+      "network_mode": "none",
+      "pids_limit": 32,
+      "read_only": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "ulimits": {
+        "core": {}
+      },
+      "user": "10108:10108",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/srv/polycarpic/parser-staging",
+          "target": "/run/parser",
+          "bind": {}
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/app/bin/polycarpic",
+          "parser",
+          "health"
+        ],
+        "timeout": "5s",
+        "interval": "1m0s"
+      }
+    },
     "postgres": {
       "restart": "unless-stopped",
       "cap_drop": [
@@ -457,6 +503,7 @@
         "DATABASE_PORT": "5432",
         "DATABASE_SSLMODE": "disable",
         "DATABASE_USER": "poly_worker",
+        "PARSER_SOCKET": "/run/parser/parser.sock",
         "PLAID_ENV": "sandbox",
         "RESEND_API_KEY_FILE": "/run/secrets/resend_api_key"
       },
@@ -490,6 +537,15 @@
         "core": {}
       },
       "user": "10102:10102",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/srv/polycarpic/parser-staging",
+          "target": "/run/parser",
+          "read_only": true,
+          "bind": {}
+        }
+      ],
       "healthcheck": {
         "test": [
           "CMD",

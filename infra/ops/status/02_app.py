@@ -1,11 +1,11 @@
-"""status item app: the four long-running services of each project, healthy and on one image (R7)."""
+"""status item app: the five long-running services of each project, healthy and on one image (R7)."""
 import re
 
 from lib import compose, ts
 from lib.out import Line, stamp
 
 PROJECTS = ("prod", "staging")
-NEED = ("postgres", "web", "auth", "worker")
+NEED = ("postgres", "web", "auth", "worker", "parser")
 
 
 def _word(text):
@@ -57,6 +57,33 @@ def _auth_memory(ctx, info):
     return out
 
 
+def _parser_drift(info):
+    """POLY-196 SC13: what `docker inspect` of the parser says against the pins its compose file and the guard hold: no network, a read-only root, every capability
+    dropped, no new privileges, a task limit, memory equal to memory plus swap, no shared memory, and one bind mount. Anything unread is a fault."""
+    hc = (info or {}).get("HostConfig")
+    if not isinstance(hc, dict):
+        return ["parser hardening unread"]
+    out = []
+    if hc.get("NetworkMode") != "none":
+        out.append("parser network is not none")
+    if hc.get("ReadonlyRootfs") is not True:
+        out.append("parser root is writable")
+    if "ALL" not in [str(c).upper() for c in hc.get("CapDrop") or []]:
+        out.append("parser keeps capabilities")
+    if not any(re.fullmatch(r"no-new-privileges(:true|=true)?", str(o)) for o in hc.get("SecurityOpt") or []):
+        out.append("parser may gain privileges")
+    if not (isinstance(hc.get("PidsLimit"), int) and hc["PidsLimit"] > 0):
+        out.append("parser has no task limit")
+    if not (isinstance(hc.get("Memory"), int) and hc["Memory"] > 0 and hc.get("MemorySwap") == hc["Memory"]):
+        out.append("parser memory is not capped or can swap")
+    if hc.get("IpcMode") != "none":
+        out.append("parser has shared memory")
+    mounts = (info or {}).get("Mounts")
+    if not isinstance(mounts, list) or len(mounts) != 1 or (mounts[0] or {}).get("Type") != "bind":
+        out.append("parser mounts are not exactly one bind")
+    return out
+
+
 def _one(ctx, project):
     rows = compose.ps(ctx, "polycarpic-" + project)
     if rows is None:
@@ -75,12 +102,15 @@ def _one(ctx, project):
             bad.append("%s %s" % (svc, _word(r.get("Health"))))
     if bad:
         return Line("RED", "app", project, ", ".join(bad))
-    info = {s: compose.inspect(ctx, by[s].get("Name", "")) for s in ("web", "auth", "worker")}
+    info = {s: compose.inspect(ctx, by[s].get("Name", "")) for s in ("web", "auth", "worker", "parser")}
     memory = _auth_memory(ctx, info["auth"])
     if memory:
         return Line("RED", "app", project, ", ".join(memory))
+    drift = _parser_drift(info["parser"])
+    if drift:
+        return Line("RED", "app", project, ", ".join(drift))
     if len({compose.image_ref(i) for i in info.values()}) != 1:
-        return Line("RED", "app", project, "web, auth and worker run different images")
+        return Line("RED", "app", project, "web, auth, worker and parser run different images")
     created = ts.parse_docker((info["web"] or {}).get("Created", ""))
     when = "deployed %s (%s)" % (stamp(created), ts.age(ctx.epoch() - created)) if created is not None else "deployed ?"
     return Line("OK", "app", project, "%s, %s" % (_digest(info["web"]), when))

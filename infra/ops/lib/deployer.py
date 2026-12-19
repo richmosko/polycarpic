@@ -110,7 +110,7 @@ def clear_transient(ctx, project):
 
 
 # ---- F2, R1: an interrupted run (power loss, systemd's kill, Ctrl-C) is found by `in-progress`, which is kept by default
-STOP_SERVICES = ("web", "auth", "worker")
+STOP_SERVICES = ("web", "auth", "worker", "parser")
 STOP_CLIENT = 60
 MARK_HELP = "in-progress is malformed; after checking: sudo rm /var/lib/polycarpic/state/deploy/%s/in-progress"
 
@@ -163,7 +163,7 @@ def _keep_ref(project, ctx, cur):
 
 
 def stand_down(project, ctx, keep_ref=None):
-    """R1.2: stop (never `down`, `rm` or remove) this project's `web`, `auth`, `worker` (edge: `caddy`) except containers of `keep_ref`, which is `current`'s
+    """R1.2: stop (never `down`, `rm` or remove) this project's `web`, `auth`, `worker`, `parser` (edge: `caddy`) except containers of `keep_ref`, which is `current`'s
     own reference; Postgres stays. Read back by a second listing, never by the exit code. -> True when nothing but a kept container is shown running."""
     cproject = "polycarpic-" + project
     services = ("caddy",) if project == "edge" else STOP_SERVICES
@@ -932,7 +932,7 @@ def _apply(project, ctx, rdir, digest, tag, commit, cur, first, owner, judged, r
             return _rollback_auto(project, ctx, digest, cur, owns, live_probe, run=run)
     code, _, _ = _compose(ctx, stack.up_argv(judged[project], project))
     _note(ctx, project, "up", digest)
-    up_ok = code == 0 and stack.wait_healthy(ctx, project, rdir, stack.services_for(project), extra=live_probe, judged=judged[project])
+    up_ok = code == 0 and stack.wait_healthy(ctx, project, rdir, stack.services_for(project, judged=judged[project]), extra=live_probe, judged=judged[project])
     if up_ok and owns:
         up_ok = stack.wait_healthy(ctx, "edge", rdir, ["caddy"], check_http=False, extra=live_probe, judged=judged["edge"])
     if up_ok:
@@ -1101,7 +1101,7 @@ def restore(project, ctx, ptr, owns=None, probe=None, keep=False):
     except Refusal:
         return False
     code, _, _ = _compose(ctx, stack.up_argv(pj, project))
-    ok = code == 0 and stack.wait_healthy(ctx, project, rdir, stack.services_for(project), extra=probe, judged=pj)
+    ok = code == 0 and stack.wait_healthy(ctx, project, rdir, stack.services_for(project, judged=pj), extra=probe, judged=pj)
     if owner:
         try:
             code = _edge_up(ctx, ej, ptr["digest"])

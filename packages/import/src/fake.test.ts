@@ -3,6 +3,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Opener, Sealed } from '@poly/secrets';
 import { fakeAdapter } from './fake.ts';
+import { parseInput } from '@poly/parse';
+import type { ImportAdapter, Range, RawTxn } from '../src/adapter.ts';
+
+/** POLY-196: an adapter now fetches bytes; the rows are what the sandbox parses from them. */
+const rowsOf = async (a: ImportAdapter, cred: Parameters<ImportAdapter['fetchTransactionInput']>[0], ref: string, r: Range): Promise<RawTxn[]> => {
+  const input = await a.fetchTransactionInput(cred, ref, r);
+  return parseInput(input.format, input.bytes) as RawTxn[];
+};
 
 const SEALED: Sealed = { enc: new Uint8Array(0), ciphertext: new Uint8Array(0), key_id: 'k1', alg_version: 1 };
 const JAN = { from: '2026-01-01', to: '2026-01-31' };
@@ -16,7 +24,7 @@ describe('the fake adapter', () => {
   it('is registered as fake and implements the whole interface', () => {
     const a = fakeAdapter(spy().opener);
     expect(a.id).toBe('fake');
-    for (const m of ['listAccounts', 'fetchTransactions', 'fetchBalances']) expect(typeof (a as never)[m], m).toBe('function');
+    for (const m of ['listAccounts', 'fetchTransactionInput', 'fetchBalances']) expect(typeof (a as never)[m], m).toBe('function');
   });
   it('lists exactly three accounts with fixed refs, names of 1 to 80 characters, and the same answer on every call', async () => {
     const a = fakeAdapter(spy().opener);
@@ -34,15 +42,15 @@ describe('the fake adapter', () => {
   });
   it('is deterministic: the same (ref, range) gives the same rows, from any instance', async () => {
     const ref = (await fakeAdapter(spy().opener).listAccounts(SEALED))[0]!.ref;
-    const one = await fakeAdapter(spy().opener).fetchTransactions(SEALED, ref, JAN);
-    const two = await fakeAdapter(spy().opener).fetchTransactions(SEALED, ref, JAN);
+    const one = await rowsOf(fakeAdapter(spy().opener), SEALED, ref, JAN);
+    const two = await rowsOf(fakeAdapter(spy().opener), SEALED, ref, JAN);
     expect(one.length).toBeGreaterThan(0); // positive control: an empty answer would make every equality below vacuous
     expect(two).toEqual(one);
   });
   it('every row is inside the range, carries the account ref, a decimal-string amount, a 3-letter currency and a JSON payload', async () => {
     const a = fakeAdapter(spy().opener);
     for (const acct of await a.listAccounts(SEALED)) {
-      const rows = await a.fetchTransactions(SEALED, acct.ref, JAN);
+      const rows = await rowsOf(a, SEALED, acct.ref, JAN);
       expect(rows.length).toBeGreaterThan(0);
       for (const r of rows) {
         expect(r.providerAccountRef).toBe(acct.ref);
@@ -59,12 +67,12 @@ describe('the fake adapter', () => {
   it('a narrower range returns exactly the rows of the wider one that fall inside it, and an empty range returns none', async () => {
     const a = fakeAdapter(spy().opener);
     const ref = (await a.listAccounts(SEALED))[0]!.ref;
-    const all = await a.fetchTransactions(SEALED, ref, JAN);
-    const half = await a.fetchTransactions(SEALED, ref, { from: '2026-01-01', to: '2026-01-15' });
+    const all = await rowsOf(a, SEALED, ref, JAN);
+    const half = await rowsOf(a, SEALED, ref, { from: '2026-01-01', to: '2026-01-15' });
     expect(half.length).toBeGreaterThan(0);
     expect(half.length).toBeLessThan(all.length);
     expect(half).toEqual(all.filter((r) => r.postedDate <= '2026-01-15'));
-    expect(await a.fetchTransactions(SEALED, ref, { from: '2030-01-01', to: '2030-01-02' })).toEqual([]);
+    expect(await rowsOf(a, SEALED, ref, { from: '2030-01-01', to: '2030-01-02' })).toEqual([]);
   });
   // The ordinal case (#3): one day carries two rows identical in date, amount and payee, with no provider txn id, so the structural
   // path and its ordinal are what tell them apart.
@@ -72,7 +80,7 @@ describe('the fake adapter', () => {
     const a = fakeAdapter(spy().opener);
     let found = 0;
     for (const acct of await a.listAccounts(SEALED)) {
-      const rows = await a.fetchTransactions(SEALED, acct.ref, JAN);
+      const rows = await rowsOf(a, SEALED, acct.ref, JAN);
       const key = (r: (typeof rows)[number]) => `${r.postedDate}|${r.amount}|${r.payee.trim().toLowerCase()}`;
       const groups = new Map<string, typeof rows>();
       for (const r of rows) groups.set(key(r), [...(groups.get(key(r)) ?? []), r]);
@@ -93,7 +101,7 @@ describe('the fake adapter', () => {
     const { opener, use } = spy();
     const a = fakeAdapter(opener);
     const accounts = await a.listAccounts(SEALED);
-    for (const x of accounts) { await a.fetchTransactions(SEALED, x.ref, JAN); await a.fetchBalances(SEALED, x.ref); }
+    for (const x of accounts) { await rowsOf(a, SEALED, x.ref, JAN); await a.fetchBalances(SEALED, x.ref); }
     expect(use).not.toHaveBeenCalled();
   });
 });

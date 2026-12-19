@@ -15,6 +15,10 @@ export interface ConnectionBatch {
   finishedAt: string | null;
   inserted: number;
   duplicate: number;
+  /** POLY-196 §3: why the batch failed; null unless it did. */
+  failureCode: string | null;
+  /** POLY-196 §3: the rows the writer refused, for a row refusal; else null. */
+  failureRows: number | null;
 }
 
 export interface ConnectionView {
@@ -99,7 +103,7 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
   const lastRowBy = new Map(lastRows.map((r) => [r.provider_account_id as string, r.last_row as string]));
 
   const batches = (
-    await tx.execute(sql`SELECT DISTINCT ON (b.connection_id) b.connection_id, b.status, b.started_at, b.finished_at, b.inserted, b.duplicate
+    await tx.execute(sql`SELECT DISTINCT ON (b.connection_id) b.connection_id, b.status, b.started_at, b.finished_at, b.inserted, b.duplicate, b.failure_code, b.failure_rows
       FROM public.import_batch b WHERE b.entity_id = ${entityId} ORDER BY b.connection_id, b.started_at DESC, b.id`)
   ).rows as Row[];
   // POLY-204 R3: each connection's latest runs, enough for its provider's allowance (the display copy of the definer's retry_at rule).
@@ -159,7 +163,7 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
       canAskAgain: c.can_ask_again === true,
       accounts: accountsBy.get(id) ?? [],
       lastBatch: b
-        ? { status: b.status as string, startedAt: iso(b.started_at), finishedAt: b.finished_at ? iso(b.finished_at) : null, inserted: Number(b.inserted), duplicate: Number(b.duplicate) }
+        ? { status: b.status as string, startedAt: iso(b.started_at), finishedAt: b.finished_at ? iso(b.finished_at) : null, inserted: Number(b.inserted), duplicate: Number(b.duplicate), failureCode: (b.failure_code as string | null) ?? null, failureRows: b.failure_rows === null || b.failure_rows === undefined ? null : Number(b.failure_rows) }
         : null,
       forReview: reviewBy.get(id) ?? 0,
     };

@@ -6,6 +6,14 @@ import type { Opener, Sealed } from '@poly/secrets';
 import { fakeAdapter } from '../fake.ts';
 import { dedupHash } from '../hash.ts';
 import { PERSONAS, personaAdapter } from './index.ts';
+import { parseInput } from '@poly/parse';
+import type { ImportAdapter, Range, RawTxn } from '../../src/adapter.ts';
+
+/** POLY-196: an adapter now fetches bytes; the rows are what the sandbox parses from them. */
+const rowsOf = async (a: ImportAdapter, cred: Parameters<ImportAdapter['fetchTransactionInput']>[0], ref: string, r: Range): Promise<RawTxn[]> => {
+  const input = await a.fetchTransactionInput(cred, ref, r);
+  return parseInput(input.format, input.bytes) as RawTxn[];
+};
 
 const SEALED: Sealed = { enc: new Uint8Array(0), ciphertext: new Uint8Array(0), key_id: 'k1', alg_version: 1 };
 const opener = { use: vi.fn(async () => { throw new Error('a source must not open anything'); }) } as unknown as Opener;
@@ -13,8 +21,8 @@ const YEAR = { from: '2026-01-01', to: '2026-12-31' };
 const persona = PERSONAS['fake-persona-1'];
 
 async function rows() {
-  const out: Awaited<ReturnType<ReturnType<typeof personaAdapter>['fetchTransactions']>> = [];
-  for (const a of persona.accounts) out.push(...(await personaAdapter(persona, opener).fetchTransactions(SEALED, a.ref, YEAR)));
+  const out: RawTxn[] = [];
+  for (const a of persona.accounts) out.push(...(await rowsOf(personaAdapter(persona, opener), SEALED, a.ref, YEAR)));
   return out;
 }
 
@@ -47,7 +55,7 @@ describe('the fake source carries a category, except its twin rows (ruling §7)'
     const accounts = await a.listAccounts(SEALED);
     let plain = 0, twins = 0;
     for (const acct of accounts) {
-      for (const r of await a.fetchTransactions(SEALED, acct.ref, YEAR)) {
+      for (const r of await rowsOf(a, SEALED, acct.ref, YEAR)) {
         if ((r.payload as { kind?: string } | null)?.kind === 'twin') { twins++; expect(r.providerCategory ?? null, `twin ${r.payee}`).toBeNull(); }
         else { plain++; expect(r.providerCategory, r.payee).toMatch(/^[A-Z][A-Z0-9_]{0,99}$/); }
       }
@@ -64,7 +72,7 @@ describe('no persona-1 dedup hash moves', () => {
     const strip = (r: any) => { const { providerCategory: _c, ...rest } = r; return rest; };
     let count = 0;
     for (const a of persona.accounts) {
-      for (const t of await personaAdapter(persona, opener).fetchTransactions(SEALED, a.ref, YEAR)) {
+      for (const t of await rowsOf(personaAdapter(persona, opener), SEALED, a.ref, YEAR)) {
         const seen = (t.providerTxnId !== null
           ? dedupHash({ providerAccountId: a.ref, providerTxnId: t.providerTxnId })
           : dedupHash({ providerAccountId: a.ref, providerTxnId: null, postedDate: t.postedDate, amount: t.amount, payee: t.payee, ordinal: 0 }));

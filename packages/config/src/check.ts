@@ -45,6 +45,8 @@ export interface Config {
   /** auth and worker: the From of every mail; undefined where no mailer is configured (development only). */
   readonly mailFrom: string | undefined;
   readonly operatorAlertEmail: string | undefined;
+  /** worker only (POLY-196): the parser sandbox's socket path; required in every APP_ENV. */
+  readonly parserSocket: string | undefined;
   /** The registrable domain of PUBLIC_ORIGIN, set only in real-domain mode (POLY-161 R7); undefined where no public DNS zone exists. */
   readonly zone: string | undefined;
   /** One Secret per registered *_FILE variable that is set, keyed by the variable name. */
@@ -84,7 +86,8 @@ function providersOf(
 }
 
 const APP_ENVS = ['development', 'staging', 'production'] as const;
-const DB_USER: Record<Service, string> = { web: 'poly_app', auth: 'poly_auth', worker: 'poly_worker', migrate: 'poly_migrator', operator: 'poly_operator' };
+/** The parser has no database user: it never connects (POLY-196), so any DATABASE_USER is refused for it. */
+const DB_USER: Record<Service, string | null> = { web: 'poly_app', auth: 'poly_auth', worker: 'poly_worker', migrate: 'poly_migrator', operator: 'poly_operator', parser: null };
 const SSLMODES = ['disable', 'require', 'verify-full'];
 const MAX_SECRET_BYTES = 64 * 1024;
 /** Hosts that are never on the public DNS even where the public suffix list knows the final label. */
@@ -210,7 +213,9 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   if (!set('DATABASE_HOST')) add('DATABASE_HOST', 'not_set', 'DATABASE_HOST is not set');
   if (!set('DATABASE_NAME')) add('DATABASE_NAME', 'not_set', 'DATABASE_NAME is not set');
   if (env.DATABASE_PORT !== undefined && !/^\d+$/.test(env.DATABASE_PORT)) add('DATABASE_PORT', 'invalid', 'DATABASE_PORT must be an integer');
-  if (env.DATABASE_USER !== DB_USER[service]) add('DATABASE_USER', 'invalid', `DATABASE_USER must be ${DB_USER[service]}`);
+  const dbUser = DB_USER[service];
+  if (dbUser === null) add('DATABASE_USER', 'forbidden', `the ${service} has no database user`);
+  else if (env.DATABASE_USER !== dbUser) add('DATABASE_USER', 'invalid', `DATABASE_USER must be ${dbUser}`);
   if (!env.DATABASE_SSLMODE || !SSLMODES.includes(env.DATABASE_SSLMODE)) add('DATABASE_SSLMODE', 'invalid', `DATABASE_SSLMODE must be one of ${SSLMODES.join(' | ')}`);
 
   // plain-variable fallbacks, refused in every APP_ENV (S-2)
@@ -268,6 +273,16 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   } else if (!ONE_ADDRESS_RE.test(alertTo)) add('OPERATOR_ALERT_EMAIL', 'invalid', 'OPERATOR_ALERT_EMAIL must be one email address');
   else operatorAlertEmail = alertTo;
 
+  // POLY-196 ruling §5: the worker never parses in process, so it does not start without the sandbox's socket. An absolute path that fits
+  // a unix socket address (107 bytes). Every other service refuses it.
+  let parserSocket: string | undefined;
+  const sock = set('PARSER_SOCKET');
+  if (service !== 'worker' && service !== 'parser') {
+    if (sock !== undefined) add('PARSER_SOCKET', 'forbidden', `PARSER_SOCKET must not be set for ${service}`);
+  } else if (sock === undefined) add('PARSER_SOCKET', 'not_set', 'PARSER_SOCKET is not set');
+  else if (!sock.startsWith('/') || /[\s\0]/.test(sock) || Buffer.byteLength(sock) > 107) add('PARSER_SOCKET', 'invalid', 'PARSER_SOCKET must be an absolute socket path');
+  else parserSocket = sock;
+
   // secret-looking variables in staging and production (SECURITY 6.2; staging is held to the same standard)
   if (appEnv === 'staging' || appEnv === 'production') {
     for (const k of Object.keys(env)) {
@@ -278,7 +293,7 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   }
 
   const config = problems.length === 0 && appEnv && tlsMode && originRaw !== undefined
-    ? { service, appEnv, tlsMode, publicOrigin: originRaw, plaidEnv, statusPort, imageRevision: set('POLY_IMAGE_REVISION'), mailFrom, operatorAlertEmail, zone, providers }
+    ? { service, appEnv, tlsMode, publicOrigin: originRaw, plaidEnv, statusPort, imageRevision: set('POLY_IMAGE_REVISION'), mailFrom, operatorAlertEmail, parserSocket, zone, providers }
     : undefined;
   return { problems, secrets, config };
 }

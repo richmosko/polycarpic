@@ -3,6 +3,7 @@
 Every compose argv fixes the project, the file and the env files itself; a release directory appears only as the value of
 `-f`, `--env-file` or `--project-directory` (S7). The host executes nothing from a release.
 """
+import json
 import os
 import re
 
@@ -13,7 +14,7 @@ HEALTH_WAIT = 120
 POLL = 5
 FETCH = "fetch('http://127.0.0.1:3000/api/v1/health',{signal:AbortSignal.timeout(5000)}).then(r=>{console.log(r.status);process.exit(0)}).catch(()=>process.exit(1))"
 PREMIGRATION = re.compile(r"premigration-set [0-9]{8}T[0-9]{6}Z dump-[^ =]+\.age=[0-9a-f]{64} globals-[^ =]+\.age=[0-9a-f]{64}")
-APP_SERVICES = ("migrate", "web", "auth", "worker")
+APP_SERVICES = ("migrate", "web", "auth", "worker", "parser")
 
 
 def base(judged, project=None):
@@ -79,7 +80,7 @@ def wait_healthy(ctx, project, rdir, services, wait=HEALTH_WAIT, check_http=True
     """R7: every long-running service running, healthy and on this release's image; then web answers 200 on its health route.
     `extra`, when given, is one more thing that must be true in the same poll (the probe through Caddy, A13)."""
     env = refs(rdir)
-    want = {"postgres": env["POLY_POSTGRES_IMAGE"], "web": env["POLY_APP_IMAGE"], "auth": env["POLY_APP_IMAGE"], "worker": env["POLY_APP_IMAGE"],
+    want = {"postgres": env["POLY_POSTGRES_IMAGE"], "web": env["POLY_APP_IMAGE"], "auth": env["POLY_APP_IMAGE"], "worker": env["POLY_APP_IMAGE"], "parser": env["POLY_APP_IMAGE"],
             "caddy": env["POLY_CADDY_IMAGE"]}
     start = ctx.epoch()
 
@@ -109,8 +110,16 @@ def wait_healthy(ctx, project, rdir, services, wait=HEALTH_WAIT, check_http=True
         ctx.sleep(POLL)
 
 
-def services_for(project, edge=False):
+def services_for(project, edge=False, judged=None):
+    """The long-running services the health wait expects. `parser` only when the judged render holds it, so a rollback to the last release without a
+    parser (the one before POLY-196) is judged on its own services and not left unhealthy for want of a container it never had."""
     svcs = ["postgres", "web", "auth", "worker"]
+    try:
+        with open(judged.path, encoding="utf-8") as fh:
+            if "parser" in (json.load(fh).get("services") or {}):
+                svcs.append("parser")
+    except (AttributeError, OSError, ValueError, TypeError):
+        svcs.append("parser")  # an unreadable render is not a reason to skip a check
     return svcs + ["caddy"] if edge else svcs
 
 

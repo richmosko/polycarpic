@@ -24,9 +24,21 @@ def load_policy(ctx):
     """The installed policy, read from the ops bundle (never from a release)."""
     try:
         with open(ctx.bundle(POLICY), encoding="utf-8") as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
+            policy = json.load(fh)
+        _policy_self_check(policy)
+        return policy
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         raise Refusal("guard-policy", code=4)
+
+
+def _policy_self_check(policy):
+    """POLY-196 SC2: the installed policy refuses itself when a `noNetwork` service is given a secret, an env_file, a network, a port, a dependency or
+    more than one bind: the sandbox's reach is the policy's to deny, so a wider policy is not loaded."""
+    for pname, proj in (policy.get("projects") or {}).items():
+        for name in proj.get("noNetwork") or []:
+            sp = proj["services"][name]
+            if sp.get("secrets") or sp.get("env_files") or sp.get("networks") or sp.get("ports") or len(sp.get("binds") or []) > 1:
+                raise ValueError("noNetwork service %s/%s is not bare" % (pname, name))
 
 
 def fail(rule):
@@ -456,7 +468,7 @@ def _service(sp, name, svc, raw_svc, plain, images, rdir, bind_addr):
         fail("pinned")
     if svc.get("image") != images.get(sp["image"]):
         fail("image")
-    for k in ("logging", "ulimits", "mem_limit", "tmpfs"):  # F14: these values are pinned as well as their keys; a missing pin means the key must be absent
+    for k in ("logging", "ulimits", "mem_limit", "tmpfs", "pids_limit", "ipc", "cpus", "memswap_limit"):  # F14: these values are pinned as well as their keys; a missing pin means the key must be absent
         if svc.get(k) != sp.get("pins", {}).get(k):
             fail("pinned")
     if sp.get("env_exact") is not None:  # S20: `{$NAME}` is substituted before the Caddyfile is parsed, so its environment is exactly the three `${NAME:?}` forms
@@ -563,5 +575,16 @@ def _networks(pol, plain, services):
                 fail("network")
             if set(cfg or {}) - {"aliases"}:
                 fail("network")
-        if svc.get("network_mode"):
+        # POLY-196 SC1, SC2: `network_mode` is allowed only as the exact value `none`, and only on a service the installed policy lists in `noNetwork`.
+        # Such a service joins no network, holds no secret, port, env_file or dependency (its policy entry cannot say otherwise: `_policy_self_check`),
+        # and its environment holds exactly the keys its policy names. Any other service has no `network_mode` at all.
+        listed = name in (pol.get("noNetwork") or [])
+        if svc.get("network_mode") != ("none" if listed else None):
             fail("key")
+        if listed:
+            if joined or svc.get("secrets") or svc.get("ports") or svc.get("env_file") or svc.get("depends_on"):
+                fail("network")
+            env = svc.get("environment") or {}
+            keys = list(env) if isinstance(env, dict) else [str(e).split("=", 1)[0] for e in env]
+            if sorted(keys) != sorted(pol["services"][name].get("env_keys") or []):
+                fail("env")

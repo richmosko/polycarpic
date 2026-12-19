@@ -9,6 +9,7 @@ import { mapRoute, nextManager } from './helpers/feeds';
 import { seedGrant } from './helpers/job';
 import { custodialOf, one, providerAccountOf, world, type World } from './helpers/posting';
 import { must } from './helpers/sql';
+import { startTestParser, type TestParser } from './helpers/parser';
 
 const DAY = 86_400_000;
 const today = new Date().toISOString().slice(0, 10);
@@ -19,7 +20,8 @@ const NEVER_OPEN = { use: async () => { throw new Error('the persona source open
 let db: string;
 let w: World;
 let dbm: typeof import('../../packages/db/src/index.ts');
-let ingest: (tx: any, opener: Opener, target: { entityId: string; connectionId: string }, range: { from: string; to: string }) => Promise<{ batchId: string }>;
+let ingest: (tx: any, opener: Opener, transport: unknown, target: { entityId: string; connectionId: string }, range: { from: string; to: string }) => Promise<{ batchId: string }>;
+let P: TestParser;
 
 beforeAll(async () => {
   db = cloneMigrated();
@@ -27,8 +29,9 @@ beforeAll(async () => {
   dbm = await import('../../packages/db/src/index.ts');
   ({ ingest } = (await import('../../packages/import/src/ingest.ts')) as any);
   w = await world(db);
+  P = await startTestParser();
 }, 120_000);
-afterAll(() => close());
+afterAll(async () => { await P?.close(); await close(); });
 
 /** A persona 1 connection with one tracked provider account (`ref`), mapped through the route to a new checking account at `feedStart`. */
 async function mappedPersona(ref: 'p1-chk' | 'p1-sav', feedStart: string) {
@@ -39,7 +42,7 @@ async function mappedPersona(ref: 'p1-chk' | 'p1-sav', feedStart: string) {
   const r = await mapRoute(w, nextManager(w).handle, pa, { custodialAccountId: c.custodial, feedStart });
   expect(r.status, r.text).toBe(200);
   const target = { entityId: w.e, connectionId: connection };
-  const run = () => dbm.withSystem('import_poll', target, new Uint8Array(grant), (tx: any) => ingest(tx, NEVER_OPEN, target, WINDOW));
+  const run = () => dbm.withSystem('import_poll', target, new Uint8Array(grant), (tx: any) => ingest(tx, NEVER_OPEN, P.transport, target, WINDOW));
   const pending = () => one(db, `SELECT COALESCE(first_import_from::text, '') FROM public.provider_account WHERE id = '${pa}'`) || null;
   const oldest = () => one(db, `SELECT COALESCE(min(posted_date)::text, '') FROM public.raw_transaction WHERE provider_account_id = '${pa}'`) || null;
   const before = (day: string) => Number(one(db, `SELECT count(*) FROM public.raw_transaction WHERE provider_account_id = '${pa}' AND posted_date < '${day}'`));

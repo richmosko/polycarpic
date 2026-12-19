@@ -170,8 +170,8 @@ describe('For review', () => {
   it('newest bank date first; the newest finished import is the last import time', async () => {
     const w = await world(db);
     const old = raw(w, { date: '2026-01-02' }), recent = raw(w, { date: '2026-01-20' }), mid = raw(w, { date: '2026-01-11' });
-    must(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES
-      ('${w.e}', '${w.connection}', 'done', '2026-01-01', '2026-01-31', '2031-02-03T04:05:06.789Z'), ('${w.e}', '${w.connection}', 'failed', '2026-01-01', '2026-01-31', '2032-01-01T00:00:00Z')`, db);
+    must(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at, failure_code) VALUES
+      ('${w.e}', '${w.connection}', 'done', '2026-01-01', '2026-01-31', '2031-02-03T04:05:06.789Z', NULL), ('${w.e}', '${w.connection}', 'failed', '2026-01-01', '2026-01-31', '2032-01-01T00:00:00Z', 'internal')`, db);
     const review = await load(w, 'viewer');
     expect(review.forReview.map((x: any) => x.rawTransactionId)).toEqual([recent.id, mid.id, old.id]);
     expect(review.lastImportAt).toBe('2031-02-03T04:05:06.789Z');

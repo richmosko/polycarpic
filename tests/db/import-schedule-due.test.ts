@@ -11,6 +11,7 @@ import { seedAccount, seedConnection } from './helpers/import';
 import { asWorker, seedGrant } from './helpers/job';
 import { member, seatAs } from './helpers/locked';
 import { must } from './helpers/sql';
+import { startTestParser, type TestParser } from './helpers/parser';
 
 const J = vi.hoisted(() => ({ grants: new Map<string, Uint8Array>() }));
 vi.mock('../../packages/secrets/src/open.ts', () => ({
@@ -36,8 +37,10 @@ beforeAll(async () => {
   st = await import('../../packages/db/src/startup.ts');
   await st.close();
   st.configure({ app: dbEnv('poly_app', db), worker: dbEnv('poly_worker', db), max: 2 });
+  P = await startTestParser({ env: true }); // POLY-196: the real importPoll reads PARSER_SOCKET
 });
-afterAll(async () => { await st?.close(); });
+afterAll(async () => { await P?.close(); await st?.close(); });
+let P: TestParser;
 
 type T = { entity: string; linker: string; conn: string };
 /** A business with an enrolled manager who linked one fake connection (three tracked accounts) and its grant; `schedule` stored when given. */
@@ -55,8 +58,8 @@ async function target(o: { schedule?: string; tracked?: boolean } = {}): Promise
   return { entity, linker: linker.id, conn };
 }
 const batchAt = (t: T, secsAgo: number, status = 'done') =>
-  must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to)
-    VALUES ('${t.entity}', '${t.conn}', '${status}', now() - make_interval(secs => ${secsAgo}), now() - make_interval(secs => ${secsAgo}), DATE '2026-01-01', DATE '2026-01-31')`, db);
+  must(`INSERT INTO public.import_batch (entity_id, connection_id, status, started_at, finished_at, range_from, range_to, failure_code)
+    VALUES ('${t.entity}', '${t.conn}', '${status}', now() - make_interval(secs => ${secsAgo}), now() - make_interval(secs => ${secsAgo}), DATE '2026-01-01', DATE '2026-01-31', ${status === 'failed' ? "'unrecorded'" : 'NULL'})`, db);
 const batches = (t: T) => Number(one(`SELECT count(*) FROM public.import_batch WHERE connection_id = '${t.conn}'`));
 const requestSync = (t: T, by: string, secsAgo = 0) =>
   must(`INSERT INTO app.connection_request (entity_id, connection_id, kind, requested_by_user_id, requested_at) VALUES ('${t.entity}', '${t.conn}', 'sync', '${by}', now() - make_interval(secs => ${secsAgo}))`, db);

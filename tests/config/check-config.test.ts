@@ -20,7 +20,9 @@ const file = (c: string) => { const p = join(dir, `f${n++}`); writeFileSync(p, c
 const good = (svc: Svc, over: Record<string, string | undefined> = {}): Record<string, string | undefined> => ({
   APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: 'http://localhost:5173',
   DATABASE_HOST: '127.0.0.1', DATABASE_PORT: '1', DATABASE_NAME: 'none', DATABASE_USER: DBUSER[svc], DATABASE_SSLMODE: 'disable',
-  DATABASE_PASSWORD_FILE: file('pw\n'), ...over,
+  DATABASE_PASSWORD_FILE: file('pw\n'),
+  // POLY-196: the worker requires the parser's socket path (registry); a check only, nothing connects to it
+  ...(svc === 'worker' ? { PARSER_SOCKET: '/run/parser/parser.sock' } : {}), ...over,
 });
 const run = (svc: Svc, args: string[], env: Record<string, string | undefined>) => {
   const base: Record<string, string | undefined> = { PATH: process.env.PATH, HOME: process.env.HOME };
@@ -179,7 +181,7 @@ describe('structure (R1, R7)', () => {
 // POLY-146 AC2/AC5 (ruling R3): the operator is a service of its own. In-process on the real checkConfig; no file is read from the repo.
 describe('POLY-146: the operator service in the config registry', () => {
   let mod: any;
-  const env = (over: Record<string, string | undefined> = {}) => ({ ...good('worker', { DATABASE_USER: 'poly_operator' }), ...over });
+  const env = (over: Record<string, string | undefined> = {}) => ({ ...good('worker', { DATABASE_USER: 'poly_operator', PARSER_SOCKET: undefined }), ...over }); // the parser socket is the worker's alone
   const load = async () => (mod ??= await import(join(ROOT, 'packages/config/src/index.ts')));
   it('checkConfig(operator) is clean with DATABASE_USER=poly_operator and the one DB password file, no auth secret  [red if: operator is not a Service]', async () => {
     const m = await load();

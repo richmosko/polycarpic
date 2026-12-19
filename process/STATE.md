@@ -15,9 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-204 (Sync now and import schedule) merged 2026-12-18 via PR [#263](https://github.com/richmosko/polycarpic/pull/263) — ARCH 1.69.2, SECURITY 1.66.0, DESIGN 0.65.0, migration 0065; follow-ups on POLY-77 and POLY-221._
+_None. POLY-196 (Import parser sandbox) merged 2026-12-19 via PR [#264](https://github.com/richmosko/polycarpic/pull/264) — ARCH 1.71.1, SECURITY 1.68.1, INFRA 1.3.68, DESIGN 0.66.0, migration 0066; follow-ups on POLY-77, POLY-221 and POLY-255. Its first staging deploy needs the operator steps in `process/cairn/reviews/POLY-196/staging-steps.md`._
 
-- **Next:** POLY-196 (Import parser sandbox), then POLY-221; each waits for the Principal's go-ahead.
+- **Next:** POLY-221, then POLY-239 to POLY-243 as one loop; each waits for the Principal's go-ahead.
+
+- **Before it:** POLY-204 (Sync now and import schedule) merged 2026-12-18 via PR [#263](https://github.com/richmosko/polycarpic/pull/263) — ARCH 1.69.2, SECURITY 1.66.0, DESIGN 0.65.0, migration 0065; follow-ups on POLY-77 and POLY-221.
 
 - **Before it:** POLY-253 (Connect window: save and create accounts) merged 2026-12-18 via PR [#261](https://github.com/richmosko/polycarpic/pull/261) — DESIGN 0.64.0, ARCH 1.68.1, SECURITY 1.65.0, migration 0064; follow-ups on POLY-77, POLY-204 and POLY-221.
 

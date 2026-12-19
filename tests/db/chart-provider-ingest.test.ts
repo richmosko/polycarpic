@@ -5,18 +5,24 @@ import type { Opener } from '@poly/secrets';
 import { dbEnv } from './helpers/api';
 import { seedGrant } from './helpers/job';
 import { ID, importFixture, must, seedAccount, seedConnection, type ImportFx } from './helpers/import';
+import { startTestParser, type TestParser } from './helpers/parser';
 
 type Txn = { providerAccountRef: string; postedDate: string; amount: string; currency: string; payee: string; memo: string; providerTxnId: string | null; payload: unknown; providerCategory?: string };
 const S = vi.hoisted(() => ({ txns: [] as unknown[] }));
-vi.mock('../../packages/import/src/adapters.ts', () => ({
-  fakeAdapter: () => ({ id: 'fake', capabilities: ['transactions'], connect: async () => null, listAccounts: async () => [], fetchBalances: async () => [], revoke: async () => {}, fetchTransactions: async () => S.txns }),
+// POLY-196: the stand-in hands its rows to the parser as fake-rows/1 bytes; the parser (a stand-in on a socket, helpers/parser) returns them.
+vi.mock('../../packages/import/src/adapters.ts', async () => {
+  const { encodeFakeRows } = await import('../../packages/parse/src/parse.ts');
+  return {
+  fakeAdapter: () => ({ id: 'fake', capabilities: ['transactions'], connect: async () => null, listAccounts: async () => [], fetchBalances: async () => [], revoke: async () => {}, fetchTransactionInput: async () => ({ format: 'fake-rows/1', bytes: encodeFakeRows(S.txns) }) }),
   personaAdapterFor: () => null,
   providerHistoryDays: () => null,
-}));
+  };
+});
 
 let f: ImportFx;
 let db: string;
 let st: any; let dbm: any; let ingest: any;
+let P: TestParser;
 const M = ID.manager;
 const RANGE = { from: '2026-01-01', to: '2026-01-31' };
 const NEVER_OPEN = { use: async () => { throw new Error('the stand-in opens nothing'); } } as unknown as Opener;
@@ -29,7 +35,7 @@ function target() {
 }
 const run = (t: { entityId: string; connectionId: string }, grant: Buffer, txns: Txn[]) => {
   S.txns = txns;
-  return dbm.withSystem('import_poll', t, new Uint8Array(grant), (tx: any) => ingest(tx, NEVER_OPEN, t, RANGE));
+  return dbm.withSystem('import_poll', t, new Uint8Array(grant), (tx: any) => ingest(tx, NEVER_OPEN, P.transport, t, RANGE));
 };
 const cats = (connectionId: string): (string | null)[] => must(`SELECT coalesce(provider_category, '<NULL>') FROM public.raw_transaction WHERE connection_id = '${connectionId}' ORDER BY provider_txn_id, dedup_hash`, db).rows.map((r) => (r[0] === '<NULL>' ? null : r[0]!));
 
@@ -42,8 +48,9 @@ beforeAll(async () => {
   st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
   dbm = await import('../../packages/db/src/index.ts');
   ({ ingest } = await import('../../packages/import/src/ingest.ts'));
+  P = await startTestParser();
 });
-afterAll(async () => { await st?.close?.(); await f?.close(); });
+afterAll(async () => { await P?.close(); await st?.close?.(); await f?.close(); });
 
 describe('what ingest stores', () => {
   // Mutants: the field not read from RawTxn; stored raw (untrimmed, control characters kept); empty stored as '' instead of NULL; over 100 kept.

@@ -10,6 +10,8 @@ import { dedupHash } from '../../src/hash.ts';
 import { fakeAdapter } from '../../src/fake.ts';
 import { ingest } from '../../src/ingest.ts';
 import type { IngestResult, Range } from '../../src/ingest.ts';
+import type { FetchedInput } from '../../src/adapter.ts';
+import type { ParserTransport } from '../../src/parser-client.ts';
 import * as linkModule from '../../src/link.ts';
 import { linkFake } from '../../src/link.ts';
 import type { LinkResult, MappedAccount } from '../../src/link.ts';
@@ -44,7 +46,8 @@ export const stringGrant = withSystem('import_poll', target, 'a-grant', async ()
 declare const adapter: ImportAdapter;
 export const adapterId: string = adapter.id;
 export const fake: ImportAdapter = fakeAdapter(opener);
-export const txns: Promise<RawTxn[]> = adapter.fetchTransactions(sealed, 'ref', range);
+// POLY-196: an adapter fetches bytes; the parser sandbox parses them
+export const txns: Promise<FetchedInput> = adapter.fetchTransactionInput(sealed, 'ref', range);
 export const bals: Promise<ReportedBalance[]> = adapter.fetchBalances(sealed, 'ref');
 declare const raw: RawTxn;
 export const rawAmount: string = raw.amount;
@@ -67,14 +70,15 @@ export const hById: Uint8Array = dedupHash({ providerAccountId: 'a', providerTxn
 // @ts-expect-error without a txn id the structural fields are all required
 export const hMissing = dedupHash({ providerAccountId: 'a', providerTxnId: null });
 
-// import/ingest: one transaction on the job's tx, a credential opener, the target, a range (ruling §3)
-export const done: Promise<IngestResult> = ingest(tx, opener, target, range);
+// import/ingest: one transaction on the job's tx, a credential opener, the parser transport (POLY-196), the target, a range (ruling §3)
+declare const transport: ParserTransport;
+export const done: Promise<IngestResult> = ingest(tx, opener, transport, target, range);
 declare const result: IngestResult;
 export const inserted: number = result.inserted;
 export const duplicate: number = result.duplicate;
 export const batchId: string = result.batchId;
 // @ts-expect-error ingest takes no grant: it never sees one
-export const withGrant = ingest(tx, opener, target, range, new Uint8Array(32));
+export const withGrant = ingest(tx, opener, transport, target, range, new Uint8Array(32));
 
 // import/link (K7, K21, RC1): no actorUserId; the user is the marker's, taken by the database
 export const linked: Promise<LinkResult> = linkFake(tx, { entityId: 'e' }, recipient, 'fake');

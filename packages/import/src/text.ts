@@ -1,5 +1,6 @@
 // Bank text and rule patterns (D31, D49), in one module so that display, the entry's text and a rule's pattern are cleaned alike.
-const CONTROLS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+// POLY-196 Addendum 2 (lead, T-109): also the line and paragraph separators, the zero-width characters and the tag characters.
+const CONTROLS = /[\p{Cc}\u061C\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
 
 const cut = (s: string, max: number): string => [...s].slice(0, max).join('');
 
@@ -17,3 +18,6 @@ export function normalizeForRule(payee: string): string {
 export function rulePattern(payee: string): string {
   return cut(normalizeForRule(payee), 100);
 }
+
+/** Whether `s` holds a control or bidirectional character. */
+export const hasControl = (s: string): boolean => new RegExp(CONTROLS.source, 'u').test(s);

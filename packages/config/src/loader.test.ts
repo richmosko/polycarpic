@@ -35,6 +35,7 @@ const good = (svc: Svc, over: Env = {}): Env => {
     DATABASE_SSLMODE: 'disable', DATABASE_PASSWORD_FILE: file('pw\n'),
   };
   if (svc === 'auth') e.AUTH_SECRET_FILE = file('auth-secret\n');
+  if (svc === 'worker') e.PARSER_SOCKET = '/run/parser/parser.sock'; // POLY-196: required for the worker in every APP_ENV
   return { ...e, ...over };
 };
 // POLY-137 R1.3: a release auth or worker must carry the Resend key and MAIL_FROM (the negative cases are in mail-137.test.ts).

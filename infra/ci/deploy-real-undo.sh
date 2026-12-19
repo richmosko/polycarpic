@@ -48,7 +48,7 @@ as_root rm -f /usr/local/sbin/gh /usr/local/sbin/polycarpic-ops || true
 
 # the hosts line, the users and their groups
 as_root sed -i '/# poly-deploy-real/d' /etc/hosts || true
-for u in pdr-postgres pdr-web pdr-worker pdr-migrate pdr-operator pdr-auth polycarpic-render; do
+for u in pdr-postgres pdr-web pdr-worker pdr-migrate pdr-operator pdr-auth pdr-parser polycarpic-render; do
   if getent passwd "$u" > /dev/null 2>&1; then as_root userdel "$u" > /dev/null 2>&1 || true; fi
   if getent group "$u" > /dev/null 2>&1; then as_root groupdel "$u" > /dev/null 2>&1 || true; fi
 done

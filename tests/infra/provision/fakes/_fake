@@ -13,7 +13,7 @@ case "$name" in
     # sets). `-n key` reads; `-p <file>` applies it. `$S/sysctl-stuck`: -p answers 0 and changes nothing.
     mkdir -p "$S/sysctl"
     live() { if [ -f "$S/sysctl/$1" ]; then cat "$S/sysctl/$1"; else case "$1" in
-      kernel.core_pattern) echo '|/usr/share/apport/apport -p%p -s%s -c%c -d%d -P%P -u%u -g%g -F%F -- %E' ;; fs.suid_dumpable) echo 2 ;; *) return 1 ;; esac; fi; }
+      kernel.core_pattern) echo '|/usr/share/apport/apport -p%p -s%s -c%c -d%d -P%P -u%u -g%g -F%F -- %E' ;; fs.suid_dumpable) echo 2 ;; kernel.yama.ptrace_scope) echo 1 ;; *) return 1 ;; esac; fi; }
     case "$*" in
       "-n "*) live "$2" || { echo "sysctl: cannot stat /proc/sys/$2: No such file or directory" >&2; exit 1; } ;;
       *-p*) f=${*: -1}; [ -f "$f" ] || { echo "sysctl: cannot open \"$f\"" >&2; exit 1; }
@@ -174,7 +174,7 @@ case "$name" in
         if [ -s "$S/docker-info.json" ]; then j=$(cat "$S/docker-info.json"); else
           d=/etc/docker/daemon.json; [ -f "$d" ] || d=/dev/null
           j=$(jq -c '{LiveRestoreEnabled: (.["live-restore"] // false), LoggingDriver: (.["log-driver"] // "json-file"),
-            LogOpts: (.["log-opts"] // {}), DefaultAddressPools: [(.["default-address-pools"] // [])[] | {Base: .base, Size: .size}]}' "$d" 2>/dev/null || echo '{}')
+            LogOpts: (.["log-opts"] // {}), SecurityOptions: ["name=seccomp,profile=builtin", "name=cgroupns"], DefaultAddressPools: [(.["default-address-pools"] // [])[] | {Base: .base, Size: .size}]}' "$d" 2>/dev/null || echo '{}')
         fi
         case "$f" in
           "{{json .}}"|"") echo "$j" ;;

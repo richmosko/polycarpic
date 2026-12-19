@@ -5,7 +5,7 @@ import type { ProviderAccountInfo } from '../src/adapter.ts';
 import { FAKE_ACCOUNTS } from '../src/fake.ts';
 import { PERSONAS, personaAccounts } from '../src/personas/index.ts';
 
-export { fakeAdapter, FAKE_ACCOUNTS } from '../src/fake.ts';
+export { fakeAdapter, fakeRows, FAKE_ACCOUNTS } from '../src/fake.ts';
 export { PERSONAS, persona1, personaAdapterFor, personaAccounts } from '../src/personas/index.ts';
 
 /** Every id a user may link: `fake` and each persona's. */

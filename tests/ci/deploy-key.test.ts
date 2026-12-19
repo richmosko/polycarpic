@@ -67,6 +67,9 @@ const ROWS: [string, string][] = [
   ['apps/auth/src/public.ts', 'POLY-170: the sign-in service'],
   ['packages/db/src/startup.ts', 'POLY-170: the auth pool size the ticket count sits under'],
   ['pnpm-lock.yaml', 'POLY-170: a library upgrade can move the hash or the memory'],
+  // POLY-196: the real deploy starts the parser container and waits for its health check
+  ['apps/parser/src/main.ts', 'POLY-196: the parser service'],
+  ['packages/parse/src/frame.ts', 'POLY-196: the frame code the parser serves with'],
 ];
 
 /** Paths that must NOT set the key (ruling: the rest of apps/ and packages/, manifests, tests). */

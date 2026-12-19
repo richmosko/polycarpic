@@ -105,10 +105,57 @@ export const notSyncedOff = (manager: boolean): string => `Not synced yet. The f
 export const nextImportOff = (manager: boolean): string => `Next import: when ${presser(manager)} Sync now.`;
 /** The Off card's "Next import" line: only on a linked card whose link is healthy, so it never promises a press that has no button (lead, POLY-204). */
 export const showsNextImport = (c: Pick<Connection, 'state' | 'linkHealth'>, off: boolean): boolean => off && c.state === 'linked' && c.linkHealth === 'ok';
-export const failedSync = (startedAt: string, off: { manager: boolean } | null = null): { title: string; body: string } => ({
-  title: `The sync at ${timeOf(startedAt)} didn’t finish`,
-  body: `Nothing from that sync was imported, and what was already imported is unchanged. ${off ? `Scheduled imports are off, so it is tried again only when ${presser(off.manager)} Sync now.` : 'The next import tries again on its own.'}`,
-});
+/** POLY-196: the six reason groups over the 15 recordable failure codes (DESIGN Connections, "A failed sync"). */
+export type FailureGroup = 'refused' | 'read' | 'size' | 'slow' | 'busy' | 'ours';
+export const FAILURE_GROUP: Readonly<Record<string, FailureGroup>> = {
+  row_shape: 'refused', row_field: 'refused', row_range: 'refused', row_account: 'refused', row_duplicate: 'refused',
+  parse_failed: 'read', answer_invalid: 'read',
+  input_too_large: 'size', answer_too_large: 'size', too_many_rows: 'size',
+  parser_timeout: 'slow', run_timeout: 'slow',
+  parser_unavailable: 'busy',
+  parser_crashed: 'ours', internal: 'ours',
+};
+const groupOf = (code: string | null | undefined): FailureGroup | null => (code != null && Object.hasOwn(FAILURE_GROUP, code) ? FAILURE_GROUP[code]! : null);
+
+/** A failed sync's reason sentence; empty for no recorded reason (`unrecorded`, null) and for any code outside the 15. Never the code. */
+export function failureReason(code: string | null | undefined, rows: number | null | undefined): string {
+  switch (groupOf(code)) {
+    case 'refused':
+      if (rows === 1) return '1 transaction from one of this connection’s accounts didn’t pass Polycarpic’s checks.';
+      return `${rows == null ? 'Transactions' : `${rows} transactions`} from one of this connection’s accounts didn’t pass Polycarpic’s checks.`;
+    case 'read':
+      return 'The data this connection sent wasn’t in a form Polycarpic can read.';
+    case 'size':
+      return 'This connection sent more data than Polycarpic takes in one import.';
+    case 'slow':
+      return 'The import took too long and was stopped.';
+    case 'busy':
+      return 'Polycarpic’s importer was busy or not running.';
+    case 'ours':
+      return 'Polycarpic hit a problem of its own while importing.';
+    default:
+      return '';
+  }
+}
+
+/** The groups a retry can't fix (refused, can't be read, too large): a manager or owner is pointed at the server log. */
+const RETRY_CANNOT_FIX: ReadonlySet<FailureGroup> = new Set<FailureGroup>(['refused', 'read', 'size']);
+export const FAILED_SYNC_LOG = 'If it fails the same way again, your server administrator can find the details in the server log.';
+
+export const failedSync = (
+  startedAt: string,
+  off: { manager: boolean } | null = null,
+  failure: { failureCode?: string | null; failureRows?: number | null } = {},
+  manager = false,
+): { title: string; body: string } => {
+  const reason = failureReason(failure.failureCode, failure.failureRows);
+  const group = groupOf(failure.failureCode);
+  const log = manager && group !== null && RETRY_CANNOT_FIX.has(group) ? ` ${FAILED_SYNC_LOG}` : '';
+  return {
+    title: `The sync at ${timeOf(startedAt)} didn’t finish`,
+    body: `${reason === '' ? '' : `${reason} `}Nothing from that sync was imported, and what was already imported is unchanged. ${off ? `Scheduled imports are off, so it is tried again only when ${presser(off.manager)} Sync now.` : 'The next import tries again on its own.'}${log}`,
+  };
+};
 
 /** POLY-204 Sync now's (i), three paragraphs. */
 export const syncInfo = (provider: string): string[] => [

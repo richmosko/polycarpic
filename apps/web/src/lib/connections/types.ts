@@ -10,7 +10,8 @@ export type MappedAccount = { id: string; name: string; numberMask: string | nul
   /** POLY-253: the feed start while the first import of its feed has not finished; null once it has. */
   historyFrom?: string | null;
 };
-export type Batch = { status: 'running' | 'done' | 'failed'; startedAt: string; finishedAt: string | null; inserted: number; duplicate: number };
+/** POLY-196: `failureCode` and `failureRows` are set only on a failed batch. */
+export type Batch = { status: 'running' | 'done' | 'failed'; startedAt: string; finishedAt: string | null; inserted: number; duplicate: number; failureCode?: string | null; failureRows?: number | null };
 export type Connection = {
   id: string;
   provider: string;
@@ -102,7 +103,10 @@ function batch(v: unknown): Batch | null | undefined {
   if (v === null) return null;
   const o = obj(v);
   if (!o || (o.status !== 'running' && o.status !== 'done' && o.status !== 'failed') || !str(o.startedAt) || !strOrNull(o.finishedAt) || !num(o.inserted) || !num(o.duplicate)) return undefined;
-  return { status: o.status, startedAt: o.startedAt, finishedAt: o.finishedAt, inserted: o.inserted, duplicate: o.duplicate };
+  // POLY-196: the failure record; a key the server leaves out reads as null.
+  const failureCode = typeof o.failureCode === 'string' ? o.failureCode : null;
+  const failureRows = typeof o.failureRows === 'number' && Number.isInteger(o.failureRows) ? o.failureRows : null;
+  return { status: o.status, startedAt: o.startedAt, finishedAt: o.finishedAt, inserted: o.inserted, duplicate: o.duplicate, failureCode, failureRows };
 }
 function connection(v: unknown): Connection | null {
   const o = obj(v);

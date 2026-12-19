@@ -2,7 +2,7 @@
 id: POLY-243
 title: Chart of accounts: five top levels
 status: backlog
-milestone: null
+milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: [ux, ledger, tax]
 priority: P2
 pr: null
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 Requested by the Principal, 2026-12-17: the top level of the chart is too complicated. It should be Assets, Liabilities, Equity (Capital), Income and Expenses, with Investment Expenses, Deductible Expenses and Non-Deductible Expenses as accounts under Expenses.

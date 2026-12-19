@@ -7,6 +7,14 @@ import { PERSONAS, personaAdapter } from './index.ts';
 import { generatePersonaRows } from './generate.ts';
 import { persona1 } from './persona-1.ts';
 import type { PersonaProfile, Schedule } from './profile.ts';
+import { parseInput } from '@poly/parse';
+import type { ImportAdapter, Range } from '../../src/adapter.ts';
+
+/** POLY-196: an adapter now fetches bytes; the rows are what the sandbox parses from them. */
+const rowsOf = async (a: ImportAdapter, cred: Parameters<ImportAdapter['fetchTransactionInput']>[0], ref: string, r: Range): Promise<RawTxn[]> => {
+  const input = await a.fetchTransactionInput(cred, ref, r);
+  return parseInput(input.format, input.bytes) as RawTxn[];
+};
 
 const SEALED: Sealed = { enc: new Uint8Array(0), ciphertext: new Uint8Array(0), key_id: 'k1', alg_version: 1 };
 const opener = { use: vi.fn(async () => { throw new Error('a persona must not open anything'); }) } as unknown as Opener;
@@ -15,7 +23,7 @@ const adapter = personaAdapter(persona1, opener);
 const kinds = (p: PersonaProfile, kind: string) => p.accounts.filter((a) => a.kind === kind);
 const yearRows = async (p: PersonaProfile = persona1) => {
   const a = personaAdapter(p, opener);
-  return new Map(await Promise.all(p.accounts.map(async (acct) => [acct.ref, await a.fetchTransactions(SEALED, acct.ref, YEAR)] as const)));
+  return new Map(await Promise.all(p.accounts.map(async (acct) => [acct.ref, await rowsOf(a, SEALED, acct.ref, YEAR)] as const)));
 };
 const cents = (s: string) => Math.round(Number(s) * 100);
 const DAY = 86_400_000;
@@ -113,7 +121,7 @@ describe('persona 1 reads like a household', () => {
   it("each card payment equals minus the previous calendar month's card outflows, payments excluded, read from the rows (one-offs and the first month of history included)", async () => {
     const span = { from: persona1.historyFrom, to: '2026-12-31' };
     const card = kinds(persona1, 'card')[0]!.ref;
-    const rows = await adapter.fetchTransactions(SEALED, card, span);
+    const rows = await rowsOf(adapter, SEALED, card, span);
     const isPayment = (r: RawTxn) => r.payee === persona1.cardPayment.payeeIn;
     const spent = new Map<string, number>();
     for (const r of rows) if (!isPayment(r) && cents(r.amount) < 0) spent.set(monthOf(r.postedDate), (spent.get(monthOf(r.postedDate)) ?? 0) - cents(r.amount));
@@ -142,18 +150,18 @@ describe('persona 1 reads like a household', () => {
 describe('determinism and speed', () => {
   it("a day's rows are the same whichever range holds the day", async () => {
     for (const acct of persona1.accounts) {
-      const wide = await adapter.fetchTransactions(SEALED, acct.ref, YEAR);
-      const june = await adapter.fetchTransactions(SEALED, acct.ref, { from: '2026-06-10', to: '2026-06-20' });
-      const one = await adapter.fetchTransactions(SEALED, acct.ref, { from: '2026-06-15', to: '2026-06-15' });
+      const wide = await rowsOf(adapter, SEALED, acct.ref, YEAR);
+      const june = await rowsOf(adapter, SEALED, acct.ref, { from: '2026-06-10', to: '2026-06-20' });
+      const one = await rowsOf(adapter, SEALED, acct.ref, { from: '2026-06-15', to: '2026-06-15' });
       expect(june).toEqual(wide.filter((r) => r.postedDate >= '2026-06-10' && r.postedDate <= '2026-06-20'));
       expect(one).toEqual(wide.filter((r) => r.postedDate === '2026-06-15'));
-      const long = await adapter.fetchTransactions(SEALED, acct.ref, { from: '2019-12-01', to: '2027-01-31' });
+      const long = await rowsOf(adapter, SEALED, acct.ref, { from: '2019-12-01', to: '2027-01-31' });
       for (const r of RANGES()) {
-        const got = await adapter.fetchTransactions(SEALED, acct.ref, r);
+        const got = await rowsOf(adapter, SEALED, acct.ref, r);
         expect(got, `${acct.ref} ${r.from}..${r.to}`).toEqual(long.filter((t) => t.postedDate >= r.from && t.postedDate <= r.to));
       }
     }
-    expect((await adapter.fetchTransactions(SEALED, persona1.accounts[0]!.ref, YEAR)).length).toBeGreaterThan(0);
+    expect((await rowsOf(adapter, SEALED, persona1.accounts[0]!.ref, YEAR)).length).toBeGreaterThan(0);
   });
   it('generatePersonaRows is pure: the same inputs give equal rows and a second call after other calls is unchanged', () => {
     const ref = persona1.accounts[0]!.ref;

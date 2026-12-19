@@ -94,7 +94,7 @@ class Status(OpsTest):
 
     def go(self, **_):
         r = Runner(None)
-        stack(r, "prod", self.prod, self.refs, created=self.created, started=self.started, restarts=self.restarts["prod"], pids=self.pids["prod"])
+        stack(r, "prod", self.prod, self.refs, created=self.created, started=self.started, restarts=self.restarts["prod"], pids=self.pids["prod"], parser_host=getattr(self, "parser_host", None))
         stack(r, "staging", self.staging if self.staging is not None else self.prod, self.refs, restarts=self.restarts["staging"], pids=self.pids["staging"])
         stack(r, "edge", self.edge)
         logs = self.logs if self.logs is not None else ["%s 2026-11-21 19:00:00.000 UTC [1] LOG:  database system is ready to accept connections" % ts(-H(hours=23, minutes=50))]
@@ -322,12 +322,12 @@ class Status(OpsTest):
             self.assertTrue(l.endswith(shown), l)
 
     def test_app_digest_falls_back_to_the_image_id_when_the_reference_has_no_digest(self):
-        self.refs = {"web": "ghcr.io/x/y:v1", "auth": "ghcr.io/x/y:v1", "worker": "ghcr.io/x/y:v1"}
+        self.refs = {"web": "ghcr.io/x/y:v1", "auth": "ghcr.io/x/y:v1", "worker": "ghcr.io/x/y:v1", "parser": "ghcr.io/x/y:v1"}
         self.assertEqual(self.find(self.go(), "app", "prod"), line("OK", "app", "prod", "sha256:cdcdcdcdcdcd, deployed 2026-11-22 18:21Z (19 m)"))
 
     def test_app_red_for_each_unhealthy_stopped_or_missing_service(self):
-        ok = {"postgres": ("running", "healthy"), "web": ("running", "healthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy")}
-        for svc, bad in (("web", ("running", "unhealthy")), ("postgres", ("running", "starting")), ("worker", ("exited", "")), ("auth", None)):
+        ok = {"postgres": ("running", "healthy"), "web": ("running", "healthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy"), "parser": ("running", "healthy")}
+        for svc, bad in (("web", ("running", "unhealthy")), ("postgres", ("running", "starting")), ("worker", ("exited", "")), ("auth", None), ("parser", ("running", "unhealthy"))):
             self.prod = dict(ok)
             if bad is None:
                 del self.prod[svc]
@@ -338,13 +338,24 @@ class Status(OpsTest):
             self.assertIn(svc, l)
 
     def test_app_no_health_check_running_is_ok_and_differing_images_are_red(self):
-        self.prod = {"postgres": ("running", "healthy"), "web": ("running", ""), "auth": ("running", "healthy"), "worker": ("running", "healthy")}
+        self.prod = {"postgres": ("running", "healthy"), "web": ("running", ""), "auth": ("running", "healthy"), "worker": ("running", "healthy"), "parser": ("running", "healthy")}
         self.assertTrue(self.find(self.go(), "app", "prod").startswith("OK   app       prod     "))
         self.prod = None
         self.refs = {"auth": "ghcr.io/richmosko/polycarpic@sha256:" + "ee" * 32}
         l = self.find(self.go(), "app", "prod")
         self.assertTrue(l.startswith("RED  app       prod     "), l)
         self.assertIn("image", l)
+
+    def test_app_red_when_the_parsers_hardening_drifted(self):
+        """POLY-196 SC13: one planted difference at a time in `docker inspect` of the parser; the line is RED and names it."""
+        for key, value, word in (("NetworkMode", "bridge", "network"), ("ReadonlyRootfs", False, "writable"), ("CapDrop", [], "capabilities"), ("SecurityOpt", [], "privileges"),
+                                 ("PidsLimit", 0, "task limit"), ("MemorySwap", 268435456, "swap"), ("IpcMode", "private", "shared memory")):
+            self.parser_host = {key: value}
+            l = self.find(self.go(), "app", "prod")
+            self.assertTrue(l.startswith("RED  app       prod     "), "%s: %s" % (key, l))
+            self.assertIn(word, l, key)
+        self.parser_host = None
+        self.assertTrue(self.find(self.go(), "app", "prod").startswith("OK   app       prod     "))
 
     def test_app_wait_when_the_project_has_no_containers(self):
         self.prod = {}

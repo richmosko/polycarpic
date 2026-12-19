@@ -132,6 +132,7 @@ services:
       DATABASE_SSLMODE: disable
       DATABASE_PASSWORD_FILE: /run/secrets/db_password_worker
       RESEND_API_KEY_FILE: /run/secrets/resend_api_key
+      PARSER_SOCKET: /run/parser/parser.sock
     secrets:
       - {source: db_password_worker__worker, target: db_password_worker}
       - {source: credential_keyring__worker, target: credential_keyring}
@@ -139,8 +140,33 @@ services:
     networks: [default]
     mem_limit: 384m
     tmpfs: [/tmp]
+    volumes:
+      - /srv/polycarpic/parser-staging:/run/parser:ro
     healthcheck:
       test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 60s
+      timeout: 5s
+
+  # The parser sandbox (POLY-196, ARCH 2.3): no network (lo only), no secret, no env_file, no database socket. It listens on a socket in a
+  # host directory the worker alone can reach. Not in depends_on either way: a down parser fails batches, it never stops the worker.
+  parser:
+    <<: *hardened
+    image: *app-image
+    command: ["parser"]
+    user: "10108:10108"
+    network_mode: none
+    environment:
+      PARSER_SOCKET: /run/parser/parser.sock
+    # SC3: no tmpfs (nothing writable but the socket directory), no /dev/shm, no swap, one cpu, a task limit (it counts threads)
+    ipc: none
+    cpus: 1
+    mem_limit: 160m
+    memswap_limit: 160m
+    pids_limit: 32
+    volumes:
+      - /srv/polycarpic/parser-staging:/run/parser
+    healthcheck:
+      test: ["CMD", "/app/bin/polycarpic", "parser", "health"]
       interval: 60s
       timeout: 5s
 

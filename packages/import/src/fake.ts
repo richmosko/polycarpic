@@ -1,8 +1,9 @@
 // The deterministic `fake` source (ARCH §2.3). Three fixed accounts; rows come from (ref, date) alone, so a re-run returns the same rows.
 // One day a month has two identical rows (the ordinal case). It stores no credential: it is handed an Opener and never calls `use`.
 import { createHash } from 'node:crypto';
+import { encodeFakeRows } from '@poly/parse';
 import type { Opener, Sealed } from '@poly/secrets';
-import type { ImportAdapter, ProviderAccountInfo, Range, RawTxn, ReportedBalance } from './adapter.ts';
+import type { FetchedInput, ImportAdapter, ProviderAccountInfo, Range, RawTxn, ReportedBalance } from './adapter.ts';
 
 export const FAKE_ACCOUNTS: readonly ProviderAccountInfo[] = [
   { ref: 'fake-chk-001', name: 'Fake Checking', numberMask: '0001' },
@@ -51,13 +52,17 @@ function rowsFor(ref: string, date: string): RawTxn[] {
   return out;
 }
 
+/** The fake's rows for one account over a range: what its `fake-rows/1` bytes carry. */
+export const fakeRows = (ref: string, range: Range): RawTxn[] => dayRange(range).flatMap((day) => rowsFor(ref, day));
+
 export function fakeAdapter(_opener: Opener): ImportAdapter {
   return {
     id: 'fake',
     capabilities: ['transactions', 'balances'],
     connect: async () => null,
     listAccounts: async () => FAKE_ACCOUNTS.map((a) => ({ ...a })),
-    fetchTransactions: async (_cred: Sealed | null, accountRef: string, range: Range) => dayRange(range).flatMap((day) => rowsFor(accountRef, day)),
+    // POLY-196: the rows cross to the sandbox as `fake-rows/1` bytes, as a real provider's response will.
+    fetchTransactionInput: async (_cred: Sealed | null, accountRef: string, range: Range): Promise<FetchedInput> => ({ format: 'fake-rows/1', bytes: encodeFakeRows(fakeRows(accountRef, range)) }),
     fetchBalances: async (_cred: Sealed | null, accountRef: string): Promise<ReportedBalance[]> => {
       const d = createHash('sha256').update(`bal|${accountRef}`).digest();
       return [{ providerAccountRef: accountRef, asOf: '2026-01-01', amount: cents(100_000 + d[0]! * 100), currency: 'USD' }];

@@ -4,6 +4,13 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, customType, date, foreignKey, index, integer, jsonb, numeric, pgSchema, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { custodialAccount, ledgerAccount, TEXT_CONTROLS } from './ledger.ts';
+
+/**
+ * POLY-196 Addendum 2: the characters cleanBankText removes (packages/import/src/text.ts CONTROLS): TEXT_CONTROLS plus the zero-width
+ * characters, U+2028/U+2029, U+2060, U+FEFF and the tag block. Only on bank-category columns, which are written through the cleaner;
+ * user-typed ledger text keeps TEXT_CONTROLS (a zero-width joiner in an emoji sequence stays allowed there).
+ */
+export const BANK_TEXT_CONTROLS = sql.raw(String.raw`'[\x01-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff\U000e0000-\U000e007f]'`);
 import { entity } from './tenancy.ts';
 
 const appSchema = pgSchema('app');
@@ -90,12 +97,24 @@ export const importBatch = pgTable(
     rangeTo: date('range_to', { mode: 'string' }).notNull(),
     inserted: integer('inserted').notNull().default(0),
     duplicate: integer('duplicate').notNull().default(0),
+    // POLY-196 §3: why a run failed, and for a row refusal how many rows the writer refused. Both NULL unless the batch failed.
+    failureCode: text('failure_code'),
+    failureRows: integer('failure_rows'),
   },
   (t) => [
     foreignKey({ name: 'import_batch_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }),
     unique('import_batch_entity_id_connection_id_id_key').on(t.entityId, t.connectionId, t.id),
     check('import_batch_status_check', sql`${t.status} IN ('running','done','failed')`),
     check('import_batch_counts_check', sql`${t.inserted} >= 0 AND ${t.duplicate} >= 0`),
+    check('import_batch_failure_check', sql`(${t.status} = 'failed') = (${t.failureCode} IS NOT NULL)`),
+    check(
+      'import_batch_failure_code_check',
+      sql`${t.failureCode} IN ('parser_unavailable','parser_timeout','parser_crashed','parse_failed','input_too_large','answer_too_large','too_many_rows','answer_invalid','row_shape','row_field','row_range','row_account','row_duplicate','run_timeout','internal','unrecorded')`,
+    ),
+    check(
+      'import_batch_failure_rows_check',
+      sql`CASE WHEN ${t.failureCode} IN ('row_shape','row_field','row_range','row_account','row_duplicate') THEN ${t.failureRows} IS NOT NULL AND ${t.failureRows} >= 1 ELSE ${t.failureRows} IS NULL END`,
+    ),
     // POLY-204: the due read's last runs per connection.
     index('import_batch_connection_started_idx').on(t.connectionId, t.startedAt.desc().nullsFirst()),
   ],
@@ -135,7 +154,7 @@ export const rawTransaction = pgTable(
     check('raw_transaction_posted_date_check', sql`isfinite(${t.postedDate})`),
     check('raw_transaction_payee_check', sql`char_length(${t.payee}) <= 200`),
     check('raw_transaction_provider_category_check', sql`char_length(${t.providerCategory}) BETWEEN 1 AND 100`),
-    check('raw_transaction_provider_category_text_check', sql`${t.providerCategory} !~ ${TEXT_CONTROLS}`),
+    check('raw_transaction_provider_category_text_check', sql`${t.providerCategory} !~ ${BANK_TEXT_CONTROLS}`),
     check('raw_transaction_memo_check', sql`char_length(${t.memo}) <= 500`),
     check('raw_transaction_provider_txn_id_check', sql`char_length(${t.providerTxnId}) <= 200`),
     check('raw_transaction_dedup_hash_check', sql`octet_length(${t.dedupHash}) = 32`),
@@ -218,7 +237,7 @@ export const providerCategoryMap = pgTable(
     foreignKey({ name: 'provider_category_map_account_fk', columns: [t.entityId, t.accountId], foreignColumns: [ledgerAccount.entityId, ledgerAccount.id] }),
     check('provider_category_map_provider_check', sql`${t.provider} ~ '^[a-z][a-z0-9-]{0,31}$'`),
     check('provider_category_map_category_check', sql`char_length(${t.providerCategory}) BETWEEN 1 AND 100`),
-    check('provider_category_map_category_text_check', sql`${t.providerCategory} !~ ${TEXT_CONTROLS}`),
+    check('provider_category_map_category_text_check', sql`${t.providerCategory} !~ ${BANK_TEXT_CONTROLS}`),
     check('provider_category_map_version_check', sql`${t.version} >= 1`),
   ],
 ).enableRLS();

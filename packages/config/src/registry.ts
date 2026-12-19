@@ -1,7 +1,8 @@
 // The registry of operator secrets (POLY-85 ruling R3) and the secret-looking-name pattern (R2, S-1).
 // One table: a feature adds its row here, in its own PR, and makes it required when it needs it.
-export type Service = 'web' | 'auth' | 'worker' | 'migrate' | 'operator';
-export const SERVICES: readonly Service[] = ['web', 'auth', 'worker', 'migrate', 'operator'];
+// POLY-196: `parser` is registered so its one variable has a row; the parser never loads this package (it checks its own start, SC11).
+export type Service = 'web' | 'auth' | 'worker' | 'migrate' | 'operator' | 'parser';
+export const SERVICES: readonly Service[] = ['web', 'auth', 'worker', 'migrate', 'operator', 'parser'];
 
 export interface SecretRow {
   /** The *_FILE variable name. */
@@ -30,6 +31,8 @@ export const REGISTRY: readonly SecretRow[] = [
   { var: 'MAIL_FROM', services: ['auth', 'worker'], required: false, shape: 'line', secret: false },
   // POLY-109: where the ledger check's SEV1 goes. Read from the environment at start, never stored in the database.
   { var: 'OPERATOR_ALERT_EMAIL', services: ['worker'], required: false, shape: 'line', secret: false },
+  // POLY-196: the parser sandbox's unix socket. A path, not a secret; required for the worker in every APP_ENV (no in-process fallback).
+  { var: 'PARSER_SOCKET', services: ['worker', 'parser'], required: true, shape: 'line', secret: false },
   { var: 'PLAID_SECRET_FILE', services: ['web', 'worker'], required: false, shape: 'line' },
   { var: 'PRICE_API_KEY_FILE', services: ['worker'], required: false, shape: 'line' },
   { var: 'BLS_API_KEY_FILE', services: ['worker'], required: false, shape: 'line' },

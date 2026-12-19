@@ -369,18 +369,24 @@ def ps_json(services, names=None):
     return "\n".join(rows) + ("\n" if rows else "")
 
 
-def inspect_json(ref=APP_REF, created="2026-11-22T18:21:00.000000000Z", started="2026-11-01T00:00:00.000000000Z", image_id="sha256:" + "cd" * 32, restarts=0, pid=0):
-    return json.dumps([{"Id": "x", "Created": created, "Image": image_id, "Config": {"Image": ref}, "RestartCount": restarts, "State": {"StartedAt": started, "Pid": pid}}])
+# What `docker inspect` of the parser holds when its compose pins took effect (POLY-196 SC13); `host` replaces keys of it to plant a drift.
+PARSER_HOST = {"NetworkMode": "none", "ReadonlyRootfs": True, "CapDrop": ["ALL"], "SecurityOpt": ["no-new-privileges:true"], "PidsLimit": 32,
+               "Memory": 167772160, "MemorySwap": 167772160, "IpcMode": "none"}
 
 
-def stack(runner, project="prod", services=None, refs=None, created=None, started=None, restarts=None, pids=None):
-    """Install the ps and inspect answers for one compose project. services default: postgres, web, auth, worker running and healthy."""
-    services = services if services is not None else {"postgres": ("running", "healthy"), "web": ("running", "healthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy")}
+def inspect_json(ref=APP_REF, created="2026-11-22T18:21:00.000000000Z", started="2026-11-01T00:00:00.000000000Z", image_id="sha256:" + "cd" * 32, restarts=0, pid=0, host=None):
+    return json.dumps([{"Id": "x", "Created": created, "Image": image_id, "Config": {"Image": ref}, "RestartCount": restarts, "State": {"StartedAt": started, "Pid": pid},
+                        "HostConfig": dict(PARSER_HOST, **(host or {})), "Mounts": [{"Type": "bind", "Source": "/srv/polycarpic/parser-prod", "Destination": "/run/parser", "RW": True}]}])
+
+
+def stack(runner, project="prod", services=None, refs=None, created=None, started=None, restarts=None, pids=None, parser_host=None):
+    """Install the ps and inspect answers for one compose project. services default: postgres, web, auth, worker, parser running and healthy."""
+    services = services if services is not None else {"postgres": ("running", "healthy"), "web": ("running", "healthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy"), "parser": ("running", "healthy")}
     proj = "polycarpic-" + project
     names = {s: "%s-%s-1" % (proj, s) for s in services}
     runner.on(("compose", "-p", proj, "ps", "-a", "--format", "json"), out=ps_json(services, names))
     for s, n in names.items():
         ref = (refs or {}).get(s, PG_REF if s == "postgres" else APP_REF)
         runner.on(("inspect", n), out=inspect_json(ref=ref, created=(created or {}).get(s, "2026-11-22T18:21:00.000000000Z"), started=(started or {}).get(s, "2026-11-01T00:00:00.000000000Z"),
-                                                    restarts=(restarts or {}).get(s, 0), pid=(pids or {}).get(s, 0)))
+                                                    restarts=(restarts or {}).get(s, 0), pid=(pids or {}).get(s, 0), host=parser_host if s == "parser" else None))
     return names

@@ -91,7 +91,7 @@ export function secret(name: string, bytes = 32): string {
 export const secretEntries = (): [string, string][] => Object.entries(JSON.parse(readRoot(`${RUN}/secrets.json`) ?? '{}') as Record<string, string>);
 
 // ---- the box, prepared ----
-const USERS: [string, number][] = [['pdr-postgres', 999], ['pdr-web', 10101], ['pdr-worker', 10102], ['pdr-migrate', 10103], ['pdr-operator', 10106], ['pdr-auth', 10107], ['polycarpic-render', 10020]];
+const USERS: [string, number][] = [['pdr-postgres', 999], ['pdr-web', 10101], ['pdr-worker', 10102], ['pdr-migrate', 10103], ['pdr-operator', 10106], ['pdr-auth', 10107], ['pdr-parser', 10108], ['polycarpic-render', 10020]];
 const SECRETS: Record<string, { gid: number; files: string[] }> = {
   postgres: { gid: 999, files: ['db_superuser_password'] },
   web: { gid: 10101, files: ['db_password_app', 'plaid_secret'] },
@@ -133,7 +133,7 @@ function prepareBox(): void {
   putRoot(`${RUN}/opt.orig`, opt + '\n', '0600');
   const [omode, oown] = opt.split(' ');
   if (oown !== '0:0' || (parseInt(omode!, 8) & 0o022) !== 0) must(sh('chown root:root /opt && chmod u=rwx,g=rx,o=rx /opt'), '/opt as a real box has it');
-  must(sh('install -d -m 0755 /srv/polycarpic && mount -t tmpfs -o mode=0755,size=1g tmpfs /srv/polycarpic && install -d -m 0700 -o 999 -g 999 /srv/polycarpic/pg-staging'), 'tmpfs at /srv/polycarpic');
+  must(sh('install -d -m 0755 /srv/polycarpic && mount -t tmpfs -o mode=0755,size=1g tmpfs /srv/polycarpic && install -d -m 0700 -o 999 -g 999 /srv/polycarpic/pg-staging && install -d -m 2750 -o 10108 -g 10102 /srv/polycarpic/parser-staging'), 'tmpfs at /srv/polycarpic');
   must(sh(`install -d -m 0755 ${ETC} && install -d -m 0700 ${ETC}/staging-secrets ${ETC}/secrets ${ETC}/secrets/host`), '/etc/polycarpic');
   for (const [svc, { gid, files }] of Object.entries(SECRETS)) {
     must(sh(`install -d -m 0750 -o root -g ${gid} ${ETC}/staging-secrets/${svc}`), `secrets dir ${svc}`);

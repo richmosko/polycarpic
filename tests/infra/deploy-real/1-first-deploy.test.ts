@@ -52,12 +52,12 @@ suite('T-real part 1: first-deploy staging, for real', () => {
     expect(cur[0], 'current is the offered digest').toBe(rel1.app);
     const imgs = containerImages();
     const byService = (svc: string) => Object.entries(imgs).filter(([n]) => n.includes(`-${svc}-`)).map(([, i]) => i);
-    for (const svc of ['web', 'auth', 'worker']) expect(byService(svc).every((i) => i.endsWith('@' + rel1.app)), `${svc} runs the release's digest`).toBe(true);
+    for (const svc of ['web', 'auth', 'worker', 'parser']) expect(byService(svc).every((i) => i.endsWith('@' + rel1.app)), `${svc} runs the release's digest`).toBe(true);
     expect(byService('postgres').every((i) => i.endsWith('@' + rel1.siblings.postgres)), 'postgres runs its sibling digest').toBe(true);
-    for (const c of containers().filter((x) => /-(web|auth|worker|postgres)-/.test(x.name))) expect(c.status, c.name).toMatch(/\(healthy\)/);
+    for (const c of containers().filter((x) => /-(web|auth|worker|parser|postgres)-/.test(x.name))) expect(c.status, c.name).toMatch(/\(healthy\)/);
     // verdict B3: exactly one container per service, none else (a name filter over zero containers passes every `every`/loop above)
     const all = projectContainers();
-    expect(all.map((c) => c.service).sort(), `the project's containers: ${all.map((c) => c.name).join(', ')}`).toEqual(['auth', 'postgres', 'web', 'worker']);
+    expect(all.map((c) => c.service).sort(), `the project's containers: ${all.map((c) => c.name).join(', ')}`).toEqual(['auth', 'parser', 'postgres', 'web', 'worker']);
     for (const c of all) expect(c.status, c.name).toMatch(/\(healthy\)/);
     // verdict B2 (G14): the worker runs `worker` and has not restarted since it started (a restart loop that ends healthy would pass the status alone)
     const worker = all.find((c) => c.service === 'worker')!;

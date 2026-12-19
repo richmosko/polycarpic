@@ -126,6 +126,9 @@
      "name": "polycarpic-prod_upload-net"
     }
    },
+   "noNetwork": [
+    "parser"
+   ],
    "services": {
     "auth": {
      "command": [
@@ -354,6 +357,61 @@
      ],
      "user": "10006:10006"
     },
+    "parser": {
+     "binds": [
+      {
+       "read_only": false,
+       "source": "/srv/polycarpic/parser-prod",
+       "target": "/run/parser"
+      }
+     ],
+     "command": [
+      "parser"
+     ],
+     "entrypoint": null,
+     "env_files": [],
+     "env_keys": [
+      "PARSER_SOCKET"
+     ],
+     "image": "app",
+     "keys": [
+      "cap_drop",
+      "command",
+      "cpus",
+      "entrypoint",
+      "environment",
+      "healthcheck",
+      "image",
+      "ipc",
+      "mem_limit",
+      "memswap_limit",
+      "network_mode",
+      "pids_limit",
+      "read_only",
+      "restart",
+      "security_opt",
+      "ulimits",
+      "user",
+      "volumes"
+     ],
+     "networks": {},
+     "pins": {
+      "cpus": 1,
+      "ipc": "none",
+      "mem_limit": "167772160",
+      "memswap_limit": "167772160",
+      "pids_limit": 32,
+      "ulimits": {
+       "core": 0
+      }
+     },
+     "read_only": true,
+     "secrets": {},
+     "security_opt": [
+      "no-new-privileges:true"
+     ],
+     "user": "10008:10008"
+    },
     "postgres": {
      "binds": [
       {
@@ -566,6 +624,13 @@
      "user": "10001:10001"
     },
     "worker": {
+     "binds": [
+      {
+       "read_only": true,
+       "source": "/srv/polycarpic/parser-prod",
+       "target": "/run/parser"
+      }
+     ],
      "command": [
       "worker"
      ],
@@ -592,7 +657,8 @@
       "security_opt",
       "tmpfs",
       "ulimits",
-      "user"
+      "user",
+      "volumes"
      ],
      "networks": {
       "default": []
@@ -637,6 +703,9 @@
      "name": "polycarpic-edge-staging"
     }
    },
+   "noNetwork": [
+    "parser"
+   ],
    "services": {
     "auth": {
      "command": [
@@ -799,6 +868,61 @@
      ],
      "user": "10106:10106"
     },
+    "parser": {
+     "binds": [
+      {
+       "read_only": false,
+       "source": "/srv/polycarpic/parser-staging",
+       "target": "/run/parser"
+      }
+     ],
+     "command": [
+      "parser"
+     ],
+     "entrypoint": null,
+     "env_files": [],
+     "env_keys": [
+      "PARSER_SOCKET"
+     ],
+     "image": "app",
+     "keys": [
+      "cap_drop",
+      "command",
+      "cpus",
+      "entrypoint",
+      "environment",
+      "healthcheck",
+      "image",
+      "ipc",
+      "mem_limit",
+      "memswap_limit",
+      "network_mode",
+      "pids_limit",
+      "read_only",
+      "restart",
+      "security_opt",
+      "ulimits",
+      "user",
+      "volumes"
+     ],
+     "networks": {},
+     "pins": {
+      "cpus": 1,
+      "ipc": "none",
+      "mem_limit": "167772160",
+      "memswap_limit": "167772160",
+      "pids_limit": 32,
+      "ulimits": {
+       "core": 0
+      }
+     },
+     "read_only": true,
+     "secrets": {},
+     "security_opt": [
+      "no-new-privileges:true"
+     ],
+     "user": "10108:10108"
+    },
     "postgres": {
      "binds": [
       {
@@ -930,6 +1054,13 @@
      "user": "10101:10101"
     },
     "worker": {
+     "binds": [
+      {
+       "read_only": true,
+       "source": "/srv/polycarpic/parser-staging",
+       "target": "/run/parser"
+      }
+     ],
      "command": [
       "worker"
      ],
@@ -956,7 +1087,8 @@
       "security_opt",
       "tmpfs",
       "ulimits",
-      "user"
+      "user",
+      "volumes"
      ],
      "networks": {
       "default": []

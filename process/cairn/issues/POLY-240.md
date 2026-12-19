@@ -2,7 +2,7 @@
 id: POLY-240
 title: Review and Post: indent in the account picker
 status: backlog
-milestone: null
+milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: [bug, ux]
 priority: P3
 pr: null
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 Reported by the Principal, 2026-12-17: in Transactions › Review and Post, levels under the top level are not indented at all.

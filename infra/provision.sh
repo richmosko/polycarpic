@@ -47,7 +47,7 @@ gid_of() { # service [secrets root]
   local g
   case "$1" in
     postgres) g=999 ;; web) g=10001 ;; worker) g=10002 ;; migrate) g=10003 ;; backup) g=10004 ;;
-    uploader) g=10005 ;; operator) g=10006 ;; auth) g=10007 ;; caddy) g=10010 ;;
+    uploader) g=10005 ;; operator) g=10006 ;; auth) g=10007 ;; parser) g=10008 ;; caddy) g=10010 ;;
     *) die "unknown service $1" ;;
   esac
   local root=${2:-}
@@ -296,6 +296,19 @@ fs.suid_dumpable=0"
   fi
 }
 
+# The parser sandbox (POLY-196 SC5 d): a child process must not read its server's memory through ptrace. Ubuntu's default is already 1; it is written
+# down so a later change shows here, and checked live by provision-check H28.
+parser_host() {
+  local conf=/etc/sysctl.d/51-polycarpic-parser.conf got
+  put_file "$conf" 0644 "kernel.yama.ptrace_scope=1"
+  if [ "$(sysctl -n kernel.yama.ptrace_scope)" != 1 ]; then
+    sysctl -q -p "$conf"
+    got=$(sysctl -n kernel.yama.ptrace_scope)
+    [ "$got" = 1 ] || die "kernel.yama.ptrace_scope is '$got' after applying $conf (want 1)"
+    change "ptrace_scope set to 1 (sysctl)"
+  fi
+}
+
 data_volume() {
   local state=$1 key=$ETC/luks.key
   install -d -m 0755 "$ETC"
@@ -361,6 +374,14 @@ data_dirs() {
   for d in caddy caddy-config; do
     ensure_dir "$DATA/$d" 0700 10010:10010
     [ "$(stat -c %a "$DATA/$d")" = 700 ] || { chmod 0700 "$DATA/$d"; change "mode of $DATA/$d set to 700"; }
+  done
+  # The parser sandbox's socket directory (POLY-196, infra/compose/*.yml): owned by the parser's uid, group the worker's, setgid so the socket the parser
+  # makes belongs to the worker's group. 2750: the worker's group traverses and connects, creates nothing; no other uid enters. Compose would otherwise
+  # make a missing source as root:root 0755.
+  ensure_dir "$DATA/parser-prod" 2750 10008:10002
+  ensure_dir "$DATA/parser-staging" 2750 10108:10102
+  for d in parser-prod parser-staging; do
+    [ "$(stat -c %a "$DATA/$d")" = 2750 ] || { chmod 2750 "$DATA/$d"; change "mode of $DATA/$d set to 2750"; }
   done
   ensure_dir "$DATA/spool" 0755 0:0
   acl_dir "$DATA/spool/wal" 999:999
@@ -609,6 +630,7 @@ stage_host() {
   systemctl enable --now unattended-upgrades > /dev/null 2>&1 || true
   no_swap
   no_core_dumps
+  parser_host
   data_volume "$state"
   data_dirs
   state_files

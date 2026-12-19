@@ -54,7 +54,8 @@
       ],
       "uploader": [
         "backup_store_credential"
-      ]
+      ],
+      "parser": []
     },
     "staging": {
       "postgres": [
@@ -86,7 +87,8 @@
       ],
       "operator": [
         "db_password_operator"
-      ]
+      ],
+      "parser": []
     },
     "edge": {
       "caddy": [
@@ -199,6 +201,32 @@
       {
         "source": "../caddy/Caddyfile",
         "target": "/etc/caddy/Caddyfile"
+      }
+    ],
+    "prod.parser": [
+      {
+        "source": "/srv/polycarpic/parser-prod",
+        "target": "/run/parser",
+        "rw": true
+      }
+    ],
+    "prod.worker": [
+      {
+        "source": "/srv/polycarpic/parser-prod",
+        "target": "/run/parser"
+      }
+    ],
+    "staging.parser": [
+      {
+        "source": "/srv/polycarpic/parser-staging",
+        "target": "/run/parser",
+        "rw": true
+      }
+    ],
+    "staging.worker": [
+      {
+        "source": "/srv/polycarpic/parser-staging",
+        "target": "/run/parser"
       }
     ]
   },

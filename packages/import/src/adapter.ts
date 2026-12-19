@@ -1,5 +1,6 @@
-// The provider-agnostic import adapter (ARCH §2.3). An adapter fetches; it never computes the de-dup hash (import does, K25) and never
+// The provider-agnostic import adapter (ARCH §2.3). An adapter fetches bytes; it never parses them (POLY-196), never computes the de-dup hash (import does, K25) and never
 // writes a row. A credential reaches it sealed: the adapter is built with an Opener and opens it only inside `use`.
+import type { ParserFormat } from '@poly/parse';
 import type { Sealed } from '@poly/secrets';
 
 /** An inclusive date range, ISO yyyy-mm-dd. */
@@ -45,6 +46,12 @@ export interface ReportedBalance {
   currency: string;
 }
 
+/** POLY-196: what an adapter fetched, as bytes, and the format the sandbox parses them with. The worker never parses them itself. */
+export interface FetchedInput {
+  format: ParserFormat;
+  bytes: Uint8Array;
+}
+
 export type Capability = 'transactions' | 'balances' | 'holdings' | 'trades';
 
 export interface ImportAdapter {
@@ -53,7 +60,8 @@ export interface ImportAdapter {
   /** Exchange the connect input for a sealed credential; null for a source that stores none. */
   connect(input: unknown): Promise<Sealed | null>;
   listAccounts(cred: Sealed | null): Promise<ProviderAccountInfo[]>;
-  fetchTransactions(cred: Sealed | null, accountRef: string, range: Range): Promise<RawTxn[]>;
+  /** POLY-196: the bytes for one account over `range`; the parser sandbox turns them into rows and the writer checks every one. */
+  fetchTransactionInput(cred: Sealed | null, accountRef: string, range: Range): Promise<FetchedInput>;
   fetchBalances(cred: Sealed | null, accountRef: string): Promise<ReportedBalance[]>;
   /** Provider-side revocation (PRD §5). Idempotent: revoking an already revoked or unknown credential succeeds (the worker retries a revoke). */
   revoke(cred: Sealed | null): Promise<void>;

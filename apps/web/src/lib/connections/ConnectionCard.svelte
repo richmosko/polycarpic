@@ -131,7 +131,7 @@
   {:else if failed}
     <div role="note" class="{result_} {tone.bad} mt-3">
       <Icon name="circle-x" class="icon size-5" /><p class={resultTitle}>{failedSync(failed.startedAt).title}</p>
-      <div class={resultBody}><p>{failedSync(failed.startedAt, off ? { manager } : null).body}</p></div>
+      <div class={resultBody}><p>{failedSync(failed.startedAt, off ? { manager } : null, failed, manager).body}</p></div>
     </div>
   {/if}
 

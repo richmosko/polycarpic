@@ -1,6 +1,7 @@
 // The persona adapters. Each persona is a full ImportAdapter keyed by its provider id; like `fake` it stores no credential.
+import { encodeFakeRows } from '@poly/parse';
 import type { Opener, Sealed } from '@poly/secrets';
-import type { ImportAdapter, ProviderAccountInfo, ProviderAccountType, Range, RawTxn, ReportedBalance } from '../adapter.ts';
+import type { FetchedInput, ImportAdapter, ProviderAccountInfo, ProviderAccountType, Range, ReportedBalance } from '../adapter.ts';
 import { balanceAt, generatePersonaRows } from './generate.ts';
 import { persona1 } from './persona-1.ts';
 import { persona2a } from './persona-2a.ts';
@@ -34,7 +35,8 @@ export function personaAdapter(profile: PersonaProfile, _opener: Opener): Import
     capabilities: ['transactions', 'balances'],
     connect: async () => null,
     listAccounts: async () => personaAccounts(profile),
-    fetchTransactions: async (_cred: Sealed | null, accountRef: string, range: Range): Promise<RawTxn[]> => generatePersonaRows(profile, accountRef, range),
+    // POLY-196: the generator stays in the worker (our code, not input); its rows cross to the sandbox as `fake-rows/1` bytes.
+    fetchTransactionInput: async (_cred: Sealed | null, accountRef: string, range: Range): Promise<FetchedInput> => ({ format: 'fake-rows/1', bytes: encodeFakeRows(generatePersonaRows(profile, accountRef, range)) }),
     fetchBalances: async (_cred: Sealed | null, accountRef: string): Promise<ReportedBalance[]> => {
       const b = balanceAt(profile, accountRef);
       return [{ providerAccountRef: accountRef, asOf: b.asOf, amount: b.amount, currency: 'USD' }];
