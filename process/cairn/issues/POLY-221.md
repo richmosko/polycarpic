@@ -62,3 +62,7 @@ From POLY-196, test weaknesses to fix here:
 ### @team-lead — 2026-12-18
 
 Feature started. Branch: `feature/poly-221-feeds-follow-ups`. First reading of the parser on the staging box (2026-12-19 03:58Z, release 2c02d3c7): 27.5 MiB of 160 MiB at rest, 4 pids; record it in `process/cairn/reviews/POLY-196/memory.md` in this loop.
+
+### @team-lead — 2026-12-18
+
+Lead's decisions under the Principal's grant (2026-12-19). C1: option B of `reviews/POLY-221/c1-design.md`, create and map in one PATCH matched on the provider account under an advisory lock; no migration. Chosen over an idempotency key because it also holds for two tabs and two members, which is the normal case with live feeds, and leaves no stored key to sweep. seceng reviews it at the exact sha. C6: read-only count on staging 2026-12-19 is 0 accounts showing an unlinked connection; the read-side fix is built anyway.
