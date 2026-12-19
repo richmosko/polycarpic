@@ -35,3 +35,7 @@ Decisions for the Principal at its start: the number the Expenses level gets, an
 Feature started. Branch: `feature/poly-243-five-top-levels`. Full loop under the Principal's grant (2026-12-19): the lead makes the loop's decisions and records them, except the three decisions named in this issue, the migration (shown to the Principal before it is built) and any risk that needs accepting. The merge waits for the Principal's word after an executive summary.
 
 Order: architect and ux-designer prepare the three decisions (options, mechanics, a recommendation each); the Principal decides one at a time; then the ruling, seceng's conditions, qa's tests first, the build, Validate. POLY-239 to POLY-242 follow as their own loop on the new shape and are out of scope here.
+
+### @team-lead — 2026-12-19
+
+Decision 1 (the Principal, 2026-12-19): option A. A new Expenses root takes 5000; the investment expense group moves to 5010; 6000, 7000 and every category keep their numbers. Decisions 2 (Equity name) and 3 (Corporation and short group names) are still open.
