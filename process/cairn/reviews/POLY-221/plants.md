@@ -21,6 +21,7 @@ Control: `tests/db/feeds-221.test.ts` 12/12 and `tests/db/feed-hand.test.ts` gre
 | SC6 | the 202af7c04 form: an equal replay with another start maps the kept account again | SC6 | 200, expected 409 already_linked |
 | C6 | the lateral read names the range's own provider account only | C6 open range | `[null, 'Old feed', false]`, expected `[null, 'Linked feed', true]` |
 | C7 | heldInfo's `{ noRange: true }` branch deleted | feed-hand C7 | `held` null, expected `{ noRange: true }` |
+| C7 (G5 first) | the efd2f6e8d guard removed: a row with no range is held whatever G5 says, tree 6b8e186bc | posting-list C7: a card with no liability account and no range | `[card_account_missing, {noRange}]`, expected `[card_account_missing, null]`. Control green. |
 
 **How SC1 holds the race.** It does not use pg_locks (tests/ci C5 bans cluster reads in parallel files). A hook on pg's `Client.query` marks the first call by its match read (`AS equal`) and holds back that client's COMMIT. It lets the COMMIT go when the second call sends its own advisory lock, or, in a build with no lock, its custodial INSERT. A safety timer of 10 s releases both waits. On the built tree, the race is held at the lock (`heldOn` = `lock`, asserted).
 
