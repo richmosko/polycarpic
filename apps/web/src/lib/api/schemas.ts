@@ -303,6 +303,8 @@ export const ERROR_CODES = [
   'in_hand_range',
   'feed_overlap',
   'feed_open',
+  // POLY-221 C1: a replayed create-and-map with another feed start
+  'already_linked',
   // POLY-219 ruling §4: the import correction's commit-time refusal
   'import_check',
   // POLY-222 ruling §5: ungroup a posted imported entry
@@ -714,6 +716,8 @@ export const journalError = z.strictObject({
   /** `ungroup_groups`, `inactive_account`, `not_postable` on an ungroup: the 1-based group the caller sent (POLY-222 §5). */
   group: z.int().min(1).max(MAX_GROUP_ROWS).optional(),
 });
+/** A refusal of the map route: the journal refusals, and on `already_linked` (POLY-221 C1) the custodial account it stays linked to; `feedStart` is then its stored open start, absent when none. */
+export const mapError = journalError.extend({ custodialAccountId: z.uuid().optional() });
 
 // Custodial feed ranges (POLY-220 ruling §5). The move's date and reason are checked by the ledger and the database; the schemas bound the shape only.
 export const feedStartParams = z.strictObject({ id: z.uuid(), ca: z.uuid() });

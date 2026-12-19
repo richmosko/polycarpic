@@ -130,7 +130,7 @@ export async function mapProviderAccount(
  * account. As the caller under RLS: the standing first (a member who may not map, or an account not visible, is LedgerRefused and nothing is written),
  * then an advisory lock on the entity and the provider account, so two Saves for it run one after the other. A provider account already mapped to a
  * custodial account whose name, institution, type and mask equal the create keeps that account: with the same feed start (or none sent) it is answered
- * as it stands; another feed start is refused `feed_open` and writes nothing. Otherwise the create and the map run,
+ * as it stands; another feed start is refused `already_linked` and writes nothing. Otherwise the create and the map run,
  * and a refusal of the map rolls the create back with it. `created` says whether an account was added, `mapped` whether the map ran.
  */
 export async function createAndMapProviderAccount(
@@ -158,9 +158,11 @@ export async function createAndMapProviderAccount(
   const r = cur.rows[0];
   if (!r) throw new LedgerRefused();
   if (r.equal) {
-    // seceng L2: the same account, never a second. Another feed start is refused and writes nothing: the definer's same-account map is a no-op,
-    // and a start moves through Move feed start.
-    if (feed.feedStart !== undefined && feed.feedStart !== r.open_start) throw new LedgerInputError('feed_open', 'the account already has an open feed');
+    // seceng L2: the same account, never a second. Another feed start is refused `already_linked` and writes nothing (the definer's same-account map
+    // is a no-op, and a start moves through Move feed start); the refusal names the account and its stored start, both readable by the caller.
+    if (feed.feedStart !== undefined && feed.feedStart !== r.open_start) {
+      throw new LedgerInputError('already_linked', 'the provider account is already linked to this account', { custodialId: r.custodial_account_id!, ...(r.open_start === null ? {} : { feedStart: r.open_start }) });
+    }
     return { account: { id: r.id, name: r.name, numberMask: r.number_mask, tracked: r.tracked, custodialAccountId: r.custodial_account_id }, created: false, mapped: false };
   }
   const made = await createCustodialAccount(tx, { entityId, ...c });
