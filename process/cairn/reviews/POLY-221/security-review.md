@@ -66,3 +66,13 @@ I read qa-221's plant table, run on tree b59435699. That commit is not an ancest
 - SC1 holds the race with a hook on `Client.query` rather than pg_locks (tests/ci C5). It asserts `heldOn = lock` on the built tree, so the case shows that the advisory lock is what serialises the two calls.
 
 **Verdict at 29eb957c0 (C1 source), tests at a68491bc3: pass.** SC1 to SC6 are met. L1 to L3 are closed. No risk is accepted.
+
+## SC5: what the plant's leak means
+
+- **The caller was a member of both entities.** The SC5 case makes the caller a manager of entity A (`nextManager(w)`) and inserts a manager membership in B (tests/db/feeds-221.test.ts:176-187). RLS on `provider_account` and `custodial_account` therefore let B's rows through. Between a user's own entities, the only barrier on the match read is the code's bind `p.entity_id = ${entityId}` (feeds.ts:157).
+- **For a non-member, RLS is a second barrier.** A manager of A alone cannot see B's rows under RLS, so with the bind dropped the read finds no row, which is LedgerRefused, which is 404.
+- **Why one barrier is enough here.** The plant leaks B's custodialAccountId and open feed start, and only to a caller who already reads both values as a member of B. It gives no write. The non-equal path creates in A, then app.map_provider_account refuses a provider account outside `p_entity` (0064:25-27, `not_found`), and the create rolls back. So the code bind guards the correct scoping of the answer, not confidentiality, and no second barrier is needed.
+- **One more case recommended for qa-221, not gating:** the same request from a manager of A alone gets 404. That pins RLS as the barrier against non-members, independent of the bind.
+- **SC2 b:** qa-221 is adding a ledger-level case that calls createAndMapProviderAccount directly with a lower-case mask, which isolates the match's `.toUpperCase()` in feeds.ts. When it lands, its plant (that `.toUpperCase()` removed) must go red.
+
+**Verdict unchanged: pass.**
