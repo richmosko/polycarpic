@@ -371,7 +371,7 @@ def ps_json(services, names=None):
 
 # What `docker inspect` of the parser holds when its compose pins took effect (POLY-196 SC13); `host` replaces keys of it to plant a drift.
 PARSER_HOST = {"NetworkMode": "none", "ReadonlyRootfs": True, "CapDrop": ["ALL"], "SecurityOpt": ["no-new-privileges:true"], "PidsLimit": 32,
-               "Memory": 134217728, "MemorySwap": 134217728, "IpcMode": "none"}
+               "Memory": 167772160, "MemorySwap": 167772160, "IpcMode": "none"}
 
 
 def inspect_json(ref=APP_REF, created="2026-11-22T18:21:00.000000000Z", started="2026-11-01T00:00:00.000000000Z", image_id="sha256:" + "cd" * 32, restarts=0, pid=0, host=None):

@@ -77,7 +77,7 @@ box$ sudo docker stats --no-stream polycarpic-staging-parser-1
 box$ sudo ls -ld /srv/polycarpic/parser-staging; sudo ls -l /srv/polycarpic/parser-staging
 box$ sudo polycarpic-ops provision-check
 ```
-Expect: `healthy`; `none true 32 none healthy 134217728`; a memory figure well under 128 MiB (record it in `memory.md`: it is the first reading on the box); the directory `drwxr-s--- 10108 10102`, holding `parser.sock` as a socket (`srw-rw----`) and nothing else; `provision-check` all PASS, including H7 (parser dirs), H28 (ptrace) and H3 (seccomp). Predictions, not seen.
+Expect: `healthy`; `none true 32 none healthy 167772160`; a memory figure well under 160 MiB (record it in `memory.md`: it is the first reading on the box); the directory `drwxr-s--- 10108 10102`, holding `parser.sock` as a socket (`srw-rw----`) and nothing else; `provision-check` all PASS, including H7 (parser dirs), H28 (ptrace) and H3 (seccomp). Predictions, not seen.
 
 **8. If the new release ends unhealthy** (`deploy staging` RED `rollback-unhealthy` or `rolled-back`), this is §8.15:
 

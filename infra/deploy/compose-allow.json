@@ -398,8 +398,8 @@
      "pins": {
       "cpus": 1,
       "ipc": "none",
-      "mem_limit": "134217728",
-      "memswap_limit": "134217728",
+      "mem_limit": "167772160",
+      "memswap_limit": "167772160",
       "pids_limit": 32,
       "ulimits": {
        "core": 0
@@ -909,8 +909,8 @@
      "pins": {
       "cpus": 1,
       "ipc": "none",
-      "mem_limit": "134217728",
-      "memswap_limit": "134217728",
+      "mem_limit": "167772160",
+      "memswap_limit": "167772160",
       "pids_limit": 32,
       "ulimits": {
        "core": 0

@@ -164,8 +164,8 @@ services:
     # SC3: no tmpfs (nothing writable but the socket directory), no /dev/shm, no swap, one cpu, a task limit (it counts threads)
     ipc: none
     cpus: 1
-    mem_limit: 128m
-    memswap_limit: 128m
+    mem_limit: 160m
+    memswap_limit: 160m
     pids_limit: 32
     volumes:
       - /srv/polycarpic/parser-prod:/run/parser
