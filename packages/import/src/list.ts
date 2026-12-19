@@ -44,6 +44,8 @@ export interface ConnectionView {
   canAskAgain: boolean;
   accounts: MappedAccount[];
   lastBatch: ConnectionBatch | null;
+  /** POLY-221 C2: the newest finished_at of a `done` batch on the connection, ISO UTC; null when it has none. When its data was last good. */
+  lastSyncedAt: string | null;
   forReview: number;
 }
 
@@ -106,6 +108,12 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
     await tx.execute(sql`SELECT DISTINCT ON (b.connection_id) b.connection_id, b.status, b.started_at, b.finished_at, b.inserted, b.duplicate, b.failure_code, b.failure_rows
       FROM public.import_batch b WHERE b.entity_id = ${entityId} ORDER BY b.connection_id, b.started_at DESC, b.id`)
   ).rows as Row[];
+  // POLY-221 C2: each connection's last finished sync, the dashboard's lastFed rule.
+  const done = (
+    await tx.execute(sql`SELECT b.connection_id, max(b.finished_at) AS finished_at
+      FROM public.import_batch b WHERE b.entity_id = ${entityId} AND b.status = 'done' AND b.connection_id IS NOT NULL GROUP BY b.connection_id`)
+  ).rows as Row[];
+  const doneBy = new Map(done.map((r) => [r.connection_id as string, r.finished_at]));
   // POLY-204 R3: each connection's latest runs, enough for its provider's allowance (the display copy of the definer's retry_at rule).
   const recent = (
     await tx.execute(sql`SELECT b.connection_id, b.started_at, row_number() OVER (PARTITION BY b.connection_id ORDER BY b.started_at DESC) AS n
@@ -165,6 +173,7 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
       lastBatch: b
         ? { status: b.status as string, startedAt: iso(b.started_at), finishedAt: b.finished_at ? iso(b.finished_at) : null, inserted: Number(b.inserted), duplicate: Number(b.duplicate), failureCode: (b.failure_code as string | null) ?? null, failureRows: b.failure_rows === null || b.failure_rows === undefined ? null : Number(b.failure_rows) }
         : null,
+      lastSyncedAt: doneBy.get(id) ? iso(doneBy.get(id)) : null,
       forReview: reviewBy.get(id) ?? 0,
     };
   });

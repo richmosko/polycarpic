@@ -166,6 +166,8 @@ export const connectionView = z.strictObject({
   canAskAgain: z.boolean(),
   accounts: providerAccount.array(),
   lastBatch: z.strictObject({ status: z.string(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), inserted: z.number().int(), duplicate: z.number().int(), failureCode: z.string().nullable(), failureRows: z.number().int().nullable() }).nullable(),
+  /** POLY-221 C2: when the connection's data was last good, the newest finished `done` batch; null when it has none. */
+  lastSyncedAt: z.iso.datetime().nullable(),
   forReview: z.number().int().min(0),
 });
 export const connectionsPageBody = z.strictObject({
