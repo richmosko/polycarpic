@@ -65,6 +65,14 @@ describe('Save card by card (POLY-253)', () => {
     expect(again.sent.map((s) => [s.method, s.url, s.body])).toEqual([['PATCH', `${base}/p1`, { create: make, feedStart: '2024-12-17' }]]);
     expect(second.outcomes.p1?.status).toBe('saved');
   });
+  it('a 409 already_linked after a lost answer is saved with the stored feed start and never adds again (POLY-221 C1) [red if: it reads as refused, or the requested start is shown]', async () => {
+    const r = script([[409, { code: 'already_linked', custodialAccountId: 'new-1', feedStart: '2024-12-01' }]]);
+    const run = await saveCards('e', 'Family Trust', [{ id: 'p1', choice: CREATE, create: make, feedStart: '2024-12-17', name: 'Rewards Visa' }], r.f);
+    expect(run.outcomes.p1).toEqual({ status: 'saved', custodialId: 'new-1', added: true, feedStart: '2024-12-01', already: true });
+    expect(run.created).toEqual({ p1: 'new-1' });
+    const none = await saveCards('e', 'Family Trust', [{ id: 'p1', choice: CREATE, create: make, feedStart: '2024-12-17', name: 'Rewards Visa' }], script([[409, { code: 'already_linked', custodialAccountId: 'new-1' }]]).f);
+    expect(none.outcomes.p1).toEqual({ status: 'saved', custodialId: 'new-1', added: true, feedStart: null, already: true });
+  });
   it('an account already added is linked without adding it again [red if: an account is added twice]', async () => {
     const again = script([[200, {}]]);
     await saveCards('e', 'Family Trust', [{ id: 'p1', choice: CREATE, create: make, createdId: 'new-1', feedStart: '2024-12-17', name: 'Rewards Visa' }], again.f);

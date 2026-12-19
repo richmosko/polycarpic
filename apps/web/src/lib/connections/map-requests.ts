@@ -29,7 +29,7 @@ export type CardPlan = {
   name: string;
 };
 export type CardOutcome =
-  | { status: 'saved'; custodialId: string | null; added: boolean; feedStart: string | null }
+  | { status: 'saved'; custodialId: string | null; added: boolean; feedStart: string | null; /** POLY-221 C1: added and linked by an earlier Save whose answer was lost; `feedStart` is the stored one. */ already?: true }
   | { status: 'refused'; refusal: Refusal; createdId?: string };
 export type SaveRun = { outcomes: Record<string, CardOutcome>; /** Added before the check was asked; kept and linked after it. */ created: Record<string, string>; stepUp: boolean };
 
@@ -49,6 +49,12 @@ export async function saveCards(entity: string, entityName: string, plans: CardP
       if (m.status === 200 && m.custodialId) {
         created[p.id] = m.custodialId;
         outcomes[p.id] = { status: 'saved', custodialId: m.custodialId, added: true, feedStart: p.feedStart ?? null };
+        continue;
+      }
+      // POLY-221 C1 (design.md § C1): the account is already added and linked, with the feed start stored then; a saved outcome, never a second account.
+      if (m.status === 409 && m.code === 'already_linked' && m.custodialId) {
+        created[p.id] = m.custodialId;
+        outcomes[p.id] = { status: 'saved', custodialId: m.custodialId, added: true, feedStart: m.storedStart, already: true };
         continue;
       }
       if (needsStepUp(m)) return { outcomes, created, stepUp: true };
