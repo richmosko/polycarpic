@@ -107,8 +107,10 @@ describe('ci.yml: the e2e shards (POLY-133g)', () => {
   const job = w.jobs.e2e!;
   const strat = job.strategy as { 'fail-fast'?: boolean; matrix?: { include?: { leg: string; args: string }[] } };
   const step = () => steps(job).find((s) => s.name?.startsWith('Web e2e'))!;
-  it('four legs, none cancelling the others  [red if: fail-fast hides a second failure, or a leg is dropped]', () => {
-    expect(strat.matrix?.include?.map((l) => l.leg)).toEqual(['chromium-1', 'chromium-2', 'chromium-3', 'rate-limit']);
+  it('chromium-1..N then rate-limit, none cancelling the others  [red if: fail-fast hides a second failure, or a leg is dropped]', () => {
+    // POLY-256: the chromium shard count is free (e2e-shards.test.ts pins 1..N, N >= 3); the legs are chromium-1..N then rate-limit.
+    const names = strat.matrix?.include?.map((l) => l.leg) ?? [];
+    expect(names).toEqual([...Array.from({ length: names.length - 1 }, (_, i) => `chromium-${i + 1}`), 'rate-limit']);
     expect(strat['fail-fast']).toBe(false);
   });
   it('the chromium shards cover 1..N of N, and rate-limit runs alone without its dependency  [red if: a shard is missing or duplicated, the shard count disagrees, or rate-limit runs with the whole chromium project (every shard of it would then run everything)]', () => {
