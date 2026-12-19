@@ -89,6 +89,12 @@ const CASES: [string[], string[], string][] = [
   [['tests/db/docker/Dockerfile'], ['db', 'e2e'], 'tests/db/docker dropped from `e2e`'],
   [['apps/migrate/x.ts'], ['node', 'db', 'e2e'], 'apps/migrate dropped from `e2e`'],
   [['tests/db/a.test.ts'], ['db'], '`e2e` widened to all of tests/db'],
+  // POLY-256: the e2e job's own definition and guard inputs run the legs
+  [['.github/workflows/ci.yml'], ['db', 'ci', 'e2e'], 'ci.yml dropped from `e2e` (a PR that edits the e2e matrix then skips e2e)'],
+  [['infra/ci/leg-budget.mjs'], ['ci', 'e2e'], 'leg-budget.mjs dropped from `e2e`'],
+  [['infra/ci/slot-waits.mjs'], ['ci', 'e2e'], 'slot-waits.mjs dropped from `e2e`'],
+  [['infra/ci/budgets.json'], ['db', 'ci', 'e2e'], 'budgets.json dropped from `e2e`'],
+  [['apps/web/playwright.config.ts'], ['node', 'e2e'], 'playwright.config.ts dropped from `e2e`'],
   [['docs/PRD/index.html', 'packages/ledger/src/a.ts'], ['node', 'db'], 'a docs path anywhere in the list suppressing the code path (as-was {node}; packages/ledger joined the tenancy db paths at f89b770a because tests/db imports it)'],
 ];
 
