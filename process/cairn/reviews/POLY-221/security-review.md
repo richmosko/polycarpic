@@ -55,3 +55,14 @@ SC1 to SC3 are the three seams already assigned to qa-221 plus the assertions ab
 - A replay whose fields are equal and whose `feedStart` differs now answers 409 `already_linked`, still before any write (feeds.ts:163-165). The body carries `custodialAccountId` and the stored open `feedStart`, the latter absent when no feed is open. The error is thrown only after the standing check (a manager on an unlocked seat), the entity-scoped lock and the RLS read bound to `entityId`. Both values belong to the caller's own entity, and a manager already reads them on GET provider-accounts and on the custodial page. So the refusal discloses nothing new, and a non-manager or another entity's id still gets the one 404 first. The map_refused line carries the code only, never the id or the date. **L2 closed.** SC6 now expects 409 `already_linked` with those two fields, and its plant is still the 202af7c04 form.
 
 **Verdict at 29eb957c0: pass with conditions SC1 to SC6.** The final verdict line waits for qa-221's plants on the built tree.
+
+## Final verdict (plants.md @ e4ce93b88)
+
+I read qa-221's plant table, run on tree b59435699. That commit is not an ancestor of the branch: it was rebased as a68491bc3, with the same subject. `git diff b59435699 HEAD -- tests/db/feeds-221.test.ts packages/ledger/src` is empty. C1's source (feeds.ts, the [pa] route, schemas.ts) has not changed since 29eb957c0. The control was green (12/12) before the plants.
+
+- SC1 a, SC1 b, SC2 a, SC3, SC4, SC5 and SC6 each went red on the planted fault, on the assertion it was meant to break.
+- **SC2 b was wrong as I predicted it.** The route upper-cases `numberLast4` before the ledger is called, and createCustodialAccount upper-cases the stored mask (custodial.ts:125), so removing the ledger's match-side `.toUpperCase()` alone changes nothing. SC2 b' removes both the route's and the match's and goes red. That stands in for SC2 b, so the replay-with-lower-case-mask guard is pinned.
+- **SC5's red shows what the plant would leak:** a 409 `already_linked` that carries entity B's custodialAccountId, through entity A's URL. On the built tree the entity filter stops this, and the case pins it.
+- SC1 holds the race with a hook on `Client.query` rather than pg_locks (tests/ci C5). It asserts `heldOn = lock` on the built tree, so the case shows that the advisory lock is what serialises the two calls.
+
+**Verdict at 29eb957c0 (C1 source), tests at a68491bc3: pass.** SC1 to SC6 are met. L1 to L3 are closed. No risk is accepted.
