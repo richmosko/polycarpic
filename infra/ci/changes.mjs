@@ -118,8 +118,8 @@ export const TABLE = {
     /^tests\/infra\/deploy-real\//, /^tests\/infra\/vitest\.deploy-real\.config\.ts$/, /^infra\/ci\/changes\.mjs$/, /^\.github\/workflows\/ci\.yml$/,
   ],
   // POLY-141 E1: what the web e2e server imports or reads that turbo cannot see (it follows workspace packages only):
-  // the db harness helpers and image build, apps/migrate, and the Postgres pin. Runs only the `unit` job's e2e step.
-  e2e: [/^apps\/auth\/src\//, /^packages\/mail\//, /^tests\/db\/helpers\//, /^tests\/db\/docker\//, /^apps\/migrate\//, /^infra\/postgres\/Dockerfile$/, /^infra\/postgres-major$/],
+  // the db harness helpers and image build, apps/migrate, the Postgres pin, and the job's own definition and guard inputs (ci.yml, leg-budget, slot-waits, budgets.json, playwright.config.ts). Runs only the `unit` job's e2e step.
+  e2e: [/^apps\/auth\/src\//, /^packages\/mail\//, /^tests\/db\/helpers\//, /^tests\/db\/docker\//, /^apps\/migrate\//, /^infra\/postgres\/Dockerfile$/, /^infra\/postgres-major$/, /^\.github\/workflows\/ci\.yml$/, /^infra\/ci\/(leg-budget\.mjs|slot-waits\.mjs|budgets\.json)$/, /^apps\/web\/playwright\.config\.ts$/],
 };
 
 // One key per db sub-battery. `db` is always the OR of these.

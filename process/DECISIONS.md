@@ -1564,3 +1564,9 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** A lost answer followed by a second Save made a second account. Matching on the provider account also holds for two tabs and two members, the normal case with live feeds, and needs no migration and no stored key.
 **Alternatives considered:** An idempotency key on the create (covers one window's retries only, needs a table and a sweep); answering 200 on a changed feed start (drops the change silently); answering `feed_open` (its card text is false here).
 **Approved by:** team-lead under the Principal's grant of 2026-12-19; seceng review pass
+
+### 2026-12-19 — POLY-256: chromium e2e runs as four shards, and a change to the e2e job's own inputs runs it
+**Decision:** The chromium e2e suite runs as four shards (was two), with the leg guard's cap and its warn and fail lines unchanged. The change filter switches the e2e legs on for a change to `ci.yml`, `infra/ci/leg-budget.mjs`, `infra/ci/slot-waits.mjs`, `infra/ci/budgets.json` or `apps/web/playwright.config.ts`. The tests/db battery gets a rebalance of its three shards first, then a fourth shard, when it passes 850 s locally or 12.0 minutes on any CI shard.
+**Why:** Shard 2 ran at 92% of the line that fails the job. Three shards measured 4.3, 5.3 and 5.4 minutes against a 5.6-minute target while steps vary by a minute between runs; four measured at most 4.9 over three runs, and leave room for the browser tests still to come. The PR that changed the e2e matrix did not run it, because the filter left `ci.yml` out of the e2e key.
+**Alternatives considered:** Rebalancing two shards (an even split is 6.5 minutes each); three shards (no margin); raising the guard's lines (hides growth); keying e2e on all of `infra/ci/` and `.github/workflows/` (runs e2e on every tracker PR).
+**Approved by:** team-lead under the Principal's grant of 2026-12-19

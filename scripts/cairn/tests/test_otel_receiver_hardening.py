@@ -335,9 +335,23 @@ class BindVerificationTests(unittest.TestCase):
             CLAUDE_CODE_ENABLE_TELEMETRY="1",
             OTEL_EXPORTER_OTLP_ENDPOINT=f"http://127.0.0.1:{port}",
         )
+        self.addCleanup(_stop_fake_receiver, fake_root, env)
         with held_unlistening_port(port):
             result = run_fake_receiver(fake_root, ["--ensure-running"], env=env)
             combined = result.stdout + result.stderr
+            # POLY-256 (and POLY-187 item 2): `--ensure-running` waits only 0.5 s for the child. A child slower than that
+            # (a loaded CI runner) has not yet tried to bind when the call returns; if the port were released here, it
+            # would bind cleanly and `--status` would rightly report it running. Hold the port until the child's own
+            # bind failure is in its log (it does not catch the OSError, so the traceback is its last act), then release.
+            bind_failed = False
+            deadline = time.monotonic() + 30.0
+            while time.monotonic() < deadline:
+                log = _logfile_path(fake_root)
+                if log.exists() and "Address already in use" in log.read_text(encoding="utf-8", errors="replace"):
+                    bind_failed = True
+                    break
+                time.sleep(0.05)
+            self.assertTrue(bind_failed, "the spawned child never logged its bind failure within 30 s -- it is still trying, or it bound")
         self.assertEqual(result.returncode, 0, combined)
         self.assertTrue(_logfile_path(fake_root).exists(), "a port that is merely bound (not listening) must not trip the pre-spawn probe -- a spawn attempt must actually happen")
 
