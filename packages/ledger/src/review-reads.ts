@@ -59,24 +59,26 @@ export type HeldInfo = { feedStart: string } | { feedEnd: string } | { noRange: 
 
 /**
  * POLY-220 V1, from the review side: per raw row mapped to a custodial account whose date no current range covers, why it is held. `feedStart` is the next
- * range's start after the row's date; `feedEnd` is the end of the range just before it, when no later range exists; `noRange` when the account has no
- * current range at all (POLY-221 C7), so neither date. A covered or unmapped row has no entry.
+ * range's start after the row's date; `feedEnd` is the end of the range just before it, when no later range exists; `noRange` when an account of a type that takes
+ * a feed (checking, savings, brokerage, credit card) has no current range at all (POLY-221 C7), so neither date. A covered or unmapped row has no entry.
  */
 export async function heldInfo(tx: Tx, entityId: string, rawIds: readonly string[]): Promise<Map<string, HeldInfo>> {
   const out = new Map<string, HeldInfo>();
   if (rawIds.length === 0) return out;
-  const res = await tx.execute<{ raw: string; next_start: string | null; prev_end: string | null }>(sql`
-    SELECT r.id AS raw,
+  const res = await tx.execute<{ raw: string; next_start: string | null; prev_end: string | null; fed_type: boolean }>(sql`
+    SELECT r.id AS raw, c.account_type IN ('checking', 'savings', 'brokerage', 'credit_card') AS fed_type,
            (SELECT min(f.starts_on)::text FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid AND f.custodial_account_id = p.custodial_account_id AND f.starts_on > r.posted_date) AS next_start,
            (SELECT max(f.ends_on)::text FROM public.custodial_feed_current f WHERE f.entity_id = ${entityId}::uuid AND f.custodial_account_id = p.custodial_account_id AND f.ends_on <= r.posted_date) AS prev_end
       FROM public.raw_transaction r
       JOIN public.provider_account p ON p.entity_id = ${entityId}::uuid AND p.id = r.provider_account_id AND p.custodial_account_id IS NOT NULL
+      JOIN public.custodial_account c ON c.entity_id = ${entityId}::uuid AND c.id = p.custodial_account_id
      WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${sql.join(rawIds.map((id) => sql`${id}::uuid`), sql`, `)})
        AND app.feed_start_at(r.entity_id, p.custodial_account_id, r.posted_date) IS NULL`);
   for (const m of res.rows) {
     if (m.next_start !== null) out.set(m.raw, { feedStart: m.next_start });
     else if (m.prev_end !== null) out.set(m.raw, { feedEnd: m.prev_end });
-    else out.set(m.raw, { noRange: true });
+    // A type that takes a feed (the locked-account types of 0055) and has no range; any other type has none by design and meets G5 instead.
+    else if (m.fed_type) out.set(m.raw, { noRange: true });
   }
   return out;
 }
