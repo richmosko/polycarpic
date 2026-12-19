@@ -267,8 +267,13 @@ function runChild(
     started(child);
     // The request ends only once the child is reaped: until then it is the live child, never residue to a ping's or the next request's
     // SC5 scan (a child killed but not yet reaped is still a process). A spawn that fails has no process to wait for.
+    let isReaped = false;
     const reaped = new Promise<void>((r) => {
-      child.once('exit', () => r());
+      child.once('exit', () => {
+        // Set in the same tick as the reap: a kill that comes later (finish runs on 'close', after 'exit') arms no bound.
+        isReaped = true;
+        r();
+      });
       child.once('error', () => {
         if (child.pid === undefined) r();
       });
@@ -281,6 +286,7 @@ function runChild(
     let reapBound: NodeJS.Timeout | undefined;
     const killChild = (): void => {
       kill(child);
+      if (isReaped) return;
       reapBound ??= setTimeout(() => stuck('unreaped', evidence()), PARSER_REAP_BOUND_MS);
     };
     void reaped.then(() => {

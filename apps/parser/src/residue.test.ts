@@ -97,4 +97,49 @@ describe('SC5 reap bound', () => {
     expect(seen.map((s) => s.what)).toEqual(['unreaped']);
     expect(seen[0]!.at - t0).toBeGreaterThanOrEqual(PARSER_REAP_BOUND_MS - 100);
   }, 15_000);
+
+  it('a child that exits by itself arms no reap bound: 40 requests, and one whose stdout closes after its exit, then a wait past the bound, no exit [red if: the bound is armed by the kill after the reap (finish runs on close, after exit)]', async () => {
+    const d = tmp();
+    mkdirSync(join(d, 's'));
+    const sock = join(d, 's', 'parser.sock');
+    const seen: string[] = [];
+    srv = await serve(sock, { onResidue: (what) => seen.push(what) });
+    const frame = (b: Buffer): Buffer => {
+      const p = Buffer.alloc(4);
+      p.writeUInt32BE(b.length);
+      return Buffer.concat([p, b]);
+    };
+    /** One request, read to EOF: true when the answer ends with an end frame for one row. */
+    const one = (i: number): Promise<boolean> =>
+      new Promise((resolve) => {
+        const c = connect(sock);
+        const got: Buffer[] = [];
+        c.on('data', (b: Buffer) => got.push(b));
+        c.on('error', () => resolve(false));
+        c.on('close', () => resolve(Buffer.concat(got).toString('latin1').includes('"end":true,"rows":1')));
+        const id = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+        c.write(frame(Buffer.from(JSON.stringify({ v: 1, id, kind: 'transactions', format: 'fake-rows/1' }))));
+        c.write(frame(Buffer.from('{"a":1}\n')));
+      });
+    let ok = 0;
+    for (let i = 0; i < 40; i++) if (await one(i)) ok++;
+    // The bug's order made certain: a child whose grandchild holds its stdout open for 300 ms after the child has exited, so the child's
+    // 'close' (where the server kills the group) comes ticks after its 'exit' (the reap).
+    const late = join(d, 'late.mjs');
+    writeFileSync(
+      late,
+      "import { spawn } from 'node:child_process';\n" +
+        "spawn(process.execPath, ['-e', 'setTimeout(() => {}, 300)'], { stdio: ['ignore', 'inherit', 'ignore'] });\n" +
+        'process.exit(0);\n',
+    );
+    await srv.close();
+    rmSync(join(d, 's'), { recursive: true, force: true });
+    mkdirSync(join(d, 's'));
+    srv = await serve(sock, { childScript: late, onResidue: (what) => seen.push(what) });
+    const big = await one(999).then(() => true);
+    expect(big).toBe(true);
+    await new Promise((r) => setTimeout(r, PARSER_REAP_BOUND_MS + 500));
+    expect(ok).toBe(40);
+    expect(seen).toEqual([]);
+  }, 30_000);
 });
