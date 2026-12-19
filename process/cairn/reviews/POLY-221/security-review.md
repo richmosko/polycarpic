@@ -32,3 +32,12 @@
 - **SC5: another entity's provider account is never matched.** One user manages both A and B. B's provider account is mapped with a body equal to the one sent. The user sends PATCH /entities/A/provider-accounts/<B's pa> with that body and must get 404, with nothing created in A or B. *Plant:* drop `p.entity_id = ${entityId}` from the match (feeds.ts:152). The match then finds B's equal mapping and answers 200 through A: red. The caller must be a member of both entities, or the standing check hides the plant.
 
 SC1 to SC3 are the three seams already assigned to qa-221 plus the assertions above. SC4 and SC5 are new cases, sent to qa-221 directly.
+
+## Delta 202af7c04 (b41e3c066..202af7c04 holds ffedda7ea, c897f7437, b0ce936c8 (tests) and 202af7c04; only 202af7c04 touches C1's source)
+
+- **L1: fixed.** The key is now `'provider_account_map:' || entityId || ':' || pa` (feeds.ts:146). Only managers who pass the standing check on that entity can contend for it.
+- **L2: not fixed. The outcome is unchanged and the log line is now wrong.** When the fields are equal and the feed start differs, the build calls mapProviderAccount with the custodial account already mapped. `app.map_provider_account` treats `p_custodial IS NOT DISTINCT FROM v_old` as a no-op and returns at 0064:59-64, so no refusal runs. The call still answers 200 with the first start kept, and it now logs `provider_account.mapped` with `mapped: true` although nothing changed. My earlier suggestion was wrong too: treating the fields as not equal would make a second account and remap. **The rule now:** equal fields and a `feedStart` that differs from `open_start` answer 409 `feed_open` and write nothing. Moving a start is Move feed start, which takes a step-up and a reason. Equal fields with no `feedStart`, or with the same start, answer as the mapping stands (`mapped: false`).
+- **L3: fixed** for the create and the replay. The remaining false `mapped` line on the L2 path goes away with the L2 rule above.
+- **Condition SC6 (added):** an equal replay with another feedStart answers 409 `feed_open`, and leaves one account, an unchanged range and no audit event. *Plant:* the 202af7c04 form, which maps the kept account again. It answers 200: red.
+
+**Verdict at 202af7c04: pass with conditions SC1 to SC6.** SC6 needs the L2 rule above built first.
