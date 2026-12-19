@@ -7,6 +7,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync } fr
 import { createServer, type Server, type Socket } from 'node:net';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ChildSlot, type Settle } from './slot.ts';
 import {
   byteReader,
   decodeJson,
@@ -49,8 +50,8 @@ export interface ServeOptions {
   onResidue?: (what: string, detail?: Record<string, unknown>) => void;
   /** Tests only: the process table the default residue check reads (see residueCheck). */
   processTable?: Partial<ProcessTable>;
-  /** Tests only: how a child's group is killed (a no-op proves the reap bound). */
-  kill?: (child: ChildProcess) => void;
+  /** Tests only: how a child's group is killed, by its pid (a no-op proves the reap bound). */
+  kill?: (pid: number) => void;
 }
 
 /** SC5 reap bound: a child not reaped this long after its kill, or a request busy this long past the child deadline, exits 70. */
@@ -216,10 +217,9 @@ export function residueCheck(
 }
 
 /** Kills a child's whole process group; a group already gone is fine. */
-const killGroup = (child: ChildProcess): void => {
-  if (child.pid === undefined) return;
+const killGroup = (pid: number): void => {
   try {
-    process.kill(-child.pid, 'SIGKILL');
+    process.kill(-pid, 'SIGKILL');
   } catch {
     // ESRCH: the group has ended
   }
@@ -243,142 +243,85 @@ async function oomReady(child: ChildProcess, ended: () => boolean): Promise<bool
 }
 
 /**
- * Runs one child over one request (POLY-196 Addendum 3). The server holds neither the body nor the answer: the body's bytes are piped from
- * the socket to the child's stdin as they arrive, and the answer's from the child's stdout to the socket, with backpressure both ways. A
- * failure before any answer byte is relayed is answered with its code; after, the socket is destroyed (the worker reads answer_invalid).
+ * Runs one child over one request (POLY-196 Addendum 3, Addendum 4). The server holds neither the body nor the answer: the body's bytes are
+ * piped from the socket to the child's stdin as they arrive, and the answer's from the child's stdout to the socket, with backpressure both
+ * ways. The child's lifecycle (live, busy, its timers, the kill) is ChildSlot's; this function only relays and reports events to it.
  */
-function runChild(
-  script: string,
-  deadlineMs: number,
-  header: ParseHeader,
-  bodyLen: number,
-  reader: ByteReader,
-  sock: Socket,
-  started: (child: ChildProcess) => void,
-  bodyRead: () => void,
-  kill: (child: ChildProcess) => void,
-  stuck: (what: string, detail: Record<string, unknown>) => void,
-): Promise<void> {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [`--max-old-space-size=${PARSER_CHILD_HEAP_MB}`, '--v8-pool-size=1', '--disallow-code-generation-from-strings', script], {
-      env: {},
-      cwd: '/',
-      detached: true,
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
-    started(child);
-    // The request ends only once the child is reaped: until then it is the live child, never residue to a ping's or the next request's
-    // SC5 scan (a child killed but not yet reaped is still a process). A spawn that fails has no process to wait for.
-    let isReaped = false;
-    const reaped = new Promise<void>((r) => {
-      child.once('exit', () => {
-        // Set in the same tick as the reap: a kill that comes later (finish runs on 'close', after 'exit') arms no bound.
-        isReaped = true;
-        r();
-      });
-      child.once('error', () => {
-        if (child.pid === undefined) r();
-      });
-    });
-    const release = (): void => void reaped.then(resolve);
-    // The health check counts parser_busy as healthy, so a request that never ends must end the server: busy past the child deadline plus
-    // the bound, or a child not reaped within the bound of its kill, exits 70 and Docker restarts it.
-    const evidence = (): Record<string, unknown> => ({ child: child.pid ?? null, state: child.pid === undefined ? null : (processes().find((p) => p.pid === child.pid)?.state ?? null), settled });
-    const busyBound = setTimeout(() => stuck('busy', evidence()), deadlineMs + PARSER_REAP_BOUND_MS);
-    let reapBound: NodeJS.Timeout | undefined;
-    const killChild = (): void => {
-      kill(child);
-      if (isReaped) return;
-      reapBound ??= setTimeout(() => stuck('unreaped', evidence()), PARSER_REAP_BOUND_MS);
-    };
-    void reaped.then(() => {
-      clearTimeout(busyBound);
-      clearTimeout(reapBound);
-    });
-    let settled = false;
-    let wake = (): void => undefined;
-    // Addendum 3: the answer is relayed as it comes; only frame prefixes are read. `pre` holds a prefix split across chunks.
-    let pre = 0;
-    let preBytes = 0;
-    let left = 0;
-    let total = 0;
-    let relayed = 0;
-    const atBoundary = (): boolean => left === 0 && preBytes === 0;
-    /** Ends the answer: a whole answer is closed; a refusal is sent when the worker is at a frame boundary; otherwise the socket is destroyed. */
-    const finish = (refusal: ParserRefusal | null): void => {
-      if (settled) return;
-      settled = true;
-      wake();
-      clearTimeout(timer);
-      killChild();
-      if (refusal === null) {
-        if (relayed > 0 && atBoundary()) sock.end();
-        else if (relayed === 0) sock.end(answerBytes(header.id, { ok: false, code: 'parser_crashed' }));
-        else sock.destroy();
-      } else if (atBoundary()) sock.end(answerBytes(header.id, { ok: false, code: refusal }));
+function runChild(slot: ChildSlot, script: string, header: ParseHeader, bodyLen: number, reader: ByteReader, sock: Socket, bodyRead: () => void, spawned: (pid: number) => void): Promise<void> {
+  const child = spawn(process.execPath, [`--max-old-space-size=${PARSER_CHILD_HEAP_MB}`, '--v8-pool-size=1', '--disallow-code-generation-from-strings', script], {
+    env: {},
+    cwd: '/',
+    detached: true,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  if (child.pid !== undefined) spawned(child.pid);
+  let wake = (): void => undefined;
+  // Addendum 3: the answer is relayed as it comes; only frame prefixes are read. `pre` holds a prefix split across chunks.
+  let pre = 0;
+  let preBytes = 0;
+  let left = 0;
+  let total = 0;
+  let relayed = 0;
+  const atBoundary = (): boolean => left === 0 && preBytes === 0;
+  /** How the answer ends, once (called by the slot's settle). */
+  const answer = (x: Settle): void => {
+    wake();
+    if (x === 'destroy') sock.destroy();
+    else if (x === null) {
+      if (relayed > 0 && atBoundary()) sock.end();
+      else if (relayed === 0) sock.end(answerBytes(header.id, { ok: false, code: 'parser_crashed' }));
       else sock.destroy();
-      release();
-    };
-    /** A frame or a running total over its cap: the child is killed and the socket destroyed; nothing more is relayed. */
-    const overCap = (): void => {
-      if (settled) return;
-      settled = true;
-      wake();
-      clearTimeout(timer);
-      killChild();
-      sock.destroy();
-      release();
-    };
-    const timer = setTimeout(() => finish('parser_timeout'), deadlineMs);
-    const crashed = (): void => finish(null);
-    sock.once('close', () => finish(null));
+    } else if (atBoundary()) sock.end(answerBytes(header.id, { ok: false, code: x as ParserRefusal }));
+    else sock.destroy();
+  };
+  const run = slot.run(child, answer);
+  sock.once('close', () => run.settle('destroy'));
 
-    child.stdout!.on('data', (chunk: Buffer) => {
-      if (settled) return;
-      for (let i = 0; i < chunk.length; ) {
-        if (left > 0) {
-          const n = Math.min(left, chunk.length - i);
-          left -= n;
-          i += n;
-          continue;
-        }
-        pre = (pre * 256 + chunk[i]!) >>> 0;
-        preBytes++;
-        i++;
-        if (preBytes === 4) {
-          if (pre > PARSER_ROW_MAX_BYTES) return overCap();
-          total += 4 + pre;
-          if (total > PARSER_ANSWER_MAX_BYTES) return overCap();
-          left = pre;
-          pre = preBytes = 0;
-        }
+  child.stdout?.on('data', (chunk: Buffer) => {
+    if (run.settled) return;
+    for (let i = 0; i < chunk.length; ) {
+      if (left > 0) {
+        const n = Math.min(left, chunk.length - i);
+        left -= n;
+        i += n;
+        continue;
       }
-      relayed += chunk.length;
-      if (!sock.write(chunk)) {
-        child.stdout!.pause();
-        sock.once('drain', () => child.stdout!.resume());
+      pre = (pre * 256 + chunk[i]!) >>> 0;
+      preBytes++;
+      i++;
+      if (preBytes === 4) {
+        // A frame or a running total over its cap: the child is killed and the socket destroyed; nothing more is relayed.
+        if (pre > PARSER_ROW_MAX_BYTES) return run.settle('destroy');
+        total += 4 + pre;
+        if (total > PARSER_ANSWER_MAX_BYTES) return run.settle('destroy');
+        left = pre;
+        pre = preBytes = 0;
       }
-    });
-    child.on('error', crashed);
-    // 'close' comes after stdout has ended, so a complete answer is always relayed first.
-    child.on('close', crashed);
-    child.stdin!.on('error', () => undefined);
+    }
+    relayed += chunk.length;
+    if (!sock.write(chunk)) {
+      child.stdout!.pause();
+      sock.once('drain', () => child.stdout!.resume());
+    }
+  });
+  child.stdin?.on('error', () => undefined);
 
-    // The body: the header frame, the length prefix, then the bytes as they arrive. The read deadline ends when the last byte is read.
+  // The body: the header frame, the length prefix, then the bytes as they arrive. The read deadline ends when the last byte is read.
+  if (child.stdin) {
+    const stdin = child.stdin;
     void (async () => {
-      const stdin = child.stdin!;
       // SC12: the child must have made itself the OOM victim before it gets a byte; else it is killed and answered parser_crashed.
-      if (!(await oomReady(child, () => settled))) return finish(null);
+      if (!(await oomReady(child, () => run.settled))) return run.settle(null);
       const prefix = Buffer.alloc(4);
       prefix.writeUInt32BE(bodyLen);
       stdin.write(encodeFrame(encodeJson(header)));
       stdin.write(prefix);
       try {
         for await (const c of reader.stream(bodyLen)) {
-          // An answer that ends early (a refusal, a crash) leaves the rest of the body to be read and dropped, so the worker's send is
-          // never reset; the connection deadline still bounds it.
-          if (settled) continue;
-          // A full pipe waits for drain; a pipe the child has closed (exit, crash) is not waited on, and a request that ends meanwhile wakes it.
+          // An answer that ends early leaves the rest of the body to be read and dropped, so the worker's send is never reset; the
+          // connection deadline still bounds it.
+          if (run.settled) continue;
+          // A full pipe waits for drain; a pipe the child has closed is not waited on, and a request that ends meanwhile wakes it.
           if (!stdin.write(c) && !stdin.destroyed) {
             await new Promise<void>((r) => {
               stdin.once('drain', r);
@@ -392,10 +335,11 @@ function runChild(
       } catch {
         bodyRead();
         // The worker stopped sending: there is no request to answer.
-        overCap();
+        run.settle('destroy');
       }
     })();
-  });
+  }
+  return run.done;
 }
 
 export async function serve(socketPath: string, opts: ServeOptions = {}): Promise<ParserServer> {
@@ -408,17 +352,20 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
       process.stderr.write(`${JSON.stringify({ msg: 'parser exits 70', reason: what, ...detail })}\n`);
       process.exit(EXIT_RESIDUE);
     });
-  const killWith = opts.kill ?? killGroup;
+  const slot = new ChildSlot({
+    deadlineMs: childDeadlineMs,
+    reapBoundMs: PARSER_REAP_BOUND_MS,
+    kill: opts.kill ?? killGroup,
+    stuck: (what, detail) => onResidue(what, detail),
+  });
 
   // SC5 (b): on start, the directory is emptied; the socket is then created 0660 with no window (umask 0117 before listen, SC4).
   const dir = dirname(socketPath);
   for (const e of readdirSync(dir)) rmSync(join(dir, e), { recursive: true, force: true });
 
-  let busy = false;
-  let live: ChildProcess | null = null;
   let socketIno: number | null = null;
   const pastGroups = new Set<number>();
-  const residue = opts.checkResidue ?? residueCheck(socketPath, () => socketIno, () => live?.pid ?? null, pastGroups, opts.processTable);
+  const residue = opts.checkResidue ?? residueCheck(socketPath, () => socketIno, () => slot.live, pastGroups, opts.processTable);
   const clean = (): boolean => {
     const what = residue();
     if (what === null) return true;
@@ -437,15 +384,15 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
     let claimed = false;
     let bodyLen = 0;
     let streaming = false;
-    let mine: ChildProcess | null = null;
     try {
       try {
         header = readHeader(decodeJson(await readFrame(reader, PARSER_HEADER_MAX_BYTES)));
         if (header === null) return void sock.end(answerBytes(NIL_ID, { ok: false, code: 'frame_invalid' }));
         // A request claims the server once its header is read; a second one is answered busy. A ping claims nothing.
         if (header.kind === 'transactions') {
-          if (busy) return void sock.end(answerBytes(header.id, { ok: false, code: 'parser_busy' }));
-          busy = claimed = true;
+          // A busy connection reads the slot and never writes it (Addendum 4).
+          if (!slot.claim()) return void sock.end(answerBytes(header.id, { ok: false, code: 'parser_busy' }));
+          claimed = true;
           // The body's length from its prefix alone (SC7); the bytes themselves are never gathered here (Addendum 3).
           const p = await reader.read(4);
           bodyLen = new DataView(p.buffer, p.byteOffset, 4).getUint32(0, false);
@@ -465,16 +412,12 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
       if (!isParserFormat(header.format)) return void sock.end(answerBytes(header.id, { ok: false, code: 'unknown_format' }));
       if (!clean()) return void sock.destroy();
       streaming = true;
-      await runChild(script, childDeadlineMs, header, bodyLen, reader, sock, (c) => {
-        live = mine = c;
-        if (c.pid !== undefined) pastGroups.add(c.pid);
-      }, () => clearTimeout(deadline), killWith, (what, detail) => onResidue(what, detail));
+      await runChild(slot, script, header, bodyLen, reader, sock, () => clearTimeout(deadline), (pid) => pastGroups.add(pid));
       // SC5 (c): nothing of the request is kept; the answer was relayed as it came.
     } finally {
       if (!streaming) clearTimeout(deadline);
-      // Only the request whose child it is clears the live child, after its reap: a ping or a busy refusal ending meanwhile never does.
-      if (mine !== null && live === mine) live = null;
-      if (claimed) busy = false;
+      // A request that ended before its child gives its claim back; once a child ran, only the slot frees itself (Addendum 4).
+      if (claimed && !streaming) slot.release();
     }
   };
 
@@ -501,7 +444,7 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
       new Promise<void>((resolve) => {
         server.close(() => resolve());
         for (const s of open) s.destroy();
-        if (live) killGroup(live);
+        if (slot.live !== null) killGroup(slot.live);
       }),
   };
 }

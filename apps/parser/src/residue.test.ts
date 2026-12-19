@@ -1,6 +1,5 @@
 // POLY-196 SC5 "Exec tree" and reap bound (security-conditions.md @ 360fc780c): the container rule over an injected process table, and a
 // child that is never reaped ending the server. Titles end [red if: <wrong build>].
-import type { ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -50,11 +49,11 @@ describe('SC5 exec tree (container rule)', () => {
 
 describe('SC5 reap bound', () => {
   let srv: ParserServer | null = null;
-  let held: ChildProcess | null = null;
+  let held: number | null = null;
   afterEach(async () => {
-    if (held?.pid !== undefined) {
+    if (held !== null) {
       try {
-        process.kill(-held.pid, 'SIGKILL');
+        process.kill(-held, 'SIGKILL');
       } catch {
         // already gone
       }
@@ -77,8 +76,8 @@ describe('SC5 reap bound', () => {
       childDeadlineMs: 30_000,
       checkResidue: () => null,
       onResidue: (what) => seen.push({ what, at: Date.now() }),
-      kill: (c) => {
-        held = c;
+      kill: (pid) => {
+        held = pid;
       },
     });
     const t0 = Date.now();
