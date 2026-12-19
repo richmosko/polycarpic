@@ -143,6 +143,18 @@ export const connectedToast = (provider: string, tracked: number, added: number)
   `${provider} connected: ${plural(tracked, 'account', 'accounts')} tracked${added > 0 ? `, ${added} added to Custodial Accounts` : ''}.`;
 
 export const savedLine = (added: boolean, start: string | null): string => `${added ? 'Added and linked' : 'Linked'}.${start ? ` Feed start ${longDate(start)}.` : ''}`;
+/** POLY-221 C1 (`already_linked`): a Save again on an account the first, lost answer had already added and linked. A saved outcome, not a refusal. */
+export const alreadyNote = (name: string, start: string | null): { strong: string; rest: string; act: string } => ({
+  strong: `${name} was already added and linked.`,
+  rest: ` An earlier Save went through, so nothing was added twice and nothing changed.${start ? ` Its feed start stays ${longDate(start)}.` : ''}`,
+  act: ' To change it, use Move feed start… on its card in ',
+});
+/** The top box when every row is saved and at least one was already saved: the window stays open so its note is read. */
+export const allSavedBox = (n: number, already: number): { title: string; body: string } => ({
+  title: `All ${n} saved`,
+  body: already === 1 ? 'One account was already saved, so it stays as it was; its row says what that means.' : `${already} accounts were already saved, so they stay as they were; their rows say what that means.`,
+});
+export const allSavedCount = (tracked: number, total: number): string => `${tracked} of ${total} tracked · all saved`;
 export const arrivingLine = (from: string): string => `History is still arriving from ${longDate(from)}.`;
 export const arrivingInfo = (provider: string, from: string): string =>
   `The first import from ${provider} is bringing in everything from ${longDate(from)}. It lands in For review as it comes; you can close this.`;
@@ -152,7 +164,6 @@ export type Refusal =
   | { kind: 'feed_open'; name: string }
   | { kind: 'create_failed'; name: string }
   | { kind: 'create_refused'; entity: string }
-  | { kind: 'added_not_linked'; name: string }
   | { kind: 'failed'; name: string }
   | { kind: 'untrack_failed'; name: string }
   | { kind: 'too_many'; name: string };
@@ -165,11 +176,10 @@ export function refusalWords(r: Refusal): { strong: string; rest: string } {
     case 'feed_open':
       return { strong: `${r.name} was not linked.`, rest: ' It took a feed from another connection after this opened, and an account takes one feed at a time. Choose another account, or Create new account.' };
     case 'create_failed':
-      return { strong: `${r.name} wasn’t added.`, rest: ' Nothing was saved for it. Try again.' };
+      // POLY-221 design.md C1 (1bfc5ec20): create and link are one request, so a failed or lost answer cannot say whether the account was added.
+      return { strong: `${r.name} may not have been added.`, rest: ' The server didn’t confirm the save, so it may or may not have gone through. Press Save again: if it was added, it is kept as it is and not added twice.' };
     case 'create_refused':
       return { strong: `${CREATE_COPY.notFoundTitle(r.entity)}.`, rest: ` ${CREATE_COPY.notFound}` };
-    case 'added_not_linked':
-      return { strong: `${r.name} was added, but not linked.`, rest: ' The server didn’t save the link, so nothing imports into it yet. Press Save to link it; it is not added again.' };
     case 'failed':
       return { strong: `${r.name} was not linked.`, rest: ' The server didn’t save it. Try again.' };
     case 'too_many':

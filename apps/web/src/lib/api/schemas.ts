@@ -127,7 +127,10 @@ export const entityParams = z.strictObject({ id: z.uuid() });
 // Import (POLY-64 ruling §6). The link body names a source and nothing else: no user, entity, grant, hash or sealed field (K21).
 export const linkBody = z.strictObject({ provider: z.enum(LINKABLE_PROVIDERS.map((p) => p.id) as [LinkableProviderId, ...LinkableProviderId[]]) });
 /** POLY-220 §5: a map that opens a feed range names its start; `tracked` is no longer a field (the database sets it from the map). */
-export const mapBody = z.strictObject({ custodialAccountId: z.uuid().nullable(), feedStart: z.iso.date().optional() }).refine((b) => b.custodialAccountId !== null || b.feedStart === undefined, { message: 'an unmap names no feed start' });
+const mapToBody = z.strictObject({ custodialAccountId: z.uuid().nullable(), feedStart: z.iso.date().optional() }).refine((b) => b.custodialAccountId !== null || b.feedStart === undefined, { message: 'an unmap names no feed start' });
+/** POLY-221 C1: the connect window's "Add a new account": the custodial account is created and mapped in one transaction, matched on the provider account. */
+export const createAndMapBody = z.strictObject({ create: createCustodialBody, feedStart: z.iso.date().optional() });
+export const mapBody = z.union([mapToBody, createAndMapBody]);
 export const providerAccountParams = z.strictObject({ id: z.uuid(), pa: z.uuid() });
 export const providerAccount = z.strictObject({
   id: z.uuid(),
@@ -166,6 +169,8 @@ export const connectionView = z.strictObject({
   canAskAgain: z.boolean(),
   accounts: providerAccount.array(),
   lastBatch: z.strictObject({ status: z.string(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), inserted: z.number().int(), duplicate: z.number().int(), failureCode: z.string().nullable(), failureRows: z.number().int().nullable() }).nullable(),
+  /** POLY-221 C2: when the connection's data was last good, the newest finished `done` batch; null when it has none. */
+  lastSyncedAt: z.iso.datetime().nullable(),
   forReview: z.number().int().min(0),
 });
 export const connectionsPageBody = z.strictObject({
@@ -298,6 +303,8 @@ export const ERROR_CODES = [
   'in_hand_range',
   'feed_overlap',
   'feed_open',
+  // POLY-221 C1: a replayed create-and-map with another feed start
+  'already_linked',
   // POLY-219 ruling §4: the import correction's commit-time refusal
   'import_check',
   // POLY-222 ruling §5: ungroup a posted imported entry
@@ -709,6 +716,8 @@ export const journalError = z.strictObject({
   /** `ungroup_groups`, `inactive_account`, `not_postable` on an ungroup: the 1-based group the caller sent (POLY-222 §5). */
   group: z.int().min(1).max(MAX_GROUP_ROWS).optional(),
 });
+/** A refusal of the map route: the journal refusals, and on `already_linked` (POLY-221 C1) the custodial account it stays linked to; `feedStart` is then its stored open start, absent when none. */
+export const mapError = journalError.extend({ custodialAccountId: z.uuid().optional() });
 
 // Custodial feed ranges (POLY-220 ruling §5). The move's date and reason are checked by the ledger and the database; the schemas bound the shape only.
 export const feedStartParams = z.strictObject({ id: z.uuid(), ca: z.uuid() });

@@ -78,6 +78,8 @@ test('the export list is exactly the ruled one', () => {
       'MANUAL_MAX_LINES',
       // POLY-220 ruling §4 (feeds module): the map and move writers, the preview and the held rows
       'mapProviderAccount',
+      // POLY-221 C1: the connect window's create and map in one command
+      'createAndMapProviderAccount',
       'moveFeedStart',
       'feedPreview',
       'heldRows',

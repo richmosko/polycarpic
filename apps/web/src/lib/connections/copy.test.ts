@@ -1,5 +1,5 @@
 // POLY-194: the Connections page's sentences, word for word from DESIGN 5.19 (styled-screens/connections.html). Titles end [red if: <mutation>].
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unlinkingLine, unlinkingOffLine, unlinkingSlowLine, attention, badgeOf, dayOf, lastSyncHead, linkErrorOf, metaLine, resultParts, timeOf, trackedLine, unlinkConsequences, unlinkedBanner, unlinkError } from './copy';
 
 const now = new Date(2026, 11, 9, 12, 0);
@@ -13,6 +13,50 @@ describe('dates', () => {
   });
   it('carry the year when it is not this one [red if: last year reads as this year]', () => {
     expect(dayOf(new Date(2025, 10, 2).toISOString(), now)).toBe('Nov 2, 2025');
+  });
+  it('POLY-221 C4: the local day before is "yesterday", late at night or across the year, and two days back is a date [red if: yesterday reads as a date, or the day before yesterday reads yesterday]', () => {
+    expect(dayOf(at(11, 8, 23, 41), now)).toBe('yesterday');
+    expect(dayOf(at(11, 8, 0, 5), now)).toBe('yesterday');
+    expect(dayOf(at(11, 7, 23, 59), now)).toBe('Dec 7');
+    expect(dayOf(new Date(2025, 11, 31, 22, 0).toISOString(), new Date(2026, 0, 1, 0, 30))).toBe('yesterday');
+    expect(lastSyncHead({ status: 'done', startedAt: at(11, 8, 23, 40), finishedAt: at(11, 8, 23, 41), inserted: 3, duplicate: 0 }, now)).toBe('Last sync yesterday, 11:41 PM');
+  });
+});
+
+// POLY-221 C4 (design.md C4): the viewer's local calendar day. Same local day "today", the local day before "yesterday", earlier this
+// year "Dec 16", another year "Dec 16, 2025". Calendar days, never "24 hours ago" (a DST day has 23 or 25 hours).
+describe('C4 the relative day, by the viewer\'s calendar', () => {
+  it('the local day before is "yesterday", at either end of it [red if: dayOf has no yesterday]', () => {
+    expect(dayOf(at(11, 8, 23, 41), now)).toBe('yesterday');
+    expect(dayOf(at(11, 8, 0, 1), now)).toBe('yesterday');
+  });
+  it('a time 2 hours back across local midnight is "yesterday", not a date [red if: the 2-hour-old batch reads "Dec 8"]', () => {
+    expect(dayOf(new Date(2026, 11, 8, 22, 30).toISOString(), new Date(2026, 11, 9, 0, 30))).toBe('yesterday');
+  });
+  it('two days back is the date; today stays today [red if: yesterday spans more than one calendar day]', () => {
+    expect(dayOf(at(11, 7, 23, 59), now)).toBe('Dec 7');
+    expect(dayOf(at(11, 9, 0, 0), now)).toBe('today');
+  });
+  it('the day before New Year\'s Day is "yesterday", not "Dec 31, 2026"; the day before that carries its year [red if: the year test runs first]', () => {
+    const ny = new Date(2027, 0, 1, 0, 30);
+    expect(dayOf(new Date(2026, 11, 31, 23, 0).toISOString(), ny)).toBe('yesterday');
+    expect(dayOf(new Date(2026, 11, 30, 23, 0).toISOString(), ny)).toBe('Dec 30, 2026');
+  });
+  describe('in a zone with DST (America/New_York)', () => {
+    const tz = process.env.TZ;
+    // Node reads TZ again when it is set; the other cases build their dates in the zone they run in, so they hold in any zone
+    beforeAll(() => { process.env.TZ = 'America/New_York'; });
+    afterAll(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
+    it('across the 23-hour day: Mar 8 00:10 seen Mar 9 00:30 is "yesterday" [red if: yesterday is now minus 24 hours]', () => {
+      expect(new Date(2026, 2, 9, 0, 30).getTime() - new Date(2026, 2, 8, 0, 10).getTime(), 'the fixture: under 24 h apart').toBeLessThan(86_400_000);
+      expect(dayOf(new Date(2026, 2, 8, 0, 10).toISOString(), new Date(2026, 2, 9, 0, 30))).toBe('yesterday');
+      expect(dayOf(new Date(2026, 2, 7, 23, 50).toISOString(), new Date(2026, 2, 9, 0, 30))).toBe('Mar 7');
+    });
+    it('across the 25-hour day: Nov 1 23:50 seen Nov 2 23:40 is "yesterday", Oct 31 23:50 is the date [red if: yesterday is a 24-hour window]', () => {
+      expect(new Date(2026, 10, 2, 23, 40).getTime() - new Date(2026, 10, 1, 0, 10).getTime(), 'the fixture: over 24 h apart').toBeGreaterThan(86_400_000 + 3_600_000);
+      expect(dayOf(new Date(2026, 10, 1, 0, 10).toISOString(), new Date(2026, 10, 2, 23, 40))).toBe('yesterday');
+      expect(dayOf(new Date(2026, 9, 31, 23, 50).toISOString(), new Date(2026, 10, 2, 0, 10))).toBe('Oct 31');
+    });
   });
 });
 

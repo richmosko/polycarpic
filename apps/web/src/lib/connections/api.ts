@@ -47,6 +47,25 @@ export async function mapProviderAccount(entity: string, account: string, custod
   return { status: r.status, code: r.code, body: refusal };
 }
 
+/**
+ * POLY-221 C1: "Add a new account" for one provider account, in one PATCH: the server adds the custodial account and maps it in one transaction, and a
+ * replay after a lost answer answers the mapping that stands. `custodialId` is the account it now goes to, on a 200.
+ */
+export async function createAndMap(entity: string, account: string, create: unknown, feedStart?: string, fetcher: typeof fetch = fetch): Promise<Answer<MapRefusal | null> & { custodialId: string | null; storedStart: string | null }> {
+  const r = await call('PATCH', `${base(entity)}/provider-accounts/${encodeURIComponent(account)}`, feedStart ? { create, feedStart } : { create }, fetcher);
+  const d = r.data as { date?: unknown; journalNumber?: unknown; custodialAccountId?: unknown; feedStart?: unknown } | null;
+  const refusal = r.status === 409 && typeof d?.date === 'string' ? { date: d.date, journalNumber: typeof d.journalNumber === 'string' ? d.journalNumber : null } : null;
+  // 409 `already_linked`: the first answer was lost; the account it added and the feed start it stored.
+  const already = r.status === 409 && r.code === 'already_linked';
+  return {
+    status: r.status,
+    code: r.code,
+    body: refusal,
+    custodialId: (r.status === 200 || already) && typeof d?.custodialAccountId === 'string' ? d.custodialAccountId : null,
+    storedStart: already && typeof d?.feedStart === 'string' ? d.feedStart : null,
+  };
+}
+
 export async function unlinkConnection(entity: string, connection: string, fetcher: typeof fetch = fetch): Promise<Answer> {
   const r = await call('DELETE', `${base(entity)}/connections/${encodeURIComponent(connection)}`, undefined, fetcher);
   return { status: r.status, code: r.code, body: null };

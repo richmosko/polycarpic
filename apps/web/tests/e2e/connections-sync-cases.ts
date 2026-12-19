@@ -35,10 +35,29 @@ test.describe('POLY-204 Sync now: the owner', () => {
     await expect(pending.getByText('Syncing', { exact: true }).first()).toBeVisible();
     await expect(pending.getByTestId('sync-now')).toHaveAttribute('aria-busy', 'true');
     const done = card(page, ids().done);
-    // the batch is 2 h old: before 02:00 that is the day before, which dayOf gives as a date ("Dec 18"), never "yesterday"
-    await expect(done.getByText(/^Last sync (today|[A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s?[AP]M:/)).toBeVisible();
+    // the batch is 2 h old: today, or yesterday when the run is before 02:00 in the browser's zone (the C4 case below fixes the zone)
+    await expect(done.getByText(/^Last sync (today|yesterday), \d{1,2}:\d{2}\s?[AP]M:/)).toBeVisible();
     await expect(done.getByText('3 new', { exact: true })).toBeVisible();
     await expect(done.getByTestId('sync-result')).toHaveCount(0);
+  });
+
+  // POLY-221 C4 (design.md C4): the viewer's local day. The browser's zone is chosen so that its clock reads 01:xx now: the batch seeded
+  // 2 h before (plus the minutes since the seed) is late on the local day before, so the line says "yesterday" and never a date.
+  test('C4: a sync 2 hours back across the viewer\'s midnight reads "Last sync yesterday, <time>: " exactly  [red if: dayOf has no yesterday, or reads the day in UTC]', async ({ browser }) => {
+    const now = new Date();
+    let o = (25 - now.getUTCHours()) % 24; // whole hours east of UTC that put the local hour at 01
+    if (o > 14) o -= 24;
+    const timezoneId = o === 0 ? 'Etc/GMT' : `Etc/GMT${o > 0 ? '-' : '+'}${Math.abs(o)}`; // Etc/GMT signs are inverted
+    const ctx = await browser.newContext({ ...state('owner'), timezoneId });
+    try {
+      const page = await ctx.newPage();
+      await page.clock.setFixedTime(now);
+      await open(page);
+      expect(await page.evaluate(() => new Date().getHours()), `the fixture: local hour 01 in ${timezoneId}`).toBe(1);
+      const done = card(page, ids().done);
+      await expect(done.getByText(/^Last sync yesterday, \d{1,2}:\d{2}\s?[AP]M: /)).toBeVisible();
+      await expect(done.getByText(/^Last sync [A-Z][a-z]{2} \d/), 'no date in its place').toHaveCount(0);
+    } finally { await ctx.close(); }
   });
 
   test('a connection whose Sync now share is spent shows the button disabled and the "available again" line  [red if: syncFreeAt is not read]', async ({ page }) => {

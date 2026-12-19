@@ -410,7 +410,7 @@
           "sql": "update public.provider_account set tracked = tracked where entity_id = :entity"
         }
       ],
-      "note": "manager: ✓ step-up when the call opens or ends a feed range; owner: same; enforced by: app.map_provider_account (poly_journal): first a session identity (else 42501 'no user in context', N2), then role and unlocked seat on the entity, then the entity lock, then app.step_up_fresh() when the call opens or ends a range (POLY-220 P2), then the dates. poly_app holds UPDATE (tracked) on provider_account and no longer custodial_account_id. The target must belong to the same entity (composite FK provider_account_custodial_fk). A mapping change writes an audit_event (provider_account.mapped); a range write writes custodial_feed.started, .moved or .ended."
+      "note": "manager: ✓ step-up when the call opens or ends a feed range; owner: same; enforced by: app.map_provider_account (poly_journal): first a session identity (else 42501 'no user in context', N2), then role and unlocked seat on the entity, then the entity lock, then app.step_up_fresh() when the call opens or ends a range (POLY-220 P2), then the dates. poly_app holds UPDATE on provider_account (tracked) only, not on custodial_account_id: a mapping changes through the definer alone. The target must belong to the same entity (composite FK provider_account_custodial_fk). A mapping change writes an audit_event (provider_account.mapped); a range write writes custodial_feed.started, .moved or .ended."
     },
     {
       "id": "move-feed-start",

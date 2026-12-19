@@ -66,6 +66,8 @@ describe('S7: the 512-connection cap fits staging\'s 384m (B37)', () => {
 });
 
 describe('S6: a slow reader (a measurement; run with POLY_MEASURE_S6=1)', () => {
+  // POLY-221 C8, why it skips by default: it records how long the server keeps a slow reader (record('S6')), it asserts no bound, and it
+  // runs up to 150 s of 20 s waits. A gate run skips it on purpose; run it with POLY_MEASURE_S6=1 when the server's timeouts change.
   it.runIf(process.env.POLY_MEASURE_S6 === '1')('a client that reads one byte every 20 s of a long pipelined answer: is the connection closed, and when?', async () => {
     const w = await run();
     const files = readdirSync(join(ROOT, 'apps/web/build/client/_app/immutable'), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.js'));

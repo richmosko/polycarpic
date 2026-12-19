@@ -31,7 +31,7 @@
     today: string;
     refusedDays?: Record<string, string>;
     refusals?: Record<string, Refusal>;
-    saved?: Record<string, { name: string; mask: string | null; added: boolean; feedStart: string | null }>;
+    saved?: Record<string, { name: string; mask: string | null; added: boolean; feedStart: string | null; already?: boolean }>;
     arriving?: Record<string, string>;
     disabled?: boolean;
     tried?: boolean;

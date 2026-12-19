@@ -123,8 +123,7 @@
     <div class="row-meta draft-mirror" role="status" id="held-{row.rawTransactionId}">
       <span class="icon"><Icon name="eye-off" class="" /></span>
       <span>
-        {#if 'feedStart' in held}Dated before {row.source.accountName}’s feed start (the bank feed’s start date), {longDate(held.feedStart)}.{:else}Dated after {row.source.accountName}’s feed ended, {longDate(held.feedEnd)}.{/if}
-        Its entries for that day are kept by hand, so this isn’t offered for posting. <a class="je-link underline underline-offset-2" href="/custodial-accounts">Where its entries come from</a>
+        {#if 'feedStart' in held}Dated before {row.source.accountName}’s feed start (the bank feed’s start date), {longDate(held.feedStart)}. Its entries for that day are kept by hand, so this isn’t offered for posting.{:else if 'feedEnd' in held}Dated after {row.source.accountName}’s feed ended, {longDate(held.feedEnd)}. Its entries for that day are kept by hand, so this isn’t offered for posting.{:else}{row.source.accountName} has no feed start (the bank feed’s start date). Its entries are kept by hand, so this isn’t offered for posting.{/if} <a class="je-link underline underline-offset-2" href="/custodial-accounts">Where its entries come from</a>
       </span>
     </div>
   {:else if before}

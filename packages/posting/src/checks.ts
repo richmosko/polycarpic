@@ -113,8 +113,8 @@ export interface ReviewRow {
   adjustmentMatch: { entryId: string; journalNumber: string; date: string; amount: string } | null;
   /** POLY-216 R8 (A2): the live opening balance on this row's account that is dated on or after the row, so posting it is refused. Computed on read. */
   beforeOpening: { journalNumber: string; date: string } | null;
-  /** POLY-220 V1: this row's account is kept by hand on the row's day, so it is held: listed with why, no Review, never posted. `feedStart` is the next range's start, `feedEnd` the end of the one before. */
-  held: { feedStart: string } | { feedEnd: string } | null;
+  /** POLY-220 V1: this row's account is kept by hand on the row's day, so it is held: listed with why, no Review, never posted. `feedStart` is the next range's start, `feedEnd` the end of the one before, `noRange` an account with no range. */
+  held: { feedStart: string } | { feedEnd: string } | { noRange: true } | null;
 }
 
 export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };

@@ -84,6 +84,7 @@ import {
   lookupBody,
   loweredMember,
   mapBody,
+  mapError,
   lowerMemberBody,
   member,
   memberParams,
@@ -513,7 +514,7 @@ export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'PATCH',
     path: '/api/v1/entities/{id}/provider-accounts/{pa}',
-    summary: 'Map a provider account to a custodial account, or unmap it (managers and owners). A map that opens a feed names its start; one that opens or ends a feed needs a fresh confirmation',
+    summary: 'Map a provider account to a custodial account, or unmap it, or add a custodial account for it and map it in one step (managers and owners). A create whose equal account is already mapped answers that mapping and adds nothing. A map that opens a feed names its start; one that opens or ends a feed needs a fresh confirmation',
     request: { params: providerAccountParams, body: mapBody },
     responses: {
       200: ok('Updated', providerAccount),
@@ -521,7 +522,7 @@ export const ROUTES: readonly ApiRoute[] = [
       401: unauthenticated,
       403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)'),
       404: refusal('not_found: no such account, or the caller may not map here'),
-      409: { description: "hand_entry_after (with the latest hand line's date and journalNumber), feed_open, feed_overlap or link_unavailable", schema: journalError },
+      409: { description: "hand_entry_after (with the latest hand line's date and journalNumber), feed_open, feed_overlap or link_unavailable; already_linked (with custodialAccountId and the stored feedStart) when a create replays onto its own account with another feed start", schema: mapError },
       415: notJson,
       422: refusal('future_date'),
       429: refusal('too_many'),

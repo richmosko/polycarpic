@@ -67,7 +67,7 @@
     "count_needs_review": { "type": "integer", "minimum": 0, "maximum": 100 },
     "count_not_attempted": { "type": "integer", "minimum": 0, "maximum": 100 },
     "count_failed": { "type": "integer", "minimum": 0, "maximum": 100 },
-    "refusal": { "type": "string", "enum": ["not_found", "step_up_required", "busy", "invalid", "hand_entry_after", "feed_open", "feed_overlap", "import_posted", "future_date", "link_unavailable"] },
+    "refusal": { "type": "string", "enum": ["not_found", "step_up_required", "busy", "invalid", "hand_entry_after", "feed_open", "already_linked", "feed_overlap", "import_posted", "future_date", "link_unavailable"] },
     "err": {
       "type": "object",
       "additionalProperties": false,

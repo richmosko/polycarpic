@@ -167,3 +167,18 @@ describe('Posted: a reconciliation adjustment', () => {
     expect(out).not.toContain('2 lines');
   });
 });
+
+describe('For review: a held row (POLY-221 C7)', () => {
+  const heldRow = (held: unknown): ReviewRow => ({ ...split, proposal: { kind: 'none' }, held } as unknown as ReviewRow);
+  it('a mapped account with no ranges reads the no-feed-start line, with no Review and no Post  [red if: it falls into the feed-ended text, or is offered]', () => {
+    const out = text(render(DraftRow, { props: { row: heldRow({ noRange: true }), canPost: true, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing, entryHref: (id: string) => `/transactions?entry=${id}` } }).body);
+    expect(out).toContain('Primary Checking has no feed start (the bank feed’s start date). Its entries are kept by hand, so this isn’t offered for posting. Where its entries come from');
+    expect(out).not.toContain('feed ended');
+    expect(out).not.toContain('Review');
+    expect(out).not.toMatch(/>Post</);
+  });
+  it('the dated cases keep their words  [red if: the dated text changed]', () => {
+    expect(rowText(heldRow({ feedStart: '2026-10-01' }), true)).toContain('Dated before Primary Checking’s feed start (the bank feed’s start date), ');
+    expect(rowText(heldRow({ feedEnd: '2026-08-31' }), true)).toContain('Dated after Primary Checking’s feed ended, ');
+  });
+});
