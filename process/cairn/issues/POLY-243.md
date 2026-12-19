@@ -1,7 +1,7 @@
 ---
 id: POLY-243
 title: Chart of accounts: five top levels
-status: backlog
+status: in-progress
 milestone: POLY-M2c
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: [ux, ledger, tax]
 priority: P2
 pr: null
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 Requested by the Principal, 2026-12-17: the top level of the chart is too complicated. It should be Assets, Liabilities, Equity (Capital), Income and Expenses, with Investment Expenses, Deductible Expenses and Non-Deductible Expenses as accounts under Expenses.
@@ -27,3 +27,11 @@ Decisions for the Principal at its start: the number the Expenses level gets, an
 - [ ] The group rules still hold one level down: where a category may be added or moved, and which tax tags are allowed.
 - [ ] Balances and totals read the same before and after on every screen, with a total for Expenses.
 - [ ] Pickers, the balance sheet map, exports and drawings follow the new shape.
+
+## Comments
+
+### @team-lead — 2026-12-19
+
+Feature started. Branch: `feature/poly-243-five-top-levels`. Full loop under the Principal's grant (2026-12-19): the lead makes the loop's decisions and records them, except the three decisions named in this issue, the migration (shown to the Principal before it is built) and any risk that needs accepting. The merge waits for the Principal's word after an executive summary.
+
+Order: architect and ux-designer prepare the three decisions (options, mechanics, a recommendation each); the Principal decides one at a time; then the ruling, seceng's conditions, qa's tests first, the build, Validate. POLY-239 to POLY-242 follow as their own loop on the new shape and are out of scope here.

@@ -15,9 +15,17 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-256 (CI: chromium shard 2 headroom) merged 2026-12-19 via PR [#266](https://github.com/richmosko/polycarpic/pull/266) — INFRA 1.3.70, no migration; no follow-ups._
+- **Feature:** Chart of accounts: five top levels
+- **Issue:** POLY-243 (cairn)
+- **Milestone:** POLY-M2c
+- **Branch:** `feature/poly-243-five-top-levels`
+- **Started:** 2026-12-19
+- **Goal:** Assets, Liabilities, Equity, Income and Expenses as the only top levels, with the three expense groups under Expenses and no posted entry or hash changed.
+- **Status:** In Progress (Full loop; the Principal's three decisions first)
 
-- **Next:** POLY-239 to POLY-243 as one loop on the Principal's go-ahead; its final commit closes POLY-M2c.
+- **Next:** POLY-239 to POLY-242 as one Standard loop on the Principal's go-ahead; its final commit closes POLY-M2c.
+
+- **Before it:** POLY-256 (CI: chromium shard 2 headroom) merged 2026-12-19 via PR [#266](https://github.com/richmosko/polycarpic/pull/266) — INFRA 1.3.70, no migration; no follow-ups.
 
 - **Before it:** POLY-221 (Feeds follow-ups) merged 2026-12-19 via PR [#265](https://github.com/richmosko/polycarpic/pull/265) — DESIGN 0.67.0, no migration; follow-up on POLY-256; read back on staging 2026-12-19 (c1c2bad).
 
