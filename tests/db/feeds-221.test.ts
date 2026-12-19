@@ -203,6 +203,21 @@ describe('C1 create and map in one command', () => {
     expect([total(w.e), total(b.e)]).toEqual([inA, inB]);
   });
 
+  it('SC5, a non-member of B: a manager of A alone sends B\'s provider account under A with a body equal to B\'s mapping: 404, nothing created; RLS hides B\'s row even with the entity bind gone  [red if: the match reads past RLS]', async () => {
+    const b = await world(db);
+    const bManager = nextManager(b);
+    const bPa = providerAccountOf(db, b.e, b.connection, null, `c1-nb-${++seq}-${b.e.slice(0, 8)}`);
+    const name = `Outside ${seq}`;
+    const made = await mapRoute(b, bManager.handle, bPa, body(name));
+    expect(made.status, made.text).toBe(200);
+    const aOnly = nextManager(w);
+    expect(n(`SELECT count(*) FROM public.membership WHERE entity_id = '${b.e}' AND user_id = '${aOnly.id}'`), 'the fixture: no seat in B').toBe(0);
+    const [inA, inB] = [total(w.e), total(b.e)];
+    const r = await mapRoute(w, aOnly.handle, bPa, body(name));
+    expect([r.status, r.body?.code], r.text).toEqual([404, 'not_found']);
+    expect([total(w.e), total(b.e)]).toEqual([inA, inB]);
+  });
+
   it('SC6: an equal replay with another feed start is 409 already_linked with the account and its stored start; one account, the range unchanged, no audit event  [red if: the kept account is mapped again (200)]', async () => {
     const pa = freshPa();
     const name = `Start ${seq}`;
