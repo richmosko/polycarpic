@@ -19,7 +19,7 @@ Claims not measured on this tree are tagged **(unmeasured)**; each names the tes
 | C7 / Q2 | Payee and memo text | **Cleaned at the writer** with `cleanBankText` (control and bidi removed, NFC) **before** the ordinal, the hash and the INSERT (L6); then **refused** (`row_field`) if over 200 / 500 code points. Never cut: a cut changes identity. |
 | C8 | DB transaction around the call | **Kept inside the `withSystem` transaction** for this issue, bounded by the run deadline (60 s). POLY-77 splits read, fetch-and-parse, and write when the real network fetch arrives. |
 | C9 | Account discovery; test transport | Web stays off the socket (link-time accounts are constants). `kind: 'accounts'` is reserved in the header union, not implemented. Tests inject a transport; **no shipped entrypoint has an in-process fallback** in any `APP_ENV`. |
-| I5 / L7 | Memory limit | **`mem_limit: 128m`** to start. The measured peak decides: limit ≥ peak + 32 MiB. Over 128m and up to 200m is the lead's call; a measured peak above 200 MB goes to the Principal. See §6 on why 128m is tight. |
+| I5 / L7 | Memory limit | **`mem_limit: 160m`** (see "Memory limit" below); 128m was the starting figure. The measured peak decides: limit ≥ peak + 32 MiB. Over 128m and up to 200m is the lead's call; a measured peak above 200 MB goes to the Principal. See §6 on why 128m is tight. |
 | I6 | Staging and prod | **Both in this loop**, uid 10008 (prod) / 10108 (staging), one policy edit shipped through `install.sh` (the no-rollback window applies once). |
 | I7 | Health check | **Ping frame on the socket**: `["CMD", "/app/bin/polycarpic", "parser", "health"]`, interval 60 s, timeout 5 s. No child is started for a ping. |
 | Q3 | Duplicate `providerTxnId` in one answer | **Refused**: `row_duplicate`, the whole batch fails (Addendum 1). Across runs a repeated id stays a counted `duplicate` (`ON CONFLICT`). POLY-77 re-measures before an OFX parser ships (banks are known to reuse FITIDs). |
@@ -78,8 +78,8 @@ parser:                                   # staging: user 10108:10108, host dir 
   network_mode: none
   environment: { PARSER_SOCKET: /run/parser/parser.sock }
   volumes: ["/srv/polycarpic/parser-prod:/run/parser"]
-  mem_limit: 128m
-  memswap_limit: 128m                     # SC3: equal to mem_limit
+  mem_limit: 160m
+  memswap_limit: 160m                     # SC3: equal to mem_limit
   pids_limit: 32                          # SC3: a gate
   ipc: none                               # SC3
   cpus: 1                                 # SC3
@@ -95,7 +95,7 @@ worker:  # adds
 - Host dir: `provision.sh` `data_dirs` creates `/srv/polycarpic/parser-prod` `10008:10002` and `parser-staging` `10108:10102`, mode **2750** (setgid: the socket inherits the worker's group); `provision-check.sh` checks owner and mode. The server unlinks a stale socket, listens, then `chmod 0660`. The worker's group can traverse and connect, not create; the other project's worker cannot reach it (TB-10).
 - Connecting through the `:ro` mount **(unmeasured: Linux checks `EROFS` for regular files, directories and links, not sockets)**; image test P10 proves it. If it fails, the worker mount is rw and the 2750 mode still denies creation.
 - ops: `LONG_RUNNING`, `GIDS`, `STOP_SERVICES`, `APP_SERVICES`, the status line, `provision*.sh` service lists, `deploy-real` counts: devops's list in `inventory-infra.md` §4 stands. Backup and drill never read the socket dir.
-- Budget: +128m in each project, box limits about 7.16 GB of 8 GB.
+- Budget: +160m in each project, box limits about 7.22 GB of 8 GB.
 
 ## 5. Seams the build and the tests start from
 
