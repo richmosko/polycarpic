@@ -173,13 +173,19 @@ describe('requests', () => {
   });
 });
 
+/**
+ * SC12: on Linux the server refuses a child until its oom_score_adj reads 1000, so a tests-only child does what child.ts does first.
+ * A Mac has no oom_score_adj and passes the check over, which is why these children answered there and not on the Linux runner.
+ */
+const OOM_FIRST = "import { writeFileSync as setOom } from 'node:fs'; try { setOom('/proc/self/oom_score_adj', '1000'); } catch {}\n";
+
 describe('the child (§5 child.ts)', () => {
   it('a child that runs out of its 32 MB heap is parser_crashed, and the server answers the next request [red if: no heap cap, or the crash takes the server]', async () => {
     const { serve } = await import('./main.ts');
     const path = sockPath();
     const f = join(mkdtempSync(join(dir, 'child-')), 'heap.mjs');
     // JS objects, not Buffers: the V8 flag bounds these (Buffers are the cgroup's, image job)
-    writeFileSync(f, 'const keep = []; for (;;) keep.push({ a: [1, 2, 3, 4], s: String(keep.length) });\n');
+    writeFileSync(f, OOM_FIRST + 'const keep = []; for (;;) keep.push({ a: [1, 2, 3, 4], s: String(keep.length) });\n');
     const srv: { close(): Promise<void> } = await (serve as any)(path, { childScript: f });
     try {
       const id = randomUUID();
@@ -315,7 +321,7 @@ describe('SC7: the server relays, holds nothing, and trusts nothing either side 
     const { serve } = await import('./main.ts');
     const path = sockPath();
     const f = join(mkdtempSync(join(dir, 'child-')), 'child.mjs');
-    writeFileSync(f, src);
+    writeFileSync(f, OOM_FIRST + src);
     const srv: { close(): Promise<void> } = await (serve as any)(path, { childScript: f, ...opts });
     return { path, close: () => srv.close() };
   }

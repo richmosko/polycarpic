@@ -35,7 +35,8 @@ test.describe('POLY-204 Sync now: the owner', () => {
     await expect(pending.getByText('Syncing', { exact: true }).first()).toBeVisible();
     await expect(pending.getByTestId('sync-now')).toHaveAttribute('aria-busy', 'true');
     const done = card(page, ids().done);
-    await expect(done.getByText(/^Last sync (today|yesterday), \d{1,2}:\d{2}\s?[AP]M:/)).toBeVisible();
+    // the batch is 2 h old: before 02:00 that is the day before, which dayOf gives as a date ("Dec 18"), never "yesterday"
+    await expect(done.getByText(/^Last sync (today|[A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s?[AP]M:/)).toBeVisible();
     await expect(done.getByText('3 new', { exact: true })).toBeVisible();
     await expect(done.getByTestId('sync-result')).toHaveCount(0);
   });
