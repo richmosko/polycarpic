@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-16
+updated: 2026-12-19
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -146,3 +146,7 @@ From POLY-225 (2026-12-16):
 
 1. The metrics folder on the Mac Mini was reconnected to the `metrics` branch with `ensure_metrics_worktree.py`, and every record kept locally since 2026-12-09 is on origin (b23fe250). Still to do here: `/finish-feature` says so when the folder is not a worktree. Likely cause, not proven: the SessionStart hooks run side by side, so the receiver recreates the folder while the script has it moved aside, `git worktree add` refuses, and the hook sends its errors to /dev/null. Run the two in turn and keep the error.
 2. From POLY-189: `test_print_pdf_cleanup` failed once in run 47799009252 (DevTools endpoint, 20 s); a second time makes it a class. The staging runbook's Docker dry-run needs sudo on the simulated install (INFRA §8, if the step is written there).
+
+### @team-lead — 2026-12-19
+
+Item 2 (test_otel_receiver_hardening never-binds race) was fixed in POLY-256 at 8d8fd2877 after it failed twice in run 50533554311; cause confirmed by a planted slow child.

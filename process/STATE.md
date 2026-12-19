@@ -15,13 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** CI: chromium shard 2 headroom
-- **Issue:** POLY-256 (cairn)
-- **Milestone:** POLY-M2c
-- **Branch:** `feature/poly-256-chromium-shard-headroom`
-- **Started:** 2026-12-19
-- **Goal:** no chromium CI step above 70% of its leg-guard line, and a stated plan for the tests/db battery at 850 s.
-- **Status:** In Progress (Light loop; devops-engineer builds, qa-engineer verifies)
+_None. POLY-256 (CI: chromium shard 2 headroom) merged 2026-12-19 via PR [#266](https://github.com/richmosko/polycarpic/pull/266) — INFRA 1.3.70, no migration; no follow-ups._
 
 - **Next:** POLY-239 to POLY-243 as one loop on the Principal's go-ahead; its final commit closes POLY-M2c.
 

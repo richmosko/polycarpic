@@ -1,7 +1,7 @@
 ---
 id: POLY-256b
 title: CI headroom: times and verdict
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-256
 blocked_by: []
