@@ -42,3 +42,10 @@ SC1 to SC3 are the three seams already assigned to qa-221 plus the assertions ab
 - **Condition SC6 (added):** an equal replay with another feedStart answers 409 `feed_open`, and leaves one account, an unchanged range and no audit event. *Plant:* the 202af7c04 form, which maps the kept account again. It answers 200: red.
 
 **Verdict at 202af7c04: pass with conditions SC1 to SC6.** SC6 needs the L2 rule above built first.
+
+## Delta 642a3b4a2 (the L2 rule built)
+
+- **L2: fixed.** When the fields are equal and a `feedStart` differs from `open_start`, the code throws `LedgerInputError('feed_open')` before any write (feeds.ts:163). The route answers 409 through answerJournalRefusal (journal.ts:54) and logs `map_refused` with `feed_open`. The transaction rolls back, and nothing had been written before the throw. Both sides of the date comparison are `YYYY-MM-DD` text (`z.iso.date()` and `starts_on::text`). An equal mapping with no open range and a `feedStart` sent also answers `feed_open`, which is acceptable: nothing is written.
+- **L1 to L3 are all closed.** SC6's plant is now the 202af7c04 form, which maps the kept account again.
+
+**Verdict at 642a3b4a2: pass with conditions SC1 to SC6.** The final verdict line waits for qa-221's plants on the built tree.
