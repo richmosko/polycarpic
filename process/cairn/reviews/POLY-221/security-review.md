@@ -49,3 +49,9 @@ SC1 to SC3 are the three seams already assigned to qa-221 plus the assertions ab
 - **L1 to L3 are all closed.** SC6's plant is now the 202af7c04 form, which maps the kept account again.
 
 **Verdict at 642a3b4a2: pass with conditions SC1 to SC6.** The final verdict line waits for qa-221's plants on the built tree.
+
+## Delta 29eb957c0 (the L2 final form)
+
+- A replay whose fields are equal and whose `feedStart` differs now answers 409 `already_linked`, still before any write (feeds.ts:163-165). The body carries `custodialAccountId` and the stored open `feedStart`, the latter absent when no feed is open. The error is thrown only after the standing check (a manager on an unlocked seat), the entity-scoped lock and the RLS read bound to `entityId`. Both values belong to the caller's own entity, and a manager already reads them on GET provider-accounts and on the custodial page. So the refusal discloses nothing new, and a non-manager or another entity's id still gets the one 404 first. The map_refused line carries the code only, never the id or the date. **L2 closed.** SC6 now expects 409 `already_linked` with those two fields, and its plant is still the 202af7c04 form.
+
+**Verdict at 29eb957c0: pass with conditions SC1 to SC6.** The final verdict line waits for qa-221's plants on the built tree.
