@@ -35,10 +35,14 @@ const body = (rows: unknown[]) => rows.map((r) => JSON.stringify(r) + '\n').join
 async function start(extraEnv: Record<string, string> = {}, path = sockPath()): Promise<{ path: string; proc: ChildProcess }> {
   const proc = spawn('sh', [BIN, 'parser'], { env: { ...BASE_ENV(), PARSER_SOCKET: path, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
   procs.push(proc);
+  // Ready is the server's own parser.started line, printed after listen(): the socket file exists from bind(), before listen, and a connect
+  // in that gap is refused (ECONNREFUSED on a loaded Linux runner, POLY-221).
+  let out = '';
+  proc.stdout!.on('data', (d: Buffer) => { out += d.toString('utf8'); });
   const t0 = Date.now();
   while (Date.now() - t0 < 10_000) {
     if (proc.exitCode !== null) throw new Error(`parser exited ${proc.exitCode}`);
-    if (existsSync(path) && statSync(path).isSocket()) return { path, proc };
+    if (out.includes('"event":"parser.started"') && existsSync(path) && statSync(path).isSocket()) return { path, proc };
     await new Promise((r) => setTimeout(r, 50));
   }
   throw new Error('the parser did not listen within 10 s');
@@ -347,7 +351,10 @@ process.stdin.on('data', async (c) => {
       const r = await exchange(s.path, Buffer.concat([frame(JSON.stringify(tx())), frame(body([ROW]))]));
       expect(r.closed).toBe(true);
       expect(Math.max(...r.sizes), 'no frame over 65,536 reached the worker').toBeLessThanOrEqual(65_536);
-      expect(r.frames.length, 'only the head got through').toBe(1);
+      // The relay parses a pipe read before it writes it: when the head and the oversize prefix share one read (writes coalesce under load),
+      // the socket is destroyed before the head is relayed. Either way nothing but the head may reach the worker.
+      expect(r.frames.length, 'at most the head got through').toBeLessThanOrEqual(1);
+      expect(r.frames.every((f) => f.ok === true), 'any frame that got through is the head').toBe(true);
     } finally { await s.close(); }
   }, 20_000);
   it('a child total over 16 MiB in legal frames: killed and the socket destroyed before end [red if: the server does not count its total]', async () => {
