@@ -22,3 +22,18 @@ Positive cases: the three-shard copy and a four-shard copy both pass with no edi
 
 `tests/ci/ci-e2e.test.ts` pinned the leg names as exactly `chromium-1, chromium-2, rate-limit`; it now pins the shape
 `chromium-1..N, rate-limit`, so a shard count change needs no edit there either.
+
+## The e2e filter rule (devops-256, e602ae952), planted by hand
+
+The PR's first run (50527642873) skipped e2e: a ci.yml-only change set no `e2e` output. e602ae952 adds ci.yml,
+`infra/ci/(leg-budget.mjs|slot-waits.mjs|budgets.json)` and `apps/web/playwright.config.ts` to the `e2e` key in
+`infra/ci/changes.mjs`. Each plant removed one entry from the `e2e` line only (line 122), ran
+`tests/ci/changes.test.ts`, and restored the file.
+
+| Plant (removed from the `e2e` key) | Red in tests/ci/changes.test.ts |
+|---|---|
+| `/^\.github\/workflows\/ci\.yml$/` | `.github/workflows/ci.yml -> {db,ci,e2e}` (1 of 123) |
+| `/^infra\/ci\/(leg-budget.mjs\|slot-waits.mjs\|budgets.json)$/` | the leg-budget, slot-waits and budgets.json rows (3 of 123) |
+| `/^apps\/web\/playwright\.config\.ts$/` | `apps/web/playwright.config.ts -> {node,e2e}` (1 of 123) |
+
+Restored: 123 of 123 pass. On the four-shard layout (9e94fc445) e2e-shards, ci-e2e and changes pass, 166 of 166, with no edit to the shard test.

@@ -17,8 +17,8 @@ From POLY-221 (qa-221, reviews/POLY-221/suite-times.md): the chromium-2 CI step 
 
 ## Acceptance criteria
 
-- [ ] No chromium CI step runs above 70% of its leg-guard line on three consecutive main runs.
-- [ ] The tests/db local battery has a stated plan when it passes 850 s.
+- [x] No chromium CI step runs above 70% of its leg-guard line on three consecutive main runs. Proof: `process/cairn/reviews/POLY-256/suite-times.md` (four shards, highest step 4.93 min over 50530773298, 50532165590, 50533554311), layout pinned by `tests/ci/e2e-shards.test.ts`.
+- [x] The tests/db local battery has a stated plan when it passes 850 s. Proof: `process/cairn/reviews/POLY-256/db-plan.md`.
 
 ## Comments
 
