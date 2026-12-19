@@ -66,3 +66,11 @@ Feature started. Branch: `feature/poly-221-feeds-follow-ups`. First reading of t
 ### @team-lead — 2026-12-18
 
 Lead's decisions under the Principal's grant (2026-12-19). C1: option B of `reviews/POLY-221/c1-design.md`, create and map in one PATCH matched on the provider account under an advisory lock; no migration. Chosen over an idempotency key because it also holds for two tabs and two members, which is the normal case with live feeds, and leaves no stored key to sweep. seceng reviews it at the exact sha. C6: read-only count on staging 2026-12-19 is 0 accounts showing an unlinked connection; the read-side fix is built anyway.
+
+### @team-lead — 2026-12-18
+
+Lead's rulings under the Principal's grant (2026-12-19), C1 after seceng's review (`reviews/POLY-221/security-review.md`):
+- L1 and L3 fixed at 202af7c04 (entity id in the lock key; `custodial.created` logged).
+- L2, final form: a replay with equal account fields and a different feed start answers 409 with its own refusal code `already_linked` (not `feed_open`, whose card text is false here; not 200, which would drop the changed start silently). It writes nothing, keeps the one account, and carries the existing account id and its stored feed start. A replay with the same or no start answers 200. The card's text is designer-221's ruling in `design.md`. SC6 asserts the new code. My earlier L2 ruling (run the normal map with the new start) is withdrawn: the definer treats a re-map to the same account as a no-op.
+- The dashboard's "Fed N ago" keeps reading the range's own connection: it reports when data arrived.
+- Designer's rulings for C2, C3, C4, C5 and C7 in `design.md` accepted as written; C5 is chevron left.
