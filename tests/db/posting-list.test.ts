@@ -45,6 +45,9 @@ describe('a card without exactly one liability account (addendum 12, seceng cond
       const card = await cardWith(w, liabilities);
       const row = rowOf(await load(w, 'manager'), card.r);
       expect([row.blocked, row.ready, row.lockedAccount]).toEqual(['card_account_missing', false, null]); // POLY-65 Addendum 4 (A): a card, not an unlinked row
+      // POLY-221 C7: the card has no feed range either, and the no-range hold must not take it over: G5's own code answers, the row is not held
+      expect(count(db, `SELECT count(*) FROM public.custodial_feed_range WHERE custodial_account_id = '${card.custodial}'`), 'the fixture: no range').toBe(0);
+      expect((row as { held?: unknown }).held ?? null, 'not the C7 hold').toBeNull();
       expect(await asUser(w.manager, async (_q, tx) => (await lockedLegAccounts(tx, w.e, [card.custodial])).get(card.custodial) ?? null)).toBeNull();
       const a = await post(w, w.manager, { rows: [rowRef(card.r)], lines: [debit(w.expenses, '12.00')] });
       expect([a.status, a.body], a.text).toEqual([422, { code: 'gate_failed', gate: 'G5' }]);
