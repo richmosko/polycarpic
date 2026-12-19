@@ -123,6 +123,6 @@ describe('the log line', () => {
     (e as any).message = 'QA196MARKER';
     H.ingestImpl = async () => { throw e; };
     const { log } = await runPoll();
-    expect(JSON.stringify(log.error.mock.calls, (_k, v) => (v instanceof Error ? { message: v.message, ...v } : v))).not.toContain('QA196MARKER');
+    expect(JSON.stringify(log.error.mock.calls, (_k, v) => (v instanceof Error ? { ...v, message: v.message } : v))).not.toContain('QA196MARKER');
   });
 });

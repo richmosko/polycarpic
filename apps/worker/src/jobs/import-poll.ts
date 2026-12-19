@@ -66,7 +66,8 @@ function failureFields(e: unknown): Fields {
 
 /** No socket configured: every run fails `parser_unavailable`. Never a parse in this process (POLY-196 C9). */
 export const NO_PARSER: ParserTransport = {
-  exchange: async () => {
+  // eslint-disable-next-line require-yield -- an exchange that never yields: it fails before a frame
+  exchange: async function* () {
     throw new ImportFailure('parser_unavailable');
   },
 };

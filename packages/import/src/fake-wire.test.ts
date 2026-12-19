@@ -48,7 +48,7 @@ describe('the fakes cross as bytes and come back unchanged', () => {
   it('every persona\'s two-year input is under PARSER_INPUT_MAX_BYTES with room (largest measured 421,153 B) [red if: a persona outgrows the cap]', async () => {
     const two = { from: '2024-12-18', to: '2026-12-18' };
     for (const [id, profile] of Object.entries(PERSONAS)) {
-      const r = await through(personaAdapter(profile as never, NEVER), (profile as { accounts: { ref: string }[] }).accounts.map((a) => a.ref), two);
+      const r = await through(personaAdapter(profile as never, NEVER), (profile as unknown as { accounts: { ref: string }[] }).accounts.map((a) => a.ref), two);
       expect(r.maxBytes, id).toBeLessThan(PARSER_INPUT_MAX_BYTES / 4);
     }
   });

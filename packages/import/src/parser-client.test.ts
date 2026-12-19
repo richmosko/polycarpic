@@ -30,7 +30,7 @@ function readRequest(c: Socket): Promise<{ header: any; body: Buffer }> {
   return new Promise((resolve, reject) => {
     let buf = Buffer.alloc(0);
     const frames: Buffer[] = [];
-    c.on('data', (d) => {
+    c.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       while (frames.length < 2 && buf.length >= 4 && buf.length >= 4 + buf.readUInt32BE(0)) {
         const len = buf.readUInt32BE(0);
