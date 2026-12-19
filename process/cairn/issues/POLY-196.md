@@ -17,10 +17,10 @@ Provider responses and uploaded files are parsed in a separate compose service w
 
 ## Acceptance criteria
 
-- [ ] The sandbox container has no secret file, no network and no database socket; it runs read-only as a non-root user.
-- [ ] Malformed and oversized inputs are refused at the writer, with a counted, visible failure.
-- [ ] Every row is validated by the worker's writer before any database write.
-- [ ] Memory use of the added container is measured and recorded (guess 100 to 200 MB).
+- [x] The sandbox container has no secret file, no network and no database socket; it runs read-only as a non-root user. — tests/infra/image/parser-sandbox.test.ts: P3: inspect shows no network, read-only root, ALL dropped, no-new-privileges, and the socket dir as the one mount
+- [x] Malformed and oversized inputs are refused at the writer, with a counted, visible failure. — packages/import/src/writer.test.ts: every row is checked: three bad rows of five are counted, the first named by index and field, never by value
+- [x] Every row is validated by the worker's writer before any database write. — tests/db/import-writer.test.ts: N rows then a pause: zero INSERT attempts while paused; then a refusal frame: zero ever, and the code is the refusal's
+- [x] Memory use of the added container is measured and recorded (guess 100 to 200 MB). — tests/infra/image/parser-sandbox.test.ts: 8 MiB answers, the server lives, and the peaks are recorded
 
 ## Comments
 
