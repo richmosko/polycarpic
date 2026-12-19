@@ -1,7 +1,7 @@
 ---
 id: POLY-221
 title: Feeds follow-ups
-status: backlog
+status: in-progress
 milestone: POLY-M2c
 parent: null
 blocked_by: []
@@ -42,3 +42,7 @@ From POLY-196, test weaknesses to fix here:
 - `failure-reason.test.ts` uses a hand-copied list of the 15 codes, so a new code leaves it green; read the list from `failure.ts`.
 - The SC7 connection-deadline isolating case may prove nothing on Linux.
 - tests/db whole battery: 762 s locally against the 900 s cap (727 s at POLY-204); CI splits it in three at 8 min each.
+
+### @team-lead — 2026-12-18
+
+Feature started. Branch: `feature/poly-221-feeds-follow-ups`. First reading of the parser on the staging box (2026-12-19 03:58Z, release 2c02d3c7): 27.5 MiB of 160 MiB at rest, 4 pids; record it in `process/cairn/reviews/POLY-196/memory.md` in this loop.
