@@ -323,7 +323,7 @@ describe('SC7: the server relays, holds nothing, and trusts nothing either side 
     const f = join(mkdtempSync(join(dir, 'child-')), 'child.mjs');
     writeFileSync(f, OOM_FIRST + src);
     const srv: { close(): Promise<void> } = await (serve as any)(path, { childScript: f, ...opts });
-    return { path, close: () => srv.close() };
+    return { path, close: () => srv.close(), server: (srv as unknown as { server: import('node:net').Server }).server };
   }
   /** A child that reads its request, then writes the head, then runs `then` (string of JS; `w(o)` writes one frame, `id` is the request's). */
   const child = (then: string) => `
@@ -394,4 +394,23 @@ process.stdin.on('data', async (c) => {
       expect(free, 'the stalled reader was dropped within 20 s').toBe(true);
     } finally { await s.close(); }
   }, 40_000);
+  // Isolating case (seceng @ 34655431c: a check covered by a second needs a case only it can pass). A child deadline that lands on a frame
+  // boundary answers parser_timeout with sock.end(), which waits on a worker that never reads: the slot is free, but the socket and its
+  // unsent bytes stay. Only the connection deadline (read + child) destroys it. Frames are exactly 65,536 bytes so the relay pauses on a boundary.
+  it('a stalled reader\'s socket is destroyed by the connection deadline, even after a child timeout answered on a frame boundary [red if: the connection deadline is removed]', async () => {
+    const s = await withChild(child(`const row = { m: 'm'.repeat(65_524) }; const go = () => { for (;;) { if (!w(row)) return process.stdout.once('drain', go); } }; go();`), { childDeadlineMs: 1_000, readDeadlineMs: 1_000 });
+    try {
+      const c = connect(s.path);
+      await new Promise((r) => c.on('connect', r));
+      c.on('error', () => undefined);
+      c.write(Buffer.concat([frame(JSON.stringify(tx())), frame(body([ROW]))]));
+      c.pause(); // never reads
+      const open = () => new Promise<number>((r) => s.server.getConnections((_e, n) => r(n)));
+      const t0 = Date.now();
+      while (Date.now() - t0 < 8_000 && (await open()) > 0) await new Promise((x) => setTimeout(x, 100));
+      const left = await open();
+      c.destroy();
+      expect(left, 'the server holds no socket 8 s after a 2 s connection deadline').toBe(0);
+    } finally { await s.close(); }
+  }, 30_000);
 });

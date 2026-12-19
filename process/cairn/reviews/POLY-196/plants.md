@@ -18,11 +18,31 @@ A plant is a fault put into the code under test. It is run against the named tes
 | SC5 | `exempt` includes Draining (Addendum 4, SC5 @ bbea08dc6) | same | 563c25928 | (15) a ping in Draining: a new ppid-1 process at the old pid is residue |
 | SC7 | frame cap removed (server relays a 65,537-byte frame) | `apps/parser/src/server.test.ts` | build 0e9f42b1f to acc3eebac (sha not recorded) | "a child frame over 65,536 bytes": max frame size ≤ 65,536. Green until that assertion was added |
 | SC7 | 16 MiB total count removed | same | as above | "a child total over 16 MiB": no end reached the worker |
-| SC7 | connection deadline removed | same | as above | **stays green**: the child deadline also frees the server, so no test tells them apart. Design note, not a gap in the guard |
+| SC7 | connection deadline removed | same | as above | the stalled-reader case stays green: the child deadline also frees the server. See the isolating case below |
 | SC12 | child OOM-score read skipped (`oomReady` returns true) | image test | 563c25928 | "a child that does not set its OOM score to 1000 is refused before a byte is piped" |
 | SC12 | server holds the whole body before piping | image test (memory gate) | 563c25928 | "the server's own peak is flat: 8 MiB minus 1 MiB is under 10 MiB": the plant measured +15.6 to +18.6 MiB; ten clean runs measured +3.4 to +6.7 |
 
-## Not run as a plant
+## Second round, on the branch head (lead's order: one plant per remaining condition)
+
+Every plant below was run on tree 199fb4a82. The image was rebuilt from that tree, and the database cases ran on a fresh test Postgres. Each was reverted, with a clean `git status` read after. The control (no plant) passed for each image and database plant.
+
+| SC | Plant (fault put in) | Test | Commit | Red assertion |
+|---|---|---|---|---|
+| SC3 | `pids_limit: 32` deleted from staging's parser service | image test | 199fb4a82 | "P12: the task limit holds (a spawn past it fails EAGAIN)" |
+| SC4 | `process.umask(0o117)` before listen becomes `0o002` | `apps/parser/src/server.test.ts` | 199fb4a82 | "a plain environment starts and listens, with the socket 0660" |
+| SC6 | the client drops the `end.rows` comparison | `packages/import/src/parser-client.test.ts` | 199fb4a82 | "end.rows above the rows counted", "end.rows below", "end.rows not an integer", "a second head" (4 red) |
+| SC7 | body cap removed (`bodyLen > PARSER_INPUT_MAX_BYTES` check deleted) | `apps/parser/src/server.test.ts` | 199fb4a82 | "a body prefix over 8 MiB is input_too_large from the prefix alone, no body sent". This is the 8 MiB + 1 refusal |
+| SC7 | connection deadline's timer does nothing | `server.test.ts`, new isolating case (pushed with this record) | 199fb4a82 + the case | "a stalled reader's socket is destroyed by the connection deadline, even after a child timeout answered on a frame boundary": `expected 1 to be +0` sockets held 8 s after a 2 s deadline. Red 3 of 3 with the plant, green 3 of 3 without |
+| SC8 | each row is validated and written as it arrives (an `onRow` hook in the client, set by `ingest`) | `tests/db/import-writer.test.ts`, SC8 section | 199fb4a82 | "N rows then a pause: zero INSERT attempts while paused …": `no INSERT before end: expected 5 to be +0`. The control case went red too (it times out) |
+| SC9 | the worker logs `err` for every failure, an ImportFailure included | `apps/worker/src/jobs/import-poll-failure.test.ts` | 199fb4a82 | "an ImportFailure is logged without its err.message (SC9)" |
+| SC10 | `ingest.ts` imports `parseInput` from `@poly/parse` | `tests/layers` | 199fb4a82 | "outside packages/parse, only apps/parser imports parseInput" (also "web: its vitest tests run alone", a knock-on) |
+| SC11 | the `DATABASE_*` start refusal deleted | `apps/parser` units | 199fb4a82 | "with any DATABASE_* variable it refuses" |
+| SC12 | the line cap is `Number.MAX_SAFE_INTEGER` | `packages/parse` units | 199fb4a82 | "a line of exactly PARSER_LINE_MAX_BYTES is read; one byte more is ParseError", "one 8 MiB line with no newline is ParseError once the line passes the cap" |
+| SC13 | `polycarpic status` accepts NetworkMode `bridge` for the parser | `tests/infra/ops/test_status.py` | 199fb4a82 | `test_app_red_when_the_parsers_hardening_drifted` |
+
+**About the SC7 isolating case:** a child timeout that falls on a frame boundary is answered with `sock.end(parser_timeout)`, not a destroy. If the worker never reads, the socket stays open with its unsent bytes after the slot is free, and only the connection deadline (read + child) destroys it. The case writes 65,536-byte frames so the relay pauses on a boundary. On a system that reads the pipe in other chunk sizes the pause can fall mid-frame. That path ends in a destroy, so the case passes without proving anything there; it can never fail falsely. Measured on macOS only.
+
+## Not run as a plant (first round; the second round above covers each)
 
 - **SC3** (container pins), **SC4** (only the worker mounts), **SC11** (start refusal, exit 78), **SC13** (drift): covered by the guard, lint and image tests (P1–P15, P10, SC11 exit 78), each shown red first against the tree before the build. No fault was put into a built tree.
 - **SC6** (client trusts nothing per frame): `packages/import/src/parser-client.test.ts`, shown red first before the build (17 answer_invalid cases, caps, deadlines). No plant on the built client.
