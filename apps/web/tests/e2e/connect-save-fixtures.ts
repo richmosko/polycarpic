@@ -19,6 +19,7 @@ export const SAVE_ENTITIES = {
   untrack: 'Save Untrack Co',
   many: 'Save Many Co',
   limit: 'Save Limit Co',
+  linked: 'Save Linked Co', // POLY-221 C1: already_linked; no custodial account, so every card starts on Create
 } as const;
 export type SaveKey = keyof typeof SAVE_ENTITIES;
 /** One manager per Save test: the map route allows 10 PATCHes a minute per user, so tests that share a user would refuse each other's saves. Signed in by serve.ts. */

@@ -278,6 +278,49 @@ test.describe('New connection: a 429 in the middle of a Save', () => {
   });
 });
 
+test.describe('New connection: Save again on an account already added and linked (POLY-221 C1)', () => {
+  test('a lost answer, then another feed start and Save: 409 already_linked reads as saved with the stored start and the note; All 1 saved, Close only; one account  [red if: the window reads already_linked as a refusal, or a second account is made]', async ({ browser }) => {
+    const page = await as(browser, 'linked');
+    const sent = record(page);
+    const entity = ids().linked;
+    const { dialog, pa } = await toMap(page, 'linked', 'Persona 1');
+    for (const n of ['High-Yield Savings', 'Rewards Visa', 'Brokerage Cash']) await choiceOf(card(dialog, n), 'linked').selectOption({ label: 'Not tracked' });
+    const chk = card(dialog, 'Everyday Checking');
+    await expect(selected(chk, 'linked')).toHaveText('Create new account');
+    let lost = false;
+    await page.route(`**/provider-accounts/${pa['Everyday Checking']}`, async (r) => {
+      if (lost) return r.continue();
+      lost = true;
+      const committed = await r.fetch();
+      expect(committed.status(), 'the server committed the create-and-map').toBe(200);
+      return r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'internal' }) });
+    });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(chk.getByRole('alert')).toContainText('Everyday Checking may not have been added.');
+    const stored = daysAgo(PERSONA_DEPTH);
+    expect(await openFeed(entity, (await custodialId(entity, 'Everyday Checking'))!), 'the first Save went through').toEqual([stored]);
+    await earliest(chk).uncheck();
+    await feedStart(chk).fill(daysAgo(100));
+    const before = sent.length;
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    const again = sent.slice(before);
+    expect(again.map((s) => (s.body as { feedStart?: string }).feedStart), 'the second Save sends the new start').toEqual([daysAgo(100)]);
+    const note = chk.getByTestId('already-linked');
+    await expect(note).toHaveAttribute('role', 'note');
+    await expect(note).toHaveText(new RegExp(`^\\s*Everyday Checking was already added and linked\\. An earlier Save went through, so nothing was added twice and nothing changed\\. Its feed start stays ${longDate(stored)}\\. To change it, use Move feed start… on its card in Custodial Accounts\\.\\s*$`));
+    await expect(note.getByRole('link', { name: 'Custodial Accounts' })).toHaveAttribute('href', /\/custodial-accounts/);
+    await expect(dialog, 'the window stays open so the note is read').toBeVisible();
+    const top = dialog.getByRole('status').filter({ hasText: 'All 1 saved' });
+    await expect(top).toContainText('One account was already saved, so it stays as it was; its row says what that means.');
+    await expect(top).toBeFocused();
+    await expect(dialog.getByText('1 of 1 tracked · all saved')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true }).last()).toBeVisible();
+    expect(await sql(`SELECT name, count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}' GROUP BY name`), 'one account').toEqual([['Everyday Checking', '1']]);
+    expect(await openFeed(entity, (await custodialId(entity, 'Everyday Checking'))!), 'the start is unchanged').toEqual([stored]);
+  });
+});
+
 test.describe('Change accounts…: Create', () => {
   test('offers Create new account, preselected with no custodial account, and Save adds the account and opens its feed  [red if: Change accounts… has no Create]', async ({ browser }) => {
     const page = await as(browser, 'change');
