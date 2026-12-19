@@ -13,7 +13,7 @@ export type { ExportHeader, RecheckBody, RecheckCode, RecheckResult, LastExport,
 export { EXPORT_CONTENT_TYPE } from './export-types.ts';
 export * from './custodial.ts';
 export { adjustmentMatches, openingsBefore, heldInfo, type AdjustmentMatch, type OpeningBefore, type HeldInfo } from './review-reads.ts';
-export { mapProviderAccount, type MappedProviderAccount, moveFeedStart, feedPreview, heldRows, type HeldRow } from './feeds.ts';
+export { createAndMapProviderAccount, mapProviderAccount, type MappedProviderAccount, moveFeedStart, feedPreview, heldRows, type HeldRow } from './feeds.ts';
 // Named, not `export *`: createAccountAt stays inside the package (POLY-209 T5).
 export { GROUP_KEYS, chartTree, cleanAccountName, createAccount, renameAccount, editAccount, setAccountInactive, removeAccount, type GroupKey, type CreateAccountInput, type EditAccountInput } from './chart.ts';
 // POLY-212 §6: Move account (the preview, the move, the picker's hint) and its shapes.

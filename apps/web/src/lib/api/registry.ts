@@ -513,7 +513,7 @@ export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'PATCH',
     path: '/api/v1/entities/{id}/provider-accounts/{pa}',
-    summary: 'Map a provider account to a custodial account, or unmap it (managers and owners). A map that opens a feed names its start; one that opens or ends a feed needs a fresh confirmation',
+    summary: 'Map a provider account to a custodial account, or unmap it, or add a custodial account for it and map it in one step (managers and owners). A create whose equal account is already mapped answers that mapping and adds nothing. A map that opens a feed names its start; one that opens or ends a feed needs a fresh confirmation',
     request: { params: providerAccountParams, body: mapBody },
     responses: {
       200: ok('Updated', providerAccount),

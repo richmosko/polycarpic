@@ -30331,30 +30331,86 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "custodialAccountId": {
-                    "anyOf": [
-                      {
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                        "type": "string"
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "custodialAccountId": {
+                        "anyOf": [
+                          {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
-                      {
-                        "type": "null"
+                      "feedStart": {
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "type": "string"
                       }
-                    ]
+                    },
+                    "required": [
+                      "custodialAccountId"
+                    ],
+                    "type": "object"
                   },
-                  "feedStart": {
-                    "format": "date",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                    "type": "string"
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "create": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountType": {
+                            "enum": [
+                              "checking",
+                              "savings",
+                              "brokerage",
+                              "crypto_wallet",
+                              "credit_card",
+                              "tax_authority"
+                            ],
+                            "type": "string"
+                          },
+                          "institution": {
+                            "maxLength": 80,
+                            "minLength": 1,
+                            "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060\\u2066-\\u2069\\ufeff]*$",
+                            "type": "string"
+                          },
+                          "name": {
+                            "maxLength": 80,
+                            "minLength": 1,
+                            "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060\\u2066-\\u2069\\ufeff]*$",
+                            "type": "string"
+                          },
+                          "numberLast4": {
+                            "pattern": "^[0-9A-Za-z]{4}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "institution",
+                          "accountType"
+                        ],
+                        "type": "object"
+                      },
+                      "feedStart": {
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "create"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "custodialAccountId"
-                ],
-                "type": "object"
+                ]
               }
             }
           },
@@ -31342,7 +31398,7 @@
             "session": []
           }
         ],
-        "summary": "Map a provider account to a custodial account, or unmap it (managers and owners). A map that opens a feed names its start; one that opens or ends a feed needs a fresh confirmation"
+        "summary": "Map a provider account to a custodial account, or unmap it, or add a custodial account for it and map it in one step (managers and owners). A create whose equal account is already mapped answers that mapping and adds nothing. A map that opens a feed names its start; one that opens or ends a feed needs a fresh confirmation"
       }
     },
     "/api/v1/entities/{id}/provider-categories": {
