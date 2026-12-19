@@ -14,6 +14,13 @@ describe('dates', () => {
   it('carry the year when it is not this one [red if: last year reads as this year]', () => {
     expect(dayOf(new Date(2025, 10, 2).toISOString(), now)).toBe('Nov 2, 2025');
   });
+  it('POLY-221 C4: the local day before is "yesterday", late at night or across the year, and two days back is a date [red if: yesterday reads as a date, or the day before yesterday reads yesterday]', () => {
+    expect(dayOf(at(11, 8, 23, 41), now)).toBe('yesterday');
+    expect(dayOf(at(11, 8, 0, 5), now)).toBe('yesterday');
+    expect(dayOf(at(11, 7, 23, 59), now)).toBe('Dec 7');
+    expect(dayOf(new Date(2025, 11, 31, 22, 0).toISOString(), new Date(2026, 0, 1, 0, 30))).toBe('yesterday');
+    expect(lastSyncHead({ status: 'done', startedAt: at(11, 8, 23, 40), finishedAt: at(11, 8, 23, 41), inserted: 3, duplicate: 0 }, now)).toBe('Last sync yesterday, 11:41 PM');
+  });
 });
 
 describe('the linker line', () => {

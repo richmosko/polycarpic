@@ -20,19 +20,22 @@
 
 <article class="bg-card text-card-foreground border-border rounded-lg border p-6 shadow-xs" data-testid="custodial-card">
   <div class="flex items-center justify-between gap-3">
+    <div class="flex min-w-0 items-center gap-1.5">
+    <!-- POLY-221 C5: the app's one disclosure pattern, a left chevron: right when closed, turned down when open; the card menu keeps the right. -->
+    {#if feed}
+      <button type="button" class="hover:bg-accent focus-visible:ring-ring -ml-1.5 inline-flex size-7 flex-none items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none max-md:size-11" aria-expanded={expanded} aria-controls="details-{account.id}" aria-label="{expanded ? 'Hide' : 'Show'} {account.name} details" data-testid="card-disclosure" onclick={() => (expanded = !expanded)}>
+        <Icon name="chevronRight" class="size-4 transition-transform motion-reduce:transition-none {expanded ? 'rotate-90' : ''}" />
+      </button>
+    {/if}
     <h3 class="flex min-w-0 items-baseline gap-2 text-base font-semibold">
       <span class="min-w-0 truncate">{account.name}</span>
       {#if mask}<span class="text-muted-foreground font-mono text-[13px] font-normal max-md:hidden" title="Account number ending {account.numberLast4}">{mask}</span>{/if}
       <span class="text-muted-foreground text-[13px] font-normal max-md:hidden">{account.institution}</span>
     </h3>
+    </div>
     <div class="flex shrink-0 items-center gap-2">
       {#if kept}<span class="border-border max-md:hidden text-muted-foreground inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs" title={FEED_COPY.keptTip}><Icon name="pen-line" class="size-3" />{FEED_COPY.keptBadge}</span>{/if}
       {#if linked?.account && onadjust && onopening && onentry && onmove}<CardMenu id={account.id} name={account.name} {linked} {onadjust} {onopening} {onentry} {onmove} />{/if}
-      {#if feed}
-        <button type="button" class="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md max-md:size-11" aria-expanded={expanded} aria-controls="details-{account.id}" aria-label="Details of {account.name}" onclick={() => (expanded = !expanded)}>
-          <Icon name="chevronDown" class="size-4 {expanded ? 'rotate-180' : ''}" />
-        </button>
-      {/if}
     </div>
   </div>
   {#if feed}<p class="text-muted-foreground m-0 mt-1 text-xs max-md:hidden" data-testid="feed-source">{sourceLine(feed)}</p>{/if}
