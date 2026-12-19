@@ -52,3 +52,12 @@ The answer carries the account and its stored feed start. It is a saved outcome,
 - **Screen reader:** focus lands on the top box, read as "All 4 saved. One account was already saved…"; tabbing down reaches the row, its "Added and linked…" line and the note, then the Custodial Accounts link.
 - **Phone:** the row stacks as other saved rows; the note wraps under the positive line; Close is full width.
 - Drawn: `connections.html#map-already-linked`.
+
+## C1 Connect window: a create that fails or gets no answer (`create_failed`)
+
+Create and link are one request, so a failed or lost answer cannot say whether the account was added; a second Save is safe either way (it answers the account that stands, § above).
+
+- **Text** (one wording for a 5xx, a network failure and any other refusal not named elsewhere): "**`<name>` may not have been added.** The server didn’t confirm the save, so it may or may not have gone through. Press Save again: if it was added, it is kept as it is and not added twice."
+- The row keeps its controls on Create new account, with its box; the danger box at the top counts it as not saved. `not_found` keeps the New custodial account dialog's "You can't add accounts to `<entity>` now" words.
+- "`<name>` was added, but not linked" is no longer drawn: create and link no longer happen apart.
+- Drawn: `connections.html#map-partial`, the Rewards Visa row.
