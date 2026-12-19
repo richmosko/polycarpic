@@ -158,3 +158,48 @@ Every code in §3 is reached from inside `ingest` or `requestRows`, so `pollOne`
 - **`byteReader`** keeps a list of chunks and copies only the bytes a read returns. No buffer is recopied per chunk, anywhere (worker client included).
 - **The server is never the OOM victim.** Its memory no longer grows with any input, inside the caps or over them, and the child keeps `oom_score_adj` 1000. Image-job gate: input at 1, 4 and 8 MiB, at 8 MiB + 1, and a test child that allocates without bound. The server survives every case and answers the next request. qa records the peak of each, with a health exec running at the same time, and `pids.peak`.
 - **Memory limit (not a ruling).** On Mac, design B peaks at 114 / 125 / 137 MB for 1 / 4 / 8 MiB, flat within 23 MB. A health exec adds a third node, 37 MB bare on Mac. That gives 137 + 37 + 32 ≈ 206 MB on Mac. Linux runs lower: qa measured the shipped code at 105 MB for a 1.0 MB answer, against 181 here. The container figure after the build decides the limit (limit ≥ peak + 32 MiB). Over 200 MB goes to the Principal, with these options: (a) raise the limit to the figure; (b) move the health exec off node (a `[ -S socket ]` shell test does not catch a dead listener: weaker); (c) a lower input cap, which saves little under B because B's peak barely grows with input.
+
+## Addendum 4 (the child's lifecycle as one state machine; no new behaviour)
+
+Read at `4d262dafe`: `live` has many writers. Every `handle()`'s `finally` sets `live = null`, including a ping or a `parser_busy` connection that arrives while a request's child runs, so the next scan finds the running child as residue. The rule: one owner, `ChildSlot` in `server.ts`. Nothing else writes `live`, `busy` or a child timer. `handle()` asks the slot and never clears it.
+
+Two facts: **`exited`** (set by the child's `'exit'`: libuv has reaped it, so its pid is gone from `/proc`; or by a spawn `'error'` with no pid) and **`settled`** (the answer is over). Node emits the child's `'close'` only after `'exit'`; stdout's own end may come before or after `'exit'`.
+
+| State | Entered by | `live` | `busy` | Timers |
+|---|---|---|---|---|
+| Free | start; or `settled && exited` | null | false | none |
+| Running | spawn with a pid | pid | true | child deadline; busy bound (deadline + reap bound) |
+| Killing | settle while `!exited` (sends the group SIGKILL) | pid | true | child deadline cleared; reap bound armed **once, here only** |
+| Draining | `exited && !settled` (the answer may still be in the pipe) | pid | true | child deadline kept; reap bound cleared |
+
+| Event (any order) | Action |
+|---|---|
+| child deadline | `settle('parser_timeout')` |
+| worker socket close or error, body read error, over cap | `settle(destroy)` |
+| child `'close'` (always after `'exit'`) | `settle(null)` if not settled: a whole answer is ended, a part is destroyed, none is `parser_crashed` |
+| oom not ready, spawn error with no pid | `exited = true` (spawn error only); `settle(null)` |
+| `'exit'` | `exited = true`; group SIGKILL (ESRCH is fine); clear reap bound; Free if settled |
+| `settle(x)` | runs once; sets `settled`; clears child deadline; answers per Addendum 3; if `!exited` → Killing, else → Free |
+| → Free | clear every timer; `live = null`; `busy = false`; resolve `runChild`. These are the only lines that clear them. |
+| reap bound fires | exit 70 `unreaped` |
+| busy bound fires | exit 70 `busy` (any state but Free) |
+
+**Residue scan:** before a spawn, only in Free (the busy check guarantees it); on a ping, in any state, exempting `live`. Ping and busy connections read the slot and never write it.
+
+**One unit test per ordering**, on a fake child with emitted events and fake timers:
+(1) data, stdout end, exit, close
+(2) exit, data, close
+(3) deadline, exit, close
+(4) exit, deadline, close
+(5) socket close while Running
+(6) socket close after exit
+(7) over cap
+(8) spawn error
+(9) oom not ready
+(10) kill with no exit, so the reap bound gives 70
+(11) deadline and socket close both, so one settle and one reap bound
+(12) a ping while Running: the slot is unchanged and the child is exempt
+(13) a busy connection while Running: the slot is unchanged
+(14) a ping after Free: live is null
+
+Plant: restore `live = null` in `handle()`'s `finally` and (12) goes red.
