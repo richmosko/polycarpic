@@ -1,4 +1,4 @@
-// POLY-128 ruling R9, changed by POLY-133g: Playwright runs in its own `e2e` job, three legs, one runner each.
+// POLY-128 ruling R9, changed by POLY-133g: Playwright runs in its own `e2e` job, four legs, one runner each.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -107,8 +107,8 @@ describe('ci.yml: the e2e shards (POLY-133g)', () => {
   const job = w.jobs.e2e!;
   const strat = job.strategy as { 'fail-fast'?: boolean; matrix?: { include?: { leg: string; args: string }[] } };
   const step = () => steps(job).find((s) => s.name?.startsWith('Web e2e'))!;
-  it('three legs, none cancelling the others  [red if: fail-fast hides a second failure, or a leg is dropped]', () => {
-    expect(strat.matrix?.include?.map((l) => l.leg)).toEqual(['chromium-1', 'chromium-2', 'rate-limit']);
+  it('four legs, none cancelling the others  [red if: fail-fast hides a second failure, or a leg is dropped]', () => {
+    expect(strat.matrix?.include?.map((l) => l.leg)).toEqual(['chromium-1', 'chromium-2', 'chromium-3', 'rate-limit']);
     expect(strat['fail-fast']).toBe(false);
   });
   it('the chromium shards cover 1..N of N, and rate-limit runs alone without its dependency  [red if: a shard is missing or duplicated, the shard count disagrees, or rate-limit runs with the whole chromium project (every shard of it would then run everything)]', () => {
