@@ -315,6 +315,8 @@ const CHILDREN: Record<string, string> = {
   'noadj.mjs': answerChild('', false),
   'detached.mjs': answerChild(`(await import('node:child_process')).spawn(process.execPath, ['--v8-pool-size=1', '-e', 'setTimeout(()=>{},600000)'], { detached: true, stdio: 'ignore' }).unref();`),
   'file.mjs': answerChild(`writeFileSync('/run/parser/left-behind', 'x');`),
+  // SC5 exec tree: a leftover that looks like the health check (its cmdline loops `parser health`) is still residue; only an exec from outside is exempt
+  'healthloop.mjs': answerChild(`(await import('node:child_process')).spawn('/bin/sh', ['-c', 'while :; do /app/bin/polycarpic parser health; done'], { detached: true, stdio: 'ignore' }).unref();`),
   'sysv.mjs': answerChild(`(await import('node:child_process')).execFileSync('ipcmk', ['-M', '4096']);`),
   'oom.mjs': `
 import { writeFileSync } from 'node:fs';
@@ -333,7 +335,7 @@ describe('SC5: residue a child leaves ends the server with exit 70 before the ne
     for (let i = 0; i < 3; i++) expect(client(p.vol, WORKER, 'transactions', fakeRows([]))).toMatchObject({ ok: true });
     expect(running(p.name)).toBe(true);
   });
-  for (const [label, script] of [['a detached process (setsid: out of the killed group)', 'detached.mjs'], ['a file in the socket dir', 'file.mjs'], ['a SysV shared-memory segment', 'sysv.mjs']] as const) {
+  for (const [label, script] of [['a detached process (setsid: out of the killed group)', 'detached.mjs'], ['a file in the socket dir', 'file.mjs'], ['a detached grandchild looping `parser health` (named like the health check)', 'healthloop.mjs'], ['a SysV shared-memory segment', 'sysv.mjs']] as const) {
     it(`${label} → the next ping ends the server, exit 70 [red if: residue survives into the next entity's request]`, () => {
       const p = withChild(script);
       expect(client(p.vol, WORKER, 'transactions', fakeRows([]))).toMatchObject({ ok: true });
@@ -354,6 +356,7 @@ describe('SC5: a health check beside requests is never residue', () => {
     const out = await new Promise<string>((resolve) => { let o = ''; const c = spawn('docker', ['run', '--rm', '--network', 'none', '--user', WORKER, '-v', `${p.vol}:/run/parser:ro`, '--entrypoint', 'node', IMG, '-e', LOOP]); c.stdout.on('data', (d) => { o += d; }); c.on('close', () => resolve(o.trim())); });
     stop = true;
     await health;
+    if (!running(p.name)) process.stderr.write(`parser-exit-log ${sh(['logs', p.name]).err.split('\n').filter((l) => l.includes('parser')).slice(-3).join(' | ')}\n`);
     expect(running(p.name), 'the server did not exit 70').toBe(true);
     expect(Number(out)).toBe(200);
   }, 180_000);
