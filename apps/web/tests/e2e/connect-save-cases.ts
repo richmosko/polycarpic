@@ -279,7 +279,7 @@ test.describe('New connection: a 429 in the middle of a Save', () => {
 });
 
 test.describe('New connection: Save again on an account already added and linked (POLY-221 C1)', () => {
-  test('a lost answer, then another feed start and Save: 409 already_linked reads as saved with the stored start and the note; All 1 saved, Close only; one account  [red if: the window reads already_linked as a refusal, or a second account is made]', async ({ browser }) => {
+  test('a lost answer, then another feed start and Save: 409 already_linked reads as saved with the stored start and the note; All 4 saved (every row counts, Not tracked included), Close only; one account  [red if: the window reads already_linked as a refusal, or a second account is made]', async ({ browser }) => {
     const page = await as(browser, 'linked');
     const sent = record(page);
     const entity = ids().linked;
@@ -310,10 +310,10 @@ test.describe('New connection: Save again on an account already added and linked
     await expect(note).toHaveText(new RegExp(`^\\s*Everyday Checking was already added and linked\\. An earlier Save went through, so nothing was added twice and nothing changed\\. Its feed start stays ${longDate(stored)}\\. To change it, use Move feed start… on its card in Custodial Accounts\\.\\s*$`));
     await expect(note.getByRole('link', { name: 'Custodial Accounts' })).toHaveAttribute('href', /\/custodial-accounts/);
     await expect(dialog, 'the window stays open so the note is read').toBeVisible();
-    const top = dialog.getByRole('status').filter({ hasText: 'All 1 saved' });
+    const top = dialog.getByRole('status').filter({ hasText: 'All 4 saved' });
     await expect(top).toContainText('One account was already saved, so it stays as it was; its row says what that means.');
     await expect(top).toBeFocused();
-    await expect(dialog.getByText('1 of 1 tracked · all saved')).toBeVisible();
+    await expect(dialog.getByText('1 of 4 tracked · all saved')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Close', exact: true }).last()).toBeVisible();
     expect(await sql(`SELECT name, count(*)::text FROM public.custodial_account WHERE entity_id = '${entity}' GROUP BY name`), 'one account').toEqual([['Everyday Checking', '1']]);
