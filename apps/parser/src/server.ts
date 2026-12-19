@@ -365,7 +365,7 @@ export async function serve(socketPath: string, opts: ServeOptions = {}): Promis
 
   let socketIno: number | null = null;
   const pastGroups = new Set<number>();
-  const residue = opts.checkResidue ?? residueCheck(socketPath, () => socketIno, () => slot.live, pastGroups, opts.processTable);
+  const residue = opts.checkResidue ?? residueCheck(socketPath, () => socketIno, () => slot.exempt, pastGroups, opts.processTable);
   const clean = (): boolean => {
     const what = residue();
     if (what === null) return true;

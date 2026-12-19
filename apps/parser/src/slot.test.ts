@@ -7,7 +7,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { serve, type ParserServer } from './server.ts';
+import { residueCheck, serve, type ParserServer } from './server.ts';
 import { ChildSlot, type Settle } from './slot.ts';
 
 const DEADLINE = 8_000;
@@ -165,6 +165,26 @@ describe('ChildSlot orderings (fake child, fake timers)', () => {
     exit(t.child);
     await tick();
     expect(t.slot.state).toBe('free');
+  });
+
+  it('(15) a ping in Draining: the reaped pid is not exempt, so a new ppid-1 process at the old pid is residue [red if: live is exempt after exit]', () => {
+    const t = running();
+    expect(t.slot.exempt, 'Running: the child is exempt').toBe(4242);
+    exit(t.child);
+    expect(t.slot.state).toBe('draining');
+    expect(t.slot.exempt).toBeNull();
+    const d = mkdtempSync(join(tmpdir(), 'px-'));
+    try {
+      const scan = residueCheck(join(d, 'parser.sock'), () => null, () => t.slot.exempt, new Set(), {
+        inContainer: true,
+        pause: () => undefined,
+        report: () => undefined,
+        read: () => [{ pid: 4242, ppid: 1, pgid: 4242 }],
+      });
+      expect(scan()).toBe('process');
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 
   it('a busy bound ends a request that never frees: deadline + reap bound from the spawn [red if: busy can last forever]', () => {

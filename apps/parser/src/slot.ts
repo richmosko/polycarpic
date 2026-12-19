@@ -48,6 +48,13 @@ export class ChildSlot {
   get live(): number | null {
     return this.#live;
   }
+  /**
+   * The pid a ping's residue scan exempts (SC5 "Live-child exemption" @ bbea08dc6): the child only while it has not exited (Running,
+   * Killing). Once exited (Draining, Free) its pid is reaped and may be reused, so nothing is exempt.
+   */
+  get exempt(): number | null {
+    return this.#state === 'running' || this.#state === 'killing' ? this.#live : null;
+  }
   get busy(): boolean {
     return this.#state !== 'free';
   }
