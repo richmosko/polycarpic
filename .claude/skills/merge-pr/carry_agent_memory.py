@@ -136,8 +136,12 @@ def main(argv: list[str]) -> int:
         if not exists:
             print(f"{verb} {f} -> {dest_dir / f.name}")
             if write:
-                with open(dest_dir / f.name, "xb") as out:
-                    out.write(data)
+                try:
+                    with open(dest_dir / f.name, "xb") as out:
+                        out.write(data)
+                except FileExistsError:
+                    print(f"appeared in main after the listing, not replaced: {dest_dir / f.name}", file=sys.stderr)
+                    return 1
         if not re.search(r"\]\(" + re.escape(f.name) + r"\)", current):
             add.append(line)
             print(f"{'index line' if write else 'would add index line'}: {line}")
