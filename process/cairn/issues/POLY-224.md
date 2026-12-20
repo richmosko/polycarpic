@@ -32,14 +32,14 @@ Not run under the sandbox: `tests/db`, the e2e suite, `scripts/export-pdf.sh`.
 
 ## Acceptance criteria
 
-- [ ] A teammate's commits carry its role name with the sandbox on (for example identity through `GIT_AUTHOR_*` / `GIT_COMMITTER_*` in the worktree protocol), pinned by `tests/workflow/test_agent_git_identity.py`.
-- [ ] `pnpm install`, `gh`, `git push -u`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception.
-- [ ] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on.
-- [ ] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not.
-- [ ] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test).
-- [ ] A teammate's shell write to the main checkout's `.claude/agent-memory/` is refused, as its Write tool is (from POLY-254).
-- [ ] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit.
-- [ ] seceng records the residual risk in SECURITY: Colima mounts the home folder, so Docker access is a write route the sandbox does not close.
+- [ ] A teammate's commits carry its role name with the sandbox on (for example identity through `GIT_AUTHOR_*` / `GIT_COMMITTER_*` in the worktree protocol), pinned by `tests/workflow/test_agent_git_identity.py`. — waits for the Principal's switch; probe id T1, T1b (hook and protocol text pinned now by N2, N3)
+- [ ] `pnpm install`, `gh`, `git push -u`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception. — waits for the Principal's switch; probe id L7, L7b, L8, L10, L10b, L11, T7 (text pinned now by N4, N4a, N5)
+- [ ] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on. — waits for the Principal's switch; probe id L9 (plus the manual suite runs)
+- [ ] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not. — waits for the Principal's switch; probe id MANUAL S10 (the block's `false` is pinned now by N1)
+- [ ] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test). — waits for the Principal's switch; probe id T2 (`scripts/sandbox/probe.py`; its sandbox-off behaviour pinned by N6)
+- [ ] A teammate's shell write to the main checkout's `.claude/agent-memory/` is refused, as its Write tool is (from POLY-254). — waits for the Principal's switch; probe id T3
+- [ ] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit. — waits for the Principal's switch; probe id L13 (the WORKFLOW half is pinned now by N4a)
+- [x] seceng records the residual risk in SECURITY: Colima mounts the home folder, so Docker access is a write route the sandbox does not close. — C-99's Docker limit, `docs/SECURITY/index.html` @ b3d598ecb (read; no test)
 
 ## Notes
 
@@ -76,3 +76,20 @@ Lead's calls on the ruling at c487e7137 (14 rulings, S1 to S14):
 3. The hook registration for `worktree_identity.py` is written as text in `process/cairn/reviews/POLY-224/settings-lines.md`, beside `sandbox-block.json`. No teammate edits a settings file. A refused write under `.claude/hooks/` is reported, not retried.
 4. P1, P2, P3 and the store-per-checkout option are the Principal's; the lead brings them. SECURITY states R-SBX-1 to 6 as open limits, not as accepted risks, until the Principal signs.
 5. T7 (`ExitWorktree` with `action: "remove"` after pushed commits) is measured at this loop's own teardown.
+
+### @qa-engineer — 2026-12-20
+
+Validate (qa-engineer, POLY-224b). The sandbox is off, so this covers the "Now" column only.
+
+| Axis | Result | Evidence |
+|---|---|---|
+| Red tests N1–N7 before the build | red, 43 failures and 0 errors in 206 tests, measured on base f2161f38c; the build landed first, so the red commit went in rebased (f84384f07 → 0fbfa4773) | `process/cairn/reviews/POLY-224/test-seams.md` |
+| N1–N7 on the build | green, 236 tests in 11 touched files | e6cc928ce |
+| Each guard red on a planted fault | yes, every N row; each R3 rule red alone; two pairs red only together | `process/cairn/reviews/POLY-224/plants.md` @ 9bc9027b0 |
+| Review cases F1, F2, F6, R1, R2, R3 | pinned | same file |
+| PT-82/PT-107 pins changed to S12 | five cases in `test_worktree_metrics_path_resolution.py` | 0fbfa4773 |
+| `.claude/settings.json` untouched, no `sandbox` key | N1 passes in both states | e6cc928ce |
+| Sandbox-on rows (L, T, MANUAL) | not run: they wait for the Principal's switch | ids on each criterion |
+
+Criteria: 8 ticked (a doc read). The other seven wait for the switch, and each one names its probe ids.
+Not run: the full suite (the lead's gate) and any container suite (this loop has none).
