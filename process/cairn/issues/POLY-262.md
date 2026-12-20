@@ -16,10 +16,10 @@ updated: 2026-12-20
 One Standard loop for seven screen fixes the Principal reported, built and merged together because five of them change the same two lists. It holds POLY-239 (chart indent), POLY-240 (picker indent), POLY-241 (picker opens at every level), POLY-260 (one look for top levels), POLY-261 (long names cut short), POLY-242 (journal entry card form) and POLY-258 (viewer chart). Design goes first: the Principal approves the drawing before the build. No migration, no permission change and no new data path is expected; the inventory confirms it or the roster grows.
 
 ## Acceptance criteria
-- [ ] The Principal approves ux-designer's drawing of the picker, the chart indent and the journal entry card, at desktop and phone width, with the account number in the picker list decided there.
-- [ ] Every acceptance criterion of POLY-239, POLY-240, POLY-241, POLY-242, POLY-258, POLY-260 and POLY-261 is ticked on its own issue with its proving test.
-- [ ] The inventory names every screen that uses the picker and every read-only view of a posted entry, and each is checked on the built screens, phone width included.
-- [ ] No stored line, hash, export or permission changes.
+- [x] The Principal approves ux-designer's drawing of the picker, the chart indent and the journal entry card, at desktop and phone width, with the account number in the picker list decided there. — proved: Principal approval 2026-12-20 (comment in this file).
+- [ ] Every acceptance criterion of POLY-239, POLY-240, POLY-241, POLY-242, POLY-258, POLY-260 and POLY-261 is ticked on its own issue with its proving test. — open: 5 of the 24 sub-issue criteria are still open (POLY-239 #2, POLY-240 #2, POLY-241 #2 and #3, and this one). Three wait for CI on the new e2e; POLY-240 #2 needs the lead's word.
+- [x] The inventory names every screen that uses the picker and every read-only view of a posted entry, and each is checked on the built screens, phone width included. — proved: ruling.md §1 and §5 inventory; design-check.md built screens at 1280 and 390.
+- [x] No stored line, hash, export or permission changes. — proved: picker-reads.test.ts K11 (postable set unchanged, viewer gets [] for both lists, no other entity's ids; 9 of 9 green on 8bf31b235, red on the reads before it); debit-first.static.test.ts (ORDER BY and exports unchanged).
 
 ## Comments
 

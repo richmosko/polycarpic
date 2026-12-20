@@ -17,9 +17,9 @@ A viewer of a full chart sees the "start empty" page line and a lock on every in
 
 ## Acceptance criteria
 
-- [ ] A viewer of a chart that holds accounts sees no "start empty" line.
-- [ ] A viewer sees a lock only on the rows an owner sees one on.
-- [ ] An owner's chart is unchanged.
+- [x] A viewer of a chart that holds accounts sees no "start empty" line. — proved: view.test.ts "a viewer of a chart that holds accounts is not bare".
+- [x] A viewer sees a lock only on the rows an owner sees one on. — proved: view.test.ts "the lock is read from the system row alone … never a group" (plant U4 red) and "the same muted rows as the owner" (plant U5 red).
+- [x] An owner's chart is unchanged. — proved: view.test.ts owner pins ("marks the four groups by stored key") and "a viewer reads the same system rows as the owner".
 
 ## Comments
 

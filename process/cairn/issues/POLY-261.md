@@ -18,6 +18,6 @@ Reported by the Principal, 2026-12-20: in the Review and Post account picker a l
 First reading, not checked on the screen: the closed field uses `truncate` (`apps/web/src/lib/accounts/CategoryPicker.svelte:216`); the option row's name span (line 264) has no truncation, so it wraps beside the fixed-width number column. The full name must stay reachable (title text or the path line) when it is cut.
 
 ## Acceptance criteria
-- [ ] A name too long for its row in the open list is cut with an ellipsis on one line, at desktop and phone width, at every indent depth.
-- [ ] The full name is still available to a pointer and to a screen reader.
-- [ ] Every screen that uses the same picker is checked.
+- [x] A name too long for its row in the open list is cut with an ellipsis on one line, at desktop and phone width, at every indent depth. — proved: apps/web/tests/e2e/picker-tree.spec.ts "every name is one line cut with an ellipsis" at 1280 and 390, with three levels open; category-picker.ssr.test.ts for the closed field.
+- [x] The full name is still available to a pointer and to a screen reader. — proved: apps/web/tests/e2e/picker-tree.spec.ts (title = full name; accessible name = full name); category-picker.ssr.test.ts (closed field title).
+- [x] Every screen that uses the same picker is checked. — proved: design-check.md, every picker screen at 1280 and 390.

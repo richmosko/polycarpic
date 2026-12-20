@@ -18,6 +18,6 @@ Reported by the Principal, 2026-12-17: in Transactions › Review and Post, leve
 First reading, not checked on the screen: the grouped picker gives an account directly under a group depth 0 and indents by depth (`apps/web/src/lib/accounts/picker.ts:53`, `CategoryPicker.svelte`), so the first level is flat by construction. Deeper levels should indent by that code; the Principal sees none, so check which list is meant and whether its items carry a depth at all (an item with none falls back to 0).
 
 ## Acceptance criteria
-- [ ] Each level in the picker is indented one step more than its parent, the first level under a group included, at desktop and phone width.
-- [ ] Every screen that uses the same picker is checked, and the steps match the Chart of accounts.
-- [ ] A search result, which lists accounts without their tree, still shows the path under the name.
+- [x] Each level in the picker is indented one step more than its parent, the first level under a group included, at desktop and phone width. — proved: apps/web/tests/e2e/picker-tree.spec.ts "by keyboard alone … one 24px/16px step a level" (desktop and phone), green in CI run 50665214784.
+- [ ] Every screen that uses the same picker is checked, and the steps match the Chart of accounts. — open: every picker screen was checked (design-check.md, 27 states at both widths), but the steps do not match the chart's: the approved drawing gives the picker 24/16px and the chart 42/12px (ruling K2). Closing this needs the lead's word.
+- [x] A search result, which lists accounts without their tree, still shows the path under the name. — proved: apps/web/tests/e2e/picker-tree.spec.ts "search: one flat list with the path from the group by name"; picker-tree.test.ts "a match’s path runs from its group by name".

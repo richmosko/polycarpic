@@ -145,7 +145,16 @@ test.describe('POLY-262: the account picker as a tree', () => {
       }
       const box = (await tree(page).boundingBox())!;
       const f = (await field(page).boundingBox())!;
-      if (w.name === 'phone') expect(Math.abs(box.width - f.width), 'the field’s full width').toBeLessThanOrEqual(3);
+      if (w.name === 'phone') {
+        expect(Math.abs(box.width - f.width), 'the field’s full width').toBeLessThanOrEqual(3);
+        // K16 (ruling @ da646413d): with parents open, the list stays above the dialog's sticky footer and inside the page's right edge.
+        const foot = (await dialog(page).locator('.je-modal-footer').boundingBox())!;
+        const search_ = (await search(page).boundingBox())!;
+        expect(box.y + box.height, 'the list ends above the footer').toBeLessThanOrEqual(foot.y + 1);
+        expect(search_.y, 'the search field is above the footer too').toBeLessThanOrEqual(foot.y);
+        expect(Math.max(box.x + box.width, search_.x + search_.width), 'inside the right edge').toBeLessThanOrEqual(w.vp.width + 1);
+        expect(Math.min(box.x, search_.x), 'inside the left edge').toBeGreaterThanOrEqual(-1);
+      }
       else {
         const credit = (await dialog(page).getByRole('textbox', { name: 'Credit, line 1' }).boundingBox())!;
         expect(Math.abs(box.x - f.x), 'left edge at the Account field').toBeLessThanOrEqual(3);
@@ -153,6 +162,28 @@ test.describe('POLY-262: the account picker as a tree', () => {
       }
     });
   }
+
+  test.describe('by touch at 390', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+    test('POLY-241: a tap opens a level; a parent that takes postings opens from its chevron and is chosen from its name  [red if: a tap on a parent chooses it, or touch cannot open a level]', async ({ page }) => {
+      await page.goto(`${base}/transactions?entity=${ids().source}`);
+      await page.waitForLoadState('networkidle');
+      await page.getByRole('button', { name: 'New journal entry', exact: true }).tap();
+      await field(page).tap();
+      await expect(tree(page)).toBeVisible();
+      const row = (name: string) => tree(page).getByRole('treeitem', { name: new RegExp(`^${name}(, \\d+ accounts?)?$`) });
+      for (const name of ['Expenses', 'Investment expenses']) {
+        await nameOf(row(name)).tap();
+        await expect(row(name)).toHaveAttribute('aria-expanded', 'true');
+      }
+      await tree(page).getByRole('button', { name: 'Open Fiduciary fees', exact: true }).tap();
+      await expect(row('Fiduciary fees')).toHaveAttribute('aria-expanded', 'true');
+      await expect(tree(page), 'the chevron opens, it does not choose').toBeVisible();
+      await nameOf(row('Fiduciary fees')).tap();
+      await expect(tree(page)).toHaveCount(0);
+      await expect(field(page).getByTestId('pk-value')).toHaveText('Fiduciary fees');
+    });
+  });
 
   test('search: one flat list with the path from the group by name; a number match shows its number; the open tree comes back when cleared  [red if: a path carries a number, or clearing resets the tree]', async ({ page }) => {
     await openEntry(page, WIDTHS[0].vp);
