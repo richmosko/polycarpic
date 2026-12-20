@@ -17,7 +17,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 
 **In progress, three parallel loops started 2026-12-20 (milestone `POLY-D`), each driven to an open PR; the merges wait for the Principal:**
 
-- **POLY-252** with **POLY-264** (Unit runs clash over the Vite cache; CI: print-pdf cleanup test flakes) — branch `feature/poly-252-test-flakes-vite-and-print-pdf`; goal: ten full parallel unit runs pass and the print-pdf cleanup test has a named cause and holds on CI.
+- **POLY-252** with **POLY-264** (Unit runs clash over the Vite cache; CI: print-pdf cleanup test flakes) — merged 2026-12-20 via PR [#272](https://github.com/richmosko/polycarpic/pull/272); no doc changes.
 - **POLY-231** (Board: milestone lane order) — branch `feature/poly-231-board-milestone-lane-order`; goal: one comparison orders milestones everywhere the board lists them, by state, then dependency, then natural id order.
 - **POLY-254** (Teammate memory writes refused) — merged 2026-12-20 via PR [#270](https://github.com/richmosko/polycarpic/pull/270); no doc changes; the shell half of its third criterion is on POLY-224.
 
