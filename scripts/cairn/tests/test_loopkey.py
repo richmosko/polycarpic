@@ -156,20 +156,32 @@ class IdAndSuffixShapeTests(unittest.TestCase):
     def test_non_ascii_digits_in_a_suffix_name_no_loop(self):
         self.assertIsNone(loopkey().loop_issue_from_agent_name("qa-engineer-\u0662\u0663\u0661", ROSTER, "POLY"))
 
+    def test_ten_digits_is_past_the_suffix_bound_and_nine_is_inside_it(self):
+        f = loopkey().loop_issue_from_agent_name
+        self.assertIsNone(f("qa-engineer-1234567890", ROSTER, "POLY"))
+        self.assertEqual(f("qa-engineer-123456789", ROSTER, "POLY"), "POLY-123456789")
+
     def test_a_branch_with_a_huge_or_non_ascii_number_is_not_a_loop_and_does_not_raise(self):
+        """Each branch has its own commit (a real loop's /start-feature commit) whose
+        issue file, named by the number a loose `\\d+` would parse, is in-progress:
+        so the branch bound alone keeps them out."""
         root = helpers.make_empty_tmp_dir(self)
         git(root, "init", "-q", "-b", "main")
         git(root, "config", "user.email", "t@example.com")
         git(root, "config", "user.name", "t")
-        data_dir = root / "process" / "cairn"
-        (data_dir).mkdir(parents=True)
-        (data_dir / "config.yml").write_text("prefix: POLY\n", encoding="utf-8")
-        write_issue(data_dir, "POLY-901", "in-progress")
+        data_dir = make_data_dir(root)
+        write_issue(data_dir, "POLY-901", "backlog")
         git(root, "add", "-A")
         git(root, "commit", "-q", "-m", "seed")
-        git(root, "branch", "feature/poly-" + "9" * 100 + "-x")
-        git(root, "branch", "feature/poly-\u0669\u0660\u0661-x")
-        git(root, "branch", "feature/poly-901-real")
+        huge = "9" * 100
+        for branch, issue_id in ((f"feature/poly-{huge}-x", f"POLY-{huge}"),
+                                 ("feature/poly-\u0669\u0660\u0663-x", "POLY-903"),
+                                 ("feature/poly-901-real", "POLY-901")):
+            git(root, "checkout", "-q", "main")
+            git(root, "checkout", "-q", "-b", branch)
+            write_issue(data_dir, issue_id, "in-progress")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", f"{issue_id} started")
         self.assertEqual(loopkey().open_loop_ids(data_dir, "POLY"), ["POLY-901"])
 
 
@@ -196,49 +208,6 @@ class LoopIssueFromAgentNameTests(unittest.TestCase):
         self.assertIsNone(f("implementation-lead-265b", ROSTER, "POLY"), "a sub-issue letter is no loop suffix")
         self.assertIsNone(f("qa-engineer-231-2", ROSTER, "POLY"), "stem qa-engineer-231 is not a roster stem")
         self.assertEqual(f("qa-engineer-0231", ROSTER, "POLY"), "POLY-231")
-
-
-class SuffixBoundsTests(unittest.TestCase):
-    """Security read F2 (security-read.md @ debb86b68): the suffix is 1-9
-    ASCII digits. A huge suffix must not raise (it would stop the flush)."""
-
-    def test_a_suffix_of_thousands_of_digits_names_no_loop_and_does_not_raise(self):
-        self.assertIsNone(loopkey().loop_issue_from_agent_name("qa-engineer-" + "7" * 5000, ROSTER, "POLY"))
-
-    def test_ten_digits_is_past_the_bound_and_nine_is_inside_it(self):
-        f = loopkey().loop_issue_from_agent_name
-        self.assertIsNone(f("qa-engineer-1234567890", ROSTER, "POLY"))
-        self.assertEqual(f("qa-engineer-123456789", ROSTER, "POLY"), "POLY-123456789")
-
-    def test_non_ascii_digits_name_no_loop(self):
-        self.assertIsNone(loopkey().loop_issue_from_agent_name("qa-engineer-\u0662\u0663\u0661", ROSTER, "POLY"))
-
-
-class OpenLoopIdShapeTests(unittest.TestCase):
-    """Security read F1: an open-loop id reaches a committed row's `issue`
-    (lead-single), so only `<prefix>-<digits>` ids are returned. The checkout
-    also holds a free-text `id:` and a stray non-id file, both in-progress."""
-
-    def test_only_prefix_digit_ids_are_open_loops(self):
-        root = helpers.make_empty_tmp_dir(self)
-        git(root, "init", "-q", "-b", "main")
-        git(root, "config", "user.email", "t@example.com")
-        git(root, "config", "user.name", "t")
-        data_dir = make_data_dir(root)
-        write_issue(data_dir, "POLY-901", "backlog")
-        git(root, "add", "-A")
-        git(root, "commit", "-q", "-m", "seed")
-        git(root, "checkout", "-q", "-b", "feature/poly-901-a")
-        write_issue(data_dir, "POLY-901", "in-progress")
-        stray = (data_dir / "issues" / "POLY-901.md").read_text(encoding="utf-8")
-        (data_dir / "issues" / "POLY-907.md").write_text(stray.replace("id: POLY-901", "id: free text <b>"), encoding="utf-8")
-        (data_dir / "issues" / "notes.md").write_text(stray.replace("id: POLY-901\n", ""), encoding="utf-8")
-        git(root, "add", "-A")
-        git(root, "commit", "-q", "-m", "901 started, plus two malformed files")
-        got = loopkey().open_loop_ids(data_dir, prefix="POLY")
-        self.assertIn("POLY-901", got)
-        for i in got:
-            self.assertRegex(i, r"\APOLY-[0-9]+\Z")
 
 
 # open_loop_ids: read from git refs since architect review F1; pinned through
@@ -432,17 +401,26 @@ class ReceiverTwoOverlappingLoopsTests(unittest.TestCase):
         make_data_dir(self.root)
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "seed")
-        git(self.root, "branch", "feature/poly-901-first-loop")  # F1: an open loop has a live branch
-        git(self.root, "checkout", "-q", "-b", "feature/poly-902-other-loop")
+        # F1: an open loop has a live branch; R1: with a commit of its own (its
+        # /start-feature commit), so its tip is not already in main.
+        for branch in ("feature/poly-901-first-loop", "feature/poly-902-other-loop"):
+            git(self.root, "checkout", "-q", "main")
+            git(self.root, "checkout", "-q", "-b", branch)
+            (self.root / f"{branch.split('/')[1]}.started").write_text("x\n", encoding="utf-8")
+            git(self.root, "add", "-A")
+            git(self.root, "commit", "-q", "-m", f"{branch} started")
         self.transcripts = self.root / "transcripts"
         self.transcripts.mkdir()
         sessions = {"s-qa-901": "qa-engineer-901", "s-fe-902": "frontend-lead-902",
-                    "s-qa-903": "qa-engineer-903", "s-impl-bare": "implementation-lead", "s-lead": None}
+                    "s-qa-903": "qa-engineer-903", "s-impl-bare": "implementation-lead", "s-lead": None,
+                    # Security F2: a 5,000-digit suffix must not stop the flush.
+                    "s-fe-huge": "frontend-lead-" + "7" * 5000}
         for sid, name in sessions.items():
             _transcript(self.transcripts / f"{sid}.jsonl", sid, name)
         payload = self.root / "payload.json"
         payload.write_text(json.dumps(_payload({
             "s-qa-901": 1, "s-fe-902": 10, "s-qa-903": 100, "s-impl-bare": 1_000, "s-lead": 10_000,
+            "s-fe-huge": 100_000,
         })), encoding="utf-8")
         self.out = self.root / "out" / "token-usage.jsonl"
         self.out.parent.mkdir()
@@ -455,8 +433,8 @@ class ReceiverTwoOverlappingLoopsTests(unittest.TestCase):
         self.rows = [json.loads(l) for l in self.out.read_text(encoding="utf-8").splitlines() if l.strip()]
 
     def seen(self) -> set:
-        """(input, issue, role, loop_key, loops) per row. Today the five
-        sessions merge into fewer rows, so an expected tuple is simply absent."""
+        """(input, issue, role, loop_key, loops) per row. Before the key the six
+        sessions merged into fewer rows, so an expected tuple is simply absent."""
         return {(r["input"], r["issue"], r["role"], r.get("loop_key"), r.get("loops")) for r in self.rows}
 
     def test_each_teammate_row_is_credited_to_its_own_loop(self):
@@ -466,15 +444,16 @@ class ReceiverTwoOverlappingLoopsTests(unittest.TestCase):
 
     def test_a_closed_loop_suffix_and_a_bare_name_fall_back_to_the_flush_branch(self):
         for want in ((100, "POLY-902", "qa-engineer", "fallback", None),
-                     (1_000, "POLY-902", "implementation-lead", "fallback", None)):
+                     (1_000, "POLY-902", "implementation-lead", "fallback", None),
+                     (100_000, "POLY-902", "frontend-lead", "fallback", None)):
             self.assertIn(want, self.seen(), self.rows)
 
     def test_the_lead_during_two_open_loops_is_shared_not_given_to_the_flush_branch(self):
         self.assertIn((10_000, "lead-shared", "team-lead", "lead-shared", 2), self.seen(), self.rows)
 
     def test_nothing_is_lost_or_double_counted(self):
-        self.assertEqual(sum(r["input"] for r in self.rows), 11_111)
-        self.assertEqual(len(self.rows), 5, self.rows)
+        self.assertEqual(sum(r["input"] for r in self.rows), 111_111)
+        self.assertEqual(len(self.rows), 6, self.rows)
 
     def test_loops_appears_only_on_lead_shared_rows(self):
         for r in self.rows:
