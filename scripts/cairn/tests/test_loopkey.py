@@ -145,14 +145,17 @@ class LoopIssueFromAgentNameTests(unittest.TestCase):
         self.assertIsNone(f("qa-231", ROSTER, "POLY"), "a short name is not a roster stem")
 
 
-# --------------------------------------------------------------------------
-# open_loop_ids
-# --------------------------------------------------------------------------
+    def test_name_shapes_from_real_spawns(self):
+        # Architect review F2 (arch-review.md @ 5e550f5d3).
+        f = loopkey().loop_issue_from_agent_name
+        self.assertIsNone(f("implementation-lead-265b", ROSTER, "POLY"), "a sub-issue letter is no loop suffix")
+        self.assertIsNone(f("qa-engineer-231-2", ROSTER, "POLY"), "stem qa-engineer-231 is not a roster stem")
+        self.assertEqual(f("qa-engineer-0231", ROSTER, "POLY"), "POLY-231")
 
-class OpenLoopIdsTests(unittest.TestCase):
-    def test_only_parent_issues_in_progress_or_in_review_are_open_loops(self):
-        data_dir = make_data_dir(helpers.make_empty_tmp_dir(self))
-        self.assertEqual(sorted(loopkey().open_loop_ids(data_dir)), ["POLY-901", "POLY-902"])
+
+# open_loop_ids: read from git refs since architect review F1; pinned through
+# the receiver tests below (ReceiverLoopsOnSeparateBranchesTests and its
+# remote-only variant), not through a working-tree data dir.
 
 
 # --------------------------------------------------------------------------
@@ -334,6 +337,7 @@ class ReceiverTwoOverlappingLoopsTests(unittest.TestCase):
         make_data_dir(self.root)
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "seed")
+        git(self.root, "branch", "feature/poly-901-first-loop")  # F1: an open loop has a live branch
         git(self.root, "checkout", "-q", "-b", "feature/poly-902-other-loop")
         self.transcripts = self.root / "transcripts"
         self.transcripts.mkdir()
@@ -381,6 +385,96 @@ class ReceiverTwoOverlappingLoopsTests(unittest.TestCase):
         for r in self.rows:
             if r.get("loop_key") != "lead-shared":
                 self.assertNotIn("loops", r, r)
+
+
+class ReceiverLoopsOnSeparateBranchesTests(unittest.TestCase):
+    """Architect review F1 (arch-review.md @ 5e550f5d3): the real shape. Each
+    loop's in-progress status is a commit on its own feature branch; main
+    still reads backlog for both. The lead's checkout is on POLY-902's
+    branch, so its working tree says POLY-901 is backlog. POLY-905 is
+    in-review on main with no branch (a parked loop, like POLY-224 today),
+    as is POLY-906; neither is an open loop. `remote_only` puts POLY-901's branch only
+    under refs/remotes/origin/ (a loop started from another checkout)."""
+
+    remote_only = False
+
+    def setUp(self):
+        self.root = helpers.make_empty_tmp_dir(self)
+        git(self.root, "init", "-q", "-b", "main")
+        git(self.root, "config", "user.email", "t@example.com")
+        git(self.root, "config", "user.name", "t")
+        agents = self.root / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        for stem in ROSTER:
+            (agents / f"{stem}.md").write_text(f"---\nname: {stem}\n---\n", encoding="utf-8")
+        data_dir = make_data_dir(self.root)
+        write_issue(data_dir, "POLY-901", "backlog")
+        write_issue(data_dir, "POLY-902", "backlog")
+        write_issue(data_dir, "POLY-905", "in-review")
+        write_issue(data_dir, "POLY-906", "in-review")  # two parked loops: a count of them is never 2 by chance
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "seed")
+        git(self.root, "checkout", "-q", "-b", "feature/poly-901-first-loop")
+        write_issue(data_dir, "POLY-901", "in-progress")
+        git(self.root, "commit", "-q", "-am", "POLY-901 started")
+        if self.remote_only:
+            tip = git(self.root, "rev-parse", "HEAD").strip()
+            git(self.root, "update-ref", "refs/remotes/origin/feature/poly-901-first-loop", tip)
+        git(self.root, "checkout", "-q", "main")
+        if self.remote_only:
+            git(self.root, "branch", "-q", "-D", "feature/poly-901-first-loop")
+        git(self.root, "checkout", "-q", "-b", "feature/poly-902-second-loop")
+        write_issue(data_dir, "POLY-902", "in-progress")
+        git(self.root, "commit", "-q", "-am", "POLY-902 started")
+        assert "status: backlog" in (data_dir / "issues" / "POLY-901.md").read_text(encoding="utf-8")
+
+        transcripts = self.root / "transcripts"
+        transcripts.mkdir()
+        sessions = {"s-qa-901": "qa-engineer-901", "s-fe-902": "frontend-lead-902",
+                    "s-qa-905": "qa-engineer-905", "s-lead": None}
+        for sid, name in sessions.items():
+            _transcript(transcripts / f"{sid}.jsonl", sid, name)
+        payload = self.root / "payload.json"
+        payload.write_text(json.dumps(_payload({"s-qa-901": 1, "s-fe-902": 10, "s-qa-905": 100, "s-lead": 1_000})),
+                           encoding="utf-8")
+        out = self.root / "out" / "token-usage.jsonl"
+        out.parent.mkdir()
+        r = subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), "--ingest", str(payload), "--out-file", str(out),
+             "--repo-root", str(self.root), "--transcripts-dir", str(transcripts)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.rows = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines() if l.strip()]
+        self.seen = {(r["input"], r["issue"], r["role"], r.get("loop_key"), r.get("loops")) for r in self.rows}
+
+    def test_the_loop_the_checkout_is_not_on_is_still_credited_its_own_teammates(self):
+        self.assertIn((1, "POLY-901", "qa-engineer", "agent-suffix", None), self.seen, self.rows)
+
+    def test_the_loop_the_checkout_is_on_is_credited_its_own_teammates(self):
+        self.assertIn((10, "POLY-902", "frontend-lead", "agent-suffix", None), self.seen, self.rows)
+
+    def test_an_in_review_issue_with_no_branch_is_not_an_open_loop(self):
+        self.assertIn((100, "POLY-902", "qa-engineer", "fallback", None), self.seen, self.rows)
+
+    def test_the_lead_is_shared_across_the_two_live_loops_only(self):
+        self.assertIn((1_000, "lead-shared", "team-lead", "lead-shared", 2), self.seen, self.rows)
+
+
+class ReceiverLoopOnRemoteBranchOnlyTests(ReceiverLoopsOnSeparateBranchesTests):
+    remote_only = True
+
+
+class LeadSharedBucketKindTests(unittest.TestCase):
+    """Architect review F5: the dashboard must not rank `lead-shared` as an issue."""
+
+    def test_lead_shared_is_not_an_issue_bar(self):
+        data_dir = make_data_dir(helpers.make_empty_tmp_dir(self))
+        write_usage(data_dir, OVERLAP_ROWS)
+        kinds = {e["issue"]: e["kind"] for e in cairn.build_tokens_payload(data_dir)["issues"]}
+        self.assertEqual(kinds.get("POLY-901"), "issue", kinds)
+        self.assertIn("lead-shared", kinds, "the shared lead spend is still shown")
+        self.assertNotEqual(kinds["lead-shared"], "issue", kinds)
 
 
 if __name__ == "__main__":
