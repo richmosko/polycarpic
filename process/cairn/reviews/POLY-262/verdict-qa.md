@@ -17,11 +17,10 @@ Build 759bdcf5f; ruling K1 to K16 @ da646413d; tests @ the sha of this file. Evi
 | Scroll cue | fixed at 759bdcf5f; CI run 50667133176 in flight | chart-templates.spec.ts:288, red in CI run 50665214784 |
 | Old pins | 7 of 7 moved | ci-triage.md |
 
-Criteria: 23 of 28 ticked. Five stay open:
+Criteria: 24 of 28 ticked. POLY-240 #2 is ticked on the lead's ruling: one step per level in both lists, with the picker at 24/16px and the chart at 42/12px per the approved drawing. Four stay open:
 - POLY-239 #2 (the number keeps one left edge) waits for CI on its new e2e.
 - POLY-241 #2 (touch) waits for CI on its new e2e.
 - POLY-241 #3 (choose a parent from its name) waits for CI on its new e2e.
-- POLY-240 #2: its "steps match the Chart of accounts" clause conflicts with the approved drawing (24/16px in the picker, 42/12px on the chart) and needs the lead's word.
-- POLY-262 #2 closes when the other four do.
+- POLY-262 #2 closes when the other three do.
 
 **Verdict: pass on the axes run; not final** until CI run 2 and the run of this sha are green.

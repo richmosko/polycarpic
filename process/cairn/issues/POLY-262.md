@@ -17,7 +17,7 @@ One Standard loop for seven screen fixes the Principal reported, built and merge
 
 ## Acceptance criteria
 - [x] The Principal approves ux-designer's drawing of the picker, the chart indent and the journal entry card, at desktop and phone width, with the account number in the picker list decided there. — proved: Principal approval 2026-12-20 (comment in this file).
-- [ ] Every acceptance criterion of POLY-239, POLY-240, POLY-241, POLY-242, POLY-258, POLY-260 and POLY-261 is ticked on its own issue with its proving test. — open: 5 of the 24 sub-issue criteria are still open (POLY-239 #2, POLY-240 #2, POLY-241 #2 and #3, and this one). Three wait for CI on the new e2e; POLY-240 #2 needs the lead's word.
+- [ ] Every acceptance criterion of POLY-239, POLY-240, POLY-241, POLY-242, POLY-258, POLY-260 and POLY-261 is ticked on its own issue with its proving test. — open: 3 of the 24 sub-issue criteria are still open (POLY-239 #2, POLY-241 #2 and #3); all three wait for CI on the new e2e.
 - [x] The inventory names every screen that uses the picker and every read-only view of a posted entry, and each is checked on the built screens, phone width included. — proved: ruling.md §1 and §5 inventory; design-check.md built screens at 1280 and 390.
 - [x] No stored line, hash, export or permission changes. — proved: picker-reads.test.ts K11 (postable set unchanged, viewer gets [] for both lists, no other entity's ids; 9 of 9 green on 8bf31b235, red on the reads before it and on plants D1 and D2); debit-first.static.test.ts (ORDER BY and exports unchanged).
 
