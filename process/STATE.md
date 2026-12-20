@@ -15,13 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-188 (Layer lint follow-ups 2) merged 2026-12-20 via PR [#273](https://github.com/richmosko/polycarpic/pull/273) — SECURITY 1.70.0, no migration._
+_None. POLY-187 (CI and test follow-ups 3) merged 2026-12-20 via PR [#274](https://github.com/richmosko/polycarpic/pull/274) — no doc changes; follow-ups on POLY-265 and POLY-266._
+
+- **Before it:** POLY-188 (Layer lint follow-ups 2) merged 2026-12-20 via PR [#273](https://github.com/richmosko/polycarpic/pull/273) — SECURITY 1.70.0, no migration.
 
 - **Before it:** Three parallel loops of milestone `POLY-D` merged 2026-12-20, no doc changes: POLY-254 (Teammate memory writes refused) via PR [#270](https://github.com/richmosko/polycarpic/pull/270), the shell half of its third criterion on POLY-224; POLY-252 with POLY-264 (Unit runs clash over the Vite cache; CI: print-pdf cleanup test flakes) via PR [#272](https://github.com/richmosko/polycarpic/pull/272); POLY-231 (Board: milestone lane order) via PR [#271](https://github.com/richmosko/polycarpic/pull/271); follow-ups go on POLY-187.
 
 - **Before them:** POLY-262 (Chart and picker fixes, holding POLY-239 to 242, 258, 260 and 261) merged 2026-12-20 via PR [#268](https://github.com/richmosko/polycarpic/pull/268) — ARCH 1.72.1, DESIGN 0.70.0, no migration; it closed milestone `POLY-M2c`; follow-ups on POLY-263 and POLY-264.
 
-- **Next:** the rest of `POLY-D` on the Principal's grant of 2026-12-20 (POLY-187, POLY-265, POLY-224; POLY-266 stays filed), then `POLY-M2b` (Notices & Members), now eight issues with POLY-255 first; POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
+- **Next:** the rest of `POLY-D` on the Principal's grant of 2026-12-20 (POLY-224 in progress, then POLY-265; POLY-266 stays filed), then `POLY-M2b` (Notices & Members), now eight issues with POLY-255 first; POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
 
 - **Before it:** POLY-243 (Chart of accounts: five top levels) merged 2026-12-20 via PR [#267](https://github.com/richmosko/polycarpic/pull/267) — ARCH 1.72.0, SECURITY 1.69.0, DESIGN 0.68.1, migration 0067; follow-ups on POLY-257, POLY-258, POLY-259.; read back on staging 2026-12-20 (f882f27, 68 migrations).
 

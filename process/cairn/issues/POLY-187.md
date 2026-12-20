@@ -1,7 +1,7 @@
 ---
 id: POLY-187
 title: CI and test follow-ups 3
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [packages/**, apps/**, tests/**, scripts/**, infra/**, .github/workflows/**, .claude/skills/**, layers.json, eslint.config.js, package.json, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, .dockerignore, Dockerfile, docs/INFRA/**, process/WORKFLOW.md, process/cairn/reviews/POLY-187/**, process/cairn/issues/**]
 labels: [ci, tooling]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/274
 created: 2026-12-03
 updated: 2026-12-20
 ---
@@ -180,3 +180,7 @@ Builder notes for devops-engineer's rows (Light tier; CI is the check, the lead 
 ### @team-lead — 2026-12-20
 
 Lead decisions, 2026-12-20: (1) paths now include `.claude/skills/**` for row 16. (2) Row 51 moves to POLY-266 with what was found: the teammate's download of shellcheck 0.9.0 was refused by auto mode and is not to be fetched another way, and the Compose plugin search order makes the install unsafe to write blind. (3) Row 52 stands: `main` is merged into this branch, POLY-231 merged today as PR #271, and `tokens.py` now carries the milestone order, so the TypeScript comment is stale against it.
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/274. Closes when it merges.
