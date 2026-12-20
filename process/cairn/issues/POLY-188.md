@@ -1,14 +1,14 @@
 ---
 id: POLY-188
 title: Layer lint follow-ups 2
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: backend-lead
 labels: []
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/273
 created: 2026-12-03
 updated: 2026-12-20
 ---
@@ -69,3 +69,7 @@ Validate (qa, POLY-188b) at build ac1a749e2, tests @ 26f939eba. Verdict: **pass*
 Guard removal, each alone: 45 lint plants (every EXECUTE anchor, each permitted form, slot and ; in the literal form, F3 visitor and outermost check, each F11 keyword and name branch, the option, the else-branch, each generator check, block mode and placement): all red. pg-pool: err patched out of _release turns the err test red; a stub without _queryable passes the err test and turns the control red. Three survivors were found and closed with rows (EXECUTE ON at a start, inner + folded, SET SESSION/NAMES/SEED/XML OPTION after a slot).
 Runs: tests/layers whole 1787+ green; eslint over the CI lint paths, 0 no-session-set reports in 1306 files. Old rows the ruling replaces were updated in poly-131-lint, sql-lexer (+ its case file) and structure.
 Not run: the db container suites (no migration in this loop); CI is the gate.
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/273. Closes when it merges.
