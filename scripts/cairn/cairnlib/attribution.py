@@ -51,8 +51,10 @@ _MILESTONE_REL_PATHS = ("process/cairn/milestones/", "process/cairn/archive/mile
 # a window appears once its creation commit exists. `_STATUS_CACHE` values come from git
 # history, so its key also carries HEAD's sha: a commit invalidates every status lookup, and an
 # empty result is stored too (it is a valid answer for that file at that HEAD). No HEAD, no store.
-# POLY-265: the cold-lookup pool size; measured in CI at 2, 4 and 8 (scripts/cairn/measure_pool.py).
-_LOOKUP_WORKERS = 8
+# POLY-265: the cold-lookup pool size. Measured in one CI run (ubuntu-latest, this repo's full history, 8 rounds, order rotated,
+# scripts/cairn/measure_pool.py): median cold milestone_windows 5.25 s at 2 workers, 4.48 s at 4, 4.44 s at 8 (max 5.58 / 4.53 / 4.85).
+# 4 holds the time (8 is 1% faster, inside the spread), so 4 is kept.
+_LOOKUP_WORKERS = 4
 
 _ORIGIN_CACHE: Dict[Tuple[str, str, int, int], str] = {}
 _STATUS_CACHE: Dict[Tuple[str, str, int, int, str], List[str]] = {}

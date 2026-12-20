@@ -114,7 +114,8 @@ ENGINE_FILES = ("otel_receiver.py", "backfill_tokens.py", "cairn.py", "worktree_
 # elapsed is 0.15 s and shared CI runners have run it 10-17x slower (1.4-2.6 s),
 # so 2.0 s lost the race on slow runs. Each of the two tests that use it waits
 # out the whole grace, so this costs about 8 s of wall each over a 2.0 s grace.
-# The 1.0 s remaining assertion is unchanged. The wait-PAST-the-window
+# POLY-265: a COLD milestone lookup on the real repo measured 4.5 s in CI at 4 workers (cairnlib.attribution._LOOKUP_WORKERS), so even a
+# flush that runs it inside the window leaves 5 s of the 10 s grace. The 1.0 s remaining assertion is unchanged. The wait-PAST-the-window
 # deadlines stay at 0.4 s.
 INSIDE_WINDOW_GRACE = 10.0
 
