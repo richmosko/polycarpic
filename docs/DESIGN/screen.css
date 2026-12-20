@@ -3987,10 +3987,8 @@ ol.backup-codes { margin-top: 0; }
 .fs-earliest input { margin: 0; accent-color: var(--primary); width: 16px; height: 16px; }
 .conn-map-row label.fs-earliest.is-disabled { color: var(--muted-foreground); cursor: not-allowed; }
 @media (max-width: 760px) { .conn-map-row label.fs-earliest { flex: 1 1 0; } }
-/* Expenses is a top level; the three expense groups sit one level under it in a lighter band. Each level indents the name
+/* Expenses is a top level; the three expense groups under it are shaded like it. Each level indents the name
  one even step. Where rows carry a chevron or its spacer, a row without one adds the spacer's 32px so names keep the step. */
-.cat-steps .cat-subgroup { background: color-mix(in oklab, var(--muted) 50%, var(--card)); }
-.cat-steps .cat-subgroup .cat-name { font-family: inherit; }
 .cat-steps .cat-depth-2 .cat-name { padding-left: 42px; }
 .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-2:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 74px; }
 .cat-steps .cat-depth-3 .cat-name { padding-left: 84px; }
