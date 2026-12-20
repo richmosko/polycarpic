@@ -32,9 +32,12 @@ Each of these tests plants a world at an older migration, then runs the chain to
 - **ledger-chain-backfill (6 tests) and reconciliation-seed (3 tests):** SC16 fires on a tombstone that keeps its accounts.
 - **posting-migration (1 test):** P5 fires on the planted root `1-800` at 0038.
 
-For the last three files, the run now stops before 0067 (`e.tag < '0067'`). These tests are about their own migrations, and running 0067 over these worlds is the job of chart-reshape-migration (the SC16, P9 and P5 plants).
+Per architect-243's ruling on this section, all four now reach head with their worlds replanted in shapes 0067 accepts:
 
-This is a judgment call: those three files no longer run the migrations from 0067 onward over their worlds.
+- **The two tombstone files:** the tombstone is made as the purge leaves it (SECURITY ruling SC16(a)). After `purged_at` is set, `poly_purge` deletes its accounts.
+- **posting-migration:** `1-800` is planted under the old assets root `1`. After 0050 it reads 1000-800 under 1000. The CHECK test's replacement moves the parent to 1000.
+
+Each refusal keeps one test, in chart-reshape-migration (its SC16, P9 and P5 plants).
 
 **Question for backend-243 and architect-243.** P5, P9 and SC16 abort the migration on any such row in real data. Has staging been read for:
 
