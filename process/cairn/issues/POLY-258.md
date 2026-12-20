@@ -17,7 +17,9 @@ A viewer of a full chart sees the "start empty" page line and a lock on every in
 
 ## Acceptance criteria
 
-- [ ] 
+- [ ] A viewer of a chart that holds accounts sees no "start empty" line.
+- [ ] A viewer sees a lock only on the rows an owner sees one on.
+- [ ] An owner's chart is unchanged.
 
 ## Comments
 

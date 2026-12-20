@@ -1,0 +1,28 @@
+---
+id: POLY-262
+title: Chart and picker fixes
+status: in-progress
+milestone: POLY-M2c
+parent: null
+blocked_by: []
+assignee: null
+labels: [bug, ux]
+priority: P2
+pr: null
+created: 2026-12-20
+updated: 2026-12-20
+---
+
+One Standard loop for seven screen fixes the Principal reported, built and merged together because five of them change the same two lists. It holds POLY-239 (chart indent), POLY-240 (picker indent), POLY-241 (picker opens at every level), POLY-260 (one look for top levels), POLY-261 (long names cut short), POLY-242 (journal entry card form) and POLY-258 (viewer chart). Design goes first: the Principal approves the drawing before the build. No migration, no permission change and no new data path is expected; the inventory confirms it or the roster grows.
+
+## Acceptance criteria
+- [ ] The Principal approves ux-designer's drawing of the picker, the chart indent and the journal entry card, at desktop and phone width, with the account number in the picker list decided there.
+- [ ] Every acceptance criterion of POLY-239, POLY-240, POLY-241, POLY-242, POLY-258, POLY-260 and POLY-261 is ticked on its own issue with its proving test.
+- [ ] The inventory names every screen that uses the picker and every read-only view of a posted entry, and each is checked on the built screens, phone width included.
+- [ ] No stored line, hash, export or permission changes.
+
+## Comments
+
+### @team-lead — 2026-12-20
+
+Feature started. Branch: `feature/poly-262-chart-and-picker-fixes`. Standard loop, approved by the Principal 2026-12-20 with the loop grant: the lead decides and records, the drawing is the Principal's to approve, and the merge waits for their word after an executive summary. Roster: ux-designer, frontend-lead, qa-engineer, architect (short ruling and review). No seceng and no backend unless the inventory finds a data path or permission change.
