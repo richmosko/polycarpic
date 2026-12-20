@@ -25,10 +25,11 @@ describe('the closed field (layout B, K6, K7)', () => {
     expect(value![1]).toContain(LONG);
     expect(b.replace(/<[^>]+>/g, ' ')).not.toContain('4250');
   });
-  it('cuts the chosen name on one line with an ellipsis, in a block box  [red if: the value wraps, or the cut sits on a flex box]', () => {
+  it('cuts the chosen name on one line with an ellipsis, in a block box, its full name in its title  [red if: the value wraps, the cut sits on a flex box, or the full name is lost]', () => {
     const tag = button(html('a')).match(/<[^>]*data-testid="pk-value"[^>]*>/)?.[0] ?? '';
     expect(tag).toMatch(/class="[^"]*\btruncate\b/);
     expect(tag).toMatch(/class="[^"]*\bblock\b/);
     expect(tag).not.toMatch(/class="(?:[^"]*\s)?(inline-)?flex(?=[\s"])/); // display flex; flex-1 (a grow factor) is fine
+    expect(tag, 'POLY-261: the full name stays available to a pointer').toContain(`title="${LONG}"`);
   });
 });
