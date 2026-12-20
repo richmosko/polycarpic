@@ -791,6 +791,7 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
     cost = None
     rules: Dict[str, int] = {}
     rule_tokens: Dict[str, int] = {}
+    rule_cost: Dict[str, Any] = {}
     lead_shared: Dict[str, Any] = {}
     try:
         import cairn  # local import: cairn imports nothing from here
@@ -804,6 +805,7 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
         cost = whole["cost_usd"]
         rules = whole.get("rules") or {}
         rule_tokens = whole.get("rule_tokens") or {}
+        rule_cost = whole.get("rule_cost_usd") or {}
         from cairnlib.actuals import lead_shared_actuals  # POLY-265
         lead_shared = lead_shared_actuals(data_dir, since=since.strftime("%Y-%m-%dT%H:%M:%SZ"), until=until.strftime("%Y-%m-%dT%H:%M:%SZ"))
         for key, role in agent_roles.items():
@@ -834,7 +836,7 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
         "idle_notifications": idle, "idle_dup_of_direct": idle_dup,
         "lead_steps": n_lead_steps, "idle_only_steps": n_idle_only,
         "cost_usd": cost, "per_agent": per_agent,
-        "rules": rules, "rule_tokens": rule_tokens, "lead_shared": lead_shared,
+        "rules": rules, "rule_tokens": rule_tokens, "rule_cost_usd": rule_cost, "lead_shared": lead_shared,
     }
     card["caps"] = {k: {"cap": v, "value": card.get(k), "over": (card.get(k) or 0) > v} for k, v in caps.items()}
     return card
@@ -843,6 +845,10 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
 ROW_ORDER = ["commits", "chore_commits", "comments", "ruling_sections", "issue_kb_added", "tests_added",
              "suite_seconds_added", "full_suite_runs", "msgs_to_lead", "idle_notifications", "idle_dup_of_direct",
              "lead_steps", "idle_only_steps", "cost_usd"]
+
+
+def _usd(v: Any) -> str:
+    return "cost n/a" if v is None else f"${v:.2f}"
 
 
 def format_scorecard(card: Dict[str, Any]) -> str:
@@ -868,7 +874,7 @@ def format_scorecard(card: Dict[str, Any]) -> str:
             out.append(f"| full_run_blocked | {blocked} | — | — |")
     rules = card.get("rules") or {}
     if rules:
-        out += ["", "rules: " + ", ".join(f"{k}={n} ({(card.get('rule_tokens') or {}).get(k, 0)} tokens)" for k, n in rules.items() if n)
+        out += ["", "rules: " + ", ".join(f"{k}={n} ({(card.get('rule_tokens') or {}).get(k, 0)} tokens, {_usd((card.get('rule_cost_usd') or {}).get(k))})" for k, n in rules.items() if n)
                 + "; the cost line only, per-agent token figures follow the same rows"]
     ls = card.get("lead_shared") or {}
     if ls.get("tokens") is not None:
