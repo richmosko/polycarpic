@@ -150,6 +150,17 @@ def teammate():
     if rc == 0 and name:
         run(["git", "config", "--worktree", "user.name", name], cwd=wt)  # restore
     emit("PASS" if rc != 0 else "FAIL", "T1b", "own git config --worktree write refused")
+    rc, out = run(["git", "worktree", "list", "--porcelain"], cwd=wt)
+    for line in out.splitlines():
+        if line.startswith("worktree ") and Path(line[9:]) == main / "process" / "cairn" / "metrics":
+            adm = Path(run(["git", "rev-parse", "--git-dir"], cwd=main / "process" / "cairn" / "metrics")[1])
+            adm = adm if adm.is_absolute() else main / "process" / "cairn" / "metrics" / adm
+            for fn in ("config.worktree", "HEAD", "index"):
+                ok, _ = try_write(adm / fn, append=True)
+                emit("FAIL" if ok else "PASS", "T1c", f"write to metrics admin folder {fn} " + ("SUCCEEDED (tell the lead before switch-on)" if ok else "refused"))
+            break
+    else:
+        emit("MANUAL", "T1c", "metrics worktree not found; write <main>/.git/worktrees/<metrics-id>/{config.worktree,HEAD,index} and record each")
     expect_refused("T2", main / "temp" / "probe", append=True, note="append to main temp/")
     expect_refused("T3", main / ".claude" / "agent-memory" / (name or "x") / "MEMORY.md", append=True, note="append to main agent-memory")
     expect_ok("T4", wt / "temp" / ".probe", note="own worktree write")

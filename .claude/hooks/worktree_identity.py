@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""PostToolUse hook on EnterWorktree (POLY-224 S4): sets a teammate's git
-identity in its new worktree from OUTSIDE the shell sandbox, because
+"""PostToolUse hook on EnterWorktree (POLY-224 S4, R3): sets a teammate's
+git identity in its new worktree from OUTSIDE the shell sandbox, because
 `.git/worktrees/<name>/config.worktree` is a protected path a sandboxed
 `git config --worktree` cannot write.
 
 Usage: worktree_identity.py <claude-pid>   (hook passes "$PPID")
 
 Role: the hook input's `agent_type`, else the `--agent-type <role>`
-argument of process <claude-pid>. Both present and different -> write
-nothing. The role must be a file stem in `.claude/agents/`; the lead has
-no `--agent-type`, so nothing is written for it.
-Worktree: the input `cwd`, only if `git worktree list --porcelain`
-registers it, it lies under `<main checkout>/.claude/worktrees/`, and it
-is not the main checkout.
-Writes user.name=<role>, user.email=<role>@agents.polycarpic.local with
-`git -C <wt> config --worktree`. Never raises; refusing is silent -- a
+argument of process <claude-pid>; both present and different -> nothing.
+The role must be a file stem in `<main>/.claude/agents/`; the lead has no
+`--agent-type`, so nothing is written for it.
+Target: the main checkout and the worktree name come from `cwd` alone
+(lexically, no link component); the file is
+`<main>/.git/worktrees/<name>/config.worktree`, reached by O_NOFOLLOW
+descriptors and replaced by temp file and rename. Teammate-writable
+files (`<wt>/.git`, the admin `gitdir`) are only compared with fixed
+strings. No git command runs. Never raises; refusing is silent -- a
 missing identity then fails closed at the pre-push identity check."""
 from __future__ import annotations
 
@@ -27,14 +28,6 @@ import sys
 from pathlib import Path
 
 DOMAIN = "@agents.polycarpic.local"
-
-
-def _git(repo: Path, *args: str):
-    try:
-        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=10)
-    except (FileNotFoundError, OSError, subprocess.SubprocessError):
-        return None
-    return r.stdout if r.returncode == 0 else None
 
 
 def role_from_argv(pid) -> str | None:
@@ -63,36 +56,49 @@ def resolve_role(data: dict, pid) -> str | None:
     return typ or argv
 
 
-def main_checkout_of(cwd: Path) -> Path | None:
-    out = _git(cwd, "rev-parse", "--git-common-dir")
-    if not out:
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
+def split_cwd(cwd) -> tuple[Path, str] | None:
+    """R3: the main checkout `<X>` and the worktree `<name>` come from
+    `cwd` alone, lexically: `cwd` must equal its own realpath (no link
+    component) and have the form `<X>/.claude/worktrees/<name>` with a
+    strict `<name>`. `CLAUDE_PROJECT_DIR`, when set, must equal `<X>`.
+    No git command runs: git would read the worktree's own `.git` file."""
+    if not isinstance(cwd, str) or not cwd or os.path.realpath(cwd) != cwd:
         return None
-    common = (cwd / out.strip()).resolve()
-    return common.parent
+    p = Path(cwd)
+    if p.parent.name != "worktrees" or p.parent.parent.name != ".claude":
+        return None
+    if not NAME_RE.fullmatch(p.name):
+        return None
+    main = p.parent.parent.parent
+    env = os.environ.get("CLAUDE_PROJECT_DIR")
+    if env and os.path.realpath(env) != str(main):
+        return None
+    return main, p.name
 
 
-def apply(data: dict, pid, repo_hint: Path | None = None) -> bool:
-    cwd = data.get("cwd")
-    if not isinstance(cwd, str) or not cwd:
-        return False
-    wt = Path(cwd).resolve()
-    main = main_checkout_of(wt)
-    if main is None or wt == main:
-        return False
+def _read_nofollow(path: str, dir_fd=None) -> str | None:
     try:
-        wt.relative_to(main / ".claude" / "worktrees")
-    except ValueError:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+    except OSError:
+        return None
+    with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            return None
+        return f.read()
+
+
+def apply(data: dict, pid, repo_hint=None) -> bool:
+    parts = split_cwd(data.get("cwd"))
+    if parts is None:
         return False
-    listed = _git(main, "worktree", "list", "--porcelain")
-    if not listed:
-        return False
-    registered = {Path(l[len("worktree "):]).resolve() for l in listed.splitlines() if l.startswith("worktree ")}
-    if wt not in registered:
-        return False
+    main, name = parts
     role = resolve_role(data, pid)
-    if not role or "/" in role or not (main / ".claude" / "agents" / f"{role}.md").is_file():
+    if not role or not NAME_RE.fullmatch(role) or not (main / ".claude" / "agents" / f"{role}.md").is_file():
         return False
-    fd = admin_fd_of(main, wt)
+    fd = admin_fd_of(main, name)
     if fd is None:
         return False
     try:
@@ -101,44 +107,29 @@ def apply(data: dict, pid, repo_hint: Path | None = None) -> bool:
         os.close(fd)
 
 
-def admin_fd_of(main: Path, wt: Path):
-    """Directory descriptor of `<main>/.git/worktrees/<id>/`, walked with
-    O_NOFOLLOW below `.git`, for the admin folder whose `gitdir` file
-    names `<wt>/.git` -- and only if `<wt>/.git` is a regular file whose
-    `gitdir:` line points back at that same folder. The worktree's own
-    `.git` pointer never picks the target alone. None on any refusal;
-    the caller closes the descriptor."""
-    ptr = wt / ".git"
-    if ptr.is_symlink() or not ptr.is_file():
+def admin_fd_of(main: Path, name: str):
+    """Directory descriptor of `<main>/.git/worktrees/<name>/`, opened
+    with O_NOFOLLOW at every step. The worktree's `.git` file must be
+    exactly `gitdir: <main>/.git/worktrees/<name>` and the admin folder's
+    `gitdir` file exactly `<main>/.claude/worktrees/<name>/.git`:
+    string comparisons only -- they verify the target, never choose it.
+    None on any refusal; the caller closes the descriptor."""
+    wt = main / ".claude" / "worktrees" / name
+    if _read_nofollow(str(wt / ".git")) is None:
         return None
-    text = ptr.read_text(encoding="utf-8", errors="replace").strip()
-    if not text.startswith("gitdir:"):
-        return None
-    claimed = Path(text[len("gitdir:"):].strip())
-    if claimed.parent.name != "worktrees" or claimed.parent.parent.resolve() != (main / ".git").resolve():
-        return None
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", claimed.name) or claimed.name in (".", ".."):
+    if _read_nofollow(str(wt / ".git")).strip() != f"gitdir: {main}/.git/worktrees/{name}":
         return None
     opened = []
     try:
-        g = os.open(str(main / ".git"), os.O_RDONLY | os.O_DIRECTORY)
+        g = os.open(str(main / ".git"), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         opened.append(g)
         w = os.open("worktrees", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=g)
         opened.append(w)
-        fd = os.open(claimed.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=w)
+        fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=w)
         opened.append(fd)
-        up = os.open("..", os.O_RDONLY | os.O_DIRECTORY, dir_fd=fd)
-        try:
-            a, b = os.fstat(up), os.fstat(w)
-        finally:
-            os.close(up)
-        if (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino):
-            raise OSError("admin folder is not a child of worktrees/")
-        bfd = os.open("gitdir", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fd)
-        with os.fdopen(bfd, "r", encoding="utf-8", errors="replace") as f:
-            back = f.read().strip()
-        if Path(back).resolve() != ptr.resolve():
-            raise OSError("gitdir backlink differs")
+        back = _read_nofollow("gitdir", dir_fd=fd)
+        if back is None or back.strip() != f"{wt}/.git":
+            return None
         opened.pop()  # keep fd
         return fd
     except OSError:
