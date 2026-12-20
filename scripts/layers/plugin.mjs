@@ -110,8 +110,9 @@ const noComputedImport = {
 // Other SET LOCAL, SET TRANSACTION and SET CONSTRAINTS pass (transaction-scoped).
 const SLOT = '\u0000';
 // POLY-131 W1: a statement start is also the text after BEGIN, THEN, ELSE, LOOP or DO (a PL/pgSQL body is one statement).
-// POLY-188 F11: and a template slot, which Kysely's sql.raw / sql.lit interpolate as raw text.
-const SESSION_SET = /(^|;|\u0000|\b(?:BEGIN|THEN|ELSE|LOOP|DO)\b|\bEXECUTE\s+E?'|\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$)\s*(RESET\s+\S|SET\s+(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)\S|SET\s+LOCAL\s+(ROLE|SESSION\s+AUTHORIZATION)\b)/i;
+// POLY-188 F11 (seceng ruling §3): after a template slot, which may be any text (an UPDATE's table too), only session-only forms are
+// read: RESET, SET plus a session keyword not followed by '=', and SET name TO. A slot then SET name = value is the stated limit.
+const SESSION_SET = /(^|;|\b(?:BEGIN|THEN|ELSE|LOOP|DO)\b|\bEXECUTE\s+E?'|\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$)\s*(RESET\s+\S|SET\s+(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)\S|SET\s+LOCAL\s+(ROLE|SESSION\s+AUTHORIZATION)\b)|\u0000\s*(RESET\s+\S|SET\s+(?:(?:ROLE|SESSION|LOCAL\s+(?:ROLE|SESSION)|SCHEMA|NAMES|TIME\s+ZONE|SEED|XML\s+OPTION)\b(?!\s*=)|(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")(?:\s*\.\s*(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+"))*\s+TO)\b)/i;
 const SET_CONFIG = /(?<![A-Za-z0-9_$])"?set_config"?\s*\(/gi;
 const UESCAPE_CALL = /U&"(?:[^"]|"")*"(?:\s*UESCAPE\s*'[^']')?\s*[(.]/i;
 // POLY-131 S4 + W3: every set_config call is visited (a nested one too). It needs exactly three top-level arguments, the third the
