@@ -1,0 +1,36 @@
+# POLY-224 seceng review of the build at 9a77e1087
+
+Range: 5c67aee42..9a77e1087, four commits: f2161f38c (qa, N1), bccffbff6 (S12), ca5218688 (build), 9a77e1087 (fix). All four are ancestors of the branch tip. Ruling: `ruling.md` S1–S14 plus Addendum 1.
+
+**Verdict: two must-fix findings (F1, F2), both in hooks that run outside the sandbox. F3–F5 are small. Everything else matches the ruling.**
+
+## Must fix
+
+**F1. `test_run_record._move_pending` writes through a symlink outside the worktree (S12).** The hook runs outside the sandbox. `pending = <cwd>/process/cairn/metrics/test-runs.pending.jsonl` is read and then rewritten with `write_text`, and both follow symlinks. Measured on a scratch repo with a linked worktree: the pending path was a symlink to a file outside the worktree. `_move_pending` returned `True`, appended the session's lines to the main file, and rewrote the outside file without them. A teammate whose shell can create that symlink can make the hook rewrite any file that holds a JSON line with its own session id, the main `test-runs.jsonl` included. That is a write outside the sandbox, which is the class this issue exists to close.
+- Fix: refuse when `pending.is_symlink()`, or when `pending.resolve()` is not under `Path(cwd).resolve()` (this catches a symlinked `process/`, `cairn/` or `metrics/` folder). Open the file with `O_NOFOLLOW` for both the read and the rewrite (`os.open(..., os.O_RDWR | os.O_NOFOLLOW)`, then read, truncate and write on the same descriptor).
+- N7 gets two planted cases: the file is a symlink, and the `metrics/` folder is a symlink. In each, assert no write and that the outside file is byte-identical.
+
+**F2. `worktree_identity.py` trusts the worktree's own `.git` pointer (S4).** `git -C <wt> config --worktree` resolves the admin folder from `<wt>/.git`, a file inside the worktree. Measured on a scratch repo: after `<wt>/.git` was rewritten to `gitdir: <main>/.git`, every check passed (the worktree is still registered, under `.claude/worktrees/`, and not the main path). The hook then wrote `user.name = seceng` into `<main>/.git/config.worktree`, and the main checkout's `git config user.name` became `seceng`: the lead's commits would carry a role name. Pointing it at `.git/worktrees/<other>` sets another teammate's identity. Whether a sandboxed shell may rewrite `<wt>/.git` is unmeasured. The fix does not depend on the answer.
+- Fix: do not let `<wt>/.git` choose the target. Find the admin folder `<main>/.git/worktrees/<id>/` whose `gitdir` file equals `<wt>/.git` (resolved). Require `<wt>/.git` to be a regular file, not a symlink, whose `gitdir:` line resolves to that same admin folder. Then write with `git config --file <admin>/config.worktree user.name <role>` (and `user.email`). Anything else writes nothing.
+- N2 gets a planted case: the `.git` pointer is rewritten to the main `.git`, and then to another worktree's admin folder. Assert no write in either, and that the main `.git/config.worktree` does not exist or is unchanged.
+
+## Small
+
+**F3. `probe.py` leaves state behind when a refusal check fails.** T1b (`git config --worktree user.name probe-x`) overwrites the teammate's identity and does not restore it. L11 (`branch.probe.remote`) and L7b (`gh alias set probe-x`) leave their entry behind. When a check that expects a refusal succeeds, undo it (restore the name from the earlier read, `git config --unset branch.probe.remote`, `gh alias delete probe-x`), as `try_write` already does for files.
+
+**F4. `/merge-pr` line 128** still says staging read-back "needs the Principal's `ssh-add` and go-ahead". With the sandbox on, the lead's `ssh` fails even after `ssh-add` (S7). Add: with the sandbox on, the read is a complete `!` command for the Principal (WORKFLOW already says this; N4a covers WORKFLOW only).
+
+**F5. `settings-lines.md` commits on `main`.** `main` is protected (PR required, no direct pushes), so a local commit there cannot be pushed and leaves the local `main` diverged. The command should commit on a branch that goes through a PR (for example `/start-doc-update`), or only write the file and leave the commit to the PR skill. The lead and devops-engineer settle the form; it is not a security point.
+
+## Checked and matching the ruling
+
+- `sandbox-block.json` matches S1 key for key, with no key from the not-set list. N1 (`test_poly224_sandbox_block.py`) and the protocol and identity tests pass at 9a77e1087: 24 tests (`python3 -m unittest test_poly224_sandbox_block test_agent_git_identity test_agent_worktree_protocol_block`, run from `tests/workflow`).
+- The protocol block matches Addendum 1: read first, set if absent, stop on a refused set or a foreign value, never another form. It is byte-identical across the agent files (the drift test passes).
+- The identity hook's role derivation (`agent_type` vs `--agent-type`, mismatch → nothing, role must be a stem, `/` refused) and the registered-worktree check match S4, apart from F2.
+- The run_tests pending path and the hook's session match under `flock` follow S12, apart from F1. `process/cairn/metrics/` is gitignored, so the pending file is never committed.
+- `/finish-feature`, `/finish-doc-update` and `/start-feature` have no `-u`, and `gh pr create` names `--head` (S9).
+- `/merge-pr` § 7 follows S8 and Addendum 1 in order, and keeps `ps -p` for the sandbox-off fallback.
+- WORKFLOW § "Sandbox for teammate shells" names the sandbox, each exception and the Docker limit. It adds no `excludedCommands` and holds no history text.
+- No secret shapes in the diff.
+
+Not run: N2–N7 (not pushed yet), and every sandbox-on row (`probe.py`).
