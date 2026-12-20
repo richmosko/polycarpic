@@ -86,12 +86,39 @@ def apply(data: dict, pid, repo_hint: Path | None = None) -> bool:
     registered = {Path(l[len("worktree "):]).resolve() for l in listed.splitlines() if l.startswith("worktree ")}
     if wt not in registered:
         return False
+    admin = admin_dir_of(main, wt)
+    if admin is None:
+        return False
     role = resolve_role(data, pid)
     if not role or "/" in role or not (main / ".claude" / "agents" / f"{role}.md").is_file():
         return False
-    ok = _git(wt, "config", "--worktree", "user.name", role) is not None
-    ok = _git(wt, "config", "--worktree", "user.email", role + DOMAIN) is not None and ok
+    cfg = str(admin / "config.worktree")
+    ok = _git(main, "config", "--file", cfg, "user.name", role) is not None
+    ok = _git(main, "config", "--file", cfg, "user.email", role + DOMAIN) is not None and ok
     return ok
+
+
+def admin_dir_of(main: Path, wt: Path) -> Path | None:
+    """The admin folder `<main>/.git/worktrees/<id>/` whose `gitdir` file
+    names `<wt>/.git`, and only if `<wt>/.git` is a regular file whose
+    `gitdir:` line points back at that same folder. The worktree's own
+    `.git` pointer never picks the target alone."""
+    ptr = wt / ".git"
+    if ptr.is_symlink() or not ptr.is_file():
+        return None
+    text = ptr.read_text(encoding="utf-8", errors="replace").strip()
+    if not text.startswith("gitdir:"):
+        return None
+    claimed = Path(text[len("gitdir:"):].strip()).resolve()
+    root = (main / ".git" / "worktrees").resolve()
+    if claimed.parent != root or not claimed.is_dir():
+        return None
+    back = claimed / "gitdir"
+    if back.is_symlink() or not back.is_file():
+        return None
+    if Path(back.read_text(encoding="utf-8", errors="replace").strip()).resolve() != ptr.resolve():
+        return None
+    return claimed
 
 
 def main() -> int:

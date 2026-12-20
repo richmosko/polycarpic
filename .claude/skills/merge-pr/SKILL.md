@@ -125,7 +125,7 @@ Do **not** tag automatically. Releases are human decisions. **Definition milesto
 
 ### 6. Hand off
 
-**Watch the push `build` run on `main` to its end** (`gh run list --branch main --event push`, the run on the merge sha) before saying anything about staging: a shared CI script or a new CVE can turn it red after a green PR, and a red build deploys nothing. Staging deploys the latest green build within about five minutes; reading it back needs the Principal's `ssh-add` and go-ahead.
+**Watch the push `build` run on `main` to its end** (`gh run list --branch main --event push`, the run on the merge sha) before saying anything about staging: a shared CI script or a new CVE can turn it red after a green PR, and a red build deploys nothing. Staging deploys the latest green build within about five minutes; reading it back needs the Principal's `ssh-add` and go-ahead; with the sandbox on the lead's `ssh` fails even then, so the read is a complete `!` command the lead hands the Principal.
 
 Report: "Feature <ID> merged. Pick next feature or transition phase."
 

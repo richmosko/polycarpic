@@ -267,19 +267,27 @@ def _move_pending(data: dict, project_dir: Path) -> bool:
     try:
         if not _is_linked_worktree_of(data.get("cwd"), project_dir):
             return False
-        pending = Path(data["cwd"]) / _PENDING_REL
-        if not pending.is_file():
+        wt = Path(data["cwd"]).resolve()
+        pending = wt / _PENDING_REL
+        # Refuse a symlinked file or folder: this hook runs outside the
+        # sandbox and must never rewrite a file outside the worktree.
+        if pending.is_symlink() or not pending.is_file():
+            return False
+        try:
+            pending.resolve().relative_to(wt)
+        except ValueError:
             return False
         main_path = project_dir / _RECORDS_REL
         main_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(main_path, "a", encoding="utf-8") as out:
+        fd = os.open(str(pending), os.O_RDWR | os.O_NOFOLLOW)
+        with os.fdopen(fd, "r+", encoding="utf-8") as pf, open(main_path, "a", encoding="utf-8") as out:
             try:
                 fcntl.flock(out, fcntl.LOCK_EX)
             except OSError:
                 pass
             try:
                 keep, move = [], []
-                for line in pending.read_text(encoding="utf-8").splitlines():
+                for line in pf.read().splitlines():
                     if not line.strip():
                         continue
                     try:
@@ -292,7 +300,9 @@ def _move_pending(data: dict, project_dir: Path) -> bool:
                     return False
                 out.write("\n".join(move) + "\n")
                 out.flush()
-                pending.write_text("".join(k + "\n" for k in keep), encoding="utf-8")
+                pf.seek(0)
+                pf.write("".join(k + "\n" for k in keep))
+                pf.truncate()
                 return True
             finally:
                 try:

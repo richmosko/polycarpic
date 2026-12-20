@@ -1,6 +1,6 @@
 # POLY-224: settings lines for the Principal
 
-**Not run.** Nobody has executed this command; it was written, not tested. It edits `.claude/settings.json`, which no teammate and not the lead may edit. Run it from the main checkout, on `main`, after the POLY-224 PR has merged (the hook file and `sandbox-block.json` exist there). Restart Claude Code afterwards (the sandbox starts at launch). Undo: `git revert HEAD`.
+**Not run.** Nobody has executed this command; it was written, not tested. It edits `.claude/settings.json`, which no teammate and not the lead may edit. Run it from the main checkout, after the POLY-224 PR has merged and `main` is pulled (the hook file and `sandbox-block.json` exist there). `main` takes no direct push, so the command commits on a new `phase/poly-224-settings` branch; the lead then runs `/finish-doc-update` to open the PR. Restart Claude Code afterwards (the sandbox starts at launch). Undo: delete the branch before merging, or revert the merge.
 
 What it adds:
 1. `hooks.PostToolUse`: matcher `EnterWorktree` running `.claude/hooks/worktree_identity.py "$PPID"`.
@@ -11,6 +11,7 @@ Idempotent: a second run changes nothing and commits nothing.
 ```
 ! python3 - <<'PY'
 import json, subprocess
+subprocess.run(["git", "switch", "-c", "phase/poly-224-settings"], check=True)
 p = ".claude/settings.json"
 d = json.load(open(p))
 blk = json.load(open("process/cairn/reviews/POLY-224/sandbox-block.json"))

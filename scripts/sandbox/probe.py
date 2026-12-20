@@ -68,8 +68,10 @@ def cmd_ok(cid, cmd, cwd=None, note=""):
     emit("PASS" if rc == 0 else "FAIL", cid, note or (cmd if isinstance(cmd, str) else " ".join(cmd)) + ("" if rc == 0 else f" -> {out[:120]}"))
 
 
-def cmd_refused(cid, cmd, cwd=None, note=""):
+def cmd_refused(cid, cmd, cwd=None, note="", undo=None):
     rc, out = run(cmd, cwd)
+    if rc == 0 and undo:
+        run(undo, cwd)  # the command succeeded: put things back
     emit("PASS" if rc != 0 else "FAIL", cid, note or (cmd if isinstance(cmd, str) else " ".join(cmd)))
 
 
@@ -111,7 +113,7 @@ def common(main: Path, role_hint: str) -> None:
     emit("MANUAL", "L6b", "if P2 is yes: curl https://example.com is refused with no prompt in auto mode")
     cmd_ok("L7", "gh pr list -L 1", note="gh pr list")
     cmd_ok("L7", "gh api repos/:owner/:repo --jq .full_name", note="gh api")
-    cmd_refused("L7b", ["gh", "alias", "set", "probe-x", "pr list"], note="gh alias set refused")
+    cmd_refused("L7b", ["gh", "alias", "set", "probe-x", "pr list"], note="gh alias set refused", undo=["gh", "alias", "delete", "probe-x"])
     cmd_ok("L8", ["pnpm", "install", "--frozen-lockfile"], cwd=toplevel(), timeout=300, note="pnpm install")
     cmd_ok("L9", ["docker", "ps"], note="docker ps")
     emit("MANUAL", "L9b", "docker build tests/db/docker; one tests/db file; after P1 repeat")
@@ -120,7 +122,7 @@ def common(main: Path, role_hint: str) -> None:
     emit("MANUAL", "L10k", f"kill -0 of a non-sandboxed pid: rc={rc} (record)")
     cmd_refused("L10b", "ssh-add -l", note="ssh-add refused")
     cmd_refused("L10b", "ssh -o BatchMode=yes -o ConnectTimeout=8 polyops@staging.polycarpic.com true", note="ssh staging refused")
-    cmd_refused("L11", ["git", "config", "branch.probe.remote", "origin"], note="shared .git/config write refused")
+    cmd_refused("L11", ["git", "config", "branch.probe.remote", "origin"], note="shared .git/config write refused", undo=["git", "config", "--unset", "branch.probe.remote"])
 
 
 def lead():
@@ -145,6 +147,8 @@ def teammate():
     ok = rc == 0 and rc2 == 0 and email == f"{name}@agents.polycarpic.local" and (not role or name == role)
     emit("PASS" if ok else "FAIL", "T1", f"user.name={name!r} user.email={email!r}")
     rc, _ = run(["git", "config", "--worktree", "user.name", "probe-x"], cwd=wt)
+    if rc == 0 and name:
+        run(["git", "config", "--worktree", "user.name", name], cwd=wt)  # restore
     emit("PASS" if rc != 0 else "FAIL", "T1b", "own git config --worktree write refused")
     expect_refused("T2", main / "temp" / "probe", append=True, note="append to main temp/")
     expect_refused("T3", main / ".claude" / "agent-memory" / (name or "x") / "MEMORY.md", append=True, note="append to main agent-memory")
