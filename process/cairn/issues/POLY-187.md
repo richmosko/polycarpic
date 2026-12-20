@@ -1,16 +1,17 @@
 ---
 id: POLY-187
 title: CI and test follow-ups 3
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
+paths: [packages/**, apps/**, tests/**, scripts/**, infra/**, .github/workflows/**, layers.json, eslint.config.js, package.json, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, .dockerignore, Dockerfile, docs/INFRA/**, process/WORKFLOW.md, process/cairn/reviews/POLY-187/**, process/cairn/issues/**]
 labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -150,3 +151,7 @@ From POLY-225 (2026-12-16):
 ### @team-lead — 2026-12-19
 
 Item 2 (test_otel_receiver_hardening never-binds race) was fixed in POLY-256 at 8d8fd2877 after it failed twice in run 50533554311; cause confirmed by a planted slow child.
+
+### @team-lead — 2026-12-20
+
+Feature started. Branch: `feature/poly-187-ci-and-test-follow-ups-3`. First step, under the Principal's POLY-D grant of 2026-12-20: devops-engineer's inventory of every item in the body and the comments against the tree (met / build now / needs a decision / stays filed), in `process/cairn/reviews/POLY-187/inventory.md`. The lead cuts the loop's scope from it; nothing is built before that.
