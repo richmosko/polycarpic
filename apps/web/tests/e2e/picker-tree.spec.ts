@@ -64,6 +64,8 @@ test.describe('POLY-262: the account picker as a tree', () => {
         await expect(t).toHaveAttribute('aria-expanded', 'false');
         await expect(t).not.toHaveAttribute('aria-selected', /.*/);
         names.push(((await nameOf(t).textContent()) ?? '').trim());
+        // Lead ruling 2026-12-20: the full name, plus the count on a closed parent; never a number.
+        await expect(t).toHaveAccessibleName(new RegExp(`^${names[i]}, \\d+ accounts?$`));
       }
       expect(names).toEqual(['Assets', 'Liabilities', 'Equity', 'Income', 'Expenses']);
       expect(await tree(page).locator('[data-testid="pk-name"]').allTextContents(), 'no number beside a name').not.toContainEqual(expect.stringMatching(/^\s*\d{4}/));
@@ -85,6 +87,8 @@ test.describe('POLY-262: the account picker as a tree', () => {
       const leaf = await downTo(page, /^Trustee fees$/);
       chain.push(leaf);
       expect(await Promise.all(chain.map((r) => r.getAttribute('aria-level')))).toEqual(['1', '2', '3', '4']);
+      await expect(leaf).toHaveAccessibleName('Trustee fees');
+      await expect(chain[2]!).toHaveAccessibleName('Fiduciary fees'); // open: no count
       // 5200 takes postings: a parent that can be chosen, apart from its chevron (K6).
       await expect(chain[2]!).toHaveAttribute('aria-selected', 'false');
       await expect(tree(page).getByRole('button', { name: /^Close (5200 )?Fiduciary fees$/ })).toHaveCount(1);
@@ -152,7 +156,7 @@ test.describe('POLY-262: the account picker as a tree', () => {
     await downTo(page, /^Expenses$/);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.type('trustee fees');
-    const hit = tree(page).getByRole('treeitem', { name: /^(5205 )?Trustee fees/ });
+    const hit = tree(page).getByRole('treeitem', { name: 'Trustee fees', exact: true });
     await expect(hit).toContainText('Investment expenses › Fiduciary fees');
     await expect(hit).not.toContainText('5010');
     await expect(hit.getByTestId('pk-number')).toHaveCount(0);

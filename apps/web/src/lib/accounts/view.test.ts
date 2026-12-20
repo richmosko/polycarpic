@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { countsFor, heldTypes, INDENT_STEP, isBare, isSubgroup, listOf, lockOf, marked, matchSpans, menuReasons, nameFault, nameIndent, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
+import { countsFor, heldTypes, INDENT_STEP, isBare, isSubgroup, isMutedRow, listOf, lockOf, marked, matchSpans, menuReasons, nameFault, nameIndent, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
 import type { CategoryAccount, CategoryList, ChartRow, ChartTreeDTO } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
@@ -214,6 +214,18 @@ describe('listOf', () => {
     const cust = { id: 'c', name: 'Card', institution: 'Bank Y', accountType: 'credit_card', numberLast4: null } as never;
     d.accounts.push({ ...d.accounts.find((a) => a.number === '7255')!, id: 'cc', number: '7260', custodial: cust, canRename: true });
     expect(listOf(d).accounts.find((a) => a.number === '7260')?.systemKey).toBeTruthy();
+  });
+  // Lead ruling 2026-12-20 (POLY-258 class): a viewer sees a row muted only where an owner does; muted never reads canRename.
+  it('a viewer sees the same muted rows as the owner: the books’ own balance-sheet rows and custodial ones, never every row it cannot rename  [red if: muted reads canRename]', () => {
+    const d = fiveDto();
+    d.accounts.push({ ...d.accounts.find((a) => a.number === '1100-001')!, id: 'boat', number: '1000-001', custodial: null, systemKey: null, canRename: true });
+    d.accounts.push({ ...d.accounts.find((a) => a.number === '1100-001')!, id: 'susp', number: '1900', custodial: null, systemKey: 'suspense', canRename: false });
+    const muted = (l: CategoryList) => l.accounts.filter((a) => isMutedRow(a)).map((a) => a.number);
+    expect(muted(listOf(d))).toEqual(['1100-001', '1900']);
+    expect(muted(listOf(asViewer(d)))).toEqual(['1100-001', '1900']);
+    const src = readFileSync(fileURLToPath(new URL('CategoriesView.svelte', import.meta.url)), 'utf8');
+    expect(src).toMatch(/isMutedRow\(/);
+    expect(src).not.toMatch(/const muted = [^\n]*canRename/);
   });
   // A group row draws Add for an owner, so its lock shows only to a viewer: lockOf must give a group none (POLY-258: locks only where the owner sees one).
   it('the lock is read from the system row alone: 4100 and 7990 only, never a group, for owner and viewer alike  [red if: a viewer sees a lock on every income and expense row, or on a group]', () => {

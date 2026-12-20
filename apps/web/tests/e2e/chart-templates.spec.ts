@@ -324,13 +324,13 @@ test.describe('the grouped picker (ruling §5)', () => {
     await expect(page.getByTestId('combo-cap')).toHaveCount(0);
     // the path is the names above the match, from its group, by name only
     await page.keyboard.type('fiduc');
-    const parent = page.getByRole('treeitem', { name: /^(?:5200 )?Fiduciary fees/ });
+    const parent = page.getByRole('treeitem', { name: 'Fiduciary fees', exact: true });
     await expect(parent).toContainText('Investment expenses');
     await expect(parent).not.toContainText('5010');
     await expect(parent).not.toContainText('Expenses ›');
     await expect(parent).not.toContainText('› Fiduciary fees');
     await page.getByLabel('Search by name').fill('trustee fees');
-    await expect(page.getByRole('treeitem', { name: /^(?:5205 )?Trustee fees/ })).toContainText('Investment expenses › Fiduciary fees');
+    await expect(page.getByRole('treeitem', { name: 'Trustee fees', exact: true })).toContainText('Investment expenses › Fiduciary fees');
     await page.getByLabel('Search by name').fill('yacht');
     await expect(page.getByText('No account matches “yacht”.', { exact: true })).toBeVisible();
   });

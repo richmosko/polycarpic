@@ -51,7 +51,7 @@ test.describe('an owner reads and maps the bank categories', () => {
     const sentPuts = puts(page, person);
     await SEL.picker(page, unmapped.bank).click();
     await typeToFind(page, other.name); // POLY-209 §5
-    await page.getByRole('treeitem', { name: new RegExp(`^(?:[\\d-]+ )?${other.name}`) }).click();
+    await page.getByRole('treeitem', { name: new RegExp(`^${other.name}(?:, \\d+ \\w+)?$`) }).click();
     await expect.poll(() => sentPuts).toEqual([200]);
     await expect(SEL.picker(page, unmapped.bank)).toContainText(other.name);
     await page.reload();
@@ -67,7 +67,7 @@ test.describe('an owner reads and maps the bank categories', () => {
     });
     await SEL.picker(page, mapped.bank).click();
     await typeToFind(page, other.name); // POLY-209 §5
-    await page.getByRole('treeitem', { name: new RegExp(`^(?:[\\d-]+ )?${other.name}`) }).click();
+    await page.getByRole('treeitem', { name: new RegExp(`^${other.name}(?:, \\d+ \\w+)?$`) }).click();
     const alert = SEL.row(page, mapped.bank).getByRole('alert');
     await expect(alert).toContainText(`Not saved. ${other.number} ${other.name} can’t be used as a category`);
     await expect(alert).toContainText(`this row still suggests ${mapped.number} ${mapped.name}`);
@@ -118,10 +118,10 @@ test.describe('saving one bank category several times without a reload', () => {
     const sent = puts(page, person);
     // POLY-209 §5: type before an account option; "Not mapped" is the picker's own choice, not an account, so nothing is typed for it
     const pick = async (name: RegExp) => { await SEL.picker(page, rapid.bank).click(); if (!/Not mapped/.test(name.source)) await typeToFind(page, name); await page.getByRole('treeitem', { name }).click(); };
-    await pick(new RegExp(`^(?:[\\d-]+ )?${other.name}`));
-    await pick(new RegExp(`^(?:[\\d-]+ )?${mapped.name}`));
+    await pick(new RegExp(`^${other.name}(?:, \\d+ \\w+)?$`));
+    await pick(new RegExp(`^${mapped.name}(?:, \\d+ \\w+)?$`));
     await pick(/^Not mapped/);
-    await pick(new RegExp(`^(?:[\\d-]+ )?${other.name}`));
+    await pick(new RegExp(`^${other.name}(?:, \\d+ \\w+)?$`));
     await expect.poll(() => sent.length).toBe(4);
     await expect(page.getByText(/Changed by someone else a moment ago/)).toHaveCount(0);
     expect(sent, 'no save was refused').toEqual([200, 200, 200, 200]);
