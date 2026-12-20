@@ -17,14 +17,15 @@ ALTER TABLE public.journal_line NO FORCE ROW LEVEL SECURITY;--> statement-breakp
 ALTER TABLE public.entity_journal_counter NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.audit_event NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 
--- (1) Step 1: the snapshot tables (dropped at commit) and the preconditions.
-CREATE TEMP TABLE p0067_ent (entity_id uuid PRIMARY KEY) ON COMMIT DROP;--> statement-breakpoint
-CREATE TEMP TABLE p0067_acct (
+-- (1) Step 1: the snapshot tables and the preconditions. The working tables live in app and are dropped before the migration ends (a session's
+-- temp schema belongs to the first role that uses it, so poly_journal's probe could not share it with the owner's snapshot).
+CREATE TABLE app.p0067_ent (entity_id uuid PRIMARY KEY);--> statement-breakpoint
+CREATE TABLE app.p0067_acct (
   id uuid PRIMARY KEY, entity_id uuid NOT NULL, number text NOT NULL, parent_id uuid, name text NOT NULL, tax_tag text, class text NOT NULL,
   system_key text, normal_side text NOT NULL, contra boolean NOT NULL, currency text NOT NULL, nature_class text, custodial_account_id uuid,
-  inactive boolean NOT NULL, amount numeric NOT NULL, lines bigint NOT NULL) ON COMMIT DROP;--> statement-breakpoint
-CREATE TEMP TABLE p0067_head (entity_id uuid PRIMARY KEY, head_number bigint, head_hash bytea) ON COMMIT DROP;--> statement-breakpoint
-CREATE TEMP TABLE p0067_trig (n integer NOT NULL) ON COMMIT DROP;--> statement-breakpoint
+  inactive boolean NOT NULL, amount numeric NOT NULL, lines bigint NOT NULL);--> statement-breakpoint
+CREATE TABLE app.p0067_head (entity_id uuid PRIMARY KEY, head_number bigint, head_hash bytea);--> statement-breakpoint
+CREATE TABLE app.p0067_trig (n integer NOT NULL);--> statement-breakpoint
 DO $mig$
 DECLARE
   v_n bigint;
@@ -42,15 +43,15 @@ BEGIN
     RAISE EXCEPTION '0067 P0: the checks need the owner with FORCE off on all ten tables (% of 10)', v_n;
   END IF;
 
-  INSERT INTO p0067_ent (entity_id) SELECT e.id FROM public.entity e WHERE e.purged_at IS NULL;
+  INSERT INTO app.p0067_ent (entity_id) SELECT e.id FROM public.entity e WHERE e.purged_at IS NULL;
 
   -- SC16: no account of a purged (or missing) entity, so P1 and P5 over live entities reach every row.
-  SELECT count(*) INTO v_n FROM public.ledger_account a WHERE NOT EXISTS (SELECT 1 FROM p0067_ent x WHERE x.entity_id = a.entity_id);
+  SELECT count(*) INTO v_n FROM public.ledger_account a WHERE NOT EXISTS (SELECT 1 FROM app.p0067_ent x WHERE x.entity_id = a.entity_id);
   IF v_n <> 0 THEN
     RAISE EXCEPTION '0067 SC16: accounts of an entity that is not live (%)', v_n;
   END IF;
   -- P1: each live entity holds each expense group exactly once, as a root, and no Expenses row.
-  SELECT count(*) INTO v_n FROM p0067_ent x
+  SELECT count(*) INTO v_n FROM app.p0067_ent x
    WHERE (SELECT count(*) FROM public.ledger_account a WHERE a.entity_id = x.entity_id AND a.system_key = 'investment_expense' AND a.parent_id IS NULL) <> 1
       OR (SELECT count(*) FROM public.ledger_account a WHERE a.entity_id = x.entity_id AND a.system_key = 'deductible_expense' AND a.parent_id IS NULL) <> 1
       OR (SELECT count(*) FROM public.ledger_account a WHERE a.entity_id = x.entity_id AND a.system_key = 'living_expense' AND a.parent_id IS NULL) <> 1
@@ -77,15 +78,15 @@ BEGIN
   END IF;
 
   -- P4: the snapshot, every account with its sum and line count, and each entity's chain head.
-  INSERT INTO p0067_acct (id, entity_id, number, parent_id, name, tax_tag, class, system_key, normal_side, contra, currency, nature_class,
+  INSERT INTO app.p0067_acct (id, entity_id, number, parent_id, name, tax_tag, class, system_key, normal_side, contra, currency, nature_class,
                           custodial_account_id, inactive, amount, lines)
   SELECT a.id, a.entity_id, a.number, a.parent_id, a.name, a.tax_tag, a.class, a.system_key, a.normal_side, a.contra, a.currency, a.nature_class,
          a.custodial_account_id, a.inactive_at IS NOT NULL, coalesce(s.amount, 0), coalesce(s.lines, 0)
     FROM public.ledger_account a
     LEFT JOIN (SELECT l.entity_id, l.account_id, sum(l.base_amount) AS amount, count(*) AS lines FROM public.journal_line l GROUP BY l.entity_id, l.account_id) s
       ON s.entity_id = a.entity_id AND s.account_id = a.id;
-  INSERT INTO p0067_head (entity_id, head_number, head_hash) SELECT c.entity_id, c.head_number, c.head_hash FROM public.entity_journal_counter c;
-  INSERT INTO p0067_trig (n) SELECT count(*) FROM pg_catalog.pg_trigger t WHERE t.tgrelid = 'public.ledger_account'::regclass AND NOT t.tgisinternal;
+  INSERT INTO app.p0067_head (entity_id, head_number, head_hash) SELECT c.entity_id, c.head_number, c.head_hash FROM public.entity_journal_counter c;
+  INSERT INTO app.p0067_trig (n) SELECT count(*) FROM pg_catalog.pg_trigger t WHERE t.tgrelid = 'public.ledger_account'::regclass AND NOT t.tgisinternal;
 END
 $mig$;--> statement-breakpoint
 
@@ -93,9 +94,9 @@ $mig$;--> statement-breakpoint
 -- trigger, and each account's probe row is accepted or refused "takes no postings". It is recorded before step 3 replaces the body, and P6
 -- reads the same probe under the new body, so the two readings share nothing but the function they exercise.
 SET ROLE poly_journal;--> statement-breakpoint
-CREATE TEMP TABLE p0067_post (id uuid PRIMARY KEY, before boolean NOT NULL, after boolean) ON COMMIT DROP;--> statement-breakpoint
-CREATE TEMP TABLE p0067_probe (entity_id uuid, account_id uuid, entry_id uuid) ON COMMIT DROP;--> statement-breakpoint
-CREATE TRIGGER p0067_probe BEFORE INSERT ON pg_temp.p0067_probe FOR EACH ROW EXECUTE FUNCTION app.journal_line_postable();--> statement-breakpoint
+CREATE TABLE app.p0067_post (id uuid PRIMARY KEY, before boolean NOT NULL, after boolean);--> statement-breakpoint
+CREATE TABLE app.p0067_probe (entity_id uuid, account_id uuid, entry_id uuid);--> statement-breakpoint
+CREATE TRIGGER p0067_probe BEFORE INSERT ON app.p0067_probe FOR EACH ROW EXECUTE FUNCTION app.journal_line_postable();--> statement-breakpoint
 DO $mig$
 DECLARE
   r record;
@@ -103,19 +104,19 @@ DECLARE
 BEGIN
   FOR r IN SELECT a.id, a.entity_id FROM public.ledger_account a LOOP
     BEGIN
-      INSERT INTO pg_temp.p0067_probe (entity_id, account_id, entry_id) VALUES (r.entity_id, r.id, NULL);
+      INSERT INTO app.p0067_probe (entity_id, account_id, entry_id) VALUES (r.entity_id, r.id, NULL);
       v_ok := true;
     EXCEPTION WHEN check_violation THEN
       IF SQLERRM NOT LIKE '%which takes no postings' THEN RAISE; END IF;
       v_ok := false;
     END;
-    INSERT INTO pg_temp.p0067_post (id, before) VALUES (r.id, v_ok);
+    INSERT INTO app.p0067_post (id, before) VALUES (r.id, v_ok);
   END LOOP;
 END
 $mig$;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
 
--- (2) Step 2: system data. Base gains Expenses (18 rows); its investment row moves to 5010; the three groups take parent 5000; template rows
+-- (2) Step 2: system data. Base gains Expenses (19 rows: 0050's 17, 0054's 3200, and 5000); its investment row moves to 5010; the three groups take parent 5000; template rows
 -- under 5000 move to 5010 (person 4, trust 6, corporation 19); the corporation label row moves to 5010; the base groups take the short names (K7, K8).
 DO $mig$
 DECLARE
@@ -149,8 +150,8 @@ BEGIN
            WHEN 'investment_expense' THEN 'Investment expenses' WHEN 'deductible_expense' THEN 'Deductible expenses' ELSE 'Non-deductible expenses' END
    WHERE template_key = 'base' AND system_key IN ('investment_expense', 'deductible_expense', 'living_expense');
   SELECT count(*) INTO v_n FROM public.chart_template_account WHERE template_key = 'base';
-  IF v_n <> 18 THEN
-    RAISE EXCEPTION '0067 P2b: % base template rows, 18 expected (%)', v_n, v_n;
+  IF v_n <> 19 THEN
+    RAISE EXCEPTION '0067 P2b: % base template rows, 19 expected (%)', v_n, v_n;
   END IF;
   SELECT count(*) INTO v_n FROM public.chart_template_account WHERE template_key IN ('trust', 'corporation') AND system_key IS NULL;
   IF v_n <> 125 THEN
@@ -624,9 +625,9 @@ DECLARE
   v_want bigint;
   v_n bigint;
 BEGIN
-  SELECT count(*) INTO v_want FROM p0067_ent;
+  SELECT count(*) INTO v_want FROM app.p0067_ent;
   UPDATE public.ledger_account a SET number = '5010'
-   WHERE a.entity_id IN (SELECT x.entity_id FROM p0067_ent x) AND a.system_key = 'investment_expense' AND a.number = '5000' AND a.parent_id IS NULL;
+   WHERE a.entity_id IN (SELECT x.entity_id FROM app.p0067_ent x) AND a.system_key = 'investment_expense' AND a.number = '5000' AND a.parent_id IS NULL;
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n <> v_want THEN
     RAISE EXCEPTION '0067 SC3: window A renumbered % rows, % expected (%)', v_n, v_want, abs(v_n - v_want);
@@ -637,7 +638,7 @@ ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape;
 
 -- 4.2: the Expenses root, inserted with every trigger on, so the shape guard vets it.
 INSERT INTO public.ledger_account (entity_id, number, name, parent_id, class, normal_side, currency, nature_class, tax_tag, system_key, contra)
-SELECT x.entity_id, '5000', 'Expenses', NULL, 'expense', 'debit', 'USD', NULL, NULL, 'expenses', false FROM p0067_ent x;--> statement-breakpoint
+SELECT x.entity_id, '5000', 'Expenses', NULL, 'expense', 'debit', 'USD', NULL, NULL, 'expenses', false FROM app.p0067_ent x;--> statement-breakpoint
 
 -- 4.3 window B: the three groups' parent (both _30_shape and _40_parent_lock refuse it). SC1-SC3: two named triggers, one UPDATE, both closed.
 ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape;--> statement-breakpoint
@@ -647,11 +648,11 @@ DECLARE
   v_want bigint;
   v_n bigint;
 BEGIN
-  SELECT 3 * count(*) INTO v_want FROM p0067_ent;
+  SELECT 3 * count(*) INTO v_want FROM app.p0067_ent;
   UPDATE public.ledger_account a SET parent_id = x.id
     FROM public.ledger_account x
    WHERE x.entity_id = a.entity_id AND x.system_key = 'expenses' AND x.parent_id IS NULL
-     AND a.entity_id IN (SELECT e.entity_id FROM p0067_ent e)
+     AND a.entity_id IN (SELECT e.entity_id FROM app.p0067_ent e)
      AND a.system_key IN ('investment_expense', 'deductible_expense', 'living_expense') AND a.parent_id IS NULL;
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n <> v_want THEN
@@ -666,7 +667,7 @@ ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_40_parent
 -- 4.4: the guarded renames (K7): a group row is renamed only where it still carries its old base name exactly. Name changes fire no guard.
 UPDATE public.ledger_account a SET name = CASE a.system_key
          WHEN 'investment_expense' THEN 'Investment expenses' WHEN 'deductible_expense' THEN 'Deductible expenses' ELSE 'Non-deductible expenses' END
- WHERE a.entity_id IN (SELECT x.entity_id FROM p0067_ent x)
+ WHERE a.entity_id IN (SELECT x.entity_id FROM app.p0067_ent x)
    AND ((a.system_key = 'investment_expense' AND a.name = 'Investment and income-producing expenses')
      OR (a.system_key = 'deductible_expense' AND a.name = 'Deductible personal and itemized expenses')
      OR (a.system_key = 'living_expense' AND a.name = 'Non-deductible living expenses'));--> statement-breakpoint
@@ -683,12 +684,12 @@ SELECT x.entity_id, NULL, 'system:migration', 'chart.reshaped',
                         FROM public.ledger_account g
                        WHERE g.entity_id = x.entity_id AND g.system_key IN ('investment_expense', 'deductible_expense', 'living_expense')),
          'renumbered', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('account_id', s.id, 'from_number', s.number, 'to_number', g.number))
-                          FROM p0067_acct s JOIN public.ledger_account g ON g.entity_id = s.entity_id AND g.id = s.id
+                          FROM app.p0067_acct s JOIN public.ledger_account g ON g.entity_id = s.entity_id AND g.id = s.id
                          WHERE s.entity_id = x.entity_id AND s.number IS DISTINCT FROM g.number),
          'renamed', coalesce((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('account_id', s.id, 'system_key', s.system_key) ORDER BY g.number COLLATE "C")
-                                FROM p0067_acct s JOIN public.ledger_account g ON g.entity_id = s.entity_id AND g.id = s.id
+                                FROM app.p0067_acct s JOIN public.ledger_account g ON g.entity_id = s.entity_id AND g.id = s.id
                                WHERE s.entity_id = x.entity_id AND s.name IS DISTINCT FROM g.name), '[]'::jsonb))
-  FROM p0067_ent x
+  FROM app.p0067_ent x
   JOIN public.ledger_account ex ON ex.entity_id = x.entity_id AND ex.system_key = 'expenses';--> statement-breakpoint
 
 -- (5) Step 5, P6: the postable answer under the NEW body, from the same probe, equals the snapshot's for every account that existed.
@@ -699,24 +700,24 @@ DECLARE
   v_ok boolean;
   v_n bigint;
 BEGIN
-  FOR r IN SELECT a.id, a.entity_id FROM public.ledger_account a JOIN pg_temp.p0067_post p ON p.id = a.id LOOP
+  FOR r IN SELECT a.id, a.entity_id FROM public.ledger_account a JOIN app.p0067_post p ON p.id = a.id LOOP
     BEGIN
-      INSERT INTO pg_temp.p0067_probe (entity_id, account_id, entry_id) VALUES (r.entity_id, r.id, NULL);
+      INSERT INTO app.p0067_probe (entity_id, account_id, entry_id) VALUES (r.entity_id, r.id, NULL);
       v_ok := true;
     EXCEPTION WHEN check_violation THEN
       IF SQLERRM NOT LIKE '%which takes no postings' THEN RAISE; END IF;
       v_ok := false;
     END;
-    UPDATE pg_temp.p0067_post SET after = v_ok WHERE id = r.id;
+    UPDATE app.p0067_post SET after = v_ok WHERE id = r.id;
   END LOOP;
-  SELECT count(*) INTO v_n FROM pg_temp.p0067_post p WHERE p.after IS DISTINCT FROM p.before;
+  SELECT count(*) INTO v_n FROM app.p0067_post p WHERE p.after IS DISTINCT FROM p.before;
   IF v_n <> 0 THEN
     RAISE EXCEPTION '0067 P6: postable answer changed (%)', v_n;
   END IF;
 END
 $mig$;--> statement-breakpoint
-DROP TABLE pg_temp.p0067_probe;--> statement-breakpoint
-DROP TABLE pg_temp.p0067_post;--> statement-breakpoint
+DROP TABLE app.p0067_probe;--> statement-breakpoint
+DROP TABLE app.p0067_post;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
 
 DO $mig$
@@ -725,9 +726,9 @@ DECLARE
   v_n bigint;
   v_want bigint;
 BEGIN
-  SELECT count(*) INTO v_ents FROM p0067_ent;
+  SELECT count(*) INTO v_ents FROM app.p0067_ent;
   -- P5 (K1): five roots per live entity with the five keys; Expenses as ruled; its children exactly the three groups; investment at 5010.
-  SELECT count(*) INTO v_n FROM p0067_ent x
+  SELECT count(*) INTO v_n FROM app.p0067_ent x
    WHERE (SELECT pg_catalog.array_agg(a.system_key ORDER BY a.system_key) FROM public.ledger_account a WHERE a.entity_id = x.entity_id AND a.parent_id IS NULL)
            IS DISTINCT FROM ARRAY['assets', 'equity', 'expenses', 'income', 'liabilities']
       OR NOT EXISTS (SELECT 1 FROM public.ledger_account a WHERE a.entity_id = x.entity_id AND a.system_key = 'expenses' AND a.number = '5000'
@@ -745,10 +746,10 @@ BEGIN
   -- under Expenses, and the number form.
   SELECT count(*) INTO v_n FROM public.ledger_account g
     JOIN public.ledger_account ex ON ex.entity_id = g.entity_id AND ex.id = g.parent_id
-   WHERE g.entity_id IN (SELECT x.entity_id FROM p0067_ent x) AND g.system_key IN ('investment_expense', 'deductible_expense', 'living_expense')
+   WHERE g.entity_id IN (SELECT x.entity_id FROM app.p0067_ent x) AND g.system_key IN ('investment_expense', 'deductible_expense', 'living_expense')
      AND (ex.system_key IS DISTINCT FROM 'expenses' OR ex.parent_id IS NOT NULL OR g.class <> ex.class OR g.normal_side <> 'debit' OR g.contra
           OR g.nature_class IS NOT NULL OR g.custodial_account_id IS NOT NULL OR g.currency <> ex.currency OR g.number !~ '^[1-7][0-9]{3}$');
-  SELECT v_n + count(*) INTO v_n FROM p0067_ent x
+  SELECT v_n + count(*) INTO v_n FROM app.p0067_ent x
    WHERE (SELECT count(*) FROM public.ledger_account g JOIN public.ledger_account ex ON ex.entity_id = g.entity_id AND ex.id = g.parent_id
            WHERE g.entity_id = x.entity_id AND ex.system_key = 'expenses' AND g.system_key IN ('investment_expense', 'deductible_expense', 'living_expense')) <> 3;
   IF v_n <> 0 THEN
@@ -786,7 +787,7 @@ BEGIN
   END IF;
   -- P8 (K10): every snapshot row is unchanged but the investment group's number, the three groups' parent and the K7 renames, counted exactly;
   -- sums, line counts and chain heads identical; the only new rows are the Expenses roots.
-  SELECT count(*) INTO v_n FROM p0067_acct s LEFT JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
+  SELECT count(*) INTO v_n FROM app.p0067_acct s LEFT JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
    WHERE a.id IS NULL OR a.tax_tag IS DISTINCT FROM s.tax_tag OR a.class <> s.class OR a.system_key IS DISTINCT FROM s.system_key
       OR a.normal_side <> s.normal_side OR a.contra <> s.contra OR a.currency <> s.currency OR a.nature_class IS DISTINCT FROM s.nature_class
       OR a.custodial_account_id IS DISTINCT FROM s.custodial_account_id OR (a.inactive_at IS NOT NULL) <> s.inactive
@@ -800,31 +801,31 @@ BEGIN
   IF v_n <> 0 THEN
     RAISE EXCEPTION '0067 P8: snapshot rows changed beyond the reshape (%)', v_n;
   END IF;
-  SELECT count(*) INTO v_n FROM p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
+  SELECT count(*) INTO v_n FROM app.p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
    WHERE a.number IS DISTINCT FROM s.number;
   IF v_n <> v_ents THEN
     RAISE EXCEPTION '0067 P8: % renumbered rows, % expected (%)', v_n, v_ents, abs(v_n - v_ents);
   END IF;
-  SELECT count(*) INTO v_n FROM p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
+  SELECT count(*) INTO v_n FROM app.p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
    WHERE a.parent_id IS DISTINCT FROM s.parent_id;
   IF v_n <> 3 * v_ents THEN
     RAISE EXCEPTION '0067 P8: % re-parented rows, % expected (%)', v_n, 3 * v_ents, abs(v_n - 3 * v_ents);
   END IF;
-  SELECT count(*) INTO v_want FROM p0067_acct s
+  SELECT count(*) INTO v_want FROM app.p0067_acct s
    WHERE (s.system_key = 'investment_expense' AND s.name = 'Investment and income-producing expenses')
       OR (s.system_key = 'deductible_expense' AND s.name = 'Deductible personal and itemized expenses')
       OR (s.system_key = 'living_expense' AND s.name = 'Non-deductible living expenses');
-  SELECT count(*) INTO v_n FROM p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id WHERE a.name IS DISTINCT FROM s.name;
+  SELECT count(*) INTO v_n FROM app.p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id WHERE a.name IS DISTINCT FROM s.name;
   IF v_n <> v_want THEN
     RAISE EXCEPTION '0067 P8: % renamed rows, % expected (%)', v_n, v_want, abs(v_n - v_want);
   END IF;
   SELECT count(*) INTO v_n FROM public.ledger_account a
-   WHERE NOT EXISTS (SELECT 1 FROM p0067_acct s WHERE s.id = a.id) AND a.system_key IS DISTINCT FROM 'expenses';
+   WHERE NOT EXISTS (SELECT 1 FROM app.p0067_acct s WHERE s.id = a.id) AND a.system_key IS DISTINCT FROM 'expenses';
   SELECT v_n + abs((SELECT count(*) FROM public.ledger_account a WHERE a.system_key = 'expenses') - v_ents) INTO v_n;
   IF v_n <> 0 THEN
     RAISE EXCEPTION '0067 P8: rows added beyond one Expenses root per live entity (%)', v_n;
   END IF;
-  SELECT count(*) INTO v_n FROM p0067_acct s
+  SELECT count(*) INTO v_n FROM app.p0067_acct s
     LEFT JOIN (SELECT l.entity_id, l.account_id, sum(l.base_amount) AS amount, count(*) AS lines FROM public.journal_line l GROUP BY l.entity_id, l.account_id) q
       ON q.entity_id = s.entity_id AND q.account_id = s.id
    WHERE coalesce(q.amount, 0) <> s.amount OR coalesce(q.lines, 0) <> s.lines;
@@ -833,7 +834,7 @@ BEGIN
   IF v_n <> 0 THEN
     RAISE EXCEPTION '0067 P8: per-account sums or line counts changed (%)', v_n;
   END IF;
-  SELECT count(*) INTO v_n FROM p0067_head h FULL JOIN public.entity_journal_counter c ON c.entity_id = h.entity_id
+  SELECT count(*) INTO v_n FROM app.p0067_head h FULL JOIN public.entity_journal_counter c ON c.entity_id = h.entity_id
    WHERE h.entity_id IS NULL OR c.entity_id IS NULL OR c.head_number IS DISTINCT FROM h.head_number OR c.head_hash IS DISTINCT FROM h.head_hash;
   IF v_n <> 0 THEN
     RAISE EXCEPTION '0067 P8: chain heads changed (%)', v_n;
@@ -849,7 +850,7 @@ BEGIN
            row_number() OVER (PARTITION BY w.entity_id ORDER BY a.number COLLATE "C") AS by_number
       FROM w JOIN public.ledger_account a ON a.entity_id = w.entity_id AND a.id = w.id) q
    WHERE q.by_tree <> q.by_number;
-  SELECT v_n + abs((SELECT count(*) FROM public.ledger_account) - (SELECT count(*) FROM p0067_acct) - v_ents) INTO v_n;
+  SELECT v_n + abs((SELECT count(*) FROM public.ledger_account) - (SELECT count(*) FROM app.p0067_acct) - v_ents) INTO v_n;
   IF v_n <> 0 THEN
     RAISE EXCEPTION '0067 P9: accounts whose number order is not tree order (%)', v_n;
   END IF;
@@ -867,33 +868,33 @@ BEGIN
                       'ledger_account_30_shape', 'ledger_account_45_lifecycle', 'ledger_account_50_audit_account_ins', 'ledger_account_50_audit_account_upd',
                       'ledger_account_50_audit_account_del', 'ledger_account_95_write_seq_ins', 'ledger_account_95_write_seq_upd',
                       'ledger_account_95_write_seq_del', 'ledger_account_46_contra');
-  SELECT v_n + abs(count(*) - (SELECT p.n FROM p0067_trig p)) INTO v_n FROM pg_catalog.pg_trigger t
+  SELECT v_n + abs(count(*) - (SELECT p.n FROM app.p0067_trig p)) INTO v_n FROM pg_catalog.pg_trigger t
    WHERE t.tgrelid = 'public.ledger_account'::regclass AND NOT t.tgisinternal;
   IF v_n <> 0 THEN
     RAISE EXCEPTION '0067 P10: ledger_account trigger not ALWAYS, missing or added (%)', v_n;
   END IF;
   -- SC10: one chart.reshaped per reshaped entity, its ids equal to what the snapshot and the table say changed.
-  SELECT count(*) INTO v_n FROM p0067_ent x
+  SELECT count(*) INTO v_n FROM app.p0067_ent x
    WHERE (SELECT count(*) FROM public.audit_event e WHERE e.entity_id = x.entity_id AND e.kind = 'chart.reshaped') <> 1;
-  SELECT v_n + count(*) INTO v_n FROM public.audit_event e JOIN p0067_ent x ON x.entity_id = e.entity_id
+  SELECT v_n + count(*) INTO v_n FROM public.audit_event e JOIN app.p0067_ent x ON x.entity_id = e.entity_id
    WHERE e.kind = 'chart.reshaped'
      AND (e.actor_user_id IS NOT NULL OR e.actor <> 'system:migration' OR e.payload ->> 'migration' <> '0067'
        OR (e.payload ->> 'expenses_account_id')::uuid IS DISTINCT FROM
           (SELECT a.id FROM public.ledger_account a WHERE a.entity_id = e.entity_id AND a.system_key = 'expenses'
-              AND NOT EXISTS (SELECT 1 FROM p0067_acct s WHERE s.id = a.id))
+              AND NOT EXISTS (SELECT 1 FROM app.p0067_acct s WHERE s.id = a.id))
        OR (SELECT pg_catalog.array_agg((j ->> 'account_id')::uuid ORDER BY (j ->> 'account_id')) FROM pg_catalog.jsonb_array_elements(e.payload -> 'parented') j
             WHERE (j ->> 'to_parent_id')::uuid = (e.payload ->> 'expenses_account_id')::uuid AND j -> 'from_parent_id' = 'null'::jsonb)
           IS DISTINCT FROM
-          (SELECT pg_catalog.array_agg(s.id ORDER BY s.id::text) FROM p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
+          (SELECT pg_catalog.array_agg(s.id ORDER BY s.id::text) FROM app.p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
             WHERE s.entity_id = e.entity_id AND a.parent_id IS DISTINCT FROM s.parent_id)
        OR (SELECT pg_catalog.array_agg((j ->> 'account_id')::uuid ORDER BY (j ->> 'account_id')) FROM pg_catalog.jsonb_array_elements(e.payload -> 'renumbered') j
             WHERE j ->> 'from_number' = '5000' AND j ->> 'to_number' = '5010')
           IS DISTINCT FROM
-          (SELECT pg_catalog.array_agg(s.id ORDER BY s.id::text) FROM p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
+          (SELECT pg_catalog.array_agg(s.id ORDER BY s.id::text) FROM app.p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
             WHERE s.entity_id = e.entity_id AND a.number IS DISTINCT FROM s.number)
        OR (SELECT pg_catalog.array_agg((j ->> 'account_id')::uuid ORDER BY (j ->> 'account_id')) FROM pg_catalog.jsonb_array_elements(e.payload -> 'renamed') j)
           IS DISTINCT FROM
-          (SELECT pg_catalog.array_agg(s.id ORDER BY s.id::text) FROM p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
+          (SELECT pg_catalog.array_agg(s.id ORDER BY s.id::text) FROM app.p0067_acct s JOIN public.ledger_account a ON a.entity_id = s.entity_id AND a.id = s.id
             WHERE s.entity_id = e.entity_id AND a.name IS DISTINCT FROM s.name)
        OR e.payload::text ~* '"name"');
   IF v_n <> 0 THEN
@@ -936,6 +937,6 @@ BEGIN
   END IF;
 END
 $mig$;--> statement-breakpoint
-DROP TABLE pg_temp.p0067_trig, pg_temp.p0067_head, pg_temp.p0067_acct, pg_temp.p0067_ent;--> statement-breakpoint
+DROP TABLE app.p0067_trig, app.p0067_head, app.p0067_acct, app.p0067_ent;--> statement-breakpoint
 
 REVOKE CREATE ON SCHEMA app FROM poly_journal;
