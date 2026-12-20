@@ -47,3 +47,7 @@ Decision 2 (the Principal, 2026-12-19): option A. The 3000 top level stays "Equi
 ### @team-lead — 2026-12-19
 
 Decision 3 (the Principal, 2026-12-19): option B. Person, Trust, base and bare templates take the short names "Investment expenses", "Deductible expenses", "Non-deductible expenses"; Corporation keeps "Operating expenses", "Deductible contributions", "Non-deductible expenses". Existing entities are renamed only where a row still carries the old seeded name. All three decisions are in: A / A / B.
+
+### @team-lead — 2026-12-19
+
+The Principal approved building migration 0067 as laid out in reviews/POLY-243/ruling.md (5f476651f) and security-ruling.md (a06165672), 2026-12-19. R1 (rollback after deploy) is accepted by the Principal with two conditions: staging runs it first and its P1-P11 checks are read as passing; a fresh backup is taken right before any production deploy. No reverse migration is written now. R3 was heard (no acceptance needed while SC1-SC7 hold). R4 and R5 are recorded as accepted under the plan and Decision 1A. R6 is open: the staging count of `5000-` numbers waits on the operator key; P2 stays a hard refusal.
