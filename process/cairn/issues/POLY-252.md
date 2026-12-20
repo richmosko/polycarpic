@@ -1,11 +1,12 @@
 ---
 id: POLY-252
 title: Unit runs clash over the Vite cache
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
-assignee: null
+assignee: devops-engineer
+paths: [process/cairn/issues/POLY-252.md, process/cairn/issues/POLY-264.md, apps/web/**, tests/**, scripts/print-pdf.mjs, scripts/export-pdf.sh, package.json, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, .github/workflows/**, infra/ci/**, process/cairn/reviews/POLY-252/**]
 labels: [testing]
 priority: P3
 pr: null
@@ -17,3 +18,9 @@ From POLY-202. In a run of every unit suite at once, `alt-methods.test.ts` in `@
 
 ## Acceptance criteria
 - [ ] Each unit run has its own Vite cache folder, or the clean-up tolerates a second one; ten full parallel runs pass.
+
+## Comments
+
+### @team-lead — 2026-12-20
+
+Feature started. Branch: `feature/poly-252-test-flakes-vite-and-print-pdf`.

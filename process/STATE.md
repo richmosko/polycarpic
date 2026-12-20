@@ -15,7 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-262 (Chart and picker fixes, holding POLY-239 to 242, 258, 260 and 261) merged 2026-12-20 via PR [#268](https://github.com/richmosko/polycarpic/pull/268) — ARCH 1.72.1, DESIGN 0.70.0, no migration; it closed milestone `POLY-M2c`; follow-ups on POLY-263 and POLY-264._
+**In progress, three parallel loops started 2026-12-20 (milestone `POLY-D`), each driven to an open PR; the merges wait for the Principal:**
+
+- **POLY-252** with **POLY-264** (Unit runs clash over the Vite cache; CI: print-pdf cleanup test flakes) — branch `feature/poly-252-test-flakes-vite-and-print-pdf`; goal: ten full parallel unit runs pass and the print-pdf cleanup test has a named cause and holds on CI.
+- **POLY-231** (Board: milestone lane order) — branch `feature/poly-231-board-milestone-lane-order`; goal: one comparison orders milestones everywhere the board lists them, by state, then dependency, then natural id order.
+- **POLY-254** (Teammate memory writes refused) — branch `feature/poly-254-teammate-memory-writes`; goal: one supported route for a teammate to save a memory that survives teardown.
+
+- **Before them:** POLY-262 (Chart and picker fixes, holding POLY-239 to 242, 258, 260 and 261) merged 2026-12-20 via PR [#268](https://github.com/richmosko/polycarpic/pull/268) — ARCH 1.72.1, DESIGN 0.70.0, no migration; it closed milestone `POLY-M2c`; follow-ups on POLY-263 and POLY-264.
 
 - **Next:** `POLY-M2b` (Notices & Members), now eight issues with POLY-255 first; POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
 
