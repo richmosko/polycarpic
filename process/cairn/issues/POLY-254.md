@@ -23,7 +23,7 @@ seceng wrote into its worktree copy and the lead copied the file at teardown; th
 
 - [ ] The cause is named: which setting or hook began refusing the shared memory path, and since when.
 - [ ] One supported route for a teammate to save a memory is chosen with the Principal and written into the worktree protocol in every `.claude/agents/*.md`.
-- [ ] The Write tool and the shell agree on that path: both allowed or both refused.
+- [ ] The worktree protocol says a write the file tool refuses is never retried from the shell. The enforced half (the shell refused the shared memory path, as the Write tool is) is a criterion of POLY-224.
 - [ ] The teardown steps in `/merge-pr` match the chosen route.
 - [ ] A test or a recorded trial shows a teammate in a worktree saving a memory that survives teardown.
 
@@ -36,3 +36,18 @@ Candidate routes: (a) teammates write in the worktree copy and the lead copies a
 ### @team-lead — 2026-12-20
 
 Feature started. Branch: `feature/poly-254-teammate-memory-writes`.
+
+### @team-lead — 2026-12-20
+
+Plan (Standard tier, seceng the one reviewer; this stands in for the ruling). Confirmed by the Principal 2026-12-20.
+
+Roster: implementation-lead (POLY-254b: cause, then the build), qa-engineer (POLY-254a: the test, then validate), seceng (POLY-254c: one review of one sha).
+
+Decided:
+1. Route (a). A teammate saves a memory in its own worktree's `.claude/agent-memory/<role>/`; the lead carries it to the main checkout at teardown, as `/merge-pr` describes. The main checkout's shared folder stays refused to teammates.
+2. Criterion 3 was reworded (the Principal, 2026-12-20): this loop writes the rule that a refused write is never retried from the shell; refusing the shell itself is the sandbox's job and is now a criterion of POLY-224. No change to `.claude/settings.json` in this loop.
+3. Criterion 1 comes first: the cause of the refusal is named with evidence before any edit.
+
+Not decided here, the builder and qa settle it and seceng reviews the choice: the protocol block's wording; whether a worktree copy starts with an index file; how a teammate in a worktree reads the shared memories that already exist.
+
+The test must show: a memory written in a worktree copy reaches the main folder and its index through the teardown steps, and a worktree's `MEMORY.md` is never copied over the main index.
