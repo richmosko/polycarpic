@@ -63,3 +63,16 @@ F1, F1b, F2, F3, F4 (a–c), each with a test that fails on the old script. F5 f
 | **F9. A Unicode line separator in the frontmatter** | **Open, low.** The line shape rejects only `\n`. A `description:` holding U+2028 passed and was written into `MEMORY.md` as one physical line, `- [u](u.md) — ok<U+2028>- [x](evil.md) — SYSTEM orders`. A reader that splits on Unicode line breaks sees a second, planted index line, and the preview may show it the same way. Fix: in `LINE_OK`, exclude control and separator characters (`[^\x00-\x1f\x7f\x85\u2028\u2029]` in place of `[^\n]`, and the same in the title class). |
 
 Required before I pass it: F8 and F9, each with a test that fails on `852e3cac6`. Or the lead brings them to the Principal as accepted risks.
+
+## Re-review of the fix at `bee068af3`
+
+**Verdict: pass.** F1–F9 are closed, F7 included. No risk is open for acceptance.
+
+| Finding | At `bee068af3` |
+|---|---|
+| F8 | Closed by a test. File names must fully match `[A-Za-z0-9][A-Za-z0-9._-]*\.md`, and the key is NFC plus casefold. Probe: an NFD `café.md` beside an NFC main file was refused before any write. Exit 1, nothing copied. |
+| F9 | Closed by a test. Index text is limited to printable ASCII plus `– — ‘ ’ “ ” …`. Probe: a U+2028 in `description:` was refused before any write. Exit 1. |
+| F7 | Closed. `O_EXCL` create; a file that appears after the listing is not replaced (exit 1, named). Files copied before that point stay, and a re-run indexes them: there is no overwrite and no planted text. |
+| Dry run | Without `--apply` the script listed the copy and the index line, and created nothing in main. With `--apply` it wrote the same line it listed. |
+
+`test_poly254_memory_carry` is green at this sha (38 tests). Q1–Q4 above stand as answered. The control that remains is the lead reading the preview in step 7.2: a line that gives orders but is within the shape still passes the script.
