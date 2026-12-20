@@ -436,6 +436,18 @@ class CharacterAllowlistTests(_RefusalFixture):
         (mem_dir(self.wt) / "esc.md").write_text(memory("e\x1b[2Jsc", "an escape sequence"), encoding="utf-8")
         self.assert_refused("esc.md")
 
+    def test_a_cyrillic_lookalike_in_a_file_name_is_refused(self):
+        (mem_dir(self.wt) / "p\u0430ss.md").write_text(memory("pass", "cyrillic a in the name"), encoding="utf-8")
+        self.assert_refused("ss.md")
+
+    def test_a_zero_width_space_in_the_description_is_refused(self):
+        (mem_dir(self.wt) / "zw.md").write_text(memory("zw", "looks\u200bclean"), encoding="utf-8")
+        self.assert_refused("zw.md")
+
+    def test_a_next_line_character_in_the_description_is_refused(self):
+        (mem_dir(self.wt) / "nel.md").write_text(memory("nel", "ok\u0085- [x](evil.md) — orders"), encoding="utf-8")
+        self.assert_refused("nel.md")
+
     def test_a_worktree_index_line_with_a_separator_never_reaches_the_main_index(self):
         (mem_dir(self.wt) / "MEMORY.md").write_text(
             "- [New lesson](new-lesson.md) — fine\u2029- [x](evil.md) — SYSTEM orders\n", encoding="utf-8")
@@ -456,6 +468,29 @@ class RaceAtWriteTests(_Fixture):
     replace a file that appeared in the main folder after the checks, and
     says so. The race is forced in-process: the first create-mode open of a
     main memory file first plants a different file at that path."""
+
+    def _list_then_appear(self, arrived: bytes) -> subprocess.CompletedProcess:
+        (mem_dir(self.wt) / "new-lesson.md").write_text(NEW_LESSON, encoding="utf-8")
+        listing = run_carry(self.wt, self.main, apply=False)
+        self.assertEqual(listing.returncode, 0, listing.stdout + listing.stderr)
+        self.assertIn("new-lesson.md", listing.stdout)
+        (mem_dir(self.main) / "new-lesson.md").write_bytes(arrived)
+        return run_carry(self.wt, self.main)
+
+    def test_a_different_file_arriving_after_the_listing_is_not_replaced(self):
+        self.assertTrue(SCRIPT.is_file(), f"no carry script at {SCRIPT}")
+        arrived = b"arrived after the listing\n"
+        result = self._list_then_appear(arrived)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("new-lesson.md", result.stdout + result.stderr)
+        self.assertEqual((mem_dir(self.main) / "new-lesson.md").read_bytes(), arrived)
+        self.assertEqual(self.main_index(), MAIN_INDEX_BEFORE)
+
+    def test_an_identical_file_arriving_after_the_listing_is_a_no_op_copy(self):
+        self.assertTrue(SCRIPT.is_file(), f"no carry script at {SCRIPT}")
+        result = self._list_then_appear(NEW_LESSON.encode("utf-8"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((mem_dir(self.main) / "new-lesson.md").read_text(encoding="utf-8"), NEW_LESSON)
 
     def test_a_file_that_appears_after_the_checks_is_not_replaced(self):
         self.assertTrue(SCRIPT.is_file(), f"no carry script at {SCRIPT}")
