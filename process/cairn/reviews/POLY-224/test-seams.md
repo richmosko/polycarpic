@@ -18,3 +18,7 @@ The names the red tests pin, for the builder. Rows are ruling § 6's N ids.
 `scripts/cairn/tests/test_worktree_metrics_path_resolution.py`: five PT-82/PT-107 cases that pinned "a linked worktree's run lands in the main file" now pin S12: the runner writes `<wt>/process/cairn/metrics/test-runs.pending.jsonl` (main file and the worktree's own `test-runs.jsonl` untouched; `branch` still from the main checkout); the hook, given `cwd` = the worktree root, moves the line (one record, `who` set, pending emptied). On a session mismatch with no main file, the hook must not fall back to its scrape-and-append: the main file ends with no records (an empty file made for the lock is fine).
 
 The cases' worktrees lie outside `.claude/worktrees/`: S12's hook condition is "a registered linked worktree", not the identity hook's folder rule.
+
+## R3 (seceng, review-9a77e1087.md @ ea907d983)
+
+`test_poly224_worktree_identity_hook.py` runs the hook with `CLAUDE_PROJECT_DIR` set to the fixture's main checkout (the session's own value is never passed through); one case leaves it unset. Red at the R3 red commit, for R3's own rules: a `cwd` through a link component, a dotted `<name>`, a `CLAUDE_PROJECT_DIR` naming another folder. The temp-link plant calls `write_identity(dfd, role)` in-process and plants `.identity-<os.getpid()>.tmp`: keep that function signature and temp name, or tell qa the new ones.
