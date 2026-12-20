@@ -79,6 +79,14 @@ export const SKIP = {
 const SUITE_STEP = 'Run cairn Python suite';
 // The image job runs only these steps here; any other step of it is refused by name (a push or login step added to the job never runs on this machine).
 const RUN_ONLY = { image: new Set(['Build the image (local, no push)', 'Sign-in route count from the source list (the image check\'s expected value; POLY-186)', 'Built-image check (no package manager, non-root)']) };
+const IMAGE_BUILD_STEP = 'Build the image (local, no push)';
+const IMAGE_CHECK_STEP = 'Built-image check (no package manager, non-root)';
+/** The content id (`sha256:…`) a local tag points at now, or '' when it names no image. */
+export function imageIdOf(tag) {
+  const r = spawnSync('docker', ['image', 'inspect', '--format', '{{.Id}}', tag], { encoding: 'utf8', timeout: 30000 });
+  const id = r.status === 0 ? r.stdout.trim() : '';
+  return /^sha256:[0-9a-f]{64}$/.test(id) ? id : '';
+}
 export const NOT_RUN_ALWAYS = ['Trivy scans', 'Postgres, Caddy and tools image builds', 'image container tests', 'backup container tests'];
 // The one step whose body is replaced: CI's runner downloads the linux build, this host needs its own. Same pin file, same sha256 check.
 const GITLEAKS_STEP = 'gitleaks over the PR range (C-82)';
@@ -429,8 +437,9 @@ async function main() {
     // A tests/layers or top-level tests/infra file is subtracted only when the step that runs that whole directory is planned as run for these keys (those steps are gated);
     // otherwise it is named as not run, like the database and container readers.
     const planned = (re) => plan.rows.some((r) => r.cls === 'run' && re.test(r.run.trim()));
-    const layersCovered = planned(/^pnpm exec vitest run tests\/layers$/);
-    const infraCovered = planned(/^pnpm exec vitest run (-c|--config) tests\/infra\/vitest\.config\.ts$/);
+    // POLY-187 F14: a covering command is one LINE of the step (the real layers step has two: the map check, then the vitest run), never the whole body.
+    const layersCovered = planned(/^pnpm exec vitest run tests\/layers$/m);
+    const infraCovered = planned(/^pnpm exec vitest run (-c|--config) tests\/infra\/vitest\.config\.ts$/m);
     const readerOther = readerTests.filter((f) => !f.startsWith('tests/ci/')
       && !(layersCovered && f.startsWith('tests/layers/'))
       && !(infraCovered && /^tests\/infra\/[^/]+\.test\./.test(f)));
@@ -453,6 +462,7 @@ async function main() {
     const results = new Map(); // `${job}\u0000${name}` -> 'ran-ok' | 'failed'
     const notRunImage = plan.rows.filter((x) => x.job === 'image' && x.cls === 'run').map((x) => x.name);
     if (imageKey && imageReason) console.log(`pre-pr: image NOT built or checked: ${imageReason}; not run: ${notRunImage.join('; ')}`);
+    let builtImageId = '';
     await Promise.all(planJobs.filter((j) => j !== 'image' || !imageReason).map(async (job) => {
       let n = 0;
       const outFile = job === 'image' ? join(scratch, 'github-output-image') : baseEnv.GITHUB_OUTPUT; // the image job's step outputs are its own
@@ -467,7 +477,13 @@ async function main() {
         const missing = [];
         for (const [k, v] of Object.entries(env)) env[k] = String(v).replace(/\u0001([\w-]+\.[\w-]+)\u0001/g, (_m, key) => { if (outputs[key] === undefined) missing.push(key); return outputs[key] ?? ''; });
         if (missing.length) { writeFileSync(log, `pre-pr: step output ${missing.join(', ')} was never set by an earlier step, so this step is not run\n`); res = { ok: false, secs: 0 }; }
-        else res = await runStep(r, env, checkout, log);
+        else {
+          // POLY-187 F11: every worktree builds the local tag polycarpic:ci, so another worktree's build between this build and its check would be the image checked. The check runs on the id this run's own build produced.
+          let step = r;
+          if (job === 'image' && r.name === IMAGE_CHECK_STEP && builtImageId) step = { ...r, run: r.run.split('polycarpic:ci').join(builtImageId) };
+          res = await runStep(step, env, checkout, log);
+          if (job === 'image' && r.name === IMAGE_BUILD_STEP && res.ok) builtImageId = imageIdOf('polycarpic:ci');
+        }
         if (job === 'image' && r.id) for (const m of readFileSync(outFile, 'utf8').matchAll(/^([\w-]+)=(.*)$/gm)) outputs[`${r.id}.${m[1]}`] = m[2];
         results.set(`${job}\u0000${r.name}`, res.ok ? 'ran-ok' : 'failed');
         console.log(`  ${res.ok ? 'ok    ' : 'FAILED'} ${job}: ${r.name} (${res.secs.toFixed(0)}s)`);

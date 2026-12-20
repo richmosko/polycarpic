@@ -3,7 +3,8 @@
 //   export const E2E_ADDRESS_HEADER = 'x-e2e-client-address'
 //   export function e2eClientAddress(value: unknown): string | undefined
 //       the value iff it is ONE dotted-quad IPv4 string with no leading zeros inside 198.18.0.0/15 (198.18.0.0 to 198.19.255.255); else undefined
-//   export function addressFor(workerIndex: number, n: number): string      198.18.0.0 + workerIndex * 4096 + n  (throws outside the /15)
+//   export const STRIDE = 1024; export function addressFor(workerIndex: number, n: number): string   198.18.0.0 + workerIndex * STRIDE + n
+//       (throws when n >= STRIDE or the address is outside the /15)
 //   export function e2eAuthProxy(target: string): the preview's '/api/auth' proxy entry; its `configure(proxy)` registers a 'proxyReq'
 //       handler (outbound, incoming) that sets x-forwarded-for from the e2e header when it is valid, else from the socket address
 //       (an ::ffff: prefix stripped, as authProxy does today), and ALWAYS removes the e2e header from the outbound request.
@@ -36,20 +37,35 @@ function pass(configure: (p: unknown) => void, incoming: { headers: Record<strin
 describe('F1 the validator: one dotted-quad IPv4 in 198.18.0.0/15', () => {
   it('accepts 198.18.0.5, 198.18.0.0, 198.19.255.255 and the addresses addressFor gives  [red if: the range check rejects the good ones]', async () => {
     const m = await mod();
-    for (const v of ['198.18.0.5', '198.18.0.0', '198.19.255.255', '198.19.0.1', m.addressFor(0, 0), m.addressFor(1, 7), m.addressFor(3, 4095)]) expect(m.e2eClientAddress(v), v).toBe(v);
+    for (const v of ['198.18.0.5', '198.18.0.0', '198.19.255.255', '198.19.0.1', m.addressFor(0, 0), m.addressFor(1, 7), m.addressFor(3, 1023)]) expect(m.e2eClientAddress(v), v).toBe(v);
   });
   it('ignores 1.2.3.4, 127.0.0.2, 198.17.255.255, 198.20.0.0, two entries, a leading-zero form, a v6 form and non-strings  [red if: the range check is removed]', async () => {
     const m = await mod();
     for (const v of ['1.2.3.4', '127.0.0.2', '127.0.0.1', '198.17.255.255', '198.20.0.0', '198.18.0.1, 198.18.0.2', '198.18.0.1,1.2.3.4', '198.018.0.1', '198.18.00.1', '198.18.0', '198.18.0.256', ' 198.18.0.1', '198.18.0.1 ', '::ffff:198.18.0.1', '198.18.0.1:80', '', undefined, null, 5, ['198.18.0.1']]) expect(m.e2eClientAddress(v), String(v)).toBeUndefined();
   });
-  it('addressFor is 198.18.0.0 + workerIndex*4096 + n and refuses a value outside the /15  [red if: two workers can get the same address]', async () => {
+  it('addressFor is 198.18.0.0 + workerIndex*1024 + n and refuses a value outside the /15  [red if: two workers can get the same address]', async () => {
     const m = await mod();
     expect(m.addressFor(0, 0)).toBe('198.18.0.0');
     expect(m.addressFor(0, 255)).toBe('198.18.0.255');
     expect(m.addressFor(0, 256)).toBe('198.18.1.0');
-    expect(m.addressFor(1, 0)).toBe('198.18.16.0');
-    expect(new Set([m.addressFor(0, 4095), m.addressFor(1, 0)]).size).toBe(2);
-    expect(() => m.addressFor(32, 0)).toThrow(/range|198\.18/i);
+    expect(m.addressFor(1, 0)).toBe('198.18.4.0');
+    expect(new Set([m.addressFor(0, 1023), m.addressFor(1, 0)]).size).toBe(2);
+    expect(() => m.addressFor(128, 0)).toThrow(/range|198\.18/i);
+  });
+  // POLY-187 row 42: the stride's edges. A worker restarts with a new index after each failure, so the index count is how many reds a run survives.
+  it('the stride edge: 128 worker indexes, the last ends at 198.19.255.255, and test 1024 of a worker is refused  [red if: the stride grows back to 4096, or n spills into the next index]', async () => {
+    const m = addr as unknown as { STRIDE: number; addressFor(w: number, n: number): string; e2eClientAddress(v: unknown): string | undefined };
+    expect(m.STRIDE).toBe(1024);
+    expect(m.addressFor(127, 1023)).toBe('198.19.255.255');
+    expect(m.e2eClientAddress(m.addressFor(127, 1023))).toBe('198.19.255.255');
+    expect(m.addressFor(0, 1023)).toBe('198.18.3.255');
+    expect(() => m.addressFor(0, 1024)).toThrow(/beyond the worker's 1024 addresses/);
+    expect(() => m.addressFor(126, 1024)).toThrow(/beyond the worker's 1024 addresses/);
+    expect(() => m.addressFor(0, -1)).toThrow(/beyond the worker's/);
+    expect(() => m.addressFor(128, 0)).toThrow(/outside the 198\.18\.0\.0\/15 range: worker 128/);
+    const all = new Set<string>();
+    for (let w = 0; w < 128; w++) for (const n of [0, 1023]) all.add(m.addressFor(w, n));
+    expect(all.size, 'every index has its own first and last address').toBe(256);
   });
 });
 

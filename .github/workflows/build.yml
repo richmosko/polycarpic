@@ -345,7 +345,7 @@ jobs:
           if [ -z "$ONLY" ]; then bash infra/ci/image.sh scan "${IMAGE}@${DIGEST}" || status=1; fi
           # the three siblings frozen with that Release: images.env is read out of the app image (created, never started)
           cid="$(docker create "${IMAGE}@${DIGEST}")"
-          docker cp "${cid}:/app/infra/release/images.env" images.env || status=1
+          docker cp "${cid}:/release/infra/release/images.env" images.env || status=1
           docker rm "$cid" > /dev/null
           if [ ! -f images.env ]; then echo "release has no infra/release/images.env" >&2; exit 1; fi
           seen=""

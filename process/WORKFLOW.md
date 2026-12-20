@@ -112,6 +112,8 @@ How far a `/drive`-aimed [goal-driven loop](#goal-driven-loop-drive) runs before
   - A branch may be dispatched at any point in the loop, and a red run on a feature branch is information, never a fault. Every failing step of a red run is read before a cause is named.
   - The merge check is the PR's own last run, green on the head sha. No other run has to be green.
   - CI runs on a pull request to `main` and on a dispatch, never on a plain branch push. A second dispatch on a branch cancels the first, and each push to an open PR cancels its in-flight run, so pushes are batched and follow the one-pusher rule.
+  - **One runner of the browser suite per stage.** Two runs of the e2e suite on one machine collide on ports and on the container slot, so one named party runs it at each stage: qa-engineer at tests-red and build-green, the lead at finish. Nobody else starts it, and a result from an overlapped run does not count.
+  - **The backup container suite (`tests/infra/backup`) is CI-only.** Colima on the dev Mac refuses its compose bind mounts, so it is in no local gate and the `backup` job is its only run. A change to the chart, a seed, a trigger or a definer therefore reads `tests/infra/backup/ledger-seed.ts` before the PR, because its stale seed reaches CI as a red and no local run catches it.
   - The gate class does not decide the security review: a diff touching auth, data flow, secrets or a third-party integration gets seceng's review whatever its class.
 - **Gate (per feature):** PR mergeable, tests green, peer review approved.
 

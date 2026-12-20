@@ -41,6 +41,14 @@ describe('a remote-function request is refused whatever path it names', () => {
     expect(resolve).not.toHaveBeenCalled();
     expect(m.withSession).not.toHaveBeenCalled();
   });
+  // POLY-187 row 30: on a public path a refusal placed after the session read still fails the public-path pin above, so this case names a
+  // gated path: there only the session-read assertion catches the move.
+  it('signed in, naming a gated path: still refused, and no session is read [red if: the refusal comes after the session read]', async () => {
+    const { res, resolve } = remote('/dashboard', 'GET', true);
+    expect((await res).status).toBe(401);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(m.withSession).not.toHaveBeenCalled();
+  });
   it('a changing remote request is refused too [red if: only GET is refused]', async () => {
     const { res, resolve } = remote('/sign-in', 'POST');
     expect((await res).status).toBe(401);

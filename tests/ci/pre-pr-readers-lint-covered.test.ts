@@ -28,13 +28,15 @@ function setup() {
     mkdirSync(join(d, f.split('/').slice(0, -1).join('/')), { recursive: true });
     writeFileSync(join(d, f), "import { readFileSync } from 'node:fs';\nconst x = readFileSync('infra/ops/lib/stack.py', 'utf8');\n");
   }
+  mkdirSync(join(d, 'scripts', 'layers'), { recursive: true }); // the real layers step runs this first, then vitest
+  writeFileSync(join(d, 'scripts', 'layers', 'check.mjs'), '');
   mkdirSync(join(d, '.github', 'workflows'), { recursive: true });
   const step = (name: string, run: string, ifx: string) => ({ name, run, if: ifx });
   writeFileSync(join(d, '.github', 'workflows', 'ci.yml'), stringify({
     on: ['push'],
     jobs: {
       lint: { steps: [
-        step('Layer map checks (criterion 6)', 'pnpm exec vitest run tests/layers', "needs.changes.outputs.layers == 'true' || needs.changes.outputs.node == 'true'"),
+        step('Layer map checks (criterion 6)', 'node scripts/layers/check.mjs\npnpm exec vitest run tests/layers\n', "needs.changes.outputs.layers == 'true' || needs.changes.outputs.node == 'true'"),
         step('Infra lint fixtures', 'pnpm exec vitest run -c tests/infra/vitest.config.ts', "needs.changes.outputs.image == 'true' || needs.changes.outputs.ci == 'true'"),
       ] },
       cairn: { steps: [{ name: 'x', run: 'true' }] },

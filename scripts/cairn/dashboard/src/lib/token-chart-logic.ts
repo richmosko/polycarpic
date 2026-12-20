@@ -118,8 +118,9 @@ export function subPixelColumns(
 
 // PT-84 §6/§7: milestone bars get `main`'s existing treatment -- excluded
 // from the top-N ranking cut applied to real issues, never re-ranked by
-// their own value (they stay in PAYLOAD order, i.e. the server's own
-// creation-time order, cairn.milestone_rank_map) -- and are placed AFTER
+// their own value (they stay in PAYLOAD order, i.e. the board's milestone
+// order the server applies, POLY-231: cairnlib/milestone_order.py,
+// process/TRACKER.md) -- and are placed AFTER
 // the ranked/limited issue bars but BEFORE the trailing `main` bar (§6:
 // "milestone buckets rank after all issue bars and before main").
 // PT-88 gate-1 ruling, item (a): the chronological branch starts from

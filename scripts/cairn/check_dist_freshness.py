@@ -341,12 +341,32 @@ def _diff_trees(committed: Path, rebuilt: Path) -> List[str]:
     return diffs
 
 
+def _missing_packages(repo_root: Path, pair: Dict[str, Any]) -> Optional[str]:
+    """POLY-187: an npm generator whose package.json lists dependencies cannot run without them, and the failure then reads as a Node stack trace
+    ("Cannot find module .../vite/bin/vite.js"), which looks like a stale dist. The dashboard has its own lockfile outside the pnpm workspace, so
+    `pnpm install` never fills it. Returns the message to give instead, or None when the packages are there (or none are needed)."""
+    root = repo_root / _root_rel(pair)
+    if pair["command"][0] != "npm" or (root / "node_modules").is_dir():
+        return None
+    try:
+        manifest = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(manifest, dict) or not (manifest.get("dependencies") or manifest.get("devDependencies")):
+        return None
+    return (f"{pair['root']}/node_modules is absent, so the generator cannot run: install the packages with "
+            f"`npm ci --ignore-scripts` in {pair['root']} (or run scripts/setup-dev-machine.sh), then run this check again")
+
+
 def _regenerate_and_compare(repo_root: Path, pair: Dict[str, Any], *, drop_output: bool, minimal_env: bool) -> Dict[str, Any]:
     """Regenerate into an ISOLATED tmp dir outside the repo and compare to the
     committed output on disk. `reason` is `fresh`, `stale` (a genuine
     difference) or `rebuild-verification-failed` (the toolchain could not be
     exercised -- never a pass)."""
     committed = repo_root / _output_rel(pair)
+    missing = _missing_packages(repo_root, pair)
+    if missing:
+        return {"match": False, "reason": "rebuild-verification-failed", "detail": missing}
     with tempfile.TemporaryDirectory(prefix="cairn-regen-") as t:
         try:
             copy = _prepare_copy(repo_root, pair, Path(t))

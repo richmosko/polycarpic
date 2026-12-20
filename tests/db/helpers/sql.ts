@@ -2,6 +2,13 @@
 // worker thread; the caller stays synchronous (Atomics.wait on a shared flag), so tests keep their `must(sql, db)` shape and
 // their assertions. Rows come back as text (null -> ''), as `psql -At` prints them. Superuser only; psql itself stays in
 // helpers/pg.ts for the tests that need its error format or a role login.
+// Two traps (POLY-187 row 24, seen in POLY-110):
+//   - One session per database for the whole file: a SET ROLE, SET or temp table outlives the call and reaches every later statement
+//     of the file. End a SET ROLE in the same call (`SET ROLE r; SELECT ...; RESET ROLE`) or in a finally. helpers/pg.ts `must` starts a
+//     fresh psql per call, so a SET ROLE there ends with the call.
+//   - The caller blocks the event loop until the reply (Atomics.wait). A statement that waits on a lock held by an open transaction of
+//     the same test (a pg.Client in this thread) never returns: that transaction cannot commit while the loop is blocked, and the call
+//     ends only at the 60 s deadline below. Run such a statement on an async client.
 import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
 import { DB_PKG, server } from './pg.ts';
 import { join } from 'node:path';

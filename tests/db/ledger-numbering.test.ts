@@ -146,7 +146,8 @@ describe('concurrency: the counter row lock is held to commit', () => {
       await new Promise((r) => setTimeout(r, 300)); // c1 is now queued behind c2's counter row
       const p2 = c2.q(ENTRY(A.e));
       const [r1, r2] = await Promise.allSettled([p1, p2]);
-      expect(Date.now() - t0, 'the deadlock is resolved within a bounded time').toBeLessThan(10_000);
+      // POLY-187 row 14: 1008 ms measured (deadlock_timeout), 11x; each side's lock_timeout (20 s) is the unbounded case.
+      expect(Date.now() - t0, 'the deadlock is resolved within a bounded time').toBeLessThan(11_000);
       const codes = [r1, r2].map((r) => (r.status === 'rejected' ? (r.reason as { code?: string }).code : 'ok'));
       expect(codes.filter((c) => c === '40P01'), `exactly one victim: ${codes}`).toHaveLength(1);
       expect(codes.filter((c) => c === 'ok'), `the other proceeds: ${codes}`).toHaveLength(1);

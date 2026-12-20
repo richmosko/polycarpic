@@ -1,6 +1,6 @@
 // POLY-143 ruling §2 (form A), F2, F3, F7: the per-test client address through the real preview proxy and the real sign-in service.
 // Contract on support.ts: it exports `test` (Playwright's, with an automatic fixture that sets x-e2e-client-address on the page's context via
-// setExtraHTTPHeaders and a fixture `e2eAddress` holding that test's address, 198.18.0.0 + workerIndex*4096 + the worker's test counter), and
+// setExtraHTTPHeaders and a fixture `e2eAddress` holding that test's address, 198.18.0.0 + workerIndex*STRIDE (1024) + the worker's test counter), and
 // `slot()` keys its ledger by that address and the path. The release never loads any of this (see tests/ci/e2e-address.test.ts).
 import { expect, request as pwRequest } from '@playwright/test';
 import { virtualAuthenticator, type PasskeyUser } from './passkey-fixtures.ts';

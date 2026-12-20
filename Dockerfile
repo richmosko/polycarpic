@@ -20,6 +20,8 @@ RUN set -eu; mkdir /release; \
     cp --parents infra/postgres/*.conf infra/postgres/archive-wal.sh infra/backup/backup.sh infra/backup/upload.sh /release/; \
     find /release -type f -exec chmod 0644 {} +; \
     chmod 0755 /release/infra/backup/backup.sh /release/infra/backup/upload.sh /release/infra/postgres/archive-wal.sh
+# The app runs nothing under infra/ (POLY-187 row 7): the runtime stage copies this stage's /app whole, so the tree goes here, after the bundle above took what the box needs.
+RUN rm -rf /app/infra
 
 # --- web: build the SvelteKit app (POLY-161 R1) ------------------------------------------------------------------------
 # Dev dependencies (vite, the Svelte compiler) live in this stage only. Nothing but apps/web/build leaves it, and the final stage copies exactly that.
