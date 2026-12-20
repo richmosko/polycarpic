@@ -11,9 +11,11 @@ the flush-branch reading.
 """
 
 import re
+import subprocess
 from pathlib import Path
 from typing import Iterable, List, Optional, Set, Tuple
 
+from cairnlib.records import parse_frontmatter
 from cairnlib.store import _read_frontmatter_dict
 
 __all__ = [
@@ -41,14 +43,19 @@ def loop_issue_from_agent_name(agent_name: Optional[str], roster: Set[str], pref
     return f"{prefix}-{int(m.group(2))}"
 
 
-def open_loop_ids(data_dir: Path) -> List[str]:
-    """Parent issue ids (no `parent:` set) whose status is in-progress or
-    in-review, read from the live issues directory. Archived issues are
-    closed by definition and not read."""
+def _git_out(repo_root: Path, *args: str) -> Optional[str]:
+    try:
+        r = subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True, text=True, timeout=10)
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _scan_working_tree(data_dir: Path) -> List[str]:
+    found: List[str] = []
     issues_dir = Path(data_dir) / "issues"
     if not issues_dir.is_dir():
-        return []
-    found: List[str] = []
+        return found
     for path in sorted(issues_dir.glob("*.md")):
         try:
             fm = _read_frontmatter_dict(path)
@@ -57,6 +64,48 @@ def open_loop_ids(data_dir: Path) -> List[str]:
         if fm.get("status") in _OPEN_STATUSES and not fm.get("parent"):
             found.append(str(fm.get("id") or path.stem))
     return found
+
+
+def open_loop_ids(data_dir: Path, prefix: Optional[str] = None) -> List[str]:
+    """Parent issue ids of the open loops (POLY-265 review F1).
+
+    An issue is an open loop when a branch `feature/<id-lower>-*` exists (local or
+    `origin/`) and the issue file at THAT branch's tip is in-progress or in-review:
+    the status comes from the branch that owns it, never from the lead's checkout
+    (where another loop's `/start-feature` commit is not present), and an in-review
+    issue with no live branch is not a loop. Outside a git repository the working
+    tree's issue files are read instead.
+    """
+    data_dir = Path(data_dir)
+    repo_root = data_dir.parent.parent
+    refs = _git_out(repo_root, "for-each-ref", "--format=%(refname)", "refs/heads/feature", "refs/remotes/origin/feature")
+    if refs is None:
+        return _scan_working_tree(data_dir)
+    if prefix is None:
+        from cairnlib.config import load_config
+        prefix = load_config(data_dir)["prefix"]
+    branch_re = re.compile(rf"^refs/(?:heads|remotes/origin)/feature/{re.escape(prefix.lower())}-(\d+)(?![\d.])")
+    rel = data_dir.resolve().relative_to(repo_root.resolve()).as_posix()
+    found: List[str] = []
+    seen: Set[str] = set()
+    for ref in refs.splitlines():
+        m = branch_re.match(ref.strip().lower()) if ref.strip() else None
+        if not m:
+            continue
+        issue_id = f"{prefix}-{int(m.group(1))}"
+        if issue_id in seen:
+            continue
+        text = _git_out(repo_root, "show", f"{ref.strip()}:{rel}/issues/{issue_id}.md")
+        if text is None:
+            continue
+        try:
+            fm, _ = parse_frontmatter(text)
+        except Exception:
+            continue
+        if fm.get("status") in _OPEN_STATUSES and not fm.get("parent"):
+            seen.add(issue_id)
+            found.append(issue_id)
+    return sorted(found)
 
 
 def attribute_session(

@@ -629,7 +629,7 @@ def _current_branch(repo_root: Path) -> Optional[str]:
 
 def _loop_keying(repo_root: Path, prefix: str) -> Tuple[str, List[str]]:
     """POLY-265: `(prefix, open loop ids)` read from the tracker at flush time."""
-    return prefix, open_loop_ids(repo_root / "process" / "cairn")
+    return prefix, open_loop_ids(repo_root / "process" / "cairn", prefix)
 
 
 def resolve_issue(

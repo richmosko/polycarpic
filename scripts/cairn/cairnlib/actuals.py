@@ -62,6 +62,7 @@ def token_actuals(
         result["lines"] = 0
         result["unpriced_models"] = []
         result["rules"] = dict(_EMPTY_RULES)
+        result["rule_tokens"] = dict(_EMPTY_RULES)
         return result
 
     rows, _warning = _read_token_usage_lines(usage_path)
@@ -70,6 +71,7 @@ def token_actuals(
     raw_cost = 0.0
     any_unpriced = False
     rules = dict(_EMPTY_RULES)
+    rule_tokens = dict(_EMPTY_RULES)
     # POLY-34 (ruling §0.2): names the unpriced model(s) in W -- `close`
     # prints them in its warning rather than just "some model was
     # unpriced".
@@ -94,7 +96,9 @@ def token_actuals(
         for c in _TOKEN_COUNTERS:
             totals[c] += row.get(c, 0) or 0
         lines += 1
-        rules[row.get("loop_key") or "legacy"] = rules.get(row.get("loop_key") or "legacy", 0) + 1
+        rule = row.get("loop_key") or "legacy"
+        rules[rule] = rules.get(rule, 0) + 1
+        rule_tokens[rule] = rule_tokens.get(rule, 0) + sum(row.get(c, 0) or 0 for c in _TOKEN_COUNTERS)
         rate = models.get(row.get("model"))
         if rate is None:
             any_unpriced = True
@@ -120,6 +124,7 @@ def token_actuals(
     result["lines"] = lines
     result["unpriced_models"] = sorted(unpriced_models)
     result["rules"] = rules
+    result["rule_tokens"] = rule_tokens
     return result
 
 

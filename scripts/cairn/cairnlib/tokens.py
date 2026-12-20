@@ -149,7 +149,7 @@ def _token_bucket_kind(issue: str) -> str:
     `milestone:` prefix itself (§7's own stated reason: a prefix
     convention parsed on the client is exactly the coupling that breaks
     the next time the storage form changes)."""
-    if issue == "main":
+    if issue == "main" or issue == "lead-shared":  # POLY-265: the lead's shared line takes main's muted treatment
         return "main"
     if issue.startswith("milestone:"):
         return "milestone"
