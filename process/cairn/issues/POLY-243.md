@@ -1,16 +1,16 @@
 ---
 id: POLY-243
 title: Chart of accounts: five top levels
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [ux, ledger, tax]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/267
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 Requested by the Principal, 2026-12-17: the top level of the chart is too complicated. It should be Assets, Liabilities, Equity (Capital), Income and Expenses, with Investment Expenses, Deductible Expenses and Non-Deductible Expenses as accounts under Expenses.
@@ -56,3 +56,7 @@ Decision 3 (the Principal, 2026-12-19): option B. Person, Trust, base and bare t
 ### @team-lead — 2026-12-19
 
 The Principal approved building migration 0067 as laid out in reviews/POLY-243/ruling.md (5f476651f) and security-ruling.md (a06165672), 2026-12-19. R1 (rollback after deploy) is accepted by the Principal with two conditions: staging runs it first and its P1-P11 checks are read as passing; a fresh backup is taken right before any production deploy. No reverse migration is written now. R3 was heard (no acceptance needed while SC1-SC7 hold). R4 and R5 are recorded as accepted under the plan and Decision 1A. R6 is open: the staging count of `5000-` numbers waits on the operator key; P2 stays a hard refusal.
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/267. Closes when it merges. Verdicts green at 4657237f9 (qa, architect, seceng); full CI run 50600326886 green. Before deploy: reviews/POLY-243/preflight.sql read on staging. Follow-ups: POLY-257, POLY-258, POLY-259.

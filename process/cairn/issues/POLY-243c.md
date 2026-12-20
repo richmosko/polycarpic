@@ -1,7 +1,7 @@
 ---
 id: POLY-243c
 title: Five top levels: security ruling
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: POLY-243
 blocked_by: []
@@ -9,9 +9,9 @@ assignee: seceng
 paths: [tests/**, docs/SECURITY/**, process/cairn/reviews/POLY-243/**, process/cairn/issues/POLY-243.md, process/cairn/issues/POLY-243c.md]
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/267
 created: 2026-12-19
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 Sub-issue of POLY-243 for seceng: the security ruling on the migration's trigger windows, the audit event and the postability fault, then the review at Validate.
