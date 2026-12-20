@@ -17,7 +17,7 @@
   import { fitInBox } from './fit-in-box';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { isMatch, leadFirst, marked, matchSpans, searchAccounts } from './view';
-  import { EXPENSES_KEY, flatPath, isGrouped, isShort, numberMark, PICKER_STEP, pickerTree, searchItems, showsNumber, startOpenKeys, treeArrow, visibleLines, type PickerNode, type TreeLine, type TreeRow } from './picker';
+  import { flatPath, isGrouped, isShort, numberMark, PICKER_STEP, pickerTree, searchItems, showsNumber, startOpenKeys, treeArrow, visibleLines, type PickerNode, type TreeLine, type TreeRow } from './picker';
 
   let {
     items,
@@ -249,7 +249,6 @@
     if (!open || !pop) return;
     void tick().then(() => pop?.dispatchEvent(new Event('toggle')));
   });
-  const nodeLabel = (n: PickerNode<PickerItem>) => (n.key === EXPENSES_KEY && !n.item ? n.name : `${n.number} ${n.name}`);
   const keysHint = 'Type to search by name or number. Arrow keys move through the list; Right opens a group, Left closes it; Enter chooses an account.';
 </script>
 
@@ -284,7 +283,7 @@
     <div class="pk-row" class:is-head={!line.choosable} class:is-active={active === line.key} class:is-kbd={kbd && active === line.key} class:is-chosen={isChosen} title={n.name} onclick={() => act(line.key)} onmousemove={() => ((active = line.key), (kbd = false))}>
       <span class="pk-ind" style:--lvl={line.level}></span>
       {#if line.parent && line.choosable}
-        <button type="button" class="pk-chev" tabindex="-1" aria-label="{line.open ? 'Close' : 'Open'} {nodeLabel(n)}" onclick={(e) => (e.stopPropagation(), toggle(line.key))}><Icon name={line.open ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
+        <button type="button" class="pk-chev" tabindex="-1" aria-label="{line.open ? 'Close' : 'Open'} {n.name}" onclick={(e) => (e.stopPropagation(), toggle(line.key))}><Icon name={line.open ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
       {:else if line.parent}
         <span class="pk-chev" aria-hidden="true"><Icon name={line.open ? 'chevronDown' : 'chevronRight'} class="size-4" /></span>
       {:else}
