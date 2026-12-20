@@ -48,7 +48,7 @@ BEGIN
   -- SC16: no account of a purged (or missing) entity, so P1 and P5 over live entities reach every row.
   SELECT count(*) INTO v_n FROM public.ledger_account a WHERE NOT EXISTS (SELECT 1 FROM app.p0067_ent x WHERE x.entity_id = a.entity_id);
   IF v_n <> 0 THEN
-    RAISE EXCEPTION '0067 SC16: accounts of an entity that is not live (%)', v_n;
+    RAISE EXCEPTION '0067 SC16: accounts of an entity that is not live; its purge is incomplete (%)', v_n;
   END IF;
   -- P1: each live entity holds each expense group exactly once, as a root, and no Expenses row.
   SELECT count(*) INTO v_n FROM app.p0067_ent x
