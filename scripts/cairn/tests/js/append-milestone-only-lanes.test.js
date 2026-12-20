@@ -56,11 +56,13 @@ test("a milestone with NO issues (not in order) gets an empty lane appended", ()
   assert.deepEqual(result.groups["PT-0.4"], []);
 });
 
-test("milestone-only lanes are appended AFTER the existing order (issues-first, then empty)", () => {
+// POLY-231: a milestone-only lane takes its place in the milestone order
+// (compareMilestoneIds), no longer below every issue-bearing lane.
+test("milestone-only lanes take their place in the milestone order, not after every issue-bearing lane", () => {
   var order = ["PT-1.0"];
   var groups = { "PT-1.0": [{ id: "PT-1" }] };
   var result = CairnLogic.appendMilestoneOnlyLanes(order, groups, [milestone("PT-1.0"), milestone("PT-0.4")], "PT");
-  assert.deepEqual(result.order, ["PT-1.0", "PT-0.4"]);
+  assert.deepEqual(result.order, ["PT-0.4", "PT-1.0"]);
 });
 
 test('"(none)" is always last, even if it was already in the original order', () => {

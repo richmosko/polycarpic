@@ -192,6 +192,43 @@ the function itself is correct, only a hypothetical bad call site wouldn't be.
   items list read `issue.checklist_items` directly; this function is
   description-display-only.
 
+## POLY-231 — the milestone order (tests: `milestone-order.test.js`, `../test_milestone_order.py`)
+
+Names are the builder's (`process/cairn/reviews/POLY-231/seams.md`); the rules
+are pinned by one case list both languages run,
+`../fixtures/milestone_order_cases.json` (a drift pair, like `idSortKey` /
+`_id_sort_key`).
+
+- `naturalIdCompare(a, b)` — key 3: digit runs as numbers, other runs as
+  strings, a prefix first (`POLY-1.2 < POLY-1.10 < POLY-D < POLY-M2 < POLY-M2a <
+  POLY-M10`).
+- `milestoneOrder(milestones) -> id[]` — input untouched. Key 1, top down:
+  `in-progress`, `planned`, `done`, archived (`archived: true` wins);
+  `paused` and `cancelled` are placed by seams.md and not pinned by these tests. Key 2 inside a group: after every same-group id its
+  `after` names; other-group or unknown names ignored. Pinned choice: key 2 and 3
+  together are a topological sort that always takes the naturally smallest ready
+  milestone. A cycle neither throws nor drops a milestone. The group order is
+  written once (the guard greps for `"in-progress"` … `planned` … `done`).
+- `compareMilestoneIds(milestones)` — the one comparator: known ids in
+  `milestoneOrder`, unknown after (natural), `(none)` last.
+  `groupByMilestone(issues, milestones)` and `appendMilestoneOnlyLanes(order,
+  groups, milestones, repoId)` order through it, with no plain `.sort()`.
+- `uniqueMilestoneKeys(issues, milestones)` — the filter-milestone select, same
+  order. New second argument.
+- `sortListIssues(issues, sortKey, sortDir, milestones) -> issue[]` — qa's
+  addition, so the list view is testable without a DOM; `renderList` calls it.
+  `"milestone"` sorts through `compareMilestoneIds`, no-milestone issues last
+  ascending, `sortDir === -1` reverses; other keys keep the string compare.
+- The new-issue select goes through `milestoneOrder` or `compareMilestoneIds`;
+  board.js sorts no milestone list with a plain `.sort()`.
+- Python: `cairnlib/milestone_order.py`, `milestone_order(list[dict]) ->
+  list[str]`; `cairnlib/tokens.py` orders the chart through it, not
+  `milestone_rank_map`.
+- `cairn check`: `after:` is a list of milestone ids (live or archived). Errors
+  name the file's id, contain `after` and the bad id; a non-list says `list`; a
+  cycle error contains `cycle` and every id on it (self-reference included), and
+  no id that only hangs off it.
+
 ## Not extracted in this pass (stretch / out of scope)
 
 - `filteredIssues`'s full predicate chain — the richest target (and

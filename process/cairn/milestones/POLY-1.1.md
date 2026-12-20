@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: v1.1.0
 ga: false
+after: [POLY-1.0]
 ---
 
 **Layers:** L6 reports (roll-up totals), L7 parent-entity views (docs/ARCH §2.1, §3.3, §11).

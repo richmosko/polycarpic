@@ -6,6 +6,7 @@ major: POLY-V1
 status: done
 target_tag: null
 ga: false
+after: [POLY-M2a]
 ---
 
 **Cut from POLY-M2a on 2026-12-15** (`process/DECISIONS.md`). Runs after POLY-M2a and before POLY-M2b, by the Principal's word; the letter follows the order of filing, not the run order. POLY-225 adds a migration, so its merge goes in turn with POLY-M2b's and POLY-M2c's.

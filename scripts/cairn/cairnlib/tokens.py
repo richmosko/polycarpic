@@ -22,8 +22,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from cairnlib.constants import CAIRN_DIR
-from cairnlib.store import _repo_root_for
-from cairnlib.attribution import milestone_rank_map, milestone_windows
+
+from cairnlib.milestone_order import milestone_order, natural_id_key
+from cairnlib.records import parse_frontmatter
+from cairnlib.store import is_archived_path, milestone_paths
 from cairnlib.flow import build_flow_payload
 
 __all__ = [
@@ -154,6 +156,26 @@ def _token_bucket_kind(issue: str) -> str:
     return "issue"
 
 
+
+def _milestone_rank_map_for(data_dir: Path) -> Dict[str, int]:
+    """POLY-231: milestone id -> its position in the board's milestone
+    order, over the live and archived milestone files of `data_dir`."""
+    records: List[Dict[str, Any]] = []
+    try:
+        paths = milestone_paths(data_dir, include_archived=True)
+    except Exception:
+        return {}
+    for p in paths:
+        try:
+            fm, _body = parse_frontmatter(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        fm = dict(fm)
+        fm.setdefault("id", p.stem)
+        fm["archived"] = is_archived_path(data_dir, p)
+        records.append(fm)
+    return {mid: i for i, mid in enumerate(milestone_order(records))}
+
 def build_tokens_payload(data_dir: Path, prices: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """`GET /api/tokens`'s payload (PT-79, architect's ruling § 2).
     Aggregated to issue x role -- model detail is folded into `cost_usd`
@@ -277,43 +299,31 @@ def build_tokens_payload(data_dir: Path, prices: Optional[Dict[str, Any]] = None
             "closed_at": closed_at_by_issue.get(issue),
         })
 
-    # PT-84 §7: `milestone_windows` (this module) built ONCE per payload
-    # build, never per bucket -- same "once, not per record" discipline
-    # as the receiver's flush-time table. `_repo_root_for` (already used
-    # by `build_roster_payload` above) derives the true git worktree root
-    # from `data_dir`; `milestone_windows` itself needs that ROOT, never
-    # `data_dir`, because its own git pathspecs are computed relative to
-    # it (see that function's docstring). Caught broadly, not just
-    # `MilestoneWindowError`: this payload's own contract is "never
-    # raises" (a missing/corrupt metrics file already degrades rather
-    # than 500s), and a milestone-ordering failure is strictly less
-    # essential than the token totals themselves -- degrades to an empty
-    # rank map, which `milestone_rank_map` itself already defines as
-    # "every milestone bucket falls back to rank 0" (stable-sort/
-    # insertion order among milestones, not creation-time order, but
-    # still deterministic and never a 500).
-    try:
-        milestone_windows_table = milestone_windows(_repo_root_for(data_dir))
-    except Exception:
-        milestone_windows_table = []
-    rank_map = milestone_rank_map(milestone_windows_table)
+    # POLY-231: milestone buckets take the board's milestone order
+    # (cairnlib/milestone_order.py, process/TRACKER.md), not the
+    # creation time of the milestone file, so the board has one order.
+    # Archived milestones are read too: a closed milestone's bucket keeps
+    # its place. A bucket whose milestone has no file sorts after every
+    # known one, by natural id. Never raises (this payload's contract):
+    # an unreadable milestone file is skipped.
+    rank_map = _milestone_rank_map_for(data_dir)
 
-    # Issue order: numeric ascending, then milestone buckets by their own
-    # CREATION timestamp (never string compare -- `PT-0.10` sorts before
-    # `PT-0.5` lexicographically), then `main` last -- PT-77's own
-    # `_sort_key` convention for the underlying data file (§6), mirrored
-    # here for the aggregated payload for the same determinism reason,
-    # and because the ruling's §4 renders `main` "last, visually muted"
-    # and §6 ranks milestone buckets between issues and `main`.
-    def _issue_sort_key(entry: Dict[str, Any]) -> Tuple[int, int]:
+    # Issue order: numeric ascending, then milestone buckets in the
+    # board's milestone order (`rank_map` above, POLY-231; a bucket with
+    # no milestone file after every known one, by natural id), then
+    # `main` last -- the ruling's §4 renders `main` "last, visually
+    # muted" and §6 ranks milestone buckets between issues and `main`.
+    def _issue_sort_key(entry: Dict[str, Any]) -> Tuple[int, int, Any]:
         iid = entry["issue"]
         if entry["kind"] == "milestone":
             milestone_id = iid[len("milestone:"):]
-            return (1, rank_map.get(milestone_id, 0))
+            if milestone_id in rank_map:
+                return (1, rank_map[milestone_id], ())
+            return (1, len(rank_map), natural_id_key(milestone_id))
         m = re.match(r"^[A-Za-z]+-(\d+)$", iid)
         if iid == "main" or not m:
-            return (2, 0)
-        return (0, int(m.group(1)))
+            return (2, 0, ())
+        return (0, int(m.group(1)), ())
 
     issues_out.sort(key=_issue_sort_key)
 

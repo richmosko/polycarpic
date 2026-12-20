@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: null
 ga: false
+after: [POLY-M2b, POLY-M2c]
 ---
 
 **Cut from POLY-1.0 on 2026-12-15** (`process/DECISIONS.md`). Runs after POLY-M2b (POLY-193) and POLY-M2c (POLY-196).
