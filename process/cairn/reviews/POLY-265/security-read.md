@@ -43,3 +43,9 @@ F1, F2: implementation-lead-265. F3, F4: qa-engineer-265. Re-read the fix sha be
 ## Re-read at f4612cf59 (F1, F2 tests)
 
 **F1, F2 closed.** `test_loopkey.py::IdAndSuffixShapeTests` (5 tests) is green at f4612cf59. Plant run on copies of `scripts/` against that green control: suffix pattern set back to `\d+` → the 5,000-digit test errors (`ValueError`) and the Arabic-Indic test fails; id-shape `fullmatch` removed → the free-text-id and no-id tests fail. Each plant turns red only the tests for its own fault. F3, F4 are still open with qa-engineer-265.
+
+## Re-read at 434c364da (F3, F4)
+
+**F3 closed.** `PrivacyAllowListTests` now checks the values on every line: `loop_key` is one of `LOOP_KEYS`, `loops` is an `int` and appears only with `lead-shared`, and `issue` is an id, `lead-shared`, `main` or a `milestone:` bucket. A two-loop ingest on two branches gives `lead-shared` lines with `loops == 2` through the same key-order check.
+
+**F4: the scan is right, one correction to its exception.** `git ls-files` scan allowing `serve.ts` and the test itself; a planted carrier in each route I named is found. Correction: "files under `process/cairn/**` and `docs/**` never run" is not true of every file there. Both folders hold tracked runnable code: `process/cairn/reviews/*/{measure,plants,diag}/*.sh|.ts|.py|.mjs` (run by hand during loops) and `docs/DESIGN/styled-screens/js/*.js`. None reaches CI or deploy, and no tracked file but the two allowed ones and this review quotes the flag (`git grep -l` at adc1d2a9b), so nothing is exposed today. Fix form (`tests/layers/poly-265-walk-flag.test.ts`, `PROSE`): exempt by extension within those folders, e.g. `/^(process\/cairn|docs)\/.*\.(md|html|pdf)$/`, so a script under them is still scanned; add `process/cairn/reviews/X/run.sh` to the plant test's expected carriers. F4 closes on that change. Owner: qa-engineer-265.
