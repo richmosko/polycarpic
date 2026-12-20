@@ -61,3 +61,7 @@ Lead decisions on seceng's review (`process/cairn/reviews/POLY-254/security-revi
 3. seceng's bubble-up is taken: before anything is written, the carry shows the lead every file and every index line it would add, and `/merge-pr` step 7.2 says the lead reads them first. The script changes nothing until the lead has seen that list.
 
 Not decided: how the role is established and how the list is shown; the builder and qa settle it and seceng re-reads the fix sha.
+
+### @team-lead — 2026-12-20
+
+Lead decision on F6 and F7 of the security review (@ 7c288f986): both are fixed in this loop, neither is accepted. F7: the write refuses to replace a file that appeared in the main folder after the listing run, and says so; it gets a test.
