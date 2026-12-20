@@ -159,3 +159,17 @@ Each is red for its own reason.
 3. The `realpath(cwd) == cwd` check, the `<name>` pattern, and the `CLAUDE_PROJECT_DIR` check: defense in depth over a harness-given `cwd`. Recommended plants: a `cwd` with a link component, a `cwd` whose `<name>` fails the pattern, and a mismatched `CLAUDE_PROJECT_DIR`. Each writes nothing.
 
 **Verdict:** PASS for the code at 6372d6354. The final sha is the first one that adds plants 1 and 2, each shown red on its mutant beside the green run, with no change to `.claude/hooks/`. I check that sha by its test diff only.
+
+## Final verdict: PASS at 9bc9027b0
+
+Range 6372d6354..9bc9027b0 (e6cc928ce, 9bc9027b0) changes only `tests/workflow/test_poly224_worktree_identity_hook.py` and qa's plant record. `.claude/hooks/`, `scripts/` and the rest of `tests/` are unchanged. The identity module passes unplanted at 9bc9027b0. I deleted each of my five R3 guards in turn, and each fails exactly one test, for its own reason:
+
+| Guard removed | Failing test |
+|---|---|
+| `realpath(cwd) == cwd` | `test_cwd_through_a_link_with_consistent_files_and_no_project_dir` |
+| `<name>` pattern | `test_worktree_name_with_a_leading_dot` |
+| admin `gitdir` back-link | `test_admin_gitdir_does_not_name_this_worktree` |
+| temp `O_EXCL|O_NOFOLLOW` | `test_pre_planted_temp_link_leaves_the_outside_file_alone` |
+| `CLAUDE_PROJECT_DIR` | `test_claude_project_dir_names_another_checkout` |
+
+Not run, all in stage 2 with the sandbox on: `probe.py` (L and T rows, T1c included), the full suites, and T7 at this loop's teardown.
