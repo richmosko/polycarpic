@@ -209,4 +209,9 @@ describe('homeOf under five top levels', () => {
     expect(p.left.find((x) => x.id === 'liv')?.why).toContain('belongs to 5010.');
     expect(p.offered[0]).toMatchObject({ number: '5010', own: 'The group itself', group: { number: '5010', name: 'Investment expenses', cap: 'Expenses' }, depth: -1 });
   });
+  it('Expenses, left out as kept, says what it holds  [red if: it reads "their own entries"]', () => {
+    const exp = { ...five[0]!, storedKey: 'expenses' };
+    const p = placesFor([exp, ...five.slice(1)], five[2]!, { offered: [], left: [{ id: 'exp', reason: 'kept' }] }, new Map());
+    expect(p.left.find((x) => x.id === 'exp')?.why).toBe('Kept by the books for the three expense groups, so nothing goes under it.');
+  });
 });

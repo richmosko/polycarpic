@@ -38,6 +38,7 @@ const KEPT_FOR: Record<string, string> = {
   cash_in_transit: 'money between two accounts',
   suspense: 'entries waiting for an account',
   opening_balance_equity: 'starting balances',
+  expenses: 'the three expense groups',
 };
 
 export const MOVE_COPY = {
