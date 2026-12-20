@@ -46,3 +46,23 @@ The key is its own module (`cairnlib/loopkey.py`) with its own test file; `cairn
 ## Owners
 
 F1, F3 text, F4, F5, F6: implementation-lead-265. F1 test, F2 rows, F5 test: qa-engineer-265.
+
+## Re-check of ca62c3e42 (diff `8c48a00b4..ca62c3e42`, findings F1-F6 only)
+
+This pass covers **ca62c3e42**. Ran `python3 scripts/cairn/run_tests.py -p 'test_loopkey*'`: 32 tests, OK. I did not review the self-stop order check or seceng's F1/F2.
+
+| finding | verdict |
+|---|---|
+| F1 | **open (blocking), narrowed to R1** |
+| F2 | pass: `test_name_shapes_from_real_spawns` pins all three shapes |
+| F3 | pass: WORKFLOW line 263 says a new loop gets a new spawn |
+| F4 | pass: `rule_tokens` and `rule_cost_usd` per rule; the card says the line covers the cost figure only |
+| F5 | pass: `lead-shared` takes `main`'s kind (`tokens.py` line 152); `LeadSharedBucketKindTests` |
+| F6 | pass: TRACKER line 94 states the key, the open-loop source, the fields, the lead line, backfill unkeyed, prospective only |
+
+**F1, the part that holds.** `open_loop_ids` (`cairnlib/loopkey.py` lines 71-109) reads the status from the tip of each `feature/<id>-*` ref, local or `origin/`, never from the lead's checkout. qa's `ReceiverLoopsOnSeparateBranchesTests` (842c71691) would go red under the old read: with the checkout on POLY-902's branch the tree reads POLY-901 backlog and POLY-905/906 in-review, so `qa-engineer-901` would fall back to POLY-902, `qa-engineer-905` would be credited to POLY-905, and the lead row would carry `loops: 3`. Each of the four tests asserts against one of those. Pass on this part.
+
+**R1, blocking: a merged branch that was never pruned still counts as live.** `refs/remotes/origin/feature/*` keeps a branch that GitHub has deleted until someone runs `git fetch --prune`. This repo has 17 such refs today and origin has 1 (`git ls-remote --heads origin 'feature/*'` lists only `feature/poly-265-*`). `refs/remotes/origin/feature/poly-224-sandbox-for-teammate-shells` points to a tip that is already in `origin/main` (`git merge-base --is-ancestor` exits 0), and that tip reads `status: in-review`. Run against this repo now, `open_loop_ids(Path('process/cairn'), 'POLY')` returns `['POLY-224', 'POLY-265']`, so with one loop running every lead row goes to `lead-shared` with `loops: 2`. That is the second half of the original F1, coming back through a stale ref. It will recur for every loop whose merged tip reads in-review. The tests miss it because POLY-905 models a parked issue with no ref at all; POLY-224's real shape is a ref whose tip is merged.
+Fix (one form): skip any ref whose tip is an ancestor of `refs/remotes/origin/main` (else `refs/heads/main`); `git merge-base --is-ancestor <ref> <main>` costs one call per ref. A merged branch is closed whatever its tip's status says, and a local branch nobody deleted is covered by the same check. Test (qa): give POLY-905 a `refs/remotes/origin/feature/poly-905-*` ref at a commit on `main` with in-review status. The four existing assertions stay the same, with the lead row still at `loops: 2`.
+
+Owners: R1 code, implementation-lead-265; R1 test, qa-engineer-265.
