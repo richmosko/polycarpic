@@ -246,6 +246,8 @@
           {#if line.kind === 'sect'}
             <li role="presentation" id="{id}-opt-{idx}" class="text-muted-foreground px-3 pt-2 pb-1 text-xs font-medium {active === idx ? 'bg-accent' : ''}">{PICKER_COPY.balanceLine(line.count)}<button type="button" tabindex="-1" class="text-foreground underline underline-offset-2" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>{PICKER_COPY.balanceShow}</button></li>
           {:else if line.kind === 'grp'}
+            <!-- The top level over the expense groups (DESIGN "The picker, grouped"): a caption, not a control and not a line of the keyboard order. -->
+            {#if line.cap}<li role="presentation" class="text-muted-foreground px-3 pt-2.5 pb-0.5 text-[11px] font-semibold tracking-[.04em] uppercase" data-testid="combo-cap">{line.cap}</li>{/if}
             <li role="presentation" class="bg-card sticky top-0 z-[1]">
               <button type="button" tabindex="-1" id="{id}-opt-{idx}" aria-expanded={line.open} class="{row} items-start! font-semibold {active === idx ? 'bg-accent' : ''}" onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
                 <Icon name={line.open ? 'chevronDown' : 'chevronRight'} class="text-muted-foreground mt-0.5 size-4 shrink-0" />

@@ -1,7 +1,7 @@
 // Move account (POLY-212 ruling §6; DESIGN spec § Moving an account): the two calls and the dialog's pure logic. Names are text only.
 import { MOVE_MAX_ACCOUNTS, type ChartTree, type GroupKey, type MovePreview, type MoveRow, type MoveTargets } from '@poly/ledger/chart';
 import type { CategoryAccount, CategoryList } from './types';
-import { placeIn, type PickerGroup } from './picker';
+import { groupStart, placeIn, type PickerGroup } from './picker';
 import { tagName } from './copy';
 import { MOVE_COPY as M, reasonText, SELF_REASON, type PlaceFacts, type ReasonContext } from './copy-move';
 
@@ -67,12 +67,12 @@ export function movesWith(accounts: readonly CategoryAccount[], id: string): { c
   return { count: under.length, levels, text };
 }
 
-/** The class root or category group an account sits in (the class root for a balance-sheet account; the group root for a category). */
+/** The class root or category group an account sits in (the class root for a balance-sheet account; the group for a category, never Expenses above it). */
 export function homeOf(accounts: readonly CategoryAccount[], a: CategoryAccount): CategoryAccount {
   const byId = new Map(accounts.map((x) => [x.id, x]));
-  let top = a;
-  for (let p = a.parentId ? byId.get(a.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) top = p;
-  return top;
+  const chain: CategoryAccount[] = [a];
+  for (let p = a.parentId ? byId.get(a.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) chain.unshift(p);
+  return chain[groupStart(chain)]!;
 }
 
 /** Why Move is listed disabled in a row's menu (spec "Where it starts"), or null when it can be used. */
@@ -101,7 +101,7 @@ export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccou
   const ctx: ReasonContext = { name: a.name, cls: a.class, treatment: tagName(a.taxTag) ?? '', groupNumber: home.number };
   const place = (r: CategoryAccount): MovePlace => {
     const at = placeIn(accounts, r);
-    const root = r.parentId === null;
+    const root = r.parentId === null || r.isGroup === true;
     return {
       id: r.id,
       number: r.number,

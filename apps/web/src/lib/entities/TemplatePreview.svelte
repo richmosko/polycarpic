@@ -12,7 +12,7 @@
   import ContraBadge from '../accounts/ContraBadge.svelte';
   import { FIND_COPY as F, tagName } from '../accounts/copy';
   import { allClosed, countsUnder, startClosed, visibleRows } from '../accounts/tree';
-  import { byNumber, marked, matchSpans } from '../accounts/view';
+  import { byNumber, INDENT_STEP, marked, matchSpans, nameIndent } from '../accounts/view';
   import { TPL_COPY as T } from './templates';
 
   let {
@@ -59,7 +59,10 @@
     if (searching) searchClosed = next;
     else closed = next;
   }
-  const indent = (r: { parentId: string | null; depth: number }, first: number, step: number) => (r.parentId === null || r.depth <= 0 ? 0 : first + (r.depth - 1) * step);
+  // The chart's indent (view.ts `nameIndent`); the three expense groups are the rows under the Expenses root, drawn in the lighter band.
+  const indent = (r: { depth: number }, step: number) => nameIndent(r.depth, step);
+  const expensesRoot = $derived(rows?.find((r) => r.parentId === null && r.class === 'expense')?.id ?? null);
+  const shade = (r: PreviewRow) => (r.parentId === null ? 'bg-muted/50 font-medium' : r.parentId === expensesRoot ? 'cat-subgroup bg-muted/25 font-medium' : '');
   const parts = (r: { number: string; name: string }) => marked(r.name, searching ? matchSpans(r, query) : null);
   const btn = 'hover:bg-accent focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
 </script>
@@ -102,13 +105,14 @@
             <tbody>
               {#each view.shown as { row: r, context } (r.id)}
                 {@const count = under.get(r.id) ?? 0}
-                <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {context ? 'text-muted-foreground' : ''}">
-                  <th scope="row" class="{r.parentId === null && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3">{r.number}</th>
-                  <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 42, 20)}px" style:--ind-sm="{indent(r, 40, 16)}px">
+                <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:items-start {shade(r)} {context ? 'text-muted-foreground' : ''}">
+                  <th scope="row" class="{(r.parentId === null || r.parentId === expensesRoot) && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:px-3">{r.number}</th>
+                  <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, INDENT_STEP.wide)}px" style:--ind-sm="{indent(r, INDENT_STEP.phone)}px">
                     <span class="flex min-w-0 items-start gap-1.5">
                       {#if count > 0}
                         <button type="button" class="text-muted-foreground hover:bg-accent focus-visible:ring-ring -ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none" aria-expanded={isOpen(r.id)} aria-label="{isOpen(r.id) ? F.collapse : F.expand} {r.number} {r.name}" onclick={() => toggle(r.id)}><Icon name={isOpen(r.id) ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
-                      {:else if r.parentId === null || r.depth === 0}
+                      {:else}
+                        <!-- Every row keeps the toggle's room, as on the chart, so each level is one even step. -->
                         <span class="-ml-1 size-6 shrink-0" aria-hidden="true"></span>
                       {/if}
                       <span class="min-w-0 pt-0.5">

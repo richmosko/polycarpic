@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CategoryAccount } from './types';
 import { moveTargets, type ChartRow } from '@poly/ledger/chart';
-import { changedRows, chartOrder, menuBlock, movesWith, numberWidth, placesFor, previewMove, saveMove, treeOf } from './move';
+import { changedRows, chartOrder, homeOf, menuBlock, movesWith, numberWidth, placesFor, previewMove, saveMove, treeOf } from './move';
 import { listOf } from './view';
 import { ACCT_COPY } from './copy';
 import { allocationNotice, previewRefusal, saveAgain, saveRefusal } from './copy-move';
@@ -187,5 +187,26 @@ describe('reserved_name words', () => {
     expect(ACCT_COPY.nameReserved('  RETAINED\u00a0 earnings')).toBe('Retained earnings is worked out from the books, so no account can have that name. Choose another name.');
     expect(ACCT_COPY.nameReserved('Net\u200b income')).toBe('Net income is worked out from the books, so no account can have that name. Choose another name.');
     expect(ACCT_COPY.nameReserved('Owner draws')).toBe('That name is worked out from the books, so no account can have it. Choose another name.');
+  });
+});
+
+// POLY-243: a category's home is its tax group, never Expenses above it; "In another group … belongs to <n>" reads the group's stored number.
+describe('homeOf under five top levels', () => {
+  const five = [
+    acct({ id: 'exp', number: '5000', name: 'Expenses', class: 'expense', canRename: false, canMove: false }),
+    acct({ id: 'inv', number: '5010', name: 'Investment expenses', class: 'expense', parentId: 'exp', group: 'investment_expense', isGroup: true, canRename: false, canMove: false }),
+    acct({ id: 'fid', number: '5200', name: 'Fiduciary fees', class: 'expense', parentId: 'inv', group: 'investment_expense', taxTag: 'investment_expense' }),
+    acct({ id: 'tr', number: '5205', name: 'Trustee fees', class: 'expense', parentId: 'fid', group: 'investment_expense', taxTag: 'investment_expense' }),
+    acct({ id: 'liv', number: '7000', name: 'Non-deductible expenses', class: 'expense', parentId: 'exp', group: 'living_expense', isGroup: true, canRename: false, canMove: false }),
+  ];
+  it('is the group for a category at any depth, and the group itself for a group  [red if: it is 5000 Expenses]', () => {
+    expect(homeOf(five, five[3]!).number).toBe('5010');
+    expect(homeOf(five, five[2]!).number).toBe('5010');
+    expect(homeOf(five, five[1]!).number).toBe('5010');
+  });
+  it('a dimmed place in another group names that group’s stored number; a group reads "The group itself"', () => {
+    const p = placesFor(five, five[2]!, { offered: ['inv'], left: [{ id: 'liv', reason: 'bad_tag' }] }, new Map());
+    expect(p.left.find((x) => x.id === 'liv')?.why).toContain('belongs to 5010.');
+    expect(p.offered[0]).toMatchObject({ number: '5010', own: 'The group itself', group: { number: '5010', name: 'Investment expenses', cap: 'Expenses' }, depth: -1 });
   });
 });

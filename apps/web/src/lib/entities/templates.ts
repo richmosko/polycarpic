@@ -54,9 +54,9 @@ export const TPL_COPY = {
   use: 'Use this template',
 } as const;
 
-/** A template's count line (the field's second line and its option): "49 categories, 6 equity accounts"; bare, "No categories: the four groups, empty". */
+/** A template's count line (the field's second line and its option): "49 categories, 6 equity accounts"; bare, "No categories: Income and the three expense groups, empty". */
 export function templateCounts(t: Template): string {
-  if (t.categories === 0 && t.others === 0) return 'No categories: the four groups, empty';
+  if (t.categories === 0 && t.others === 0) return 'No categories: Income and the three expense groups, empty';
   return t.others === 0 ? cats(t.categories) : `${cats(t.categories)}, ${othersWord(t)}`;
 }
 
@@ -88,7 +88,7 @@ export function previewSubtitle(name: string, choice: { template: Template } | {
   const who = nameOr(name);
   if ('template' in choice) {
     const t = choice.template;
-    const head = `What ${who} starts with: ${cats(t.categories)} under the four groups`;
+    const head = `What ${who} starts with: ${cats(t.categories)} under Income and the three expense groups`;
     const rest = t.others === 0 ? '.' : t.othersEquity ? `, and ${plural(t.others, 'account', 'accounts')} under Equity.` : `, and ${othersWord(t)}.`;
     const groups = t.key === 'corporation' ? ' Its groups read Operating expenses, Deductible contributions and Non-deductible expenses.' : '';
     return `${head}${rest}${groups} ${TPL_COPY.previewNothingAdded}`;

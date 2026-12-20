@@ -123,7 +123,7 @@ export function reasonText(reason: string, place: PlaceFacts, c: ReasonContext):
     case 'kept':
       return `Kept by the books for ${(place.systemKey && KEPT_FOR[place.systemKey]) || 'their own entries'}, so nothing goes under it.`;
     case 'legacy':
-      return 'Kept as it was from before the four groups, so nothing new goes under it.';
+      return 'Kept as it was from before the groups, so nothing new goes under it.';
     case 'inactive':
       return `Inactive. An active account can’t go under an inactive one; make ${place.name} active first.`;
     case 'contra_parent':

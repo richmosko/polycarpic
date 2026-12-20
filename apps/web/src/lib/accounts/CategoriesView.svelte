@@ -29,7 +29,7 @@
   import './chart-deep.css';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
-  import { groupHasChildren, isBare, marked as markParts, matchSpans, pathOf, rowsOf, tagsFor } from './view';
+  import { groupHasChildren, INDENT_STEP, isBare, isSubgroup, marked as markParts, matchSpans, nameIndent, pathOf, rowsOf, tagsFor } from './view';
   import { allClosed, countsUnder, keepClosed, keptClosed, startClosed, visibleRows } from './tree';
   import { CHART_COPY as G } from '../gl/copy';
   import { chartFigure, computedFigure, computedLabels, equityExtra, equityTail, nothingPosted, rangeText } from '../gl/figures';
@@ -68,8 +68,10 @@
     if (searching) searchClosed = next;
     else keepClosed(entity.id, (closed = next));
   }
-  /** Depth indents the name, never the number: none for a root or an account directly under one, then `first` for the next level and `step` for each after. */
-  const indent = (r: { parentId: string | null; depth: number }, first: number, step: number) => (r.parentId === null || r.depth === 0 ? 0 : first + (r.depth - 1) * step);
+  /** Depth indents the name, never the number (view.ts `nameIndent`): a root and the rows directly under it (the expense groups too) sit level. */
+  const indent = (r: { parentId: string | null; depth: number }, step: number) => (r.parentId === null ? 0 : nameIndent(r.depth, step));
+  /** A shaded row: a top level (bold, `bg-muted/50`) or an expense group under Expenses (bold, the lighter band at half the top level's tint). */
+  const shade = (r: CategoryAccount) => (r.parentId === null ? 'bg-muted/50 font-medium' : isSubgroup(r) ? 'cat-subgroup bg-muted/25 font-medium' : '');
   const setAll = (next: Set<string>) => keepClosed(entity.id, (closed = next));
   const parts = (r: { number: string; name: string }) => markParts(r.name, searching ? matchSpans(r, query) : null);
 
@@ -260,10 +262,10 @@
             {@const note = lock(r)}
             {@const count = under.get(r.id) ?? 0}
             {@const fig = gl ? figureOf(r) : null}
-            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined} data-marked={marked === r.id ? 'true' : undefined} class:cat-deep={numW !== null} style:--lvl={r.parentId === null ? 0 : r.depth + 1}>
+            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {shade(r)} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined} data-marked={marked === r.id ? 'true' : undefined} class:cat-deep={numW !== null} style:--lvl={r.parentId === null ? 0 : r.depth + 1}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
-              <th scope="row" class="{r.parentId === null && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:pr-0 max-md:pl-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
-              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pr-1 max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, 20, 20)}px" style:--ind-sm="{indent(r, 16, 16)}px">
+              <th scope="row" class="{(r.parentId === null || r.isGroup) && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:pr-0 max-md:pl-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
+              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pr-1 max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, INDENT_STEP.wide)}px" style:--ind-sm="{indent(r, INDENT_STEP.phone)}px">
                 <span class="flex min-w-0 items-start gap-1.5">
                 {#if count > 0}
                   <button type="button" class="cat-toggle text-muted-foreground hover:bg-accent focus-visible:ring-ring -ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none" aria-expanded={isOpen(r.id)} aria-label="{isOpen(r.id) ? F.collapse : F.expand} {r.number} {r.name}" onclick={() => toggle(r.id)}><Icon name={isOpen(r.id) ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
@@ -273,7 +275,7 @@
                 {/if}
                 <span class="min-w-0 pt-0.5">
                 <!-- "Less:" is drawn for the eye; a screen reader hears "less" with the figure, and the row keeps the account's own name. -->{#if fig?.less}<span class="text-muted-foreground" aria-hidden="true">{G.less}{' '}</span>{/if}
-                {#if gl && r.parentId !== null}<a class="hover:underline focus-visible:underline" href={registerHref(r)}>{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}</a>{:else}{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{/if}
+                {#if gl && r.parentId !== null && !r.isGroup}<a class="hover:underline focus-visible:underline" href={registerHref(r)}>{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}</a>{:else}{#each parts(r) as p, i (i)}{#if p.hit}<mark class="text-foreground rounded-sm bg-[color-mix(in_srgb,var(--warning)_30%,transparent)]">{p.text}</mark>{:else}{p.text}{/if}{/each}{/if}
                 {#if count > 0 && !isOpen(r.id)}<span class="text-muted-foreground ml-1.5 text-xs font-normal whitespace-nowrap">{F.count(count)}</span>{/if}
                 {#if r.contra}<span class="ml-1.5"><ContraBadge side={r.normalSide} cls={r.class} /></span>{/if}
                 {#if r.inactive}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={I.badgeTip}>{I.badge}<span class="sr-only">. {I.badgeTip}</span></span>{/if}
@@ -283,11 +285,11 @@
                 </span>
               </td>
               <!-- DESIGN 7f6d0e67: on a phone the second line starts at its name's edge (the indent and the toggle's room). -->
-              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:pl-[calc(0.5rem+var(--ind-sm)+1.625rem)] max-md:empty:hidden" style:--ind-sm="{indent(r, 16, 16)}px">
+              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:pl-[calc(0.5rem+var(--ind-sm)+1.625rem)] max-md:empty:hidden" style:--ind-sm="{indent(r, INDENT_STEP.phone)}px">
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
               {#if fig}
-                <td class="px-2 py-2 text-right whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:pt-0 {r.parentId === null ? 'font-semibold' : ''} {fig.zero ? 'text-muted-foreground' : ''}" data-testid="balance">{#if fig.less}<span class="sr-only">{G.lessSr}{' '}</span>{/if}{fig.text}</td>
+                <td class="px-2 py-2 text-right whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:pt-0 {r.parentId === null || r.isGroup ? 'font-semibold' : ''} {fig.zero ? 'text-muted-foreground' : ''}" data-testid="balance">{#if fig.less}<span class="sr-only">{G.lessSr}{' '}</span>{/if}{fig.text}</td>
               {/if}
               <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:px-1 {fig ? '' : 'max-md:row-span-2'}">
                 {#if canManage && (r.canRename || r.canEnter || r.canAdjust)}

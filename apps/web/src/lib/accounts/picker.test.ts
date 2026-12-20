@@ -1,6 +1,6 @@
 // POLY-209 ruling §5: the grouped picker's lines (DESIGN § Chart templates, "The picker, grouped"; chart-templates.html #picker, #picker-search).
 import { describe, expect, it } from 'vitest';
-import { entries, flatPath, isGrouped, placeByPath, placeIn, startOpen, UNFOLD_AT_MOST, type Groupable } from './picker';
+import { entries, EXPENSES_CAP, flatPath, isGrouped, placeByPath, placeIn, startOpen, UNFOLD_AT_MOST, type Groupable } from './picker';
 
 const ROWS = [
   { id: 'a', parentId: null, number: '1000', name: 'Assets' },
@@ -74,4 +74,58 @@ describe('the grouped picker', () => {
     expect(flatPath({ id: 'tr', number: '5205', name: 'Trustee fees', ...p })).toBe('5000 Investment and income-producing expenses › Fiduciary fees');
   });
   it("a group's root row has no path in the flat list", () => expect(flatPath({ number: '2000', group: { number: '2000', name: 'Liabilities' }, depth: -1, trail: '' } as never)).toBe(''));
+});
+
+// POLY-243: five top levels. The headers stay at the tax groups; "Expenses" is a caption above the three, never a header, a line of the keyboard
+// order or a path's first step (DESIGN "The picker, grouped"; chart-templates.html #picker). Group numbers and names are the data's.
+describe('the grouped picker under five top levels', () => {
+  const FIVE = [
+    { id: 'eq', parentId: null, number: '3000', name: 'Equity', group: null },
+    { id: 'obe', parentId: 'eq', number: '3100', name: 'Opening Balance Equity', group: null },
+    { id: 'inc', parentId: null, number: '4000', name: 'Income', group: 'income' },
+    { id: 'int', parentId: 'inc', number: '4400', name: 'Interest', group: 'income' },
+    { id: 'exp', parentId: null, number: '5000', name: 'Expenses', group: null },
+    { id: 'inv', parentId: 'exp', number: '5010', name: 'Operating expenses', group: 'investment_expense' },
+    { id: 'fid', parentId: 'inv', number: '5200', name: 'Fiduciary fees', group: 'investment_expense' },
+    { id: 'tr', parentId: 'fid', number: '5205', name: 'Trustee fees', group: 'investment_expense' },
+    { id: 'ded', parentId: 'exp', number: '6000', name: 'Deductible contributions', group: 'deductible_expense' },
+    { id: 'gift', parentId: 'ded', number: '6050', name: 'Charitable donations', group: 'deductible_expense' },
+    { id: 'liv', parentId: 'exp', number: '7000', name: 'Non-deductible expenses', group: 'living_expense' },
+    { id: 'rent', parentId: 'liv', number: '7100', name: 'Rent', group: 'living_expense' },
+    { id: 'food', parentId: 'liv', number: '7200', name: 'Groceries', group: 'living_expense' },
+    { id: 'car', parentId: 'liv', number: '7300', name: 'Car', group: 'living_expense' },
+    { id: 'fun', parentId: 'liv', number: '7400', name: 'Entertainment', group: 'living_expense' },
+  ];
+  const offered = FIVE.filter((r) => !['eq', 'inc', 'exp', 'inv', 'ded', 'liv'].includes(r.id));
+  const items: Groupable[] = offered.map((r) => ({ id: r.id, number: r.number, name: r.name, ...placeIn(FIVE, r) }));
+  const lines = (xs: ReturnType<typeof entries>) => xs.map((x) => (x.kind === 'sect' ? `sect ${x.count}` : x.kind === 'grp' ? `${x.cap ? `[${x.cap}] ` : ''}${x.open ? 'v' : '>'} ${x.group.number} ${x.group.name} ${x.count}` : `  ${x.item.number}${x.path ? ` [${x.path}]` : ''}`));
+
+  it('a category’s group is its tax group with its stored number and name, its depth counted from the group  [red if: every expense falls under one Expenses header]', () => {
+    const tr = items.find((i) => i.id === 'tr')!;
+    expect(tr.group).toEqual({ number: '5010', name: 'Operating expenses', cap: 'Expenses' });
+    expect([tr.depth, tr.trail]).toEqual([1, 'Fiduciary fees']);
+    expect(items.find((i) => i.id === 'int')!.group).toEqual({ number: '4000', name: 'Income' });
+  });
+  it('nothing typed: the headers are the groups, with one "Expenses" caption above the first expense group  [red if: Expenses is a header, or the caption repeats]', () => {
+    expect(lines(entries(items, { query: '', open: new Set(), showBalance: false }))).toEqual([
+      '> 3000 Equity 1',
+      '> 4000 Income 1',
+      '[Expenses] > 5010 Operating expenses 2',
+      '> 6000 Deductible contributions 1',
+      '> 7000 Non-deductible expenses 4',
+    ]);
+  });
+  it('the caption is not a line: the keyboard order is headers and accounts only  [red if: the caption takes an arrow-key stop]', () => {
+    const all = entries(items, { query: '', open: new Set(['5010']), showBalance: false });
+    expect(all.map((e) => e.kind)).toEqual(['grp', 'grp', 'grp', 'opt', 'opt', 'grp', 'grp']);
+  });
+  it('typed: each path starts at the tax group, never "Expenses ›"  [red if: a path starts "5000 Expenses"]', () => {
+    expect(lines(entries(items, { query: 'trustee', open: new Set(), showBalance: false }))).toEqual(['  5205 [5010 Operating expenses › Fiduciary fees]']);
+    expect(lines(entries(items, { query: 'rent', open: new Set(), showBalance: false }))).toEqual(['  7100 [7000 Non-deductible expenses]']);
+  });
+  it('a server read’s expense account gets the same group and the caption; a balance-sheet or income one gets no caption', () => {
+    const p = placeByPath({ groupNumber: '5010', groupName: 'Investment expenses', depth: 2, path: 'Investment expenses › Fiduciary fees › Trustee fees', class: 'expense' });
+    expect(p).toEqual({ group: { number: '5010', name: 'Investment expenses', cap: EXPENSES_CAP }, depth: 1, trail: 'Fiduciary fees' });
+    expect(placeByPath({ groupNumber: '4000', groupName: 'Income', depth: 1, path: 'Income › Interest', class: 'income' }).group).toEqual({ number: '4000', name: 'Income' });
+  });
 });

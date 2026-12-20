@@ -82,14 +82,6 @@ export const TAG_GLOSS: Record<string, string> = {
   section_1231: 'Gain on selling property used in the business, such as equipment or a building held over a year; reported on Form 4797.',
 };
 
-/** The four groups: fixed names and numbers (spec "The four groups"). */
-export const GROUP_NAMES: Record<string, string> = {
-  income: '4000 Income',
-  investment_expense: '5000 Investment and income-producing expenses',
-  deductible_expense: '6000 Deductible personal and itemized expenses',
-  living_expense: '7000 Non-deductible living expenses',
-};
-
 /** A code the server sends that this build does not know is shown as stored: never an invented name. */
 export const tagName = (code: string | null): string | null => (code === null ? null : (TAG_NAMES[code] ?? code));
 export const tagGloss = (code: string): string => TAG_GLOSS[code] ?? '';
@@ -99,7 +91,7 @@ export const ACCT_COPY = {
   pageLink: 'Custodial Accounts',
   add: 'Add account',
   addUnder: (label: string) => `Add an account under ${label}`,
-  empty: (entity: string) => `Every account in ${entity}’s books, in number order. A manager or owner adds an account anywhere in it. Its income and expense accounts, which transactions are sorted into, start empty: add them under the four groups.`,
+  empty: (entity: string) => `Every account in ${entity}’s books, in number order. A manager or owner adds an account anywhere in it. Its income and expense accounts, which transactions are sorted into, start empty: add them under Income and the three expense groups.`,
   emptyGroup: 'No accounts yet. Add one to sort transactions into it.',
   emptyGroupViewer: 'No accounts yet. A manager or owner adds them.',
   viewer: (entity: string) => `You can view ${entity}’s chart of accounts. A manager or owner adds, moves and changes its accounts.`,

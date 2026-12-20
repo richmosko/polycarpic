@@ -16,7 +16,7 @@ describe('the chooser', () => {
     expect((['person', 'household', 'trust', 'business', 'holding'] as const).map((t) => ownTemplate(t, ALL))).toEqual(['person', 'person', 'trust', 'corporation', 'bare']);
   });
   it('count lines: equity accounts for the Trust, balance-sheet accounts for the Corporation, the bare line', () => {
-    expect(ALL.map(templateCounts)).toEqual(['71 categories', '49 categories, 6 equity accounts', '64 categories, 6 balance-sheet accounts', 'No categories: the four groups, empty']);
+    expect(ALL.map(templateCounts)).toEqual(['71 categories', '49 categories, 6 equity accounts', '64 categories, 6 balance-sheet accounts', 'No categories: Income and the three expense groups, empty']);
   });
   it('a copy source’s line, and the muted one with nothing to copy', () => {
     expect(sourceLine({ ...SRC, type: 'trust', categories: 50, others: 7 })).toBe('Trust · 50 categories, 7 other accounts');
@@ -33,9 +33,9 @@ describe('the chooser', () => {
     expect(createdToast('Family Trust', { source: SRC, categories: 64, others: 6 })).toBe('Created Family Trust with a copy of Mosko Consulting Inc.’s chart: 64 categories and 6 other accounts, numbers kept.');
   });
   it('Preview subtitles as drawn', () => {
-    expect(previewSubtitle('Family Trust', { template: T.trust! })).toBe('What Family Trust starts with: 49 categories under the four groups, and 6 accounts under Equity. Nothing is added until you create it.');
+    expect(previewSubtitle('Family Trust', { template: T.trust! })).toBe('What Family Trust starts with: 49 categories under Income and the three expense groups, and 6 accounts under Equity. Nothing is added until you create it.');
     expect(previewSubtitle('Mosko Consulting Inc.', { template: T.corporation! })).toBe(
-      'What Mosko Consulting Inc. starts with: 64 categories under the four groups, and 6 balance-sheet accounts. Its groups read Operating expenses, Deductible contributions and Non-deductible expenses. Nothing is added until you create it.',
+      'What Mosko Consulting Inc. starts with: 64 categories under Income and the three expense groups, and 6 balance-sheet accounts. Its groups read Operating expenses, Deductible contributions and Non-deductible expenses. Nothing is added until you create it.',
     );
     expect(previewSubtitle('Family Trust', { source: SRC })).toBe('What Family Trust starts with: Mosko Consulting Inc.’s 64 active categories and 6 balance-sheet accounts, with their numbers and its group names. Nothing is copied until you create it.');
   });
