@@ -7,8 +7,8 @@ Three parts:
 2. `cairn check` refuses an `after:` that names an unknown id, that is not a
    list, or that closes a cycle (a self-reference included), and admits a
    good one, including one that names an archived milestone.
-3. The repo's own milestone files carry `after:` taken from the "Runs after"
-   prose in their bodies.
+3. The repo's own milestone files, by property: every `after:` resolves, no
+   cycle, and the computed order honours the state groups and every `after:`.
 
 Seam: tests/js/INTERFACE.md § POLY-231. Red before POLY-231b: the module does
 not exist, check_repo knows no `after:` field, no milestone file carries it.
@@ -159,35 +159,89 @@ class AfterLintTests(unittest.TestCase):
         self.assertIn("POLY-M3", " ".join(errs))
 
 
-# Taken from the prose of each milestone body on 2026-12-20: "Runs after",
-# POLY-M2b from POLY-M2d's "before POLY-M2b", and the architect review's R3
-# (POLY-1.0 waits on M7..M12, the 1.x chain, M5 on M4a). Compared as sets; a
-# file not listed here is not pinned.
-EXPECTED_AFTER = {
-    "POLY-1.0": {"POLY-M7", "POLY-M8", "POLY-M9", "POLY-M10", "POLY-M11", "POLY-M12"},
-    "POLY-1.1": {"POLY-1.0"},
-    "POLY-1.2": {"POLY-1.1"},
-    "POLY-1.3": {"POLY-1.2"},
-    "POLY-M5": {"POLY-M4a"},
-    "POLY-M2a": {"POLY-M2"},
-    "POLY-M2b": {"POLY-M2d"},
-    "POLY-M2d": {"POLY-M2a"},
-    "POLY-M3a": {"POLY-M3"},
-    "POLY-M4a": {"POLY-M4"},
-    "POLY-M6": {"POLY-M1"},
-    "POLY-M8": {"POLY-M7", "POLY-M5"},
-    "POLY-M9": {"POLY-M7"},
-    "POLY-M10": {"POLY-M2b", "POLY-M2c"},
-    "POLY-M12": {"POLY-M7"},
-}
+REAL_DATA_DIR = REPO_ROOT / "process" / "cairn"
+
+# Key 1 as the plan states it (in-progress, planned, done, archived), with
+# seams.md's placing of paused (planned) and cancelled (done). Written here so
+# the property check below does not grade milestone_order against itself.
+_GROUP = {"in-progress": 0, "planned": 1, "paused": 1, "done": 2, "cancelled": 2}
+
+
+def _state_group(rec) -> int:
+    if rec.get("archived"):
+        return 3
+    return _GROUP.get(rec.get("status"), 1)
+
+
+def _real_milestone_records():
+    from cairnlib.store import is_archived_path, milestone_paths
+
+    records = []
+    for path in milestone_paths(REAL_DATA_DIR, include_archived=True):
+        fm, _body = parse_frontmatter(path.read_text(encoding="utf-8"))
+        rec = dict(fm)
+        rec.setdefault("id", path.stem)
+        rec["archived"] = is_archived_path(REAL_DATA_DIR, path)
+        records.append(rec)
+    return records
 
 
 class RealMilestoneFilesTests(unittest.TestCase):
-    def test_real_files_carry_after_from_their_prose(self):
-        for mid, expected in EXPECTED_AFTER.items():
-            with self.subTest(milestone=mid):
-                fm, _body = parse_frontmatter((REAL_MILESTONES / f"{mid}.md").read_text(encoding="utf-8"))
-                self.assertEqual(set(fm.get("after") or []), expected)
+    """The tracker's own milestone files, checked by property, not by a copy
+    of their values (lead's decision, POLY-231.md @ 8bb410bb6: the roadmap is
+    regrouped often). The values the migration wrote are checked once at
+    Validate. Listed in infra/ci/anchor.mjs LEDGER_TESTS, so a milestone-only
+    change runs it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.records = _real_milestone_records()
+        cls.by_id = {r["id"]: r for r in cls.records}
+
+    def test_the_files_load(self):
+        self.assertGreater(len(self.records), 0)
+
+    def test_every_after_is_a_list_of_known_milestone_ids(self):
+        for rec in self.records:
+            after = rec.get("after")
+            if after is None:
+                continue
+            with self.subTest(milestone=rec["id"]):
+                self.assertIsInstance(after, list)
+                for named in after:
+                    self.assertIn(named, self.by_id, f"{rec['id']}: after names unknown {named!r}")
+                    self.assertNotEqual(named, rec["id"])
+
+    def test_after_has_no_cycle(self):
+        WHITE, GREY, BLACK = 0, 1, 2
+        colour = {mid: WHITE for mid in self.by_id}
+
+        def visit(mid, trail):
+            colour[mid] = GREY
+            for nxt in self.by_id[mid].get("after") or []:
+                if nxt not in colour:
+                    continue
+                if colour[nxt] == GREY:
+                    self.fail("after cycle: " + " -> ".join(trail + [mid, nxt]))
+                if colour[nxt] == WHITE:
+                    visit(nxt, trail + [mid])
+            colour[mid] = BLACK
+
+        for mid in sorted(self.by_id):
+            if colour[mid] == WHITE:
+                visit(mid, [])
+
+    def test_the_computed_order_honours_the_state_groups_and_every_after(self):
+        order = _milestone_order()([dict(r) for r in self.records])
+        self.assertEqual(sorted(order), sorted(self.by_id), "every milestone exactly once")
+        pos = {mid: i for i, mid in enumerate(order)}
+        groups = [_state_group(self.by_id[mid]) for mid in order]
+        self.assertEqual(groups, sorted(groups), f"state groups out of order: {list(zip(order, groups))}")
+        for rec in self.records:
+            for named in rec.get("after") or []:
+                if named in self.by_id and _state_group(self.by_id[named]) == _state_group(rec):
+                    with self.subTest(milestone=rec["id"], after=named):
+                        self.assertLess(pos[named], pos[rec["id"]])
 
 
 class TokenChartTakesTheSameOrderTests(unittest.TestCase):
