@@ -1,0 +1,35 @@
+# POLY-265d security read — build 8c48a00b4
+
+Scope: the two points the lead named (privacy pin; walk-app option). Range read: `a2ac773d8..8c48a00b4`. Verdict: **pass on both points' exposure question, with three findings to fix** (F1–F3 on point 1, F4 on point 2). None needs an accepted risk.
+
+## Point 1 — the privacy pin (`loop_key`, `loops`)
+
+Original rule: PT-78 ruling §6 and its addendum (pre-repo; recorded in `scripts/cairn/tests/test_otel_receiver.py` docstring and `PrivacyAllowListTests`). Reason: the OTLP datapoints carry identity (`user.email`, `user.id`, account and org ids, `session.id`, `terminal.type`); `token-usage.jsonl` is committed to the `metrics` branch on GitHub, so a line carries exactly twelve ruled keys and nothing from the identity set.
+
+What the build writes, traced in `otel_receiver.flush` → `cairnlib/loopkey.attribute_session`:
+- `loop_key`: always one of four literals (`agent-suffix`, `fallback`, `lead-single`, `lead-shared`), set in code; no input reaches its value.
+- `loops`: `len(open_loop_ids)`, an int.
+- `issue` (an existing key whose value source changed): `agent-suffix` → `f"{prefix}-{int(digits)}"` and only if that string is in the open-loop set, so ASCII id shape by construction; `lead-shared` → literal; `fallback` → today's flush issue; **`lead-single` → `open_ids[0]` verbatim** (F1).
+- `agentName` itself is never written; only the digits survive, through `int()`. No content, path, prompt fragment or user detail can reach a line through the new fields. (The `role` field already passes a non-roster `agentName` verbatim via `_normalize_role`; that is unchanged by this build.)
+- Allow-list test: `assertIn(tuple(keys), (12, 12+loop_key, 12+loop_key+loops))` is an exact-tuple match, so any thirteenth unknown key, a reordering, or `loops` without `loop_key` still fails. Held.
+
+**F1 (low) — `lead-single` writes an unvalidated tracker string as `issue`.** `scripts/cairn/cairnlib/loopkey.py:61` appends `str(fm.get("id") or path.stem)` with no shape check; `attribute_session` line 79 returns it as the row's `issue`. The source is the main checkout's `process/cairn/issues/*.md` frontmatter, including uncommitted working-tree edits, so a malformed `id:` (or a stray file's stem) is pushed to GitHub as-is. Fix form: give `open_loop_ids` the prefix and keep only ids matching `^<re.escape(prefix)>-[0-9]+$` (ASCII, `re.fullmatch`); test: plant an in-progress parent issue whose `id:` is free text and a second whose stem is not an id; both absent from `open_loop_ids`.
+
+**F2 (low, availability) — unbounded `\d+` crashes the flush.** `loopkey.py:30` `_SUFFIX_RE = r"^(.+)-(\d+)$"`, then `int(m.group(2))` at line 41. Measured: an `agentName` of a roster stem plus 5,000 digits raises `ValueError` (Python 3.15 int-string limit); `flush`'s callers catch only `ReceiverError`/`BackfillError` (`otel_receiver.py` ~2042, ~1972, ~2677), so the serve loop stops and metrics go unrecorded until restart. Also `\d` takes non-ASCII digits (`qa-engineer-٢٣١` → `POLY-231`). Fix form: `r"^(.+)-([0-9]{1,9})$"`; test both inputs return `None`.
+
+**F3 (low, test) — the pin checks key shape, not the new values.** `scripts/cairn/tests/test_otel_receiver.py:243-253`. Via `--ingest` the throwaway repo has no open issues, so only `loop_key: "fallback"` rows are produced and the `loops` shape is never exercised there. Fix form: in `PrivacyAllowListTests` assert each line's `loop_key` ∈ `cairnlib.loopkey.LOOP_KEYS`, `loops` (when present) is an `int`, and `issue` matches `^<prefix>-[0-9]+$` or is one of `lead-shared`/`main`/a `milestone:` value as today; add one ingest case whose repo root holds two open parent issues so a `lead-shared` line goes through the same key-order assertion.
+
+SECURITY does not state the receiver's record fields (no section names `token-usage.jsonl` or the otel line keys), so no SECURITY edit is needed for `loop_key`/`loops`.
+
+## Point 2 — `--print-mfa-secret` in `apps/web/tests/e2e/serve.ts`
+
+- Reachable only as `process.argv` of `serve.ts` (line 135); no `process.env` read. Node has no environment variable that appends script arguments (`NODE_OPTIONS` sets node flags, and node refuses this one as a node flag).
+- Whole-tree `git grep -- --print-mfa-secret` at 8c48a00b4: two files only, `serve.ts` and `tests/layers/poly-265-walk-flag.test.ts`. Not in `.github/`, `infra/` (compose, deploy, ops), `scripts/`, `Dockerfile`, `.claude/`, or any `package.json`. The only harness route, `apps/web/playwright.config.ts:21` (`node tests/e2e/serve.ts`), passes none; `playwright test` CLI arguments go to Playwright, not to the webServer command.
+- Not in the runtime image: `.dockerignore` excludes `apps/web/tests`; `infra/ci/image.sh:124` fails the built image if `/app/apps/web/tests` exists; `tests/ci/e2e-address.test.ts:196` pins both.
+- The secret is a fixture: `enrolTotp('tess@e2e.test')` enrols against the throwaway Postgres container `serve.ts` starts and stops itself; the same value is already written to `.auth/tess.json` (mode 0600) for the specs. Never a real user's.
+
+**F4 (low, test) — the layer test misses routes.** `tests/layers/poly-265-walk-flag.test.ts:20` scans only `playwright.config.ts`, `.github/workflows/*`, `apps/web/package.json` and the root `package.json`. It would not go red for the flag added to: `infra/**` (compose files, deploy and ops scripts), `scripts/**` (e.g. pre-PR runners), `packages/*/package.json`, `turbo.json`, `Dockerfile`, `.claude/**` (skills, hooks), `.github/actions/**`. Fix form: scan `git ls-files` (or a recursive walk excluding `node_modules`) for the literal and allow exactly the two files above; keep the `process.env` check on line 17 but locate the line by the flag literal rather than the first `if (process.argv` line, so an earlier unrelated `if (process.argv` cannot satisfy it.
+
+## Owners
+
+F1, F2: implementation-lead-265. F3, F4: qa-engineer-265. Re-read the fix sha before close.
