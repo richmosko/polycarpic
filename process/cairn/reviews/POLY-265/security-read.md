@@ -33,3 +33,9 @@ SECURITY does not state the receiver's record fields (no section names `token-us
 ## Owners
 
 F1, F2: implementation-lead-265. F3, F4: qa-engineer-265. Re-read the fix sha before close.
+
+## Re-read at ca62c3e42 (F1, F2)
+
+- **F1 fixed in code.** Branch path: ids are built as `f"{prefix}-{int(digits)}"` from `feature/<prefix>-[0-9]{1,9}` refs, so ASCII id shape by construction; refs come from `for-each-ref` (start with `refs/`, no option injection into `git show`). Working-tree fallback: `re.fullmatch(r"[A-Za-z]+-[0-9]{1,9}", id)`, and a missing `id:` no longer falls back to the file stem. Probe: a planted in-progress file with a free-text `id:` and one with no `id:` are both dropped; a well-formed one is kept.
+- **F2 fixed in code.** `_SUFFIX_RE` is `[0-9]{1,9}`. Probe: 5,000 digits and Arabic-Indic digits both return `None`; `qa-engineer-231` still gives `POLY-231`.
+- **Open: no regression test pins either fix.** `test_loopkey.py` at ca62c3e42 has no case for the planted ids or the long and non-ASCII suffixes. Fix form: add both cases (the inputs from the probes above) to `test_loopkey.py`; a revert of either regex must go red. Owner: implementation-lead-265.
