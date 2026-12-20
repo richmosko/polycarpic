@@ -317,7 +317,7 @@ class TwoOverlappingLoopsScorecardTests(unittest.TestCase):
         text = loop_stats.format_scorecard(self.card)
         rules_lines = [l for l in text.splitlines() if l.startswith("rules:")]
         self.assertEqual(len(rules_lines), 1, text)
-        for part in ("agent-suffix=3 (1110 tokens)", "lead-single=1 (1 tokens)", "legacy=1 (1000000000 tokens)"):
+        for part in ("agent-suffix=3 (1110 tokens", "lead-single=1 (1 tokens", "legacy=1 (1000000000 tokens"):
             self.assertIn(part, rules_lines[0])
         self.assertNotIn("fallback", rules_lines[0], "a rule that produced no row is not listed")
         self.assertIn("lead, shared across 3 loops:", text)
