@@ -113,3 +113,15 @@ in `sql.raw(…)`, and a mode-`all` template each pass (3 of 3). Kysely interpol
 to `SESSION_SET`'s anchor alternation. Measured: 0 new refusals on the 726 files, and 3 of 3 plants refused. It sits on the same
 line as F8's anchor work. I recommend folding it into this loop, with those three rows. That is a change of scope for the lead to
 make or decline. It is no risk acceptance.
+
+## Addendum 1: refused `dynamicExecuteExempt` entries (qa's two gaps)
+
+An entry is checked in this order, and `generate.mjs` throws the first message that applies. `<e>` is `JSON.stringify(entry)`.
+
+1. Form. The entry is refused if it is not a non-empty string, or if it holds a glob character (`*?[]{}!`), a backslash, a leading
+   `/`, or a `.` or `..` segment (a `./` prefix included) or an empty segment (`//`). Message:
+   `layers.json dynamicExecuteExempt: <e> is not an exact repo-relative path (no glob, no backslash, no leading /, no . or .. or empty segment).`
+2. Scope. The entry is refused unless it starts with `packages/db/` or `packages/auth/`, trailing slash included, so
+   `packages/dbx/src/x.ts` is refused. Message: `layers.json dynamicExecuteExempt: <e> is outside packages/db/ and packages/auth/.`
+
+`packages/db/../ledger/src/x.ts` fails rule 1. A path that does not exist is the config test's red (§1), not a generator throw.
