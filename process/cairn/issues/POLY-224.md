@@ -87,6 +87,8 @@ Validate (qa-engineer, POLY-224b). The sandbox is off, so this covers the "Now" 
 | N1–N7 on the build | green, 236 tests in 11 touched files | e6cc928ce |
 | Each guard red on a planted fault | yes, every N row; each R3 rule red alone; two pairs red only together | `process/cairn/reviews/POLY-224/plants.md` @ 9bc9027b0 |
 | Review cases F1, F2, F6, R1, R2, R3 | pinned | same file |
+| F1 (symlinked pending file, symlinked `metrics/`) and F2 (`.git` pointer to the main `.git`, to another admin folder), with only the two hooks swapped | red with the 9a77e1087 hooks; green with the 2f31d44a2 hooks and at HEAD | hook-level cases in `test_poly224_pending_test_runs.py` and `test_poly224_worktree_identity_hook.py` |
+| Tests that read POLY-224 review files | moved to LEDGER_TESTS (lead's call), with the `anchor.test.ts` and boundary pins updated; anchor vitest 65/65 | this sha |
 | PT-82/PT-107 pins changed to S12 | five cases in `test_worktree_metrics_path_resolution.py` | 0fbfa4773 |
 | `.claude/settings.json` untouched, no `sandbox` key | N1 passes in both states | e6cc928ce |
 | Sandbox-on rows (L, T, MANUAL) | not run: they wait for the Principal's switch | ids on each criterion |
