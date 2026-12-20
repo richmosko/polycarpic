@@ -194,6 +194,8 @@
   const lock = (a: CategoryAccount): string | null => ({ legacy: C.lockedLegacy, gains: C.lockedGains, none: null })[lockOf(a) ?? 'none'];
   const parentOf = (a: CategoryAccount) => list?.accounts.find((p) => p.id === a.parentId) ?? null;
   const muted = (a: CategoryAccount) => isMutedRow(a);
+  /** The two computed lines sit as Equity's children, one step in (POLY-239). */
+  const EQUITY_CHILD = { parentId: 'equity', depth: 0 };
   // POLY-206: balances. Each row's figure is read under its parent by id; the two computed lines follow the last row under Equity.
   const gl = $derived(list?.gl ?? null);
   const byId = $derived(new Map((list?.accounts ?? []).map((a) => [a.id, a])));
@@ -317,8 +319,8 @@
               {#each computed as c (c.key)}
                 <tr class="border-border border-b max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start" data-testid="computed-line" class:cat-deep={numW !== null} class:cat-nonum={numW !== null} style:--lvl="1">
                   <td class="px-4 py-2 max-md:pr-0 max-md:pl-3"></td>
-                  <!-- Level with 3100 and 3200: their toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
-                  <td class="py-2 pr-2 pl-[calc(0.5rem+1.625rem)] max-md:pr-1 max-md:col-start-2">
+                  <!-- Level with 3100 and 3200, Equity's children: their indent (nameIndent at the first level), toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
+                  <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind)+1.625rem)] max-md:pr-1 max-md:col-start-2 max-md:pl-[calc(0.5rem+var(--ind-sm)+1.625rem)]" style:--ind="{nameIndent(EQUITY_CHILD, INDENT_STEP.wide)}px" style:--ind-sm="{nameIndent(EQUITY_CHILD, INDENT_STEP.phone)}px">
                     <span class="flex flex-wrap items-center gap-x-1 pt-0.5"><span>{c.name}</span>{' '}<span class="border-border text-muted-foreground inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={G.computedTip}><Icon name="calculator" class="size-3" />{G.computed}<span class="sr-only">. {G.computedTip}</span></span></span>
                     <span class="text-muted-foreground block text-xs">{c.sub}</span>
                   </td>
