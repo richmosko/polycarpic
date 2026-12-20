@@ -935,4 +935,19 @@ END
 $mig$;--> statement-breakpoint
 DROP TABLE app.p0067_trig, app.p0067_head, app.p0067_acct, app.p0067_ent;--> statement-breakpoint
 
-REVOKE CREATE ON SCHEMA app FROM poly_journal;
+REVOKE CREATE ON SCHEMA app FROM poly_journal;--> statement-breakpoint
+
+-- SC17: nothing of the migration's own is left behind. Read only, after the drops and the REVOKE: no app relation p0067*, no probe trigger, and
+-- poly_journal holds no CREATE on app.
+DO $mig$
+DECLARE
+  v_n bigint;
+BEGIN
+  SELECT count(*) INTO v_n FROM pg_catalog.pg_class c WHERE c.relnamespace = 'app'::regnamespace AND c.relname LIKE 'p0067%';
+  SELECT v_n + count(*) INTO v_n FROM pg_catalog.pg_trigger t WHERE t.tgname = 'p0067_probe';
+  SELECT v_n + CASE WHEN pg_catalog.has_schema_privilege('poly_journal', 'app', 'CREATE') THEN 1 ELSE 0 END INTO v_n;
+  IF v_n <> 0 THEN
+    RAISE EXCEPTION '0067 SC17: working tables, the probe trigger or poly_journal''s CREATE on app left behind (%)', v_n;
+  END IF;
+END
+$mig$;
