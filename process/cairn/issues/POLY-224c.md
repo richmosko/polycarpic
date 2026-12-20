@@ -1,7 +1,7 @@
 ---
 id: POLY-224c
 title: Sandbox: the build
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-224
 blocked_by: []
@@ -10,7 +10,11 @@ paths: [scripts/**, tests/**, .claude/agents/**, .claude/skills/**, .claude/role
 stage: execute
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: null
+actual.tokens: null
+actual.gate_cycles: 5
+actual.wall_clock: 31
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20

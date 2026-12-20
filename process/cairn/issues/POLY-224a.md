@@ -1,7 +1,7 @@
 ---
 id: POLY-224a
 title: Sandbox: ruling and review
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-224
 blocked_by: []
@@ -10,7 +10,11 @@ paths: [scripts/**, tests/**, .claude/agents/**, .claude/skills/**, .claude/role
 stage: review
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: null
+actual.tokens: null
+actual.gate_cycles: 8
+actual.wall_clock: 36
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20
