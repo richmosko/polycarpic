@@ -47,3 +47,14 @@ Runs (touched modules only): `node --test tests/js/milestone-order.test.js tests
 - **R4 (builder):** fix the `tokens.py` comment above `_issue_sort_key`. Add the TRACKER sentence from Q5. The lead files a follow-up for the `token-chart-logic.ts` comment, to fix at the next dashboard rebuild.
 
 Nit, not required: `sortListIssues` matches repo-less milestones to every repo, while `uniqueMilestoneKeys` treats a missing repo as `""`. They are two repo-matching rules for one comparator. They agree whenever issues and milestones both carry a repo or both lack one (unmeasured against a multi-root payload).
+
+## Re-read at `3f152e79d` — approve
+
+| Item | Result | Evidence |
+|---|---|---|
+| R1 | met | four new shared cases (paused and unknown with planned; cancelled with done; archived in-progress in group 3; two-node cycle beside a free milestone, full order); `_comment` names fixed |
+| R2 | met | `TokenChartTakesTheSameOrderTests` asserts the `/api/tokens` order over a planned, a done, an archived open-status file and a file-less bucket; the source grep is gone |
+| R3 | met | `after:` on POLY-1.0 (M7–M12), POLY-1.3 (1.2), POLY-M5 (M4a); `EXPECTED_AFTER` pins them and 1.1, 1.2; the real-repo expected order matches Q3 |
+| R4 | met | `tokens.py` comment states the board order; TRACKER carries the file-less sentence |
+
+Runs: JS milestone-order and append tests 38/38; `test_milestone_order` and `test_tokens_endpoint` pass; `cairn check` ok. Not in this re-read: the `test_cairn_test_boundary` / `infra/ci/anchor.mjs` LEDGER_TESTS item qa raised with the lead; it must be green before the merge. The `token-chart-logic.ts` comment waits on the lead's follow-up issue.
