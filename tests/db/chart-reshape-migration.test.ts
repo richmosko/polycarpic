@@ -157,17 +157,17 @@ describe('plants on the copy of 0067 (plants.md)', () => {
     plantMigration(w, (s) => replaceOnce(s, /ENABLE ALWAYS TRIGGER ledger_account_40_parent_lock/, 'ENABLE TRIGGER ledger_account_40_parent_lock', 'SC5'));
     const r = w.run();
     expect(r.code, 'the run fails').not.toBe(0);
-    expect(runText(r)).toMatch(/P10/);
-    expect(runText(r), 'no other check fired first').not.toMatch(/\bP(?:[1-9]|11)\b/);
+    expect(runText(r)).toMatch(/0067 P10: /);
+    expect(runText(r), 'no other check fired first').not.toMatch(/0067 (?:P(?:[1-9]|11)|SC\d+): /);
     unchanged(w);
   }, 180_000);
   // SC13.6: 0067 with the old postable body left in place (its CREATE OR REPLACE removed) must fail P6.
   it('P6 plant: 0067 without its journal_line_postable replacement -> the run fails on P6', () => {
     const w = at0066();
-    plantMigration(w, (s) => replaceOnce(s, /CREATE OR REPLACE FUNCTION app\.journal_line_postable\(\)[\s\S]*?\$fn\$;/, '', 'P6'));
+    plantMigration(w, (s) => replaceOnce(s, /-- @plant:postable-begin[\s\S]*?-- @plant:postable-end/, '', 'P6'));
     const r = w.run();
     expect(r.code).not.toBe(0);
-    expect(runText(r)).toMatch(/P6/);
+    expect(runText(r)).toMatch(/0067 P6: /);
     unchanged(w);
   }, 180_000);
   // R6/P2: a 5000-NNN account (the full-block fallback) would read as a child of Expenses; P2 is a hard refusal.
@@ -180,7 +180,7 @@ describe('plants on the copy of 0067 (plants.md)', () => {
       ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; COMMIT;`, w0.db);
     const r = w0.run();
     expect(r.code).not.toBe(0);
-    expect(runText(r)).toMatch(/P2/);
+    expect(runText(r)).toMatch(/0067 P2: /);
     unchanged(w0);
   }, 180_000);
   // SC16: a purged entity whose ledger rows were left behind -> refuse, never reshape only the live ones.
@@ -189,7 +189,7 @@ describe('plants on the copy of 0067 (plants.md)', () => {
     must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${w.e.holding}'`, w.db);
     const r = w.run();
     expect(r.code).not.toBe(0);
-    expect(runText(r)).toMatch(/SC16|purged/);
+    expect(runText(r)).toMatch(/0067 SC16: /);
     expect(one(w.db, `SELECT count(*) FROM public.ledger_account WHERE system_key = 'expenses'`)).toBe('0');
   }, 180_000);
   // The plant anchors are taken from the source the ruling names, so a plant can never match nothing.

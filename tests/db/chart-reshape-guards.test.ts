@@ -11,7 +11,7 @@ import { openSuper, runAs, expectRefused } from './helpers/ledger';
 import { acct } from './helpers/chart';
 import { plantBypass } from './helpers/account';
 import { asUser, handPost, raw, world, type User, type World } from './helpers/posting';
-import { T, planSql, moveSql, refusedWith, rowsOk } from './helpers/move';
+import { RLS, T, planSql, moveSql, refusedWith, rowsOk } from './helpers/move';
 import { SIG, bodyFrom, expectFiveRoots, liveDef, postableWithoutExpenses, prosrcMd5, triggersOf, withBody } from './helpers/reshape';
 
 let db: string;
@@ -48,12 +48,9 @@ const pair = (u: User, e: string, a: string, b: string): Promise<E> => asUser(u,
   await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 2, $3, 'USD', -1, -1)`, [id, e, b]);
   return id as string;
 }).then(() => null, errOf);
-const pairId = (u: User, e: string, a: string, b: string): Promise<string> => asUser(u, async (q) => {
-  const id = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'qa 243', 'manual') RETURNING id`, [e]))[0].id;
-  await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, e, a]);
-  await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 2, $3, 'USD', -1, -1)`, [id, e, b]);
-  return id as string;
-});
+/** An import entry for bank row `r` with its other leg on `a` (handPost: the database's gates only). Resolves to null or the refusal. */
+const importOn = (w: World, r: { amount: string }, a: string): Promise<E> =>
+  handPost(w, w.manager, [r as any], [{ account: w.cash, amount: r.amount }, { account: a, amount: r.amount.replace(/^-/, '') }]).then(() => null, errOf);
 /** 7990 legacy_expenses under the living group, with an untagged child and grandchild, as real old data holds (planted past the shape guard). */
 function legacyTree(w: World): { legacy: string; child: string; grand: string } {
   const legacy = must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, system_key)
@@ -80,23 +77,24 @@ describe('SC13: postability one level down (journal_line_postable)', () => {
     expect(rootKey(t.child)).toBe('expenses');
     expect(rootKey(t.grand)).toBe('expenses');
   });
-  // Mutant (the fault): 0054's root read; the root is now `expenses`, so an untagged 7990 child takes postings with no tax treatment.
-  it.each(['child', 'grand'] as const)('SC13.1/2: a manual line on the untagged 7990 %s is ACCEPTED under 0054\'s body and refused 23514 under 0067\'s', async (which) => {
+  // The manual path has two refusals: L3 of the hand-entry guard (0063, untagged income/expense takes no hand line) and the postable
+  // trigger. So a manual line stays refused under the postable plant; the import path below is where the postable trigger stands alone.
+  it.each(['child', 'grand'] as const)('SC13.1/2: a manual line on the untagged 7990 %s is refused 23514 "takes no postings" (and still refused by L3 under the 0054 plant)', async (which) => {
     const w = await world(db);
     const t = legacyTree(w);
     const a = t[which];
-    expect(await withBody(db, SIG.postable, OLD_POSTABLE(), () => pair(w.manager, w.e, a, w.suspense)), 'plant: the old body accepts it').toBeNull();
+    expect(await withBody(db, SIG.postable, OLD_POSTABLE(), () => pair(w.manager, w.e, a, w.suspense)), 'plant: L3 still refuses').toEqual({ code: '23514', message: NO_POST(a) });
     expect(await pair(w.manager, w.e, a, w.suspense)).toEqual({ code: '23514', message: NO_POST(a) });
   });
-  // The import path: the trigger, not the app, refuses (handPost skips every application gate).
-  it('SC13.3: an import entry posting a bank row to the 7990 child: ACCEPTED under the plant, refused 23514 under 0067', async () => {
+  // Mutant (the fault): 0054's root read; the root is now `expenses`, so an untagged 7990 child takes postings with no tax treatment.
+  // The import path (handPost: no application gate, marker `import`, which the hand-entry guard does not read): the trigger alone refuses.
+  it.each(['child', 'grand'] as const)('SC13.1/2/3: an import entry posting a bank row to the 7990 %s is ACCEPTED under 0054\'s body and refused 23514 under 0067\'s', async (which) => {
     const w = await world(db);
     const t = legacyTree(w);
+    const a = t[which];
     const r1 = raw(w, { amount: '-7.00' });
-    const legsOn = (r: { amount: string }) => [{ account: w.cash, amount: r.amount }, { account: t.child, amount: r.amount.slice(1) }];
-    expect(await withBody(db, SIG.postable, OLD_POSTABLE(), () => handPost(w, w.manager, [r1], legsOn(r1)).then(() => null, errOf)), 'plant').toBeNull();
-    const r2 = raw(w, { amount: '-8.00' });
-    expect(await handPost(w, w.manager, [r2], legsOn(r2)).then(() => null, errOf)).toEqual({ code: '23514', message: NO_POST(t.child) });
+    expect(await withBody(db, SIG.postable, OLD_POSTABLE(), () => importOn(w, r1, a)), 'plant: the old body accepts it').toBeNull();
+    expect(await importOn(w, raw(w, { amount: '-8.00' }), a)).toEqual({ code: '23514', message: NO_POST(a) });
   });
   // SC12 (addendum 1): `expenses` in the set. An untagged account placed straight under Expenses past both guards is refused; without `expenses` it posts.
   it('SC13.4: an untagged account directly under Expenses (planted past both guards): ACCEPTED with expenses out of the set, refused with it', async () => {
@@ -104,14 +102,14 @@ describe('SC13: postability one level down (journal_line_postable)', () => {
     const x = must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_40_parent_lock;
       INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id) VALUES ('${w.e}', '5000-001', 'QA stray', 'expense', 'debit', 'USD', '${acct(db, w.e, 'expenses').id}') RETURNING id;
       ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_40_parent_lock; COMMIT;`, db).rows[0]![0]!;
-    expect(await withBody(db, SIG.postable, postableWithoutExpenses(db), () => pair(w.manager, w.e, x, w.suspense)), 'plant').toBeNull();
-    expect(await pair(w.manager, w.e, x, w.suspense)).toEqual({ code: '23514', message: NO_POST(x) });
+    expect(await withBody(db, SIG.postable, postableWithoutExpenses(db), () => importOn(w, raw(w, { amount: '-3.00' }), x)), 'plant').toBeNull();
+    expect(await importOn(w, raw(w, { amount: '-4.00' }), x)).toEqual({ code: '23514', message: NO_POST(x) });
   });
   // Controls (green under plant and fix): the reversal exemption, tagged categories in each group and in Income, an untagged asset.
   it('SC13.5: a reversal of an old line on the 7990 child commits', async () => {
     const w = await world(db);
     const t = legacyTree(w);
-    const original = await withBody(db, SIG.postable, OLD_POSTABLE(), () => pairId(w.manager, w.e, t.child, w.suspense));
+    const original = await withBody(db, SIG.postable, OLD_POSTABLE(), async () => (await handPost(w, w.manager, [raw(w, { amount: '-6.00' })], [{ account: w.cash, amount: '-6.00' }, { account: t.child, amount: '6.00' }])).entry);
     const r: any = await asUser(w.manager, (_q, tx) => L.correctEntry(tx, original, null));
     expect(r.reversal.reversesEntryId).toBe(original);
   });
@@ -192,12 +190,12 @@ describe('SC14: the other readers walk to the group, not the root', () => {
     const d = await addRoute(w.manager, w.e, { parentId: acct(db, w.e, 'deductible_expense').id, name: 'QA gift', taxTag: 'charitable' });
     expect(d.body.number).toBe('6050');
   });
-  it('K5/P7 at the database: 5060 under 5010 does not fit (23514); 5100 does', async () => {
+  it('K5/P7 at the database: 5060 under 5010 does not fit (poly_app: 42501 row-policy text; superuser: 23514 P7 text); 5100 does', async () => {
     const w = await world(db);
     const g = acct(db, w.e, 'investment_expense').id;
-    const x = await insApp(w.manager, w.e, { number: '5060', parent: g, tag: 'investment_expense' });
-    expect(isE(x) && x.code).toBe('23514');
-    expect(isE(x) && x.message).toMatch(new RegExp(`^ledger account .+ number 5060 does not fit under account ${g}$`));
+    expect(await insApp(w.manager, w.e, { number: '5060', parent: g, tag: 'investment_expense' })).toEqual({ code: '42501', message: RLS });
+    expectRefused(runAs(db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag) VALUES ('${w.e}', '5060', 'qa', 'expense', 'debit', 'USD', '${g}', 'investment_expense');`),
+      '23514', new RegExp(`^ledger account .+ number 5060 does not fit under account ${g}$`), 'superuser P7');
     expect(isE(await insApp(w.manager, w.e, { number: '5100', parent: g, tag: 'investment_expense' }))).toBe(false);
   });
   it('K5 move: a child category moved up under 5010 is planned into the 5000 block (5100 after 5050)', async () => {
@@ -254,7 +252,7 @@ describe('SC15: nothing new under Expenses, both ways', () => {
     expectRefused(runAs(db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, system_key) VALUES ('${w.e}', '5000-005', 'qa', 'expense', 'debit', 'USD', '${ex}', 'legacy_expenses');`), '23514', SIT(ex), 'legacy key');
   });
   // K8 + SC15: the seed of every type still inserts the three groups under Expenses (the system-key exception holds).
-  it.each([['person', 'individual', undefined], ['household', 'parent_joint_filers', undefined], ['trust', 'trust_grantor', undefined], ['business', 'business_c_corp', undefined], ['holding', undefined, undefined], ['business', 'business_c_corp', 'bare']])(
+  it.each([['person', 'individual', undefined], ['household', 'parent_joint_filers', undefined], ['trust', 'trust_grantor', undefined], ['business', 'business_c_corp', undefined], ['holding', 'parent_pass_through', undefined], ['business', 'business_c_corp', 'bare']])(
     'K8: a new %s entity (%s, template %s) seeds five roots with the groups under Expenses', async (type, cls, tpl) => {
       const w = await world(db);
       const r = await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `QA 243 ${type} ${tpl ?? ''}`.trim(), type, ...(cls ? { taxClassification: cls } : {}), ...(tpl ? { chartTemplate: tpl } : {}) } });

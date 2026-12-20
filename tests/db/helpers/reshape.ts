@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { expect } from 'vitest';
 import { REAL_MIGRATIONS, freshDb, journalOf, migrateCli, rewrite, setJournal, type Run } from './api';
 import { must } from './pg';
+import { HAND_GUARDS_OFF, HAND_GUARDS_ON } from './hand-guards';
 
 export const TAG_PREFIX = '0067_';
 export const GROUPS = ['investment_expense', 'deductible_expense', 'living_expense'] as const;
@@ -60,7 +61,9 @@ export function bodyFrom(file: string, fn: string, dir = REAL_MIGRATIONS): strin
   return text.slice(from, end + 5).replace(/^CREATE FUNCTION/, 'CREATE OR REPLACE FUNCTION');
 }
 /** The live definition of a function (pg_get_functiondef), to restore after a plant. */
-export const liveDef = (db: string, sig: string): string => must(`SELECT pg_get_functiondef('${sig}'::regprocedure)`, db).rows[0]![0]!;
+// psql -At splits a row on newlines, so the definition travels base64 on one line.
+export const liveDef = (db: string, sig: string): string =>
+  Buffer.from(must(`SELECT translate(encode(convert_to(pg_get_functiondef('${sig}'::regprocedure), 'UTF8'), 'base64'), E'\\n', '')`, db).rows[0]![0]!, 'base64').toString('utf8');
 export const prosrcMd5 = (db: string, sig: string): string => must(`SELECT md5(prosrc) FROM pg_proc WHERE oid = '${sig}'::regprocedure`, db).rows[0]![0]!;
 /** Run `fn` with `def` in place of the live body of `sig`, then put the live body back (asserted by its md5). */
 export async function withBody<T>(db: string, sig: string, def: string, fn: () => Promise<T>): Promise<T> {
@@ -171,17 +174,24 @@ COMMIT;`, db);
   ids.legacy = bypass(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, system_key) VALUES ('${P}', '7990', 'Uncategorized expenses', 'expense', 'debit', 'USD', '${living}', 'legacy_expenses') RETURNING id`);
   ids.legacyChild = bypass(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id) VALUES ('${P}', '7990-001', 'Old groceries', 'expense', 'debit', 'USD', '${ids.legacy}') RETURNING id`);
   ids.legacyGrand = bypass(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id) VALUES ('${P}', '7990-001-001', 'Old snacks', 'expense', 'debit', 'USD', '${ids.legacyChild}') RETURNING id`);
-  // Posted lines: one entry on the category, one on the 7990 child (the postable guard off for that statement only, as old data was written).
+  // Posted lines: one entry on the category, one on the 7990 child (the postable and hand-entry guards off for that transaction only, as old data was written).
   const susp = key(P, 'suspense');
-  const entry = (acc: string, desc: string, guardOff: boolean) => one(db, `BEGIN;
+  // The guards go off and on in their own statements, outside the entry's transaction: ALTER TABLE refuses while the entry's deferred
+  // trigger events are pending (55006).
+  const entry = (acc: string, desc: string, guardOff: boolean) => {
+    if (guardOff) must(`ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_12_postable; ${HAND_GUARDS_OFF};`, db);
+    try {
+      return one(db, `BEGIN;
     INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, 'session');
-    ${guardOff ? 'ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_12_postable;' : ''}
     WITH en AS (INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ('${P}', '2026-01-15', '${desc}', 'manual') RETURNING id),
     l1 AS (INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) SELECT id, '${P}', 1, '${acc}', 'USD', 40, 40 FROM en),
     l2 AS (INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) SELECT id, '${P}', 2, '${susp}', 'USD', -40, -40 FROM en)
     SELECT id FROM en;
-    ${guardOff ? 'ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_12_postable;' : ''}
     COMMIT;`);
+    } finally {
+      if (guardOff) must(`ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_12_postable; ${HAND_GUARDS_ON};`, db);
+    }
+  };
   ids.entryCat = entry(ids.cat, 'qa 243 on a category', false);
   ids.entryLegacy = entry(ids.legacyChild, 'qa 243 on 7990-001', true);
   if (after) must(after, db);
