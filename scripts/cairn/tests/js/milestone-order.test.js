@@ -10,8 +10,10 @@
 // (tests/fixtures/milestone_order_cases.json, read by
 // tests/test_milestone_order.py), so the two copies cannot drift.
 //
-// Seam: tests/js/INTERFACE.md § POLY-231. Red on the code before POLY-231b:
-// orderMilestones / sortListIssues do not exist, groupByMilestone ends in a
+// Seam: tests/js/INTERFACE.md § POLY-231 (the builder's names from
+// process/cairn/reviews/POLY-231/seams.md). Red on the code before POLY-231b:
+// milestoneOrder / compareMilestoneIds / naturalIdCompare / sortListIssues
+// do not exist, groupByMilestone ends in a
 // plain order.sort(), and the new-issue select calls a plain .sort().
 
 const test = require("node:test");
@@ -43,23 +45,32 @@ function withRepo(records) {
   });
 }
 
-function ids(records) {
-  return records.map(function (m) { return m.id; });
-}
-
 // ---- the order itself, over the shared case list ------------------------
 
-test("orderMilestones is exported", () => {
-  assert.equal(typeof CairnLogic.orderMilestones, "function");
+test("milestoneOrder, compareMilestoneIds and naturalIdCompare are exported", () => {
+  assert.equal(typeof CairnLogic.milestoneOrder, "function");
+  assert.equal(typeof CairnLogic.compareMilestoneIds, "function");
+  assert.equal(typeof CairnLogic.naturalIdCompare, "function");
+});
+
+test("naturalIdCompare: key 3 on real ids", () => {
+  var want = ["POLY-1.0", "POLY-1.2", "POLY-1.10", "POLY-D", "POLY-M2", "POLY-M2a", "POLY-M2b", "POLY-M3", "POLY-M10"];
+  var got = want.slice().reverse().sort(CairnLogic.naturalIdCompare);
+  assert.deepEqual(got, want);
+  assert.equal(CairnLogic.naturalIdCompare("POLY-M2", "POLY-M2"), 0);
+  assert.ok(CairnLogic.naturalIdCompare("POLY-M10", "POLY-M2") > 0);
 });
 
 CASES.forEach(function (c) {
-  test("orderMilestones: " + c.name, () => {
+  test("milestoneOrder: " + c.name, () => {
     var input = withRepo(c.milestones);
     var before = JSON.stringify(input);
-    var out = CairnLogic.orderMilestones(input);
-    assert.deepEqual(ids(out), c.expected);
-    assert.equal(JSON.stringify(input), before, "orderMilestones must not reorder or touch its input");
+    var out = CairnLogic.milestoneOrder(input);
+    assert.deepEqual(out, c.expected);
+    assert.equal(JSON.stringify(input), before, "milestoneOrder must not reorder or touch its input");
+    var cmp = CairnLogic.compareMilestoneIds(input);
+    var viaCmp = c.expected.slice().reverse().concat(["(none)"]).sort(cmp);
+    assert.deepEqual(viaCmp, c.expected.concat(["(none)"]), "compareMilestoneIds agrees, (none) last");
   });
 });
 
@@ -77,20 +88,20 @@ test("a cycle in after: does not throw and drops no milestone (cairn check is wh
     ms("POLY-M2", "planned"),
     ms("POLY-M5", "planned", { after: ["POLY-M5"] }),
   ];
-  var out = ids(CairnLogic.orderMilestones(input));
+  var out = CairnLogic.milestoneOrder(input);
   assert.deepEqual(out.slice().sort(), ["POLY-M2", "POLY-M3", "POLY-M4", "POLY-M5"]);
   assert.equal(out[0], "POLY-M2", "the milestone outside the cycle keeps its natural place");
 });
 
 test("a missing after: field and an empty list behave the same", () => {
-  var a = ids(CairnLogic.orderMilestones([ms("POLY-M3"), ms("POLY-M2", "planned", { after: [] })]));
+  var a = CairnLogic.milestoneOrder([ms("POLY-M3"), ms("POLY-M2", "planned", { after: [] })]);
   assert.deepEqual(a, ["POLY-M2", "POLY-M3"]);
 });
 
 // ---- lanes, with and without issues --------------------------------------
 
 function lanes(issues, milestones) {
-  var g = CairnLogic.groupByMilestone(issues);
+  var g = CairnLogic.groupByMilestone(issues, milestones);
   return CairnLogic.appendMilestoneOnlyLanes(g.order, g.groups, milestones, "POLY").order;
 }
 
@@ -218,9 +229,9 @@ function newIssueSelectCall(source) {
   return source.slice(at, end);
 }
 
-test("new-issue select takes orderMilestones, no plain .sort()", () => {
+test("new-issue select takes the one order, no plain .sort()", () => {
   var call = newIssueSelectCall(BOARD_JS);
-  assert.ok(call.indexOf("orderMilestones(") !== -1, call);
+  assert.ok(/\b(milestoneOrder|compareMilestoneIds)\(/.test(call), call);
   assert.ok(!/\.sort\(\s*\)/.test(call), call);
 });
 
@@ -230,20 +241,25 @@ test("renderList sorts through sortListIssues, not its own comparator", () => {
   assert.ok(!/issues\.sort\(/.test(body), "renderList must not keep its own issues.sort comparator");
 });
 
-test("no second copy: groupByMilestone and appendMilestoneOnlyLanes keep no sort of their own", () => {
-  assert.ok(!/\.sort\(/.test(functionBody(BOARD_LOGIC_JS, "groupByMilestone")));
-  var append = functionBody(BOARD_LOGIC_JS, "appendMilestoneOnlyLanes");
-  assert.ok(append.indexOf("orderMilestones(") !== -1, "appendMilestoneOnlyLanes must order through orderMilestones");
+test("no second copy: groupByMilestone and appendMilestoneOnlyLanes order only through compareMilestoneIds", () => {
+  ["groupByMilestone", "appendMilestoneOnlyLanes"].forEach(function (name) {
+    var body = functionBody(BOARD_LOGIC_JS, name);
+    assert.ok(!/\.sort\(\s*\)/.test(body), name + " keeps a plain .sort()");
+    assert.ok(body.indexOf("compareMilestoneIds(") !== -1, name + " must order through compareMilestoneIds");
+  });
 });
 
 test("no second copy: the state-group order is written once in board-logic.js and never in board.js", () => {
   // The group order names in-progress before planned before done; a second
   // hand-written copy would repeat that sequence of literals.
-  var re = /["']in-progress["'][\s\S]{0,80}["']planned["'][\s\S]{0,80}["']done["']/g;
+  var re = /["']in-progress["'][\s\S]{0,80}\bplanned\b[\s\S]{0,80}\bdone\b/g;
   assert.equal((BOARD_LOGIC_JS.match(re) || []).length, 1, "board-logic.js: exactly one state-group order");
   assert.equal((BOARD_JS.match(re) || []).length, 0, "board.js: no state-group order of its own");
-  assert.ok(!/\bfunction\s+orderMilestones\b/.test(BOARD_JS), "board.js must not define its own orderMilestones");
-  assert.equal((BOARD_LOGIC_JS.match(/\bfunction\s+orderMilestones\b/g) || []).length, 1);
+  ["milestoneOrder", "compareMilestoneIds", "naturalIdCompare"].forEach(function (name) {
+    var def = new RegExp("\\bfunction\\s+" + name + "\\b", "g");
+    assert.equal((BOARD_JS.match(def) || []).length, 0, "board.js must not define its own " + name);
+    assert.equal((BOARD_LOGIC_JS.match(def) || []).length, 1, "board-logic.js defines " + name + " once");
+  });
 });
 
 test("no second copy: board.js sorts no milestone list with a plain .sort()", () => {

@@ -1,7 +1,7 @@
 """POLY-231: the milestone order on the Python side, and the `after:` lint.
 
 Three parts:
-1. `order_milestones` (cairnlib.milestone_order) over the SAME case list the
+1. `milestone_order` (cairnlib.milestone_order) over the SAME case list the
    board's JS reads (tests/fixtures/milestone_order_cases.json), so the drift
    pair cannot diverge.
 2. `cairn check` refuses an `after:` that names an unknown id, that is not a
@@ -36,31 +36,31 @@ MILESTONE_TMPL = (
 )
 
 
-def _order_milestones():
-    from cairnlib.milestone_order import order_milestones  # noqa: WPS433 -- red until POLY-231b
+def _milestone_order():
+    from cairnlib.milestone_order import milestone_order  # noqa: WPS433 -- red until POLY-231b
 
-    return order_milestones
+    return milestone_order
 
 
 class SharedCaseListTests(unittest.TestCase):
     def test_every_shared_case(self):
-        order_milestones = _order_milestones()
+        milestone_order = _milestone_order()
         for case in CASES:
             with self.subTest(case=case["name"]):
                 records = [dict(m) for m in case["milestones"]]
                 snapshot = json.dumps(records)
-                out = order_milestones(records)
-                self.assertEqual([m["id"] for m in out], case["expected"])
-                self.assertEqual(json.dumps(records), snapshot, "order_milestones must not touch its input")
+                out = milestone_order(records)
+                self.assertEqual(out, case["expected"])
+                self.assertEqual(json.dumps(records), snapshot, "milestone_order must not touch its input")
 
     def test_a_cycle_does_not_raise_and_drops_nothing(self):
-        order_milestones = _order_milestones()
+        milestone_order = _milestone_order()
         records = [
             {"id": "POLY-M3", "status": "planned", "archived": False, "after": ["POLY-M4"]},
             {"id": "POLY-M4", "status": "planned", "archived": False, "after": ["POLY-M3"]},
             {"id": "POLY-M2", "status": "planned", "archived": False},
         ]
-        out = [m["id"] for m in order_milestones(records)]
+        out = milestone_order(records)
         self.assertEqual(sorted(out), ["POLY-M2", "POLY-M3", "POLY-M4"])
         self.assertEqual(out[0], "POLY-M2")
 
@@ -188,9 +188,9 @@ class TokenChartTakesTheSameOrderTests(unittest.TestCase):
     """Plan item 4: the token chart takes the board's order, so creation-time
     rank (`milestone_rank_map`) no longer orders the milestone buckets."""
 
-    def test_tokens_orders_milestone_buckets_through_order_milestones(self):
+    def test_tokens_orders_milestone_buckets_through_milestone_order(self):
         src = (TESTS_DIR.parent / "cairnlib" / "tokens.py").read_text(encoding="utf-8")
-        self.assertIn("order_milestones", src)
+        self.assertIn("milestone_order(", src)
         self.assertNotIn("milestone_rank_map(", src)
 
 
