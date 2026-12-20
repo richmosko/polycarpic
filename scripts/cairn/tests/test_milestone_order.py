@@ -160,9 +160,16 @@ class AfterLintTests(unittest.TestCase):
 
 
 # Taken from the "Runs after" prose of each milestone body on 2026-12-20, plus
-# POLY-M2b from POLY-M2d's "before POLY-M2b". Compared as sets; a file not
+# POLY-M2b from POLY-M2d's "before POLY-M2b", and (architect's review R3)
+# POLY-1.0 after its six slices, POLY-1.3 after POLY-1.2, POLY-M5 after
+# POLY-M4a. Compared as sets; a file not
 # listed here is not pinned.
 EXPECTED_AFTER = {
+    "POLY-1.0": {"POLY-M7", "POLY-M8", "POLY-M9", "POLY-M10", "POLY-M11", "POLY-M12"},
+    "POLY-1.1": {"POLY-1.0"},
+    "POLY-1.2": {"POLY-1.1"},
+    "POLY-1.3": {"POLY-1.2"},
+    "POLY-M5": {"POLY-M4a"},
     "POLY-M2a": {"POLY-M2"},
     "POLY-M2b": {"POLY-M2d"},
     "POLY-M2d": {"POLY-M2a"},

@@ -301,7 +301,7 @@ Every place that lists milestones uses one order: the board's lanes (with or wit
 2. **`after:`** Inside a state group, a milestone sorts after every milestone its `after:` field names. The field is optional: a list of milestone ids, the milestones this one runs after. An `after:` id in another state group does not move it; the state comes first. `cairn check` refuses a value that is not a list, an id that names no milestone (live or archived), a milestone naming itself, and a cycle.
 3. **Id.** Ties fall back to a natural order of the id: digit runs compare as numbers, so `PT-M2` < `PT-M2a` < `PT-M3` < `PT-M10` and `PT-1.2` < `PT-1.10`.
 
-Issues with no milestone, the `(none)` lane, come last. The order is computed twice, in `board/board-logic.js` (`milestoneOrder`) and `cairnlib/milestone_order.py` (`milestone_order`); both are tested on the same case list.
+A lane or bar naming a milestone that has no file sorts after every known milestone, in natural order. Issues with no milestone, the `(none)` lane, come last. The order is computed twice, in `board/board-logic.js` (`milestoneOrder`) and `cairnlib/milestone_order.py` (`milestone_order`); both are tested on the same case list.
 
 ### Milestone ids — definition vs. development
 

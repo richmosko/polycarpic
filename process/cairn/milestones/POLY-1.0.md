@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: v1.0.0
 ga: true
+after: [POLY-M7, POLY-M8, POLY-M9, POLY-M10, POLY-M11, POLY-M12]
 ---
 
 **Layers:** L6 tax, L7 shared-access experience, L4 first real-data adapter (docs/ARCH §2.1, §11).

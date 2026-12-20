@@ -308,13 +308,11 @@ def build_tokens_payload(data_dir: Path, prices: Optional[Dict[str, Any]] = None
     # an unreadable milestone file is skipped.
     rank_map = _milestone_rank_map_for(data_dir)
 
-    # Issue order: numeric ascending, then milestone buckets by their own
-    # CREATION timestamp (never string compare -- `PT-0.10` sorts before
-    # `PT-0.5` lexicographically), then `main` last -- PT-77's own
-    # `_sort_key` convention for the underlying data file (§6), mirrored
-    # here for the aggregated payload for the same determinism reason,
-    # and because the ruling's §4 renders `main` "last, visually muted"
-    # and §6 ranks milestone buckets between issues and `main`.
+    # Issue order: numeric ascending, then milestone buckets in the
+    # board's milestone order (`rank_map` above, POLY-231; a bucket with
+    # no milestone file after every known one, by natural id), then
+    # `main` last -- the ruling's §4 renders `main` "last, visually
+    # muted" and §6 ranks milestone buckets between issues and `main`.
     def _issue_sort_key(entry: Dict[str, Any]) -> Tuple[int, int, Any]:
         iid = entry["issue"]
         if entry["kind"] == "milestone":
