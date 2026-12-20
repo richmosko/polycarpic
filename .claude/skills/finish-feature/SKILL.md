@@ -127,10 +127,10 @@ git diff --name-only main...HEAD | grep -E '^docs/(_assets/|DESIGN/tokens\.css|[
 ### 2. Push and open PR
 
 ```bash
-git push -u origin HEAD
+git push origin HEAD
 ```
 
-Then `gh pr create` with:
+No `-u`: it writes the shared `.git/config`, which the shell sandbox refuses. Then `gh pr create --head <branch>` (the branch you just pushed, so it needs no upstream) with:
 - Title: matches the issue title, prefixed with the ID (`feat(PT-14): …`)
 - Body:
   - `Tracker: PT-14 — process/cairn/issues/PT-14.md` (there is no auto-close integration; `/merge-pr` flips the status)

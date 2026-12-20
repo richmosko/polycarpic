@@ -292,6 +292,79 @@ class FailClosedClauseTests(unittest.TestCase):
         )
 
 
+USER_NAME_READ_RE = re.compile(r"git\s+config\s+--worktree\s+--get\s+user\.name\b")
+USER_EMAIL_READ_RE = re.compile(r"git\s+config\s+--worktree\s+--get\s+user\.email\b")
+STOP_RE = re.compile(r"\bstop\b", re.IGNORECASE)
+REFUSED_RE = re.compile(r"\brefused\b", re.IGNORECASE)
+NEVER_OVERWRITE_RE = re.compile(r"never\s+overwrite", re.IGNORECASE)
+
+
+class ReadIdentityFirstTests(unittest.TestCase):
+    """POLY-224 N3 (ruling S4 as corrected by Addendum 1,
+    process/cairn/reviews/POLY-224/ruling.md @ 5c67aee42). Under the
+    sandbox the `PostToolUse` hook on `EnterWorktree` sets the identity
+    and the teammate's own set is refused, so the block reads first:
+    right after `EnterWorktree`, `git config --worktree --get user.name`
+    and `--get user.email`; its own values -> go on; absent -> set both
+    as before (the set lines above stay); a refused set -> stop and
+    report; a present but foreign value -> stop, never overwrite.
+
+    The two stop rules are pinned inside the span from the read step to
+    the 'commit by pathspec' instruction, so the fail-closed clause for
+    `EnterWorktree` (which already says 'refused' and 'stop') cannot
+    satisfy them."""
+
+    def _get_the_one_block(self) -> str:
+        self.assertTrue(AGENT_FILES, "expected agent definitions")
+        source = AGENT_FILES[0].read_text(encoding="utf-8")
+        return extract_worktree_protocol_block(source, label=str(AGENT_FILES[0]))
+
+    def _identity_span(self, block: str) -> str:
+        read = USER_NAME_READ_RE.search(block)
+        self.assertIsNotNone(
+            read, f"expected `git config --worktree --get user.name` in the shared block -- got: {block!r}",
+        )
+        commit = re.search(r"commit\s+by\s+pathspec", block, re.IGNORECASE)
+        self.assertIsNotNone(commit, f"expected a 'commit by pathspec' instruction -- got: {block!r}")
+        self.assertLess(read.start(), commit.start(), "the read step must come before the commit instruction")
+        return block[read.start():commit.start()]
+
+    def test_block_reads_user_name_and_user_email_with_get(self):
+        block = self._get_the_one_block()
+        self.assertRegex(block, USER_NAME_READ_RE)
+        self.assertRegex(block, USER_EMAIL_READ_RE)
+
+    def test_read_comes_after_enterworktree_and_before_the_set_lines(self):
+        block = self._get_the_one_block()
+        enter_idx = block.find("EnterWorktree")
+        read = USER_NAME_READ_RE.search(block)
+        set_name = USER_NAME_CONFIG_RE.search(block)
+        self.assertIsNotNone(read, "expected `git config --worktree --get user.name`")
+        self.assertIsNotNone(set_name, "the set line stays (Addendum 1: N3 keeps the current assertions)")
+        self.assertGreater(read.start(), enter_idx, "the read step comes after `EnterWorktree`")
+        self.assertLess(read.start(), set_name.start(), "the read step comes before the set lines")
+
+    def test_a_refused_set_stops_and_reports(self):
+        span = self._identity_span(self._get_the_one_block())
+        self.assertRegex(span, REFUSED_RE, f"expected the refused-set rule after the read step -- span: {span!r}")
+        self.assertRegex(span, STOP_RE, f"expected 'stop' after the read step -- span: {span!r}")
+
+    def test_a_foreign_value_is_never_overwritten(self):
+        span = self._identity_span(self._get_the_one_block())
+        self.assertRegex(
+            span, NEVER_OVERWRITE_RE,
+            f"expected 'never overwrite' for a present but foreign identity (Addendum 1 correction) -- span: {span!r}",
+        )
+
+    def test_read_step_is_present_in_every_agent_file(self):
+        missing = []
+        for path in AGENT_FILES:
+            block = extract_worktree_protocol_block(path.read_text(encoding="utf-8"), label=str(path))
+            if not (USER_NAME_READ_RE.search(block) and USER_EMAIL_READ_RE.search(block)):
+                missing.append(str(path))
+        self.assertEqual(missing, [], f"read step missing from: {missing}")
+
+
 class ExistingByteIdenticalDriftGuardStillAppliesTests(unittest.TestCase):
     """Guard against accidentally weakening the pre-existing byte-identical
     drift test while adding the identity step -- the marker delimiters

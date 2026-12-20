@@ -238,7 +238,7 @@ def _make_main_checkout_with_worktree(testcase):
 
 
 class RealWorktreeGatedRunResolvesViaGitCommonDirTests(unittest.TestCase):
-    def test_a_gated_run_from_a_real_worktree_with_no_claude_project_dir_writes_only_the_main_checkout(self):
+    def test_a_gated_run_from_a_real_worktree_writes_only_the_worktree_pending_file(self):
         main_root, worktree_path = _make_main_checkout_with_worktree(self)
         worktree_run_tests_py = worktree_path / "scripts" / "cairn" / "run_tests.py"
 
@@ -253,14 +253,20 @@ class RealWorktreeGatedRunResolvesViaGitCommonDirTests(unittest.TestCase):
 
         main_records = main_root / "process" / "cairn" / "metrics" / "test-runs.jsonl"
         worktree_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.jsonl"
+        # POLY-224 ruling S12 (process/cairn/reviews/POLY-224/ruling.md):
+        # under the sandbox the main file is not writable from a worktree,
+        # so the runner appends to the worktree's own gitignored pending
+        # file and the PostToolUse hook moves it into the main file.
+        pending_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.pending.jsonl"
 
-        self.assertTrue(
-            main_records.is_file(),
-            f"the MAIN checkout's records file must gain the record (resolved via `git rev-parse "
-            f"--git-common-dir`, no CLAUDE_PROJECT_DIR needed) -- got nothing at {main_records}",
+        self.assertFalse(
+            main_records.exists(),
+            f"POLY-224 S12: the runner must not write the MAIN checkout's file from a linked worktree "
+            f"(the hook moves the record) -- got {main_records.read_text(encoding='utf-8') if main_records.exists() else None!r}",
         )
-        main_lines = main_records.read_text(encoding="utf-8").splitlines()
-        self.assertEqual(len(main_lines), 1, f"expected exactly one record in the main checkout's file -- got {main_lines!r}")
+        self.assertTrue(pending_records.is_file(), f"POLY-224 S12: expected the record in {pending_records}")
+        pending_lines = pending_records.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(pending_lines), 1, f"expected exactly one pending record -- got {pending_lines!r}")
 
         self.assertFalse(
             worktree_records.exists(),
@@ -307,7 +313,11 @@ class RecordsPathDiscriminatorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, f"{result.stdout!r} {result.stderr!r}")
         main_records = main_root / "process" / "cairn" / "metrics" / "test-runs.jsonl"
         worktree_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.jsonl"
-        self.assertTrue(main_records.is_file(), "context 1 (linked worktree): the MAIN checkout must gain the record")
+        pending_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.pending.jsonl"
+        # POLY-224 ruling S12: a linked worktree writes its pending file;
+        # the PostToolUse hook moves the line into the main checkout's file.
+        self.assertFalse(main_records.exists(), "context 1 (linked worktree): the runner leaves the MAIN file to the hook (POLY-224 S12)")
+        self.assertTrue(pending_records.is_file(), "context 1 (linked worktree): the record lands in the worktree's pending file")
         self.assertFalse(worktree_records.exists(), "context 1 (linked worktree): the worktree's own copy must gain nothing")
 
     def test_context_2_main_checkout_uses_the_file_location_default(self):
@@ -440,10 +450,14 @@ class RecordsPathDiscriminatorTests(unittest.TestCase):
 
 
 class NarrowedWorktreeRunRecordsOnceInTheMainCheckoutTests(unittest.TestCase):
-    def test_a_narrowed_run_from_a_real_worktree_writes_only_the_main_checkout(self):
-        """Mutation: restore `args.gate and` -- the main checkout gains no
-        file at all, and the worktree's own tracked copy gains a line
-        (`who=null`, `branch=worktree-x`) instead."""
+    def test_a_narrowed_run_from_a_real_worktree_writes_only_the_worktree_pending_file(self):
+        """Mutation: restore `args.gate and` -- the pending file gains no
+        line, and the worktree's own tracked copy gains a line
+        (`who=null`, `branch=worktree-x`) instead.
+
+        POLY-224 ruling S12: the record lands in the worktree's gitignored
+        `test-runs.pending.jsonl`, never the main file (the sandbox refuses
+        that write); `branch` still resolves from the main checkout."""
         main_root, worktree_path = _make_main_checkout_with_worktree(self)
         worktree_run_tests_py = worktree_path / "scripts" / "cairn" / "run_tests.py"
 
@@ -459,11 +473,13 @@ class NarrowedWorktreeRunRecordsOnceInTheMainCheckoutTests(unittest.TestCase):
         main_records = main_root / "process" / "cairn" / "metrics" / "test-runs.jsonl"
         worktree_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.jsonl"
 
+        pending_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.pending.jsonl"
+        self.assertFalse(main_records.exists(), "POLY-224 S12: the runner leaves the MAIN file to the hook")
         self.assertTrue(
-            main_records.is_file(),
-            "a narrowed (-p) run from the linked worktree must still record to the MAIN checkout",
+            pending_records.is_file(),
+            "a narrowed (-p) run from the linked worktree must record to the worktree's pending file",
         )
-        main_lines = [l for l in main_records.read_text(encoding="utf-8").splitlines() if l.strip()]
+        main_lines = [l for l in pending_records.read_text(encoding="utf-8").splitlines() if l.strip()]
         self.assertEqual(len(main_lines), 1, f"expected exactly one record -- got {main_lines!r}")
         rec = json.loads(main_lines[0])
         self.assertFalse(rec["full"], f"a -p run must record full=false -- got {rec!r}")
@@ -506,7 +522,8 @@ class NoRecordCarriesAWorktreePrefixedBranchTests(unittest.TestCase):
         main_records = main_root / "process" / "cairn" / "metrics" / "test-runs.jsonl"
         worktree_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.jsonl"
         all_lines = []
-        for p in (main_records, worktree_records):
+        pending_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.pending.jsonl"
+        for p in (main_records, worktree_records, pending_records):
             if p.exists():
                 all_lines += [l for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
         self.assertTrue(all_lines, "expected at least one record across the two files")
@@ -563,13 +580,17 @@ class HookPatchesTheNarrowedWorktreeRunsRecordTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, f"{result.stdout!r} {result.stderr!r}")
 
         main_records = main_root / "process" / "cairn" / "metrics" / "test-runs.jsonl"
+        # POLY-224 ruling S12: the runner's line waits in the worktree's
+        # pending file; the hook, given the worktree as `cwd`, moves it.
+        pending_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.pending.jsonl"
+        self.assertTrue(pending_records.is_file(), f"POLY-224 S12: expected the runner's record in {pending_records}")
         self.assertEqual(
-            len([l for l in main_records.read_text(encoding="utf-8").splitlines() if l.strip()]), 1,
-            "precondition: the runner's own record must already be the ledger's last line",
+            len([l for l in pending_records.read_text(encoding="utf-8").splitlines() if l.strip()]), 1,
+            "precondition: the runner's own record must be in the worktree's pending file",
         )
 
         hook_payload = {
-            "session_id": "pt107-hook-leg", "cwd": str(worktree_run_tests_py.parent),
+            "session_id": "pt107-hook-leg", "cwd": str(worktree_path),
             "agent_type": "architect", "hook_event_name": "PostToolUse", "tool_name": "Bash",
             "tool_input": {"command": command},
             "tool_response": {"stdout": "Ran 1 tests in 0.010s (1 files, 1 workers)\nOK\n", "stderr": "", "interrupted": False},
@@ -583,13 +604,17 @@ class HookPatchesTheNarrowedWorktreeRunsRecordTests(unittest.TestCase):
         )
         self.assertEqual(hook_result.returncode, 0, f"{hook_result.stdout!r} {hook_result.stderr!r}")
 
+        self.assertTrue(main_records.is_file(), "POLY-224 S12: the hook moves the pending line into the main file")
         main_lines = [l for l in main_records.read_text(encoding="utf-8").splitlines() if l.strip()]
         self.assertEqual(
             len(main_lines), 1,
-            f"the hook must PATCH the runner's own line, not append a second one -- got {main_lines!r}",
+            f"the hook must MOVE the runner's own line, not also scrape-append a second one -- got {main_lines!r}",
         )
         rec = json.loads(main_lines[0])
-        self.assertEqual(rec["who"], "architect", f"the patched line must carry the hook's agent_type -- got {rec!r}")
+        self.assertEqual(rec["who"], "architect", f"the moved line must carry the hook's agent_type -- got {rec!r}")
+        self.assertEqual(rec["session"], "pt107-hook-leg")
+        left = [l for l in pending_records.read_text(encoding="utf-8").splitlines() if l.strip()] if pending_records.exists() else []
+        self.assertEqual(left, [], "the moved line leaves the pending file")
 
     def test_a_session_mismatch_leaves_the_narrowed_runs_record_unpatched(self):
         """Negative control alongside the fixture above (PT-112 gate-1
@@ -613,11 +638,15 @@ class HookPatchesTheNarrowedWorktreeRunsRecordTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, f"{result.stdout!r} {result.stderr!r}")
 
         main_records = main_root / "process" / "cairn" / "metrics" / "test-runs.jsonl"
-        before = main_records.read_text(encoding="utf-8")
+        pending_records = worktree_path / "process" / "cairn" / "metrics" / "test-runs.pending.jsonl"
+        # POLY-224 ruling S12: the self-recorded line is in the pending file.
+        self.assertTrue(pending_records.is_file(), f"POLY-224 S12: expected the runner's record in {pending_records}")
+        before = pending_records.read_text(encoding="utf-8")
         self.assertEqual(len([l for l in before.splitlines() if l.strip()]), 1, "precondition: one self-recorded line")
+        self.assertFalse(main_records.exists(), "precondition: the runner left the main file alone")
 
         hook_payload = {
-            "session_id": "pt107-unrelated-session", "cwd": str(worktree_run_tests_py.parent),
+            "session_id": "pt107-unrelated-session", "cwd": str(worktree_path),
             "agent_type": "architect", "hook_event_name": "PostToolUse", "tool_name": "Bash",
             "tool_input": {"command": command},
             "tool_response": {"stdout": "Ran 1 tests in 0.010s (1 files, 1 workers)\nOK\n", "stderr": "", "interrupted": False},
@@ -631,8 +660,17 @@ class HookPatchesTheNarrowedWorktreeRunsRecordTests(unittest.TestCase):
         )
         self.assertEqual(hook_result.returncode, 0, f"{hook_result.stdout!r} {hook_result.stderr!r}")
 
-        after = main_records.read_text(encoding="utf-8")
-        self.assertEqual(after, before, f"a session mismatch on a run_tests command must leave the ledger byte-for-byte unchanged -- got {after!r} vs {before!r}")
+        after = pending_records.read_text(encoding="utf-8")
+        self.assertEqual(after, before, f"a session mismatch must leave the pending file byte-for-byte unchanged -- got {after!r} vs {before!r}")
+        # The main file is absent here, which is when the hook's old
+        # scrape fallback fires for a `run_tests` command. From a linked
+        # worktree the runner always self-records to the pending file, so
+        # a scrape would be a second, misattributed record.
+        main_after = main_records.read_text(encoding="utf-8") if main_records.exists() else ""
+        self.assertEqual(
+            [l for l in main_after.splitlines() if l.strip()], [],
+            f"a session mismatch must not scrape-append a record for another session -- got {main_after!r}",
+        )
 
 
 if __name__ == "__main__":

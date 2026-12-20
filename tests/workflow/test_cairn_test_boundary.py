@@ -557,10 +557,12 @@ class LedgerReaderGuardTests(unittest.TestCase):
 
     def test_ledger_tests_is_exactly_the_ruled_files(self):
         # POLY-231 (lead's decision, POLY-231.md @ 8bb410bb6) added test_milestone_order.py.
+        # POLY-224 (lead's decision, 2026-12-20): the three files that read POLY-224 review files.
         self.assertEqual(
             self._ledger_tests(),
             {"test_state_releases_bound.py", "test_ruling_archive_records.py", "test_check_budgets.py", "test_dashboard_roster.py",
-             "test_milestone_order.py"},
+             "test_milestone_order.py", "test_poly224_probe.py", "test_poly224_sandbox_block.py",
+             "test_poly224_worktree_identity_hook.py"},
         )
 
     def test_all_ledger_tests_are_flagged_by_the_rule(self):

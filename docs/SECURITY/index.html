@@ -26,7 +26,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.70.0</span>
+    <span><strong>Version:</strong> 1.72.0</span>
     <span><strong>Last updated:</strong> 2026-12-20</span>
   </div>
 </header>
@@ -1879,6 +1879,42 @@ host  replication  all          all                reject</code></pre></li>
         <li><strong>release.yml is a fail-fast mirror, not the authority.</strong> On a <code>v1.*</code> or <code>edge-&lt;n&gt;</code> tag it checks the tag's form, its own name and its signature against a signer list held in a repository variable the operator sets. It confirms the tag's commit is on <code>main</code>, and finds the newest attested digest for it. It verifies that digest's workflow, branch and runner as the box does, without the source commit, and checks that the image label equals the tag's commit. It refuses to overwrite an existing Release. It never builds, pushes or installs, and it holds no <code>packages: write</code>. A manual run takes a commit and runs the checks only; the publishing job cannot be reached from it. The box's <code>allowed_signers</code> stays the authority.</li>
       </ul></li>
     <li><strong>Signing.</strong> Release tags (<code>v1.*</code>, <code>edge-&lt;n&gt;</code>) are SSH-signed by the Principal with a dedicated release key. The key has its own passphrase and is never loaded into an SSH agent, an agent session or CI. A tag triggers deployment, so no agent signs one. <code>allowed_signers</code> on the box and the <code>RELEASE_SIGNERS</code> repository variable hold its public half only. Per-commit signing is not required (R-10).</li>
+    <li><strong>C-99 Agent shells on the operator's machine (OS sandbox).</strong> Each Claude Code session in this repository runs its shell commands in the macOS sandbox: the lead and every teammate alike, because project settings reach every session. A worktree confines a teammate's file tools only. The sandbox stops the careless route around that: a shell write outside the session's working folder, such as the main checkout, the home folder, <code>.claude/</code> settings and hooks, or the shared agent memory.
+      <ul>
+        <li><strong>The block.</strong> The <code>sandbox</code> object in <code>.claude/settings.json</code> equals <code>process/cairn/reviews/POLY-224/sandbox-block.json</code>:
+          <ul>
+            <li><code>enabled</code> and <code>failIfUnavailable</code> are <code>true</code>, so a sandbox that cannot start stops Claude Code instead of running commands unsandboxed.</li>
+            <li><code>allowUnsandboxedCommands</code> is <code>false</code>, so a refused command is never retried outside the sandbox. In auto mode the classifier would otherwise approve that retry with no prompt.</li>
+            <li><code>autoAllowBashIfSandboxed</code> is <code>false</code>.</li>
+            <li>Writes outside the working folder are allowed to the pnpm store and cache only (<code>~/Library/pnpm</code>, <code>~/Library/Caches/pnpm</code>).</li>
+            <li>Hosts: <code>github.com</code>, <code>api.github.com</code>, <code>registry.npmjs.org</code> and <code>staging.polycarpic.com</code>.</li>
+            <li>One Unix socket, Colima's Docker socket.</li>
+            <li>Localhost binding is on, for test databases, dev servers and the docs and board servers.</li>
+            <li><code>enableWeakerNetworkIsolation</code> is on, so that <code>gh</code> can verify TLS while it stays sandboxed.</li>
+          </ul>
+          No <code>excludedCommands</code> entry exists: every entry would apply to every teammate as well. An excluded <code>gh</code> runs any shell command through <code>gh alias set --shell</code>, and an excluded <code>ssh</code> runs any local command through <code>-o ProxyCommand</code>.</li>
+        <li><strong>Procedures that replace an allowance.</strong>
+          <ul>
+            <li>A teammate's git identity is written outside the sandbox by the <code>PostToolUse</code> hook <code>.claude/hooks/worktree_identity.py</code>. The role comes from the hook input or the Claude process's <code>--agent-type</code>, and must be a role file in the main checkout. The write target is built from the harness's <code>cwd</code> alone. <code>cwd</code> must contain no link and have the form <code>&lt;main&gt;/.claude/worktrees/&lt;name&gt;</code>, with a strictly patterned name. The hook writes <code>&lt;main&gt;/.git/worktrees/&lt;name&gt;/config.worktree</code>, opening each folder without following a link, and writes the file by temp file and rename. It runs no git command. The files a teammate can write, the worktree's <code>.git</code> file and the admin folder's <code>gitdir</code>, are compared with fixed strings and never choose the target; any difference means no write. The teammate cannot change its identity afterwards, because <code>config.worktree</code> is protected.</li>
+            <li>Staging reads over SSH are <code>!</code> commands typed by the Principal: the sandbox hides <code>~/.ssh</code> and blocks the key agent.</li>
+            <li>A teammate removes its own worktree with <code>ExitWorktree</code>. A worktree left behind is removed by the lead, or by a <code>!</code> command when the sandbox refuses it.</li>
+            <li>Pushes never use <code>-u</code>.</li>
+            <li>From a linked worktree, test-run records go to a pending file inside the worktree. The test-run hook moves them into the main checkout's file and refuses a symlinked file or folder.</li>
+          </ul></li>
+        <li><strong>Not a security boundary.</strong> The sandbox stops a careless write, not a session that means to get out. Hooks, Claude's file tools, Claude Code's own worktree commands and the Principal's <code>!</code> commands run outside it. The open limits below are not accepted risks; each waits for the Principal's decision.</li>
+        <li><strong>Open limits (not accepted).</strong>
+          <ul>
+            <li><strong>Docker.</strong> A command that starts a container can mount any folder Colima shares and write there, and with Colima's default the shared folder is the whole home folder. It can also reach any host, because container traffic does not pass the sandbox's host list. Listing Colima mounts without the home folder would close the file route; the network route stays.</li>
+            <li><strong>The shared pnpm store is writable.</strong> A command can rewrite cached package files and their index, which other checkouts then install. A store per checkout would close this; it needs the image build to keep the store out of <code>/app</code>.</li>
+            <li><strong>The GitHub token is readable.</strong> <code>git credential fill</code> returns it from the keychain, and <code>github.com</code> accepts uploads, so a command can send it, or any file it can read, off the machine.</li>
+            <li><strong>Localhost servers act for the caller.</strong> The board (8766) and docs (8765) servers accept POSTs that create or change issues and doc comments in the checkout they serve. A sandboxed <code>curl</code> with the right <code>Host</code> header and no <code>Origin</code> passes their guards.</li>
+            <li><strong>Pulled code runs outside the sandbox.</strong> Code a teammate commits under <code>.claude/hooks/</code>, <code>.githooks/</code>, or in the scripts that hooks call runs unsandboxed once the lead pulls it. The controls are the push guard's <code>paths:</code> check and review.</li>
+            <li><strong>The metrics commit runs outside the sandbox.</strong> The test-run hook runs <code>git commit</code> in the main checkout's nested <code>process/cairn/metrics</code> worktree. That worktree's admin folder, under the main <code>.git</code>, is in a part of <code>.git</code> a sandboxed command can write. A <code>config.worktree</code> there holding, for example, <code>core.fsmonitor</code> would run its command outside the sandbox on the next metrics commit. What stops it today is the sandbox's protection of <code>config.worktree</code> files, which refuses a teammate's write to its own. That it also refuses the metrics admin folder is unmeasured. The sandbox-on probe check T1c (writes to that folder's <code>config.worktree</code>, <code>HEAD</code> and <code>index</code>) gates the switch-on: if any of them is not refused, the sandbox is not switched on until this is closed.</li>
+            <li><strong>Outside the worktree.</strong> Before <code>EnterWorktree</code> and after <code>ExitWorktree</code>, a teammate's working folder is the main checkout, so its shell can write there.</li>
+          </ul></li>
+        <li><strong>Not in force yet.</strong> The block and the identity hook reach <code>.claude/settings.json</code> by the Principal's commit and a restart of Claude Code (POLY-224). Until then, every procedure above holds with the sandbox off.</li>
+        <li><strong>Lives at:</strong> <code>.claude/settings.json</code>, <code>process/cairn/reviews/POLY-224/sandbox-block.json</code>, <code>.claude/hooks/worktree_identity.py</code>, <code>.claude/hooks/test_run_record.py</code>, <code>scripts/cairn/run_tests.py</code>, the worktree protocol block in <code>.claude/agents/*.md</code>, <code>/merge-pr</code> § 7, <code>process/WORKFLOW.md</code> → Sandbox for teammate shells.<br><strong>Tested by:</strong> <code>tests/workflow/test_poly224_sandbox_block.py</code> (the block, key by key) and the identity, protocol, skill-text and test-record tests, including a planted <code>.git</code> pointer and planted symlinks. With the sandbox on: <code>scripts/sandbox/probe.py lead</code> and <code>probe.py teammate</code>, which run each refusal and each allowance and exit 2 while the sandbox is off.</li>
+      </ul></li>
   </ul>
 </section>
 

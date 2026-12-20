@@ -60,10 +60,10 @@ Doc PDFs live at `docs/<DOC>/<DOC>.pdf` and are committed to the repo so they re
 If the branch edits any tracker file, run `scripts/cairn/cairn check` first (it prints `ok`).
 
 ```bash
-git push -u origin HEAD
+git push origin HEAD
 ```
 
-Then `gh pr create` with:
+No `-u`: it writes the shared `.git/config`, which the shell sandbox refuses. Then `gh pr create --head <branch>` (the branch you just pushed, so it needs no upstream) with:
 - **Title:** matches the most recent *source* commit's subject (or summarize if multiple commits)
 - **Body:** include
   - A `## Summary` section (2–3 bullets — what changed and why)

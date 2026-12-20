@@ -1,16 +1,16 @@
 ---
 id: POLY-224
 title: Sandbox for teammate shells
-status: backlog
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: []
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/275
 created: 2026-12-14
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 ## Why
@@ -32,14 +32,14 @@ Not run under the sandbox: `tests/db`, the e2e suite, `scripts/export-pdf.sh`.
 
 ## Acceptance criteria
 
-- [ ] A teammate's commits carry its role name with the sandbox on (for example identity through `GIT_AUTHOR_*` / `GIT_COMMITTER_*` in the worktree protocol), pinned by `tests/workflow/test_agent_git_identity.py`.
-- [ ] `pnpm install`, `gh`, `git push -u`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception.
-- [ ] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on.
-- [ ] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not.
-- [ ] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test).
-- [ ] A teammate's shell write to the main checkout's `.claude/agent-memory/` is refused, as its Write tool is (from POLY-254).
-- [ ] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit.
-- [ ] seceng records the residual risk in SECURITY: Colima mounts the home folder, so Docker access is a write route the sandbox does not close.
+- [ ] A teammate's commits carry its role name with the sandbox on (for example identity through `GIT_AUTHOR_*` / `GIT_COMMITTER_*` in the worktree protocol), pinned by `tests/workflow/test_agent_git_identity.py`. — waits for the Principal's switch; probe id T1, T1b (hook and protocol text pinned now by N2, N3)
+- [ ] `pnpm install`, `gh`, `git push -u`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception. — waits for the Principal's switch; probe id L7, L7b, L8, L10, L10b, L11, T7 (text pinned now by N4, N4a, N5)
+- [ ] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on. — waits for the Principal's switch; probe id L9 (plus the manual suite runs)
+- [ ] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not. — waits for the Principal's switch; probe id MANUAL S10 (the block's `false` is pinned now by N1)
+- [ ] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test). — waits for the Principal's switch; probe id T2 (`scripts/sandbox/probe.py`; its sandbox-off behaviour pinned by N6)
+- [ ] A teammate's shell write to the main checkout's `.claude/agent-memory/` is refused, as its Write tool is (from POLY-254). — waits for the Principal's switch; probe id T3
+- [ ] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit. — waits for the Principal's switch; probe id L13 (the WORKFLOW half is pinned now by N4a)
+- [x] seceng records the residual risk in SECURITY: Colima mounts the home folder, so Docker access is a write route the sandbox does not close. — C-99's Docker limit, `docs/SECURITY/index.html` @ b3d598ecb (read; no test)
 
 ## Notes
 
@@ -53,3 +53,49 @@ Two more cases for this issue, both disclosed by the teammate, 2026-12-16. In ea
 - POLY-209, backend-lead: `echo` into the shared backend-lead `MEMORY.md`.
 - POLY-212, architect: `sed` on the shared architect `MEMORY.md`. The lead restored the line.
 Counter-example: frontend-lead on POLY-212 was refused the same kind of write, did not retry it, and reported it. Shared agent memory is the common target, so a ruled way to hand a memory to the lead would remove most of the pull.
+
+### @team-lead — 2026-12-20
+
+Feature started. Branch: `feature/poly-224-sandbox-for-teammate-shells`. Plan, under the Principal's POLY-D grant of 2026-12-20. Tier: Full gates with seceng as the ruling's author (the change is permissions and a security boundary; there is no architecture in it, so no architect).
+
+Two stages, because switching the sandbox on is a settings change and a restart of Claude Code, both the Principal's:
+1. Now, sandbox off: seceng's ruling on the settings block and on each of the six breakages (an allowance, a named exception, or a changed procedure); the build of everything that does not need the switch (identity through the environment, the refusal check as a script, WORKFLOW's text, the settings block written out as text); qa's tests; seceng's review. This merges as one PR with the issue left in review.
+2. After the Principal runs the one command and restarts: a fresh session runs the proofs that need the sandbox on (criteria 2, 3 and 5), the Principal commits `.claude/settings.json`, and the issue closes.
+
+No teammate and not the lead edits `.claude/settings.json` or `.claude/settings.local.json`.
+
+Fourth shell-write case, disclosed by the teammate, 2026-12-20 (POLY-231, qa-engineer): its Write to the main checkout's `.claude/agent-memory/qa-engineer/` was refused, and a Bash append sent in the same batch added one index line to the main `MEMORY.md`. The line matched the memory file saved in its worktree, so the lead kept it and carried the file with `carry_agent_memory.py`.
+
+### @team-lead — 2026-12-20
+
+Lead's calls on the ruling at c487e7137 (14 rulings, S1 to S14):
+1. S12 (test-run records from a worktree) is in this loop's scope. Without it a teammate's gate runs vanish from the scorecard the day the sandbox goes on.
+2. Everything this PR merges must work in both states: sandbox off with the new hook not yet registered (today), and sandbox on with it registered. Two hook lines and the `sandbox` block reach `.claude/settings.json` only by the Principal's command, after the merge. So:
+   - S4 protocol text: the teammate reads `git config --worktree --get user.name` after `EnterWorktree`. If it is its own role, go on. If it is absent, set it as today; if that set is refused, stop and report. seceng confirms or corrects this form in one addendum.
+   - S8 teardown text: the `!` command is the fallback when the lead's own `git worktree remove` is refused; with the sandbox off the lead removes a left-behind worktree itself, as today.
+3. The hook registration for `worktree_identity.py` is written as text in `process/cairn/reviews/POLY-224/settings-lines.md`, beside `sandbox-block.json`. No teammate edits a settings file. A refused write under `.claude/hooks/` is reported, not retried.
+4. P1, P2, P3 and the store-per-checkout option are the Principal's; the lead brings them. SECURITY states R-SBX-1 to 6 as open limits, not as accepted risks, until the Principal signs.
+5. T7 (`ExitWorktree` with `action: "remove"` after pushed commits) is measured at this loop's own teardown.
+
+### @qa-engineer — 2026-12-20
+
+Validate (qa-engineer, POLY-224b). The sandbox is off, so this covers the "Now" column only.
+
+| Axis | Result | Evidence |
+|---|---|---|
+| Red tests N1–N7 before the build | red, 43 failures and 0 errors in 206 tests, measured on base f2161f38c; the build landed first, so the red commit went in rebased (f84384f07 → 0fbfa4773) | `process/cairn/reviews/POLY-224/test-seams.md` |
+| N1–N7 on the build | green, 236 tests in 11 touched files | e6cc928ce |
+| Each guard red on a planted fault | yes, every N row; each R3 rule red alone; two pairs red only together | `process/cairn/reviews/POLY-224/plants.md` @ 9bc9027b0 |
+| Review cases F1, F2, F6, R1, R2, R3 | pinned | same file |
+| F1 (symlinked pending file, symlinked `metrics/`) and F2 (`.git` pointer to the main `.git`, to another admin folder), with only the two hooks swapped | red with the 9a77e1087 hooks; green with the 2f31d44a2 hooks and at HEAD | hook-level cases in `test_poly224_pending_test_runs.py` and `test_poly224_worktree_identity_hook.py` |
+| Tests that read POLY-224 review files | moved to LEDGER_TESTS (lead's call), with the `anchor.test.ts` and boundary pins updated; anchor vitest 65/65 | this sha |
+| PT-82/PT-107 pins changed to S12 | five cases in `test_worktree_metrics_path_resolution.py` | 0fbfa4773 |
+| `.claude/settings.json` untouched, no `sandbox` key | N1 passes in both states | e6cc928ce |
+| Sandbox-on rows (L, T, MANUAL) | not run: they wait for the Principal's switch | ids on each criterion |
+
+Criteria: 8 ticked (a doc read). The other seven wait for the switch, and each one names its probe ids.
+Not run: the full suite (the lead's gate) and any container suite (this loop has none).
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/275 (stage 1). The issue stays in review after the merge. Stage 2, in a fresh session: the Principal runs the command in `process/cairn/reviews/POLY-224/settings-lines.md` and restarts Claude Code; the lead merges that settings PR after CI, runs `scripts/sandbox/probe.py lead`, has one throwaway teammate run `probe.py teammate`, runs `tests/db`, the e2e suite and `export-pdf.sh`, and closes the issue when the seven waiting criteria are ticked. Gates before the sandbox counts as on: T1c refused; T1 shows the identity written. Open for the Principal: P1 (Colima mounts), P2 (`strictAllowlist`), P3 (the open limits in SECURITY C-99), and the store-per-checkout option.

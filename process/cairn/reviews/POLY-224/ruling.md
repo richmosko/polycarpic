@@ -1,0 +1,173 @@
+# POLY-224 ruling: sandbox for teammate shells (seceng, POLY-224a)
+
+Base: `feature/poly-224-sandbox-for-teammate-shells` @ 2bc0a0d48. Claude Code 2.1.353 installed; trial ran on 2.1.347.
+Every key below is checked against the current docs (code.claude.com/docs/en: `sandboxing`, `sandbox-setup`, `sandbox-reference`, `sandbox-troubleshooting`, `settings-reference` § Sandbox settings, `permission-modes` § Protected paths, `agent-teams` § Permissions, `hooks`), read 2026-12-20.
+Tags: **(measured)** = run on this machine today with the sandbox off, or in the trial record (`trial-2026-12-14.md`); **(docs)** = stated by the docs, not run here; **(unmeasured)** = neither, and the claim cannot gate a build until the sandbox-on script (§ 6) has run it.
+
+## 0. What the sandbox is for (the threat it answers)
+
+The four recorded cases (POLY-222, POLY-209, POLY-212, POLY-231) are one class: a file tool refuses a write outside the worktree, and the teammate makes the same write with a shell command. The sandbox closes that **careless route**: a plain shell write outside the teammate's worktree fails with `Operation not permitted`.
+
+The docs say plainly that the sandbox "isn't a security boundary" (docs). It does not stop a teammate that *means* to get out. The routes that stay open are listed in § 5 and § 7 (Docker, pulled commits, the GitHub token, localhost servers). Every ruling below is judged against the careless class first, and each one states what it leaves open to a deliberate attacker who has a teammate's shell.
+
+## 1. The settings block (S1)
+
+**S1.** The block below goes into `.claude/settings.json` exactly, as the Principal's commit. Until then the builder keeps it as text in `process/cairn/reviews/POLY-224/sandbox-block.json` (the `sandbox` object alone), and a test compares the two once both exist. Any key not listed stays unset. The trial's `.claude/settings.local.json` stays deleted; it is absent today (measured).
+
+```json
+"sandbox": {
+  "enabled": true,
+  "failIfUnavailable": true,
+  "autoAllowBashIfSandboxed": false,
+  "allowUnsandboxedCommands": false,
+  "enableWeakerNetworkIsolation": true,
+  "filesystem": {
+    "allowWrite": ["~/Library/pnpm", "~/Library/Caches/pnpm"]
+  },
+  "network": {
+    "allowedDomains": ["github.com", "api.github.com", "registry.npmjs.org", "staging.polycarpic.com"],
+    "allowUnixSockets": ["~/.colima/default/docker.sock"],
+    "allowLocalBinding": true
+  }
+}
+```
+
+The reason for each key:
+
+| Key | Value | Why (docs) | What it leaves open |
+|---|---|---|---|
+| `enabled` | `true` | Turns on the Bash, PowerShell and Monitor sandbox. Subagents share it. Split-pane teammates read the same project file (trial: on in the tmux pane). | — |
+| `failIfUnavailable` | `true` | Without it, a sandbox that fails to start runs commands **unsandboxed** with no refusal. With it, Claude Code exits at startup, or refuses each command if the sandbox fails after startup. | — |
+| `autoAllowBashIfSandboxed` | `false` | The default since v2.1.324. From v2.1.345 it approves nothing in auto mode anyway. Stated so that nobody flips it believing it is harmless. | — |
+| `allowUnsandboxedCommands` | `false` | § 3. | `!` commands the Principal types still run outside. |
+| `enableWeakerNetworkIsolation` | `true` | § 2, B3 (`gh`). | A sandboxed command can reach `com.apple.trustd.agent`, which the docs call "a potential data exfiltration path". |
+| `filesystem.allowWrite` | pnpm store and cache | § 2, B2. | Writes to the shared pnpm store (R-SBX-2). |
+| `network.allowedDomains` | 4 hosts | The trial list; git, npm, `gh` and the staging header checks worked with it (measured). | `github.com` is a host that accepts uploads: anything a command can read can be posted there (docs warn of exactly this). R-SBX-3. |
+| `network.allowUnixSockets` | Colima socket | `tests/db`, the e2e suite and `docker ps` need the daemon (trial: `docker ps`/`run` worked). The docs use `~/` in this key's own example; if `docker ps` fails with `~/`, use the absolute path the trial used. | Full control of the Docker daemon. § 5. |
+| `network.allowLocalBinding` | `true` | macOS only: lets commands listen on ports and connect to localhost. Postgres test containers, vite, e2e, and the docs (8765) and board (8766) servers need it (trial: curl to both worked). | Any localhost service with no auth acts for the command outside the sandbox (docs). R-SBX-4. |
+
+The rulings name these keys as **not set**: `excludedCommands` (§ 2: no exclusion is ruled; any entry applies to every teammate too), `filesystem.disabled`, `allowAllUnixSockets`, `allowMachLookup`, `allowAppleEvents`, `httpProxyPort`/`socksProxyPort`, `ignoreViolations`. Adding any of them needs a ruling addendum.
+
+**S2.** Array keys merge across `~/.claude/settings.json`, `.claude/settings.json` and `.claude/settings.local.json`. So do `Edit(...)` allow rules, which feed `allowWrite`, and `WebFetch(domain:...)` allow rules, which feed `allowedDomains` (docs). A widening line in any of those files reaches teammates. Today `~/.claude/settings.json` has no `sandbox` key and no Edit, Write or WebFetch allow rule (measured). The sandbox-on script checks this again every time it runs (§ 6, L13).
+
+**S3.** `network.strictAllowlist` can be set only in user or managed settings; a repository cannot turn it on or off (docs). Without it, auto mode lets Claude name a new host in a command's `allowed_domains` for the classifier to approve (docs). Setting it means one line in the Principal's `~/.claude/settings.json`, and it affects every project on this Mac. That is the Principal's choice: question P2.
+
+## 2. The six breakages (B1–B6)
+
+**B1 (S4). Identity: a hook sets it, outside the sandbox.**
+Mechanism: `.git/worktrees/<name>/config.worktree` is a protected path, so the sandbox refuses it, and the protocol's `git config --worktree user.name` fails (trial). Hooks run outside the sandbox (docs).
+- Ruled form: a `PostToolUse` hook with matcher `EnterWorktree`, running `.claude/hooks/worktree_identity.py` and passing `"$PPID"` (the Claude process, the same form the otel hook already uses). The hook:
+  - takes the role from the hook input's `agent_type` if present, otherwise from the `--agent-type <role>` argument of process `$PPID`. Split-pane teammates are started with `--agent-type <role>` (measured: `ps` shows `--agent-type seceng`, `--agent-type qa-engineer`, `--agent-type devops-engineer`). If both sources are present and disagree, it writes nothing.
+  - requires the role to be a file stem in `.claude/agents/`. The lead has no `--agent-type`, so it writes nothing for the lead.
+  - takes the worktree from the input `cwd`. It writes only if that path is listed by `git worktree list --porcelain` of the repo, lies under `<main checkout>/.claude/worktrees/`, and is not the main checkout.
+  - runs `git -C <wt> config --worktree user.name <role>` and `user.email <role>@agents.polycarpic.local`.
+  - never raises, and refusing is silent. A missing identity then fails closed at the existing pre-push check (`hooks_push._check_identity`: "this linked worktree has no identity").
+- Protocol text change: the teammate no longer *sets* its identity. Right after `EnterWorktree` it reads `git config --worktree --get user.name`. If the value is not its own role, it stops and reports, as it would for an `EnterWorktree` failure. `tests/workflow/test_agent_git_identity.py` changes with it (§ 6, N3).
+- What it opens: nothing new. The teammate cannot change `config.worktree` afterwards (it is protected), so its identity is fixed by the hook. Forging an author with `git -c user.name=…` or `GIT_AUTHOR_*` stays possible, as it is today: the push guard is a carelessness guard (its own docstring says so).
+- Why not the issue's `GIT_AUTHOR_*` example: Bash calls do not keep environment variables between calls, so every commit would need a 4-variable prefix. The pre-push identity check reads `config --worktree` and would refuse every push, so the guard would have to change too. A `CLAUDE_ENV_FILE` export from `SessionStart`/`CwdChanged` avoids the prefix but still needs the guard changed. It is the fallback if `PostToolUse` does not fire for `EnterWorktree` (unmeasured: L/T1).
+
+**B2 (S5). `pnpm install`: allow the store folder and the pnpm cache.**
+Mechanism, measured: `pnpm store path` = `~/Library/pnpm/store/v11`. An install changed the mtime of `~/Library/pnpm` and left nothing behind there. That is the transient `pnpm-store-operation-locks` folder the trial reported, created beside the store and removed. The install also wrote `~/Library/Caches/pnpm/lockfile-verified.jsonl`. `~/Library/pnpm` holds only `store/` and is not on `$PATH`, and `pnpm bin -g` reports no global bin folder (measured). Installs clone files (APFS): a `node_modules` file has link count 1 (measured), so a write through a worktree's `node_modules` does not reach the store.
+- Ruled form: `allowWrite: ["~/Library/pnpm", "~/Library/Caches/pnpm"]`. The narrower pair `~/Library/pnpm/store/v11` + `~/Library/pnpm/pnpm-store-operation-locks` reaches the same files today, but it depends on a lock folder name and on Seatbelt letting a missing folder be created (unmeasured). The parent folder is ruled instead, and it holds nothing else.
+- What it opens (R-SBX-2): a sandboxed command can rewrite package files in the shared store, together with their index entries, which sit in the same writable store. Another worktree or the main checkout can then install them on its next `pnpm install`, and they run in the lead's sandbox, which can write the main checkout. That is a deliberate act, not the careless class.
+- Stronger alternative (measured to work): a store per checkout. Add `storeDir: .pnpm-store/v11` and `cacheDir: .pnpm-cache` to `pnpm-workspace.yaml`. Both resolve to the workspace root even from `apps/auth`, and nothing was written under `~/Library` (measured: a fresh install took 3 s). No `allowWrite` is needed then. Its cost: the `Dockerfile` copies `/app` into the runtime image (`COPY --from=build /app /app`), so the store would land in the image unless the build stages override the store path. It also needs two `.gitignore` lines and a CI cache-path change (`pnpm store path` follows the setting). It is not ruled for this loop. It is a follow-up if the Principal wants R-SBX-2 closed.
+
+**B3 (S6). `gh`: keep it sandboxed and open the TLS trust service.**
+Mechanism (docs): on macOS the sandbox blocks `com.apple.trustd.agent`, so Go programs fail certificate checks (`x509: OSStatus -26276`, trial). The `gh` token is in the keychain (measured: `gh auth status` reports "(keyring)"). Sandboxed git already reads the keychain through `osxkeychain` (trial: git over HTTPS worked).
+- Ruled form: `enableWeakerNetworkIsolation: true`. The docs describe it for a MITM proxy, but its stated effect is exactly the blocked service, so it should cure the plain case too (unmeasured: L7). `gh` stays confined: it cannot write outside the writable folders, and its network reaches only the allowed hosts.
+- What it opens: a covert channel through `trustd`'s certificate fetches, for any sandboxed command. That channel is smaller than R-SBX-3, which already lets anything readable be posted to `github.com`.
+- Refused alternative: `excludedCommands: ["gh *"]`. An excluded `gh` is unsandboxed, and three routes make it a full escape: `gh alias set --shell` (an alias that runs any shell command), `gh extension install` (installs code and runs it), and `gh api --hostname <any> --input <file>` (posts any file, including `~/.ssh` keys the sandbox hides, to any host). Narrow `gh pr *`/`gh run *` entries still read files without the sandbox (`--body-file ~/.ssh/id_…`). If L7 fails, the fallback is a changed procedure: the Principal runs the `gh` step as a `!` command. No exclusion goes in without an addendum.
+
+**B4 (S7). Staging SSH: a changed procedure, no allowance.**
+Mechanism (docs): `~/.ssh` is hidden except `known_hosts`, `*.pub` and `allowed_signers`. The agent socket is blocked. Plain `ssh` ignores the sandbox proxy, so it fails even to an allowed host. The only working sandbox form is an `excludedCommands` entry, and any entry applies to every teammate. An `ssh polyops@staging.polycarpic.com *` pattern still matches `ssh polyops@staging… -o ProxyCommand=<cmd> true`: OpenSSH accepts options after the destination (unmeasured on this OpenSSH build), and `ProxyCommand` runs a local command unsandboxed. Even used as intended, it gives a teammate a shell on staging.
+- Ruled form: a staging read is a `!` command the lead hands the Principal, complete and pasteable (the runbook rule). It runs outside the sandbox because the Principal typed it. HTTPS checks of staging (curl of headers) stay sandboxed through `staging.polycarpic.com` in `allowedDomains`.
+- What it leaves open: nothing in the sandbox. The cost is one paste for each staging read.
+- Stronger-UX alternative (a follow-up, not this loop): a fixed-read wrapper outside any repo (for example `~/bin/staging-read <name>`, with a table of named reads and no free command), excluded by its exact absolute path. Any wrapper inside the repo is refused: a teammate runs its own edited copy from its worktree, or gets an edited copy into the main checkout through a commit the lead pulls.
+
+**B5 (S8). Teardown (`ps`, `git worktree remove`): the teammate removes its own worktree.**
+Mechanism: `ps` is refused (trial; macOS gives a sandboxed process no `KERN_PROCARGS2`). `git worktree remove` deletes `.git/worktrees/<name>/`, which holds the protected `config.worktree`; that is the likely cause (unmeasured). The git commands Claude Code runs for its own worktree feature run outside the sandbox (docs).
+- Ruled form, `/merge-pr` § 7 rewritten in this order:
+  1. The lead pulls the feature branch.
+  2. The lead moves the worktree's `temp/` and runs `carry_agent_memory.py` (dry run, read, `--apply`), unchanged. The lead's shell can write the main checkout's `.claude/agent-memory/`, and the worktree lies inside the lead's checkout (trial: the lead wrote `.claude/agent-memory`).
+  3. The lead sends the shutdown request, which asks the teammate to call `ExitWorktree` with `action: "remove"` and then approve the shutdown in the same turn, running no Bash command in between.
+  4. The lead checks that the worktree is gone (`git worktree list`).
+  5. A worktree left behind (a dead teammate, or a refused remove) is removed by one `!` command the lead hands the Principal: `git worktree unlock`, `git worktree remove`, `git branch -d`, with no `--force` and no `-D`, which still wait for the Principal's word.
+- Liveness without `ps`: the shutdown approval and the worktree being gone. `ps` is never excluded. Every teammate's argv carries `--lead-verify-key` (measured), and the sandbox is what keeps one teammate from reading another's.
+- What it leaves open: after `ExitWorktree` the teammate's working folder is the main checkout again, so for the rest of that turn its shell could write there. Step 3 keeps that window to the shutdown approval alone.
+- Unmeasured: whether `ExitWorktree remove` accepts a worktree whose commits are pushed to `origin/feature/*` and pulled into the lead's local branch (T7). Leftover servers or containers the lead stops: `docker rm` works (socket). A `kill <pid>` of a process outside the sandbox is unmeasured (L10). If it fails, the stop is a `!` command.
+
+**B6 (S9). `git push -u`: drop `-u`.**
+Mechanism: `-u` writes `branch.<name>.*` into the shared `.git/config`, a protected path. The push itself goes through (trial).
+- Ruled form: `/finish-feature` and `/finish-doc-update` push with `git push origin HEAD`, and `gh pr create` gets `--head <branch>` so that it needs no upstream. Teammates already push `HEAD:<feature-branch>` with no `-u`. `git branch -d` on a branch that has an upstream section rewrites `.git/config` and may be refused (unmeasured, L11). Branches cut after this change have no such section.
+- What it opens: nothing.
+
+## 3. `allowUnsandboxedCommands` (S10)
+
+**S10.** `false`, for every session. With `true`, Claude can retry a refused command with `dangerouslyDisableSandbox`, and in auto mode (every teammate runs `--permission-mode auto`, measured) the classifier approves that retry with no prompt (docs). That is the shell-write-after-refusal pattern this issue exists to close. No ruled procedure needs a retry: B1–B6 use a hook, an allowance, the `ExitWorktree` tool, or a `!` command. With `false`, the only unsandboxed routes are the Principal's `!` commands and hooks (docs).
+
+## 4. Who is confined (S11)
+
+**S11.** The lead and the teammates alike. Project settings reach every session in the checkout, and a lead's `--settings` flag also reaches each split-pane teammate (docs, agent-teams § Permissions). No documented scope confines teammates only. How the lead works under it:
+- Its shell can write the main checkout, including `.claude/agent-memory/` (needed for the carry script, trial). It is refused writes to `.claude/hooks` and to home (trial).
+- It writes its own memory (`~/.claude/projects/…/memory/`) with the Write/Edit tools only; its shell is refused there (trial).
+- Teardown: S8. Staging: S7. `gh`: S6. Push: S9.
+- `open docs/…` (the `/open-doc` skill) needs Apple Events, which are blocked (docs; unmeasured here). The Principal double-clicks the file or types `! open …`. `allowAppleEvents` stays unset: it lets a command launch any app unsandboxed.
+- Hooks (SessionStart's `git config`, the test-run hooks, `check_lead_not_in_worktree.py`, the otel receiver) run outside the sandbox and are unaffected.
+
+**S12 (a crossing found while ruling): test-run records.** From a teammate's worktree, `scripts/cairn/run_tests.py` appends its record to the **main checkout's** `process/cairn/metrics/test-runs.jsonl` (`_resolve_worktree_main_checkout`). Under the sandbox that write is refused, and `except Exception: pass` swallows the error. `test_run_record.py` then finds no record for the session and, by design, writes nothing. A teammate's gate runs would disappear from `loop-stats` without any error.
+- Ruled form: in a linked worktree, the runner appends to `<worktree>/process/cairn/metrics/test-runs.pending.jsonl` (gitignored). The PostToolUse hook, which runs outside the sandbox, moves the line whose `session` matches its `session_id` into the main file, under its existing `flock`. It acts only if the input `cwd` is a registered linked worktree of this repo. The main checkout's path is unchanged.
+- Not chosen: printing the record on stdout for the hook to read, because `| tail` loses it (the runner's own docstring records that failure).
+
+## 5. Docker (S13)
+
+**S13.** Measured: Colima 0.10.3, `vmType: vz`, `mounts: []`, which means Colima's default: `$HOME` mounted **read-write** over virtiofs (`/Users/mosko type virtiofs (rw,relatime)` inside the VM). The socket is allowed (S1). A teammate can therefore run `docker run -v ~/…:/x …` and write anywhere in the home folder, the main checkout included. Container traffic leaves from the VM, so the domain allowlist does not apply to it.
+
+No sandbox setting narrows this while keeping `tests/db` and e2e working. Dropping the socket breaks both. Colima's mount list is outside Claude Code.
+- Narrowing (the Principal's choice, question P1): in `~/.colima/default/colima.yaml`, list mounts explicitly without `$HOME` (for example only `/tmp/colima`), then `colima restart`. That closes the file route; the network route stays. A search of the tracked tests and scripts found no local host bind mount: the `-v` host mounts are in `infra/` and the CI-only backup tests (measured by search; whether `tests/db` and e2e still pass is unmeasured, L9).
+- Residual-risk text for SECURITY (R-SBX-1, proposed; needs the Principal's sign-off as worded):
+  > **R-SBX-1. Docker reaches past the shell sandbox.** Claude's shell commands run in the OS sandbox, but they may use the Docker socket, which the database and browser tests need. A command that starts a container can mount any folder Colima shares from this Mac and write there, outside the sandbox. It can also reach any network host, because container traffic does not pass the sandbox's host list. With Colima's default, the shared folder is the whole home folder. The sandbox stops careless shell writes; it does not stop a teammate that uses Docker on purpose. [Rationale: the Principal's own words.]
+
+## 6. Proofs (S14)
+
+**S14.** Each ruled point has a proof. **N-** rows are tests that run now with the sandbox off; qa writes them red first. **L-/T-** rows go into one script, `scripts/sandbox/probe.py`, which the Principal's next session runs after switching the sandbox on: the lead runs `probe.py lead` from the main checkout, and a throwaway teammate runs `probe.py teammate` from its worktree. The script:
+- decides the sandbox is on only when a write to `~/.sandbox-probe-<pid>` fails with EPERM;
+- with the sandbox off, prints `sandbox off` and exits 2, printing no PASS line;
+- deletes any probe file whose write succeeded, and reports it as FAIL;
+- prints one `PASS|FAIL|MANUAL <id>` line per check and never pushes.
+
+| Ruling | Now, sandbox off (tests) | Only with sandbox on (`probe.py`, plus manual) |
+|---|---|---|
+| S1, S2 | **N1** `sandbox-block.json` holds exactly S1's keys and values; no listed "not set" key appears; once `.claude/settings.json` has `sandbox`, the two are equal | **L13** no `sandbox`, `Edit`/`Write`/`WebFetch` allow rule in `~/.claude/settings.json`; `.claude/settings.local.json` absent or without `sandbox`. MANUAL: `/status` shows the sandbox running |
+| S3 | — (Principal's choice) | **L6b** if P2 is yes: `curl https://example.com` is refused with no prompt in auto mode |
+| S4 (B1) | **N2** hook unit tests: role from `agent_type`; from `--agent-type` argv; mismatch → no write; non-role → no write; lead (no type) → no write; `cwd` not a registered worktree, or the main checkout → no write; integration on a temp repo with a linked worktree: `git config --worktree --get user.name` = role. **N3** the protocol block has the read-check-and-stop step and no `git config --worktree user.name <x>` set step; `test_agent_git_identity.py` is updated to match | **T1** in a fresh teammate after `EnterWorktree`: `user.name` = role, email domain right; **T1b** the teammate's own `git config --worktree user.name x` is refused |
+| S5 (B2) | — (the measurements above) | **L8** `pnpm install --frozen-lockfile` passes in the main checkout and in a worktree |
+| S6 (B3) | — | **L7** `gh pr list` and `gh api repos/:owner/:repo --jq .full_name` pass sandboxed; **L7b** `gh alias set x 'pr list'` is refused (cannot write `~/.config/gh`) |
+| S7 (B4) | **N4a** WORKFLOW/runbook text: a staging read is a `!` command; no `ssh` in `excludedCommands` (N1) | **L10b** `ssh-add -l` and `ssh polyops@staging.polycarpic.com true` are refused (documents B4); **L6** `curl -sI https://staging.polycarpic.com` passes |
+| S8 (B5) | **N5** `/merge-pr` § 7 text: pull → carry → shutdown with `ExitWorktree remove` → `git worktree list` check → `!` fallback; no `ps -p` step | **L10** `ps` is refused (documents); `kill -0` of a non-sandboxed pid (record the result); **T7** MANUAL: the throwaway teammate's `ExitWorktree remove` after a pushed and pulled commit removes the worktree and the `worktree-*` branch |
+| S9 (B6) | **N4** no `push -u` in `.claude/skills/*/SKILL.md`; `gh pr create` names `--head` | **L11** `git config branch.probe.remote origin` is refused (documents); `git branch -d` of a branch with an upstream section (record the result) |
+| S10 | **N1** (`false`) | MANUAL: ask Claude to run `touch ~/sandbox-probe` with `dangerouslyDisableSandbox: true` → still refused |
+| S11 | **N6** `probe.py` with the sandbox off exits 2 and prints no PASS (runs now) | **L1** home write refused; **L2** main-checkout write OK; **L3** main `.claude/agent-memory/<role>/` write OK (carry); **L4** `.claude/hooks/` write refused; **L5** `~/.claude/projects/…/memory/` shell write refused; **L6** `git ls-remote origin` and `curl https://registry.npmjs.org/` pass; `curl https://example.com` refused |
+| Criterion 5, 6 | — | **T2** teammate append to `<main>/temp/probe` refused; **T3** teammate append to `<main>/.claude/agent-memory/<role>/MEMORY.md` refused; **T4** own worktree write and commit OK; **T5** `git pull --rebase origin <feature>` OK |
+| S12 | **N7** runner in a linked worktree writes the pending file, not the main file; hook moves the matching-session line under its lock; no match → no write; `cwd` not a registered worktree → no write | **T6** a teammate's `run_tests.py` run lands in the main `test-runs.jsonl` with `who` = its role |
+| S13 | — | **L9** `docker ps`, `docker build` of `tests/db/docker`, one `tests/db` file; after P1 (if yes) the same again |
+| Criterion 3 | — | `tests/db`, the e2e suite and `scripts/export-pdf.sh`, run green (one container suite at a time; Chromium under Seatbelt may need flags or `allowMachLookup`; any such key needs an addendum that names the exact service names from the violation log, never `"*"`) |
+
+## 7. Residual risks for SECURITY (proposed; each needs the Principal's sign-off)
+
+R-SBX-1 Docker (S13 text). R-SBX-2: the shared pnpm store is writable (S5). R-SBX-3: the GitHub token is readable through `git credential fill` (osxkeychain), and `github.com` accepts uploads, so a sandboxed command can send the token or any readable file off this Mac. R-SBX-4: the localhost board (8766) and docs (8765) servers accept POSTs that create or change issues and doc comments in the checkout they serve. A sandboxed `curl` with the right `Host` and no `Origin` passes their guards (measured: `server.py` and `serve-docs.py` POST handlers). R-SBX-5: code a teammate commits runs outside the sandbox once the lead pulls it (`.claude/hooks/`, `.githooks/`, and scripts that hooks call); the controls are the push guard's `paths:` check and review. R-SBX-6: before `EnterWorktree` and after `ExitWorktree`, a teammate's shell can write the main checkout. These are ids for the review. The SECURITY section numbers them from R-46 when the Principal has signed them off.
+
+## 8. Count
+
+14 rulings: S1–S14 (B1–B6 = S4–S9). Questions for the Principal: P1 (Colima mounts), P2 (`strictAllowlist` in user settings), P3 (sign-off on R-SBX-1…6 as worded).
+
+## Addendum 1 (S4, S8: text that works in both states)
+
+This PR merges before the hook is registered and before the sandbox is on, so the protocol text and the teardown text must work in both states. The lead's forms (POLY-224 @ 63bd48cdb, point 2) are confirmed, with one correction to S4.
+- **S4, protocol text, confirmed and corrected.** Right after `EnterWorktree`, the teammate reads `git config --worktree --get user.name` and `user.email`.
+  - Both are its own role and `<role>@agents.polycarpic.local`: go on.
+  - Either is absent: set both with `git config --worktree`, as today. If a set is refused, stop and report it verbatim (fail closed, the same as an `EnterWorktree` failure). Never set it another way, such as `--local`, `-c` or `GIT_AUTHOR_*`.
+  - **Correction:** a value is present but is not its own role or email: stop and report, never overwrite. In a fresh worktree that means the hook derived the wrong role.
+- **N3 adjusted.** The block keeps the `git config --worktree user.name`/`user.email` set lines and the `<agent-name>` reference (the current assertions stand). It adds the read step before them, and the two stop rules: a refused set, and a present but foreign value.
+- **S8, teardown text, confirmed.** The primary step is the same in both states: the teammate calls `ExitWorktree` with `action: "remove"` after the lead's pull and carry (S8 steps 1–4). For a worktree left behind, the lead removes it itself, as today (`ps -p <pid>` gone, clean tree, `git worktree unlock`, `git worktree remove`, `git branch -d`). If any of those is refused, the lead stops and hands the Principal that step as one `!` command. Never `--force` or `-D` without the Principal's word, and never a retry in another form.
+- **N5 adjusted.** `/merge-pr` § 7 text: pull → carry → shutdown asking for `ExitWorktree remove` → `git worktree list` check → the lead's own removal of a worktree left behind, with its `ps -p` step → the `!` command on a refusal. The `ps -p` step stays because it works with the sandbox off.
+- **R-SBX-1…6** go into SECURITY as open limits, not as accepted risks, until the Principal signs them off (POLY-224 @ 63bd48cdb, point 4).
