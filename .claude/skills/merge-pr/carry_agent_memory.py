@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Carry a worktree's agent memories to the main checkout (/merge-pr step 7.2).
 
-usage: carry_agent_memory.py <worktree-root> <main-root> <role>
+usage: carry_agent_memory.py <worktree-root> <main-root> <role> [--write]
+
+Without --write nothing is written: the script lists every file it would copy
+and every index line it would add, for the lead to read first.
 
 Carries only <worktree>/.claude/agent-memory/<role>/ (any other role folder is
 refused). Each carried file must be a regular, non-dot `*.md` of at most 16 KB
@@ -50,6 +53,8 @@ def check_path(root: Path, parts: tuple[str, ...]) -> str | None:
 
 
 def main(argv: list[str]) -> int:
+    write = "--write" in argv
+    argv = [a for a in argv if a != "--write"]
     if len(argv) != 4:
         print(__doc__, file=sys.stderr)
         return 2
@@ -121,19 +126,22 @@ def main(argv: list[str]) -> int:
         return 1
     if not plans:
         return 0
-    dest_dir.mkdir(parents=True, exist_ok=True)
     main_index = dest_dir / INDEX
     current = main_index.read_text(encoding="utf-8") if main_index.exists() else ""
     add = []
+    verb = "copied" if write else "would copy"
+    if write:
+        dest_dir.mkdir(parents=True, exist_ok=True)
     for f, data, line, exists in plans:
         if not exists:
-            with open(dest_dir / f.name, "xb") as out:
-                out.write(data)
-            print(f"copied {f} -> {dest_dir / f.name}")
+            print(f"{verb} {f} -> {dest_dir / f.name}")
+            if write:
+                with open(dest_dir / f.name, "xb") as out:
+                    out.write(data)
         if not re.search(r"\]\(" + re.escape(f.name) + r"\)", current):
             add.append(line)
-            print(f"index line: {line}")
-    if add:
+            print(f"{'index line' if write else 'would add index line'}: {line}")
+    if add and write:
         sep = "" if not current or current.endswith("\n") else "\n"
         main_index.write_text(current + sep + "\n".join(add) + "\n", encoding="utf-8")
     return 0
