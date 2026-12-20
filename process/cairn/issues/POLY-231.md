@@ -1,14 +1,14 @@
 ---
 id: POLY-231
 title: Board: milestone lane order
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: frontend-lead
 labels: [tooling, cairn]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/271
 created: 2026-12-15
 updated: 2026-12-20
 ---
@@ -86,3 +86,7 @@ QA verdict at 2a7f55029: **pass**. Red tests at 4f2364b9a, before any build push
 Migrated `after:` values, checked once against the bodies (lead's decision): 1.0 [M7..M12], 1.1 [1.0], 1.2 [1.1], 1.3 [1.2], M2a [M2], M2b [M2d], M2d [M2a], M3a [M3], M4a [M4], M5 [M4a], M6 [M1], M8 [M7, M5], M9 [M7], M10 [M2b, M2c], M12 [M7]. They match the builder's seams table plus the architect's R3.
 
 Open, not blocking: the architect's nit on repo-less matching in `sortListIssues` vs `uniqueMilestoneKeys`; the `token-chart-logic.ts` comment follow-up (the lead files it).
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/271. Closes when it merges.
