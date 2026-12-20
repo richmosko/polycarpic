@@ -1,7 +1,7 @@
 ---
 id: POLY-231
 title: Board: milestone lane order
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: [tooling, cairn]
 priority: P2
 pr: null
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-20
 ---
 
 The board orders milestone lanes by a plain string sort of their ids, so `POLY-M10` to `POLY-M12` show before `POLY-M2`, done milestones sit among planned ones, and nothing reflects which milestone comes after which. Reported by the Principal on 2026-12-15.
@@ -41,3 +41,9 @@ Order the Principal asked for, as three keys:
 ## Notes
 - Tier: Standard (board client plus a new tracker field and lint), architect as the one reviewer.
 - cairn came from `project_template`; the fix is a candidate to send upstream.
+
+## Comments
+
+### @team-lead — 2026-12-20
+
+Feature started. Branch: `feature/poly-231-board-milestone-lane-order`.
