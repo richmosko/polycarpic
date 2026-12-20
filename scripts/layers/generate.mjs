@@ -34,6 +34,13 @@ export function generateConfig(layers, opts = {}) {
   const pk = layers.packages;
   const names = Object.keys(pk);
   const base = (n) => `${pk[n].dir}/**/${SRC}`;
+  // Exact paths only, in the two mode-'all' packages; anything else fails closed here rather than widening the exemption.
+  const dynamicExecuteExempt = layers.dynamicExecuteExempt ?? [];
+  if (!Array.isArray(dynamicExecuteExempt)) throw new Error('layers.json dynamicExecuteExempt must be an array of exact paths.');
+  for (const f of dynamicExecuteExempt) {
+    if (typeof f !== 'string' || /[*?[\]{}!]/.test(f)) throw new Error(`layers.json dynamicExecuteExempt: ${JSON.stringify(f)} must be an exact path, with no glob character.`);
+    if (!f.startsWith('packages/db/') && !f.startsWith('packages/auth/')) throw new Error(`layers.json dynamicExecuteExempt: ${f} is outside packages/db/ and packages/auth/.`);
+  }
 
   const elements = names.map((n) => ({ type: n, pattern: `${pk[n].dir}/**`, partialMatch: false }));
   const policies = names.map((n) => ({
@@ -156,6 +163,11 @@ export function generateConfig(layers, opts = {}) {
     rules['poly/no-require-factory'] = 2;
     rules['import-x/no-extraneous-dependencies'] = [2, { packageDir: [path.join(root, e.dir), root], devDependencies: true }];
     cfg.push({ name: `poly/restrictions/${n}`, files: [base(n)], plugins: { poly }, rules });
+    // POLY-188 (seceng ruling §1): the exact paths in layers.json dynamicExecuteExempt skip the EXECUTE check only; SET checks stay on.
+    // Adding an entry is a SECURITY change.
+    if (n === 'db' && dynamicExecuteExempt.length) {
+      cfg.push({ name: 'poly/dynamic-execute-exempt', files: dynamicExecuteExempt, plugins: { poly }, rules: { 'poly/no-session-set': [2, { mode: 'all', dynamicExecute: false }] } });
+    }
     // POLY-191 D56: a package's root named in `serverOnly` is for the listed server files alone, so client code can load only its pure subpath.
     // A later block replaces a rule whole, so it repeats this package's lists and adds the root.
     for (const [root_, importers] of Object.entries(layers.serverOnly?.[n] ?? {})) {

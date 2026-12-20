@@ -110,7 +110,8 @@ const noComputedImport = {
 // Other SET LOCAL, SET TRANSACTION and SET CONSTRAINTS pass (transaction-scoped).
 const SLOT = '\u0000';
 // POLY-131 W1: a statement start is also the text after BEGIN, THEN, ELSE, LOOP or DO (a PL/pgSQL body is one statement).
-const SESSION_SET = /(^|;|\b(?:BEGIN|THEN|ELSE|LOOP|DO)\b|\bEXECUTE\s+E?'|\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$)\s*(RESET\s+\S|SET\s+(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)\S|SET\s+LOCAL\s+(ROLE|SESSION\s+AUTHORIZATION)\b)/i;
+// POLY-188 F11: and a template slot, which Kysely's sql.raw / sql.lit interpolate as raw text.
+const SESSION_SET = /(^|;|\u0000|\b(?:BEGIN|THEN|ELSE|LOOP|DO)\b|\bEXECUTE\s+E?'|\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$)\s*(RESET\s+\S|SET\s+(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)\S|SET\s+LOCAL\s+(ROLE|SESSION\s+AUTHORIZATION)\b)/i;
 const SET_CONFIG = /(?<![A-Za-z0-9_$])"?set_config"?\s*\(/gi;
 const UESCAPE_CALL = /U&"(?:[^"]|"")*"(?:\s*UESCAPE\s*'[^']')?\s*[(.]/i;
 // POLY-131 S4 + W3: every set_config call is visited (a nested one too). It needs exactly three top-level arguments, the third the
@@ -127,6 +128,23 @@ const setConfigNotLocal = (text) => {
 };
 // LX-3 (seceng ruling R6): the quote-reading setting is refused where it is set: after SET (LOCAL, SESSION, ALTER ... SET), quoted or
 // not, and as the literal first argument of the settings function.
+// POLY-188 F8 (seceng ruling §1, SECURITY A-39): an EXECUTE at a statement start must take one plain '…' literal and ';', as the
+// migration file check's dynamic-execute does. Anchors: start of text, ';', a slot, BEGIN, THEN, ELSE, LOOP, DO, a dollar tag, and the
+// three places PL/pgSQL runs a dynamic string: IN (FOR r IN EXECUTE), QUERY (RETURN QUERY EXECUTE), FOR (OPEN c FOR EXECUTE).
+const EXECUTE_AT_START = /(?:^|;|\u0000|\b(?:BEGIN|THEN|ELSE|LOOP|DO|IN|QUERY|FOR)\b|\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$)\s*(?=EXECUTE\b)/gi;
+const EXECUTE_PERMITTED = [
+  /^EXECUTE\s+ON\b/i,
+  /^EXECUTE\s+(?:FUNCTION|PROCEDURE)\s+(?:(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")\s*\.\s*)?(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")\s*\(/i,
+  // One plain literal, '' an escape, no slot inside, then ';'.
+  /^EXECUTE\s+'(?:[^'\u0000]|'')*'\s*;/i,
+];
+const dynamicExecute = (text) => {
+  for (const m of text.matchAll(EXECUTE_AT_START)) {
+    const rest = text.slice(m.index + m[0].length);
+    if (!EXECUTE_PERMITTED.some((p) => p.test(rest))) return true;
+  }
+  return false;
+};
 const SCS_SET = /\bSET\s+(?:(?:LOCAL|SESSION)\s+)?"?standard_conforming_strings"?/i;
 const scsViaSetConfig = (text) => {
   for (const m of text.matchAll(SET_CONFIG)) {
@@ -151,9 +169,11 @@ const objectName = (c) => (c.type === 'MemberExpression' && c.object.type === 'I
 // mode 'sql': sql-tagged templates and the first argument of sql.raw / .query / .execute / .unsafe only,
 // so UI copy such as "Set your password" does not trip it. Drivers are banned elsewhere, so nothing else sends SQL.
 const noSessionSet = {
-  meta: { type: 'problem', schema: [{ type: 'object', properties: { mode: { enum: ['all', 'sql'] } }, additionalProperties: false }] },
+  meta: { type: 'problem', schema: [{ type: 'object', properties: { mode: { enum: ['all', 'sql'] }, dynamicExecute: { type: 'boolean' } }, additionalProperties: false }] },
   create(context) {
     const mode = context.options[0]?.mode ?? 'all';
+    // POLY-188: off only for the paths in layers.json dynamicExecuteExempt; the SET checks stay on there.
+    const checkExecute = context.options[0]?.dynamicExecute ?? true;
     const test = (node, text) => {
       // Comments are stripped first (quote-aware, sql-text.mjs) so a leading "-- note" or "/* c */" cannot hide the statement and a
       // marker inside a string cannot hide the rest. No /m flag: a line that merely starts with SET inside UPDATE ... SET must not match.
@@ -165,11 +185,20 @@ const noSessionSet = {
       } else if (SESSION_SET.test(text) || setConfigNotLocal(text)) {
         context.report({ node, message: 'Session-level SET is refused (ARCH §3.3, SECURITY A-39); use SET LOCAL inside the transaction.' });
       }
+      // Reported in addition to the SET checks, never in their else branch.
+      if (checkExecute && dynamicExecute(text)) {
+        context.report({ node, message: "Dynamic EXECUTE is refused (SECURITY A-39): an EXECUTE must take one plain '…' literal followed by ;, so this lint can read the statement." });
+      }
     };
     if (mode === 'all') {
       return {
         Literal: (node) => typeof node.value === 'string' && test(node, node.value),
         TemplateLiteral: (node) => test(node, sqlText(node)),
+        // POLY-188 F3: the outermost '+' is folded too; each part is still read alone above, since a slot can hide text from the fold.
+        BinaryExpression(node) {
+          if (node.operator !== '+' || (node.parent.type === 'BinaryExpression' && node.parent.operator === '+')) return;
+          test(node, foldSql(node));
+        },
       };
     }
     return {
