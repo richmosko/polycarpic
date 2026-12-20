@@ -119,6 +119,17 @@ children of 7990 Uncategorized expenses (real data holds these) would take posti
 - **SC16 Rows the migration does not reach.** P1 and P5 read live entities. Precondition: `ledger_account` holds 0 rows of a purged entity
   (the drill already expects this, `restore-lib.sh` L3A); if not 0, the migration refuses rather than leaving old-shape rows behind. And a
   postcondition over the **whole table**: no row with a group key has `parent_id IS NULL`, and no account has two group ancestors.
+  *Reachability, and why it stays a hard refusal.* No product code sets `entity.purged_at` at the tip. The only planned writer is
+  `app.purge_entity` (POLY-114, backlog). Its ruled shape sets the tombstone and deletes every row in one transaction, and asserts zero rows
+  before commit (ARCH §3.4, guard 8). `poly_purge`'s delete exception (`refuse_journal_row`, 0034:79-83) admits only a tombstoned entity's
+  rows. So a committed tombstone that still holds accounts arises only from a hand-written superuser UPDATE, as in the
+  `tests/db/chart-migration.test.ts` fixture (line 76) and the e2e `chart-templates.spec.ts` fixture. That state is a purge left half-done,
+  not data. Skipping it would leave old-shape rows that P7 and SC16's whole-table check then misread. Reshaping it would write to a tombstone.
+  So 0067 refuses, and its message names the count and says the purge is incomplete. Conditions: (a) the migration-test fixture makes its
+  tombstone the way the purge would. It deletes the entity's rows as `poly_purge` after setting `purged_at`, or it holds no tombstone, and
+  one separate test keeps a tombstone with accounts to show the refusal (red on its own message). (b) Before deploy, the lead counts
+  `ledger_account` rows on purged entities on staging and production, as for R6. If the count is not 0, the Principal is told before
+  anything is deleted. The migration never deletes them itself.
 - **Write sequence moves (no new condition, a check).** Because SC1 keeps `_95_write_seq_*` on, every reshaped entity's `entity_write_seq`
   moves, so an export or backup marker taken before reads as older than the books (R4). A test asserts the sequence moved for each
   migrated entity. A route that silenced those triggers would let a pre-reshape export pass as current.
