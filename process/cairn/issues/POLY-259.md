@@ -2,15 +2,15 @@
 id: POLY-259
 title: Tax treatments offered across entity types
 status: backlog
-milestone: null
+milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: null
 labels: []
-priority: null
+priority: P3
 pr: null
 created: 2026-12-19
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 Add account offers every tax treatment in a group's list whatever the entity type, so a Trust's investment expense group offers Corporation treatments such as Advertising. The list should offer only the treatments that fit the entity's type.
