@@ -1,7 +1,7 @@
 ---
 id: POLY-254c
 title: Memory writes: review
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: POLY-254
 blocked_by: []
