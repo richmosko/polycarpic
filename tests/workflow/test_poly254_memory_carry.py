@@ -80,11 +80,11 @@ def mem_dir(root: Path) -> Path:
     return root / ".claude" / "agent-memory" / ROLE
 
 
-def run_carry(worktree: Path, main: Path, role: str = ROLE) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), str(worktree), str(main), role],
-        capture_output=True, text=True, timeout=60,
-    )
+def run_carry(worktree: Path, main: Path, role: str = ROLE, apply: bool = True) -> subprocess.CompletedProcess:
+    # Lead decision 3 (POLY-254.md @ 44023e7bc): a run without --apply only
+    # shows the lead what it would write; --apply writes.
+    args = [sys.executable, str(SCRIPT), str(worktree), str(main), role] + (["--apply"] if apply else [])
+    return subprocess.run(args, capture_output=True, text=True, timeout=60)
 
 
 def snapshot(root: Path) -> dict:
@@ -346,12 +346,30 @@ class SecurityReviewIndexLineTests(_Fixture):
         self.assertEqual(len(lines), 1, lines)
         self.assertRegex(lines[0], line_shape("new-lesson.md"))
 
-    # F4(b)
-    def test_the_output_names_every_appended_line_and_copied_path(self):
+    # F4(b) + lead decision 3: the preview names every file and line and
+    # writes nothing; the apply run names them again.
+    def test_the_preview_names_every_file_and_line_and_writes_nothing(self):
         (mem_dir(self.wt) / "MEMORY.md").write_text(NEW_LINE + "\n", encoding="utf-8")
-        out = self.carry_ok().stdout
-        self.assertIn(NEW_LINE, out)
-        self.assertIn(str(mem_dir(self.main) / "new-lesson.md"), out)
+        (mem_dir(self.wt) / "second.md").write_text(memory("second", "another lesson"), encoding="utf-8")
+        self.assertTrue(SCRIPT.is_file(), f"no carry script at {SCRIPT}")
+        before = snapshot(self.main)
+        preview = run_carry(self.wt, self.main, apply=False)
+        self.assertEqual(preview.returncode, 0, preview.stdout + preview.stderr)
+        self.assertEqual(snapshot(self.main), before, "a preview wrote into main")
+        for needle in (NEW_LINE, "- [second](second.md) — another lesson",
+                       str(mem_dir(self.main) / "new-lesson.md"), str(mem_dir(self.main) / "second.md")):
+            self.assertIn(needle, preview.stdout)
+        applied = self.carry_ok().stdout
+        self.assertIn(NEW_LINE, applied)
+        self.assertIn(str(mem_dir(self.main) / "second.md"), applied)
+
+    def test_a_preview_of_a_refused_carry_exits_non_zero(self):
+        (mem_dir(self.wt) / "blob.bin").write_bytes(b"\0")
+        self.assertTrue(SCRIPT.is_file(), f"no carry script at {SCRIPT}")
+        before = snapshot(self.main)
+        result = run_carry(self.wt, self.main, apply=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(snapshot(self.main), before)
 
     # F6
     def test_a_name_inside_another_lines_text_does_not_count_as_indexed(self):
@@ -439,6 +457,8 @@ class MergePrCallsTheCarryTests(unittest.TestCase):
         # F5: only the teammate's own role folder is carried.
         text = MERGE_PR.read_text(encoding="utf-8")
         self.assertRegex(text, r"carry_agent_memory\.py <worktree> <main-checkout> <role>")
+        # Decision 3: the step runs the preview, then --apply.
+        self.assertRegex(text, r"carry_agent_memory\.py <worktree> <main-checkout> <role> --apply")
 
     def test_teardown_step_has_the_lead_read_what_crosses(self):
         # F4(c): the lead reads each carried file and line before the worktree
