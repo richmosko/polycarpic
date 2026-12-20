@@ -58,3 +58,5 @@ Nit, not required: `sortListIssues` matches repo-less milestones to every repo, 
 | R4 | met | `tokens.py` comment states the board order; TRACKER carries the file-less sentence |
 
 Runs: JS milestone-order and append tests 38/38; `test_milestone_order` and `test_tokens_endpoint` pass; `cairn check` ok. Not in this re-read: the `test_cairn_test_boundary` / `infra/ci/anchor.mjs` LEDGER_TESTS item qa raised with the lead; it must be green before the merge. The `token-chart-logic.ts` comment waits on the lead's follow-up issue.
+
+Property form at `2a7f55029`: it catches a bad, unknown or cyclic `after:` and any order that breaks the groups or a same-group `after:`. It does **not** catch what R3 was for, an `after:` that is missing or deleted: drop POLY-1.0's entry and every property stays green while 1.0 jumps above M7 to M12. That class is checked only by qa's one-time check at Validate and, after that, by review of each milestone edit.
