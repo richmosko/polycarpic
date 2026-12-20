@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Carry a worktree's agent memories to the main checkout (/merge-pr step 7.2).
 
-usage: carry_agent_memory.py <worktree-root> <main-root>
+usage: carry_agent_memory.py <worktree-root> <main-root> <role>
 
-Copies each regular file under <worktree>/.claude/agent-memory/<role>/ except
-MEMORY.md to the main checkout's folder, and appends an index line to the main
-MEMORY.md only when it does not already link the file. Never overwrites a
-differing main file, never follows a symlink, never replaces the main index.
-Exits non-zero before writing anything when a clash or symlink is found.
+Carries only <worktree>/.claude/agent-memory/<role>/ (any other role folder is
+refused). Each carried file must be a regular, non-dot `*.md` of at most 16 KB
+with `name:` and `description:` frontmatter. A file is copied to the main
+folder and given one index line in the main MEMORY.md unless that index
+already links it. Never overwrites a differing main file, never follows a
+symlink (any component of the path), never replaces the main index, never
+accepts a name equal to the index name or to an existing main file apart from
+case. All checks run before the first write; a failure exits non-zero and
+writes nothing. Every carried path and appended line is printed for the lead
+to read.
 """
 from __future__ import annotations
 
@@ -16,65 +21,121 @@ import sys
 from pathlib import Path
 
 INDEX = "MEMORY.md"
+MAX_BYTES = 16384
+LINE_OK = r"^- \[[^\]\n]{1,80}\]\(%s\) — [^\n]{1,200}$"
 
 
-def frontmatter(text: str, key: str) -> str:
-    m = re.search(rf"^{key}:[ \t]*(.+?)[ \t]*$", text.split("\n---", 1)[0], re.M)
+def fm(text: str, key: str) -> str:
+    head = text.split("\n---", 1)[0] if text.startswith("---") else ""
+    m = re.search(rf"^{key}:[ \t]*(\S[^\n]*?)[ \t]*$", head, re.M)
     return m.group(1) if m else ""
 
 
-def index_line(wt_index: str, name: str, body: str) -> str:
+def line_for(name: str, body: str, wt_index: str) -> str | None:
+    ok = re.compile(LINE_OK % re.escape(name))
     for line in wt_index.splitlines():
-        if f"({name})" in line:
+        if ok.match(line):
             return line
-    title = frontmatter(body, "name") or name
-    return f"- [{title}](" + name + f") — {frontmatter(body, 'description')}"
+    line = f"- [{fm(body, 'name')}]({name}) — {fm(body, 'description')}"
+    return line if ok.match(line) else None
+
+
+def check_path(root: Path, parts: tuple[str, ...]) -> str | None:
+    cur = root
+    for part in parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return f"symlink refused: {cur}"
+    return None
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
+    if len(argv) != 4:
         print(__doc__, file=sys.stderr)
         return 2
-    wt, main_root = Path(argv[1]), Path(argv[2])
-    src_root = wt / ".claude" / "agent-memory"
-    if not src_root.is_dir():
+    wt, main_root, role = Path(argv[1]), Path(argv[2]), argv[3]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", role):
+        print(f"bad role: {role!r}", file=sys.stderr)
+        return 2
+    parts = (".claude", "agent-memory")
+    problems: list[str] = []
+    bad = check_path(wt, parts)
+    if bad:
+        print(bad, file=sys.stderr)
+        return 1
+    root = wt.joinpath(*parts)
+    if not root.is_dir():
         return 0
-    plans, problems = [], []
-    for role_dir in sorted(p for p in src_root.iterdir() if p.is_dir() and not p.is_symlink()):
-        dest_dir = main_root / ".claude" / "agent-memory" / role_dir.name
-        for f in sorted(role_dir.iterdir()):
-            if f.name == INDEX:
-                continue
-            if f.is_symlink():
-                problems.append(f"symlink refused: {f}")
-                continue
-            if not f.is_file():
-                continue
-            data = f.read_bytes()
-            dest = dest_dir / f.name
-            if dest.is_symlink():
-                problems.append(f"main file is a symlink: {dest}")
-            elif dest.exists() and dest.read_bytes() != data:
-                problems.append(f"clash, main file differs, merge by hand: {dest}")
-            else:
-                plans.append((role_dir, dest_dir, f, data, dest.exists()))
+    for other in sorted(root.iterdir()):
+        if other.name != role:
+            problems.append(f"another role's folder, refused: {other}")
+    src = root / role
+    if src.is_symlink():
+        problems.append(f"symlink refused: {src}")
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
-    for role_dir, dest_dir, f, data, exists in plans:
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        if not exists:
-            (dest_dir / f.name).write_bytes(data)
-        main_index = dest_dir / INDEX
-        current = main_index.read_text(encoding="utf-8") if main_index.exists() else ""
-        if f"({f.name})" in current:
+    if not src.is_dir():
+        return 0
+    dest_dir = main_root.joinpath(*parts) / role
+    for part_dir in (main_root / ".claude", main_root.joinpath(*parts), dest_dir):
+        if part_dir.is_symlink():
+            problems.append(f"main path is a symlink: {part_dir}")
+    main_names = {p.name.casefold(): p.name for p in dest_dir.iterdir()} if dest_dir.is_dir() and not problems else {}
+    plans = []
+    for f in sorted(src.iterdir()):
+        if f.name == INDEX:
             continue
-        wt_index = role_dir / INDEX
-        line = index_line(wt_index.read_text(encoding="utf-8") if wt_index.is_file() else "", f.name,
-                          data.decode("utf-8", "replace"))
+        if f.is_symlink():
+            problems.append(f"symlink refused: {f}")
+            continue
+        if f.name.casefold() == INDEX.casefold():
+            problems.append(f"name collides with the index, refused: {f}")
+            continue
+        if not f.is_file() or f.name.startswith(".") or not f.name.endswith(".md"):
+            problems.append(f"not a memory file (*.md, no dotfile), refused: {f}")
+            continue
+        if f.stat().st_size > MAX_BYTES:
+            problems.append(f"over {MAX_BYTES} bytes, refused: {f}")
+            continue
+        data = f.read_bytes()
+        try:
+            body = data.decode("utf-8")
+        except UnicodeDecodeError:
+            problems.append(f"not UTF-8, refused: {f}")
+            continue
+        wt_index = src / INDEX
+        line = line_for(f.name, body, wt_index.read_text(encoding="utf-8", errors="replace") if wt_index.is_file() else "")
+        if not fm(body, "name") or not fm(body, "description") or line is None:
+            problems.append(f"needs name and description frontmatter within limits, refused: {f}")
+            continue
+        existing = main_names.get(f.name.casefold())
+        if existing and existing != f.name:
+            problems.append(f"name differs from main file {existing} only in case, refused: {f}")
+        elif existing and (dest_dir / existing).read_bytes() != data:
+            problems.append(f"clash, main file differs, merge by hand: {dest_dir / existing}")
+        else:
+            plans.append((f, data, line, existing is not None))
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return 1
+    if not plans:
+        return 0
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    main_index = dest_dir / INDEX
+    current = main_index.read_text(encoding="utf-8") if main_index.exists() else ""
+    add = []
+    for f, data, line, exists in plans:
+        if not exists:
+            with open(dest_dir / f.name, "xb") as out:
+                out.write(data)
+            print(f"copied {f} -> {dest_dir / f.name}")
+        if not re.search(r"\]\(" + re.escape(f.name) + r"\)", current):
+            add.append(line)
+            print(f"index line: {line}")
+    if add:
         sep = "" if not current or current.endswith("\n") else "\n"
-        main_index.write_text(current + sep + line + "\n", encoding="utf-8")
-        print(f"carried {role_dir.name}/{f.name}")
+        main_index.write_text(current + sep + "\n".join(add) + "\n", encoding="utf-8")
     return 0
 
 
