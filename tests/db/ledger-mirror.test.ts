@@ -105,7 +105,7 @@ describe('posting_date_allowed (X3, assertion 17)', () => {
   };
   it('returns true by default, for poly_journal; EXECUTE is held by poly_journal only', () => {
     const e = f.S.entity;
-    expect(must(`SET ROLE poly_journal; SELECT app.posting_date_allowed('${e}', '2026-01-01')`, f.db).rows).toEqual([['t']]);
+    expect(must(`SET ROLE poly_journal; SELECT app.posting_date_allowed('${e}', '2026-01-01'); RESET ROLE`, f.db).rows).toEqual([['t']]);
     for (const role of ['poly_app', 'poly_worker', 'poly_auth', 'poly_operator', 'poly_backup', 'poly_purge'])
       expect(must(`SELECT has_function_privilege('${role}', 'app.posting_date_allowed(uuid, date)', 'EXECUTE')`, f.db).rows[0][0], role).toBe('f');
     expect(must(`SELECT has_function_privilege('public', 'app.posting_date_allowed(uuid, date)', 'EXECUTE')`, f.db).rows[0][0]).toBe('f');

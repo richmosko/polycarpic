@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { buildWithRetry } from './build-retry.ts';
 
 export const ROOT = join(dirname(new URL(import.meta.url).pathname), '..', '..', '..');
 export const BOX = 'poly97-box:test';
@@ -33,15 +34,8 @@ let built = false;
 export function build() {
   if (built) return;
   // POLY-229: one retry. A build that failed once on ETIMEDOUT (the 240 s spawn limit, a slow base-image pull) took nine tests down without running them; a
-  // second attempt reuses the layers the first one pulled. A failure that is not a timeout is real and is not retried.
-  const args = ['build', '-q', '-t', BOX, join(ROOT, 'tests', 'infra', 'provision')];
-  let b = sh('docker', args);
-  const timedOut = (r: R) => /ETIMEDOUT/.test(r.err);
-  if (b.code !== 0 && timedOut(b)) b = sh('docker', args);
-  if (b.code !== 0) {
-    const why = timedOut(b) ? ` (ETIMEDOUT: the build timed out after 240 s, on both attempts)` : '';
-    throw new Error(`docker build tests/infra/provision failed${why}: ${b.err.slice(-600)}`);
-  }
+  // second attempt reuses the layers the first one pulled. A failure that is not a timeout is real and is not retried (build-retry.ts, its test).
+  buildWithRetry('docker', ['build', '-q', '-t', BOX, join(ROOT, 'tests', 'infra', 'provision')]);
   makeGhFixture();
   built = true;
 }

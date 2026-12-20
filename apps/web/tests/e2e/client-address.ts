@@ -17,9 +17,16 @@ export function e2eClientAddress(value: unknown): string | undefined {
   return n >= 0 && n < SPAN ? value : undefined;
 }
 
-/** 198.18.0.0 + workerIndex * 4096 + n. Throws outside the /15. */
+// POLY-187 row 42: each worker index gets STRIDE addresses, so the /15 holds SPAN / STRIDE = 128 indexes. A worker restarts with a new index
+// after each failure, so a run survives about 127 reds; at 4096 it was 32 indexes, and a run with more than about 31 reds turned every later
+// test red. One worker process numbers its own tests from 0 and the whole e2e suite is about 520 tests, so 1024 a worker is room enough;
+// a worker that outgrows it throws here instead of taking the next index's addresses.
+export const STRIDE = 1024;
+
+/** 198.18.0.0 + workerIndex * STRIDE + n. Throws when n is outside the worker's own STRIDE, or the address outside the /15. */
 export function addressFor(workerIndex: number, n: number): string {
-  const off = workerIndex * 4096 + n;
+  if (!Number.isInteger(n) || n < 0 || n >= STRIDE) throw new Error(`e2e test ${n} of worker ${workerIndex} is beyond the worker's ${STRIDE} addresses (client-address.ts STRIDE)`);
+  const off = workerIndex * STRIDE + n;
   if (!Number.isInteger(off) || off < 0 || off >= SPAN) throw new Error(`address outside the 198.18.0.0/15 range: worker ${workerIndex}, test ${n}`);
   const v = BASE + off;
   return [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255].join('.');

@@ -6,11 +6,12 @@
 //   tests/db/global-setup.ts            mkdtemp's a per-run directory and sets process.env.POLY_TEST_LOCK_DIR before returning
 //   tests/db/vitest.config.ts           `export const SERIAL: string[]` (repo-relative paths) + projects db-parallel / db-serial
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { psqlMajor, requirePsql16 } from '../db/helpers/psql-version.ts';
 import { ROOT } from './helpers.ts';
 
 const LOCK_MOD = join(ROOT, 'tests/db/helpers/bootstrap-lock.ts');
@@ -346,5 +347,41 @@ describe('POLY-143 R1: no tests/db port is derived from process.pid', () => {
       expect(got).not.toContain(heldPort);
       for (const g of got) await new Promise<void>((r, j) => { const s = net.createServer().once('error', j).listen(g, '0.0.0.0', () => s.close(() => r())); });
     } finally { await new Promise<void>((r) => held.close(() => r())); }
+  });
+});
+
+const psqlDir = mkdtempSync(join(tmpdir(), 'poly187-psql-'));
+afterAll(() => rmSync(psqlDir, { recursive: true, force: true }));
+let psqlN = 0;
+/** A stand-in psql that prints `out` for --version and exits `code`. */
+const fakePsql = (out: string, code = 0): string => {
+  const f = join(psqlDir, `psql-${psqlN++}`);
+  writeFileSync(f, `#!/bin/sh\n[ "$1" = --version ] || exit 99\nprintf '%s\\n' '${out}'\nexit ${code}\n`);
+  chmodSync(f, 0o755);
+  return f;
+};
+
+describe('POLY-187 row 2: the psql the harness runs must be 16 or later (POLY-147 R6, \\bind); stand-in psql scripts', () => {
+  it.each([['psql (PostgreSQL) 14.10 (Homebrew)'], ['psql (PostgreSQL) 15.8'], ['psql (PostgreSQL) 9.6.24']])('%s is refused, naming the version  [red if: the check is removed or the bound lowered]', (out) => {
+    expect(() => requirePsql16(null, fakePsql(out))).toThrow(`psql >= 16 is required for \\bind (found: ${out})`);
+  });
+  it.each([['psql (PostgreSQL) 16.0'], ['psql (PostgreSQL) 17.2'], ['psql (PostgreSQL) 18.1 (Homebrew)']])('%s is admitted  [red if: the bound is raised past 16, or the parse misreads the version]', (out) => {
+    expect(() => requirePsql16(null, fakePsql(out))).not.toThrow();
+  });
+  it('a psql that fails, prints no version, or is missing is refused  [red if: an unreadable version passes]', () => {
+    expect(() => requirePsql16(null, fakePsql('psql (PostgreSQL) 17.2', 1))).toThrow(/psql >= 16 is required/);
+    expect(() => requirePsql16(null, fakePsql(''))).toThrow(/psql >= 16 is required for \\bind \(found: /);
+    expect(() => requirePsql16(null, join(psqlDir, 'no-such-psql'))).toThrow(/psql >= 16 is required for \\bind \(found: .*ENOENT/);
+  });
+  it('the parse reads the major, not a minor or the build number', () => {
+    expect(psqlMajor('psql (PostgreSQL) 14.10 (Homebrew)')).toBe(14);
+    expect(psqlMajor('psql (PostgreSQL) 17.2 (Debian 17.2-1.pgdg120+1)')).toBe(17);
+    expect(psqlMajor('psql (PostgreSQL) 16beta1')).toBe(16);
+    expect(psqlMajor('')).toBe(0);
+  });
+  it('global-setup runs the check on the server it started, before anything else  [red if: the call is removed]', async () => {
+    const src = read(GLOBAL_SETUP);
+    expect(src).toMatch(/import \{ requirePsql16 \} from '\.\/helpers\/psql-version'/);
+    expect(src).toMatch(/startServer\(\);\n\s*try \{ requirePsql16\(server\.container\); \} catch \(e\) \{ stopServer\(\); throw e; \}/);
   });
 });
