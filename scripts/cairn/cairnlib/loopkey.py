@@ -51,6 +51,19 @@ def _git_out(repo_root: Path, *args: str) -> Optional[str]:
     return r.stdout if r.returncode == 0 else None
 
 
+def _git_ok(repo_root: Path, *args: str) -> bool:
+    try:
+        return subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True, timeout=10).returncode == 0
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def _merged_into_main(repo_root: Path, ref: str) -> bool:
+    """A branch whose tip is already in `main` or `origin/main` is finished work (a merged branch kept as a
+    stale ref), not an open loop (POLY-265 arch R1). Reads local refs only: no fetch, no prune."""
+    return any(_git_ok(repo_root, "merge-base", "--is-ancestor", ref, base) for base in ("main", "origin/main"))
+
+
 def _scan_working_tree(data_dir: Path) -> List[str]:
     found: List[str] = []
     issues_dir = Path(data_dir) / "issues"
@@ -95,6 +108,8 @@ def open_loop_ids(data_dir: Path, prefix: Optional[str] = None) -> List[str]:
             continue
         issue_id = f"{prefix}-{int(m.group(1))}"
         if issue_id in seen:
+            continue
+        if _merged_into_main(repo_root, ref.strip()):
             continue
         text = _git_out(repo_root, "show", f"{ref.strip()}:{rel}/issues/{issue_id}.md")
         if text is None:
