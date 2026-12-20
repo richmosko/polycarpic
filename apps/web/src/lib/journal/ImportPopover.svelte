@@ -117,9 +117,9 @@
     <div class="trail-row" class:trail-row-cr={leg.side === 'credit'} class:struck class:has-tag={!leg.bank && leg.number}>
       <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
       {#if !leg.bank && leg.number}
-        <span class="trail-acct"><AcctPath path={leg.path} /><span class="acct-tag-line">{leg.number}{#if leg.taxTag}{' · '}{tagName(leg.taxTag)}{/if}</span></span>
+        <span class="trail-acct" data-testid="leg-acct"><AcctPath path={leg.path} /><span class="acct-tag-line">{leg.number}{#if leg.taxTag}{' · '}{tagName(leg.taxTag)}{/if}</span></span>
       {:else}
-        <AcctPath path={leg.path} />
+        <span class="trail-acct" data-testid="leg-acct"><AcctPath path={leg.path} /></span>
       {/if}
       {#if leg.bank}<span class="icon icon-xs ci-leg-lock" title="From the bank"><Icon name="lock" class="" /></span>{/if}
       <span class="trail-dr">{leg.side === 'debit' ? money(cents(leg.amount)) : ''}</span><span class="trail-cr">{leg.side === 'credit' ? money(cents(leg.amount)) : ''}</span>

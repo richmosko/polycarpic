@@ -51,9 +51,9 @@
         <div class="trail-row" class:trail-row-cr={leg.side === 'credit'} class:struck={b.struck} class:has-tag={leg.taxTag !== null} data-testid="entry-leg">
           <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
           {#if leg.taxTag}
-            <span class="trail-acct"><AcctPath path={leg.path} /><span class="acct-tag-line" data-testid="leg-tax">{leg.number} · {tagName(leg.taxTag)}</span></span>
+            <span class="trail-acct" data-testid="leg-acct"><AcctPath path={leg.path} /><span class="acct-tag-line" data-testid="leg-tax">{leg.number} · {tagName(leg.taxTag)}</span></span>
           {:else}
-            <AcctPath path={leg.path} />
+            <span class="trail-acct" data-testid="leg-acct"><AcctPath path={leg.path} /></span>
           {/if}
           <span class="trail-dr">{leg.side === 'debit' ? legAmount(leg) : ''}</span><span class="trail-cr">{leg.side === 'credit' ? legAmount(leg) : ''}</span>
         </div>

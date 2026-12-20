@@ -289,7 +289,7 @@
       {:else}
         <span class="pk-spacer" aria-hidden="true"></span>
       {/if}
-      <span class="pk-name truncate" data-testid="pk-name">{n.name}</span>
+      <span class="pk-name truncate" data-testid="pk-name" title={n.name}>{n.name}</span>
       {#if line.parent && !line.open}<span class="pk-count" aria-hidden="true">{n.count}</span>{/if}
       {#if isChosen}<span class="pk-check" aria-hidden="true"><Icon name="check" class="size-4" /></span>{/if}
     </div>
@@ -378,7 +378,7 @@
                 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
                 <div class="pk-hit" class:is-dim={h.dim || !!it.why} class:is-active={active === h.key && !h.dim} class:is-kbd={kbd && active === h.key} title={second ? `${it.name} — ${second}` : it.name} onclick={() => act(h.key)} onmousemove={() => ((active = h.key), (kbd = false))}>
                   <span class="pk-hit-main">
-                    <span>{#if num > 0}<span class="pk-hit-num" data-testid="pk-number"><mark>{it.number.slice(0, num)}</mark>{it.number.slice(num)}</span>{/if}<span data-testid="pk-name">{#each parts as p, i (i)}{#if p.hit}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span>{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
+                    <span>{#if num > 0}<span class="pk-hit-num" data-testid="pk-number"><mark>{it.number.slice(0, num)}</mark>{it.number.slice(num)}</span>{/if}<span data-testid="pk-name" title={it.name}>{#each parts as p, i (i)}{#if p.hit}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span>{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>
                     {#if second || it.tag}<span class="pk-hit-path" id="{rowId(h.key)}-path">{second}{#if it.tag}<span class="pk-hit-ptag">{second ? ' · ' : ''}{tagName(it.tag)}</span>{/if}</span>{/if}
                     {#if it.why}<span class="pk-hit-why">{it.why}</span>{/if}
                     {#if it.note}<span class="pk-hit-note">{it.note}</span>{/if}
