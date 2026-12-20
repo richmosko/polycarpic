@@ -10,7 +10,8 @@ Drawings:
 ## What changes
 
 1. **Account picker (POLY-240, 241, 260, 261).** The picker is a tree, with one row look at every level and names only.
-   - All five top levels are drawn and opened the same way, with a chevron. Any parent at any depth opens and closes.
+   - All five top levels are always drawn and opened the same way, with a chevron. Any parent at any depth opens and closes.
+   - A top level with nothing the picker offers under it shows no count and opens to one muted line, "No accounts to choose here.", indented one level. The line cannot be chosen, takes no focus and is skipped by the arrow keys.
    - Every name stays on one line and is cut with an ellipsis.
    - On a desktop, in a lines grid, the open list spans from the Account field to the Credit column.
 2. **Chart of accounts (POLY-239).** Every level under a top level is indented one step, the first level included. 5010, 6000 and 7000 sit one step under 5000 Expenses.
@@ -57,6 +58,8 @@ Drawings:
   - In a lines grid on a desktop (above 760px), the open list's left edge is the Account field's left edge and its right edge is the Credit column's right edge. The drawing makes the grid row the list's positioning box: `left` = the label column + gap (60 + 8px; 52 + 8px in New journal entry), `right` = the remove column + gap (28 + 8px). The closed field keeps its width.
   - Elsewhere the list is at least 352px wide.
   - On a phone it is the field's full width.
+  - The list opens below its field. When the room below, which ends at the viewport edge or at a dialog's sticky footer, is less than the room above, it opens above the field instead, at every width. It never covers a dialog's own buttons.
+  - When the list's minimum width would pass the page's right edge, its right edge lines up with the field's right edge (Bank categories).
 - **Search.**
   - Typing gives one flat list in number order.
   - Each match has its matched text marked, and its path from the group on a second line.
