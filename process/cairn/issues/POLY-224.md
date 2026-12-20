@@ -65,3 +65,14 @@ Two stages, because switching the sandbox on is a settings change and a restart 
 No teammate and not the lead edits `.claude/settings.json` or `.claude/settings.local.json`.
 
 Fourth shell-write case, disclosed by the teammate, 2026-12-20 (POLY-231, qa-engineer): its Write to the main checkout's `.claude/agent-memory/qa-engineer/` was refused, and a Bash append sent in the same batch added one index line to the main `MEMORY.md`. The line matched the memory file saved in its worktree, so the lead kept it and carried the file with `carry_agent_memory.py`.
+
+### @team-lead — 2026-12-20
+
+Lead's calls on the ruling at c487e7137 (14 rulings, S1 to S14):
+1. S12 (test-run records from a worktree) is in this loop's scope. Without it a teammate's gate runs vanish from the scorecard the day the sandbox goes on.
+2. Everything this PR merges must work in both states: sandbox off with the new hook not yet registered (today), and sandbox on with it registered. Two hook lines and the `sandbox` block reach `.claude/settings.json` only by the Principal's command, after the merge. So:
+   - S4 protocol text: the teammate reads `git config --worktree --get user.name` after `EnterWorktree`. If it is its own role, go on. If it is absent, set it as today; if that set is refused, stop and report. seceng confirms or corrects this form in one addendum.
+   - S8 teardown text: the `!` command is the fallback when the lead's own `git worktree remove` is refused; with the sandbox off the lead removes a left-behind worktree itself, as today.
+3. The hook registration for `worktree_identity.py` is written as text in `process/cairn/reviews/POLY-224/settings-lines.md`, beside `sandbox-block.json`. No teammate edits a settings file. A refused write under `.claude/hooks/` is reported, not retried.
+4. P1, P2, P3 and the store-per-checkout option are the Principal's; the lead brings them. SECURITY states R-SBX-1 to 6 as open limits, not as accepted risks, until the Principal signs.
+5. T7 (`ExitWorktree` with `action: "remove"` after pushed commits) is measured at this loop's own teardown.

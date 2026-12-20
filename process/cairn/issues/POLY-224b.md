@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-224
 blocked_by: []
 assignee: qa-engineer
-paths: [scripts/**, tests/**, .claude/agents/**, .claude/skills/**, .claude/roles/**, .github/workflows/**, infra/ci/**, .gitignore, package.json, docs/SECURITY/**, process/WORKFLOW.md, process/cairn/reviews/POLY-224/**, process/cairn/issues/**]
+paths: [scripts/**, tests/**, .claude/agents/**, .claude/skills/**, .claude/roles/**, .claude/hooks/**, .githooks/**, .github/workflows/**, infra/ci/**, .gitignore, package.json, docs/SECURITY/**, process/WORKFLOW.md, process/cairn/reviews/POLY-224/**, process/cairn/issues/**]
 stage: execute
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 1
