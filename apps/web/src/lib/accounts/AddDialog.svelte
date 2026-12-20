@@ -46,7 +46,7 @@
   let held = $state<'yes' | 'no' | null>(asked ? (start?.add?.preselect === 'custodial' ? 'yes' : start?.add?.preselect === 'ledger' ? 'no' : null) : 'no');
   let under = $state<string | null>(start?.id ?? null);
   const parent = $derived(all.accounts.find((a) => a.id === under) ?? null);
-  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, ...placeIn(all.accounts, a) }));
+  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, parentId: a.parentId, ...placeIn(all.accounts, a) }));
 
   let name = $state('');
   let tag = $state<string | null>(null);

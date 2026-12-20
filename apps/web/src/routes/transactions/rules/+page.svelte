@@ -20,7 +20,7 @@
       .filter((a) => a.postable && a.group !== null && a.taxTag !== null)
       .map((a) => {
         const place = placeIn(chart.accounts, a);
-        return { id: a.id, number: a.number, name: a.name, path: `${place.group.number} ${place.group.name}`, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, ...place };
+        return { id: a.id, number: a.number, name: a.name, path: `${place.group.number} ${place.group.name}`, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, parentId: a.parentId, ...place };
       });
   }
   $effect(() => {

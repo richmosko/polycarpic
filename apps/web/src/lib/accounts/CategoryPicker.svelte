@@ -268,7 +268,7 @@
     aria-level={line.level + 1}
     aria-expanded={line.parent ? line.open : undefined}
     aria-selected={line.choosable ? isChosen : undefined}
-    aria-label={nodeLabel(n) + (line.parent && !line.open ? `, ${n.count} ${n.count === 1 ? 'account' : 'accounts'}` : '')}
+    aria-label={n.name + (line.parent && !line.open ? `, ${n.count} ${n.count === 1 ? 'account' : 'accounts'}` : '')}
     class:is-stuck={stuck}
     style:--lvl={stuck ? line.level : undefined}
   >
@@ -303,7 +303,6 @@
     data-invalid={invalid ? 'true' : undefined}
     aria-invalid={invalid ? 'true' : undefined}
     aria-describedby={describedby}
-    title={!trigger && chosen ? chosen.name : undefined}
     onclick={() => (open ? close(false) : show())}
     class={triggerClass ??
       'border-input bg-card focus-visible:ring-ring flex w-full items-center justify-between gap-2 data-[invalid=true]:border-destructive rounded-md border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50'}
@@ -311,9 +310,9 @@
     {#if trigger}
       {@render trigger()}
     {:else if chosen}
-      <span class="block min-w-0 flex-1 truncate" data-testid="pk-value">{chosen.name}</span>
+      <span class="block min-w-0 grow truncate" data-testid="pk-value" title={chosen.name}>{chosen.name}</span>
     {:else}
-      <span class="text-muted-foreground block min-w-0 flex-1 truncate">{placeholder}</span>
+      <span class="text-muted-foreground block min-w-0 grow truncate">{placeholder}</span>
     {/if}
     {#if !trigger}<Icon name="chevronDown" class="text-muted-foreground size-4 shrink-0" />{/if}
   </button>

@@ -46,7 +46,7 @@
       .filter((a) => a.id !== line.accountId)
       .map((a) => {
         const parts = a.path.split(' › ');
-        return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, ...placeByPath(a) };
+        return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, parentId: a.parentId, ...placeByPath(a) };
       }),
   );
 

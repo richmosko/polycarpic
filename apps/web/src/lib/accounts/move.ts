@@ -108,6 +108,7 @@ export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccou
       name: r.name,
       tag: r.taxTag,
       contra: r.contra ? { side: r.normalSide, cls: r.class } : null,
+      parentId: r.parentId,
       ...at,
       ...(root ? { own: r.group !== '' ? M.groupItself : M.classItself } : {}),
     };

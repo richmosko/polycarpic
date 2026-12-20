@@ -161,15 +161,15 @@ export const numberMark = (number: string, query: string): number => Math.max(0,
  */
 export const groupStart = (chain: readonly { group?: string | null }[]): number => Math.max(0, chain.findIndex((r) => !!r.group));
 
-/** An account's group, depth, trail and parent from a chart's rows (each knows its parent and its group): for the pickers built from a chart read. */
-export function placeIn<T extends { id: string; parentId: string | null; number: string; name: string; group?: string | null }>(rows: readonly T[], a: T): Required<Pick<Groupable, 'group' | 'depth' | 'trail'>> & { parentId: string | null } {
+/** An account's group, depth and trail from a chart's rows (each knows its parent and its group): for the pickers built from a chart read. */
+export function placeIn<T extends { id: string; parentId: string | null; number: string; name: string; group?: string | null }>(rows: readonly T[], a: T): Required<Pick<Groupable, 'group' | 'depth' | 'trail'>> {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const chain: T[] = [a];
   for (let p = a.parentId ? byId.get(a.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) chain.unshift(p);
   const at = groupStart(chain);
   const top = chain[at]!;
   const group: PickerGroup = at > 0 ? { number: top.number, name: top.name, cap: chain[0]!.name } : { number: top.number, name: top.name };
-  return { group, depth: chain.length - 2 - at, trail: chain.slice(at + 1, -1).map((p) => p.name).join(' › '), parentId: a.parentId };
+  return { group, depth: chain.length - 2 - at, trail: chain.slice(at + 1, -1).map((p) => p.name).join(' › ') };
 }
 
 /** The parent rows of a picker built from a chart read: every row, placed; the tree keeps only those with something offered under them. */
@@ -177,10 +177,10 @@ export const chartParents = <T extends { id: string; parentId: string | null; nu
   rows.map((r) => ({ id: r.id, parentId: r.parentId, number: r.number, name: r.name, group: placeIn(rows, r).group }));
 
 /** The same from the picker data a server read gives (`groupNumber`, `groupName`, `depth` with the group at 0) and the account's path from its group, itself included. */
-export function placeByPath(a: { groupNumber: string; groupName: string; depth: number; path: string; class?: string; parentId?: string | null }): Required<Pick<Groupable, 'group' | 'depth' | 'trail'>> & { parentId: string | null } {
+export function placeByPath(a: { groupNumber: string; groupName: string; depth: number; path: string; class?: string }): Required<Pick<Groupable, 'group' | 'depth' | 'trail'>> {
   const names = a.path.split(' › ');
   const group: PickerGroup = a.class === 'expense' ? { number: a.groupNumber, name: a.groupName, cap: EXPENSES_CAP } : { number: a.groupNumber, name: a.groupName };
-  return { group, depth: a.depth - 1, trail: names.slice(1, -1).join(' › '), parentId: a.parentId ?? null };
+  return { group, depth: a.depth - 1, trail: names.slice(1, -1).join(' › ') };
 }
 
 /** A server read's parent rows (`accountParents`, or `entryAccounts` rows that take no postings) as tree rows; a group's cap comes from the items in it. */
