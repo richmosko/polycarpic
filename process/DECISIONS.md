@@ -1582,3 +1582,9 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** The Principal reported three looks for the top levels, names wrapping in a small list, and a first level with no indent. Names carry the picker on a phone, where a number column costs about 80px a row. Building the tree from path names breaks on a name holding the separator or two equal paths, and gives a parent no id to choose it by.
 **Alternatives considered:** Numbers kept in the list (layout A); parents rebuilt from path names with no read change; an empty top level hidden; picker steps equal to the chart's; debits first on forms too.
 **Approved by:** the Principal, 2026-12-20 (the drawing, layout B, the wider list); team-lead under the Principal's grant of 2026-12-20 for the rest
+
+### 2026-12-20 — The issues left without a milestone after POLY-M2c go to POLY-M2b and POLY-D
+**Decision:** POLY-255 (box memory caps), POLY-251 (sign-in pool), POLY-257, POLY-259 and POLY-263 (chart follow-ups) join POLY-M2b, whose definition of done gains a line for each. POLY-252, POLY-254 and POLY-264 join POLY-D (Workflow Tooling).
+**Why:** POLY-M2b is the next product milestone. The chart follow-ups share code and run as one loop that waits on nothing in it; the sign-in fix sits beside the MFA follow-ups; the memory caps should be measured before POLY-193 adds work to the box. The other three are tooling and test faults, which POLY-D already holds.
+**Alternatives considered:** all eight in POLY-M2b; a new small milestone for the chart follow-ups; POLY-255 in POLY-D.
+**Approved by:** the Principal, 2026-12-20

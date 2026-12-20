@@ -2,7 +2,7 @@
 id: POLY-263
 title: Picker and ledger screens: follow-ups
 status: backlog
-milestone: null
+milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: null

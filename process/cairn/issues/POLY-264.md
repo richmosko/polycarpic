@@ -2,7 +2,7 @@
 id: POLY-264
 title: CI: print-pdf cleanup test flakes
 status: backlog
-milestone: null
+milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: null
