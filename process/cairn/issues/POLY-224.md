@@ -1,14 +1,14 @@
 ---
 id: POLY-224
 title: Sandbox for teammate shells
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: []
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/275
 created: 2026-12-14
 updated: 2026-12-20
 ---
@@ -95,3 +95,7 @@ Validate (qa-engineer, POLY-224b). The sandbox is off, so this covers the "Now" 
 
 Criteria: 8 ticked (a doc read). The other seven wait for the switch, and each one names its probe ids.
 Not run: the full suite (the lead's gate) and any container suite (this loop has none).
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/275 (stage 1). The issue stays in review after the merge. Stage 2, in a fresh session: the Principal runs the command in `process/cairn/reviews/POLY-224/settings-lines.md` and restarts Claude Code; the lead merges that settings PR after CI, runs `scripts/sandbox/probe.py lead`, has one throwaway teammate run `probe.py teammate`, runs `tests/db`, the e2e suite and `export-pdf.sh`, and closes the issue when the seven waiting criteria are ticked. Gates before the sandbox counts as on: T1c refused; T1 shows the identity written. Open for the Principal: P1 (Colima mounts), P2 (`strictAllowlist`), P3 (the open limits in SECURITY C-99), and the store-per-checkout option.
