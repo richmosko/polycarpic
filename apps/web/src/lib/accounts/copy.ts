@@ -186,6 +186,8 @@ export const PICKER_COPY = {
   /** The closed disclosure under a picker that leaves accounts out. */
   why: 'Why some accounts aren’t listed',
   none: (q: string) => `No account matches “${q}”.`,
+  /** An open top level with nothing to choose under it (lead ruling, POLY-262). */
+  emptyTop: 'No accounts to choose here.',
 } as const;
 
 type Cls = 'asset' | 'liability' | 'equity' | 'income' | 'expense';

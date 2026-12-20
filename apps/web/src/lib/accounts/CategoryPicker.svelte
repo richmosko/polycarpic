@@ -257,13 +257,27 @@
     {@const line = lineOf.get(node.key)}
     {#if line}
       {#if line.open && !line.choosable}
-        <li role="none" class="pk-block"><ul role="none">{@render treeRow(line, true)}{@render branch(node.children)}</ul></li>
+        <li role="none" class="pk-block"><ul role="none">{@render treeRow(line, true)}{@render branch(node.children)}{@render emptyRow(node.key)}</ul></li>
       {:else}
         {@render treeRow(line, false)}
-        {#if line.open}{@render branch(node.children)}{/if}
+        {#if line.open}{@render branch(node.children)}{@render emptyRow(node.key)}{/if}
       {/if}
     {/if}
   {/each}
+{/snippet}
+
+{#snippet emptyRow(key: string)}
+  {@const e = lineOf.get(`${key}:empty`)}
+  {#if e}
+    <!-- An open top level with nothing to choose (lead ruling 2026-12-20): one muted line, never chosen. -->
+    <!-- svelte-ignore a11y_role_has_required_aria_props -->
+    <li role="treeitem" id={rowId(e.key)} aria-level={e.level + 1} aria-disabled="true">
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="pk-row pk-empty-row" class:is-kbd={kbd && active === e.key} onmousemove={() => ((active = e.key), (kbd = false))}>
+        <span class="pk-ind" style:--lvl={e.level}></span><span class="pk-spacer" aria-hidden="true"></span><span class="pk-name">{PICKER_COPY.emptyTop}</span>
+      </div>
+    </li>
+  {/if}
 {/snippet}
 
 {#snippet treeRow(line: TreeLine<PickerItem>, stuck: boolean)}
@@ -279,7 +293,8 @@
     class:is-stuck={stuck}
     style:--lvl={stuck ? line.level : undefined}
   >
-    <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions (the keyboard is the search field's: aria-activedescendant) -->
+    <!-- The keyboard is the search field's (aria-activedescendant); a press on a row is the pointer's. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="pk-row" class:is-head={!line.choosable} class:is-active={active === line.key} class:is-kbd={kbd && active === line.key} class:is-chosen={isChosen} title={n.name} onclick={() => act(line.key)} onmousemove={() => ((active = line.key), (kbd = false))}>
       <span class="pk-ind" style:--lvl={line.level}></span>
       {#if line.parent && line.choosable}
@@ -351,7 +366,7 @@
         <ul bind:this={list} onscroll={measure} id="{id}-list" role="tree" aria-label={listLabel} class="pk-list max-h-80 min-h-0 p-1">
           {#if clearLabel !== undefined}
             <li role="treeitem" id={rowId('clear')} aria-level={1} aria-selected={value === null}>
-              <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
               <div class="pk-row" class:is-active={active === 'clear'} class:is-kbd={kbd && active === 'clear'} onclick={() => act('clear')} onmousemove={() => ((active = 'clear'), (kbd = false))}>
                 <span class="pk-name">{clearLabel}</span>{#if value === null}<span class="pk-check" aria-hidden="true"><Icon name="check" class="size-4" /></span>{/if}
               </div>
@@ -375,7 +390,7 @@
                 aria-label={it.name}
                 aria-describedby={second ? `${rowId(h.key)}-path` : undefined}
               >
-                <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
                 <div class="pk-hit" class:is-dim={h.dim || !!it.why} class:is-active={active === h.key && !h.dim} class:is-kbd={kbd && active === h.key} title={second ? `${it.name} — ${second}` : it.name} onclick={() => act(h.key)} onmousemove={() => ((active = h.key), (kbd = false))}>
                   <span class="pk-hit-main">
                     <span>{#if num > 0}<span class="pk-hit-num" data-testid="pk-number"><mark>{it.number.slice(0, num)}</mark>{it.number.slice(num)}</span>{/if}<span data-testid="pk-name" title={it.name}>{#each parts as p, i (i)}{#if p.hit}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span>{#if it.contra}{' '}<ContraBadge side={it.contra.side} cls={it.contra.cls} />{/if}</span>

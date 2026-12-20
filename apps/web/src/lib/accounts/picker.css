@@ -12,6 +12,8 @@
 .pk-list li.is-stuck { position: sticky; top: calc(var(--lvl) * var(--tree-row)); z-index: calc(3 - var(--lvl)); background: var(--popover); }
 .pk-list li.is-stuck > .pk-row:not(:hover, .is-active) { background: var(--popover); }
 .pk-row.is-head { font-weight: 600; }
+.pk-row.pk-empty-row { cursor: default; color: var(--muted-foreground); font-size: 13px; }
+.pk-row.pk-empty-row:hover { background: transparent; color: var(--muted-foreground); }
 .pk-list > li + li { border-top: 1px solid var(--border); }
 .pk-ind { flex: none; width: calc(var(--lvl, 0) * var(--tree-step)); }
 .pk-chev, .pk-spacer { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 4px; color: var(--muted-foreground); }

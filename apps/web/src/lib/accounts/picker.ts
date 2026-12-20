@@ -29,6 +29,16 @@ export const flatPath = (it: Groupable): string => (it.group && it.number !== it
 export const EXPENSES_CAP = 'Expenses';
 export const EXPENSES_KEY = 'expenses';
 
+/** The five top levels, drawn even when nothing under one can be chosen; a row of the data gives its stored name when there is one. */
+const TOP_LEVELS = [
+  { key: 'g1000', number: '1000', name: 'Assets' },
+  { key: 'g2000', number: '2000', name: 'Liabilities' },
+  { key: 'g3000', number: '3000', name: 'Equity' },
+  { key: 'g4000', number: '4000', name: 'Income' },
+  { key: EXPENSES_KEY, number: '', name: EXPENSES_CAP },
+] as const;
+const TOP_KEYS = new Set<string>(TOP_LEVELS.map((t) => t.key));
+
 export type PickerNode<T> = { key: string; number: string; name: string; item: T | null; children: PickerNode<T>[]; count: number };
 
 const groupKey = (number: string) => `g${number}`;
@@ -80,28 +90,34 @@ export function pickerTree<T extends TreeRow>(items: readonly T[], parents: read
   }
   for (const n of nodes.values()) if (n.up !== null) nodes.get(n.up)!.children.push(n);
   const count = (n: PickerNode<T>): number => (n.count = n.children.reduce((s, c) => s + count(c) + (c.item ? 1 : 0), 0));
-  const finish = (list: PickerNode<T>[]): PickerNode<T>[] => {
-    const kept = list.filter((n) => n.item !== null || n.count > 0);
+  const finish = (list: PickerNode<T>[], all = false): PickerNode<T>[] => {
+    const kept = all ? list : list.filter((n) => n.item !== null || n.count > 0);
     for (const n of kept) n.children = finish(n.children);
     // Expenses sorts at its lowest group when no Expenses row gives it a number.
-    for (const n of kept) if (n.number === '') n.number = n.children[0]?.number ?? '';
+    for (const n of kept) if (n.number === '') n.number = n.children[0]?.number ?? '5000';
     return kept.sort(byNumber).map((n) => ({ key: n.key, number: n.number, name: n.name, item: n.item, children: n.children, count: n.count }));
   };
+  // The five top levels are always drawn (lead ruling 2026-12-20): one with nothing to choose stays, with a count of 0.
+  for (const top of TOP_LEVELS) if (!nodes.has(top.key)) ensure(top.key, top.number, top.name, null);
   const tops = [...nodes.values()].filter((n) => n.up === null);
   for (const t of tops) count(t);
-  return finish(tops);
+  const kept = finish(tops);
+  return kept.concat(finish(tops.filter((t) => TOP_KEYS.has(t.key) && !kept.some((k) => k.key === t.key)).map((t) => Object.assign(t, { count: 0 })), true)).sort(byNumber);
 }
 
-export type TreeLine<T> = { key: string; level: number; node: PickerNode<T>; parent: boolean; open: boolean; choosable: boolean };
+/** `empty`: the one muted line an open top level with nothing to choose shows ("No accounts to choose here."); never chosen, never a parent. */
+export type TreeLine<T> = { key: string; level: number; node: PickerNode<T>; parent: boolean; open: boolean; choosable: boolean; empty?: true };
 
 /** The rows drawn, in keyboard order: a node's children follow it only when its key is open. */
 export function visibleLines<T>(tree: readonly PickerNode<T>[], open: ReadonlySet<string>): TreeLine<T>[] {
   const out: TreeLine<T>[] = [];
   const walk = (list: readonly PickerNode<T>[], level: number) => {
     for (const node of list) {
-      const parent = node.children.length > 0;
+      // A top level always opens and closes, so all five look alike; opened with nothing under it, it shows the one muted line.
+      const parent = node.children.length > 0 || (level === 0 && TOP_KEYS.has(node.key));
       const isOpen = parent && open.has(node.key);
       out.push({ key: node.key, level, node, parent, open: isOpen, choosable: node.item !== null });
+      if (isOpen && node.children.length === 0) out.push({ key: `${node.key}:empty`, level: level + 1, node, parent: false, open: false, choosable: false, empty: true });
       if (isOpen) walk(node.children, level + 1);
     }
   };
