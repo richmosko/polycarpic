@@ -20,4 +20,4 @@ updated: 2026-12-20
 The failing tests for POLY-231 first, then Validate and the ticking of its criteria.
 
 ## Acceptance criteria
-- [ ] Red tests for the three keys are pushed before the build and are red on today's code; every criterion of POLY-231 is ticked with its proving test.
+- [x] Red tests for the three keys are pushed before the build and are red on today's code; every criterion of POLY-231 is ticked with its proving test.
