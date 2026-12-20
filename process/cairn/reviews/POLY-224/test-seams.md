@@ -1,0 +1,14 @@
+# POLY-224 test seams (qa-engineer, POLY-224b)
+
+The names the red tests pin, for the builder. Rows are ruling § 6's N ids.
+
+| Id | Test file | Seam it pins |
+|---|---|---|
+| N1 | `tests/workflow/test_poly224_sandbox_block.py` | `process/cairn/reviews/POLY-224/sandbox-block.json` holds the `sandbox` object alone (no outer key), exactly S1's keys and values; none of S1's "not set" keys at any depth; once `.claude/settings.json` has `sandbox`, the two are equal. |
+| N2 | `tests/workflow/test_poly224_worktree_identity_hook.py` | `python3 .claude/hooks/worktree_identity.py <pid>` with a PostToolUse payload on stdin: `session_id`, `cwd`, `hook_event_name: "PostToolUse"`, `tool_name: "EnterWorktree"`, `tool_input`, `tool_response`, and `agent_type` only when the test gives one. Role: `agent_type`, else the `--agent-type <role>` pair in the argv of `<pid>` (the tests start a real sleeping process carrying that pair). A role is a file stem in `<main>/.claude/agents/*.md`, where `<main>` is the parent of `git -C <cwd> rev-parse --git-common-dir`. The worktree must be listed by `git worktree list --porcelain`, lie under `<main>/.claude/worktrees/`, and not be `<main>`. Exit 0 on every path. Tests run on a throwaway repo. `process/cairn/reviews/POLY-224/settings-lines.md` contains `PostToolUse`, `"matcher": "EnterWorktree"`, `worktree_identity.py` and `"$PPID"`. |
+| N3 | `tests/workflow/test_agent_git_identity.py` (changed) | After seceng's addendum on S4. |
+| N4 | `tests/workflow/test_poly224_skill_text.py` | No `push -u` or `--set-upstream` in any `.claude/skills/*/SKILL.md` (start-feature included); every SKILL.md that names `gh pr create` names `--head`. |
+| N4a | same file | `process/WORKFLOW.md` has a heading containing `Sandbox`; that section names staging, `ssh`, a `` `!` `` command, and Docker. |
+| N5 | same file | After seceng's addendum on S8. |
+| N6 | `tests/workflow/test_poly224_probe.py` | `python3 scripts/sandbox/probe.py lead` and `... teammate`, sandbox off: exit 2, stdout contains `sandbox off`, no line starting `PASS`, no new `~/.sandbox-probe-*` left behind; every L and T id in ruling § 6 appears as a word in `probe.py`. The test skips itself when its own home write is refused (sandbox on), so it never runs the live checks. |
+| N7 | `scripts/cairn/tests/test_poly224_pending_test_runs.py` | A copy of `run_tests.py` in a linked worktree, with `CAIRN_TEST_RUNS_FILE` unset, appends to `<wt>/process/cairn/metrics/test-runs.pending.jsonl` and leaves `<main>/process/cairn/metrics/test-runs.jsonl` untouched. `test_run_record.py` with stdin `cwd` = the worktree root and `CLAUDE_PROJECT_DIR` = `<main>` moves the line whose `session` equals the payload's `session_id` into the main file with `who` = `agent_type`, removes it from the pending file, and waits on an exclusive `flock` of the main file. No matching line, or a `cwd` that is not a registered linked worktree of `<main>`'s repo: both files unchanged. |
