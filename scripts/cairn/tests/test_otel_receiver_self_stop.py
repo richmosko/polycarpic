@@ -665,15 +665,15 @@ class LastSessionSelfStopTests(unittest.TestCase):
 
         # PT-105 (architect's ruling, PT-105.md @ e66af1e): same margin
         # characterisation as GraceWindowFlushContentTests above -- the
-        # in-window `--status` probe must complete with a full second of
-        # budget left before `grace` elapses. POLY-187 row 15: the figure is in the failure message only. A pass's
-        # stderr is dropped by run_tests.py and `gh` cannot read a job summary, so a margin line on a pass reached no one.
+        # in-window `--status` probe must complete before the receiver stops. POLY-187 row 15: the figure is in the failure message only.
+        # POLY-265 (architect review F3-pool): an ORDER check, not a time margin. The in-window probe above
+        # read "running", and the self-stop line is not yet in the log: the receiver had not stopped when
+        # the probe returned. Elapsed stays in the failure message only.
         elapsed = time.monotonic() - t0
-        remaining = grace - elapsed
-        self.assertGreaterEqual(
-            remaining, 1.0,
-            f"in-window --status margin too tight -- grace={grace}s, elapsed={elapsed:.3f}s, "
-            f"remaining={remaining:.3f}s (must be >= 1.0s, measured PT-105.md @ e66af1e)",
+        self.assertEqual(
+            _log_lines(fake_root), [],
+            f"the self-stop line was already written when the in-window --status returned -- grace={grace}s, "
+            f"elapsed={elapsed:.3f}s",
         )
 
         # PT-105 (architect's ruling, item 5, PT-105.md @ e66af1e):
@@ -1033,17 +1033,13 @@ class GraceWindowFlushContentTests(unittest.TestCase):
         status_code = _post_basic_payload(port)
         self.assertLess(status_code, 300, "a well-formed payload posted during the grace window must be accepted, not refused")
 
-        # PT-105: the characterisation itself -- a margin assertion, not a
-        # positive race. Under load, the in-window POST above can land so
-        # close to `grace` that a slower or busier machine flips it from
-        # "accepted" to "refused as already stopped" with no warning; the
-        # remaining budget after it completes must hold a full second.
+        # PT-105 / POLY-265: the in-window POST above was accepted; the order check below proves the receiver had not stopped
+        # when it returned, whatever the machine's speed.
         elapsed = time.monotonic() - t0
-        remaining = grace - elapsed
-        self.assertGreaterEqual(
-            remaining, 1.0,
-            f"in-window POST margin too tight -- grace={grace}s, elapsed={elapsed:.3f}s, "
-            f"remaining={remaining:.3f}s (must be >= 1.0s, measured PT-105.md @ e66af1e)",
+        self.assertEqual(
+            _log_lines(fake_root), [],
+            f"the self-stop line was already written when the in-window POST returned -- grace={grace}s, "
+            f"elapsed={elapsed:.3f}s",
         )
 
         # PT-105 (architect's ruling, item 5, PT-105.md @ e66af1e): same

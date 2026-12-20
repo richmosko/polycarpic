@@ -29,7 +29,7 @@ __all__ = [
 LEAD_SHARED_ISSUE = "lead-shared"
 LOOP_KEYS = ("agent-suffix", "fallback", "lead-single", "lead-shared")
 _OPEN_STATUSES = ("in-progress", "in-review")
-_SUFFIX_RE = re.compile(r"^(.+)-(\d+)$")
+_SUFFIX_RE = re.compile(r"^(.+)-([0-9]{1,9})$")
 
 
 def loop_issue_from_agent_name(agent_name: Optional[str], roster: Set[str], prefix: str) -> Optional[str]:
@@ -61,8 +61,9 @@ def _scan_working_tree(data_dir: Path) -> List[str]:
             fm = _read_frontmatter_dict(path)
         except Exception:
             continue
-        if fm.get("status") in _OPEN_STATUSES and not fm.get("parent"):
-            found.append(str(fm.get("id") or path.stem))
+        ident = str(fm.get("id") or "")
+        if fm.get("status") in _OPEN_STATUSES and not fm.get("parent") and re.fullmatch(r"[A-Za-z]+-[0-9]{1,9}", ident):
+            found.append(ident)
     return found
 
 
@@ -84,7 +85,7 @@ def open_loop_ids(data_dir: Path, prefix: Optional[str] = None) -> List[str]:
     if prefix is None:
         from cairnlib.config import load_config
         prefix = load_config(data_dir)["prefix"]
-    branch_re = re.compile(rf"^refs/(?:heads|remotes/origin)/feature/{re.escape(prefix.lower())}-(\d+)(?![\d.])")
+    branch_re = re.compile(rf"^refs/(?:heads|remotes/origin)/feature/{re.escape(prefix.lower())}-([0-9]{1,9})(?![0-9.])")
     rel = data_dir.resolve().relative_to(repo_root.resolve()).as_posix()
     found: List[str] = []
     seen: Set[str] = set()
