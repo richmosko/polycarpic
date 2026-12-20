@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Carry a worktree's agent memories to the main checkout (/merge-pr step 7.2).
 
-usage: carry_agent_memory.py <worktree-root> <main-root> <role> [--write]
+usage: carry_agent_memory.py <worktree-root> <main-root> <role> [--apply]
 
-Without --write nothing is written: the script lists every file it would copy
+Without --apply nothing is written: the script lists every file it would copy
 and every index line it would add, for the lead to read first.
 
 Carries only <worktree>/.claude/agent-memory/<role>/ (any other role folder is
@@ -53,8 +53,8 @@ def check_path(root: Path, parts: tuple[str, ...]) -> str | None:
 
 
 def main(argv: list[str]) -> int:
-    write = "--write" in argv
-    argv = [a for a in argv if a != "--write"]
+    write = "--apply" in argv
+    argv = [a for a in argv if a != "--apply"]
     if len(argv) != 4:
         print(__doc__, file=sys.stderr)
         return 2
