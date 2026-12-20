@@ -847,10 +847,6 @@ ROW_ORDER = ["commits", "chore_commits", "comments", "ruling_sections", "issue_k
              "lead_steps", "idle_only_steps", "cost_usd"]
 
 
-def _usd(v: Any) -> str:
-    return "cost n/a" if v is None else f"${v:.2f}"
-
-
 def format_scorecard(card: Dict[str, Any]) -> str:
     out = [f"## Loop scorecard — {card['issue']}", "",
            f"Window {card['since'][:16]}Z → {card['until'][:16]}Z, commits `{card['base']}..HEAD`. "
@@ -874,7 +870,7 @@ def format_scorecard(card: Dict[str, Any]) -> str:
             out.append(f"| full_run_blocked | {blocked} | — | — |")
     rules = card.get("rules") or {}
     if rules:
-        out += ["", "rules: " + ", ".join(f"{k}={n} ({(card.get('rule_tokens') or {}).get(k, 0)} tokens, {_usd((card.get('rule_cost_usd') or {}).get(k))})" for k, n in rules.items() if n)
+        out += ["", "rules: " + ", ".join(f"{k}={n} ({(card.get('rule_tokens') or {}).get(k, 0)} tokens)" for k, n in rules.items() if n)
                 + "; the cost line only, per-agent token figures follow the same rows"]
     ls = card.get("lead_shared") or {}
     if ls.get("tokens") is not None:

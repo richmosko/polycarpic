@@ -128,6 +128,51 @@ def git(cwd: Path, *args: str) -> str:
 # loop_issue_from_agent_name
 # --------------------------------------------------------------------------
 
+class IdAndSuffixShapeTests(unittest.TestCase):
+    """seceng-265 security-read F1/F2 @ ca62c3e42: an id from a tracker file and a digit run from a
+    teammate name are checked before they reach a row or `int()`."""
+
+    def _tree_dir(self) -> Path:
+        root = helpers.make_empty_tmp_dir(self)  # no git: open_loop_ids reads the working tree
+        data_dir = root / "process" / "cairn"
+        write_issue(data_dir, "POLY-901", "in-progress")
+        return data_dir
+
+    def test_a_free_text_id_in_an_open_issue_is_dropped(self):
+        data_dir = self._tree_dir()
+        (data_dir / "issues" / "evil.md").write_text(
+            "---\nid: POLY-9; rm -rf\ntitle: x\nstatus: in-progress\nparent: null\n---\n", encoding="utf-8")
+        self.assertEqual(loopkey().open_loop_ids(data_dir, "POLY"), ["POLY-901"])
+
+    def test_an_open_issue_with_no_id_is_dropped_not_named_by_its_file_stem(self):
+        data_dir = self._tree_dir()
+        (data_dir / "issues" / "POLY-777.md").write_text(
+            "---\ntitle: x\nstatus: in-progress\nparent: null\n---\n", encoding="utf-8")
+        self.assertEqual(loopkey().open_loop_ids(data_dir, "POLY"), ["POLY-901"])
+
+    def test_a_five_thousand_digit_suffix_names_no_loop_and_does_not_raise(self):
+        self.assertIsNone(loopkey().loop_issue_from_agent_name("qa-engineer-" + "9" * 5000, ROSTER, "POLY"))
+
+    def test_non_ascii_digits_in_a_suffix_name_no_loop(self):
+        self.assertIsNone(loopkey().loop_issue_from_agent_name("qa-engineer-\u0662\u0663\u0661", ROSTER, "POLY"))
+
+    def test_a_branch_with_a_huge_or_non_ascii_number_is_not_a_loop_and_does_not_raise(self):
+        root = helpers.make_empty_tmp_dir(self)
+        git(root, "init", "-q", "-b", "main")
+        git(root, "config", "user.email", "t@example.com")
+        git(root, "config", "user.name", "t")
+        data_dir = root / "process" / "cairn"
+        (data_dir).mkdir(parents=True)
+        (data_dir / "config.yml").write_text("prefix: POLY\n", encoding="utf-8")
+        write_issue(data_dir, "POLY-901", "in-progress")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "seed")
+        git(root, "branch", "feature/poly-" + "9" * 100 + "-x")
+        git(root, "branch", "feature/poly-\u0669\u0660\u0661-x")
+        git(root, "branch", "feature/poly-901-real")
+        self.assertEqual(loopkey().open_loop_ids(data_dir, "POLY"), ["POLY-901"])
+
+
 class LoopIssueFromAgentNameTests(unittest.TestCase):
     def test_a_roster_stem_with_a_numeric_suffix_names_the_loop(self):
         f = loopkey().loop_issue_from_agent_name
