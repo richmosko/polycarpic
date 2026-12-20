@@ -1,7 +1,7 @@
 ---
 id: POLY-188c
 title: Lint 2: the build
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: POLY-188
 blocked_by: []

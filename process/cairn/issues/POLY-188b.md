@@ -1,7 +1,7 @@
 ---
 id: POLY-188b
 title: Lint 2: tests and validate
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: POLY-188
 blocked_by: []
