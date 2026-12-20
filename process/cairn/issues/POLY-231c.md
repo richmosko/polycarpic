@@ -1,7 +1,7 @@
 ---
 id: POLY-231c
 title: Lane order: review
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-231
 blocked_by: []
@@ -10,7 +10,11 @@ paths: [scripts/**, tests/**, .github/workflows/**, package.json, pnpm-lock.yaml
 stage: review
 estimate.cost_usd: "5.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: null
+actual.tokens: null
+actual.gate_cycles: 3
+actual.wall_clock: 25
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20
