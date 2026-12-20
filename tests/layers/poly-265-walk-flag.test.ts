@@ -12,8 +12,8 @@ const read = (p: string) => readFileSync(join(root, p), 'utf8');
 const FLAG = '--print-mfa-secret';
 const SERVE = 'apps/web/tests/e2e/serve.ts';
 const SELF = 'tests/layers/poly-265-walk-flag.test.ts';
-// Prose records (reviews, issue files, design docs) are read by people, never executed or passed as arguments.
-const PROSE = [/^process\/cairn\//, /^docs\//];
+// Prose records (reviews, issue files, design docs) are read by people, never executed or passed as arguments. Scripts under those folders are scanned.
+const PROSE = [/^(process\/cairn|docs)\/.*\.(md|html|pdf)$/];
 
 // The files that may carry the flag literal, given the tracked file list and a reader. Exported shape kept local; the plant test calls it.
 function carriers(files: string[], readOne: (p: string) => string): string[] {
@@ -49,7 +49,7 @@ describe('walk-app MFA secret option (POLY-265)', () => {
   });
 
   it('the scan sees a carrier in any route seceng named [red if: the scan skips a directory]', () => {
-    const planted = ['infra/compose/x.yml', 'scripts/pre-pr.sh', 'packages/a/package.json', 'turbo.json', 'Dockerfile', '.claude/skills/x/SKILL.md', '.github/actions/a/action.yml'];
+    const planted = ['process/cairn/reviews/X/run.sh', 'docs/DESIGN/styled-screens/js/a.js', 'infra/compose/x.yml', 'scripts/pre-pr.sh', 'packages/a/package.json', 'turbo.json', 'Dockerfile', '.claude/skills/x/SKILL.md', '.github/actions/a/action.yml'];
     const prose = ['process/cairn/reviews/X/note.md', 'docs/SECURITY/index.html'];
     const fake = (p: string) => (p === 'README.md' ? 'nothing' : `run: node serve.ts ${FLAG}`);
     expect(carriers([...planted, ...prose, 'README.md'], fake).sort()).toEqual([...planted].sort());
