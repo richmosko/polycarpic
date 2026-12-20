@@ -397,14 +397,23 @@ The OS sandbox (Claude Code `sandbox` settings, macOS Seatbelt) confines a shell
 It is not a security boundary: it stops a careless write, not a teammate that means to get out. `allowUnsandboxedCommands` is `false`, so a refused command is never retried outside it; only the Principal's `!` commands and hooks run outside.
 
 Changed procedures and exceptions:
+
 - **Identity.** A `PostToolUse` hook on `EnterWorktree` (`.claude/hooks/worktree_identity.py`) writes the teammate's `user.name` and `user.email` outside the sandbox. The teammate reads them after `EnterWorktree`; if they are absent it sets them, and a refused set or a foreign value stops it (worktree protocol block).
+
 - **`pnpm install`.** The pnpm store and cache folders are writable (`filesystem.allowWrite`).
+
 - **`gh`.** Runs sandboxed; `enableWeakerNetworkIsolation` opens the TLS trust service it needs. No `excludedCommands` entry is ever added for `gh`, `ssh` or any command a teammate can steer.
+
 - **Staging reads over SSH.** The lead hands the Principal a complete `!` command; `ssh` and the key agent are blocked in the sandbox. HTTPS checks of staging stay sandboxed.
+
 - **Teardown.** A teammate removes its own worktree with `ExitWorktree` (`action: "remove"`) after the lead's pull and carry; the lead checks `git worktree list`; a worktree left behind is removed by the lead, or by one `!` command when that is refused (`/merge-pr` § 7).
+
 - **Push.** `git push origin HEAD` and `gh pr create --head <branch>`, never `push -u`: it writes the shared `.git/config`.
+
 - **Test-run records.** From a linked worktree `run_tests.py` appends to the worktree's `process/cairn/metrics/test-runs.pending.jsonl`; the PostToolUse hook moves the session's lines into the main file.
+
 - **Agent memory.** A teammate saves in its own worktree; the lead carries the files at teardown. A shell write to the main checkout's folder is refused with the sandbox on.
+
 - **Lead's `open docs/…`** needs Apple Events, which are blocked: the Principal opens the file.
 
 **Docker limit.** The Docker socket is allowed (`tests/db` and the e2e suite need it). Colima mounts the home folder read-write by default, so a command that starts a container can write anywhere under it, outside the sandbox, and container traffic does not pass the host list. The sandbox does not close this route.
