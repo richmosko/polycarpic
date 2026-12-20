@@ -21,6 +21,8 @@ async function messages(code: string, vpath: string, rule: string): Promise<stri
 }
 const tpl = (s: string) => '`' + s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${') + '`';
 const SET_MSG = /Session-level SET is refused/;
+const EXEC_MSG =
+  "Dynamic EXECUTE is refused (SECURITY A-39): an EXECUTE must take one plain '…' literal followed by ;, so this lint can read the statement.";
 
 describe('S4: set_config arguments are split at the top level (mode all, packages/db)', () => {
   const run = (sqlText: string) => messages(`const a = 1, b = 2;\nexport const q = ${tpl(sqlText)};\n`, 'packages/db/src/q.ts', 'poly/no-session-set');
@@ -106,8 +108,12 @@ describe('W1: a session-level SET after BEGIN, THEN, ELSE, LOOP or DO inside a b
     ['F2: a tagged function body that starts with SET', `CREATE FUNCTION f() RETURNS void AS $b$ SET ROLE evil $b$ LANGUAGE sql`],
   ])('refuses after %s', async (_n, s) => {
     const m = await run(s);
-    expect(m.length).toBeGreaterThan(0);
-    for (const x of m) expect(x).toMatch(SET_MSG);
+    // POLY-188 F8: an EXECUTE of an E or dollar-quoted string also carries the Dynamic EXECUTE report; the SET report must be there.
+    expect(m.some((x) => SET_MSG.test(x)), m.join(' | ')).toBe(true);
+    for (const x of m) expect(SET_MSG.test(x) || x === EXEC_MSG, x).toBe(true);
+  });
+  it('refuses F2: EXECUTE of a prepared name (POLY-188 F8 form 4, a variable), with the Dynamic EXECUTE text alone', async () => {
+    expect(await run('EXECUTE stmt')).toEqual([EXEC_MSG]);
   });
   it.each([
     ['ON CONFLICT DO UPDATE SET', `INSERT INTO t VALUES (1) ON CONFLICT (a) DO UPDATE SET x = 1`],
@@ -116,7 +122,6 @@ describe('W1: a session-level SET after BEGIN, THEN, ELSE, LOOP or DO inside a b
     ['SET LOCAL after BEGIN', `DO $$ BEGIN SET LOCAL search_path TO x; END $$`],
     ['F2: EXECUTE of a string that is not a SET', `DO $$ BEGIN EXECUTE 'SELECT 1'; END $$`],
     ['F2: EXECUTE of an UPDATE with SET inside', `DO $$ BEGIN EXECUTE 'UPDATE t SET x = 1'; END $$`],
-    ['F2: EXECUTE of a prepared name', `EXECUTE stmt`],
     ['F2: a function body that does not start with SET', `CREATE FUNCTION f() RETURNS void AS $$ SELECT 1 $$ LANGUAGE sql`],
     ['a table named like a keyword', `UPDATE t_loop SET x = 1`],
     ['a table that ends in do', `UPDATE ledger_do SET x = 1`],

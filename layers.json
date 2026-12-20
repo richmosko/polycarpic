@@ -25,6 +25,7 @@
     "migrate":    { "dir": "apps/migrate",        "name": "@poly/migrate",    "layer": 7, "subpaths": [], "allow": ["config", "db", "db/migrate"] }
   },
   "sessionSetExempt": "packages/db/src/migrate.ts",
+  "dynamicExecuteExempt": ["packages/db/src/migrations-check.ts", "packages/db/src/migrations-check.test.ts"],
   "serverOnly": { "web": { "@poly/posting": ["apps/web/src/**/+page.server.ts", "apps/web/src/**/+server.ts", "apps/web/src/lib/server/**"] } },
   "journalSql": { "tables": ["journal_entry", "journal_line", "entity_journal_counter"], "allow": ["packages/ledger/src/", "packages/db/src/schema/ledger.ts"] },
   "confined": {
