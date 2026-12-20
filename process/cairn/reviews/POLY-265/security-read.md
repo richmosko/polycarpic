@@ -39,3 +39,7 @@ F1, F2: implementation-lead-265. F3, F4: qa-engineer-265. Re-read the fix sha be
 - **F1 fixed in code.** Branch path: ids are built as `f"{prefix}-{int(digits)}"` from `feature/<prefix>-[0-9]{1,9}` refs, so ASCII id shape by construction; refs come from `for-each-ref` (start with `refs/`, no option injection into `git show`). Working-tree fallback: `re.fullmatch(r"[A-Za-z]+-[0-9]{1,9}", id)`, and a missing `id:` no longer falls back to the file stem. Probe: a planted in-progress file with a free-text `id:` and one with no `id:` are both dropped; a well-formed one is kept.
 - **F2 fixed in code.** `_SUFFIX_RE` is `[0-9]{1,9}`. Probe: 5,000 digits and Arabic-Indic digits both return `None`; `qa-engineer-231` still gives `POLY-231`.
 - **Open: no regression test pins either fix.** `test_loopkey.py` at ca62c3e42 has no case for the planted ids or the long and non-ASCII suffixes. Fix form: add both cases (the inputs from the probes above) to `test_loopkey.py`; a revert of either regex must go red. Owner: implementation-lead-265.
+
+## Re-read at f4612cf59 (F1, F2 tests)
+
+**F1, F2 closed.** `test_loopkey.py::IdAndSuffixShapeTests` (5 tests) is green at f4612cf59. Plant run on copies of `scripts/` against that green control: suffix pattern set back to `\d+` → the 5,000-digit test errors (`ValueError`) and the Arabic-Indic test fails; id-shape `fullmatch` removed → the free-text-id and no-id tests fail. Each plant turns red only the tests for its own fault. F3, F4 are still open with qa-engineer-265.
