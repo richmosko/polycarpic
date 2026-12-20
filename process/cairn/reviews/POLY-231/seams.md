@@ -4,7 +4,7 @@
 
 - `naturalIdCompare(a, b)` → -1 / 0 / 1. Digit runs compare as numbers, other runs as strings, and a prefix sorts first: `POLY-M2 < POLY-M2a < POLY-M2b < POLY-M3 < POLY-M10`; `POLY-1.2 < POLY-1.10`.
 - `milestoneOrder(milestones)` → array of ids. Input: the payload's milestone records `{id, status, archived, after?, repo?}`.
-  - Key 1, state group: `in-progress` 0, `planned` 1, `done` 2, archived (`archived: true`, whatever its status) 3. Any other status sits with `planned`.
+  - Key 1, state group: `in-progress` 0, `planned` 1, `done` and `cancelled` 2, archived (`archived: true`, whatever its status) 3. `paused` and any other status sit with `planned`.
   - Key 2, inside a group: a milestone comes after every id in its `after` list (topological). An `after` id in another group, or unknown, is ignored. A cycle never hangs: what is left goes in natural order.
   - Key 3: ties by `naturalIdCompare`.
   - Records carrying `repo` are ordered per repo.
