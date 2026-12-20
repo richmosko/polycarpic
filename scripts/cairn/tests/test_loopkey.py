@@ -487,7 +487,7 @@ class ReceiverLoopsOnSeparateBranchesTests(unittest.TestCase):
     loop's in-progress status is a commit on its own feature branch; main
     still reads backlog for both. The lead's checkout is on POLY-902's
     branch, so its working tree says POLY-901 is backlog. POLY-905 is
-    in-review on main with no branch (a parked loop, like POLY-224 today),
+    in-review on main, its only ref merged and never pruned (POLY-224 today),
     as is POLY-906; neither is an open loop. `remote_only` puts POLY-901's branch only
     under refs/remotes/origin/ (a loop started from another checkout)."""
 
@@ -509,6 +509,12 @@ class ReceiverLoopsOnSeparateBranchesTests(unittest.TestCase):
         write_issue(data_dir, "POLY-906", "in-review")  # two parked loops: a count of them is never 2 by chance
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "seed")
+        # Architect re-check R1: a merged branch never pruned is no live loop. POLY-905's
+        # remote ref and POLY-906's local branch both point at main's tip (in-review there).
+        seed = git(self.root, "rev-parse", "HEAD").strip()
+        git(self.root, "update-ref", "refs/remotes/origin/main", seed)
+        git(self.root, "update-ref", "refs/remotes/origin/feature/poly-905-parked", seed)
+        git(self.root, "branch", "feature/poly-906-merged-not-deleted")
         git(self.root, "checkout", "-q", "-b", "feature/poly-901-first-loop")
         write_issue(data_dir, "POLY-901", "in-progress")
         git(self.root, "commit", "-q", "-am", "POLY-901 started")
@@ -549,7 +555,7 @@ class ReceiverLoopsOnSeparateBranchesTests(unittest.TestCase):
     def test_the_loop_the_checkout_is_on_is_credited_its_own_teammates(self):
         self.assertIn((10, "POLY-902", "frontend-lead", "agent-suffix", None), self.seen, self.rows)
 
-    def test_an_in_review_issue_with_no_branch_is_not_an_open_loop(self):
+    def test_an_in_review_issue_whose_branch_is_merged_is_not_an_open_loop(self):
         self.assertIn((100, "POLY-902", "qa-engineer", "fallback", None), self.seen, self.rows)
 
     def test_the_lead_is_shared_across_the_two_live_loops_only(self):
