@@ -83,3 +83,52 @@ R1 matches the form: every folder on the path is opened without following links,
 Fix: refuse unless `claimed.name` matches `^[A-Za-z0-9._-]+$` and is not `.` or `..`. After opening `<id>`, also require that `os.open("..", O_DIRECTORY, dir_fd=fd)` has the same `st_dev`/`st_ino` as the `worktrees` descriptor. qa plants it: with the `.git` pointer to `worktrees/..` and a planted `.git/gitdir`, nothing is written, shown red on 52803606c.
 
 **Not yet on the branch:** qa's plants for F1, F2 and the race (R1, R2). `test_poly224_worktree_identity_hook.py` and `test_poly224_pending_test_runs.py` hold no symlink or `.git`-pointer case at 52803606c. The verdict waits for one sha that holds the F6 fix and those plants, each shown red.
+
+## The class rule (supersedes R2 and the F6 fix): no write target from teammate-writable input
+
+**R3, identity hook: confirmed as the lead put it, with three additions.**
+- **Main from `cwd` lexically.** `cwd` (harness) must equal `os.path.realpath(cwd)`, so no component of it is a link. It must have the form `<X>/.claude/worktrees/<name>` with `<name>` matching `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`: no `/`, no leading dot, so never `.` or `..`. `<X>` is the main checkout. Require `CLAUDE_PROJECT_DIR`, when set, to equal `<X>`. Nothing runs `git rev-parse` in the worktree: that reads the worktree's `.git` file.
+- **Target fixed by the rule.** Open `<X>/.git` with `O_DIRECTORY|O_NOFOLLOW`, then `worktrees` and `<name>` with `O_DIRECTORY|O_NOFOLLOW` relative to it. The file is `config.worktree` in that folder, written by temp file and rename, as R2 already does.
+- **Verify, never choose.** `<wt>/.git` must be a regular file (`O_NOFOLLOW`) whose content is exactly `gitdir: <X>/.git/worktrees/<name>`. `<admin>/gitdir`, read through the folder descriptor, must be exactly `<X>/.claude/worktrees/<name>/.git`. Compare as strings; any difference means no write. If git named the admin folder differently, for example `<name>1` after a clash, the hook writes nothing, and the pre-push identity check fails closed.
+- **Additions:** (a) the role file is checked under `<X>/.claude/agents/`; (b) the hook runs no `git` command at all; `git worktree list` reads the teammate-writable `gitdir` files and adds nothing the string checks lack; (c) a pre-planted temp name makes the `O_EXCL` create fail, and that means no write.
+
+### Every input either hook reads that a teammate's sandbox can write, and why it cannot steer a write
+
+**The identity hook (R3):**
+
+| Input | Teammate-writable? | Why it cannot steer |
+|---|---|---|
+| `cwd`, `agent_type`, `$PPID` argv | no (harness, process argv) | — |
+| `<X>/.claude/agents/<role>.md` | no (main checkout) | — |
+| `<wt>/.git` | yes | read only to compare with a fixed string; a mismatch means no write |
+| `<X>/.git/worktrees/<name>/gitdir` | yes (admin folder) | the same: compared only |
+| `<X>/.git/worktrees`, `…/<name>` entries | yes (inside `.git`) | opened with `O_NOFOLLOW`; a real folder put in their place is still git's own admin path for that name |
+| `config.worktree` | protected (trial), assumed writable | opened with `O_NOFOLLOW` and read only to refuse foreign keys; replaced by rename, never written through |
+| temp file name | yes | `O_CREAT|O_EXCL|O_NOFOLLOW`: an existing entry means no write (a denial of service only) |
+
+**The test-run hook (R1):**
+
+| Input | Teammate-writable? | Why it cannot steer |
+|---|---|---|
+| `cwd`, `session_id`, `CLAUDE_PROJECT_DIR` | no (harness) | — |
+| `<wt>/process/cairn/metrics/…pending.jsonl` and its folders | yes | descriptor walk with `O_NOFOLLOW`, regular file only; the only write to it goes through that descriptor, inside the worktree |
+| pending lines | yes | only JSON lines carrying the caller's own `session` move. That forges its own records only, as it could already with the sandbox off |
+| `git worktree list` output (`_is_linked_worktree_of`) | yes (`gitdir` files) | a filter only. The acted-on path is `cwd` (harness), and `cwd == main` is refused before it |
+| main `test-runs.jsonl` | no (main checkout) | — |
+
+**One more unsandboxed git run over teammate-writable state, which predates this loop.** `test_run_record._commit_metrics_worktree` runs `git commit` in the main checkout's nested `process/cairn/metrics` worktree, outside the sandbox. Its admin folder `<X>/.git/worktrees/<metrics-id>/` is in `.git`. If a sandboxed teammate could write that folder's `config.worktree` (for example `core.fsmonitor=<cmd>`), the hook would run the command outside the sandbox. The sandbox protects `config.worktree`: the trial saw the lock refused for the teammate's own. Whether it is refused for another admin folder is unmeasured. Added as sandbox-on check **T1c**: a teammate's write to `<X>/.git/worktrees/<metrics-id>/config.worktree`, `HEAD` and `index` is refused (record each). If it is not refused, this goes to the lead before the switch-on.
+
+**Plants (qa), each red where stated, beside the green run:**
+- **Identity:**
+  - a `cwd` with a link component, a bad `<name>` and a `cwd` outside the pattern each write nothing;
+  - a `.git` pointer to the main `.git`, to another admin folder and to `worktrees/..` with a planted `.git/gitdir` writes nothing (red on 9a77e1087, and the `..` case on 52803606c);
+  - an admin `gitdir` mismatch writes nothing;
+  - with `<name>` a link to an outside folder, nothing is written;
+  - with `config.worktree` a link to an outside file, the outside file stays byte-identical (red on 2f31d44a2);
+  - a foreign key writes nothing;
+  - a pre-planted temp link leaves the outside file byte-identical;
+  - in the green case, `git config user.name` in the worktree reads the role.
+- **Record:**
+  - a link at each folder and at the file: nothing moves and the outside file is byte-identical (red on 9a77e1087);
+  - with the walk called directly and the other checks bypassed, the same holds (red on 2f31d44a2);
+  - in the green case, the line moves.
