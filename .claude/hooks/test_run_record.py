@@ -252,6 +252,35 @@ def _is_linked_worktree_of(cwd, project_dir: Path) -> bool:
     return False
 
 
+def _open_pending(wt: Path):
+    """POLY-224 R1: open `<wt>/process/cairn/metrics/test-runs.pending.jsonl`
+    read-write by walking each folder through a directory descriptor with
+    O_NOFOLLOW, so a folder or the file swapped for a symlink at any moment
+    is refused (this hook runs outside the sandbox). Returns the file
+    descriptor, or None on any refusal. The caller closes it."""
+    fds = []
+    try:
+        cur = os.open(str(wt), os.O_RDONLY | os.O_DIRECTORY)
+        fds.append(cur)
+        for name in _PENDING_REL.parts[:-1]:
+            cur = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=cur)
+            fds.append(cur)
+        fd = os.open(_PENDING_REL.parts[-1], os.O_RDWR | os.O_NOFOLLOW, dir_fd=cur)
+    except OSError:
+        return None
+    finally:
+        for d in fds:
+            try:
+                os.close(d)
+            except OSError:
+                pass
+    import stat
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        return None
+    return fd
+
+
 def _move_pending(data: dict, project_dir: Path) -> bool:
     """POLY-224 S12: under the shell sandbox `run_tests.py` cannot write
     the main checkout, so from a linked worktree it appends to
@@ -268,18 +297,11 @@ def _move_pending(data: dict, project_dir: Path) -> bool:
         if not _is_linked_worktree_of(data.get("cwd"), project_dir):
             return False
         wt = Path(data["cwd"]).resolve()
-        pending = wt / _PENDING_REL
-        # Refuse a symlinked file or folder: this hook runs outside the
-        # sandbox and must never rewrite a file outside the worktree.
-        if pending.is_symlink() or not pending.is_file():
-            return False
-        try:
-            pending.resolve().relative_to(wt)
-        except ValueError:
-            return False
         main_path = project_dir / _RECORDS_REL
         main_path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(str(pending), os.O_RDWR | os.O_NOFOLLOW)
+        fd = _open_pending(wt)
+        if fd is None:
+            return False
         with os.fdopen(fd, "r+", encoding="utf-8") as pf, open(main_path, "a", encoding="utf-8") as out:
             try:
                 fcntl.flock(out, fcntl.LOCK_EX)
