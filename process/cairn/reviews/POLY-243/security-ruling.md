@@ -53,7 +53,9 @@ Conditions:
   3. Superuser, with only `ledger_account_30_shape` disabled inside the test's own rolled-back transaction, the same re-parent: the
      parent lock refuses it 23514 "ledger account % is a system account; its parent cannot change". The test asserts that the
      transaction rolled back and that `30_shape` reads `tgenabled = 'A'` afterwards.
-  4. `poly_journal` with no move named, renumber of Expenses: 23514 "ledger account % renumbered outside a move".
+  4. `poly_journal`, renumber of Expenses: the shape UPDATE branch refuses a root first, with 42501 and the row-policy text (0067:214,
+     the 0063 order). It never reaches "renumbered outside a move". Pin 42501, that text, and `err.where` naming
+     `app.ledger_account_shape()`. The last of these tells the trigger's refusal apart from a grant refusal, which has the same code.
   A test that matches a refusal by code alone does not meet SC7. Each test names its trigger's message.
 
 ## 2. R2: the audit event
@@ -157,6 +159,13 @@ children of 7990 Uncategorized expenses (real data holds these) would take posti
      directly under Expenses (item 4's plant with `expenses` dropped from the set). Fix: refused. Controls: accepted under both. The probe
      reads the function alone, so no other guard can stand in for it.
   3. Items 5 and 6 stand as written. The plant is still read against a green parent run.
+  4. qa's form is accepted in place of the probe in item 2. Each case runs three times. (a) The old body accepts the line with the sibling
+     guards off for the call. (b) The 0067 body refuses it on its own text, with the same guards off. (c) The product path refuses it with
+     every guard on. Conditions:
+     - (a) and (b) disable only the named siblings (`journal_line_13_manual`, and the import check's trigger), inside the test's own
+       rolled-back transaction, and assert `tgenabled = 'A'` on them afterwards.
+     - (b) and (c) also pin `err.where` naming `app.journal_line_postable()`. Under the fix, (c) is refused by the postable guard first,
+       so a later guard cannot pass for it.
 - **SC17 The 0067 working tables in `app`.** The working tables are `p0067_ent`, `p0067_acct`, `p0067_head` and `p0067_trig` (owner
   `poly_owner`), and `p0067_post` and `p0067_probe` (owner `poly_journal`, with trigger `p0067_probe`). This is allowed: a session's temp
   schema belongs to the first role that uses it. They hold every tenant's account ids, names, tags and per-account sums, with no RLS, so:
