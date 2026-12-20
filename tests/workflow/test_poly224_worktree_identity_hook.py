@@ -155,6 +155,12 @@ class HookSetsTheRoleIdentityTests(unittest.TestCase):
 
 
 class HookRefusesSilentlyTests(unittest.TestCase):
+    def _assert_own_admin_untouched(self, repo: _Repo):
+        # R3: a `.git` pointer that differs from the fixed string means no
+        # write at all, not even to this worktree's own admin folder.
+        self.assertFalse((repo.main / ".git" / "worktrees" / "probe" / "config.worktree").exists(),
+                         "R3: a mismatched `.git` pointer means no write, even to the worktree's own admin folder")
+
     def _assert_no_write(self, repo: _Repo):
         self.assertEqual(repo.identity(repo.worktree), (None, None),
                          "the hook must write nothing to the worktree's config.worktree")
@@ -221,6 +227,7 @@ class HookRefusesSilentlyTests(unittest.TestCase):
                           "nothing written to <main>/.git/config.worktree")
         self.assertEqual(_git(repo.main, "config", "--get", "user.name").stdout.strip(), "fixture",
                          "the main checkout's identity is unchanged")
+        self._assert_own_admin_untouched(repo)
 
     def test_dot_git_pointer_redirected_to_another_worktree(self):
         # seceng review F2: pointing at `.git/worktrees/<other>` must not
@@ -233,6 +240,7 @@ class HookRefusesSilentlyTests(unittest.TestCase):
         (repo.worktree / ".git").write_text(f"gitdir: {repo.main / '.git' / 'worktrees' / 'other'}\n", encoding="utf-8")
         _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self), project_dir=repo.main)
         self.assertEqual(repo.identity(other), (OTHER_ROLE, OTHER_ROLE + DOMAIN), "the other worktree keeps its identity")
+        self._assert_own_admin_untouched(repo)
 
     def test_dot_git_pointer_to_a_forged_admin_folder_outside_git_worktrees(self):
         # A folder outside `<main>/.git/worktrees/` whose `gitdir` file
@@ -249,6 +257,7 @@ class HookRefusesSilentlyTests(unittest.TestCase):
         (repo.worktree / ".git").write_text(f"gitdir: {forged}\n", encoding="utf-8")
         _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self), project_dir=repo.main)
         self.assertFalse((forged / "config.worktree").exists(), "nothing written outside <main>/.git/worktrees/")
+        self._assert_own_admin_untouched(repo)
 
     def test_dot_git_pointer_to_worktrees_dotdot_with_a_planted_gitdir(self):
         # seceng review F6 (review-9a77e1087.md @ 7bc2fdeaa): the pointer
@@ -260,6 +269,7 @@ class HookRefusesSilentlyTests(unittest.TestCase):
         (repo.worktree / ".git").write_text(f"gitdir: {repo.main / '.git' / 'worktrees' / '..'}\n", encoding="utf-8")
         _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self), project_dir=repo.main)
         self.assertFalse((repo.main / ".git" / "config.worktree").exists(), "nothing written to <main>/.git/config.worktree")
+        self._assert_own_admin_untouched(repo)
         self.assertEqual(_git(repo.main, "config", "--get", "user.name").stdout.strip(), "fixture")
 
     def test_dot_git_pointer_is_a_symlink(self):
@@ -332,12 +342,59 @@ class HookRefusesSilentlyTests(unittest.TestCase):
                   project_dir=alias)
         self._assert_no_write(repo)
 
+    def _consistent_worktree(self, repo: _Repo, name: str) -> Path:
+        """A worktree folder `<main>/.claude/worktrees/<name>` and admin
+        folder `<main>/.git/worktrees/<name>` whose `.git` pointer and
+        `gitdir` file both match R3's fixed strings, so only the rule
+        under test can stop the write."""
+        wt = repo.main / ".claude" / "worktrees" / name
+        admin = repo.main / ".git" / "worktrees" / name
+        shutil.copytree(repo.main / ".git" / "worktrees" / "probe", admin)
+        for leftover in ("config.worktree",):
+            (admin / leftover).unlink(missing_ok=True)
+        (admin / "gitdir").write_text(f"{wt}/.git\n", encoding="utf-8")
+        wt.mkdir(parents=True)
+        (wt / ".git").write_text(f"gitdir: {admin}\n", encoding="utf-8")
+        return admin
+
     def test_worktree_name_with_a_leading_dot(self):
         repo = _Repo(self)
-        dotted = repo.main / ".claude" / "worktrees" / ".dotted"
-        _git(repo.main, "worktree", "add", "-q", "-b", "worktree-dotted", str(dotted))
-        _run_hook(self, _payload(dotted, agent_type=ROLE), _sleeper(self), project_dir=repo.main)
-        self.assertEqual(repo.identity(dotted), (None, None), "a <name> outside ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ writes nothing")
+        admin = self._consistent_worktree(repo, ".dotted")
+        _run_hook(self, _payload(repo.main / ".claude" / "worktrees" / ".dotted", agent_type=ROLE), _sleeper(self),
+                  project_dir=repo.main)
+        self.assertFalse((admin / "config.worktree").exists(),
+                         "a <name> outside ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ writes nothing")
+
+    def test_control_a_consistent_hand_made_worktree_is_written(self):
+        # Control for the isolating cases: the same construction with a
+        # plain name is accepted, so each refusal is its own rule's.
+        repo = _Repo(self)
+        admin = self._consistent_worktree(repo, "plain")
+        _run_hook(self, _payload(repo.main / ".claude" / "worktrees" / "plain", agent_type=ROLE), _sleeper(self),
+                  project_dir=repo.main)
+        self.assertTrue((admin / "config.worktree").is_file())
+
+    def test_cwd_outside_the_worktrees_form_does_not_reach_a_real_worktree(self):
+        # `<X>/elsewhere/worktrees/probe` names the real worktree's <name>;
+        # only the `.claude/worktrees` form rule stops the hook from
+        # writing that worktree's admin folder.
+        repo = _Repo(self)
+        odd = repo.main / "elsewhere" / "worktrees" / "probe"
+        odd.mkdir(parents=True)
+        _run_hook(self, _payload(odd, agent_type=ROLE), _sleeper(self), project_dir=repo.main)
+        self._assert_no_write(repo)
+
+    def test_cwd_through_a_link_with_consistent_files_and_no_project_dir(self):
+        # Every teammate-writable string rewritten to the alias path and
+        # CLAUDE_PROJECT_DIR unset: only the realpath rule refuses.
+        repo = _Repo(self)
+        alias = repo.main.parent / "alias-main"
+        alias.symlink_to(repo.main, target_is_directory=True)
+        admin = repo.main / ".git" / "worktrees" / "probe"
+        (admin / "gitdir").write_text(f"{alias}/.claude/worktrees/probe/.git\n", encoding="utf-8")
+        (repo.worktree / ".git").write_text(f"gitdir: {alias}/.git/worktrees/probe\n", encoding="utf-8")
+        _run_hook(self, _payload(alias / ".claude" / "worktrees" / "probe", agent_type=ROLE), _sleeper(self))
+        self.assertFalse((admin / "config.worktree").exists(), "R3: a `cwd` with a link component writes nothing")
 
     def test_claude_project_dir_names_another_checkout(self):
         repo = _Repo(self)
