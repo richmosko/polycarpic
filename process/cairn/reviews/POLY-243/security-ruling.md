@@ -1,7 +1,7 @@
 # POLY-243 security ruling: five top levels (POLY-243c)
 
 Seceng, 2026-12-19, on `feature/poly-243-five-top-levels` @ 3d4f1896c, read with `ruling.md` (architect, same day) and `options.md`.
-A ruling on a plan, not a review of code: the build's sha gets `/security-review` at Validate. Conditions are numbered **SC1–SC16**; each
+A ruling on a plan, not a review of code: the build's sha gets `/security-review` at Validate. Conditions are numbered **SC1–SC17**; each
 names what proves it. Line numbers are from 3d4f1896c. Nothing here accepts a risk; §6 lists what goes to the Principal.
 
 ## 1. R3: getting past `ledger_account_30_shape` and `ledger_account_40_parent_lock`
@@ -141,9 +141,39 @@ children of 7990 Uncategorized expenses (real data holds these) would take posti
   takes SHARE ROW EXCLUSIVE for ENABLE/DISABLE TRIGGER (the architect's lock note is right). The point SECURITY makes (DDL, owner only)
   stands; the lock level is wrong. Fold in at the post-merge docs bump.
 
+- **SC13, amended (the build at eb5c07bb1).** Items 1–4 cannot go red as "the line is accepted". Every line path has a second guard.
+  `journal_line_13_manual` refuses the line on a hand entry. On an import entry, `check_import_entry` (0052:272, deferred) refuses it, with
+  the same "takes no postings" text. So under the plant the line is still refused, only by another guard. That second guard is defence in
+  depth, not a reason to skip the proof. SC13 now proves **which guard refuses**:
+  1. Items 1–4 keep their paths and fixtures. Each asserts 23514, the "takes no postings" text, **and the origin**: the error is raised by
+     the line's INSERT statement itself, not at COMMIT, and its PL/pgSQL context (`err.where`) names `app.journal_line_postable()`.
+     `journal_line_12_postable` fires before `journal_line_13_manual` (BEFORE row triggers run in name order), so on the fix it is
+     the first to refuse. Under the plant the refusal comes from `check_manual_line` or, at COMMIT, from `check_import_entry`, so the
+     origin assertion goes red for its own reason. A catalog assertion pins the order: both triggers exist on `journal_line`, and
+     `journal_line_12_postable` sorts before `journal_line_13_manual`.
+  2. One direct reading of the function, past both entry checks. A test-local probe table, as in 0067's own P4/P6 probe: created as
+     `poly_journal` inside the test's rolled-back transaction, with a BEFORE INSERT trigger on `app.journal_line_postable()`. Insert one row
+     per case of items 1, 2 and 4, and one per control in item 5. Plant: the probe accepts the 7990 child, the grandchild and the account
+     directly under Expenses (item 4's plant with `expenses` dropped from the set). Fix: refused. Controls: accepted under both. The probe
+     reads the function alone, so no other guard can stand in for it.
+  3. Items 5 and 6 stand as written. The plant is still read against a green parent run.
+- **SC17 The 0067 working tables in `app`.** The working tables are `p0067_ent`, `p0067_acct`, `p0067_head` and `p0067_trig` (owner
+  `poly_owner`), and `p0067_post` and `p0067_probe` (owner `poly_journal`, with trigger `p0067_probe`). This is allowed: a session's temp
+  schema belongs to the first role that uses it. They hold every tenant's account ids, names, tags and per-account sums, with no RLS, so:
+  1. No GRANT, policy or default privilege on any of them. The repository has no `ALTER DEFAULT PRIVILEGES` (checked at eb5c07bb1), so
+     only each table's owner can read it. A source test over 0067 refuses any `GRANT … ON app.p0067_*` or `ALTER DEFAULT PRIVILEGES`.
+  2. They never commit. All of 0067 is one transaction, so no other session sees them while they exist. Proof: a final read-only block
+     after the last `DROP TABLE` and the `REVOKE CREATE ON SCHEMA app FROM poly_journal`, which are both after the SC6 block at the tip.
+     It raises unless no relation in `app` matches `p0067%`, no trigger is named `p0067_probe`, and
+     `has_schema_privilege('poly_journal', 'app', 'CREATE')` is false.
+  3. A db test after `migrate()` asserts the same three facts on the committed catalog (`to_regclass` NULL for each of the six names).
+     Shown red on a migration copy with one DROP removed, red on the migration's own message.
+  4. The drizzle snapshot (`meta/0067_snapshot.json`) names none of them (0 matches at eb5c07bb1). It must stay so, or the drift check
+     would expect them.
+
 ## 5. What Validate will check on the build sha
 
-SC1–SC16 each by its named proof; the `/security-review` diff read of 0067 against the latest bodies (0063 shape, 0061 move plan, 0054
+SC1–SC17 each by its named proof; the `/security-review` diff read of 0067 against the latest bodies (0063 shape, 0061 move plan, 0054
 postable), every branch of each carried over except the ruled lines; the plant runs read against a green parent run.
 
 ## 6. For the Principal (not accepted here)
