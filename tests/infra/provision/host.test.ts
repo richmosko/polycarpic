@@ -765,7 +765,9 @@ describe('H14 waits a bounded time for synchronisation (real run F2: NTPSynchron
   // Pin: POLY_NTP_WAIT = seconds to wait (default 60). The fake's timedatectl answers "no" for the first N calls (`ntp-no-calls`).
   const timed = (plant: string, wait: number) => {
     const t0 = Date.now();
-    const r = run(`${b2Fixture({})}\n${plant}\nPOLY_NTP_WAIT=${wait} bash /repo/infra/provision-check.sh --b2-capabilities ${CAPS} --b2-bucket ${BUCKET}; echo "calls=$(grep -c '^timedatectl' /var/fake-state/calls.log)"`, { image: COMPLETE });
+    // calls = the timedatectl looks of this run only (the snapshot's log may hold earlier ones).
+    const count = `grep -c '^timedatectl' /var/fake-state/calls.log 2>/dev/null || true`;
+    const r = run(`${b2Fixture({})}\n${plant}\nbefore=$(${count}); POLY_NTP_WAIT=${wait} bash /repo/infra/provision-check.sh --b2-capabilities ${CAPS} --b2-bucket ${BUCKET}; echo "calls=$(( $(${count}) - \${before:-0} ))"`, { image: COMPLETE });
     return { r, secs: (Date.now() - t0) / 1000 };
   };
   it('the default wait is 60 s (a bounded wait, named in the script)', () => {
@@ -777,16 +779,19 @@ describe('H14 waits a bounded time for synchronisation (real run F2: NTPSynchron
     expect(find(r.out, 'FAIL', 'H14')).toBeUndefined();
     expect(Number(/calls=(\d+)/.exec(r.out)![1])).toBeGreaterThanOrEqual(3);
   });
-  it('already synchronised: one look, no waiting (fast)', () => {
-    const { r, secs } = timed('', 30);
+  // POLY-187 row 14: the two upper time bounds (15 s and 25 s over a container run) are counts of looks instead. The script looks once, then once
+  // a second until POLY_NTP_WAIT, so the count is exact on any runner; the lower bound stays: a load only makes the wait longer.
+  it('already synchronised: one look, no waiting', () => {
+    const { r } = timed('', 30);
     expect(find(r.out, 'PASS', 'H14')).toBeDefined();
-    expect(secs).toBeLessThan(15);
+    expect(Number(/calls=(\d+)/.exec(r.out)![1]), 'one timedatectl look').toBe(1);
   });
-  it('never synchronises: waits about the bounded time, then FAIL H14 with the fix line', () => {
+  it('never synchronises: waits the bounded time, then FAIL H14 with the fix line', () => {
     const { r, secs } = timed('echo no > /var/fake-state/ntp', 4);
     failLine(r, 'H14', ['ntp']);
     expect(secs).toBeGreaterThanOrEqual(3.5); // it did wait
-    expect(secs).toBeLessThan(25); // and the wait is bounded
+    expect(r.out).toContain('NTP is not synchronised after 4s'); // and the wait is bounded: it stopped at POLY_NTP_WAIT
+    expect(Number(/calls=(\d+)/.exec(r.out)![1]), 'a look at 0, 1, 2, 3 and 4 s').toBe(5);
   });
 });
 

@@ -30,13 +30,12 @@ FIXTURES = helpers.FIXTURES_DIR / "otlp"
 
 # The warm call is proved by count (no git subprocess); the time bound is a second check:
 # measured 1 ms against 0.5 s, 500x. SIGTERM with a prior flush: measured 0.15 s against 5 s, 33x.
-# SIGTERM with NO prior flush (cold, 50 files, 0.1 s per git call): measured 1.05 s against 8 s,
-# 7.6x; most of the 1.05 s is fixed shim sleep that a slow runner does not stretch. 8 s stays red on
-# the uncached parent, whose shim sleep alone is 10 s (50 files x 2 calls x 0.1 s); a wider bound
-# would not.
+# SIGTERM with NO prior flush (cold, 50 files, 0.1 s per git call) is proved by a count of work (POLY-187
+# row 14): its time, 1.05-1.1 s, had 7.6x under the old 8 s bound, and no bound 10x over it stays red on the
+# serial parent (10 s of shim sleep alone). The shim logs each call's start and end, so the test counts the
+# git calls made after SIGTERM and how many ran at once: 8 measured, 2 when the origin lookups run one at a time.
 FLUSH_BOUND_SECONDS = 0.5
 SIGTERM_BOUND_SECONDS = 5.0
-SIGTERM_COLD_BOUND_SECONDS = 8.0
 SHIM_DELAY_SECONDS = 0.1
 
 
@@ -168,7 +167,7 @@ class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
     def test_receiver_exits_within_5s_of_sigterm_with_50_milestone_files(self):
         self._run(prior_flush=True)
 
-    def test_sigterm_with_no_prior_flush_still_exits_within_5s(self):
+    def test_sigterm_with_no_prior_flush_runs_its_git_lookups_side_by_side(self):
         self._run(prior_flush=False)
 
     def _run(self, prior_flush: bool):
@@ -176,7 +175,9 @@ class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
         shim_dir = helpers.make_empty_tmp_dir(self)
         real_git = shutil.which("git")
         shim = shim_dir / "git"
-        shim.write_text(f'#!/bin/sh\nsleep {SHIM_DELAY_SECONDS}\nexec "{real_git}" "$@"\n', encoding="utf-8")
+        calls_log = shim_dir / "calls.log"
+        shim.write_text(f'#!/bin/sh\necho "s $$" >> "{calls_log}"\nsleep {SHIM_DELAY_SECONDS}\necho "e $$" >> "{calls_log}"\n'
+                        f'exec "{real_git}" "$@"\n', encoding="utf-8")
         shim.chmod(shim.stat().st_mode | stat.S_IXUSR)
 
         out_dir = helpers.make_empty_tmp_dir(self)
@@ -226,6 +227,7 @@ class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
             self.assertTrue(out_path.is_file() and out_path.stat().st_size, "the first flush never landed a row")
 
         post()  # something to flush at shutdown
+        calls_before = calls_log.read_text(encoding="utf-8").splitlines() if calls_log.exists() else []
         t0 = time.monotonic()
         os.kill(proc.pid, signal.SIGTERM)
         try:
@@ -233,9 +235,21 @@ class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.fail("receiver did not exit within 30 s of SIGTERM")
         elapsed = time.monotonic() - t0
-        bound = SIGTERM_BOUND_SECONDS if prior_flush else SIGTERM_COLD_BOUND_SECONDS
-        self.assertLess(elapsed, bound, f"SIGTERM to exit took {elapsed:.2f}s (bound {bound}s)")
         self.assertEqual(proc.returncode, 0)
+        if prior_flush:
+            self.assertLess(elapsed, SIGTERM_BOUND_SECONDS, f"SIGTERM to exit took {elapsed:.2f}s (bound {SIGTERM_BOUND_SECONDS}s)")
+            return
+        events = calls_log.read_text(encoding="utf-8").splitlines()[len(calls_before):]
+        started = sum(1 for e in events if e.startswith("s "))
+        running = most = 0
+        for e in events:
+            running += 1 if e.startswith("s ") else -1
+            most = max(most, running)
+        # 50 files, about two lookups each, all after SIGTERM (no flush ran before it).
+        self.assertGreaterEqual(started, 50, f"the cold flush made {started} git calls after SIGTERM: {elapsed:.2f}s")
+        self.assertLessEqual(started, 2 * 50 + 5, f"the cold flush made {started} git calls after SIGTERM: {elapsed:.2f}s")
+        # Measured 8 at once (the origin lookups run eight at a time); one at a time gives 2 (the two tied status lookups).
+        self.assertGreaterEqual(most, 4, f"at most {most} git lookup(s) ran at once over {started} calls ({elapsed:.2f}s): the cold origin lookups ran one at a time")
 
 
 if __name__ == "__main__":
