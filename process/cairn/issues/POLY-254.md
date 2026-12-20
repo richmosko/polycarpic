@@ -1,14 +1,14 @@
 ---
 id: POLY-254
 title: Teammate memory writes refused
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: null
 labels: [tooling]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/270
 created: 2026-12-18
 updated: 2026-12-20
 ---
@@ -87,3 +87,7 @@ Security findings: F1–F6 (@ 7c288f986) and F7–F9 (@ 8d049f79e, decisions @ f
 No test: the main-side symlink checks, the bad-role refusal. A race at the write exits 1 but may leave earlier files copied in the same run (no index line written); the failure is reported, nothing is replaced.
 
 The verdict stands subject to seceng's re-review of bee068af3. The full suite is left to CI.
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/270. Closes when it merges.
