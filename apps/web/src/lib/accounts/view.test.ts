@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countsFor, heldTypes, isBare, listOf, marked, matchSpans, menuReasons, nameFault, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
+import { countsFor, heldTypes, INDENT_STEP, isBare, isSubgroup, listOf, marked, matchSpans, menuReasons, nameFault, nameIndent, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
 import type { CategoryAccount, CategoryList, ChartRow } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
@@ -131,35 +131,68 @@ describe('listOf', () => {
     opening: null,
     ...o,
   });
-  it('marks the four group roots, the lot-sale gains, the legacy bucket, and leaves the other classes as plain read-only rows', () => {
-    const l = listOf({
-      accounts: [
-        row({ id: 'r1', number: '1000', class: 'asset' }),
-        row({ id: 'a1', number: '1100-001', class: 'asset', parentId: 'r1', depth: 1, custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: null } }),
-        row({ id: 'r4', number: '4000', class: 'income' }),
-        row({ id: 'g', number: '4100', class: 'income', parentId: 'r4', group: 'income', taxTag: 'st_gain' }),
-        row({ id: 'r7', number: '7000' }),
-        row({ id: 'f', number: '7250', parentId: 'r7', group: 'living_expense', taxTag: 'not_deductible', canRename: true, postable: true }),
-        row({ id: 'l', number: '7990', parentId: 'r7', group: 'living_expense' }),
-      ],
-      tags: [],
-      canEdit: true,
-      pageCustodialTypes: [],
-      asOf: '2026-09-30',
-      period: { from: '2026-09-01', to: '2026-09-30' },
-      equity: { retainedEarnings: '0.00', netIncome: '0.00' },
-    });
-    expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null])).toEqual([
-      ['1000', false, null],
-      ['1100-001', false, null],
-      ['4000', true, null],
-      ['4100', false, 'gain'],
-      ['7000', true, null],
-      ['7250', false, null],
-      ['7990', false, 'legacy_expenses'],
+  // POLY-243: five top levels. A group is known by its stored key, never its number (K9): 5010 is the investment group, and 5000 is Expenses.
+  const five = () => listOf({
+    accounts: [
+      row({ id: 'r1', number: '1000', class: 'asset', systemKey: 'assets' }),
+      row({ id: 'a1', number: '1100-001', class: 'asset', parentId: 'r1', depth: 1, custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: null } }),
+      row({ id: 'r4', number: '4000', class: 'income', systemKey: 'income', group: 'income' }),
+      row({ id: 'g', number: '4100', class: 'income', parentId: 'r4', depth: 1, group: 'income', taxTag: 'st_gain', systemKey: 'st_gain' }),
+      row({ id: 'r5', number: '5000', name: 'Expenses', systemKey: 'expenses' }),
+      row({ id: 'g5', number: '5010', name: 'Investment expenses', parentId: 'r5', depth: 1, systemKey: 'investment_expense', group: 'investment_expense' }),
+      row({ id: 'g7', number: '7000', name: 'Non-deductible expenses', parentId: 'r5', depth: 1, systemKey: 'living_expense', group: 'living_expense' }),
+      row({ id: 'f', number: '7250', name: 'Bills & Utilities', parentId: 'g7', depth: 2, group: 'living_expense', taxTag: 'not_deductible', canRename: true, postable: true }),
+      row({ id: 'rent', number: '7255', name: 'Rent', parentId: 'f', depth: 3, group: 'living_expense', taxTag: 'not_deductible', canRename: true, postable: true }),
+      row({ id: 'l', number: '7990', parentId: 'g7', depth: 2, group: 'living_expense', systemKey: 'legacy_expenses' }),
+    ],
+    tags: [],
+    canEdit: true,
+    pageCustodialTypes: [],
+    asOf: '2026-09-30',
+    period: { from: '2026-09-01', to: '2026-09-30' },
+    equity: { retainedEarnings: '0.00', netIncome: '0.00' },
+  });
+  it('marks the four groups by stored key (Income and the three under Expenses), the lot-sale gains, the legacy bucket; Expenses and the other classes are plain rows  [red if: a group is found by its number]', () => {
+    const l = five();
+    expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null, a.group])).toEqual([
+      ['1000', false, null, ''],
+      ['1100-001', false, null, ''],
+      ['4000', true, 'income', 'income'],
+      ['4100', false, 'gain', 'income'],
+      ['5000', false, null, ''],
+      ['5010', true, 'investment_expense', 'investment_expense'],
+      ['7000', true, 'living_expense', 'living_expense'],
+      ['7250', false, null, 'living_expense'],
+      ['7255', false, null, 'living_expense'],
+      ['7990', false, 'legacy_expenses', 'living_expense'],
     ]);
-    expect(l.accounts.find((a) => a.number === '1100-001')?.group).toBe('');
-    expect(rowsOf(l).map((r) => r.depth)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(l.accounts.find((a) => a.number === '5000')?.storedKey).toBe('expenses');
+  });
+  it('the expense groups sit level with Expenses; a category one even step under its group  [red if: Expenses adds a step to every category]', () => {
+    const rows = rowsOf(five());
+    expect(rows.map((r) => [r.number, r.depth, nameIndent(r.depth, INDENT_STEP.wide), nameIndent(r.depth, INDENT_STEP.phone)])).toEqual([
+      ['1000', 0, 0, 0],
+      ['1100-001', 0, 0, 0],
+      ['4000', 0, 0, 0],
+      ['4100', 0, 0, 0],
+      ['5000', 0, 0, 0],
+      ['5010', 0, 0, 0],
+      ['7000', 0, 0, 0],
+      ['7250', 1, 42, 12],
+      ['7255', 2, 84, 24],
+      ['7990', 1, 42, 12],
+    ]);
+    expect(rows.filter(isSubgroup).map((r) => r.number)).toEqual(['5010', '7000']);
+  });
+  it('a path starts at the tax group, never "Expenses ›"; a group and a top level have none  [red if: a path starts "Expenses ›"]', () => {
+    const l = five();
+    const at = (n: string) => pathOf(l, l.accounts.find((a) => a.number === n)!);
+    expect(at('7255')).toBe('Non-deductible expenses › Bills & Utilities');
+    expect(at('7250')).toBe('Non-deductible expenses');
+    expect(at('7000')).toBe('');
+    expect(at('5000')).toBe('');
+    expect(at('4100')).toBe('r4');
+    expect(at('1100-001')).toBe('r1');
   });
 });
 

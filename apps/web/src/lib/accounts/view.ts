@@ -1,16 +1,18 @@
 // Pure logic of the category screens: list order, indent, the add dialog's checks, the picker's search and the tags a parent allows.
+import { GROUP_KEYS } from '@poly/ledger/chart';
+import { groupStart } from './picker';
 import type { CategoryAccount, CategoryList, ChartTreeDTO, CustodialType, GroupKey, TaxTag } from './types';
 
-const ROOT_GROUP: Record<string, GroupKey> = { '4000': 'income', '5000': 'investment_expense', '6000': 'deductible_expense', '7000': 'living_expense' };
+const isGroupKey = (k: string | null): k is GroupKey => k !== null && (GROUP_KEYS as readonly string[]).includes(k);
 
 /**
- * The wire chart as the screens read it. The four group roots (4000 to 7000) are shaded rows; a read-only income or expense row
- * with a tax treatment is 4100 or 4200 (kept up by lot sales), and one with none is 7990 (the legacy bucket).
+ * The wire chart as the screens read it. The four groups (Income, and the three expense groups under Expenses), known by their stored key and
+ * never by number, are shaded rows; a read-only income or expense row with a tax treatment is 4100 or 4200 (kept up by lot sales), and one
+ * with none is 7990 (the legacy bucket).
  */
 export function listOf(dto: ChartTreeDTO): CategoryList {
   const accounts = dto.accounts.map((a): CategoryAccount => {
-    const key = a.parentId === null && (a.class === 'income' || a.class === 'expense') ? ROOT_GROUP[a.number] : undefined;
-    if (key) return { ...a, group: key, isGroup: true };
+    if (isGroupKey(a.systemKey)) return { ...a, group: a.systemKey, isGroup: true, storedKey: a.systemKey };
     const inGroup = a.group !== null;
     const systemKey = inGroup && !a.canRename ? (a.taxTag === null ? 'legacy_expenses' : 'gain') : null;
     return { ...a, group: a.group ?? '', systemKey, storedKey: a.systemKey };
@@ -36,6 +38,18 @@ export function rowsOf(list: CategoryList): Row[] {
   };
   return [...list.accounts].sort(byNumber).map((a) => ({ ...a, depth: depthOf(a) }));
 }
+
+/** The chart's even indent step for a name (DESIGN § Five top levels, `.cat-steps`): 42px a level on a desktop, 12px on a phone. */
+export const INDENT_STEP = { wide: 42, phone: 12 } as const;
+
+/**
+ * How far a name is indented, by its depth below its root (an account directly under a root is 0, a root below 0): none for a root or an
+ * account directly under one (so the three expense groups sit level with Expenses), then one even step a level. Never the number.
+ */
+export const nameIndent = (depth: number, step: number): number => Math.max(0, depth) * step;
+
+/** One of the three expense groups: a group that sits under a top level (Expenses), drawn in the lighter band (`.cat-subgroup`). */
+export const isSubgroup = (a: { parentId: string | null; isGroup?: boolean }): boolean => a.isGroup === true && a.parentId !== null;
 
 /** Whether a group has any category under it. */
 export const groupHasChildren = (list: CategoryList, group: string): boolean => list.accounts.some((a) => !a.isGroup && a.group === group);
@@ -113,12 +127,15 @@ export function leadFirst<T extends { id: string }>(found: readonly T[], leadId:
   return at > 0 ? [found[at]!, ...found.slice(0, at), ...found.slice(at + 1)] : [...found];
 }
 
-/** The names of the accounts above one, joined by " › " ("Assets › Cash and cash equivalents"); empty for a root. */
+/**
+ * The names of the accounts above one, joined by " › " ("Assets › Cash and cash equivalents"), from its root, or from its group for a category
+ * ("Non-deductible expenses › Bills & Utilities", never "Expenses › …"); empty for a root or a group.
+ */
 export function pathOf(list: CategoryList, a: CategoryAccount): string {
   const byId = new Map(list.accounts.map((x) => [x.id, x]));
-  const names: string[] = [];
-  for (let p = a.parentId ? byId.get(a.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) names.unshift(p.name);
-  return names.join(' › ');
+  const chain: CategoryAccount[] = [a];
+  for (let p = a.parentId ? byId.get(a.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) chain.unshift(p);
+  return chain.slice(groupStart(chain), -1).map((p) => p.name).join(' › ');
 }
 
 /** Every account that can hold another, as the server says (§8 `add.ledger`): never a custodial sub-account, an inactive account or one the books post to by its role. */

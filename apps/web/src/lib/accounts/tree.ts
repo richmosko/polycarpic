@@ -2,7 +2,8 @@
 // what starts closed, and which rows show for a Find (its matcher is view.ts's, shared with the pickers). Pure; the page keeps the open and closed state.
 import { isMatch } from './view';
 
-export type TreeRow = { id: string; parentId: string | null; number: string; name: string };
+/** `isGroup`: one of the four groups, open at the start like a root (the three expense groups sit under Expenses, not at the top). */
+export type TreeRow = { id: string; parentId: string | null; number: string; name: string; isGroup?: boolean };
 
 /** Every account under each row (all depths), by id; a row with none is absent. */
 export function countsUnder(rows: readonly TreeRow[]): Map<string, number> {
@@ -12,10 +13,10 @@ export function countsUnder(rows: readonly TreeRow[]): Map<string, number> {
   return out;
 }
 
-/** The start: classes and groups (the roots) open; every other account with accounts under it closed. */
+/** The start: the top levels and the groups open; every other account with accounts under it closed. */
 export const startClosed = (rows: readonly TreeRow[]): Set<string> => {
   const counts = countsUnder(rows);
-  return new Set(rows.filter((r) => r.parentId !== null && counts.has(r.id)).map((r) => r.id));
+  return new Set(rows.filter((r) => r.parentId !== null && !r.isGroup && counts.has(r.id)).map((r) => r.id));
 };
 
 /** Collapse all: every row with accounts under it, the roots included. */

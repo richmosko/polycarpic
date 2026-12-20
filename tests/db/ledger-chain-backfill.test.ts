@@ -39,6 +39,8 @@ function plant(db: string, entries: Planted[], counters: Record<string, number>)
     INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${L1}', '${U}', 'owner'), ('${L2}', '${U}', 'owner'), ('${L3}', '${U}', 'owner') ON CONFLICT DO NOTHING;
     UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${GONE}';
     COMMIT;`, db);
+  // POLY-243 SC16(a) (architect ruling on ci-triage a′): the tombstone as the purge leaves it, its accounts deleted by poly_purge
+  must(`SET ROLE poly_purge; DELETE FROM public.ledger_account WHERE entity_id = '${GONE}'; RESET ROLE;`, db);
   const tables = ['public.journal_entry', 'public.journal_line', 'public.entity_journal_counter'];
   const restore = must(`SELECT format('ALTER TABLE %s %s TRIGGER %I;', t.tgrelid::regclass, CASE t.tgenabled WHEN 'A' THEN 'ENABLE ALWAYS' ELSE 'ENABLE' END, t.tgname)
     FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgrelid = ANY (ARRAY[${tables.map((t) => `'${t}'::regclass`).join(', ')}])`, db).rows.map((r) => r[0]).join('\n');

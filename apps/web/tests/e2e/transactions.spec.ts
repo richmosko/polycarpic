@@ -10,7 +10,7 @@ const ids = () => seed<SeededReview>('review.json');
 const M = '−'; // the minus sign of a drawn amount
 const D = '·';
 /** The books' rule target: a category, shown as its group and name (the group root itself takes no postings). */
-const EXPENSES = 'Non-deductible living expenses › Office supplies';
+const EXPENSES = 'Non-deductible expenses › Office supplies'; // POLY-243 K7: the short name; the path starts at the group, never "Expenses ›"
 /** Choose a line's account in the searchable category picker (the control is a combobox button, not a select). */
 const chooseAccount = async (page: Page, line: number, option: RegExp) => {
   await dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();

@@ -21,8 +21,8 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 /** The database's character class for stored names (ledger_account_name_text_check), plus the C0/C1 controls; POLY-190 C8 adds the five invisible ones. */
 const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u;
 const FOUR = /^[1-7][0-9]{3}$/;
-/** Accounts the system posts to by key: nothing is added under them (R5). */
-const CLOSED_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments'];
+/** Accounts the system posts to by key, and Expenses (POLY-243 K4: only its three groups sit under it): nothing is added under them (R5). */
+const CLOSED_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments', 'expenses'];
 
 /** NFC-normalized and trimmed, 1 to 120 characters, no control, bidirectional or invisible character. */
 export function cleanAccountName(name: unknown): string {
@@ -60,9 +60,10 @@ type ParentRow = {
   inactive: boolean;
   /** POLY-215: a contra parent makes every account under it contra. Read under the parent's lock. */
   contra: boolean;
-  /** The system_key of the root this parent reaches, and how many steps up it is (0 = the parent is the root). */
-  root_key: string | null;
-  steps: number;
+  /** POLY-243 K2: the one key on the parent's path (the parent included) that is a category group; null outside the groups. */
+  group_key: string | null;
+  /** The system_key of the parent's own parent (K5: a level-2 parent is a category whose parent is a group); null at a root. */
+  up_key: string | null;
   legacy: boolean;
 };
 
@@ -77,13 +78,14 @@ async function lockParent(tx: Tx, entityId: string, parentId: string): Promise<P
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${parentId}::uuid
       UNION ALL
       SELECT p.id, p.number, p.system_key, p.tax_tag, p.custodial_account_id, p.class, p.nature_class, p.inactive_at, p.contra, p.parent_id, up.steps + 1
-        FROM public.ledger_account p JOIN up ON p.id = up.parent_id WHERE p.entity_id = ${entityId}::uuid AND up.steps < 12)
+        FROM public.ledger_account p JOIN up ON p.id = up.parent_id WHERE p.entity_id = ${entityId}::uuid AND up.steps < 13)
     SELECT (SELECT u.id FROM up u WHERE u.steps = 0) AS id, (SELECT u.number FROM up u WHERE u.steps = 0) AS number,
            (SELECT u.system_key FROM up u WHERE u.steps = 0) AS system_key, (SELECT u.tax_tag FROM up u WHERE u.steps = 0) AS tax_tag,
            (SELECT u.custodial_account_id FROM up u WHERE u.steps = 0) AS custodial_account_id,
            (SELECT u.class FROM up u WHERE u.steps = 0) AS class, (SELECT u.nature_class FROM up u WHERE u.steps = 0) AS nature_class,
            (SELECT u.inactive_at IS NOT NULL FROM up u WHERE u.steps = 0) AS inactive, (SELECT u.contra FROM up u WHERE u.steps = 0) AS contra,
-           (SELECT u.system_key FROM up u WHERE u.parent_id IS NULL) AS root_key, (SELECT u.steps FROM up u WHERE u.parent_id IS NULL) AS steps,
+           (SELECT min(u.system_key) FROM up u WHERE u.system_key IN ('income', 'investment_expense', 'deductible_expense', 'living_expense')) AS group_key,
+           (SELECT u.system_key FROM up u WHERE u.steps = 1) AS up_key,
            coalesce((SELECT bool_or(u.system_key = 'legacy_expenses') FROM up u), false) AS legacy`);
   const r = res.rows[0];
   if (!r || r.id === null) throw new LedgerRefused();
@@ -104,16 +106,20 @@ function pick(candidates: number[], children: number[], used: Set<string>): numb
   return candidates.find((n) => !used.has(String(n))) ?? null;
 }
 
+/** The parent is a category group (POLY-243 K5: decided from keys, not from steps to the root). */
+const isGroup = (key: string | null): boolean => key !== null && (GROUP_KEYS as readonly string[]).includes(key);
+
 /**
- * The number of a new category (Addendum 2). Directly under a group root `N000`: a multiple of 50 from N050 to N950, `N000-NNN` when full.
- * Under a level-1 category `P`: `P+1` to `P+49`, `P-NNN` when full. Anywhere deeper: `P-NNN`. Past `-999`: `range_full`. The level is read from
- * the parent chain, never from the digits. Call with the parent locked, and only under a category group.
+ * The number of a new category (Addendum 2). Directly under a group: a multiple of 50 from N050 to N950 in the block N000 of the group's first
+ * digit (POLY-243 K5: the investment group at 5010 hands out 5050-5950), `<group number>-NNN` when full. Under a level-1 category `P`: `P+1` to
+ * `P+49`, `P-NNN` when full. Anywhere deeper: `P-NNN`. Past `-999`: `range_full`. The level is read from the keys on the parent chain, never from
+ * the digits. Call with the parent locked, and only under a category group.
  */
 async function nextCategoryNumber(tx: Tx, entityId: string, parent: ParentRow): Promise<string> {
-  const level1 = parent.steps === 0 && parent.system_key !== null;
-  const level2 = parent.steps === 1 && parent.system_key === null && FOUR.test(parent.number);
+  const level1 = isGroup(parent.system_key);
+  const level2 = parent.system_key === null && isGroup(parent.up_key) && FOUR.test(parent.number);
   if ((level1 || level2) && FOUR.test(parent.number)) {
-    const p = Number(parent.number);
+    const p = level1 ? Number(parent.number[0]) * 1000 : Number(parent.number);
     const candidates = level1 ? range(p + 50, p + 950, 50) : range(p + 1, p + 49, 1);
     const low = candidates[0]!;
     const high = candidates[candidates.length - 1]!;
@@ -164,13 +170,13 @@ export async function createAccountAt(tx: Tx, entityId: string, i: CreateAccount
 
 /** P7 (0059's shape guard): the number forms a signed-in user may give an account under this parent. */
 function numberFits(parent: ParentRow, n: string): boolean {
-  const groups = GROUP_KEYS as readonly string[];
   if (FOUR.test(parent.number) && FOUR.test(n)) {
     const v = Number(n);
-    const p = Number(parent.number);
-    if (parent.steps === 0 && parent.system_key !== null && groups.includes(parent.system_key)) {
+    if (isGroup(parent.system_key)) {
+      const p = Number(parent.number[0]) * 1000;
       if (v >= p + 50 && v <= p + 950 && (v - p) % 50 === 0) return true;
-    } else if (parent.steps === 1 && parent.root_key !== null && groups.includes(parent.root_key)) {
+    } else if (isGroup(parent.up_key)) {
+      const p = Number(parent.number);
       if (v >= p + 1 && v <= p + 49) return true;
     }
   }
@@ -188,11 +194,11 @@ async function addAccount(tx: Tx, entityId: string, i: CreateAccountInput, at: s
     if (parent.custodial_account_id !== null || (parent.system_key !== null && CLOSED_KEYS.includes(parent.system_key)) || parent.legacy || parent.inactive) {
       throw new LedgerInputError('bad_parent', 'nothing can be added under this account');
     }
-    const grouped = parent.root_key !== null && (GROUP_KEYS as readonly string[]).includes(parent.root_key);
+    const grouped = isGroup(parent.group_key);
     if (grouped) {
       if (i.taxTag === undefined) throw new LedgerInputError('bad_tag', 'an account under a category group needs a tax tag');
       const tag = await tx.execute<{ chart_group: string }>(sql`SELECT t.chart_group FROM public.tax_tag t WHERE t.code = ${i.taxTag}`);
-      if (tag.rows[0]?.chart_group !== parent.root_key) throw new LedgerInputError('bad_tag', 'the tax tag does not belong to the parent\'s group');
+      if (tag.rows[0]?.chart_group !== parent.group_key) throw new LedgerInputError('bad_tag', 'the tax tag does not belong to the parent\'s group');
     } else if (i.taxTag !== undefined) {
       throw new LedgerInputError('bad_tag', 'a tax tag belongs only under a category group');
     }
@@ -389,7 +395,9 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
       SELECT c.id, c.number, c.name, c.parent_id, tree.depth + 1, c.class, c.tax_tag, c.nature_class, c.system_key, c.custodial_account_id, c.inactive_at,
-             tree.root_key, tree.legacy OR c.system_key = 'legacy_expenses', tree.group_key
+             tree.root_key, tree.legacy OR c.system_key = 'legacy_expenses',
+             -- POLY-243 K9: the group is set on the groups and below; the three expense groups sit one level under Expenses, which has none.
+             coalesce(tree.group_key, CASE WHEN c.system_key IN ('income', 'investment_expense', 'deductible_expense', 'living_expense') THEN c.system_key END)
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
     SELECT t.id, t.number, t.name, t.parent_id, t.depth, t.class, t.tax_tag, t.nature_class, t.system_key, t.group_key, t.root_key, t.legacy,
            t.inactive_at IS NOT NULL AS inactive, n.normal_side, n.contra,

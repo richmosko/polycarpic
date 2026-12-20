@@ -12,20 +12,20 @@ afterAll(async () => { await f?.close(); });
 
 describe('the base chart of a new entity', () => {
   // Mutants: a wrong number or parent, a missing system_key, a missing 6000/7000 root, a legacy_expenses row on a new entity.
-  it('holds the 18 base rows, each found by system_key with its ruled number and parent', async () => {
+  it('holds the 19 base rows, each found by system_key with its ruled number and parent', async () => {
     const e = await entityOfType(f, ID.owner, 'trust');
     for (const [key, [number, parentKey]] of Object.entries(BASE_NUMBERS)) {
       const a = acct(f.db, e, key);
       expect(a.number, key).toBe(number);
       expect(a.parentId, key).toBe(parentKey ? acct(f.db, e, parentKey).id : null);
     }
-    expect(Number(must(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND system_key IS NOT NULL`, f.db).rows[0]![0])).toBe(18);
+    expect(Number(must(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND system_key IS NOT NULL`, f.db).rows[0]![0])).toBe(19); // POLY-243: + Expenses
     expect(Number(must(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND system_key = 'legacy_expenses'`, f.db).rows[0]![0])).toBe(0);
   });
   // Mutant: a template keyed on the number's digits instead of the group's system_key.
   it('the four group roots carry the number their range is derived from', async () => {
     const e = await entityOfType(f, ID.owner, 'trust');
-    expect(GROUP_KEYS.map((k) => acct(f.db, e, k).number)).toEqual(['4000', '5000', '6000', '7000']);
+    expect(GROUP_KEYS.map((k) => acct(f.db, e, k).number)).toEqual(['4000', '5010', '6000', '7000']); // POLY-243 K1: the investment group is 5010
     expect(subtree(f.db, e, 'income').map((r) => r[0])).toEqual(['4000', '4100', '4200']);
   });
 });

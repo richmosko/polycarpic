@@ -182,9 +182,9 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 });
 
 describe('one source of truth for the db package files', () => {
-  it('the journal and the snapshot carry 0066 (POLY-196)', () => {
+  it('the journal and the snapshot carry 0067 (POLY-243)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0066_/); // POLY-196 (POLY-204: 0065; POLY-253: 0064; POLY-190: 0063; POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
+    expect(journal.at(-1)!.tag).toMatch(/^0067_/); // POLY-243 (POLY-196: 0066; POLY-204: 0065; POLY-253: 0064; POLY-190: 0063; POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
   });
 });
 

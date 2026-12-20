@@ -96,7 +96,7 @@ const accountsOf = async (tx: Tx, entityId: string): Promise<SourceRow[]> =>
       UNION ALL
       SELECT c.id, c.number, c.name, c.parent_id, t.number, t.system_key, c.class, c.contra, c.tax_tag, c.system_key,
              t.depth + 1, t.legacy OR coalesce(c.system_key = 'legacy_expenses', false), ${COPYABLE}
-        FROM public.ledger_account c JOIN t ON c.parent_id = t.id WHERE c.entity_id = ${entityId}::uuid AND t.depth < 12)
+        FROM public.ledger_account c JOIN t ON c.parent_id = t.id WHERE c.entity_id = ${entityId}::uuid AND t.depth < 13)
     SELECT id, number, name, parent_id, parent_number, parent_key, class, contra, tax_tag, system_key, depth, copyable
       FROM t ORDER BY depth, number COLLATE "C"`)).rows;
 
@@ -132,7 +132,7 @@ export async function copySources(tx: Tx): Promise<CopySource[]> {
         FROM public.ledger_account a JOIN src ON a.entity_id = src.id WHERE a.parent_id IS NULL
       UNION ALL
       SELECT c.entity_id, c.id, c.class, c.system_key, t.depth + 1, t.legacy OR coalesce(c.system_key = 'legacy_expenses', false), ${COPYABLE}
-        FROM public.ledger_account c JOIN t ON c.entity_id = t.entity_id AND c.parent_id = t.id WHERE t.depth < 12)
+        FROM public.ledger_account c JOIN t ON c.entity_id = t.entity_id AND c.parent_id = t.id WHERE t.depth < 13)
     SELECT src.id, src.name, src.type,
            count(t.id) FILTER (WHERE t.class IN ('income', 'expense'))::int AS categories,
            count(t.id) FILTER (WHERE t.class NOT IN ('income', 'expense'))::int AS others

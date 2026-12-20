@@ -74,6 +74,9 @@ BEGIN; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_c
   ids.entryIncome = await post(P, '4', '100.00', 'qa on old 4');
   ids.entryExpense = await post(P, '5', '40.00', 'qa on old 5');
   must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${T}'`, db);
+  // POLY-243 SC16 (security-ruling @ 330f1e1fb): a tombstone as the purge leaves it, its rows deleted by poly_purge. 0067 refuses a tombstone that
+  // still holds accounts (that refusal is chart-reshape-migration.test.ts's SC16 plant).
+  must(`SET ROLE poly_purge; DELETE FROM public.ledger_account WHERE entity_id = '${T}'; RESET ROLE;`, db);
   setJournal(dir, full);
   return { db, dir, full, ids, run: (env = {}) => migrateCli(db, dir, [], env) };
 }
@@ -131,12 +134,12 @@ describe('0049 + 0050 over planted rows', () => {
   it('account counts: Business gains exactly the three new roots; Person gains them plus the person template (base only otherwise)', () => {
     const tmpl = n(w.db, `SELECT count(*) FROM public.chart_template_account a JOIN public.chart_template t ON t.key = a.template_key WHERE t.key = 'person'`);
     expect(tmpl).toBeGreaterThan(0);
-    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${B}'`)).toBe(15 + 1 /* 3200, POLY-216 */ + 3);
-    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${P}'`)).toBe(15 + 1 /* 3200, POLY-216 */ + 2 /* the two custodial sub-accounts */ + 3 + tmpl);
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${B}'`)).toBe(15 + 1 /* 3200, POLY-216 */ + 3 + 1 /* 5000 Expenses, POLY-243 0067 */);
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${P}'`)).toBe(15 + 1 /* 3200, POLY-216 */ + 2 /* the two custodial sub-accounts */ + 3 + 1 /* 5000 Expenses, POLY-243 0067 */ + tmpl);
   });
   // Mutant: the tombstone is renumbered or seeded.
-  it('the tombstone gains nothing (no live-entity template)', () => {
-    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${T}'`)).toBe(15);
+  it('the tombstone gains nothing (no live-entity template, no chart)', () => {
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${T}'`)).toBe(0);
   });
   // S2 / ruling §3 step 6: planted-red when FORCE is left off.
   it('FORCE and ENABLE row security are on for ledger_account, entity and every table the loop creates (S2)', () => {

@@ -35,7 +35,7 @@ test.describe('an owner reads and edits the chart', () => {
     const numbers = await SEL.numbers(page);
     expect(numbers.length).toBe(ids().total);
     expect(numbers).toEqual([...numbers].sort());
-    for (const n of ['1000', '4000', '5000', '6000', '7000']) expect(numbers).toContain(n);
+    for (const n of ['1000', '4000', '5000', '5010', '6000', '7000']) expect(numbers).toContain(n); // POLY-243: 5000 Expenses holds 5010, 6000, 7000
   });
   test('Add account under a group: the POST …/accounts answers 201 and the new row appears, with no held-at question  [red if: the POST is not made, or the list is not re-read, or a category is asked about an institution]', async ({ page }) => {
     const { person, total } = ids();
@@ -100,7 +100,7 @@ test.describe('a viewer reads and cannot edit', () => {
   test('a Trust shows its four groups with no category under them  [red if: the empty state is blank]', async ({ page }) => {
     await open(page, ids().trust);
     const numbers = await SEL.numbers(page);
-    for (const n of ['4000', '5000', '6000', '7000']) expect(numbers).toContain(n);
-    expect(numbers.filter((n) => /^[4-7]\d{3}$/.test(n) && !['4000', '4100', '4200', '5000', '6000', '7000'].includes(n))).toEqual([]);
+    for (const n of ['4000', '5000', '5010', '6000', '7000']) expect(numbers).toContain(n);
+    expect(numbers.filter((n) => /^[4-7]\d{3}$/.test(n) && !['4000', '4100', '4200', '5000', '5010', '6000', '7000'].includes(n))).toEqual([]);
   });
 });

@@ -38,6 +38,7 @@ const KEPT_FOR: Record<string, string> = {
   cash_in_transit: 'money between two accounts',
   suspense: 'entries waiting for an account',
   opening_balance_equity: 'starting balances',
+  expenses: 'the three expense groups',
 };
 
 export const MOVE_COPY = {
@@ -121,9 +122,10 @@ export function reasonText(reason: string, place: PlaceFacts, c: ReasonContext):
       return `${CUSTODIAL_KIND[t] ?? 'A bank account'}: what sits under it comes from ${CUSTODIAL_SOURCE[t] ?? 'its bank'}, so nothing is moved under it.`;
     }
     case 'kept':
-      return `Kept by the books for ${(place.systemKey && KEPT_FOR[place.systemKey]) || 'their own entries'}, so nothing goes under it.`;
+      // Expenses' groups take accounts, so only what sits directly under it is refused (DESIGN @ 047cf1e9b).
+      return `Kept by the books for ${(place.systemKey && KEPT_FOR[place.systemKey]) || 'their own entries'}, so nothing goes under it${place.systemKey === 'expenses' ? ' directly' : ''}.`;
     case 'legacy':
-      return 'Kept as it was from before the four groups, so nothing new goes under it.';
+      return 'Kept as it was from before the groups, so nothing new goes under it.';
     case 'inactive':
       return `Inactive. An active account can’t go under an inactive one; make ${place.name} active first.`;
     case 'contra_parent':

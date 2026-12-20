@@ -69,10 +69,13 @@ export async function searchAccounts(tx: Tx, entityIds: readonly string[], m: Se
   if (entityIds.length === 0) return { rows: [], total: 0 };
   const res = await tx.execute<{ entity_id: string; id: string; number: string; name: string; inactive: boolean; account_type: string | null; number_mask: string | null; institution: string | null; path: string; total: string }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.entity_id, a.name::text AS path FROM public.ledger_account a WHERE a.entity_id = ANY(${ids(entityIds)}) AND a.parent_id IS NULL
+      SELECT a.id, a.entity_id, a.name::text AS path, a.system_key FROM public.ledger_account a WHERE a.entity_id = ANY(${ids(entityIds)})
+        -- POLY-243 K9: paths start at the roots and at the three groups under Expenses. Expenses is found as itself; no path runs through it.
+        AND (a.parent_id IS NULL
+          OR a.parent_id IN (SELECT x.id FROM public.ledger_account x WHERE x.entity_id = ANY(${ids(entityIds)}) AND x.system_key = 'expenses' AND x.parent_id IS NULL))
       UNION ALL
-      SELECT c.id, c.entity_id, tree.path || ' › ' || c.name FROM public.ledger_account c JOIN tree ON c.entity_id = tree.entity_id AND c.parent_id = tree.id
-       WHERE c.entity_id = ANY(${ids(entityIds)})
+      SELECT c.id, c.entity_id, tree.path || ' › ' || c.name, c.system_key FROM public.ledger_account c JOIN tree ON c.entity_id = tree.entity_id AND c.parent_id = tree.id
+       WHERE c.entity_id = ANY(${ids(entityIds)}) AND tree.system_key IS DISTINCT FROM 'expenses'
     ), hit AS (
       SELECT a.entity_id, a.id, a.number, a.name, a.inactive_at IS NOT NULL AS inactive, c.account_type, c.number_mask, c.institution
         FROM public.ledger_account a

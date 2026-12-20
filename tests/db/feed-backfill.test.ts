@@ -66,8 +66,9 @@ let n = 0;
 async function acct(w: W, connection: string, o: { rows?: string[]; tracked?: boolean } = {}) {
   const t = `bf${++n}`;
   const custodial = one(w.db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${w.e}', 'Bank ${t}', 'Bank Q', 'checking') RETURNING id`);
+  // POLY-243 K6/P9: the number sits inside cash's 1101-1199 block, so number order is tree order and 0067 accepts the world
   const account = one(w.db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id, nature_class)
-    SELECT entity_id, '${1500 + n}', 'Cash ${t}', 'asset', 'debit', 'USD', id, '${custodial}', 'cash' FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'cash' RETURNING id`);
+    SELECT entity_id, '${1100 + n}', 'Cash ${t}', 'asset', 'debit', 'USD', id, '${custodial}', 'cash' FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'cash' RETURNING id`);
   const pa = one(w.db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${w.e}', '${connection}', 'pa-${t}', 'Acct ${t}', '${custodial}') RETURNING id`);
   if (o.tracked === false) must(`UPDATE public.provider_account SET tracked = false WHERE id = '${pa}'`, w.db);
   for (const d of o.rows ?? []) rawAt(w, connection, pa, d);

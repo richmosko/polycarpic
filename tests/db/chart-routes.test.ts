@@ -131,7 +131,7 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
       expect(Object.keys(r).sort(), r.number).toEqual(['add', 'balance', 'canAdjust', 'canDeactivate', 'canEnter', 'canMove', 'canOpen', 'canReactivate', 'canRemove', 'canRename', 'class', 'contra', 'contraLock', 'custodial', 'depth', 'feedRanges', 'group', 'id', 'inactive', 'name', 'natureClass', 'normalSide', 'number', 'opening', 'parentId', 'postable', 'systemKey', 'taxTag', 'total']);
       if (r.id === acct(db, w.e, 'suspense').id || r.parentId === null) expect([r.canRename, r.canRemove, r.canDeactivate], `${r.number} is kept by the books`).toEqual([false, false, false]);
     }
-    expect(accounts.filter((r) => r.parentId === null).map((r) => r.number)).toEqual(['1000', '2000', '3000', '4000', '5000', '6000', '7000']);
+    expect(accounts.filter((r) => r.parentId === null).map((r) => r.number)).toEqual(['1000', '2000', '3000', '4000', '5000']); // POLY-243 K1: five top levels
     expect(a.body.canEdit).toBe(true);
   });
   // Mutant: the custodial marker on a plain account, or missing on a custodial sub-account.

@@ -57,7 +57,10 @@ export async function bankCategories(tx: Tx, entityId: string): Promise<BankCate
     SELECT m.id, m.provider, m.provider_category, m.account_id, m.version FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid`);
   const paths = await tx.execute<{ id: string; number: string; path: string; tax_tag: string | null; inactive: boolean }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name::text AS path, a.tax_tag, a.inactive_at IS NOT NULL AS inactive FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      SELECT a.id, a.number, a.name::text AS path, a.tax_tag, a.inactive_at IS NOT NULL AS inactive FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
+        -- POLY-243 K9: paths start at the four other roots and at the three groups under Expenses; Expenses is on no path.
+        AND ((a.parent_id IS NULL AND a.system_key IS DISTINCT FROM 'expenses')
+          OR a.parent_id IN (SELECT x.id FROM public.ledger_account x WHERE x.entity_id = ${entityId}::uuid AND x.system_key = 'expenses' AND x.parent_id IS NULL))
       UNION ALL
       SELECT c.id, c.number, tree.path || ' › ' || c.name, c.tax_tag, c.inactive_at IS NOT NULL FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
     SELECT id, number, path, tax_tag, inactive FROM tree WHERE id IN (SELECT m.account_id FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid)`);

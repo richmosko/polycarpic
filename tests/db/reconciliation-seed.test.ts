@@ -48,6 +48,9 @@ COMMIT;`, db);
       SELECT entity_id, '3200', 'My own 3200', 'equity', 'credit', 'USD', id FROM public.ledger_account WHERE entity_id = '${X}' AND system_key = 'equity'; COMMIT;`, db);
   }
   must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${T}'`, db);
+  // POLY-243 SC16(a) (architect ruling on ci-triage a′): the tombstone as the purge leaves it, its accounts deleted by poly_purge. A 0054 that
+  // misses the purged filter seeds a 3200 on it, and 0067's SC16 refuses that.
+  must(`SET ROLE poly_purge; DELETE FROM public.ledger_account WHERE entity_id = '${T}'; RESET ROLE;`, db);
   setJournal(dir, full);
   return { db, run: () => migrateCli(db, dir) };
 }
@@ -91,9 +94,9 @@ describe('0054 seeds 3200 over existing entities (D1, ruling §3.3)', () => {
     expect(bad).toEqual([]);
   });
   // §10.12: the count alone would pass a row with the wrong number, side or parent.
-  it('the base map carries 3200 under equity and the count is 18 (§10.12)', () => {
+  it('the base map carries 3200 under equity and the count is 19 (§10.12; POLY-243 adds Expenses)', () => {
     expect(BASE_NUMBERS[KEY]).toEqual(['3200', 'equity']);
-    expect(BASE_COUNT).toBe(18);
+    expect(BASE_COUNT).toBe(19);
   });
 });
 

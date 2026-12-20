@@ -255,7 +255,8 @@ test.describe('the chart: group names, Find and disclosures', () => {
     const toggle = page.getByRole('button', { name: 'Expand 5200 Fiduciary fees', exact: true });
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('row').filter({ has: toggle })).toContainText('3 accounts'); // 5205, 5210 and the added Investment committee stipend
-    await expect(page.getByRole('button', { name: /^Collapse 5000 / })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: /^Collapse 5000 Expenses/ })).toHaveAttribute('aria-expanded', 'true'); // POLY-243: Expenses and its groups start open
+    await expect(page.getByRole('button', { name: /^Collapse 5010 / })).toHaveAttribute('aria-expanded', 'true');
     await toggle.click();
     await expect(page.getByRole('button', { name: 'Collapse 5200 Fiduciary fees', exact: true })).toHaveAttribute('aria-expanded', 'true');
   });
@@ -267,7 +268,7 @@ test.describe('the chart: group names, Find and disclosures', () => {
     await expect(toast(page).filter({ hasText: `Created ${name}` })).toBeVisible();
     const id = (await superMust(`SELECT id FROM public.entity WHERE name = '${name}'`))[0]![0]!;
     await chart(page, id);
-    for (const g of ['5000 Operating expenses', '6000 Deductible contributions', '7000 Non-deductible expenses']) await expect(page.getByText(g).first(), g).toBeVisible();
+    for (const g of ['5010 Operating expenses', '6000 Deductible contributions', '7000 Non-deductible expenses']) await expect(page.getByText(g).first(), g).toBeVisible();
     await expect(page.getByText('Investment and income-producing expenses')).toHaveCount(0);
   });
 });
@@ -316,16 +317,21 @@ test.describe('the grouped picker (ruling §5)', () => {
     await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     await page.getByRole('dialog').getByRole('combobox', { name: 'Account, line 1' }).click();
-    const header = page.getByRole('button', { name: /^5000 Investment and income-producing expenses/ });
+    const header = page.getByRole('button', { name: /^5010 Investment expenses/ });
     await expect(header).toBeVisible();
+    // POLY-243 (design.md §1): one non-interactive "Expenses" caption above the three expense headers, never an option
+    await expect(page.getByTestId('combo-cap')).toHaveCount(1);
+    await expect(page.getByTestId('combo-cap')).toHaveText('Expenses');
+    await expect(page.getByRole('option', { name: /^5000 Expenses/ })).toHaveCount(0);
     await expect(header).toHaveAttribute('aria-expanded', 'false');
     // the path is the names above the option (spec), so a child of 5200 Fiduciary fees carries the drawn path
     await page.keyboard.type('fiduc');
     const parent = page.getByRole('option', { name: /^5200 Fiduciary fees/ });
-    await expect(parent).toContainText('5000 Investment and income-producing expenses');
+    await expect(parent).toContainText('5010 Investment expenses');
+    await expect(parent).not.toContainText('Expenses ›');
     await expect(parent).not.toContainText('› Fiduciary fees');
     await page.getByLabel('Search by name').fill('trustee fees');
-    await expect(page.getByRole('option', { name: /^5205 Trustee fees/ })).toContainText('5000 Investment and income-producing expenses › Fiduciary fees');
+    await expect(page.getByRole('option', { name: /^5205 Trustee fees/ })).toContainText('5010 Investment expenses › Fiduciary fees');
     await page.getByLabel('Search by name').fill('yacht');
     await expect(page.getByText('No account matches “yacht”.', { exact: true })).toBeVisible();
   });
