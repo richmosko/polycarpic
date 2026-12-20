@@ -16,33 +16,28 @@ updated: 2026-12-20
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
 
-## Local test harness
+## Acceptance criteria
 
-- [ ] The sign-up test seeds run through the `sql.ts` worker with one owner and entity per describe block (`tests/db/auth-signup-invite.test.ts`).
-- [ ] The host-psql fallback in `tests/db/helpers/pg.ts` checks for psql >= 16 or is removed.
-- [ ] `tests/infra/image` is explained on macOS (two local runs failed different tests each time, 2026-11-15).
-- [ ] Two runners can use the browser suite at once on one machine, or WORKFLOW gives the slot to one named runner per stage.
-- [ ] Harness containers: labels (marker, owner pid and start time, checkout path); `startServer()` removes labelled orphans; the container ends when its owner dies; `stop()` registered for exit, SIGINT and SIGTERM; `poly147-bench` and other fixed-name containers likewise; a one-line `pnpm` script removes labelled orphans; CI unaffected.
+Cut on 2026-12-20 from `process/cairn/reviews/POLY-187/inventory.md`; row numbers are that table's. The earlier checklists are in the git history of this file, and every row of them is in the inventory with its state.
 
-## Left open
-
-- [ ] If the `db` job's same-day median on `main` passes its budget: the serial group runs beside the parallel one on a second Postgres cluster (POLY-141 ruling).
-- [ ] `infra/ci/*` ships in the runtime image although the app runs none of it (Dockerfile copies the build stage's whole `/app`; `.dockerignore` does not drop `infra/`). seceng: P3, least privilege, not a hole.
-- [ ] The Compose pin (`infra/deploy/compose-version` 5.7.1) against Docker Desktop's 5.8.1 on the Principal's Mac: `pnpm pre-pr`'s Compose step fails locally. Moving the pin touches the checksums, the staging box, test fixtures and INFRA; 5.8.x is unmeasured against the policy lint.
-- [ ] Every other OPEN row of the two POLY-143 inventories (container-suite lock, redundancy audit, cost attribution and loop caps).
-
-## Found in POLY-184 (seceng's notes, both fail safe)
-
-- [ ] F11: every worktree on one machine builds the same local image tag `polycarpic:ci`, so another worktree's build between pre-pr's build and its check would be the image checked. pre-pr checks the image id its own build step produced.
-- [ ] F14: pre-pr's match for the `tests/layers` covering step compares the whole `run:` body, and the real `ci.yml` step has two lines, so layers readers are always named not run even when lint runs them. Match one line, and give the test fixture the real step body (`tests/ci/pre-pr-readers-lint-covered.test.ts`).
-
-## Found in POLY-229 and POLY-230 (2026-12-15)
-
-- [ ] The `lint` job's cap is 10 minutes and it takes 7 m 51 s on a normal run; run 49509723556 was cancelled at the cap on a slow runner (every step about 30% slower). Give it headroom of at least 50%, or split it.
-- [ ] The retry of the provision test's `docker build` on ETIMEDOUT (`tests/infra/provision/box.ts`) has no test that makes the first build time out.
-- [ ] Timing tests on shared runners: the self-stop margin test went red 4 times in 9 `cairn` runs on the POLY-230 branch (elapsed 1.37 to 2.64 s in CI against 0.15 s on the dev machine, each on a slow suite run of 214 to 241 s). A same-day control of the `cairn` job on `main`'s code before POLY-230 (run 49600683986, re-run) passed 5 of 5 with slower suites (371 to 503 s), so the reds came with the branch: its cold lookups run eight git processes at a time, the one suspect left after the warm-up thread and the new test file were ruled out, and not measured. POLY-230 widened the test's window from 2 s to 10 s, which gives margin without removing that cause. Measure the margin figure in CI with the lookup pool at 2, 4 and 8 workers and keep the smallest that holds the cold-flush time. Sweep `scripts/cairn/tests/` and `tests/` for other elapsed-time assertions with less than 10x over the measured figure, and widen them or replace them with a count of work.
-- [ ] The self-stop test writes its `SELF_STOP_MARGIN` figure to the CI job summary, which `gh` cannot read. Put it where a script can collect it (the timing artifact), or drop the line.
-- [ ] `/finish-feature`'s metrics sync runs only when `process/cairn/metrics` is a worktree; on the Mac Mini it is a plain ignored folder, so CI timings are ingested into a file no branch carries. Mount the worktree (`ensure_metrics_worktree.py`) or say in the skill what to do when it is absent.
+- [ ] Row 2: the host-psql fallback checks for psql >= 16 or is removed.
+- [ ] Row 7: `infra/ci/*` no longer ships in the runtime image beyond what the app runs; seceng has read the diff.
+- [ ] Row 10 (F11): pre-pr checks the image id its own build step produced.
+- [ ] Row 11 (F14): the layers covering step is matched on one line, and the test fixture carries the real step body.
+- [ ] Row 12: the `lint` job has at least 50% headroom over its normal run, or is split.
+- [ ] Row 13: a test makes the provision build time out first and shows the retry.
+- [ ] Row 14 (sweep): every elapsed-time assertion under `scripts/cairn/tests/` and `tests/` has 10x over its measured figure or is replaced by a count of work.
+- [ ] Row 15: the self-stop margin figure goes where a script can collect it, or the line is dropped.
+- [ ] Row 16: `/finish-feature` says what to do when the metrics folder is not a worktree; the hook line for the Principal is written down.
+- [ ] Row 18: the gitleaks "leading v" test no longer sits at its time limit on the Mac.
+- [ ] Row 23: the weekly `renovate-check` failure is diagnosed, and fixed or made to name the package.
+- [ ] Row 24: the two older db files reset their role; the `sql` helper's header warns of the session and the blocked event loop.
+- [ ] Row 27: `check_dist_freshness.py` says to install the dashboard's packages when they are absent.
+- [ ] Row 30: the signed-in case of `hooks.server.remote.test.ts` names a gated path.
+- [ ] Row 42: the e2e worker address stride has a test at its edge.
+- [ ] Row 51: `scripts/setup-dev-machine.sh` installs the pinned Compose and CI's shellcheck version.
+- [ ] Row 52: the comment in `token-chart-logic.ts` states the milestone order, with the dashboard output rebuilt.
+- [ ] Rows 4 and 31: WORKFLOW names the browser-suite runner per stage and the backup suite as CI-only.
 
 ## Comments
 
@@ -155,3 +150,18 @@ Item 2 (test_otel_receiver_hardening never-binds race) was fixed in POLY-256 at 
 ### @team-lead — 2026-12-20
 
 Feature started. Branch: `feature/poly-187-ci-and-test-follow-ups-3`. First step, under the Principal's POLY-D grant of 2026-12-20: devops-engineer's inventory of every item in the body and the comments against the tree (met / build now / needs a decision / stays filed), in `process/cairn/reviews/POLY-187/inventory.md`. The lead cuts the loop's scope from it; nothing is built before that.
+
+### @team-lead — 2026-12-20
+
+Scope cut from the inventory (`process/cairn/reviews/POLY-187/inventory.md` @ 0a744369d), under the Principal's POLY-D grant of 2026-12-20. One Light loop, two builders with disjoint files, one PR. This issue closes on these rows; the acceptance list in the body is replaced by them.
+
+- devops-engineer: rows 7, 10, 11, 12, 16 (skill text only), 23 (diagnose first), 27, 51, 52, and the texts for rows 4 and 31.
+- qa-engineer (POLY-187a): rows 2, 13, 14 (the sweep of elapsed-time assertions only), 15, 18, 24, 30, 42.
+- Row 7 changes what ships in the runtime image: seceng reads that diff before the PR.
+
+Decisions:
+- Row 4: WORKFLOW names one runner of the browser suite per stage (qa at tests-red and build-green, the lead at finish).
+- Rows 8 and 51: the Compose pin stays 5.7.1; `scripts/setup-dev-machine.sh` installs the pinned release beside Docker's, as CI does. The pin itself is not moved.
+- Row 31: the backup container suite is named CI-only in the gate list, with the rule that a chart or seed change reads `ledger-seed.ts`.
+- Row 16: the hook line in `.claude/settings.json` is the Principal's own commit; the builder writes the exact line into the review folder and changes only the skill.
+- Moved out: rows 45, 35 and row 14's pool measurement to POLY-265; rows 1, 5, 40, 41 and every watch row to POLY-266.
