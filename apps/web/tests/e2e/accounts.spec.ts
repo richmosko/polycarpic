@@ -266,7 +266,7 @@ test.describe('the No branch tells the number and lists the places  [D1, D2]', (
     await d.getByRole('radio', { name: /^No/ }).check();
     await d.getByRole('combobox', { name: /under/i }).click();
     await page.keyboard.type('1'); // POLY-209 §5: options show once something is typed; '1' (a number's start) lists the asset places
-    const opts = page.getByRole('option');
+    const opts = page.getByRole('treeitem');
     await expect(opts.first()).toBeVisible();
     // D2: the list is a box inside the dialog body; clipped by it, the options exist but cannot be seen or reached. Each place must lie inside the dialog's own box, and one must choose.
     const box = (await d.boundingBox())!;

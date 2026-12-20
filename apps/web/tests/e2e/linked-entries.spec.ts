@@ -145,14 +145,14 @@ test.describe('Adjust balance (#adjust, #adjust-filled, #adjust-invalid, #adjust
     await openCards(page);
     await openAdjust(page);
     await dialog(page).getByRole('combobox', { name: 'Other side' }).click();
-    const list = page.getByRole('listbox');
+    const list = page.getByRole('tree');
     // POLY-209 §5: options show once something is typed, so each closed account is searched by its own words (an empty list proves nothing)
     await typeToFind(page, 'Reconciliation adjustments');
-    await expect(list.getByRole('option', { name: /Reconciliation adjustments/ })).toBeVisible();
+    await expect(list.getByRole('treeitem', { name: /Reconciliation adjustments/ })).toBeVisible();
     for (const [closed, words] of [[/Opening Balance Equity/, 'Opening Balance Equity'], [/Cash in Transit/, 'Cash in Transit'], [/realized/i, 'realized']] as const) {
       await page.getByLabel('Search by name').fill(words);
       await expect(page.getByLabel('Search by name')).toHaveValue(words); // the positive control above shows options render once typed
-      await expect(list.getByRole('option', { name: closed })).toHaveCount(0);
+      await expect(list.getByRole('treeitem', { name: closed })).toHaveCount(0);
     }
   });
   test('the brokerage adjusts its cash only, and says so [red if: the sentence is missing or the dialog offers holdings]', async ({ page }) => {
@@ -291,7 +291,7 @@ test.describe('before_opening answers on the page (stubbed)', () => {
     const d = dialog(page);
     await d.getByRole('combobox', { name: 'Account, line 2' }).click();
     // POLY-235: this picker offers 8 accounts or fewer, so it opens unfolded; take its first account
-    await page.getByRole('listbox', { name: 'Account, line 2' }).getByRole('option').first().click();
+    await page.getByRole('tree', { name: 'Account, line 2' }).getByRole('treeitem').first().click();
     await d.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(d.getByText('Not posted.')).toBeVisible();
     await expect(d.getByText(/Primary Checking has an opening balance dated on or after this transaction, which already counts it, so nothing was saved\. To post it, use Correct entry on the opening balance with an earlier date\./)).toBeVisible();

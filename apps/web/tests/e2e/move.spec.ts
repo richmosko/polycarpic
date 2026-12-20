@@ -16,7 +16,7 @@ const SEL = {
   dialog: (p: Page) => p.getByRole('dialog'),
   under: (p: Page) => SEL.dialog(p).getByRole('combobox', { name: 'Move under' }),
   search: (p: Page) => SEL.dialog(p).getByRole('searchbox'),
-  option: (p: Page, a: Acct) => SEL.dialog(p).getByRole('option', { name: new RegExp(`${esc(a.number)} ${esc(a.name)}`) }),
+  option: (p: Page, a: Acct) => SEL.dialog(p).getByRole('treeitem', { name: new RegExp(`^(?:[\\d-]+ )?${esc(a.name)}(?:,|$)`) }),
   preview: (p: Page) => SEL.dialog(p).getByTestId('move-preview'),
   rows: (p: Page) => SEL.dialog(p).getByTestId('move-row'),
   save: (p: Page) => SEL.dialog(p).getByRole('button', { name: 'Move account' }),
@@ -101,7 +101,7 @@ test.describe('an owner moves accounts', () => {
       await expect(SEL.preview(page)).toHaveCount(0);
     }
     await SEL.search(page).fill('Suspense');
-    const kept = SEL.dialog(page).getByRole('option', { name: /Suspense/ });
+    const kept = SEL.dialog(page).getByRole('treeitem', { name: /Suspense/ });
     await expect(kept).toHaveAttribute('aria-disabled', 'true');
     await expect(kept).toContainText('Kept by the books for entries waiting for an account, so nothing goes under it.');
     await SEL.search(page).fill(boathouse.name);

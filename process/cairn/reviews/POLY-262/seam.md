@@ -14,7 +14,7 @@ What the red tests import and assert on. Builders build to these names; a change
 - `visibleLines<T>(tree, open: ReadonlySet<string>): TreeLine<T>[]`, keyboard order; descends only into open keys. `TreeLine<T> = { key; level; node: PickerNode<T>; parent: boolean; open: boolean; choosable: boolean }`.
 - `startOpenKeys(tree, value: string | null, startGroup: string | null): Set<string>` (K4): value found → exactly its ancestors' keys; else `startGroup` (a group number) → that node's key and its ancestors; else empty.
 - `treeArrow(lines, open, activeKey, dir: 'right' | 'left'): { open: Set<string>; active: string }` (K6): right on a closed parent opens it, on an open parent moves to its first child, on a leaf does nothing; left on an open parent closes it, else moves to its parent; a top level stays.
-- Search (K5): `searchItems(items, query): T[]` = matches by `matchSpans`, number order; `showsNumber(item, query)`: true only when the match is on the number alone. `flatPath`, `isShort`, `isGrouped`, `leadFirst` keep their behaviour.
+- Search (K5): `searchItems(items, query): T[]` = matches by `matchSpans`, number order; `showsNumber(item, query)`: true only when the match is on the number alone. `flatPath` drops the group number (layout B, `account-picker.html` #search): `Non-deductible expenses › Home`. `isShort`, `isGrouped`, `leadFirst` keep their behaviour.
 - Removed (asserted absent from the module's exports): `isBalanceGroup`, `entries`, `startOpen`.
 
 ## Web, chart (`apps/web/src/lib/accounts/view.ts`) — `view.test.ts`
@@ -29,9 +29,10 @@ What the red tests import and assert on. Builders build to these names; a change
 
 ## Web, markup — `category-picker.ssr.test.ts`, e2e `picker-tree.spec.ts`, `journal-form.spec.ts`
 
-- Button: `role="combobox"`, `aria-haspopup="tree"`, `aria-expanded`, `aria-controls="${id}-list"`. Closed value: `data-testid="pk-value"`, class `truncate`, the name only (no number).
-- List: `<ul role="tree" id="${id}-list">`. Row: `<li role="treeitem" id="${id}-node-${key}" aria-level={level + 1}>`, `aria-expanded` only on a parent, `aria-selected` only on a choosable row, `title` = full name. Name: `data-testid="pk-name"`, a block box with class `truncate`. Chevron of a choosable parent: a button named `Open <number> <name>` / `Close …`. Number on a number match: `data-testid="pk-number"`. Search field: `aria-activedescendant` = the active row's `id`, never a missing one.
-- Journal views: a credit row carries class `trail-row-cr`; amounts sit in `.trail-dr` / `.trail-cr`, no sign.
+- Button: `role="combobox"`, `aria-haspopup="tree"`, `aria-expanded`, `aria-controls="${id}-list"`. Closed value: `data-testid="pk-value"`, a `block truncate` box (never flex) with `title` = the full name, holding the name only (no number).
+- List: `<ul role="tree" id="${id}-list" aria-label={listLabel}>` (names kept: "Accounts", "Categories and accounts", "Account, line N"). Row: `<li role="treeitem" id="${id}-node-${key}" aria-level={level + 1} aria-label=<full name>>` (an `aria-label`, so a parent's name never takes its children's text; the tests accept a leading number and a trailing ", N accounts" as the drawing has them), `aria-expanded` only on a parent, `aria-selected` only on a choosable row, `title` = full name. Name: `data-testid="pk-name"`, a block box with class `truncate`. Chevron of a choosable parent: a button named `Open <number> <name>` / `Close …`. Number on a number match: `data-testid="pk-number"`. Search field: `aria-activedescendant` = the active row's `id`, never a missing one.
+- Journal views: each leg is a `.trail-row`; a credit row also carries `trail-row-cr`; the account cell is `data-testid="leg-acct"` (the indent is measured on it: 24px, 16px at 390); amounts sit in `.trail-dr` / `.trail-cr`, no sign.
+- Old pins moved to the tree in this commit: every account-picker `getByRole('option')` in the e2e specs is now `treeitem`, `listbox` is `tree`, and names drop the number; `picker.test.ts` lost its `entries`/`startOpen` cases; chart-templates.spec.ts's two picker tests now read the tree.
 
 ## Server (`packages/ledger/src/reads.ts`, `packages/posting/src/list.ts`) — `tests/db/picker-reads.test.ts`
 

@@ -15,7 +15,7 @@ const EXPENSES = 'Non-deductible expenses › Office supplies'; // POLY-243 K7: 
 const chooseAccount = async (page: Page, line: number, option: RegExp) => {
   await dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();
   await typeToFind(page, option); // POLY-209 §5: the grouped picker shows options once something is typed
-  await page.getByRole('option', { name: option }).click();
+  await page.getByRole('treeitem', { name: option }).click();
 };
 
 async function open(page: Page, entity: string): Promise<void> {

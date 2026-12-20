@@ -160,9 +160,9 @@ test.describe('Add account: the switch (#add-*)', () => {
     await d.getByRole('radio', { name: /^No/ }).check();
     await d.getByRole('combobox', { name: 'Under' }).click();
     await typeToFind(page, ids().accumDep.name); // POLY-209 §5: options show once something is typed
-    await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().accumDep.name) }))).toHaveText('Contra · Cr');
+    await expect(SEL.badge(page.getByRole('treeitem', { name: new RegExp(ids().accumDep.name) }))).toHaveText('Contra · Cr');
     await page.getByLabel('Search by name').fill(ids().draws.name);
-    await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().draws.name) }))).toHaveText('Contra · Dr');
+    await expect(SEL.badge(page.getByRole('treeitem', { name: new RegExp(ids().draws.name) }))).toHaveText('Contra · Dr');
   });
 });
 
@@ -210,16 +210,16 @@ test.describe('New journal entry (#picker-je, #je-contra-*, #je-gloss)', () => {
   const chooseAccount = async (page: Page, line: number, option: RegExp) => {
     await SEL.dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();
     await typeToFind(page, option); // POLY-209 §5
-    await page.getByRole('option', { name: option }).click();
+    await page.getByRole('treeitem', { name: option }).click();
   };
   test('#picker-je: a contra option ends in its badge in place of the Dr/Cr marker  [red if: the plain marker shows the class side]', async ({ page }) => {
     await openTx(page);
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     await SEL.dialog(page).getByRole('combobox', { name: 'Account, line 1' }).click();
     await typeToFind(page, ids().draws.name); // POLY-209 §5: options show once something is typed
-    await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().draws.name) }))).toHaveText('Contra · Dr');
+    await expect(SEL.badge(page.getByRole('treeitem', { name: new RegExp(ids().draws.name) }))).toHaveText('Contra · Dr');
     await page.getByLabel('Search by name').fill(ids().reimb.name);
-    await expect(SEL.badge(page.getByRole('option', { name: new RegExp(ids().reimb.name) }))).toHaveText('Contra · Cr');
+    await expect(SEL.badge(page.getByRole('treeitem', { name: new RegExp(ids().reimb.name) }))).toHaveText('Contra · Cr');
   });
   test('#je-contra-equity and #je-contra-income: the lines read "<name>, which offsets <Class>, goes up by …"  [red if: the plain sentence or the class side is used]', async ({ page }) => {
     await openTx(page);

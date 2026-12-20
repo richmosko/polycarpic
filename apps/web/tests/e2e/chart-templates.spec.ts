@@ -292,10 +292,9 @@ test.describe('the grouped picker (ruling §5)', () => {
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     await page.getByRole('dialog').getByRole('combobox', { name: 'Account, line 1' }).click();
     const list = page.getByTestId('combo-list');
-    const box = page.getByRole('listbox', { name: 'Accounts' });
-    // Groups opened one at a time until the list is longer than its room.
-    await box.getByRole('button', { name: 'show' }).click();
-    const closed = box.locator('button[aria-expanded="false"]');
+    const box = page.getByRole('tree', { name: 'Accounts' });
+    // POLY-262: rows that cannot be chosen opened one at a time (a press anywhere on one opens it) until the list is longer than its room.
+    const closed = box.locator('[role="treeitem"][aria-expanded="false"]:not([aria-selected])');
     while (!(await box.evaluate((u) => u.scrollHeight > u.clientHeight)) && (await closed.count()) > 0) await closed.first().click();
     expect(await box.evaluate((u) => u.scrollHeight > u.clientHeight), 'the open list scrolls').toBe(true);
     await expect(list).toHaveClass(/combo-list--more-below/);
@@ -312,26 +311,26 @@ test.describe('the grouped picker (ruling §5)', () => {
     // Opened, the list gives up the room: the whole foot stays on screen.
     await expect.poll(async () => { const b = (await why.boundingBox())!; return b.y >= 0 && b.y + b.height <= vp.height; }, { message: 'the opened foot is on screen' }).toBe(true);
   });
-  test('New journal entry\'s account picker: search first; group headers with counts; typing gives one flat list with paths; none: the drawn line  [red if: the list is flat with nothing typed, or a path or text differs]', async ({ page }) => {
+  test('New journal entry\'s account picker: search first; five top levels drawn alike; typing gives one flat list with paths by name; none: the drawn line  [red if: a caption or a number shows, or a path or text differs]', async ({ page }) => {
     await page.goto(`${base}/transactions?entity=${ids().source}`);
     await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: 'New journal entry', exact: true }).click();
     await page.getByRole('dialog').getByRole('combobox', { name: 'Account, line 1' }).click();
-    const header = page.getByRole('button', { name: /^5010 Investment expenses/ });
-    await expect(header).toBeVisible();
-    // POLY-243 (design.md §1): one non-interactive "Expenses" caption above the three expense headers, never an option
-    await expect(page.getByTestId('combo-cap')).toHaveCount(1);
-    await expect(page.getByTestId('combo-cap')).toHaveText('Expenses');
-    await expect(page.getByRole('option', { name: /^5000 Expenses/ })).toHaveCount(0);
-    await expect(header).toHaveAttribute('aria-expanded', 'false');
-    // the path is the names above the option (spec), so a child of 5200 Fiduciary fees carries the drawn path
+    // POLY-262 (design.md, layout B): five top levels drawn alike and closed, Expenses one of them; no caption, no number
+    const tops = page.getByRole('tree', { name: 'Accounts' }).locator('[role="treeitem"][aria-level="1"]');
+    await expect(tops).toHaveCount(5);
+    await expect(tops.nth(4)).toHaveAttribute('aria-expanded', 'false');
+    await expect(tops.nth(4).getByTestId('pk-name').first()).toHaveText('Expenses');
+    await expect(page.getByTestId('combo-cap')).toHaveCount(0);
+    // the path is the names above the match, from its group, by name only
     await page.keyboard.type('fiduc');
-    const parent = page.getByRole('option', { name: /^5200 Fiduciary fees/ });
-    await expect(parent).toContainText('5010 Investment expenses');
+    const parent = page.getByRole('treeitem', { name: /^(?:5200 )?Fiduciary fees/ });
+    await expect(parent).toContainText('Investment expenses');
+    await expect(parent).not.toContainText('5010');
     await expect(parent).not.toContainText('Expenses ›');
     await expect(parent).not.toContainText('› Fiduciary fees');
     await page.getByLabel('Search by name').fill('trustee fees');
-    await expect(page.getByRole('option', { name: /^5205 Trustee fees/ })).toContainText('5010 Investment expenses › Fiduciary fees');
+    await expect(page.getByRole('treeitem', { name: /^(?:5205 )?Trustee fees/ })).toContainText('Investment expenses › Fiduciary fees');
     await page.getByLabel('Search by name').fill('yacht');
     await expect(page.getByText('No account matches “yacht”.', { exact: true })).toBeVisible();
   });

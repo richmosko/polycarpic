@@ -124,7 +124,7 @@ test.describe('a Transactions picker shows the contra badge (owed from POLY-215)
     const d = page.getByRole('dialog', { name: 'Correct entry' });
     await d.getByRole('combobox', { name: 'Account, line 2' }).click();
     await page.getByLabel('Search by name').fill(ids().accDep.name);
-    await expect(page.getByRole('option', { name: new RegExp(ids().accDep.name) }).locator('.contra-badge')).toHaveText('Contra · Cr');
+    await expect(page.getByRole('treeitem', { name: new RegExp(ids().accDep.name) }).locator('.contra-badge')).toHaveText('Contra · Cr');
     await page.keyboard.press('Escape');
   });
 });

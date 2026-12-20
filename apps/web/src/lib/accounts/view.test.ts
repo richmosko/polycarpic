@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { countsFor, heldTypes, INDENT_STEP, isBare, isSubgroup, listOf, marked, matchSpans, menuReasons, nameFault, nameIndent, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
-import type { CategoryAccount, CategoryList, ChartRow } from './types';
+import { countsFor, heldTypes, INDENT_STEP, isBare, isSubgroup, listOf, lockOf, marked, matchSpans, menuReasons, nameFault, nameIndent, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
+import type { CategoryAccount, CategoryList, ChartRow, ChartTreeDTO } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
   name: o.id,
@@ -132,7 +134,7 @@ describe('listOf', () => {
     ...o,
   });
   // POLY-243: five top levels. A group is known by its stored key, never its number (K9): 5010 is the investment group, and 5000 is Expenses.
-  const five = () => listOf({
+  const fiveDto = (): ChartTreeDTO => ({
     accounts: [
       row({ id: 'r1', number: '1000', class: 'asset', systemKey: 'assets' }),
       row({ id: 'a1', number: '1100-001', class: 'asset', parentId: 'r1', depth: 1, custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: null } }),
@@ -152,6 +154,7 @@ describe('listOf', () => {
     period: { from: '2026-09-01', to: '2026-09-30' },
     equity: { retainedEarnings: '0.00', netIncome: '0.00' },
   });
+  const five = () => listOf(fiveDto());
   it('marks the four groups by stored key (Income and the three under Expenses), the lot-sale gains, the legacy bucket; Expenses and the other classes are plain rows  [red if: a group is found by its number]', () => {
     const l = five();
     expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null, a.group])).toEqual([
@@ -168,21 +171,58 @@ describe('listOf', () => {
     ]);
     expect(l.accounts.find((a) => a.number === '5000')?.storedKey).toBe('expenses');
   });
-  it('the expense groups sit level with Expenses; a category one even step under its group  [red if: Expenses adds a step to every category]', () => {
+  // POLY-239, ruling K1 @ fdeb90acd: every level under a top level is one step more than its parent, the first level included; a top level has none.
+  it('a top level has no indent; the first level under it one step, each deeper level one more, at both steps (POLY-239 K1)  [red if: the first level sits level with its top level]', () => {
     const rows = rowsOf(five());
-    expect(rows.map((r) => [r.number, r.depth, nameIndent(r.depth, INDENT_STEP.wide), nameIndent(r.depth, INDENT_STEP.phone)])).toEqual([
+    expect(rows.map((r) => [r.number, r.depth, nameIndent(r, INDENT_STEP.wide), nameIndent(r, INDENT_STEP.phone)])).toEqual([
       ['1000', 0, 0, 0],
-      ['1100-001', 0, 0, 0],
+      ['1100-001', 0, 42, 12],
       ['4000', 0, 0, 0],
-      ['4100', 0, 0, 0],
+      ['4100', 0, 42, 12],
       ['5000', 0, 0, 0],
-      ['5010', 0, 0, 0],
-      ['7000', 0, 0, 0],
-      ['7250', 1, 42, 12],
-      ['7255', 2, 84, 24],
-      ['7990', 1, 42, 12],
+      ['5010', 0, 42, 12],
+      ['7000', 0, 42, 12],
+      ['7250', 1, 84, 24],
+      ['7255', 2, 126, 36],
+      ['7990', 1, 84, 24],
     ]);
+    expect(INDENT_STEP).toEqual({ wide: 42, phone: 12 });
     expect(rows.filter(isSubgroup).map((r) => r.number)).toEqual(['5010', '7000']);
+  });
+  it('the chart and the template preview call nameIndent directly; neither keeps a local indent wrapper (K1)  [red if: a second indent rule lives in a view]', () => {
+    for (const f of ['CategoriesView.svelte', '../entities/TemplatePreview.svelte']) {
+      const src = readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
+      expect(src, f).not.toMatch(/const indent\s*=/);
+      expect(src, f).toMatch(/nameIndent\(r,\s*INDENT_STEP\.wide\)/);
+      expect(src, f).toMatch(/nameIndent\(r,\s*INDENT_STEP\.phone\)/);
+    }
+  });
+  // POLY-258, ruling K10: a system row is the server's own predicate (systemKey or custodial), never "cannot rename", which is false for every viewer row.
+  const asViewer = (d: ChartTreeDTO): ChartTreeDTO => ({ ...d, canEdit: false, accounts: d.accounts.map((a) => ({ ...a, canRename: false, canRemove: false, canDeactivate: false, canEnter: false, canAdjust: false, canMove: false, add: null })) });
+  it('a viewer reads the same system rows as the owner, on every row (POLY-258 K10)  [red if: listOf reads canRename]', () => {
+    const owner = listOf(fiveDto());
+    const viewer = listOf(asViewer(fiveDto()));
+    expect(viewer.accounts.map((a) => [a.number, a.systemKey ?? null])).toEqual(owner.accounts.map((a) => [a.number, a.systemKey ?? null]));
+    expect(viewer.accounts.filter((a) => !a.isGroup && a.systemKey).map((a) => a.number)).toEqual(['4100', '7990']);
+  });
+  it('a viewer of a chart that holds accounts is not bare (no "start empty" line)  [red if: a viewer reads every category as a system row]', () => {
+    expect(isBare(listOf(fiveDto()))).toBe(false);
+    expect(isBare(listOf(asViewer(fiveDto())))).toBe(false);
+  });
+  it('a custodial row in a group is a system row, as on the server  [red if: custodial is dropped from the predicate]', () => {
+    const d = fiveDto();
+    const cust = { id: 'c', name: 'Card', institution: 'Bank Y', accountType: 'credit_card', numberLast4: null } as never;
+    d.accounts.push({ ...d.accounts.find((a) => a.number === '7255')!, id: 'cc', number: '7260', custodial: cust, canRename: true });
+    expect(listOf(d).accounts.find((a) => a.number === '7260')?.systemKey).toBeTruthy();
+  });
+  it('the lock is read from the system row alone: 4100 and 7990 only, for owner and viewer alike  [red if: a viewer sees a lock on every income and expense row]', () => {
+    const locks = (l: CategoryList) => l.accounts.filter((a) => lockOf(a) !== null).map((a) => [a.number, lockOf(a)]);
+    const want = [['4100', 'gains'], ['7990', 'legacy']];
+    expect(locks(listOf(fiveDto()))).toEqual(want);
+    expect(locks(listOf(asViewer(fiveDto())))).toEqual(want);
+    const src = readFileSync(fileURLToPath(new URL('CategoriesView.svelte', import.meta.url)), 'utf8');
+    expect(src).toMatch(/lockOf\(/);
+    expect(src).not.toMatch(/const lock = \(a: CategoryAccount\)[^\n]*canRename/);
   });
   it('a path starts at the tax group, never "Expenses ›"; a group and a top level have none  [red if: a path starts "Expenses ›"]', () => {
     const l = five();
