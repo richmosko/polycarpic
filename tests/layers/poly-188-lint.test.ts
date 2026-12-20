@@ -32,7 +32,7 @@ async function messages(code: string, vpath: string): Promise<string[]> {
 const tpl = (s: string) => '`' + s.replace(/\\/g, '\\\\').replace(/`/g, '\\`') + '`';
 const ALL = 'packages/db/src/q.ts'; // mode 'all'
 const SQL = 'packages/ledger/src/q.ts'; // mode 'sql'
-const PRE = 'const x = 1, s = 2, q = 3, v_sql = 4;\ndeclare const sql: any;\n';
+const PRE = 'const x = 1, s = 2, q = 3, v_sql = 4, tbl = 5, v = 6, r = 7;\ndeclare const sql: any;\n';
 // Mode 'all' reads every string; mode 'sql' reads the sql tag and sql.raw's argument. Both shapes run in mode 'sql'.
 const runners: [string, (s: string) => Promise<string[]>][] = [
   ['all, template', (s) => messages(`${PRE}export const a = ${tpl(s)};\n`, ALL)],
@@ -176,6 +176,41 @@ describe('F11: a template slot directly before SET no longer hides it', () => {
   });
   it('passes a slot before SET LOCAL (positive)', async () => {
     expect(await messages(`${PRE}export const a = ${tpl('${x}SET LOCAL search_path TO app')};\n`, ALL)).toEqual([]);
+  });
+});
+
+// Reissued ruling §3 @ 61434834d: after a slot only session-only forms are read; a slot then SET name = value is the stated limit.
+describe.each(runners)('F11 rows (%s)', (_mode, run) => {
+  const refused: [string, string][] = [
+    ['a quoted name TO', '${x} SET "search_path" TO evil'],
+    ['a dotted name TO', '${x} SET my.opt TO 1'],
+    ['SET SCHEMA', "${x} SET SCHEMA 'e'"],
+    ['SET TIME ZONE', "${x} SET TIME ZONE 'UTC'"],
+    ['RESET ALL', '${x} RESET ALL'],
+    ['SET LOCAL ROLE', '${x} SET LOCAL ROLE r'],
+    ['SET ROLE', '${x} SET ROLE poly_owner'],
+    ['SET SESSION AUTHORIZATION', '${x} SET SESSION AUTHORIZATION r'],
+    ['SET NAMES', "${x} SET NAMES 'UTF8'"],
+    ['SET SEED', '${x} SET SEED 0.5'],
+    ['SET XML OPTION', '${x} SET XML OPTION DOCUMENT'],
+    ['no space after the slot', '${x}SET search_path TO evil'],
+  ];
+  const pass: [string, string][] = [
+    ["an UPDATE's SET clause", 'UPDATE ${tbl} SET x = 1, y = ${v}'],
+    ['SET total = 1', '${x} SET total = 1'],
+    ['SET (a, b) = (1, 2)', '${x} SET (a, b) = (1, 2)'],
+    ['SET "to" = 1', '${x} SET "to" = 1'],
+    ['names that start like TO', '${x} SET schema_name = 1, tozone = 2'],
+    ['names that start like ROLE and SESSION', '${x} SET roles = 1, sessions = 2'],
+    ['SET role = a slot (a column named role)', '${x} SET role = ${r}'],
+    ['SET session = 1', '${x} SET session = 1'],
+    ['SET LOCAL search_path TO (transaction-scoped)', '${x} SET LOCAL search_path TO a'],
+  ];
+  it.each(refused)('refuses after a slot: %s', async (_n, s) => {
+    expect(await run(s)).toEqual([SET_MSG]);
+  });
+  it.each(pass)('passes after a slot: %s', async (_n, s) => {
+    expect(await run(s)).toEqual([]);
   });
 });
 
