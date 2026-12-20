@@ -2,7 +2,7 @@
 id: POLY-258
 title: Viewer chart: empty line and locks
 status: backlog
-milestone: null
+milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-19
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 A viewer of a full chart sees the "start empty" page line and a lock on every income and expense row. The chart view treats any row the viewer cannot rename as a system row, so a viewer's chart reads as empty and locked.
