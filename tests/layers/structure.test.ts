@@ -52,12 +52,22 @@ describe('layers.json (criteria 2, 21, 22, 23)', () => {
   });
 
   it('names exactly one session-SET exemption: packages/db migrate module, a literal path (no glob)', () => {
+    // POLY-188: dynamicExecuteExempt lifts the EXECUTE check alone (pinned in poly-188-lint.test.ts); every other *exempt* key counts here.
+    const OTHER = 'dynamicExecuteExempt';
+    const keys: string[] = [];
+    const walk = (o: any) => {
+      if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) (/exempt/i.test(k) && keys.push(k), walk(v));
+    };
+    walk(layers);
+    expect(keys.sort()).toEqual([OTHER, 'sessionSetExempt']);
     const hits: string[] = [];
     const scan = (o: any, key = '') => {
+      if (key === OTHER) return;
       if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) scan(v, k);
       else if (/exempt/i.test(key) && typeof o === 'string') hits.push(o);
     };
     const scanArrays = (o: any, key = '') => {
+      if (key === OTHER) return;
       if (Array.isArray(o) && /exempt/i.test(key)) hits.push(...o.filter((x) => typeof x === 'string'));
       else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) scanArrays(v, k);
     };

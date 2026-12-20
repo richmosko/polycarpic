@@ -628,7 +628,7 @@
    ],
    "input": "SELECT $x$--$x$; DO $y$ BEGIN EXECUTE v; END $y$;",
    "stripped": "SELECT $x$ $x$; DO $y$ BEGIN EXECUTE v; END $y$;",
-   "lint": false,
+   "lint": true,
    "file": [
     "dynamic-execute"
    ]

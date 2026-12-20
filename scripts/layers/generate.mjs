@@ -34,6 +34,16 @@ export function generateConfig(layers, opts = {}) {
   const pk = layers.packages;
   const names = Object.keys(pk);
   const base = (n) => `${pk[n].dir}/**/${SRC}`;
+  // Exact paths only, in the two mode-'all' packages; anything else fails closed here rather than widening the exemption.
+  const dynamicExecuteExempt = layers.dynamicExecuteExempt ?? [];
+  if (!Array.isArray(dynamicExecuteExempt)) throw new Error('layers.json dynamicExecuteExempt must be an array of exact paths.');
+  // Seceng ruling Addendum 1: form first, then scope; the first message that applies is thrown.
+  for (const f of dynamicExecuteExempt) {
+    const e = JSON.stringify(f);
+    const exact = typeof f === 'string' && f !== '' && !/[*?[\]{}!\\]/.test(f) && !f.startsWith('/') && f.split('/').every((seg) => seg !== '' && seg !== '.' && seg !== '..');
+    if (!exact) throw new Error(`layers.json dynamicExecuteExempt: ${e} is not an exact repo-relative path (no glob, no backslash, no leading /, no . or .. or empty segment).`);
+    if (!f.startsWith('packages/db/') && !f.startsWith('packages/auth/')) throw new Error(`layers.json dynamicExecuteExempt: ${e} is outside packages/db/ and packages/auth/.`);
+  }
 
   const elements = names.map((n) => ({ type: n, pattern: `${pk[n].dir}/**`, partialMatch: false }));
   const policies = names.map((n) => ({
@@ -180,6 +190,12 @@ export function generateConfig(layers, opts = {}) {
         rules: { 'no-restricted-imports': [2, { paths: [...paths, ...webSide], patterns: [...patterns, ...webSidePatterns] }] },
       });
     }
+  }
+
+  // POLY-188 (seceng ruling §1): the exact paths in layers.json dynamicExecuteExempt skip the EXECUTE check only; SET checks stay on.
+  // Pushed after every package's restrictions block, so a packages/auth entry is not overridden by auth's block. Adding one is a SECURITY change.
+  if (dynamicExecuteExempt.length) {
+    cfg.push({ name: 'poly/dynamic-execute-exempt', files: dynamicExecuteExempt, plugins: { poly }, rules: { 'poly/no-session-set': [2, { mode: 'all', dynamicExecute: false }] } });
   }
 
   // POLY-128 R7 (SECURITY C-41, A-39): {@html} is refused in every .svelte file. noInlineConfig makes every inline

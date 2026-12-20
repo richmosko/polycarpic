@@ -47,7 +47,10 @@ async function sessionSetMessages(code: string, vpath: string): Promise<string[]
 }
 const REFUSED = /Session-level SET is refused/;
 // LX-3 (seceng ruling R6): the lint refuses the setting's name only where it is set; any message naming it will do
-const lintMessage = (r: Row) => (r.tags.includes('LX-3') ? /standard_conforming_strings/ : REFUSED);
+// POLY-188 F8: a row the file check refuses for dynamic-execute alone is refused by the lint's Dynamic EXECUTE text alone.
+const EXEC_REFUSED = /^Dynamic EXECUTE is refused \(SECURITY A-39\)/;
+const lintMessage = (r: Row) =>
+  r.tags.includes('LX-3') ? /standard_conforming_strings/ : r.file.length === 1 && r.file[0] === 'dynamic-execute' ? EXEC_REFUSED : REFUSED;
 
 describe('the table', () => {
   it('has a row for each of LX-1 to LX-9, and for W3, and a positive', () => {
