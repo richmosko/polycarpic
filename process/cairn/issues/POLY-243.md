@@ -22,11 +22,16 @@ This touches the ledger's chart and tax treatment, so it is a Full loop with a m
 Decisions for the Principal at its start: the number the Expenses level gets, and whether 5000, 6000 and 7000 keep theirs; whether the level reads "Equity" or "Equity (Capital)"; and what the Corporation template shows, since it names the three groups differently (Operating expenses, Deductible contributions, Non-deductible expenses).
 
 ## Acceptance criteria
-- [ ] Every template and every existing entity shows exactly five top levels, with the three expense groups under Expenses.
-- [ ] Each category keeps its tax treatment, its account number unless the Principal decides otherwise, and its posted entries; no posted entry or hash changes.
-- [ ] The group rules still hold one level down: where a category may be added or moved, and which tax tags are allowed.
-- [ ] Balances and totals read the same before and after on every screen, with a total for Expenses.
-- [ ] Pickers, the balance sheet map, exports and drawings follow the new shape.
+- [x] Every template and every existing entity shows exactly five top levels, with the three expense groups under Expenses.
+  - Proved by: chart-reshape-migration K1/P5 (every existing entity), chart-reshape-catalog K8 (every template), chart-seed, chart-templates-rows T2, e2e five-top-levels.spec:26. See process/cairn/reviews/POLY-243/verdict-qa.md.
+- [x] Each category keeps its tax treatment, its account number unless the Principal decides otherwise, and its posted entries; no posted entry or hash changes.
+  - Proved by: chart-reshape-migration K1/P8 change counts and `untouched` (md5 of the journal and chain tables, per-account sums), K10, SC16; chart-migration full chain.
+- [x] The group rules still hold one level down: where a category may be added or moved, and which tax tags are allowed.
+  - Proved by: chart-reshape-guards SC14 (R3, R4, M6, K5 numbering, P7), SC15 a-d, SC13.1-5; e2e five-top-levels.spec:52 (no Add account under Expenses).
+- [x] Balances and totals read the same before and after on every screen, with a total for Expenses.
+  - Proved by: chart-reshape-migration `untouched` (per-account sums unchanged across 0067), chart-reshape-reads K9 Expenses total, e2e five-top-levels.spec:42.
+- [x] Pickers, the balance sheet map, exports and drawings follow the new shape.
+  - Proved by: chart-reshape-reads K9 (five path readers), e2e chart-templates.spec:323-334 and transactions.spec EXPENSES (picker caption and paths), gl.spec map, export suites green; drawings by the design check, not a test.
 
 ## Comments
 

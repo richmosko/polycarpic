@@ -42,3 +42,7 @@ the parent lock too. Then it runs over the real 0067.
 ## Runs
 
 Tests-red runs (no 0067 on the tree): the window checker's self-tests pass 11/11; every plant case is red because the fixture cannot reach the fault without the reshape (the 7990 child's root is still `living_expense`). Plant results against a build go here per sha.
+
+## Plants against the build (Validate)
+
+Every plant above is red on its own message in CI run 50600326886 on 4657237f9. The migration plants assert that the output carries their own `0067 <check>: ` message and no other, and are inside `chart-reshape-migration.test.ts`, 37 of 37 passed (SC5, P6, P2, SC16 and SC17 included). The runtime plants are inside `chart-reshape-guards.test.ts`, 38 of 38. The checker's self-tests are inside `chart-reshape-catalog.test.ts`, 19 of 19. The SC17 plant was first read red on its own message at 0b25482cb; its first local read found nothing because the fired-check pattern excluded apostrophes, which 0b25482cb fixed. The K9 reads test (`chart-reshape-reads.test.ts`) was shown red locally with the reads.ts K9 predicate reverted: 2 of 3 failed on "Expenses › …" paths. With the file restored, 3 of 3 pass.
