@@ -26,3 +26,7 @@ One Standard loop for seven screen fixes the Principal reported, built and merge
 ### @team-lead — 2026-12-20
 
 Feature started. Branch: `feature/poly-262-chart-and-picker-fixes`. Standard loop, approved by the Principal 2026-12-20 with the loop grant: the lead decides and records, the drawing is the Principal's to approve, and the merge waits for their word after an executive summary. Roster: ux-designer, frontend-lead, qa-engineer, architect (short ruling and review). No seceng and no backend unless the inventory finds a data path or permission change.
+
+### @team-lead — 2026-12-20
+
+Decisions, 2026-12-20. (1) The Principal approved the drawing with layout B: no account numbers in the picker list or its closed field; a number match in search shows the number. Their change: on desktop the pop-up widens, left edge at the Account field, right edge under the Credit column; phone stays full width. (2) Lead, on the architect's O1: the picker tree is built from ids. The two account-list reads behind Review and Post and New journal entry return parentId and the in-between parent rows, in place of rebuilding parents from path names (which breaks on a name holding the separator or two equal paths, and gives a parent no id to choose it by). This is a server read change the plan did not expect, so backend-lead joins for that read (POLY-262e); the rows come from the same entity under the same role path, and the ruling carries a counted rule for it. Told to the Principal the same turn.
