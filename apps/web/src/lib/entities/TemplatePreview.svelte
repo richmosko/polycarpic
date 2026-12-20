@@ -64,7 +64,7 @@
   // The chart's indent (view.ts `nameIndent`); the three expense groups are the rows under the Expenses root, drawn in the lighter band.
   const indent = (r: { depth: number }, step: number) => nameIndent(r.depth, step);
   const expensesRoot = $derived(rows?.find((r) => r.parentId === null && r.class === 'expense')?.id ?? null);
-  const shade = (r: PreviewRow) => (r.parentId === null ? 'bg-muted/50 font-medium' : r.parentId === expensesRoot ? 'cat-subgroup bg-muted/35 font-medium' : '');
+  const shade = (r: PreviewRow) => (r.parentId === null ? 'bg-muted/50 font-medium' : r.parentId === expensesRoot ? 'cat-subgroup bg-muted/35 font-normal' : '');
   const parts = (r: { number: string; name: string }) => marked(r.name, searching ? matchSpans(r, query) : null);
   const btn = 'hover:bg-accent focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
 </script>

@@ -70,8 +70,8 @@
   }
   /** Depth indents the name, never the number (view.ts `nameIndent`): a root and the rows directly under it (the expense groups too) sit level. */
   const indent = (r: { parentId: string | null; depth: number }, step: number) => (r.parentId === null ? 0 : nameIndent(r.depth, step));
-  /** A shaded row: a top level (bold, `bg-muted/50`) or an expense group under Expenses (bold, the lighter band at half the top level's tint). */
-  const shade = (r: CategoryAccount) => (r.parentId === null ? 'bg-muted/50 font-medium' : isSubgroup(r) ? 'cat-subgroup bg-muted/35 font-medium' : '');
+  /** A shaded row: a top level (bold, `bg-muted/50`) or an expense group under Expenses (the lighter band, its name in the body weight). */
+  const shade = (r: CategoryAccount) => (r.parentId === null ? 'bg-muted/50 font-medium' : isSubgroup(r) ? 'cat-subgroup bg-muted/35 font-normal' : '');
   const setAll = (next: Set<string>) => keepClosed(entity.id, (closed = next));
   const parts = (r: { number: string; name: string }) => markParts(r.name, searching ? matchSpans(r, query) : null);
 
