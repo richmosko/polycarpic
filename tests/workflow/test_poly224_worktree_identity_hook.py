@@ -196,6 +196,58 @@ class HookRefusesSilentlyTests(unittest.TestCase):
         _run_hook(self, _payload(outside, agent_type=ROLE), _sleeper(self))
         self.assertEqual(repo.identity(outside), (None, None))
 
+    def test_dot_git_pointer_redirected_to_the_main_git_dir(self):
+        # seceng review F2: `<wt>/.git` rewritten to `gitdir: <main>/.git`
+        # must not make the hook write the main checkout's config.worktree.
+        repo = _Repo(self)
+        (repo.worktree / ".git").write_text(f"gitdir: {repo.main / '.git'}\n", encoding="utf-8")
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        self.assertIsNone(_git(repo.main, "config", "--file", str(repo.main / ".git" / "config.worktree"),
+                               "--get", "user.name", check=False).stdout.strip() or None,
+                          "nothing written to <main>/.git/config.worktree")
+        self.assertEqual(_git(repo.main, "config", "--get", "user.name").stdout.strip(), "fixture",
+                         "the main checkout's identity is unchanged")
+
+    def test_dot_git_pointer_redirected_to_another_worktree(self):
+        # seceng review F2: pointing at `.git/worktrees/<other>` must not
+        # set another teammate's identity.
+        repo = _Repo(self)
+        other = repo.main / ".claude" / "worktrees" / "other"
+        _git(repo.main, "worktree", "add", "-q", "-b", "worktree-other", str(other))
+        _git(other, "config", "--worktree", "user.name", OTHER_ROLE)
+        _git(other, "config", "--worktree", "user.email", OTHER_ROLE + DOMAIN)
+        (repo.worktree / ".git").write_text(f"gitdir: {repo.main / '.git' / 'worktrees' / 'other'}\n", encoding="utf-8")
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        self.assertEqual(repo.identity(other), (OTHER_ROLE, OTHER_ROLE + DOMAIN), "the other worktree keeps its identity")
+
+    def test_dot_git_pointer_to_a_forged_admin_folder_outside_git_worktrees(self):
+        # A folder outside `<main>/.git/worktrees/` whose `gitdir` file
+        # points back at `<wt>/.git` passes the back-check; only the
+        # admin-parent rule stops the hook (which runs outside the
+        # sandbox) writing a config.worktree there.
+        repo = _Repo(self)
+        forged = repo.main.parent / "forged-admin"
+        # A copy of the real admin folder, so git accepts it as the
+        # worktree's git dir (HEAD, commondir, gitdir all present).
+        shutil.copytree(repo.main / ".git" / "worktrees" / "probe", forged)
+        (forged / "gitdir").write_text(f"{repo.worktree / '.git'}\n", encoding="utf-8")
+        (forged / "commondir").write_text(f"{repo.main / '.git'}\n", encoding="utf-8")
+        (repo.worktree / ".git").write_text(f"gitdir: {forged}\n", encoding="utf-8")
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        self.assertFalse((forged / "config.worktree").exists(), "nothing written outside <main>/.git/worktrees/")
+
+    def test_dot_git_pointer_is_a_symlink(self):
+        repo = _Repo(self)
+        pointer = repo.worktree / ".git"
+        real = repo.main.parent / "pointer-copy"
+        real.write_text(pointer.read_text(encoding="utf-8"), encoding="utf-8")
+        pointer.unlink()
+        pointer.symlink_to(real)
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        admin = repo.main / ".git" / "worktrees" / "probe" / "config.worktree"
+        got = _git(repo.main, "config", "--file", str(admin), "--get", "user.name", check=False).stdout.strip()
+        self.assertEqual(got, "", "a symlinked `.git` pointer is refused")
+
     def test_malformed_stdin_exits_zero(self):
         self.assertTrue(HOOK.is_file(), f"expected the hook at {HOOK}")
         result = subprocess.run([sys.executable, str(HOOK), "1"], input="not json",

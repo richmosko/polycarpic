@@ -223,5 +223,44 @@ class HookWritesNothingTests(unittest.TestCase):
         self._assert_unchanged(main / MAIN_FILE, main_before, foreign_wt / PENDING_FILE, pending_before)
 
 
+class HookRefusesSymlinkedPendingPathsTests(unittest.TestCase):
+    """seceng review F1 (process/cairn/reviews/POLY-224/review-9a77e1087.md):
+    the hook runs outside the sandbox, so a pending path that leads out of
+    the worktree must be refused -- no move, and the outside file is
+    byte-identical afterwards."""
+
+    def _outside(self, testcase_dir: Path) -> Path:
+        outside = testcase_dir / "outside.jsonl"
+        _write_lines(outside, [_record(OTHER_SESSION, marker="other"), _record(SESSION, marker="outside")])
+        return outside
+
+    def test_pending_file_is_a_symlink(self):
+        main, wt = _make_repo(self)
+        outside = self._outside(main.parent)
+        before = outside.read_bytes()
+        main_before = [_record("older", who="seceng", marker="kept")]
+        _write_lines(main / MAIN_FILE, main_before)
+        (wt / PENDING_FILE).parent.mkdir(parents=True, exist_ok=True)
+        (wt / PENDING_FILE).symlink_to(outside)
+        _run_hook(self, main, wt)
+        self.assertEqual(outside.read_bytes(), before, "the file behind the symlink must be untouched")
+        self.assertEqual(_read_lines(main / MAIN_FILE), main_before, "nothing moves through a symlinked pending file")
+
+    def test_metrics_folder_is_a_symlink(self):
+        main, wt = _make_repo(self)
+        outside_dir = main.parent / "outside-metrics"
+        outside_dir.mkdir()
+        outside = outside_dir / "test-runs.pending.jsonl"
+        _write_lines(outside, [_record(OTHER_SESSION, marker="other"), _record(SESSION, marker="outside")])
+        before = outside.read_bytes()
+        main_before = [_record("older", who="seceng", marker="kept")]
+        _write_lines(main / MAIN_FILE, main_before)
+        (wt / METRICS_REL).parent.mkdir(parents=True, exist_ok=True)
+        (wt / METRICS_REL).symlink_to(outside_dir, target_is_directory=True)
+        _run_hook(self, main, wt)
+        self.assertEqual(outside.read_bytes(), before, "the file behind the symlinked folder must be untouched")
+        self.assertEqual(_read_lines(main / MAIN_FILE), main_before, "nothing moves through a symlinked metrics folder")
+
+
 if __name__ == "__main__":
     unittest.main()

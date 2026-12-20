@@ -47,7 +47,8 @@ class NoPushUpstreamInSkillsTests(unittest.TestCase):
         missing = [
             str(path.relative_to(ROOT))
             for path in SKILL_FILES
-            if "gh pr create" in (text := path.read_text(encoding="utf-8")) and "--head" not in text
+            if "gh pr create" in (text := path.read_text(encoding="utf-8"))
+            and not re.search(r"gh pr create[^\n]*--head\b", text)
         ]
         self.assertEqual(missing, [], "ruling S9: `gh pr create` gets `--head <branch>` so it needs no upstream")
 
