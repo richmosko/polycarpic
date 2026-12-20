@@ -1,7 +1,7 @@
 ---
 id: POLY-188
 title: Layer lint follow-ups 2
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: []
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-10
+updated: 2026-12-20
 ---
 
 Lint items left open by the POLY-131 security review (`process/cairn/reviews/POLY-131/security-review.md`). Each is a second layer: control C-87 already denies `DO` blocks and plpgsql to every runtime database role.
@@ -38,3 +38,13 @@ Three tooling notes from POLY-205 (2026-12-10). (1) Push guard: it judges every 
 ### @team-lead — 2026-12-10
 
 From POLY-65 (architect's build review, process/cairn/reviews/POLY-65/architect-build-review.md): SectionNav sits outside the shell folder though the shell now owns it for Transactions | Rules; and apps/web imports the @poly/ledger root, which is not marked server-only, while the browser-safe subpath is @poly/ledger/chart.
+
+### @team-lead — 2026-12-20
+
+Feature started. Branch: `feature/poly-188-layer-lint-follow-ups-2`. Plan (Standard tier, seceng the one reviewer), under the Principal's POLY-D grant of 2026-12-20.
+
+Roster: seceng (POLY-188a: the ruling first, then one review), qa-engineer (POLY-188b), backend-lead (POLY-188c). qa and the builder start after the ruling.
+
+Scope: the three acceptance criteria only (F8, F3, the L-2 pin). The items in this issue's comments are not in this loop: the dev-machine ones (pinned Compose and shellcheck in setup-dev-machine.sh, the Colima mount) go to POLY-187's local-harness loop; the rest stay filed here as comments for a later pass.
+
+Decided: F3 follows seceng's ruling (fold in mode `all`, or keep the stated limit in SECURITY 4.3); the lead takes seceng's recommendation unless it accepts a risk, which goes to the Principal.
