@@ -42,9 +42,19 @@ Conditions:
   the audit step turned off (`ledger_account`, `entity`, `entity_type`, `tax_tag`, `chart_template`, `chart_template_account`,
   `chart_template_for_type`, and `audit_event` if SC9 takes that route) and raises otherwise. The migration ends on `poly_owner`
   (`migrate.ts` already refuses any other role).
-- **SC7 Guard tests after the migration.** On a migrated database, as `poly_app`: a re-parent of the investment group to 6000 and a
-  renumber of Expenses are each refused (parent lock 23514 and the shape UPDATE branch, today's texts). This shows the windows are shut
-  on the real catalog, not only by P10's reading of it.
+- **SC7 Guard tests after the migration.** On a migrated database each guard is reached by a writer that gets past the layer before it,
+  so each test shows one window shut on the real catalog, not only P10's reading of it. Triggers fire in name order, so the shape guard
+  (30) runs before the parent lock (40).
+  1. `poly_app`, re-parent of the investment group: 42501 "permission denied for table ledger_account". `UPDATE (parent_id)` was revoked
+     from it in `0050:138`. This is the grant layer, not a trigger.
+  2. `poly_journal` with `app.moved_account` set to the group's id, the same re-parent: the shape UPDATE branch refuses it 23514 with its
+     system-row text. At 0063:242 that text is "ledger account % is a system or custodial account; it cannot be moved". Pin the text the
+     0067 body actually raises, read from the body.
+  3. Superuser, with only `ledger_account_30_shape` disabled inside the test's own rolled-back transaction, the same re-parent: the
+     parent lock refuses it 23514 "ledger account % is a system account; its parent cannot change". The test asserts that the
+     transaction rolled back and that `30_shape` reads `tgenabled = 'A'` afterwards.
+  4. `poly_journal` with no move named, renumber of Expenses: 23514 "ledger account % renumbered outside a move".
+  A test that matches a refusal by code alone does not meet SC7. Each test names its trigger's message.
 
 ## 2. R2: the audit event
 
