@@ -85,7 +85,7 @@ def open_loop_ids(data_dir: Path, prefix: Optional[str] = None) -> List[str]:
     if prefix is None:
         from cairnlib.config import load_config
         prefix = load_config(data_dir)["prefix"]
-    branch_re = re.compile(rf"^refs/(?:heads|remotes/origin)/feature/{re.escape(prefix.lower())}-([0-9]{1,9})(?![0-9.])")
+    branch_re = re.compile(rf"^refs/(?:heads|remotes/origin)/feature/{re.escape(prefix.lower())}-([0-9]{{1,9}})(?![0-9.])")
     rel = data_dir.resolve().relative_to(repo_root.resolve()).as_posix()
     found: List[str] = []
     seen: Set[str] = set()
