@@ -21,11 +21,17 @@ from __future__ import annotations
 
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 INDEX = "MEMORY.md"
 MAX_BYTES = 16384
-LINE_OK = r"^- \[[^\]\n]{1,80}\]\(%s\) — [^\n]{1,200}$"
+BAD = r"\x00-\x1f\x7f-\x9f\u2028\u2029"
+LINE_OK = r"^- \[[^\]" + BAD + r"]{1,80}\]\(%s\) — [^" + BAD + r"]{1,200}$"
+
+
+def key(name: str) -> str:
+    return unicodedata.normalize("NFC", name).casefold()
 
 
 def fm(text: str, key: str) -> str:
@@ -86,7 +92,7 @@ def main(argv: list[str]) -> int:
     for part_dir in (main_root / ".claude", main_root.joinpath(*parts), dest_dir):
         if part_dir.is_symlink():
             problems.append(f"main path is a symlink: {part_dir}")
-    main_names = {p.name.casefold(): p.name for p in dest_dir.iterdir()} if dest_dir.is_dir() and not problems else {}
+    main_names = {key(p.name): p.name for p in dest_dir.iterdir()} if dest_dir.is_dir() and not problems else {}
     plans = []
     for f in sorted(src.iterdir()):
         if f.name == INDEX:
@@ -94,7 +100,7 @@ def main(argv: list[str]) -> int:
         if f.is_symlink():
             problems.append(f"symlink refused: {f}")
             continue
-        if f.name.casefold() == INDEX.casefold():
+        if key(f.name) == key(INDEX):
             problems.append(f"name collides with the index, refused: {f}")
             continue
         if not f.is_file() or f.name.startswith(".") or not f.name.endswith(".md"):
@@ -114,9 +120,9 @@ def main(argv: list[str]) -> int:
         if not fm(body, "name") or not fm(body, "description") or line is None:
             problems.append(f"needs name and description frontmatter within limits, refused: {f}")
             continue
-        existing = main_names.get(f.name.casefold())
+        existing = main_names.get(key(f.name))
         if existing and existing != f.name:
-            problems.append(f"name differs from main file {existing} only in case, refused: {f}")
+            problems.append(f"name differs from main file {existing} only in case or Unicode form, refused: {f}")
         elif existing and (dest_dir / existing).read_bytes() != data:
             problems.append(f"clash, main file differs, merge by hand: {dest_dir / existing}")
         else:
