@@ -536,6 +536,11 @@ class LedgerReaderGuardTests(unittest.TestCase):
         "test_hook_pre_push.py": "repo root names the real pre-push shim only; issues/ is a fixture repo's",
         # POLY-236: `git ls-files` lists the instruction files (.claude, WORKFLOW, CLAUDE.md); no ledger or tracker read
         "test_poly236_report_rule_text.py": "scans agent, role and workflow instruction text only",
+        # qa-224 (POLY-224b): each reads one POLY-224 review file (the sandbox block, the hook's settings lines, the
+        # ruling's probe ids), not ledger state; a reviews-only PR that edits those files skips them (reported to the lead)
+        "test_poly224_sandbox_block.py": "reads reviews/POLY-224/sandbox-block.json, the loop's own text artifact",
+        "test_poly224_worktree_identity_hook.py": "reads reviews/POLY-224/settings-lines.md; the hook cases use fixture repos",
+        "test_poly224_probe.py": "reads the L/T ids from reviews/POLY-224/ruling.md section 6",
     }
 
     def _ledger_tests(self):
