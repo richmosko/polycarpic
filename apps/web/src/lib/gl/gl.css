@@ -30,6 +30,8 @@
 .gl tr.je-expand > td { padding: 0 16px 12px 52px; background: transparent; }
 .gl .gl-trail-loading { padding: 4px 0 8px; display: flex; flex-direction: column; gap: 10px; }
 .gl .gl-trail-loading .skeleton { height: 12px; }
+/* The opened entry's box is --muted, the skeleton's own fill: its loading lines take a darker tone there so they show (POLY-262 design check D3). */
+.gl .correction-trail .gl-trail-loading .skeleton { background: color-mix(in srgb, var(--foreground) 10%, var(--muted)); }
 .gl .trail-actions { margin-top: 8px; }
 
 .gl .reg-head { display: flex; justify-content: space-between; gap: 12px; padding: 20px 24px 0; align-items: flex-start; }
