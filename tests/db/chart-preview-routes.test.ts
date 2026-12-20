@@ -73,10 +73,10 @@ describe('GET chart-templates/{key}: each built-in key answers its rows', () => 
       const baseCount = Number(val(`SELECT count(*) FROM public.chart_template_account WHERE template_key = 'base'`));
       expect(rows.filter((x) => x.system).length).toBe(baseCount);
       expect(rows.map((x) => x.number)).toEqual([...rows.map((x) => x.number)].sort());
-      // the template's group names: Corporation's label row names 5000; every other key keeps base's name
-      const g5000 = rows.find((x) => x.number === '5000')!;
-      const baseName = val(`SELECT name FROM public.chart_template_account WHERE template_key = 'base' AND number = '5000'`);
-      expect(g5000.name).toBe(key === 'corporation' ? 'Operating expenses' : baseName);
+      // the template's group names: Corporation's label row names the investment group, 5010 since POLY-243; every other key keeps base's name
+      const g5010 = rows.find((x) => x.number === '5010')!;
+      const baseName = val(`SELECT name FROM public.chart_template_account WHERE template_key = 'base' AND number = '5010'`);
+      expect(g5010.name).toBe(key === 'corporation' ? 'Operating expenses' : baseName);
     });
   // Route form (unruled detail): the key is checked by the params schema, and anything else is 404 not_found.
   it.each(['base', 'nope', 'TRUST'])('%s: 404 not_found [red if: base or an unknown key answers rows]', async (key) => {

@@ -22,9 +22,11 @@ export const CHART: ReadonlyArray<[string, string, string, string, string | null
   ['4000', 'Income', 'income', 'credit', null, null, null],
   ['4100', 'Realized gains, short-term', 'income', 'credit', '4000', null, 'st_gain'],
   ['4200', 'Realized gains, long-term', 'income', 'credit', '4000', null, 'lt_gain'],
-  ['5000', 'Investment and income-producing expenses', 'expense', 'debit', null, null, null],
-  ['6000', 'Deductible personal and itemized expenses', 'expense', 'debit', null, null, null],
-  ['7000', 'Non-deductible living expenses', 'expense', 'debit', null, null, null],
+  // POLY-243 0067: the Expenses root at 5000; the three groups under it, the investment group at 5010, with the short names (K7).
+  ['5000', 'Expenses', 'expense', 'debit', null, null, null],
+  ['5010', 'Investment expenses', 'expense', 'debit', '5000', null, null],
+  ['6000', 'Deductible expenses', 'expense', 'debit', '5000', null, null],
+  ['7000', 'Non-deductible expenses', 'expense', 'debit', '5000', null, null],
 ];
 
 /** What migration 0036's backfill seeds (the 15 rows before POLY-65's renumbering); only the 0036 tests read it. */

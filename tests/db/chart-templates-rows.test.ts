@@ -34,7 +34,7 @@ describe('the approved file itself', () => {
       expect(FILE[key].length, key).toBe(TPL_COUNT[key]);
       expect(FILE[key].filter((r) => r.contra).map((r) => r.number), key).toEqual(TPL_CONTRA[key]);
       const numbers = new Set(FILE[key].map((r) => r.number));
-      for (const r of FILE[key]) expect(['1000', '2000', '3000', '4000', '5000', '6000', '7000'].includes(r.parent) || numbers.has(r.parent), `${key} ${r.number}`).toBe(true);
+      for (const r of FILE[key]) expect(['1000', '2000', '3000', '4000', '5010', '6000', '7000'].includes(r.parent) || numbers.has(r.parent), `${key} ${r.number}`).toBe(true);
     }
   });
 });
@@ -48,7 +48,7 @@ describe('chart_template data (§1.2, §1.3)', () => {
     expect(templateData(key)).toEqual(FILE[key]);
   });
   // §1.3: the label rows carry a base system_key and number, parent NULL, the base class and side, and only name.
-  it('Corporation holds exactly three label rows: 5000, 6000, 7000 with the base system_key, class and side, parent NULL; Trust holds none [red if: a label row is missing, misnamed, parented, or on Trust]', () => {
+  it('Corporation holds exactly three label rows: 5010 (POLY-243), 6000, 7000 with the base system_key, class and side, parent NULL; Trust holds none [red if: a label row is missing, misnamed, parented, or on Trust]', () => {
     const got = rows(`SELECT system_key, number, name, coalesce(parent_number, ''), class, normal_side, contra FROM public.chart_template_account
       WHERE template_key = 'corporation' AND system_key IS NOT NULL ORDER BY number`);
     expect(got).toEqual(Object.entries(CORP_LABELS).map(([key, [num, name]]) => [key, num, name, '', 'expense', 'debit', 'f']));
@@ -77,10 +77,10 @@ describe('T2: each type created through createEntity as poly_app, no chart chose
 
 describe('T1: Corporation\'s group names come from its label rows; the label rows are never inserted', () => {
   // T1 as ruled: an apply that inserts the label rows fails the guard first, so creation itself is the first assertion.
-  it('a Business is created; 5150\'s parent is the base 5000 row (system_key investment_expense), named "Operating expenses"; one row per group number [red if: a label row is inserted, or the name is not taken]', async () => {
+  it('a Business is created; 5150\'s parent is the base 5010 row (system_key investment_expense), named "Operating expenses"; one row per group number [red if: a label row is inserted, or the name is not taken]', async () => {
     const e = await createAs(f, O, 'business');
     const g = acct(f.db, e, 'investment_expense');
-    expect([g.number, g.name]).toEqual(['5000', 'Operating expenses']);
+    expect([g.number, g.name]).toEqual(['5010', 'Operating expenses']); // POLY-243 K1: the investment group is 5010
     expect(rows(`SELECT p.id FROM public.ledger_account a JOIN public.ledger_account p ON p.id = a.parent_id WHERE a.entity_id = '${e}' AND a.number = '5150'`)).toEqual([[g.id]]);
     for (const [key, [num, name]] of Object.entries(CORP_LABELS)) {
       expect(acct(f.db, e, key).name, key).toBe(name);
@@ -129,14 +129,14 @@ describe('§2 reads: chartTemplates (the chooser\'s options and preselection)', 
 
 describe('§2 picker data: groupNumber, groupName, depth on postableAccounts and entryAccounts', () => {
   // Mutant: the group name read from the base template instead of the entity's stored row; depth counted from the group, not the class root.
-  it('a Corporation\'s 5155 Opening inventory sits in group 5000 "Operating expenses"; a Trust\'s 5155 in "Investment and income-producing expenses" [red if: the group name is not the entity\'s own]', async () => {
+  it('a Corporation\'s 5155 Opening inventory sits in group 5010 "Operating expenses"; a Trust\'s 5155 in "Investment expenses" (POLY-243) [red if: the group name is not the entity\'s own]', async () => {
     for (const [type, name] of [['business', 'Operating expenses'], ['trust', BASE_GROUP_NAMES.investment_expense]] as const) {
       const e = await createAs(f, O, type);
       for (const read of ['postableAccounts', 'entryAccounts'] as const) {
         const list: any[] = await f.tenant(O, (tx) => L[read](tx, e));
         const row = list.find((r) => r.number === '5155');
         expect(row, `${type} ${read}`).toBeTruthy();
-        expect([row.groupNumber, row.groupName], `${type} ${read}`).toEqual(['5000', name]);
+        expect([row.groupNumber, row.groupName], `${type} ${read}`).toEqual(['5010', name]);
         const parent = list.find((r) => r.number === '5150');
         expect(row.depth, `${type} ${read}: a child is one deeper than its parent`).toBe(parent.depth + 1);
       }

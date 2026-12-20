@@ -17,6 +17,8 @@ export const sideOf = (cls: string, contra: boolean): string => ((cls === 'asset
  * Parse `## TRUST` / `## CORPORATION` of template-rows.md. A row is `| NNNN | name | parent | [class |] contra | tag | …`;
  * the Corporation balance-sheet table carries a class column, which is read and must agree with the first digit.
  */
+/** POLY-243 K8: the approved file's parent 5000 is the investment group, which 0067 renumbers 5010 (its categories keep their numbers). */
+const groupParent = (p: string): string => (p === '5000' ? '5010' : p);
 export function templateFile(key: TplKey): TplRow[] {
   const text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../process/cairn/reviews/POLY-209/template-rows.md'), 'utf8');
   const want = key === 'trust' ? 'TRUST' : 'CORPORATION';
@@ -34,7 +36,7 @@ export function templateFile(key: TplKey): TplRow[] {
     if (hasClass && !c[3]!.startsWith(cls)) throw new Error(`template-rows.md ${key} ${number}: class cell "${c[3]}" is not ${cls}`);
     const contra = /\byes\b/.test(contraCell);
     if (!contra && contraCell !== 'no') throw new Error(`template-rows.md ${key} ${number}: contra cell "${contraCell}"`);
-    out.push({ number, name, parent: /^(\d{4})/.exec(parentCell)![1]!, cls, side: sideOf(cls, contra), contra, tag: tagCell === '—' ? '' : tagCell });
+    out.push({ number, name, parent: groupParent(/^(\d{4})/.exec(parentCell)![1]!), cls, side: sideOf(cls, contra), contra, tag: tagCell === '—' ? '' : tagCell });
   }
   return out.sort((a, b) => (a.number < b.number ? -1 : 1));
 }
@@ -44,15 +46,15 @@ export const TPL_COUNT: Record<TplKey, number> = { trust: 55, corporation: 70 };
 export const TPL_CONTRA: Record<TplKey, string[]> = { trust: ['3400'], corporation: ['1605', '3500', '4315'] };
 /** Ruling §1.3: Corporation's label rows, by base system_key: [number, name, class, side]. */
 export const CORP_LABELS: Record<string, [string, string]> = {
-  investment_expense: ['5000', 'Operating expenses'],
+  investment_expense: ['5010', 'Operating expenses'], // POLY-243 K8: the label row moves with the group
   deductible_expense: ['6000', 'Deductible contributions'],
   living_expense: ['7000', 'Non-deductible expenses'],
 };
-/** The base names every other template keeps (POLY-65 0050). */
+/** The base names every other template keeps: POLY-243 K7 (Decision 3B) shortened 0050's names. */
 export const BASE_GROUP_NAMES: Record<string, string> = {
-  investment_expense: 'Investment and income-producing expenses',
-  deductible_expense: 'Deductible personal and itemized expenses',
-  living_expense: 'Non-deductible living expenses',
+  investment_expense: 'Investment expenses',
+  deductible_expense: 'Deductible expenses',
+  living_expense: 'Non-deductible expenses',
 };
 /** design point 5 / template-rows.md "New tags needed": the 17 codes and the group each joins. */
 export const NEW_TAGS: Record<string, string> = {

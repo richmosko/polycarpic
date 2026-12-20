@@ -52,7 +52,8 @@ function at0038(plant: string) {
   const first = migrateCli(db, dir);
   expect(first.code, first.err + first.out).toBe(0);
   must(planted(plant), db);
-  setJournal(dir, full);
+  // POLY-243: the run stops before 0067, whose postconditions refuse this planted world (P5: the planted root 1-800); 0067 over such a world is chart-reshape-migration's.
+  setJournal(dir, { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0067') });
   return { db, run: () => migrateCli(db, dir) };
 }
 const n = (db: string, sql: string) => Number(must(sql, db).rows[0]![0]);

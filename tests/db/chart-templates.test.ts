@@ -22,7 +22,8 @@ function templateFile(): Row[] {
     const h = /^## (\d{4}) /.exec(line);
     if (h) { section = h[1]!; continue; }
     const m = /^\| (\d{4}) \| (.+?) \| (\d{4}) \|(?: (\w+) \|)?$/.exec(line);
-    if (m && section) out.push({ number: m[1]!, name: m[2]!, parent: m[3]!, tag: m[4] ?? (section === '7000' ? 'not_deductible' : '') });
+    // POLY-243 K8: the file's 5000 is the investment group, which 0067 renumbers 5010; its categories keep their numbers.
+    if (m && section) out.push({ number: m[1]!, name: m[2]!, parent: m[3] === '5000' ? '5010' : m[3]!, tag: m[4] ?? (section === '7000' ? 'not_deductible' : '') });
   }
   return out;
 }
@@ -36,7 +37,7 @@ describe('the template file itself', () => {
   it('parses to the 71 rows the file states, every tag non-empty, every parent a group root or a row of the file', () => {
     expect(FILE.length).toBe(71);
     const numbers = new Set(FILE.map((r) => r.number));
-    const roots = new Set(['4000', '5000', '6000', '7000']);
+    const roots = new Set(['4000', '5010', '6000', '7000']); // the four groups (POLY-243: the investment group is 5010)
     for (const r of FILE) { expect(r.tag, r.number).not.toBe(''); expect(roots.has(r.parent) || numbers.has(r.parent), r.number).toBe(true); }
   });
 });
@@ -48,7 +49,7 @@ describe('chart_template data (§1, §5)', () => {
   });
   // Mutant (S26): level-3 rows, a level-1 number off the 50-step, a child outside its parent's P+1..P+49 block, a 5-step lost.
   it('depth and order (S26): two levels below a group; level 1 is a multiple of 50; a child sits in P+1..P+49 on the 5-step', () => {
-    const level1 = FILE.filter((r) => ['4000', '5000', '6000', '7000'].includes(r.parent));
+    const level1 = FILE.filter((r) => ['4000', '5010', '6000', '7000'].includes(r.parent));
     for (const r of level1) expect(Number(r.number) % 50, r.number).toBe(0);
     for (const r of FILE.filter((x) => !level1.includes(x))) {
       expect(level1.some((p) => p.number === r.parent), `${r.number} is level 2`).toBe(true);

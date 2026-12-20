@@ -48,7 +48,8 @@ COMMIT;`, db);
       SELECT entity_id, '3200', 'My own 3200', 'equity', 'credit', 'USD', id FROM public.ledger_account WHERE entity_id = '${X}' AND system_key = 'equity'; COMMIT;`, db);
   }
   must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${T}'`, db);
-  setJournal(dir, full);
+  // POLY-243: the run stops before 0067, whose postconditions refuse this planted world (SC16: the tombstone T keeps its accounts); 0067 over such a world is chart-reshape-migration's.
+  setJournal(dir, { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0067') });
   return { db, run: () => migrateCli(db, dir) };
 }
 const applied = (db: string) => n(db, `SELECT count(*) FROM drizzle.__drizzle_migrations`);
@@ -91,9 +92,9 @@ describe('0054 seeds 3200 over existing entities (D1, ruling §3.3)', () => {
     expect(bad).toEqual([]);
   });
   // §10.12: the count alone would pass a row with the wrong number, side or parent.
-  it('the base map carries 3200 under equity and the count is 18 (§10.12)', () => {
+  it('the base map carries 3200 under equity and the count is 19 (§10.12; POLY-243 adds Expenses)', () => {
     expect(BASE_NUMBERS[KEY]).toEqual(['3200', 'equity']);
-    expect(BASE_COUNT).toBe(18);
+    expect(BASE_COUNT).toBe(19);
   });
 });
 

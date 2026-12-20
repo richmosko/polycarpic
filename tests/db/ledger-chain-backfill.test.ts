@@ -74,7 +74,8 @@ function at0040(o: { entries?: Planted[]; counters?: Record<string, number>; mut
     expect(now, 'the mutant must change 0042').not.toBe(was);
     writeFileSync(file, now);
   }
-  setJournal(dir, full);
+  // POLY-243: the run stops before 0067, whose postconditions refuse this planted world (SC16: a tombstone that keeps its accounts); 0067 over such a world is chart-reshape-migration's.
+  setJournal(dir, { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0067') });
   const r = migrateCli(db, dir);
   return { db, code: r.code, text: r.err + r.out };
 }
