@@ -159,11 +159,10 @@ class AfterLintTests(unittest.TestCase):
         self.assertIn("POLY-M3", " ".join(errs))
 
 
-# Taken from the "Runs after" prose of each milestone body on 2026-12-20, plus
-# POLY-M2b from POLY-M2d's "before POLY-M2b", and (architect's review R3)
-# POLY-1.0 after its six slices, POLY-1.3 after POLY-1.2, POLY-M5 after
-# POLY-M4a. Compared as sets; a file not
-# listed here is not pinned.
+# Taken from the prose of each milestone body on 2026-12-20: "Runs after",
+# POLY-M2b from POLY-M2d's "before POLY-M2b", and the architect review's R3
+# (POLY-1.0 waits on M7..M12, the 1.x chain, M5 on M4a). Compared as sets; a
+# file not listed here is not pinned.
 EXPECTED_AFTER = {
     "POLY-1.0": {"POLY-M7", "POLY-M8", "POLY-M9", "POLY-M10", "POLY-M11", "POLY-M12"},
     "POLY-1.1": {"POLY-1.0"},
@@ -192,13 +191,35 @@ class RealMilestoneFilesTests(unittest.TestCase):
 
 
 class TokenChartTakesTheSameOrderTests(unittest.TestCase):
-    """Plan item 4: the token chart takes the board's order, so creation-time
-    rank (`milestone_rank_map`) no longer orders the milestone buckets."""
+    """Plan item 4, by behaviour: /api/tokens orders milestone buckets by the
+    board's order over live AND archived files; a bucket naming a milestone
+    with no file sorts after every known one. The archived file carries an
+    open status, so a payload builder that drops `archived` would put it
+    first; input order is scrambled so the old creation-time rank (all 0
+    without git history, so input order) cannot pass."""
 
-    def test_tokens_orders_milestone_buckets_through_milestone_order(self):
-        src = (TESTS_DIR.parent / "cairnlib" / "tokens.py").read_text(encoding="utf-8")
-        self.assertIn("milestone_order(", src)
-        self.assertNotIn("milestone_rank_map(", src)
+    def test_milestone_buckets_follow_the_board_order(self):
+        from test_tokens_endpoint import SONNET_PRICE, token_line, write_token_usage_jsonl
+
+        data_dir = make_repo(self)
+        write_milestone(data_dir, "POLY-M10", status="planned")
+        write_milestone(data_dir, "POLY-M2", status="done")
+        write_milestone(data_dir, "POLY-A", status="in-progress", archived=True)
+        write_token_usage_jsonl(data_dir / "metrics" / "token-usage.jsonl", [
+            token_line("milestone:POLY-A", "team-lead", "claude-sonnet-5", input=5),
+            token_line("POLY-7", "team-lead", "claude-sonnet-5", input=5),
+            token_line("milestone:POLY-ZZ", "team-lead", "claude-sonnet-5", input=5),
+            token_line("main", "team-lead", "claude-sonnet-5", input=5),
+            token_line("milestone:POLY-M2", "team-lead", "claude-sonnet-5", input=5),
+            token_line("milestone:POLY-M10", "team-lead", "claude-sonnet-5", input=5),
+        ])
+        payload = cairn.build_tokens_payload(data_dir, prices=SONNET_PRICE)
+        order = [e["issue"] for e in payload["issues"]]
+        self.assertEqual(order, [
+            "POLY-7",
+            "milestone:POLY-M10", "milestone:POLY-M2", "milestone:POLY-A", "milestone:POLY-ZZ",
+            "main",
+        ])
 
 
 if __name__ == "__main__":
