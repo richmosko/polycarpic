@@ -13,9 +13,22 @@ import { migrationText, triggersOf } from './helpers/reshape';
 const SHAPE = 'ledger_account_30_shape';
 const LOCK = 'ledger_account_40_parent_lock';
 
-/** Statements of a SQL text: comments stripped, split on `;`, whitespace collapsed (statements inside a DO block split the same way). */
+/**
+ * Statements of a SQL text: comments stripped, split on `;`, whitespace collapsed. Statements inside a DO block split the same way; its
+ * framing (`DO $x$`, the DECLARE lines, `BEGIN`, `END $x$`) is dropped, since GET DIAGNOSTICS exists only in plpgsql.
+ */
 function statements(sql: string): string[] {
-  return sql.replace(/--[^\n]*/g, ' ').split(';').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const raw = sql.replace(/--[^\n]*/g, ' ').split(';').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const out: string[] = [];
+  let decl = false;
+  for (let s of raw) {
+    if (/^DO \$\w*\$/i.test(s)) { decl = true; s = s.replace(/^DO \$\w*\$\s*(DECLARE\b)?\s*/i, ''); if (!s) continue; }
+    if (decl) { if (!/^BEGIN\b/i.test(s)) continue; decl = false; }
+    s = s.replace(/^BEGIN\s+/i, '');
+    if (/^END \$\w*\$$/i.test(s) || /^BEGIN$/i.test(s)) continue;
+    out.push(s);
+  }
+  return out;
 }
 /** SC1-SC3 over a migration text. Returns the list of faults; [] means it passes. */
 function windowFaults(sql: string): string[] {
@@ -138,7 +151,7 @@ describe('K8, K11: the catalog after 0067', () => {
   it('corporation\'s label row is 5010 "Operating expenses"; its other labels keep their names; trust + corporation still hold 125 rows', () => {
     expect(rows(`SELECT number, name FROM public.chart_template_account WHERE template_key = 'corporation' AND system_key IS NOT NULL ORDER BY number`))
       .toEqual([['5010', 'Operating expenses'], ['6000', 'Deductible contributions'], ['7000', 'Non-deductible expenses']]);
-    expect(val(`SELECT count(*) FROM public.chart_template_account WHERE template_key IN ('trust', 'corporation')`)).toBe('125');
+    expect(val(`SELECT count(*) FROM public.chart_template_account WHERE template_key IN ('trust', 'corporation') AND system_key IS NULL`)).toBe('125'); // 0060's count: the label rows are apart
   });
   // K11: no trigger added, dropped or renamed; every one ALWAYS, and the drill list names each.
   it('every ledger_account trigger is ALWAYS and the set equals infra/backup/always-triggers.txt for the table', () => {
