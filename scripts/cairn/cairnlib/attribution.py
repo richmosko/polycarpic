@@ -51,6 +51,9 @@ _MILESTONE_REL_PATHS = ("process/cairn/milestones/", "process/cairn/archive/mile
 # a window appears once its creation commit exists. `_STATUS_CACHE` values come from git
 # history, so its key also carries HEAD's sha: a commit invalidates every status lookup, and an
 # empty result is stored too (it is a valid answer for that file at that HEAD). No HEAD, no store.
+# POLY-265: the cold-lookup pool size; measured in CI at 2, 4 and 8 (scripts/cairn/measure_pool.py).
+_LOOKUP_WORKERS = 8
+
 _ORIGIN_CACHE: Dict[Tuple[str, str, int, int], str] = {}
 _STATUS_CACHE: Dict[Tuple[str, str, int, int, str], List[str]] = {}
 
@@ -225,7 +228,7 @@ def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, 
     # POLY-230: the cold lookups are independent subprocesses; run them in parallel.
     # Results come back in entry order, so the stable sort below is unchanged.
     if entries:
-        with ThreadPoolExecutor(max_workers=min(8, len(entries))) as pool:
+        with ThreadPoolExecutor(max_workers=min(_LOOKUP_WORKERS, len(entries))) as pool:
             starts = list(pool.map(_origin, [rel_path for _id, rel_path, _st in entries]))
         for start_iso, (milestone_id, rel_path, status) in zip(starts, entries):
             if start_iso is not None:
@@ -289,7 +292,7 @@ def milestone_windows(repo_root: Path, strict: bool = False) -> List[Tuple[str, 
             return lines
 
         tied = [i for idxs in tie_group_indices for i in idxs]
-        with ThreadPoolExecutor(max_workers=min(8, len(tied))) as pool:
+        with ThreadPoolExecutor(max_workers=min(_LOOKUP_WORKERS, len(tied))) as pool:
             looked_up = dict(zip(tied, pool.map(_status_lines, [windows[i][2] for i in tied])))
         for idxs in tie_group_indices:
             for i in idxs:

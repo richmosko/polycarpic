@@ -789,6 +789,8 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
                     n_idle_only += n_only
 
     cost = None
+    rules: Dict[str, int] = {}
+    lead_shared: Dict[str, Any] = {}
     try:
         import cairn  # local import: cairn imports nothing from here
         # POLY-3 architect review (POLY-3.md @ c9ae61a, R1/AC6): reads
@@ -797,7 +799,11 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
         # dashboard-shaped, display-rounded (2dp) aggregate with no time
         # filter; reading it here instead would let this scorecard and
         # `cairn close` silently disagree about what an issue cost.
-        cost = cairn.token_actuals(data_dir, issue_id)["cost_usd"]
+        whole = cairn.token_actuals(data_dir, issue_id)
+        cost = whole["cost_usd"]
+        rules = whole.get("rules") or {}
+        from cairnlib.actuals import lead_shared_actuals  # POLY-265
+        lead_shared = lead_shared_actuals(data_dir, since=since.strftime("%Y-%m-%dT%H:%M:%SZ"), until=until.strftime("%Y-%m-%dT%H:%M:%SZ"))
         for key, role in agent_roles.items():
             per_agent[key]["tokens"] = cairn.token_actuals(data_dir, issue_id, role=role)["tokens"]
     except Exception:
@@ -826,6 +832,7 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
         "idle_notifications": idle, "idle_dup_of_direct": idle_dup,
         "lead_steps": n_lead_steps, "idle_only_steps": n_idle_only,
         "cost_usd": cost, "per_agent": per_agent,
+        "rules": rules, "lead_shared": lead_shared,
     }
     card["caps"] = {k: {"cap": v, "value": card.get(k), "over": (card.get(k) or 0) > v} for k, v in caps.items()}
     return card
@@ -857,6 +864,13 @@ def format_scorecard(card: Dict[str, Any]) -> str:
             out.append(f"| {label} | {shown} | — | — |")
         if k == "full_suite_runs" and blocked:
             out.append(f"| full_run_blocked | {blocked} | — | — |")
+    rules = card.get("rules") or {}
+    if rules:
+        out += ["", "rules: " + ", ".join(f"{k}={n}" for k, n in rules.items() if n)]
+    ls = card.get("lead_shared") or {}
+    if ls.get("tokens") is not None:
+        cost_txt = "—" if ls.get("cost_usd") is None else f"${ls['cost_usd']:.2f}"
+        out += [f"lead, shared across {ls['loops_max']} loops: {ls['tokens']} tokens, {cost_txt} (in no loop's total)"]
     by_runner = card.get("suite_seconds_added_by_runner") or {}
     if by_runner:
         out += [""]

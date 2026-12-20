@@ -243,7 +243,14 @@ class PrivacyAllowListTests(unittest.TestCase):
         key_orders = read_jsonl_raw_order(out_path)
         self.assertTrue(key_orders)
         for keys in key_orders:
-            self.assertEqual(tuple(keys), ALLOWED_LINE_KEYS_ORDERED, f"got key order {keys}")
+            # POLY-265: `loop_key` (closed set, no identity) and, for lead-shared rows,
+            # `loops` (an int) may follow the twelve ruled keys.
+            self.assertIn(
+                tuple(keys),
+                (ALLOWED_LINE_KEYS_ORDERED, ALLOWED_LINE_KEYS_ORDERED + ("loop_key",),
+                 ALLOWED_LINE_KEYS_ORDERED + ("loop_key", "loops")),
+                f"got key order {keys}",
+            )
 
     def test_source_is_always_the_literal_string_otel(self):
         out_dir = helpers.make_empty_tmp_dir(self)
