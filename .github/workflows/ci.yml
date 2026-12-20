@@ -15,6 +15,10 @@ on:
         description: 'Optional 40-hex base sha: filter base..HEAD (empty = full run, every output true)'
         required: false
         default: ''
+      measure_pool:
+        description: 'POLY-265 (temporary): measure the milestone-lookup pool at 2, 4 and 8 workers and stop'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -37,6 +41,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Measure lookup pool (POLY-265, temporary)
+        if: github.event_name == 'workflow_dispatch' && inputs.measure_pool == 'yes'
+        run: |
+          python3 scripts/cairn/measure_pool.py . 8
+          git log --oneline | wc -l
+          exit 0
 
       - name: Detect path changes
         id: changes
