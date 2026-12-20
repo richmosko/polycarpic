@@ -236,6 +236,18 @@ class HookRefusesSilentlyTests(unittest.TestCase):
         _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
         self.assertFalse((forged / "config.worktree").exists(), "nothing written outside <main>/.git/worktrees/")
 
+    def test_dot_git_pointer_to_worktrees_dotdot_with_a_planted_gitdir(self):
+        # seceng review F6 (review-9a77e1087.md @ 7bc2fdeaa): the pointer
+        # `gitdir: <main>/.git/worktrees/..` plus a planted
+        # `<main>/.git/gitdir` naming `<wt>/.git` must not reach the main
+        # checkout's `.git/config.worktree`.
+        repo = _Repo(self)
+        (repo.main / ".git" / "gitdir").write_text(f"{repo.worktree / '.git'}\n", encoding="utf-8")
+        (repo.worktree / ".git").write_text(f"gitdir: {repo.main / '.git' / 'worktrees' / '..'}\n", encoding="utf-8")
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        self.assertFalse((repo.main / ".git" / "config.worktree").exists(), "nothing written to <main>/.git/config.worktree")
+        self.assertEqual(_git(repo.main, "config", "--get", "user.name").stdout.strip(), "fixture")
+
     def test_dot_git_pointer_is_a_symlink(self):
         repo = _Repo(self)
         pointer = repo.worktree / ".git"
