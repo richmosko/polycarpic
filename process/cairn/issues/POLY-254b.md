@@ -1,7 +1,7 @@
 ---
 id: POLY-254b
 title: Memory writes: cause and build
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-254
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/**, tests/**, .claude/agents/**, .claude/skills/**, .claude/role
 stage: execute
 estimate.cost_usd: "12.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "1.1421"
+actual.tokens: 4519695
+actual.gate_cycles: 3
+actual.wall_clock: 15
+ratio: "0.10"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20

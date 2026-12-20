@@ -1,7 +1,7 @@
 ---
 id: POLY-254c
 title: Memory writes: review
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-254
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/**, tests/**, .claude/agents/**, .claude/skills/**, .claude/role
 stage: review
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "1.4974"
+actual.tokens: 2060855
+actual.gate_cycles: 3
+actual.wall_clock: 20
+ratio: "0.25"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20

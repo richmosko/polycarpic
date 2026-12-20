@@ -1,7 +1,7 @@
 ---
 id: POLY-254a
 title: Memory writes: test and validate
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-254
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/**, tests/**, .claude/agents/**, .claude/skills/**, .claude/role
 stage: execute
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "9.6360"
+actual.tokens: 23709215
+actual.gate_cycles: 4
+actual.wall_clock: 21
+ratio: "1.61"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20
