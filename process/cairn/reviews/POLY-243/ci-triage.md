@@ -60,3 +60,12 @@ If not, 0067 could abort on deploy.
 ## Consequential errors
 
 `custodial_feed_current` and `journal_chain` "does not exist" appear only because those tests' migration runs aborted.
+
+## Run 2: CI run 50598947013 (on 9da27dea3)
+
+Only db (1) was red; app is red only because db (1) was. 9 tests failed.
+
+- **feed-backfill (8 tests), my fault (a′):** the P9 comment I put inside the SQL template literal commented out the rest of the line, `RETURNING id`, so the statement ended early (42601, syntax error at end of input). The comment now sits above the statement.
+- **reconciliation-seed (1 test, "the base template carries it once", SC13):** 18 vs 19. At 9da27dea3 the run still stopped before 0067. 5b179e33a, which reaches head, covers it.
+
+Both files pass locally: 27 of 27.
