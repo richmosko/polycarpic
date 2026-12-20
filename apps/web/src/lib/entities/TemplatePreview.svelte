@@ -24,7 +24,7 @@
     onuse,
   }: { title: string; subtitle: string; foot: string; load: () => Promise<PreviewRow[] | null>; onback: () => void; onuse: () => void } = $props();
 
-  let rows = $state<(PreviewRow & { depth: number })[] | null>(null);
+  let rows = $state<(PreviewRow & { depth: number; isGroup: boolean })[] | null>(null);
   let failed = $state(false);
   $effect(() => {
     let live = true;
@@ -38,7 +38,9 @@
           for (let p = x.parentId ? byId.get(x.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) d++;
           return d;
         };
-        rows = [...r].sort(byNumber).map((x) => ({ ...x, depth: depth(x) }));
+        // The three expense groups (the rows under the Expenses root) start open, as on the chart.
+        const exp = r.find((x) => x.parentId === null && x.class === 'expense')?.id;
+        rows = [...r].sort(byNumber).map((x) => ({ ...x, depth: depth(x), isGroup: exp !== undefined && x.parentId === exp }));
         closed = startClosed(rows);
       },
       () => live && (failed = true),

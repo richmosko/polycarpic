@@ -49,3 +49,16 @@ describe('Find', () => {
     expect(visibleRows(ROWS, new Set(), 'boat')).toEqual({ shown: [], matches: 0 });
   });
 });
+
+// POLY-243: the three expense groups sit under Expenses but start open like the top levels (spec "Start: classes and groups open").
+describe('startClosed under five top levels', () => {
+  it('keeps Expenses and its groups open, closes a category with accounts under it  [red if: a group starts closed]', () => {
+    const rows = [
+      { id: 'exp', parentId: null, number: '5000', name: 'Expenses' },
+      { id: 'inv', parentId: 'exp', number: '5010', name: 'Investment expenses', isGroup: true },
+      { id: 'fid', parentId: 'inv', number: '5200', name: 'Fiduciary fees' },
+      { id: 'tr', parentId: 'fid', number: '5205', name: 'Trustee fees' },
+    ];
+    expect([...startClosed(rows)]).toEqual(['fid']);
+  });
+});
