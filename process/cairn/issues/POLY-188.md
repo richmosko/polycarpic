@@ -17,10 +17,10 @@ Lint items left open by the POLY-131 security review (`process/cairn/reviews/POL
 
 ## Acceptance criteria
 
-- [ ] F8: the session-SET lint refuses, in both modes, a plpgsql `EXECUTE` whose argument is not one plain string literal (`EXECUTE format(...)`, a string concatenated inside the SQL, a parenthesised string), as the migration file check's `dynamic-execute` already does. Needs seceng's ruling that no legitimate code is refused.
-- [ ] F3: decide whether mode `all` should fold a statement split across string literals joined by `+` (mode `sql` already does), or keep it as the stated limit recorded in SECURITY section 4.3.
-- [ ] L-2 pin: a test runs a real `pg.Pool` over a stub connection (no database) and shows that `release(err)` drops `totalCount` and ends the client, so a pg-pool upgrade that changed this is caught (seceng, POLY-131 L2-3).
-- [ ] F11 (found in the POLY-188 ruling): a template slot directly before `SET` no longer hides it from the lint in either mode; the ruling's three plants are refused and nothing in the tree is.
+- [x] F8: the session-SET lint refuses, in both modes, a plpgsql `EXECUTE` whose argument is not one plain string literal (`EXECUTE format(...)`, a string concatenated inside the SQL, a parenthesised string), as the migration file check's `dynamic-execute` already does. Needs seceng's ruling that no legitimate code is refused. Proved by `tests/layers/poly-188-lint.test.ts` → `F8 (…)`, `F8 mode boundaries`, `dynamicExecuteExempt`.
+- [x] F3: decide whether mode `all` should fold a statement split across string literals joined by `+` (mode `sql` already does), or keep it as the stated limit recorded in SECURITY section 4.3. Ruled fold; proved by `poly-188-lint.test.ts` → `F3: mode 'all' folds…`.
+- [x] L-2 pin: a test runs a real `pg.Pool` over a stub connection (no database) and shows that `release(err)` drops `totalCount` and ends the client, so a pg-pool upgrade that changed this is caught (seceng, POLY-131 L2-3). Proved by `packages/db/src/pg-pool-contract.test.ts` (err test plus the no-err control).
+- [x] F11 (found in the POLY-188 ruling): a template slot directly before `SET` no longer hides it from the lint in either mode; the ruling's three plants are refused and nothing in the tree is. Proved by `poly-188-lint.test.ts` → `F11: …` and `F11 rows (…)`; tree lint 0 reports.
 
 ## Comments
 
@@ -53,3 +53,19 @@ Decided: F3 follows seceng's ruling (fold in mode `all`, or keep the stated limi
 ### @team-lead — 2026-12-20
 
 Lead decisions on the ruling (`process/cairn/reviews/POLY-188/ruling.md` @ ec820ce56), under the Principal's POLY-D grant: the ruling stands as written; F3 is folded in mode `all` (seceng's recommendation, the stated limit goes); F11 is folded into this loop as a fourth criterion, with its three plants as tests. No risk is accepted. qa writes the reds from the ruling's texts and counts; no build push before qa's red sha.
+
+### @qa-engineer — 2026-12-20
+
+Validate (qa, POLY-188b) at build ac1a749e2, tests @ 26f939eba. Verdict: **pass**, all four criteria ticked.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| F8 | pass | poly-188-lint.test.ts: 9 forms, 12 anchors, permitted forms, in mode all and mode sql (tag and sql.raw); both reports on one node |
+| F3 | pass | same file, F3 block: the two ruled strings refused, plain split passes, one report on the outermost + only |
+| F11 | pass | F11 plants and the reissued ruling's rows (refused and pass); W2's pass row unchanged |
+| L-2 pin | pass | pg-pool-contract.test.ts: release(err) drops and ends; release() keeps (control) |
+| Exemption | pass | the two exact paths, block after every restrictions block, SET/set_config/SCS still refused there, both throw texts |
+
+Guard removal, each alone: 45 lint plants (every EXECUTE anchor, each permitted form, slot and ; in the literal form, F3 visitor and outermost check, each F11 keyword and name branch, the option, the else-branch, each generator check, block mode and placement): all red. pg-pool: err patched out of _release turns the err test red; a stub without _queryable passes the err test and turns the control red. Three survivors were found and closed with rows (EXECUTE ON at a start, inner + folded, SET SESSION/NAMES/SEED/XML OPTION after a slot).
+Runs: tests/layers whole 1787+ green; eslint over the CI lint paths, 0 no-session-set reports in 1306 files. Old rows the ruling replaces were updated in poly-131-lint, sql-lexer (+ its case file) and structure.
+Not run: the db container suites (no migration in this loop); CI is the gate.
