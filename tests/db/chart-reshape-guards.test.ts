@@ -263,7 +263,7 @@ describe('SC15: nothing new under Expenses, both ways', () => {
 
 // ---------------------------------------------------------------------------------------------------------------- SC7
 describe('SC7: the windows are shut on the real catalog', () => {
-  it('a re-parent of the investment group to 6000: poly_app 42501; poly_journal meets the shape guard 23514; past it, the parent lock 23514 with its text', async () => {
+  it('SC7.1-3: a re-parent of the investment group to 6000: poly_app 42501; poly_journal meets the shape guard 23514 "is a system or custodial account; it cannot be moved"; past it, the parent lock 23514 with its text, rolled back, 30_shape ALWAYS after', async () => {
     const w = await world(db);
     const inv = acct(db, w.e, 'investment_expense').id;
     const to = acct(db, w.e, 'deductible_expense').id;
@@ -277,9 +277,11 @@ describe('SC7: the windows are shut on the real catalog', () => {
     let l: E = null;
     try { await s2.q('ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape'); await s2.q(`UPDATE public.ledger_account SET parent_id = $2 WHERE id = $1`, [inv, to]); } catch (e: any) { l = errOf(e); } finally { await s2.end(); }
     expect(l).toEqual({ code: '23514', message: T.systemLock(inv) });
+    // SC7.3: the refusal rolled the DISABLE back with it.
+    expect(triggersOf(db).find(([n]) => n === 'ledger_account_30_shape')).toEqual(['ledger_account_30_shape', 'A']);
     expect(acct(db, w.e, 'investment_expense').parentId).toBe(acct(db, w.e, 'expenses').id);
   });
-  it('a renumber of Expenses as poly_journal is refused 23514 "renumbered outside a move"; the move definer refuses it as not editable', async () => {
+  it('SC7.4: a renumber of Expenses as poly_journal is refused 23514 "renumbered outside a move"; the move definer refuses it as not editable', async () => {
     const w = await world(db);
     const ex = acct(db, w.e, 'expenses').id;
     const s = await openSuper(db, w.manager.id);

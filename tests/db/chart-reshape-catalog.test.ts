@@ -118,8 +118,8 @@ describe('K8, K11: the catalog after 0067', () => {
   const rows = (sql: string) => must(sql, db).rows;
   const val = (sql: string) => rows(sql)[0]![0]!;
   // Mutants: Expenses missing from base; the investment row left on 5000; a group left a root; the count not re-run.
-  it('base: 18 rows; Expenses 5000 (no parent, expense, debit, key expenses); the groups 5010/6000/7000 under 5000 with the short names', () => {
-    expect(val(`SELECT count(*) FROM public.chart_template_account WHERE template_key = 'base'`)).toBe('18');
+  it('base: 19 rows (18 today with 0054\'s 3200, plus Expenses; K8\'s "18" miscounts); Expenses 5000 (no parent, expense, debit, key expenses); the groups 5010/6000/7000 under 5000 with the short names', () => {
+    expect(val(`SELECT count(*) FROM public.chart_template_account WHERE template_key = 'base'`)).toBe('19');
     expect(rows(`SELECT number, name, coalesce(parent_number, '-'), class, normal_side, coalesce(system_key, '-') FROM public.chart_template_account
       WHERE template_key = 'base' AND (number = '5000' OR system_key IN ('investment_expense', 'deductible_expense', 'living_expense')) ORDER BY number`)).toEqual([
       ['5000', 'Expenses', '-', 'expense', 'debit', 'expenses'],
