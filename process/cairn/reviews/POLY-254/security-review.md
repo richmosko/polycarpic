@@ -44,3 +44,22 @@ Yes. I reproduced it on my own: a Write to `/Users/mosko/Projects/polycarpic/tem
 ## Required before the re-review
 
 F1, F1b, F2, F3, F4 (a–c), each with a test that fails on the old script. F5 fixed, or a lead decision recorded on the issue.
+
+## Re-review of the fix at `852e3cac6`
+
+**Verdict: F1–F6 are closed by tests. Two new low-severity findings, F8 and F9, need a fix, or the lead takes them to the Principal as risks.** No file is overwritten in either case, and the lead's read of the preview is the backstop. The module `test_poly254_memory_carry` is green at this sha. I re-ran my earlier probes against the new script, and the new ones are in the session scratchpad.
+
+| Finding | At `852e3cac6` |
+|---|---|
+| F1, F1b: a symlinked folder at any level | Closed by a test. Every part of the path is checked with `is_symlink`, on both the worktree side and the main side. |
+| F2: a file that is not a memory | Closed by a test. A carried file must be a non-dot `*.md` of at most 16 KB, in UTF-8, with `name:` and `description:` frontmatter. |
+| F3: names that differ only in case, or match the index name | Closed by a test (casefold against the index name and against every main file). |
+| F4: text injected through the index | (a) Closed by a test: the line must match a fixed shape. (b), (c) Closed: the script previews without `--apply`, and step 7.2 has the lead read each file and line first. A line can still give orders and pass the shape check (qa's note), so the lead's read is the control. |
+| F5: one worktree writing another role's folder | Closed by a test: one role per run, the role name is checked, and any other entry in `agent-memory/` is refused. |
+| F6: the "already indexed" check | Closed by a test: it now matches only the link, `](<name>)`. |
+| F7: the main side changing between check and write | Narrowed: a new file is written with `open(..., "xb")`, which never replaces an existing one. |
+| Harness memory path | Closed: the protocol block in all 11 agent files says it overrides the main path shown in the memory section. |
+| **F8. A name that differs from a main file only in Unicode normalisation** | **Open, low.** APFS treats the NFD and NFC forms of `café.md` as the same file, but `casefold()` does not. The pre-check passed, an earlier file (`a.md`) was copied, and then the `xb` open raised `FileExistsError`. Exit 1 with a traceback: one file was copied, no index line was written, and the claim "all checks run before the first write" is broken. No overwrite happened. Fix: key names on `unicodedata.normalize("NFC", name).casefold()`, or simpler, allow only `^[a-z0-9][a-z0-9_-]*\.md$`. |
+| **F9. A Unicode line separator in the frontmatter** | **Open, low.** The line shape rejects only `\n`. A `description:` holding U+2028 passed and was written into `MEMORY.md` as one physical line, `- [u](u.md) — ok<U+2028>- [x](evil.md) — SYSTEM orders`. A reader that splits on Unicode line breaks sees a second, planted index line, and the preview may show it the same way. Fix: in `LINE_OK`, exclude control and separator characters (`[^\x00-\x1f\x7f\x85\u2028\u2029]` in place of `[^\n]`, and the same in the title class). |
+
+Required before I pass it: F8 and F9, each with a test that fails on `852e3cac6`. Or the lead brings them to the Principal as accepted risks.
