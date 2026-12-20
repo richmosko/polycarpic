@@ -220,6 +220,7 @@ describe('dynamicExecuteExempt: two exact paths, EXECUTE check only', () => {
   beforeAll(async () => {
     ({ generateConfig } = await import(pathToFileURL(join(root, 'scripts/layers/generate.mjs')).href));
   });
+  const withList = (list: string[]) => ({ ...layers, dynamicExecuteExempt: list });
   const ruleOpts = (b: { rules?: Record<string, unknown> }) => {
     const r = b.rules?.[RULE];
     return Array.isArray(r) ? (r[1] as Record<string, unknown> | undefined) : undefined;
@@ -242,6 +243,21 @@ describe('dynamicExecuteExempt: two exact paths, EXECUTE check only', () => {
     const at = (n: string) => cfg.findIndex((x) => x.name === n);
     expect(at('poly/restrictions/db')).toBeGreaterThanOrEqual(0);
     expect(at('poly/dynamic-execute-exempt')).toBeGreaterThan(at('poly/restrictions/db'));
+  });
+  it('the exempt block comes after every restrictions block, so a later package block cannot override it', () => {
+    const cfg = generateConfig(layers, { root });
+    const ex = cfg.findIndex((x) => x.name === 'poly/dynamic-execute-exempt');
+    const last = Math.max(...cfg.map((x, i) => (x.name?.startsWith('poly/restrictions/') ? i : -1)));
+    expect(last).toBeGreaterThan(0);
+    expect(ex).toBeGreaterThan(last);
+  });
+  it('an exact packages/auth entry is honoured: a dynamic EXECUTE there is admitted, and a SET still refused', async () => {
+    const p = 'packages/auth/src/x.ts';
+    const lint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: generateConfig(withList([...EXEMPT, p]), { root }) as never });
+    const msgs = async (code: string) =>
+      (await lint.lintText(code, { filePath: join(root, p) }))[0].messages.filter((m) => m.ruleId === RULE).map((m) => m.message);
+    expect(await msgs(`export const a = ${tpl(`EXECUTE ${F}`)};\n`)).toEqual([]);
+    expect(await msgs(`export const a = 'SET search_path TO evil';\n`)).toEqual([SET_MSG]);
   });
   it('no other block sets dynamicExecute at all', () => {
     const cfg = generateConfig(layers, { root });
@@ -269,7 +285,6 @@ describe('dynamicExecuteExempt: two exact paths, EXECUTE check only', () => {
     execOnly(await messages(`export const a = ${tpl(`EXECUTE ${F}`)};\n`, 'packages/db/src/migrations-check.extra.ts'));
   });
 
-  const withList = (list: string[]) => ({ ...layers, dynamicExecuteExempt: list });
   // Ruling addendum 1: form first, then scope; <e> is JSON.stringify(entry).
   const formMsg = (e: unknown) =>
     `layers.json dynamicExecuteExempt: ${JSON.stringify(e)} is not an exact repo-relative path (no glob, no backslash, no leading /, no . or .. or empty segment).`;
