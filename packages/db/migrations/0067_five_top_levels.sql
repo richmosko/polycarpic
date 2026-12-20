@@ -622,15 +622,13 @@ SET ROLE poly_owner;--> statement-breakpoint
 ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape;--> statement-breakpoint
 DO $mig$
 DECLARE
-  v_want bigint;
   v_n bigint;
 BEGIN
-  SELECT count(*) INTO v_want FROM app.p0067_ent;
   UPDATE public.ledger_account a SET number = '5010'
    WHERE a.entity_id IN (SELECT x.entity_id FROM app.p0067_ent x) AND a.system_key = 'investment_expense' AND a.number = '5000' AND a.parent_id IS NULL;
   GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n <> v_want THEN
-    RAISE EXCEPTION '0067 SC3: window A renumbered % rows, % expected (%)', v_n, v_want, abs(v_n - v_want);
+  IF v_n <> (SELECT count(*) FROM app.p0067_ent) THEN
+    RAISE EXCEPTION '0067 SC3: window A renumbered % rows, one per live entity expected (%)', v_n, abs(v_n - (SELECT count(*) FROM app.p0067_ent));
   END IF;
 END
 $mig$;--> statement-breakpoint
@@ -645,18 +643,16 @@ ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape;--> st
 ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_40_parent_lock;--> statement-breakpoint
 DO $mig$
 DECLARE
-  v_want bigint;
   v_n bigint;
 BEGIN
-  SELECT 3 * count(*) INTO v_want FROM app.p0067_ent;
   UPDATE public.ledger_account a SET parent_id = x.id
     FROM public.ledger_account x
    WHERE x.entity_id = a.entity_id AND x.system_key = 'expenses' AND x.parent_id IS NULL
      AND a.entity_id IN (SELECT e.entity_id FROM app.p0067_ent e)
      AND a.system_key IN ('investment_expense', 'deductible_expense', 'living_expense') AND a.parent_id IS NULL;
   GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n <> v_want THEN
-    RAISE EXCEPTION '0067 SC3: window B re-parented % rows, % expected (%)', v_n, v_want, abs(v_n - v_want);
+  IF v_n <> 3 * (SELECT count(*) FROM app.p0067_ent) THEN
+    RAISE EXCEPTION '0067 SC3: window B re-parented % rows, three per live entity expected (%)', v_n, abs(v_n - 3 * (SELECT count(*) FROM app.p0067_ent));
   END IF;
 END
 $mig$;--> statement-breakpoint
