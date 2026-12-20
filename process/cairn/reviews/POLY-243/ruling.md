@@ -33,7 +33,7 @@ Each ruling names its check. Claims not yet measured are marked *(unmeasured)*, 
 - **K7: Names.** Base rows get the short names "Investment expenses", "Deductible expenses", "Non-deductible expenses". A stored group row
   is renamed only where `name` equals its old base name exactly ("Investment and income-producing expenses", "Deductible personal and itemized
   expenses", "Non-deductible living expenses"). Corporation entities, and any name a user changed, are kept. Equity is not touched.
-- **K8: Templates.** Base gains the Expenses row (18 base rows). The base investment row moves to `5010`, and the three group rows take
+- **K8: Templates.** Base gains the Expenses row (19 base rows). The base investment row moves to `5010`, and the three group rows take
   parent `5000`. Category rows with `parent_number '5000'` move to `'5010'`: person 4, trust 6, corporation 19 (counted by grep on 0050/0060 at
   3d4f1896c). The corporation label row moves to `5010`. The 125-row count for trust and corporation is unchanged. A row left on parent
   `'5000'` would resolve to Expenses and be refused by K4, so that mistake fails closed. Every type (person, household, trust, business,
@@ -72,7 +72,7 @@ rows and pass.
 
 **Step 2: System data.** Insert the Expenses base row; renumber the investment row and re-parent the groups; move template parents
 `'5000'`→`'5010'` (29 rows); move the corporation label row to `5010`; rename the base groups. Then re-run 0060's row counts with the new
-figures (base 18; trust + corporation 125).
+figures (base 19; trust + corporation 125).
 
 **Step 3: Function bodies.** Replace `ledger_account_shape` (from the 0063 body), `ledger_account_move_plan` (from 0061) and
 `journal_line_postable` (from 0054) per K2–K5. Each starts from its latest body, with grants and owners unchanged.
