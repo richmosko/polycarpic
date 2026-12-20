@@ -159,3 +159,15 @@ R-SBX-1 Docker (S13 text). R-SBX-2: the shared pnpm store is writable (S5). R-SB
 ## 8. Count
 
 14 rulings: S1–S14 (B1–B6 = S4–S9). Questions for the Principal: P1 (Colima mounts), P2 (`strictAllowlist` in user settings), P3 (sign-off on R-SBX-1…6 as worded).
+
+## Addendum 1 (S4, S8: text that works in both states)
+
+This PR merges before the hook is registered and before the sandbox is on, so the protocol text and the teardown text must work in both states. The lead's forms (POLY-224 @ 63bd48cdb, point 2) are confirmed, with one correction to S4.
+- **S4, protocol text, confirmed and corrected.** Right after `EnterWorktree`, the teammate reads `git config --worktree --get user.name` and `user.email`.
+  - Both are its own role and `<role>@agents.polycarpic.local`: go on.
+  - Either is absent: set both with `git config --worktree`, as today. If a set is refused, stop and report it verbatim (fail closed, the same as an `EnterWorktree` failure). Never set it another way, such as `--local`, `-c` or `GIT_AUTHOR_*`.
+  - **Correction:** a value is present but is not its own role or email: stop and report, never overwrite. In a fresh worktree that means the hook derived the wrong role.
+- **N3 adjusted.** The block keeps the `git config --worktree user.name`/`user.email` set lines and the `<agent-name>` reference (the current assertions stand). It adds the read step before them, and the two stop rules: a refused set, and a present but foreign value.
+- **S8, teardown text, confirmed.** The primary step is the same in both states: the teammate calls `ExitWorktree` with `action: "remove"` after the lead's pull and carry (S8 steps 1–4). For a worktree left behind, the lead removes it itself, as today (`ps -p <pid>` gone, clean tree, `git worktree unlock`, `git worktree remove`, `git branch -d`). If any of those is refused, the lead stops and hands the Principal that step as one `!` command. Never `--force` or `-D` without the Principal's word, and never a retry in another form.
+- **N5 adjusted.** `/merge-pr` § 7 text: pull → carry → shutdown asking for `ExitWorktree remove` → `git worktree list` check → the lead's own removal of a worktree left behind, with its `ps -p` step → the `!` command on a refusal. The `ps -p` step stays because it works with the sandbox off.
+- **R-SBX-1…6** go into SECURITY as open limits, not as accepted risks, until the Principal signs them off (POLY-224 @ 63bd48cdb, point 4).
