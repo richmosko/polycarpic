@@ -173,3 +173,5 @@ Range 6372d6354..9bc9027b0 (e6cc928ce, 9bc9027b0) changes only `tests/workflow/t
 | `CLAUDE_PROJECT_DIR` | `test_claude_project_dir_names_another_checkout` |
 
 Not run, all in stage 2 with the sandbox on: `probe.py` (L and T rows, T1c included), the full suites, and T7 at this loop's teardown.
+
+**Post-verdict 1cf6a24f3:** accepted on its diff. `.claude/hooks/`, `scripts/sandbox/` and `run_tests.py` are unchanged. It moves the three `test_poly224_*` files into `LEDGER_TESTS`, so they now also run on a PR that touches only review files; no case is dropped.
