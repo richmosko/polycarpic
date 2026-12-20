@@ -64,3 +64,7 @@ Decided:
 Not decided here, the builder and qa settle it and the architect reviews the choice: the function's name and home, and how the Python side (`cairn check`, the chart) and the board's JavaScript share or mirror the order.
 
 Order of work: qa pushes the red tests first; no build push before qa's red sha.
+
+### @team-lead — 2026-12-20
+
+Lead decision on the boundary failure at 3f152e79d (test_cairn_test_boundary): qa's and the builder's paths now include `infra/ci/**`, and qa lists test_milestone_order.py in `infra/ci/anchor.mjs`. The test that reads the real milestone files checks properties, not a snapshot: every `after:` id resolves, there is no cycle, and the computed order honours every `after:` and the state groups. The values the migration wrote (the architect's R3 pin) are checked once at Validate and recorded in the verdict. Reason: the roadmap is regrouped often, and a pinned copy of it would go red on every edit of a milestone file.
