@@ -20,6 +20,7 @@ Items left filed when POLY-187 was cut on 2026-12-20. Evidence and row numbers: 
 - [ ] Row 40: a test in `tests/db` fails when a trigger or definer function is added without each standing list changing (devops-engineer's recommendation; the architect decides the form).
 - [ ] Row 41: one shared entity-create fixture for the roughly 50 test files that seed one by hand. Run it alone; it collides with any loop in `tests/`.
 - [ ] Row 1: the sign-up test seeds run through the `sql.ts` worker with one owner and entity per describe block.
+- [ ] Row 51: `scripts/setup-dev-machine.sh` installs the pinned Compose (5.7.1) and the shellcheck version CI's runner image carries (0.9.0; Homebrew's newest is 0.12). Found in POLY-187: Docker searches the `cliPluginsExtraDirs` directory ahead of `~/.docker/cli-plugins`, so a pinned plugin placed in the user's folder loses to Homebrew's; and the shellcheck checksum needs a download that auto mode refused to a teammate, so the Principal fetches it or allows it.
 
 ## Watch, build on a second sighting
 Rows 3, 9, 17, 22, 28, 29, 33, 36, 37, 38, 39, 44, 46, 48, 50 and 53 of the inventory: each was seen once or waits on something outside the repo.

@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
-paths: [packages/**, apps/**, tests/**, scripts/**, infra/**, .github/workflows/**, layers.json, eslint.config.js, package.json, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, .dockerignore, Dockerfile, docs/INFRA/**, process/WORKFLOW.md, process/cairn/reviews/POLY-187/**, process/cairn/issues/**]
+paths: [packages/**, apps/**, tests/**, scripts/**, infra/**, .github/workflows/**, .claude/skills/**, layers.json, eslint.config.js, package.json, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, .dockerignore, Dockerfile, docs/INFRA/**, process/WORKFLOW.md, process/cairn/reviews/POLY-187/**, process/cairn/issues/**]
 labels: [ci, tooling]
 priority: P3
 pr: null
@@ -35,7 +35,6 @@ Cut on 2026-12-20 from `process/cairn/reviews/POLY-187/inventory.md`; row number
 - [ ] Row 27: `check_dist_freshness.py` says to install the dashboard's packages when they are absent.
 - [ ] Row 30: the signed-in case of `hooks.server.remote.test.ts` names a gated path.
 - [ ] Row 42: the e2e worker address stride has a test at its edge.
-- [ ] Row 51: `scripts/setup-dev-machine.sh` installs the pinned Compose and CI's shellcheck version.
 - [ ] Row 52: the comment in `token-chart-logic.ts` states the milestone order, with the dashboard output rebuilt.
 - [ ] Rows 4 and 31: WORKFLOW names the browser-suite runner per stage and the backup suite as CI-only.
 
@@ -177,3 +176,7 @@ Builder notes for devops-engineer's rows (Light tier; CI is the check, the lead 
 - Rows 4 and 31: WORKFLOW texts; send them to the lead if the file is refused.
 - qa-engineer-187's files (rows 2, 13, 14 sweep, 15, 18, 24, 30, 42) are not touched; settle any overlap with qa directly.
 - CI runs on a PR or a dispatch, never on a push: batch pushes, one dispatch at a time, tell qa before dispatching. The lead opens the PR.
+
+### @team-lead — 2026-12-20
+
+Lead decisions, 2026-12-20: (1) paths now include `.claude/skills/**` for row 16. (2) Row 51 moves to POLY-266 with what was found: the teammate's download of shellcheck 0.9.0 was refused by auto mode and is not to be fetched another way, and the Compose plugin search order makes the install unsafe to write blind. (3) Row 52 stands: `main` is merged into this branch, POLY-231 merged today as PR #271, and `tokens.py` now carries the milestone order, so the TypeScript comment is stale against it.
