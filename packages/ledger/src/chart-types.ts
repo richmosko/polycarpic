@@ -26,7 +26,7 @@ export interface ChartRow {
   parentId: string | null;
   depth: number;
   class: AccountClass;
-  /** Set only on a row under one of the four category groups (the group roots included). */
+  /** Set only on a row under one of the four category groups (the groups included). Expenses, above the three expense groups, has none (POLY-243). */
   group: GroupKey | null;
   taxTag: string | null;
   natureClass: string | null;
@@ -101,7 +101,8 @@ export interface EntryAccount {
   lockedAccount: boolean;
   /** The system key the picker words its texts by (`#picker-*`), or null. */
   systemKey: string | null;
-  /** POLY-209 §2 picker data: the class root's number and stored name (the group header), and the depth below it (a root's child is 1). */
+  /** POLY-209 §2 picker data: the header's number and stored name, and the depth below it (its child is 1). POLY-243 K9: the header is the tax
+   * group for an expense account (the three groups under Expenses), else the class root; Expenses is never a header. */
   groupNumber: string;
   groupName: string;
   depth: number;
@@ -517,7 +518,7 @@ export function moveTargets(tree: ChartTree, accountId: string): MoveTargets {
 }
 
 /** M4 (b): the accounts the system posts to by key take no child (`kept`). */
-const MOVE_KEPT_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments'];
+const MOVE_KEPT_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments', 'expenses'];
 
 // The Principal's (POLY-212, from POLY-206): an equity account may not be named Retained earnings or Net income. The server refuses `reserved_name`;
 // the page picks its text with the same key.

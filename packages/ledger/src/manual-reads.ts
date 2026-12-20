@@ -66,7 +66,10 @@ export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAcco
     WITH RECURSIVE tree AS (
       SELECT a.id, a.number, a.name, a.name::text AS path, a.class, a.normal_side, a.contra, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at,
              a.number AS group_number, a.name AS group_name, 0 AS depth
-        FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+        FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
+        -- POLY-243 K9: paths start at the four other roots and at the three groups under Expenses; Expenses is on no path.
+        AND ((a.parent_id IS NULL AND a.system_key IS DISTINCT FROM 'expenses')
+          OR a.parent_id IN (SELECT x.id FROM public.ledger_account x WHERE x.entity_id = ${entityId}::uuid AND x.system_key = 'expenses' AND x.parent_id IS NULL))
       UNION ALL
       SELECT c.id, c.number, c.name, tree.path || ' › ' || c.name, c.class, c.normal_side, c.contra, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at,
              tree.group_number, tree.group_name, tree.depth + 1
@@ -81,7 +84,7 @@ export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAcco
                 WHEN custodial_account_id IS NOT NULL THEN 'custodial'
                 WHEN inactive_at IS NOT NULL THEN 'inactive'
                 WHEN nature_class IN ('fixed_income', 'marketable') THEN 'securities'
-                WHEN parent_id IS NOT NULL
+                WHEN depth > 0
                  AND ((class IN ('income', 'expense') AND system_key IS NULL AND tax_tag IS NOT NULL)
                    OR (class IN ('asset', 'liability', 'equity') AND (system_key IS NULL OR system_key = 'suspense'))) THEN 'yes'
                 ELSE 'kept' END AS takes,
@@ -93,7 +96,7 @@ export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAcco
       LEFT JOIN public.custodial_account kc ON kc.entity_id = ${entityId}::uuid AND kc.id = tree.custodial_account_id
       CROSS JOIN LATERAL (SELECT coalesce((kc.account_type = 'credit_card' AND tree.class = 'liability')
                                         OR (kc.account_type IN ('checking', 'savings', 'brokerage') AND tree.nature_class = 'cash'), false) AS is_locked) locked
-     WHERE tree.parent_id IS NOT NULL
+     WHERE tree.depth > 0
      ORDER BY tree.number COLLATE "C"`);
   return res.rows;
 }
@@ -250,7 +253,10 @@ async function linesFor(tx: Tx, entityId: string, ids: readonly string[]): Promi
   if (ids.length === 0) return byEntry;
   const lines = await tx.execute<{ entry_id: string; line_no: number; account_id: string; currency: string; side: EntrySide; amount: string; memo: string | null; path: string; number: string; normal_side: EntrySide; class: AccountClass; contra: boolean; inactive: boolean; tax_tag: string | null }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name::text AS path, a.parent_id, a.normal_side, a.class, a.contra, a.inactive_at, a.tax_tag FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      SELECT a.id, a.number, a.name::text AS path, a.parent_id, a.normal_side, a.class, a.contra, a.inactive_at, a.tax_tag FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
+        -- POLY-243 K9: paths start at the four other roots and at the three groups under Expenses; Expenses is on no path.
+        AND ((a.parent_id IS NULL AND a.system_key IS DISTINCT FROM 'expenses')
+          OR a.parent_id IN (SELECT x.id FROM public.ledger_account x WHERE x.entity_id = ${entityId}::uuid AND x.system_key = 'expenses' AND x.parent_id IS NULL))
       UNION ALL
       SELECT c.id, c.number, tree.path || ' › ' || c.name, c.parent_id, c.normal_side, c.class, c.contra, c.inactive_at, c.tax_tag FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
     )
@@ -346,7 +352,10 @@ export async function bankLinesOf(tx: Tx, entityId: string, entryIds: readonly s
   if (entryIds.length === 0) return out;
   const res = await tx.execute<{ entry_id: string; path: string; side: EntrySide; amount: string; memo: string | null; custodialAccountId: string; currency: string; native: string }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.name::text AS path, a.custodial_account_id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      SELECT a.id, a.name::text AS path, a.custodial_account_id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
+        -- POLY-243 K9: paths start at the four other roots and at the three groups under Expenses; Expenses is on no path.
+        AND ((a.parent_id IS NULL AND a.system_key IS DISTINCT FROM 'expenses')
+          OR a.parent_id IN (SELECT x.id FROM public.ledger_account x WHERE x.entity_id = ${entityId}::uuid AND x.system_key = 'expenses' AND x.parent_id IS NULL))
       UNION ALL
       SELECT c.id, tree.path || ' › ' || c.name, c.custodial_account_id FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid
     )

@@ -215,8 +215,10 @@ export async function accountRegister(tx: Tx, entityId: string, accountId: strin
       SELECT a.id, a.parent_id, a.name::text, 0 FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid
       UNION ALL
       SELECT p.id, p.parent_id, p.name || ' › ' || up.path, up.steps + 1
-        FROM public.ledger_account p JOIN up ON p.id = up.parent_id WHERE p.entity_id = ${entityId}::uuid AND up.steps < 50)
-    SELECT a.id, a.number, a.name, (SELECT u.path FROM up u WHERE u.parent_id IS NULL) AS path, a.class, a.normal_side, a.contra,
+        FROM public.ledger_account p JOIN up ON p.id = up.parent_id
+       -- POLY-243 K9: the walk stops below Expenses, so an expense account's path starts at its tax group.
+       WHERE p.entity_id = ${entityId}::uuid AND up.steps < 50 AND p.system_key IS DISTINCT FROM 'expenses')
+    SELECT a.id, a.number, a.name, (SELECT u.path FROM up u ORDER BY u.steps DESC LIMIT 1) AS path, a.class, a.normal_side, a.contra,
            a.inactive_at IS NOT NULL AS inactive,
            k.id AS c_id, k.name AS c_name, k.institution AS c_institution, k.account_type AS c_type, k.number_mask AS c_mask
       FROM public.ledger_account a
@@ -396,7 +398,10 @@ async function legsFor(tx: Tx, entityId: string, ids: readonly string[]): Promis
   if (ids.length === 0) return out;
   const res = await tx.execute<{ entry_id: string; account_id: string; number: string; path: string; side: EntrySide; amount: string; memo: string | null; tax_tag: string | null; class: AccountClass; normal_side: EntrySide; contra: boolean; custodial: boolean }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name::text AS path FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      SELECT a.id, a.number, a.name::text AS path FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
+        -- POLY-243 K9: paths start at the four other roots and at the three groups under Expenses; Expenses is on no path.
+        AND ((a.parent_id IS NULL AND a.system_key IS DISTINCT FROM 'expenses')
+          OR a.parent_id IN (SELECT x.id FROM public.ledger_account x WHERE x.entity_id = ${entityId}::uuid AND x.system_key = 'expenses' AND x.parent_id IS NULL))
       UNION ALL
       SELECT c.id, c.number, tree.path || ' › ' || c.name FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
     SELECT l.entry_id, l.account_id, tree.number, tree.path, CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side,
