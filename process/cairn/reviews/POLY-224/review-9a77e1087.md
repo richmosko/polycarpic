@@ -34,3 +34,12 @@ Range: 5c67aee42..9a77e1087, four commits: f2161f38c (qa, N1), bccffbff6 (S12), 
 - No secret shapes in the diff.
 
 Not run: N2–N7 (not pushed yet), and every sandbox-on row (`probe.py`).
+
+## Re-check at 2f31d44a2 (the fix commit, range f65f5c6d5..2f31d44a2)
+
+F1–F5 are closed. I reran the scratch-repo attacks on the fixed hooks:
+- F1: the pending move refuses a symlinked pending file and a symlinked `metrics/` folder (`False`, and both outside files are unchanged). A normal pending file still moves only its own session's line and keeps the other.
+- F2: a `.git` pointer rewritten to the main `.git`, or to another worktree's admin folder, writes nothing. No `config.worktree` was created for main or for the other worktree. A normal worktree gets its role, and `git config user.name` reads it there.
+- F3: `probe.py` now undoes a refusal check that succeeds. F4: the `/merge-pr` text is added. F5: the settings command commits on `phase/poly-224-settings`.
+
+What stays open, accepted for the careless class: a folder swapped for a symlink between the `resolve()` check and `os.open` is a race. `O_NOFOLLOW` guards only the last path component. Exploiting it needs a deliberate teammate that times its write to the hook run.
