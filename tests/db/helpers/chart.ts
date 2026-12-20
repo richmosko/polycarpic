@@ -9,7 +9,8 @@ export const BASE_NUMBERS: Readonly<Record<string, [string, string | null]>> = {
   alternative: ['1400', 'assets'], cash_in_transit: ['1500', 'assets'], suspense: ['1900', 'assets'],
   liabilities: ['2000', null], credit_cards: ['2100', 'liabilities'], equity: ['3000', null], opening_balance_equity: ['3100', 'equity'], reconciliation_adjustments: ['3200', 'equity'], // 3200: POLY-216 D1 (ruling R2), one per entity
   income: ['4000', null], st_gain: ['4100', 'income'], lt_gain: ['4200', 'income'],
-  investment_expense: ['5000', null], deductible_expense: ['6000', null], living_expense: ['7000', null],
+  // POLY-243 (ruling K1, Decision 1A): an Expenses root takes 5000; the investment group moves to 5010; the three groups sit under Expenses.
+  expenses: ['5000', null], investment_expense: ['5010', 'expenses'], deductible_expense: ['6000', 'expenses'], living_expense: ['7000', 'expenses'],
 };
 /** The count of base rows an entity holds. */
 export const BASE_COUNT = Object.keys(BASE_NUMBERS).length;
@@ -54,11 +55,11 @@ export async function entityOfType(f: LedgerFx, owner: string, systemKey: string
 
 /**
  * Superuser FIXTURE only (never the product path): a category of the group `groupKey`, numbered the next multiple of 50 above the
- * highest level-1 number. For fixtures that need a postable account without a session; use createCategory/categoryOf to test the product.
+ * highest level-1 number (POLY-243 K5: the block starts at the group's first digit x 1000, so 5050 under 5010). For fixtures that need a postable account without a session; use createCategory/categoryOf to test the product.
  */
 export function plantCategory(db: string, entity: string, groupKey: string, name: string, taxTag: string): string {
   const g = acct(db, entity, groupKey);
-  const top = Number(must(`SELECT coalesce(max(number::int), ${Number(g.number)}) FROM public.ledger_account WHERE entity_id = '${entity}' AND parent_id = '${g.id}' AND number ~ '^[0-9]+$' AND number::int % 50 = 0`, db).rows[0]![0]);
+  const top = Number(must(`SELECT coalesce(max(number::int), ${Math.floor(Number(g.number) / 1000) * 1000}) FROM public.ledger_account WHERE entity_id = '${entity}' AND parent_id = '${g.id}' AND number ~ '^[0-9]+$' AND number::int % 50 = 0`, db).rows[0]![0]);
   const cls = groupKey === 'income' ? 'income' : 'expense';
   return must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
     VALUES ('${entity}', '${top + 50}', '${name}', '${cls}', '${cls === 'income' ? 'credit' : 'debit'}', 'USD', '${g.id}', '${taxTag}') RETURNING id`, db).rows[0]![0]!;
