@@ -3987,24 +3987,87 @@ ol.backup-codes { margin-top: 0; }
 .fs-earliest input { margin: 0; accent-color: var(--primary); width: 16px; height: 16px; }
 .conn-map-row label.fs-earliest.is-disabled { color: var(--muted-foreground); cursor: not-allowed; }
 @media (max-width: 760px) { .conn-map-row label.fs-earliest { flex: 1 1 0; } }
-/* Expenses is a top level; the three expense groups under it are shaded like it. Each level indents the name
- one even step. Where rows carry a chevron or its spacer, a row without one adds the spacer's 32px so names keep the step. */
-.cat-steps .cat-depth-2 .cat-name { padding-left: 42px; }
-.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-2:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 74px; }
-.cat-steps .cat-depth-3 .cat-name { padding-left: 84px; }
-.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-3:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 116px; }
-.cat-steps .cat-depth-4 .cat-name { padding-left: 126px; }
-.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-4:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 158px; }
-.cat-steps .cat-depth-5 .cat-name { padding-left: 168px; }
-.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-5:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 200px; }
+/* Every level under a top level indents the name one even step, the first level included: an account directly under a
+ top level (and each expense group under Expenses) one step, its children two, and so on. The number never moves.
+ Where rows carry a chevron or its spacer, a row without one adds the spacer's 32px so names keep the step. */
+.cat-steps .cat-row:not(.cat-head, .cat-class, .is-skeleton, .cat-group:not(.cat-subgroup)):not([class*="cat-depth-"]) .cat-name { padding-left: 42px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-row:not(.cat-head, .cat-class, .is-skeleton, .cat-group:not(.cat-subgroup)):not([class*="cat-depth-"]):not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 74px; }
+.cat-steps .cat-depth-2 .cat-name { padding-left: 84px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-2:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 116px; }
+.cat-steps .cat-depth-3 .cat-name { padding-left: 126px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-3:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 158px; }
+.cat-steps .cat-depth-4 .cat-name { padding-left: 168px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-4:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 200px; }
+.cat-steps .cat-depth-5 .cat-name { padding-left: 210px; }
+.cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-5:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 242px; }
 @media (max-width: 760px) {
-  .cat-steps .cat-depth-2 .cat-name { padding-left: 12px; }
-  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-2:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 44px; }
-  .cat-steps .cat-depth-3 .cat-name { padding-left: 24px; }
-  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-3:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 56px; }
-  .cat-steps .cat-depth-4 .cat-name { padding-left: 36px; }
-  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-4:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 68px; }
-  .cat-steps .cat-depth-5 .cat-name { padding-left: 48px; }
-  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-5:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 80px; }
+  .cat-steps .cat-row:not(.cat-head, .cat-class, .is-skeleton, .cat-group:not(.cat-subgroup)):not([class*="cat-depth-"]) .cat-name { padding-left: 12px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-row:not(.cat-head, .cat-class, .is-skeleton, .cat-group:not(.cat-subgroup)):not([class*="cat-depth-"]):not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 44px; }
+  .cat-steps .cat-depth-2 .cat-name { padding-left: 24px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-2:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 56px; }
+  .cat-steps .cat-depth-3 .cat-name { padding-left: 36px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-3:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 68px; }
+  .cat-steps .cat-depth-4 .cat-name { padding-left: 48px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-4:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 80px; }
+  .cat-steps .cat-depth-5 .cat-name { padding-left: 60px; }
+  .cat-steps:has(.cat-toggle, .cat-toggle-spacer) .cat-depth-5:not(:has(.cat-toggle, .cat-toggle-spacer)) .cat-name { padding-left: 92px; }
 }
 .combo-cap { padding: 10px 8px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); }
+/* The account picker as a tree (account-picker.html). One row look at every level: the indent (one step a level, the top
+ level at none), a chevron or its spacer, the name on one line cut with an ellipsis, then the count of a closed parent or the
+ check of the chosen account. A row that cannot be chosen (a top level, an expense group, a parent the picker does not offer)
+ is semibold and opens and closes from anywhere on it; a parent that can be chosen opens from its chevron only. In layout A
+ the number sits first in a fixed column, so numbers keep one left edge and the indent moves the chevron and name. */
+.pk-pop { --tree-step: 24px; --tree-row: 36px; right: auto; width: max(100%, 380px); max-width: calc(100vw - 48px); }
+.ml-acct .combo-pop.pk-pop { min-width: 0; }
+.pk-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; position: relative; }
+.pk-row { display: flex; align-items: center; min-height: 36px; padding: 0 8px; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; }
+.pk-row:hover, .pk-row.is-active { background: var(--accent); color: var(--accent-foreground); }
+.pk-row.is-kbd { box-shadow: inset 0 0 0 2px var(--ring); }
+.pk-list ul { list-style: none; margin: 0; padding: 0; }
+.pk-list li.is-stuck { position: sticky; top: calc(var(--lvl) * var(--tree-row)); z-index: calc(3 - var(--lvl)); background: var(--popover); }
+.pk-row.is-top { font-weight: 600; }
+.pk-list > li + li { border-top: 1px solid var(--border); }
+.pk-num { flex: none; width: 9ch; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap; }
+.pk-row.is-head .pk-num { color: var(--foreground); font-weight: 600; }
+.pk-ind { flex: none; width: calc(var(--lvl, 0) * var(--tree-step)); }
+.pk-chev, .pk-spacer { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 4px; color: var(--muted-foreground); }
+.pk-chev { padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
+button.pk-chev:hover { background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); }
+.pk-name { display: block; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pk-row.is-head .pk-name { font-weight: 600; }
+.pk-count { flex: none; margin-left: 8px; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.pk-check { flex: none; display: inline-flex; width: 16px; height: 16px; margin-left: 8px; color: var(--primary); }
+.pk-row.is-chosen .pk-name { font-weight: 500; }
+/* A search: one flat list, each match with the path of where it sits on a second line; the tax treatment at the right
+ on a desktop and after the path on a phone. In layout B a match found by its number shows that number, marked. */
+.pk-hit { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; }
+.pk-hit.is-active { background: var(--accent); color: var(--accent-foreground); }
+.pk-hit-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pk-hit-main > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pk-hit-num { font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); margin-right: 6px; }
+.pk-hit-path { font-size: 12px; color: var(--muted-foreground); }
+.pk-hit-tag { flex: none; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.pk-hit .pk-num { align-self: flex-start; padding-top: 2px; }
+.pk-pop mark { background: color-mix(in srgb, var(--warning) 30%, transparent); color: var(--foreground); border-radius: 2px; }
+.pk-empty { padding: 10px 8px; font-size: 13px; color: var(--muted-foreground); }
+.combo.pk-field .combo-value { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.combo.pk-field .combo-num { display: inline; margin-right: 8px; }
+@media (max-width: 760px) {
+  .pk-pop { --tree-step: 16px; --tree-row: 44px; width: 100%; max-width: none; }
+  .pk-row { min-height: 44px; }
+  .pk-chev, .pk-spacer { width: 32px; height: 40px; margin-right: 0; }
+  .pk-hit-tag { display: none; }
+  .pk-hit-path .pk-hit-ptag { display: inline; }
+}
+.pk-hit-ptag { display: none; }
+/* A posted entry's legs in the journal form: every debit first at the left edge, then every credit indented one step
+ (24px; 16px on a phone), each in the order entered; the amount sits in its own Debit or Credit column, with no sign. On a phone
+ the empty column drops, so each line keeps one amount at its right edge and the side shows by DR or CR and the indent. */
+.correction-trail .trail-row.is-cr { padding-left: 24px; }
+.correction-trail .trail-row > .trail-dr, .correction-trail .trail-row > .trail-cr { flex: none; width: 11ch; margin-left: 4px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .correction-trail .trail-row.is-cr { padding-left: 16px; }
+  .correction-trail .trail-row > .trail-dr, .correction-trail .trail-row > .trail-cr { width: auto; }
+  .correction-trail .trail-row > .trail-dr:empty, .correction-trail .trail-row > .trail-cr:empty { display: none; }
+}

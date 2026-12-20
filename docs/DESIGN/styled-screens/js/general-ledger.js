@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["chart", "chart-viewer", "chart-loss", "chart-empty", "map", "map-viewer", "map-loss", "map-empty", "journal", "journal-viewer", "date-range", "journal-none", "journal-empty", "journal-loading", "journal-error"];
+  var states = ["chart", "chart-viewer", "chart-loss", "chart-empty", "map", "map-viewer", "map-loss", "map-empty", "journal", "journal-viewer", "date-range", "journal-none", "journal-empty", "journal-loading", "journal-error", "journal-lines"];
   var set = function () {
     var h = location.hash.slice(1);
     var je = /^je-\d{6}$/.test(h) ? h : null;
