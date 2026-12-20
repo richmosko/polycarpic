@@ -15,6 +15,9 @@ export type TreeRow = { id: string; parentId: string | null; number: string; nam
 export const PICKER_STEP = { wide: 24, phone: 16 } as const;
 export const pickerIndent = (level: number, step: number): number => Math.max(0, level) * step;
 
+/** The scroll cues (DESIGN "The picker, a tree"): a shadow at the foot while rows lie below, and at the top while rows lie above. */
+export const scrollCues = (scrollTop: number, clientHeight: number, scrollHeight: number): { below: boolean; above: boolean } => ({ below: scrollTop + clientHeight < scrollHeight - 1, above: scrollTop > 0 });
+
 /** A picker that offers this many accounts or fewer opens as one flat list with paths (DESIGN "The picker, a tree"). */
 export const UNFOLD_AT_MOST = 8;
 export const isShort = (items: readonly Groupable[]): boolean => items.length <= UNFOLD_AT_MOST;

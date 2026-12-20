@@ -17,7 +17,7 @@
   import { fitInBox } from './fit-in-box';
   import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { isMatch, leadFirst, marked, matchSpans, searchAccounts } from './view';
-  import { flatPath, isGrouped, isShort, numberMark, PICKER_STEP, pickerTree, searchItems, showsNumber, startOpenKeys, treeArrow, visibleLines, type PickerNode, type TreeLine, type TreeRow } from './picker';
+  import { flatPath, isGrouped, scrollCues, isShort, numberMark, PICKER_STEP, pickerTree, searchItems, showsNumber, startOpenKeys, treeArrow, visibleLines, type PickerNode, type TreeLine, type TreeRow } from './picker';
 
   let {
     items,
@@ -170,6 +170,7 @@
       delta = r.top - (box.top + h + (list.clientHeight - h - r.height) / 2);
     }
     list.scrollTop += delta;
+    measure();
   }
 
   // An outside click closes the list (DESIGN § Correcting an imported entry, Dismissing): nothing is chosen, focus stays where it went.
@@ -234,20 +235,28 @@
   let below = $state(false);
   let above = $state(false);
   const measure = () => {
-    below = list !== null && list.scrollTop + list.clientHeight < list.scrollHeight - 1;
-    above = list !== null && list.scrollTop > 0;
+    if (!list) return void ((below = false), (above = false));
+    ({ below, above } = scrollCues(list.scrollTop, list.clientHeight, list.scrollHeight));
   };
-  $effect(() => {
-    void order.length;
-    if (open && list) measure();
-  });
-  // The list's height changes as parents open and close and as text is typed: fit it in its box again, as when it opened.
+  // The list's height changes as it opens, as parents open and close and as text is typed: fit it in its box again, as when it opened, then
+  // read the cues from the fitted list (the fit caps its height, so a cue read before it is wrong until the first scroll).
   let pop = $state<HTMLElement | null>(null);
   $effect(() => {
+    void order.length;
     void openKeys;
     void hits.length;
     if (!open || !pop) return;
-    void tick().then(() => pop?.dispatchEvent(new Event('toggle')));
+    void tick().then(() => {
+      pop?.dispatchEvent(new Event('toggle'));
+      measure();
+    });
+  });
+  // Any later change of the list's size (the viewport, a disclosure in the foot) reads the cues again.
+  $effect(() => {
+    if (!open || !list || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(list);
+    return () => ro.disconnect();
   });
   const keysHint = 'Type to search by name or number. Arrow keys move through the list; Right opens a group, Left closes it; Enter chooses an account.';
 </script>
