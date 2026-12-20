@@ -1,7 +1,7 @@
 ---
 id: POLY-231c
 title: Lane order: review
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: POLY-231
 blocked_by: []
