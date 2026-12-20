@@ -1,16 +1,16 @@
 ---
 id: POLY-241
 title: Review and Post: expand more than one level
-status: backlog
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [ux]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/268
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 Requested by the Principal, 2026-12-17: the account picker in Review and Post opens and closes only the top groups. More than one level of chevron expansion would be much easier to use, for example inside Non-deductible living expenses, which holds many accounts. "This might merit a UX redesign to support it."

@@ -1,14 +1,14 @@
 ---
 id: POLY-260
 title: Review and Post: one look for top levels in the picker
-status: backlog
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [bug, ux]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/268
 created: 2026-12-20
 updated: 2026-12-20
 ---

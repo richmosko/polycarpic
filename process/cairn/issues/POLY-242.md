@@ -1,16 +1,16 @@
 ---
 id: POLY-242
 title: Journal entry card: debits first, credits indented
-status: backlog
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [bug, ux, ledger]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/268
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 Reported by the Principal, 2026-12-17: on the Journal entry card under General Ledger, the DR and CR lines are not in the standard form. The standard journal form lists every debit first at the left edge, then every credit below, indented.

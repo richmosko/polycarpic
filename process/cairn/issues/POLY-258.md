@@ -1,14 +1,14 @@
 ---
 id: POLY-258
 title: Viewer chart: empty line and locks
-status: backlog
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/268
 created: 2026-12-19
 updated: 2026-12-20
 ---

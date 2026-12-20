@@ -1,14 +1,14 @@
 ---
 id: POLY-262
 title: Chart and picker fixes
-status: in-progress
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [bug, ux]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/268
 created: 2026-12-20
 updated: 2026-12-20
 ---
@@ -30,3 +30,7 @@ Feature started. Branch: `feature/poly-262-chart-and-picker-fixes`. Standard loo
 ### @team-lead — 2026-12-20
 
 Decisions, 2026-12-20. (1) The Principal approved the drawing with layout B: no account numbers in the picker list or its closed field; a number match in search shows the number. Their change: on desktop the pop-up widens, left edge at the Account field, right edge under the Credit column; phone stays full width. (2) Lead, on the architect's O1: the picker tree is built from ids. The two account-list reads behind Review and Post and New journal entry return parentId and the in-between parent rows, in place of rebuilding parents from path names (which breaks on a name holding the separator or two equal paths, and gives a parent no id to choose it by). This is a server read change the plan did not expect, so backend-lead joins for that read (POLY-262e); the rows come from the same entity under the same role path, and the ruling carries a counted rule for it. Told to the Principal the same turn.
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/268. Closes when it merges, and POLY-M2c closes with it. Record: architect verdict K1 to K16 met (da646413d); qa verdict pass, 28 of 28 criteria, 13 of 13 plants (89e530c5f); design check of 54 built shots passes (80dea37cf); CI run 50667133176 on 759bdcf5f green in db, e2e, unit, lint and backup, with cairn red on the print-pdf cleanup flake (POLY-264). Lead rulings during the build are K13 to K16 in the ruling, plus POLY-240's indent steps. Follow-ups: POLY-263, POLY-264.

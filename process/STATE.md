@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Chart and picker fixes
-- **Issue:** POLY-262 (cairn)
-- **Milestone:** POLY-M2c
-- **Branch:** `feature/poly-262-chart-and-picker-fixes`
-- **Started:** 2026-12-20
-- **Goal:** Seven screen fixes in one loop (POLY-239 to 242, 258, 260, 261): indent and one look in the chart and the picker, the journal entry card form, the viewer's chart; its final commit closes POLY-M2c.
-- **Status:** In Progress (Standard loop; design first, the Principal approves the drawing)
+_None. POLY-262 (Chart and picker fixes, holding POLY-239 to 242, 258, 260 and 261) merged 2026-12-20 via PR [#268](https://github.com/richmosko/polycarpic/pull/268) — ARCH 1.72.1, DESIGN 0.70.0, no migration; it closed milestone `POLY-M2c`; follow-ups on POLY-263 and POLY-264._
+
+- **Next:** the POLY-M2c close-out (staging check, milestone summary, archive at the release tag), then the Principal picks the next milestone.
 
 - **Before it:** POLY-243 (Chart of accounts: five top levels) merged 2026-12-20 via PR [#267](https://github.com/richmosko/polycarpic/pull/267) — ARCH 1.72.0, SECURITY 1.69.0, DESIGN 0.68.1, migration 0067; follow-ups on POLY-257, POLY-258, POLY-259.; read back on staging 2026-12-20 (f882f27, 68 migrations).
 

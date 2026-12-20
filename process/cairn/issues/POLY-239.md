@@ -1,16 +1,16 @@
 ---
 id: POLY-239
 title: Chart of accounts: indent under top levels
-status: backlog
+status: done
 milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: [bug, ux]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/268
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 Reported by the Principal, 2026-12-17: on General Ledger › Chart of accounts, the accounts directly under a top level (Assets and every other one) are not indented, while deeper levels are.
