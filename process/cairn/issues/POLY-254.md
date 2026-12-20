@@ -51,3 +51,13 @@ Decided:
 Not decided here, the builder and qa settle it and seceng reviews the choice: the protocol block's wording; whether a worktree copy starts with an index file; how a teammate in a worktree reads the shared memories that already exist.
 
 The test must show: a memory written in a worktree copy reaches the main folder and its index through the teardown steps, and a worktree's `MEMORY.md` is never copied over the main index.
+
+### @team-lead — 2026-12-20
+
+Lead decisions on seceng's review (`process/cairn/reviews/POLY-254/security-review.md` @ 7c288f986), taken under the Principal's POLY-D grant of 2026-12-20. No risk is accepted.
+
+1. F1 to F4 are fixed in this loop, each with a test that is red on `1ab246ede`.
+2. F5 is fixed, not accepted: a carry takes memory for one role only, the role of the worktree it is run on, and refuses any other role's folder. The test that treats a cross-role write as intended is changed to expect the refusal.
+3. seceng's bubble-up is taken: before anything is written, the carry shows the lead every file and every index line it would add, and `/merge-pr` step 7.2 says the lead reads them first. The script changes nothing until the lead has seen that list.
+
+Not decided: how the role is established and how the list is shown; the builder and qa settle it and seceng re-reads the fix sha.
