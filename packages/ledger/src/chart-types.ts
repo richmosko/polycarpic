@@ -106,6 +106,8 @@ export interface EntryAccount {
   groupNumber: string;
   groupName: string;
   depth: number;
+  /** POLY-262 K3: the stored parent (a row at depth 0 names its root, or Expenses); the picker builds its tree from ids. */
+  parentId: string | null;
 }
 /** The two routes' bodies. Set opening balance names its account; its correction does not (the account is the original's). */
 export type PostBody =

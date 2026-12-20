@@ -77,7 +77,7 @@ export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAcco
        WHERE c.entity_id = ${entityId}::uuid
     )
     SELECT tree.id, tree.number, tree.name, tree.path, tree.class, tree.normal_side AS "normalSide", tree.contra, tree.system_key AS "systemKey",
-           tree.group_number AS "groupNumber", tree.group_name AS "groupName", tree.depth,
+           tree.group_number AS "groupNumber", tree.group_name AS "groupName", tree.depth, tree.parent_id AS "parentId",
            (locked.is_locked AND tree.inactive_at IS NULL) AS "lockedAccount",
            -- POLY-220 H1: an active locked account takes a hand entry on a day no feed covers; the dialog reads its ranges to mark the days.
            CASE WHEN locked.is_locked AND tree.inactive_at IS NULL THEN 'yes'
