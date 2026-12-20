@@ -13,6 +13,7 @@ created: 2026-12-19
 updated: 2026-12-19
 ---
 
+The 3000 top level reads "Equity" on every template. An accountant's statements use a different term per entity type, so each template should name it through a label row, with stored rows renamed only where they still read "Equity".
 
 ## Acceptance criteria
 

@@ -13,6 +13,7 @@ created: 2026-12-19
 updated: 2026-12-19
 ---
 
+Add account offers every tax treatment in a group's list whatever the entity type, so a Trust's investment expense group offers Corporation treatments such as Advertising. The list should offer only the treatments that fit the entity's type.
 
 ## Acceptance criteria
 

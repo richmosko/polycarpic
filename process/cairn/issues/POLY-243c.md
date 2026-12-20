@@ -14,6 +14,7 @@ created: 2026-12-19
 updated: 2026-12-19
 ---
 
+Sub-issue of POLY-243 for seceng: the security ruling on the migration's trigger windows, the audit event and the postability fault, then the review at Validate.
 
 ## Acceptance criteria
 

@@ -14,6 +14,7 @@ created: 2026-12-19
 updated: 2026-12-19
 ---
 
+Sub-issue of POLY-243 for backend-lead: migration 0067, the three guard function bodies and the ledger readers.
 
 ## Acceptance criteria
 

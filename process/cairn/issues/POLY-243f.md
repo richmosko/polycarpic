@@ -14,6 +14,7 @@ created: 2026-12-19
 updated: 2026-12-19
 ---
 
+Sub-issue of POLY-243 for frontend-lead: the chart views, pickers, paths, Move and template preview per DESIGN.
 
 ## Acceptance criteria
 

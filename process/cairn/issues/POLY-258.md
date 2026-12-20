@@ -13,6 +13,7 @@ created: 2026-12-19
 updated: 2026-12-19
 ---
 
+A viewer of a full chart sees the "start empty" page line and a lock on every income and expense row. The chart view treats any row the viewer cannot rename as a system row, so a viewer's chart reads as empty and locked.
 
 ## Acceptance criteria
 

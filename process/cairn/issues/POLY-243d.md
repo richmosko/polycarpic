@@ -14,6 +14,7 @@ created: 2026-12-19
 updated: 2026-12-19
 ---
 
+Sub-issue of POLY-243 for qa-engineer: failing tests first for the rulings and security conditions, the plants, then Validate.
 
 ## Acceptance criteria
 
