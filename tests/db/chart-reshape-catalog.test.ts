@@ -123,6 +123,13 @@ describe('SC1-SC3: the window checker refuses each fault and admits the ruled sh
     expect(t.match(/ENABLE ALWAYS TRIGGER ledger_account_40_parent_lock/g)?.length, 'the SC5 plant anchor occurs once').toBe(1);
     expect(t).not.toMatch(/ENABLE TRIGGER/i);
   });
+  // SC17.1: the working tables hold every tenant's ids, names and sums with no RLS; only their owner may read them.
+  it('SC17.1: 0067 grants nothing on its app.p0067_* tables and alters no default privileges', () => {
+    const t = migrationText().replace(/--[^\n]*/g, ' ');
+    expect(t.match(/GRANT\b[^;]*\bON\b[^;]*p0067_/gi) ?? []).toEqual([]);
+    expect(t.match(/CREATE POLICY\b[^;]*p0067_/gi) ?? []).toEqual([]);
+    expect(t).not.toMatch(/ALTER DEFAULT PRIVILEGES/i);
+  });
 });
 
 describe('K8, K11: the catalog after 0067', () => {
@@ -152,6 +159,14 @@ describe('K8, K11: the catalog after 0067', () => {
     expect(rows(`SELECT number, name FROM public.chart_template_account WHERE template_key = 'corporation' AND system_key IS NOT NULL ORDER BY number`))
       .toEqual([['5010', 'Operating expenses'], ['6000', 'Deductible contributions'], ['7000', 'Non-deductible expenses']]);
     expect(val(`SELECT count(*) FROM public.chart_template_account WHERE template_key IN ('trust', 'corporation') AND system_key IS NULL`)).toBe('125'); // 0060's count: the label rows are apart
+  });
+  // SC17.3: nothing of 0067's working set is committed.
+  it('SC17.3: after migrate no app.p0067_* table exists, no trigger is named p0067_probe, and poly_journal has no CREATE on app', () => {
+    const names = ['p0067_ent', 'p0067_acct', 'p0067_head', 'p0067_trig', 'p0067_post', 'p0067_probe'];
+    expect(rows(`SELECT ${names.map((n) => `coalesce(to_regclass('app.${n}')::text, '-')`).join(', ')}`)[0]).toEqual(names.map(() => '-'));
+    expect(val(`SELECT count(*) FROM pg_class WHERE relnamespace = 'app'::regnamespace AND relname LIKE 'p0067%'`)).toBe('0');
+    expect(val(`SELECT count(*) FROM pg_trigger WHERE tgname = 'p0067_probe'`)).toBe('0');
+    expect(val(`SELECT has_schema_privilege('poly_journal', 'app', 'CREATE')::text`)).toBe('false');
   });
   // K11: no trigger added, dropped or renamed; every one ALWAYS, and the drill list names each.
   it('every ledger_account trigger is ALWAYS and the set equals infra/backup/always-triggers.txt for the table', () => {

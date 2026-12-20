@@ -194,6 +194,15 @@ describe('plants on the copy of 0067 (plants.md)', () => {
     expect(fired(r), 'only SC16 fired').toEqual(['SC16']);
     expect(one(w.db, `SELECT count(*) FROM public.ledger_account WHERE system_key = 'expenses'`)).toBe('0');
   }, 180_000);
+  // SC17.2/3: one DROP of a working table removed -> the migration's own final check refuses (nothing of the working set may commit).
+  it('SC17 plant: 0067 without DROP TABLE app.p0067_post -> the run fails on SC17', () => {
+    const w = at0066();
+    plantMigration(w, (s) => replaceOnce(s, /DROP TABLE app\.p0067_post;/, '', 'SC17'));
+    const r = w.run();
+    expect(r.code).not.toBe(0);
+    expect(fired(r), 'only SC17 fired').toEqual(['SC17']);
+    unchanged(w);
+  }, 180_000);
   // The plant anchors are taken from the source the ruling names, so a plant can never match nothing.
   it('the old postable body the runtime plants re-apply is 0054\'s and reads the root', () => {
     expect(bodyFrom('0054', 'journal_line_postable')).toMatch(/WHERE u\.parent_id IS NULL/);

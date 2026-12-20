@@ -39,6 +39,41 @@ const OLD_SHAPE = () => bodyFrom('0063', 'ledger_account_shape');
 const OLD_PLAN = () => bodyFrom('0061', 'ledger_account_move_plan');
 type E = { code: string; message: string } | null;
 const errOf = (x: any): E => ({ code: String(x?.code ?? x?.cause?.code ?? ''), message: String(x?.cause?.message ?? x?.message) });
+/** A refusal with its origin (SC13 amended): the PL/pgSQL context names the function that raised; `stage` says the statement, not COMMIT, raised. */
+type W = { code: string; message: string; where: string; stage: 'insert' | 'commit' } | null;
+const whereOf = (x: any, stage: 'insert' | 'commit'): W => ({ code: String(x?.code ?? x?.cause?.code ?? ''), message: String(x?.cause?.message ?? x?.message), where: String(x?.where ?? x?.cause?.where ?? ''), stage });
+const POSTABLE_WHERE = /PL\/pgSQL function app\.journal_line_postable\(\)/;
+/**
+ * SC13.4 (a) and (b): one line on `a` in a rolled-back superuser transaction (a session marker for `u`), with only the named siblings off
+ * (journal_line_13_manual for a manual entry, journal_entry_40_import for an import one), then the siblings read 'A' again. Null = accepted.
+ */
+async function lineAlone(u: User, e: string, a: string, src: 'manual' | 'import'): Promise<W> {
+  const sib: [string, string] = src === 'manual' ? ['journal_line', 'journal_line_13_manual'] : ['journal_entry', 'journal_entry_40_import'];
+  const s = await openSuper(db, u.id);
+  let out: W = null;
+  try {
+    await s.q(`ALTER TABLE public.${sib[0]} DISABLE TRIGGER ${sib[1]}`);
+    const id = (await s.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'qa 243 alone', $2) RETURNING id`, [e, src]))[0].id;
+    try { await s.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, e, a]); } catch (x) { out = whereOf(x, 'insert'); }
+  } finally { await s.end(); } // ROLLBACK: nothing is kept, the DISABLE included
+  expect(must(`SELECT tgenabled FROM pg_trigger WHERE tgname = '${sib[1]}'`, db).rows, `${sib[1]} armed after the call`).toEqual([['A']]);
+  return out;
+}
+/** SC13.4 (c): the product path with every guard on, as poly_app; the refusal with its origin and stage. */
+const pairW = (u: User, e: string, a: string, b: string): Promise<W> => {
+  let stage: 'insert' | 'commit' = 'insert';
+  return asUser(u, async (q) => {
+    const id = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-15', 'qa 243', 'manual') RETURNING id`, [e]))[0].id;
+    await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, e, a]);
+    await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 2, $3, 'USD', -1, -1)`, [id, e, b]);
+    stage = 'commit';
+  }).then(() => null, (x) => whereOf(x, stage));
+};
+const refusedByPostable = (x: W, a: string) => {
+  expect(x, 'refused').not.toBeNull();
+  expect({ code: x!.code, message: x!.message, stage: x!.stage }).toEqual({ code: '23514', message: NO_POST(a), stage: 'insert' });
+  expect(x!.where, 'raised by journal_line_postable').toMatch(POSTABLE_WHERE);
+};
 /** The key of the topmost ancestor of an account (superuser). */
 const rootKey = (a: string) => one(`WITH RECURSIVE up AS (SELECT id, parent_id, system_key FROM public.ledger_account WHERE id = '${a}'
   UNION ALL SELECT p.id, p.parent_id, p.system_key FROM public.ledger_account p JOIN up ON p.id = up.parent_id) SELECT coalesce(system_key, '') FROM up WHERE parent_id IS NULL`);
@@ -49,14 +84,11 @@ const pair = (u: User, e: string, a: string, b: string): Promise<E> => asUser(u,
   await q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 2, $3, 'USD', -1, -1)`, [id, e, b]);
   return id as string;
 }).then(() => null, errOf);
-/** An import entry for bank row `r` with its other leg on `a` (handPost: the database's gates only). Resolves to null or the refusal. */
-const importOn = (w: World, r: { amount: string }, a: string): Promise<E> =>
-  handPost(w, w.manager, [r as any], [{ account: w.cash, amount: r.amount }, { account: a, amount: r.amount.replace(/^-/, '') }]).then(() => null, errOf);
-/** The sibling guards that also read a line's tax tag: the hand-entry pair (L3, M1) and the import check (P1, three constraint triggers). */
-const SIBLINGS = [['journal_line', 'journal_line_13_manual'], ['journal_entry', 'journal_entry_45_manual'], ['journal_entry', 'journal_entry_40_import'], ['draft', 'draft_40_import'], ['raw_transaction', 'raw_transaction_40_import']] as const;
+/** SC13.5's fixture only (an old line on the 7990 child, committed): the hand-entry pair that also reads a manual line's tax tag. */
+const SIBLINGS = [['journal_line', 'journal_line_13_manual'], ['journal_entry', 'journal_entry_45_manual']] as const;
 /**
- * `fn` with the siblings off, so the postable trigger stands alone. Off and on in their own statements, outside `fn`'s transaction (ALTER TABLE
- * refuses while trigger events are pending, 55006); back ON ALWAYS in `finally`, and the file's afterAll reads every one as 'A'.
+ * `fn` with the siblings off, so the old line can be written as old data was. Off and on in their own statements, outside `fn`'s transaction
+ * (ALTER TABLE refuses while trigger events are pending, 55006); back ON ALWAYS in `finally`, and the file's afterAll reads every one as 'A'.
  */
 async function alone<T>(fn: () => Promise<T>): Promise<T> {
   must(SIBLINGS.map(([t, g]) => `ALTER TABLE public.${t} DISABLE TRIGGER ${g};`).join('\n'), db);
@@ -88,31 +120,40 @@ describe('SC13: postability one level down (journal_line_postable)', () => {
     expect(rootKey(t.child)).toBe('expenses');
     expect(rootKey(t.grand)).toBe('expenses');
   });
-  // Every product path has a second refusal that reads the tax tag (the hand-entry guard's L3/M1 for manual lines, check_import_entry's
-  // P1 for import entries), so the postable trigger is shown alone with those siblings off (`alone`), then the product path with all on.
-  it.each(['child', 'grand'] as const)('SC13.1/2: a manual line on the untagged 7990 %s, postable trigger alone: ACCEPTED under 0054\'s body, refused 23514 under 0067\'s', async (which) => {
+  // SC13 amended (security-ruling @ 633dd77e7), qa's three-run form: (a) the old body accepts the line with only the named sibling off,
+  // inside a rolled-back transaction; (b) 0067's body refuses it there, raised by journal_line_postable at the INSERT; (c) the product path
+  // with every guard on is refused by journal_line_postable first (it sorts before journal_line_13_manual).
+  it('SC13: journal_line_12_postable and journal_line_13_manual are both on journal_line, BEFORE INSERT, and 12 sorts first', () => {
+    expect(must(`SELECT tgname FROM pg_trigger WHERE tgrelid = 'public.journal_line'::regclass AND tgname IN ('journal_line_12_postable', 'journal_line_13_manual')
+      AND (tgtype & 2) <> 0 AND (tgtype & 4) <> 0 ORDER BY tgname COLLATE "C"`, db).rows.map((x) => x[0])).toEqual(['journal_line_12_postable', 'journal_line_13_manual']);
+  });
+  it.each(['child', 'grand'] as const)('SC13.1/2: a manual line on the untagged 7990 %s: (a) accepted under 0054\'s body, (b) refused by journal_line_postable under 0067\'s, (c) the product path refused by it first', async (which) => {
     const w = await world(db);
     const t = legacyTree(w);
     const a = t[which];
-    expect(await withBody(db, SIG.postable, OLD_POSTABLE(), () => alone(() => pair(w.manager, w.e, a, w.suspense))), 'plant: the old body accepts it').toBeNull();
-    expect(await alone(() => pair(w.manager, w.e, a, w.suspense))).toEqual({ code: '23514', message: NO_POST(a) });
-    expect(await pair(w.manager, w.e, a, w.suspense), 'the product path, every guard on').toEqual({ code: '23514', message: NO_POST(a) });
+    expect(await withBody(db, SIG.postable, OLD_POSTABLE(), () => lineAlone(w.manager, w.e, a, 'manual')), '(a) plant').toBeNull();
+    refusedByPostable(await lineAlone(w.manager, w.e, a, 'manual'), a);
+    refusedByPostable(await pairW(w.manager, w.e, a, w.suspense), a);
   });
-  it('SC13.3: an import entry posting a bank row to the 7990 child, postable trigger alone: ACCEPTED under the plant, refused 23514 under 0067', async () => {
+  it('SC13.3: an import line on the 7990 child: (a) accepted under the plant, (b) refused by journal_line_postable, (c) the import product path (handPost) refused by it at the line', async () => {
     const w = await world(db);
     const t = legacyTree(w);
-    expect(JSON.stringify(await withBody(db, SIG.postable, OLD_POSTABLE(), () => alone(() => importOn(w, raw(w, { amount: '-7.00' }), t.child)))), 'plant').toBe('null');
-    expect(await alone(() => importOn(w, raw(w, { amount: '-8.00' }), t.child))).toEqual({ code: '23514', message: NO_POST(t.child) });
-    expect(await importOn(w, raw(w, { amount: '-9.00' }), t.child), 'the product path, every guard on').toEqual({ code: '23514', message: NO_POST(t.child) });
+    expect(await withBody(db, SIG.postable, OLD_POSTABLE(), () => lineAlone(w.manager, w.e, t.child, 'import')), '(a) plant').toBeNull();
+    refusedByPostable(await lineAlone(w.manager, w.e, t.child, 'import'), t.child);
+    const r = raw(w, { amount: '-9.00' });
+    const c = await handPost(w, w.manager, [r], [{ account: w.cash, amount: r.amount }, { account: t.child, amount: '9.00' }]).then(() => null, (x) => whereOf(x, 'insert'));
+    expect(c && { code: c.code, message: c.message }).toEqual({ code: '23514', message: NO_POST(t.child) });
+    expect(c!.where, '(c) raised by journal_line_postable, not check_import_entry').toMatch(POSTABLE_WHERE);
   });
   // SC12 (addendum 1): `expenses` in the set. An untagged account placed straight under Expenses past both guards is refused; without `expenses` it posts.
-  it('SC13.4: an untagged account directly under Expenses (planted past both guards), postable trigger alone: ACCEPTED with expenses out of the set, refused with it', async () => {
+  it('SC13.4: an untagged account directly under Expenses (planted past both guards): (a) accepted with expenses out of the set, (b) refused by journal_line_postable with it, (c) the product path too', async () => {
     const w = await world(db);
     const x = must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_40_parent_lock;
       INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id) VALUES ('${w.e}', '5000-001', 'QA stray', 'expense', 'debit', 'USD', '${acct(db, w.e, 'expenses').id}') RETURNING id;
       ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_40_parent_lock; COMMIT;`, db).rows[0]![0]!;
-    expect(await withBody(db, SIG.postable, postableWithoutExpenses(db), () => alone(() => pair(w.manager, w.e, x, w.suspense))), 'plant').toBeNull();
-    expect(await alone(() => pair(w.manager, w.e, x, w.suspense))).toEqual({ code: '23514', message: NO_POST(x) });
+    expect(await withBody(db, SIG.postable, postableWithoutExpenses(db), () => lineAlone(w.manager, w.e, x, 'manual')), '(a) plant').toBeNull();
+    refusedByPostable(await lineAlone(w.manager, w.e, x, 'manual'), x);
+    refusedByPostable(await pairW(w.manager, w.e, x, w.suspense), x);
   });
   // Controls (green under plant and fix): the reversal exemption, tagged categories in each group and in Income, an untagged asset.
   it('SC13.5: a reversal of an old line on the 7990 child commits', async () => {
@@ -300,9 +341,12 @@ describe('SC7: the windows are shut on the real catalog', () => {
     const ex = acct(db, w.e, 'expenses').id;
     const s = await openSuper(db, w.manager.id);
     let j: E = null;
-    try { await s.q('SET LOCAL ROLE poly_journal'); await s.q(`UPDATE public.ledger_account SET number = '5900' WHERE id = $1`, [ex]); } catch (e: any) { j = errOf(e); } finally { await s.end(); }
-    // The UPDATE branch refuses a root (parent_id NULL) with the row-policy text before the "outside a move" check (0063 order, unchanged).
+    let where = '';
+    try { await s.q('SET LOCAL ROLE poly_journal'); await s.q(`UPDATE public.ledger_account SET number = '5900' WHERE id = $1`, [ex]); } catch (e: any) { j = errOf(e); where = String(e.where ?? ''); } finally { await s.end(); }
+    // The UPDATE branch refuses a root (parent_id NULL) with the row-policy text before the "outside a move" check (0063 order, unchanged);
+    // err.where tells the trigger's 42501 apart from a grant refusal's.
     expect(j).toEqual({ code: '42501', message: RLS });
+    expect(where).toMatch(/PL\/pgSQL function app\.ledger_account_shape\(\)/);
     refusedWith(await planSql(w.manager, w.e, acct(db, w.e, 'investment_expense').id, acct(db, w.e, 'deductible_expense').id), '23514', T.notEditable(acct(db, w.e, 'investment_expense').id));
     expect(acct(db, w.e, 'expenses').number).toBe('5000');
   });

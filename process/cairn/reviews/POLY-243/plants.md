@@ -13,25 +13,29 @@ asserts the restored md5; the file's `afterAll` asserts all three bodies and bot
 | P6 (SC13.6) | the old postable body left in place | the `CREATE OR REPLACE FUNCTION app.journal_line_postable()` … `$fn$;` block removed (counted once) | `0067 P6: ` | rolled back |
 | P2 (R6) | a `5000-NNN` account exists | the world gains `5000-001` under the investment group (shape guard off for the one insert) | `0067 P2: ` | rolled back |
 | SC16 | a purged entity still holds ledger rows | the holding entity tombstoned with its chart left | `0067 SC16: ` | no `expenses` row |
+| SC17 | a working table left behind | `DROP TABLE app.p0067_post;` removed (counted once) | `0067 SC17: ` | rolled back |
 
 ## Runtime plants (tests/db/chart-reshape-guards.test.ts)
 
-Each case runs the write twice: under the plant it must be **accepted** (the fixture reaches the fault), then under the migrated body
-it must be refused with the ruled SQLSTATE and text.
+SC13 amended (security-ruling @ 633dd77e7), three runs per case. (a) Plant body in place, only the named sibling off
+(`journal_line_13_manual` for manual, `journal_entry_40_import` for import), inside a rolled-back transaction: the line is **accepted**.
+(b) 0067's body, same isolation: refused 23514 `journal line posts to account <id>, which takes no postings`, raised at the INSERT,
+`err.where` naming `app.journal_line_postable()`. (c) The product path with every guard on: the same, postable first (12 sorts before 13,
+pinned on the catalog). After (a) and (b) the sibling reads `tgenabled = 'A'`.
 
-| Case | Plant (body from) | Under the plant | Under 0067 |
+| Case | Plant (body from) | (a) | (b)/(c) |
 |---|---|---|---|
-| SC13.1 / SC13.2 (manual) | `journal_line_postable` from 0054 | still refused: the hand-entry guard's L3 refuses an untagged income/expense line on its own, so the manual path cannot show the postable fault | 23514 `journal line posts to account <id>, which takes no postings` |
-| SC13.1-3 (import, child and grandchild) | same | import entry (handPost, marker `import`, no app gate; L3 does not read it) on the 7990 child / grandchild accepted | same 23514 |
-| SC13.4 | 0067's postable with `'expenses'` cut from its key set (pg_get_functiondef, anchor counted once) | import line on an untagged row planted directly under Expenses accepted | same 23514 |
-| SC13.5 | — (controls) | — | reversal of an old 7990-child line commits; tagged category under each group and Income takes a line; untagged asset takes a line |
-| SC14 R3 | `ledger_account_shape` from 0063 | untagged poly_app insert under 5010 / 6000 / 7000 accepted | 23514 `ledger account <id> under a category group needs a tax tag` |
+| SC13.1 / SC13.2 | `journal_line_postable` from 0054 | manual line on the 7990 child / grandchild accepted | refused by journal_line_postable |
+| SC13.3 | same | import line on the 7990 child accepted | refused by journal_line_postable; (c) through handPost, not check_import_entry |
+| SC13.4 | 0067's postable with `'expenses'` cut from its key set (anchor counted once) | manual line on an untagged row directly under Expenses accepted | refused by journal_line_postable |
+| SC13.5 | — (controls) | — | reversal of an old 7990-child line commits; tagged category in each group and Income, untagged asset, take a line |
+| SC14 R3 | `ledger_account_shape` from 0063 | untagged poly_app insert under 5010 / 6000 / 7000 accepted | 23514 `… under a category group needs a tax tag` |
 | SC14 M6 | `ledger_account_move_plan` from 0061 and shape from 0063 | move of the untagged 7990 grandchild under 6000 accepted | plan refused 23514 `… needs a tax tag` |
 
 ## Source plants (tests/db/chart-reshape-catalog.test.ts)
 
 The SC1–SC3 window checker is run over a minimal correct pair of windows (passes) and over ten planted texts, each refused with its
-own condition: `DISABLE TRIGGER ALL`, `DISABLE TRIGGER USER`, `session_replication_role`, another trigger named, plain `ENABLE`, a
+own condition (statements inside a DO block are read without its framing): `DISABLE TRIGGER ALL`, `DISABLE TRIGGER USER`, `session_replication_role`, another trigger named, plain `ENABLE`, a
 window left open, the Expenses INSERT inside window A, an UPDATE matched by number only, no `ROW_COUNT` check, window A disabling
 the parent lock too. Then it runs over the real 0067.
 
