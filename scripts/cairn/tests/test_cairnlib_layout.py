@@ -56,6 +56,9 @@ STEPS = [
     (0, "worktree", "is_linked_worktree"),
     (1, "branch", "feature_branch_id"),
     (2, "enginesrc", "engine_source_stat"),
+    # POLY-231: the milestone order, a leaf (no cairnlib imports) below
+    # lint and tokens, its two callers.
+    (2, "milestone_order", "milestone_order"),
     (3, "constants", "DEFAULT_PORT"),
     (4, "errors", "CairnError"),
     (5, "yamlsub", "parse_yaml_subset"),

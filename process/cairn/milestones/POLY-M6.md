@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: null
 ga: false
+after: [POLY-M1]
 ---
 
 **Layers:** L0 platform, L1 identity, the edge (docs/ARCH §2.1, §11).

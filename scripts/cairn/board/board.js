@@ -64,6 +64,7 @@
   // -- both board-logic.js pure functions, board.js supplies the DOM.
   var releaseChipLabel = CairnLogic.releaseChipLabel;
   var appendMilestoneOnlyLanes = CairnLogic.appendMilestoneOnlyLanes;
+  var compareMilestoneIds = CairnLogic.compareMilestoneIds;
   // PT-29: BOARD_COLUMNS relocated into board-logic.js (architect's
   // ruling § 4) as the single canonical column-order list. PT-35 (closing
   // review finding): the bare BOARD_COLUMNS alias that used to live here is
@@ -997,7 +998,7 @@
     // uniqueMilestoneKeys (board-logic.js), the same function
     // filteredIssues' comparison calls via issueMilestoneKey -- one
     // shared invariant, not two hand-written expressions that must agree.
-    var msPairs = uniqueMilestoneKeys(board.issues);
+    var msPairs = uniqueMilestoneKeys(board.issues, board.milestones);
     populateSelect(
       "filter-milestone",
       msPairs.map(function (p) { return p.key; }),
@@ -1067,7 +1068,10 @@
     // the primary" rather than an empty, broken select.
     populateSelect(
       "new-issue-milestone",
-      primaryMilestones(board.milestones, primaryId).map(function (m) { return m.id; }).sort(),
+      (function () {
+        var primary = primaryMilestones(board.milestones, primaryId);
+        return primary.map(function (m) { return m.id; }).sort(compareMilestoneIds(primary));
+      })(),
       function (v) { return milestoneLabel(board, v, primaryId); }
     );
   }
@@ -1724,7 +1728,26 @@
     main.innerHTML = "";
     var columns = listColumns(state.board);
     var issues = filteredIssues().slice();
+    // POLY-231: the Milestone column sorts by the milestone order
+    // (compareMilestoneIds over the issue's own repo), not by the id
+    // string; every other column keeps its plain string compare.
+    var milestoneCmpByRepo = Object.create(null);
+    function milestoneCmpFor(repo) {
+      var r = repo == null ? "" : String(repo);
+      if (!(r in milestoneCmpByRepo)) {
+        milestoneCmpByRepo[r] = compareMilestoneIds(((state.board && state.board.milestones) || []).filter(function (ms) {
+          return ms.repo == null || String(ms.repo) === r;
+        }));
+      }
+      return milestoneCmpByRepo[r];
+    }
     issues.sort(function (a, b) {
+      if (state.sortKey === "milestone") {
+        var ra = a.repo == null ? "" : String(a.repo);
+        var rb = b.repo == null ? "" : String(b.repo);
+        if (ra !== rb) return (ra < rb ? -1 : 1) * state.sortDir;
+        return milestoneCmpFor(ra)(a.milestone || "(none)", b.milestone || "(none)") * state.sortDir;
+      }
       var av = a[state.sortKey] || "";
       var bv = b[state.sortKey] || "";
       if (av < bv) return -1 * state.sortDir;

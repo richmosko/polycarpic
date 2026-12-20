@@ -261,7 +261,10 @@ var CairnLogic = (function () {
   // match them without re-deriving this reasoning first (see
   // laneStateKey's matching note for the same pattern on the absent-repo
   // question).
-  function uniqueMilestoneKeys(issues) {
+  //
+  // POLY-231: sorted by repo, then by compareMilestoneIds over that
+  // repo's records in `milestones` (natural id order without them).
+  function uniqueMilestoneKeys(issues, milestones) {
     var seen = {};
     var out = [];
     (issues || []).forEach(function (issue) {
@@ -271,7 +274,22 @@ var CairnLogic = (function () {
       seen[key] = true;
       out.push({ key: key, repo: issue.repo, milestone: issue.milestone });
     });
-    out.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
+    var cmpByRepo = Object.create(null);
+    function cmpFor(repo) {
+      var r = repo == null ? "" : String(repo);
+      if (!(r in cmpByRepo)) {
+        cmpByRepo[r] = compareMilestoneIds((milestones || []).filter(function (ms) {
+          return (ms.repo == null ? "" : String(ms.repo)) === r;
+        }));
+      }
+      return cmpByRepo[r];
+    }
+    out.sort(function (a, b) {
+      var ra = a.repo == null ? "" : String(a.repo);
+      var rb = b.repo == null ? "" : String(b.repo);
+      if (ra !== rb) return ra < rb ? -1 : 1;
+      return cmpFor(ra)(a.milestone, b.milestone);
+    });
     return out;
   }
 
@@ -384,7 +402,11 @@ var CairnLogic = (function () {
   // per architect's review, 2026-08-21, after an earlier draft of this
   // comment mistakenly generalised dedupeMajorIds' wording here without
   // re-deriving it for this function's actual code shape.
-  function groupByMilestone(issues) {
+  //
+  // POLY-231: `milestones` (the repo's milestone records) drives the lane
+  // order through compareMilestoneIds; without it the lanes fall back to
+  // natural id order, "(none)" last.
+  function groupByMilestone(issues, milestones) {
     var groups = Object.create(null);
     var order = [];
     (issues || []).forEach(function (issue) {
@@ -392,7 +414,7 @@ var CairnLogic = (function () {
       if (!groups[key]) { groups[key] = []; order.push(key); }
       groups[key].push(issue);
     });
-    order.sort();
+    order.sort(compareMilestoneIds(milestones));
     return { order: order, groups: groups };
   }
 
@@ -408,30 +430,26 @@ var CairnLogic = (function () {
   // never touched in place), same convention as nextExpandedLanes/
   // expandAllLanes (PT-29). `milestones` is scoped to `repoId` INSIDE
   // this function (not assumed pre-filtered by the caller) -- a
-  // milestone from a different repo is silently skipped. Ordering: the
-  // existing issue-bearing order is left exactly as groupByMilestone
-  // produced it, milestone-only lanes are appended after (in `milestones`
-  // array order), and "(none)" -- if present at all -- is always the
-  // final entry, wherever groupByMilestone's own alphabetical sort put
-  // it.
+  // milestone from a different repo is silently skipped. Ordering
+  // (POLY-231): the whole lane list, issue-bearing and milestone-only
+  // alike, is sorted by compareMilestoneIds over the repo's milestones,
+  // so an issue-less lane takes its place in the milestone order rather
+  // than sitting below every lane with issues; "(none)" -- if present at
+  // all -- is always the final entry.
   function appendMilestoneOnlyLanes(order, groups, milestones, repoId) {
     var nextOrder = order.slice();
     var nextGroups = Object.create(null);
     for (var k in groups) {
       if (Object.prototype.hasOwnProperty.call(groups, k)) nextGroups[k] = groups[k];
     }
-    (milestones || []).forEach(function (ms) {
-      if (ms.repo !== repoId) return;
+    var repoMilestones = (milestones || []).filter(function (ms) { return ms.repo === repoId; });
+    repoMilestones.forEach(function (ms) {
       var key = ms.id;
       if (Object.prototype.hasOwnProperty.call(nextGroups, key)) return; // already an issue-bearing lane
       nextGroups[key] = [];
       nextOrder.push(key);
     });
-    var noneIdx = nextOrder.indexOf("(none)");
-    if (noneIdx !== -1 && noneIdx !== nextOrder.length - 1) {
-      nextOrder.splice(noneIdx, 1);
-      nextOrder.push("(none)");
-    }
+    nextOrder.sort(compareMilestoneIds(repoMilestones));
     return { order: nextOrder, groups: nextGroups };
   }
 
@@ -491,6 +509,135 @@ var CairnLogic = (function () {
     if (ka[0] !== kb[0]) return ka[0] < kb[0] ? -1 : 1;
     if (ka[1] !== kb[1]) return ka[1] - kb[1];
     return ka[2] < kb[2] ? -1 : ka[2] > kb[2] ? 1 : 0;
+  }
+
+  // POLY-231: THE milestone order -- the one comparison every place the
+  // board lists milestones goes through (lanes with or without issues, the
+  // new-issue select, the filter-milestone select, the list view's
+  // Milestone column). Three keys, in this order:
+  //   1. state group: in-progress, then planned (and paused, or any other
+  //      open status), then done and cancelled, then archived (an
+  //      archived record, whatever its status);
+  //   2. inside a group, a milestone sorts after every id in its `after:`
+  //      list (a topological order; an `after` id that is unknown or in
+  //      another group is ignored, and a cycle -- which `cairn check`
+  //      refuses -- never hangs: what is left goes in natural order);
+  //   3. ties by naturalIdCompare.
+  // A drift pair with cairnlib/milestone_order.py (the token chart and
+  // `cairn check`): both sides are tested on the same case list.
+  // process/TRACKER.md states the order.
+  var NATURAL_RUN_RE = /\d+|\D+/g;
+  function naturalRuns(id) {
+    return (id == null ? "" : String(id)).match(NATURAL_RUN_RE) || [];
+  }
+
+  function naturalIdCompare(a, b) {
+    var ra = naturalRuns(a);
+    var rb = naturalRuns(b);
+    var n = Math.min(ra.length, rb.length);
+    for (var i = 0; i < n; i++) {
+      var x = ra[i];
+      var y = rb[i];
+      var xd = /^\d/.test(x);
+      var yd = /^\d/.test(y);
+      if (xd && yd) {
+        var dx = parseInt(x, 10) - parseInt(y, 10);
+        if (dx !== 0) return dx < 0 ? -1 : 1;
+      } else if (xd !== yd) {
+        return xd ? -1 : 1; // a digit run before a text run, as the Python twin
+      } else if (x !== y) {
+        return x < y ? -1 : 1;
+      }
+    }
+    if (ra.length !== rb.length) return ra.length < rb.length ? -1 : 1;
+    var sa = a == null ? "" : String(a);
+    var sb = b == null ? "" : String(b);
+    return sa < sb ? -1 : sa > sb ? 1 : 0;
+  }
+
+  var MILESTONE_STATE_GROUP = { "in-progress": 0, planned: 1, done: 2, cancelled: 2 };
+  function milestoneStateGroup(ms) {
+    if (ms.archived) return 3;
+    return Object.prototype.hasOwnProperty.call(MILESTONE_STATE_GROUP, ms.status)
+      ? MILESTONE_STATE_GROUP[ms.status]
+      : 1;
+  }
+
+  // One repo's records, ordered by the three keys. Kahn's algorithm with
+  // the ready set kept in natural order, so key 3 decides every tie.
+  function orderOneRepo(records) {
+    var byId = Object.create(null);
+    records.forEach(function (ms) {
+      var id = String(ms.id);
+      if (!(id in byId)) byId[id] = ms;
+    });
+    var ids = Object.keys(byId);
+    var groups = [[], [], [], []];
+    ids.forEach(function (id) { groups[milestoneStateGroup(byId[id])].push(id); });
+    var out = [];
+    groups.forEach(function (groupIds) {
+      var inGroup = Object.create(null);
+      groupIds.forEach(function (id) { inGroup[id] = true; });
+      var waitsOn = Object.create(null);
+      var followers = Object.create(null);
+      groupIds.forEach(function (id) { waitsOn[id] = 0; followers[id] = []; });
+      groupIds.forEach(function (id) {
+        var after = byId[id].after;
+        if (!Array.isArray(after)) return;
+        var seen = Object.create(null);
+        after.forEach(function (dep) {
+          if (typeof dep !== "string" || dep === id || !inGroup[dep] || seen[dep]) return;
+          seen[dep] = true;
+          waitsOn[id] += 1;
+          followers[dep].push(id);
+        });
+      });
+      var remaining = groupIds.slice();
+      while (remaining.length) {
+        var ready = remaining.filter(function (id) { return waitsOn[id] === 0; });
+        // A cycle: nothing is ready, so the rest goes in natural order.
+        var next = (ready.length ? ready : remaining).slice().sort(naturalIdCompare)[0];
+        out.push(next);
+        remaining.splice(remaining.indexOf(next), 1);
+        followers[next].forEach(function (f) { waitsOn[f] -= 1; });
+      }
+    });
+    return out;
+  }
+
+  // The milestone ids of `milestones` in board order. Records carrying a
+  // `repo` are ordered per repo (repos in order of first appearance);
+  // a repo-less payload is one repo.
+  function milestoneOrder(milestones) {
+    var repos = [];
+    var byRepo = Object.create(null);
+    (milestones || []).forEach(function (ms) {
+      if (!ms || ms.id == null) return;
+      var repo = ms.repo == null ? "" : String(ms.repo);
+      if (!(repo in byRepo)) { byRepo[repo] = []; repos.push(repo); }
+      byRepo[repo].push(ms);
+    });
+    var out = [];
+    repos.forEach(function (repo) { out = out.concat(orderOneRepo(byRepo[repo])); });
+    return out;
+  }
+
+  // The comparator over bare milestone ids, built on milestoneOrder:
+  // known ids in that order, unknown ids after them in natural order,
+  // "(none)" always last. Pass the milestones of one repo.
+  function compareMilestoneIds(milestones) {
+    var rank = Object.create(null);
+    milestoneOrder(milestones).forEach(function (id, i) { if (!(id in rank)) rank[id] = i; });
+    return function (a, b) {
+      if (a === b) return 0;
+      if (a === "(none)") return 1;
+      if (b === "(none)") return -1;
+      var ka = a in rank;
+      var kb = b in rank;
+      if (ka && kb) return rank[a] - rank[b];
+      if (ka !== kb) return ka ? -1 : 1;
+      return naturalIdCompare(a, b);
+    };
   }
 
   // The child records belonging to `issue`, unsorted -- THE single
@@ -1289,6 +1436,9 @@ var CairnLogic = (function () {
     groupByMilestone: groupByMilestone,
     appendMilestoneOnlyLanes: appendMilestoneOnlyLanes,
     idSortKey: idSortKey,
+    naturalIdCompare: naturalIdCompare,
+    milestoneOrder: milestoneOrder,
+    compareMilestoneIds: compareMilestoneIds,
     childProgress: childProgress,
     childrenOf: childrenOf,
     splitAcceptanceCriteria: splitAcceptanceCriteria,
