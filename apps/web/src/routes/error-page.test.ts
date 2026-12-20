@@ -1,5 +1,8 @@
 // POLY-178 criterion 5 (ruling R5 with Addenda 1 and 2; strings: DESIGN design-system-spec.md § Page status): the in-shell error page, rendered on
 // the server with $app/state stubbed. The words depend on the status band and on being signed in, nothing else. Titles end [red if: <mutation>].
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import type { Component } from 'svelte';
@@ -7,6 +10,8 @@ import { render } from 'svelte/server';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+// POLY-252: a Vite cache folder of its own, so two runs (or two files) never clean the same node_modules/.vite at once (ENOTEMPTY).
+const cacheDir = mkdtempSync(join(tmpdir(), 'poly-vite-'));
 let vite: ViteDevServer;
 let ErrorPage: Component;
 const g = globalThis as unknown as { __page: Record<string, unknown> };
@@ -14,6 +19,7 @@ const g = globalThis as unknown as { __page: Record<string, unknown> };
 beforeAll(async () => {
   vite = await createServer({
     configFile: false,
+    cacheDir,
     root: fileURLToPath(new URL('..', import.meta.url)),
     appType: 'custom',
     logLevel: 'error',
@@ -33,7 +39,7 @@ beforeAll(async () => {
   });
   ErrorPage = (await vite.ssrLoadModule('/routes/+error.svelte')).default as Component;
 }, 60_000);
-afterAll(() => vite?.close());
+afterAll(async () => { await vite?.close(); rmSync(cacheDir, { recursive: true, force: true }); });
 
 const SESSION = { user: { name: 'Ada Lovelace' } };
 function html(status: number, o: { signedIn?: boolean; message?: string; url?: string } = {}): string {

@@ -9,8 +9,9 @@
 //       (an ::ffff: prefix stripped, as authProxy does today), and ALWAYS removes the e2e header from the outbound request.
 // apps/web/vite.config.ts is main's and names nothing e2e; the e2e preview uses apps/web/tests/e2e/vite.preview.config.ts (F11, F13).
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createServer, loadConfigFromFile } from 'vite';
@@ -155,7 +156,9 @@ describe('F4 through a real proxy: the sign-in service receives no e2e header, a
     const upstream = createHttpServer((req, res) => { seen.push(req.headers); res.end('ok'); });
     await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', () => r()));
     const target = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
-    const vite = await createServer({ configFile: false, root: WEB, logLevel: 'silent', appType: 'custom', server: { port: 0, host: '127.0.0.1', proxy: { '/api/auth': addr.e2eAuthProxy(target) as never } } });
+    // POLY-252: a Vite cache folder of its own per server, so parallel runs never clean the same node_modules/.vite at once.
+    const cacheDir = mkdtempSync(join(tmpdir(), 'poly-vite-'));
+    const vite = await createServer({ configFile: false, cacheDir, root: WEB, logLevel: 'silent', appType: 'custom', server: { port: 0, host: '127.0.0.1', proxy: { '/api/auth': addr.e2eAuthProxy(target) as never } } });
     try {
       await vite.listen();
       const port = (vite.httpServer!.address() as AddressInfo).port;
@@ -163,7 +166,7 @@ describe('F4 through a real proxy: the sign-in service receives no e2e header, a
       expect(res.status).toBe(200);
       expect(seen.length).toBe(1);
       return seen[0]!;
-    } finally { await vite.close(); await new Promise<void>((r) => upstream.close(() => r())); upstream.closeAllConnections(); }
+    } finally { await vite.close(); rmSync(cacheDir, { recursive: true, force: true }); await new Promise<void>((r) => upstream.close(() => r())); upstream.closeAllConnections(); }
   }
   it('a valid e2e address: the header is absent upstream and x-forwarded-for is that address, whatever the browser sent  [red if: the header is left in, or the browser\'s x-forwarded-for is kept or appended to]', async () => {
     const got = await through({ 'x-e2e-client-address': '198.18.0.9', 'x-forwarded-for': '1.2.3.4' });

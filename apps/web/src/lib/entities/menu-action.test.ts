@@ -1,5 +1,8 @@
 // POLY-129 criterion 4: the attributes the menu item is rendered with. bits-ui's props carry aria-disabled="false", and they must lose.
 // The suite has no Svelte transform and no DOM, so a Vite server with the Svelte plugin loads the component, rendered on the server.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import type { Component } from 'svelte';
@@ -7,12 +10,15 @@ import { render } from 'svelte/server';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+// POLY-252: a Vite cache folder of its own, so two runs (or two files) never clean the same node_modules/.vite at once (ENOTEMPTY).
+const cacheDir = mkdtempSync(join(tmpdir(), 'poly-vite-'));
 let vite: ViteDevServer;
 let MenuAction: Component<{ item: Record<string, unknown>; unavailable: boolean; reasonId: string }>;
 
 beforeAll(async () => {
   vite = await createServer({
     configFile: false,
+    cacheDir,
     root: fileURLToPath(new URL('.', import.meta.url)),
     appType: 'custom',
     logLevel: 'error',
@@ -26,7 +32,7 @@ beforeAll(async () => {
   });
   MenuAction = (await vite.ssrLoadModule('/MenuAction.svelte')).default as typeof MenuAction;
 }, 60_000);
-afterAll(() => vite?.close());
+afterAll(async () => { await vite?.close(); rmSync(cacheDir, { recursive: true, force: true }); });
 
 const bits = { role: 'menuitem', tabindex: -1, 'aria-disabled': 'false' };
 const html = (unavailable: boolean) => render(MenuAction, { props: { item: bits, unavailable, reasonId: 'why-1' } }).body;

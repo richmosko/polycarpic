@@ -174,6 +174,19 @@ trap 'sleep 1; kill $child 2>/dev/null; wait $child 2>/dev/null; mkdir -p "$d/De
 wait $child
 """
 
+STRAGGLER_CHROME = """#!/bin/sh
+# Real headless Chrome behind a wrapper that exits as soon as it is told to, while a helper it started (as Chrome's
+# zygote, GPU and network processes can) outlives it and keeps writing into the profile: the late write, made deterministic.
+for a in "$@"; do
+  case "$a" in --user-data-dir=*) d="${a#--user-data-dir=}";; esac
+done
+"$REAL_CHROME" "$@" &
+child=$!
+( while :; do mkdir -p "$d/Default/Cache" 2>/dev/null; sleep 0.1; done ) >/dev/null 2>&1 &
+trap 'kill $child 2>/dev/null; wait $child 2>/dev/null; exit 0' TERM
+wait $child
+"""
+
 
 @unittest.skipUnless(node_available() and find_chrome(), "node or headless Chrome is not installed")
 class PrintPdfNormalRunTests(unittest.TestCase):
@@ -183,6 +196,13 @@ class PrintPdfNormalRunTests(unittest.TestCase):
     static site (no Mermaid, so no mmdc), exit 0, then no folder for that pid."""
 
     def test_a_normal_export_leaves_no_profile_dir(self):
+        self.export_leaves_nothing(SLOW_CHROME)
+
+    def test_a_helper_that_outlives_chrome_cannot_recreate_the_profile(self):
+        """POLY-264: a process Chrome started that outlives the main one is stopped with it, so it cannot write into the profile after the delete."""
+        self.export_leaves_nothing(STRAGGLER_CHROME)
+
+    def export_leaves_nothing(self, wrapper_script):
         site = Path(tempfile.mkdtemp(prefix="print-pdf-site-"))
         self.addCleanup(shutil.rmtree, site, ignore_errors=True)
         (site / "index.html").write_text("<html><body><h1>Probe</h1></body></html>", encoding="utf-8")
@@ -200,7 +220,7 @@ class PrintPdfNormalRunTests(unittest.TestCase):
 
         before = profiles()
         wrapper = site / "slow-chrome"
-        wrapper.write_text(SLOW_CHROME, encoding="utf-8")
+        wrapper.write_text(wrapper_script, encoding="utf-8")
         wrapper.chmod(0o755)
         proc = subprocess.Popen(
             ["node", str(SCRIPT), str(wrapper), f"http://127.0.0.1:{srv.server_address[1]}/index.html", str(out)],

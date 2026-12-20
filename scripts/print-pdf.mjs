@@ -28,16 +28,19 @@ const userDataDir = mkdtempSync(join(tmpdir(), "print-pdf-"));
 let chrome, ws;
 let servedPngs = []; // temp PNGs written into the served docs dir
 
-// Wait until Chrome has really exited (SIGKILL after 3 s) before the profile is
-// removed: SIGTERM is asynchronous, and a Chrome still shutting down recreates
-// Default/Cache after a same-tick rmSync, which left one folder per export.
+// Chrome runs as the leader of its own process group, so its helper processes (zygote, GPU, network) can be stopped with it. Waiting for the
+// main process is not enough: a helper that outlives it writes into the profile after the delete and leaves the folder behind (POLY-264).
+// Wait until Chrome has really exited (SIGKILL after 3 s), then SIGKILL whatever is left of the group, before the profile is removed.
+function killGroup(sig) { try { process.kill(-chrome.pid, sig); } catch {} }
 function stopChrome() {
   return new Promise((resolve) => {
-    if (!chrome || chrome.exitCode !== null || chrome.signalCode !== null) return resolve();
-    const hard = setTimeout(() => { try { chrome.kill("SIGKILL"); } catch {} }, 3000);
-    const give_up = setTimeout(resolve, 6000);
-    chrome.once("exit", () => { clearTimeout(hard); clearTimeout(give_up); resolve(); });
-    try { chrome.kill("SIGTERM"); } catch { resolve(); }
+    if (!chrome) return resolve();
+    const reap = () => { killGroup("SIGKILL"); sleep(200).then(resolve); };
+    if (chrome.exitCode !== null || chrome.signalCode !== null) return reap();
+    const hard = setTimeout(() => killGroup("SIGKILL"), 3000);
+    const give_up = setTimeout(reap, 6000);
+    chrome.once("exit", () => { clearTimeout(hard); clearTimeout(give_up); reap(); });
+    killGroup("SIGTERM");
   });
 }
 let cleaning = null;
@@ -46,7 +49,7 @@ function cleanup() {
     cleaning = (async () => {
       try { ws && ws.close(); } catch {}
       await stopChrome();
-      try { rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch {}
+      try { rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch {}
       try { servedPngs.forEach((p) => rmSync(p, { force: true })); } catch {}
     })();
   }
@@ -62,7 +65,7 @@ chrome = spawn(chromePath, [
   "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
   "--no-default-browser-check", "--disable-background-networking",
   `--user-data-dir=${userDataDir}`, "--remote-debugging-port=0", "about:blank",
-], { stdio: ["ignore", "ignore", "pipe"] });
+], { stdio: ["ignore", "ignore", "pipe"], detached: true });
 
 // A cold Chrome on a loaded CI runner has taken more than 20 s to open its endpoint (POLY-189 item 9), so the wait is a minute.
 // PRINT_PDF_DEVTOOLS_WAIT_MS overrides it. A timeout shows the end of what Chrome wrote, so the next one can be diagnosed.
