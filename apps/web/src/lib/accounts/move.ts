@@ -92,7 +92,7 @@ export function menuBlock(accounts: readonly CategoryAccount[], a: CategoryAccou
 }
 
 /** A picker line: an offered place, or a left-out one with its reason (`why`), which only a search shows. */
-export type MovePlace = { id: string; number: string; name: string; own?: string; tag: string | null; contra: { side: 'debit' | 'credit'; cls: CategoryAccount['class'] } | null; why?: string; group: PickerGroup; depth: number; trail: string };
+export type MovePlace = { id: string; number: string; name: string; own?: string; tag: string | null; contra: { side: 'debit' | 'credit'; cls: CategoryAccount['class'] } | null; why?: string; group: PickerGroup; depth: number; trail: string; parentId: string | null };
 
 /** The picker's places, from `moveTargets` and the chart: what it offers (grouped), and what a search shows dimmed with its reason. */
 export function placesFor(accounts: readonly CategoryAccount[], a: CategoryAccount, targets: MoveTargets, systemKeys: ReadonlyMap<string, string | null>): { offered: MovePlace[]; left: MovePlace[] } {

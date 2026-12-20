@@ -8,8 +8,9 @@
   import { BANK_COPY as B } from './copy';
   import { INACTIVE_COPY as I } from './copy-manage';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
+  import type { TreeRow } from './picker';
 
-  let { list, entity, accounts, providers = {} }: { list: BankList | null; entity: { id: string; name: string }; accounts: PickerItem[]; providers?: Record<string, string> } = $props();
+  let { list, entity, accounts, parents = [], providers = {} }: { list: BankList | null; entity: { id: string; name: string }; accounts: PickerItem[]; /** The chart's rows above the categories offered (POLY-262 K3). */ parents?: TreeRow[]; providers?: Record<string, string> } = $props();
 
   type Row = { saved?: boolean; stale?: boolean; failed?: boolean; noAnswer?: boolean; busy?: boolean; tried?: string };
   const was = (it: BankItem) => (it.map?.account ? `${it.map.account.number} ${accounts.find((a) => a.id === it.map?.account?.id)?.name ?? ''}`.trim() : 'nothing');
@@ -102,6 +103,7 @@
                   <div class="flex items-center gap-2">
                     <div class="min-w-0 flex-1">
                       <CategoryPicker
+                        {parents}
                         id="bank-{items.indexOf(it)}"
                         label="{B.colSuggest}: {it.providerCategory}"
                         placeholder={B.notMapped}

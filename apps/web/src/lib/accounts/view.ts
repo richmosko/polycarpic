@@ -22,6 +22,9 @@ export function listOf(dto: ChartTreeDTO): CategoryList {
   return { accounts, tags: dto.tags, pageCustodialTypes: dto.pageCustodialTypes, gl: { asOf: dto.asOf, period: dto.period, equity: dto.equity } };
 }
 
+/** The lock a chart row shows (POLY-258, K10): read from `systemKey` alone, which `listOf` sets from fields every reader gets. */
+export const lockOf = (a: { systemKey?: string | null }): 'legacy' | 'gains' | null => (a.systemKey === 'legacy_expenses' ? 'legacy' : a.systemKey ? 'gains' : null);
+
 /** Text order of the number is tree order (ruling Addendum 2): `-` sorts below every digit, so a plain code-unit compare is right. */
 /** True when the entity has no category of its own yet: only the groups and the books' own system rows (4100/4200 gains) sit under them. */
 export const isBare = (list: CategoryList): boolean => !list.accounts.some((a) => a.group !== '' && !a.isGroup && !a.systemKey);

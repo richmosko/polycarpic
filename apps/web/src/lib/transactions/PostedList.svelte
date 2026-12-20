@@ -14,7 +14,7 @@
   import QuickCategory from './QuickCategory.svelte';
   import { wasUngrouped } from './ungroup';
   import { depthOne, selectLabel, wasCombined } from './combine';
-  import type { PostableAccount, PostedBy, PostedRow } from './types';
+  import type { PickerParent, PostableAccount, PostedBy, PostedRow } from './types';
 
   let {
     rows,
@@ -26,6 +26,7 @@
     entityId = '',
     entity = '',
     accounts = [],
+    accountParents = [],
     oncorrectimport,
     onquickdone,
     onungroup,
@@ -45,6 +46,8 @@
     entity?: string;
     /** The manager's postable accounts, for Change category and the correction dialog. */
     accounts?: PostableAccount[];
+    /** POLY-262 K3: the parents above the postable accounts that the picker draws and never offers. */
+    accountParents?: PickerParent[];
     /** Correct entry on an imported entry, from its popover or from Change category. */
     oncorrectimport?: (row: PostedRow, o?: { pick: string | null; refused: CorrectionRefusal | null; markDescription: boolean }) => void;
     onquickdone?: (row: PostedRow, r: { kind: 'corrected'; answer: JournalAnswer; to: string } | { kind: 'unknown' } | { kind: 'reload' }) => void;
@@ -133,7 +136,7 @@
           >{#if row.correctable === 'transfer'}<span class="row-flag lk-shape">matched transfer — 1 entry</span>{/if}</span
         >
         {#if quickEligible(row, canPost)}
-          <QuickCategory {row} {entityId} {entity} {accounts} ondone={(r) => onquickdone?.(row, r)} onedit={(o) => oncorrectimport?.(row, o)} />
+          <QuickCategory {row} {entityId} {entity} {accounts} {accountParents} ondone={(r) => onquickdone?.(row, r)} onedit={(o) => oncorrectimport?.(row, o)} />
         {:else}
           <span role="cell" class="posted-acct">
             {#if legTo}

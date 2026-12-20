@@ -6,8 +6,8 @@
   import { badAmount, emptyLine, MAX_LINES, totals, type EditLine } from './edit';
   import { cents, decimal, money } from './money';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
-  import { placeByPath } from '../accounts/picker';
-  import type { PostableAccount, ReviewRow, Side } from './types';
+  import { placeByPath, readParents } from '../accounts/picker';
+  import type { PickerParent, PostableAccount, ReviewRow, Side } from './types';
 
   /** A locked line read from a posted entry (POLY-219 §5 `bankLines`); `from` names the entry it came from when several are combined (POLY-223). */
   type BankLine = { path: string; side: Side; amount: string; memo: string | null; from?: string };
@@ -16,6 +16,7 @@
     rows,
     lines = $bindable(),
     accounts,
+    parents = [],
     editable,
     locked = false,
     paths = new Map<string, string>(),
@@ -39,6 +40,8 @@
     rows: ReviewRow[];
     lines: EditLine[];
     accounts: PostableAccount[];
+    /** POLY-262 K3: the parents above the postable accounts that the picker draws and never offers. */
+    parents?: PickerParent[];
     editable: boolean;
     /** Fields shown but disabled: while a request runs, and after a refusal that only Close answers. */
     locked?: boolean;
@@ -98,6 +101,7 @@
     void focusLine(Math.max(i - 1, 0));
   }
   /** A category's name is its path's last segment; the rest is the group path the picker shows under it. */
+  const pickParents = $derived(readParents(parents));
   const pickItems = $derived<PickerItem[]>(
     accounts.map((a) => {
       const parts = a.path.split(' › ');
@@ -153,6 +157,9 @@
               id="ml-acct-{n}"
               label="{lineLabel}, line {n}"
               items={pickItems}
+              parents={pickParents}
+              inRow
+              popClass="pk-row-pop mt-1 w-full"
               value={line.account === '' ? null : line.account}
               current={known.find((k) => k.id === line.account) ?? null}
               onchoose={(id) => (line.account = id ?? '')}

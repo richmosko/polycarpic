@@ -9,7 +9,7 @@
   import { tick, untrack } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
-  import { placeByPath } from '../accounts/picker';
+  import { placeByPath, readParents } from '../accounts/picker';
   import { ACCT_COPY } from '../accounts/copy';
   import { PICKER_FOOT } from '../journal/copy';
   import { textProblem, TEXT_PROBLEM } from '../journal/model';
@@ -19,7 +19,7 @@
   import { longDate, shortDate } from './format';
   import { cents, money, signed } from './money';
   import { journalId } from './requests';
-  import type { PostableAccount, PostedBy, PostedRow } from './types';
+  import type { PickerParent, PostableAccount, PostedBy, PostedRow } from './types';
   import {
     addsText,
     bankNote,
@@ -44,6 +44,7 @@
     row,
     rows,
     accounts,
+    accountParents = [],
     onclose,
     ondone,
     returnFocus,
@@ -56,6 +57,8 @@
     rows: readonly PostedRow[];
     /** The manager's postable accounts (ReviewList.accounts). */
     accounts: PostableAccount[];
+    /** POLY-262 K3: the parents above the postable accounts that the picker draws and never offers. */
+    accountParents?: PickerParent[];
     onclose: () => void;
     /** 201, no answer at all (the list behind is read again), or a refusal only a reload answers. */
     ondone: (r: { kind: 'ungrouped'; answer: JournalAnswer } | { kind: 'unknown' } | { kind: 'reload' }) => void;
@@ -104,7 +107,7 @@
   const asItem = (id: string, number: string | null, path: string | null): PickerItem => {
     const parts = (path ?? '').split(' › ');
     const a = accounts.find((x) => x.id === id);
-    return { id, number: number ?? '', name: parts.at(-1) ?? '', path: parts.slice(0, -1).join(' › ') || undefined, contra: a?.contra ? { side: a.normalSide, cls: a.class } : null };
+    return { id, number: number ?? '', name: parts.at(-1) ?? '', path: parts.slice(0, -1).join(' › ') || undefined, contra: a?.contra ? { side: a.normalSide, cls: a.class } : null, parentId: null };
   };
   /** Accounts refused since the dialog opened, so an entry keeps showing a category the picker no longer lists. */
   const known = $derived(accounts.filter((a) => stale.has(a.id)).map((a) => asItem(a.id, a.number, a.path)));
@@ -326,6 +329,7 @@
                   <div class="field">
                     <span class="field-label" id="ug-c-{e.k}-l">Category{#if changedCategory(e.k)}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</span>
                     <CategoryPicker
+                      parents={readParents(accountParents)}
                       id="ug-c-{e.k}"
                       label="Category, entry {e.k}"
                       items={pickItems}

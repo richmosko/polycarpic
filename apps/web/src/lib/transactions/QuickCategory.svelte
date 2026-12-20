@@ -6,7 +6,7 @@
   import { tick } from 'svelte';
   import { place } from '../shell/place';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
-  import { placeByPath } from '../accounts/picker';
+  import { placeByPath, readParents } from '../accounts/picker';
   import { tagName } from '../accounts/copy';
   import { sendCorrection, type JournalAnswer } from '../journal/requests';
   import Icon from '../shell/Icon.svelte';
@@ -15,13 +15,14 @@
   import { shortDate } from './format';
   import { cents, money, signed } from './money';
   import { journalId } from './requests';
-  import type { PostableAccount, PostedRow } from './types';
+  import type { PickerParent, PostableAccount, PostedRow } from './types';
 
   let {
     row,
     entityId,
     entity,
     accounts,
+    accountParents = [],
     ondone,
     onedit,
   }: {
@@ -29,6 +30,8 @@
     entityId: string;
     entity: string;
     accounts: PostableAccount[];
+    /** POLY-262 K3: the parents above the postable accounts that the picker draws and never offers. */
+    accountParents?: PickerParent[];
     /** 201 (with the category chosen), or no answer (the list is read again), or a refusal only a reload answers. */
     ondone: (r: { kind: 'corrected'; answer: JournalAnswer; to: string } | { kind: 'unknown' } | { kind: 'reload' }) => void;
     /** Open Correct entry: Split or edit instead, the description rule (SC12), or a refusal the fields can answer. */
@@ -136,6 +139,7 @@
 
 <span class="posted-acct ci-cat-cell" role="cell" bind:this={cell}>
   <CategoryPicker
+    parents={readParents(accountParents)}
     id="qc-{row.rawTransactionId}"
     label="Category: {leaf}. Change category"
     listLabel="Categories and accounts"

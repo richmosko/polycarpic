@@ -20,13 +20,14 @@
   import LineGrid from './LineGrid.svelte';
   import { fieldText, money, signed } from './money';
   import { journalId } from './requests';
-  import type { PostableAccount, PostedRow } from './types';
+  import type { PickerParent, PostableAccount, PostedRow } from './types';
 
   let {
     entityId,
     entity,
     selected,
     accounts,
+    accountParents = [],
     onclose,
     ondone,
     returnFocus,
@@ -37,6 +38,8 @@
     selected: PostedRow[];
     /** The manager's postable accounts (ReviewList.accounts). */
     accounts: PostableAccount[];
+    /** POLY-262 K3: the parents above the postable accounts that the picker draws and never offers. */
+    accountParents?: PickerParent[];
     onclose: () => void;
     /** 201, or no answer at all (the list behind is read again), or a refusal that only a reload answers. */
     ondone: (r: { kind: 'combined'; answer: JournalAnswer } | { kind: 'unknown' } | { kind: 'reload' }) => void;
@@ -82,7 +85,7 @@
   };
   const asItem = (id: string, number: string | null, path: string | null): PickerItem => {
     const p = (path ?? '').split(' › ');
-    return { id, number: number ?? '', name: p.at(-1) ?? '', path: p.slice(0, -1).join(' › ') || undefined, contra: contraOf(id) };
+    return { id, number: number ?? '', name: p.at(-1) ?? '', path: p.slice(0, -1).join(' › ') || undefined, contra: contraOf(id), parentId: null };
   };
   /** The originals' own accounts, so a line keeps showing one the picker no longer lists. */
   const known = $derived([
@@ -290,6 +293,7 @@
           </div>
 
           <LineGrid
+            parents={accountParents}
             rows={[]}
             {bank}
             bankNote={`Lines 1 ${bank.length === 2 ? 'and' : 'to'} ${bank.length} are from the bank, so their account, amount and date can’t change.`}

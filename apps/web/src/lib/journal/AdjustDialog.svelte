@@ -9,7 +9,7 @@
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
-  import { placeByPath } from '../accounts/picker';
+  import { placeByPath, readParents } from '../accounts/picker';
   import Icon from '../shell/Icon.svelte';
   import AcctPath from '../transactions/AcctPath.svelte';
   import { longDate, shortDate } from '../transactions/format';
@@ -271,6 +271,7 @@
           <div class="field">
             <label for="adj-other">Other side{#if correcting && otherId !== start.otherId}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
             <CategoryPicker
+              parents={readParents(unlisted)}
               id="adj-other"
               label="Other side"
               listLabel="Accounts"

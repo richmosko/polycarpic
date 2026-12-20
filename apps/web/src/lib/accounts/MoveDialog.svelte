@@ -7,6 +7,7 @@
   import Icon from '../shell/Icon.svelte';
   import Frame from '../connections/Frame.svelte';
   import CategoryPicker from './CategoryPicker.svelte';
+  import { chartParents } from './picker';
   import { tagName } from './copy';
   import { allocationNotice, MOVE_COPY as M, previewRefusal, saveAgain, saveRefusal, type RefusalWords } from './copy-move';
   import { changedRows, chartOrder, homeOf, movesWith, placesFor, previewMove, saveMove, type MovePreview } from './move';
@@ -45,6 +46,8 @@
   const rows = list.accounts;
   // svelte-ignore state_referenced_locally
   const places = placesFor(rows, acct, targets, systemKeys);
+  // The chart's rows above the places offered: the tree's parents (K3), drawn and never chosen.
+  const treeRows = chartParents(rows);
   const parent = rows.find((r) => r.id === acct.parentId) ?? null;
   const home = homeOf(rows, acct);
   const category = acct.group !== '';
@@ -158,6 +161,7 @@
         id="mv-under"
         label={M.under}
         items={places.offered}
+        parents={treeRows}
         dimmed={places.left}
         value={parentId}
         onchoose={choose}

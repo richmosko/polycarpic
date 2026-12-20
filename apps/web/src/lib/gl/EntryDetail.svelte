@@ -48,7 +48,7 @@
     {#each blocksOf(state.entry, asOf, withWho) as b (b.key)}
       <div class="trail-label">{b.label}</div>
       {#each debitFirst(b.lines) as leg, i (i)}
-        <div class="trail-row" class:is-cr={leg.side === 'credit'} class:struck={b.struck} class:has-tag={leg.taxTag !== null} data-testid="entry-leg">
+        <div class="trail-row" class:trail-row-cr={leg.side === 'credit'} class:struck={b.struck} class:has-tag={leg.taxTag !== null} data-testid="entry-leg">
           <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
           {#if leg.taxTag}
             <span class="trail-acct"><AcctPath path={leg.path} /><span class="acct-tag-line" data-testid="leg-tax">{leg.number} · {tagName(leg.taxTag)}</span></span>

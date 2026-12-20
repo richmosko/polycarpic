@@ -29,7 +29,7 @@
   import './chart-deep.css';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
-  import { groupHasChildren, INDENT_STEP, isBare, isSubgroup, marked as markParts, matchSpans, nameIndent, pathOf, rowsOf, tagsFor } from './view';
+  import { groupHasChildren, INDENT_STEP, isBare, lockOf, isSubgroup, marked as markParts, matchSpans, nameIndent, pathOf, rowsOf, tagsFor } from './view';
   import { allClosed, countsUnder, keepClosed, keptClosed, startClosed, visibleRows } from './tree';
   import { CHART_COPY as G } from '../gl/copy';
   import { chartFigure, computedFigure, computedLabels, equityExtra, equityTail, nothingPosted, rangeText } from '../gl/figures';
@@ -191,7 +191,7 @@
   }
 
   // The lock reads the system row as `listOf` derives it from the server's own predicate, so a viewer sees the owner's locks (POLY-258, K10).
-  const lock = (a: CategoryAccount): string | null => (a.systemKey === 'legacy_expenses' ? C.lockedLegacy : a.systemKey ? C.lockedGains : null);
+  const lock = (a: CategoryAccount): string | null => ({ legacy: C.lockedLegacy, gains: C.lockedGains, none: null })[lockOf(a) ?? 'none'];
   const parentOf = (a: CategoryAccount) => list?.accounts.find((p) => p.id === a.parentId) ?? null;
   const muted = (a: CategoryAccount) => a.inactive || (a.group === '' && a.parentId !== null && ((a.storedKey ?? null) !== null || a.custodial !== null));
   // POLY-206: balances. Each row's figure is read under its parent by id; the two computed lines follow the last row under Equity.

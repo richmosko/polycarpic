@@ -613,6 +613,7 @@
             {entityId}
             {entity}
             accounts={data.accounts}
+            accountParents={data.accountParents}
             oncorrectimport={correctImport}
             onquickdone={(row, r) => void importCorrected(row, r)}
             onungroup={ungroup}
@@ -690,6 +691,7 @@
       {entity}
       row={imported.row}
       accounts={data.accounts}
+            accountParents={data.accountParents}
       refused={imported.refused}
       pick={imported.pick}
       markDescription={imported.markDescription}
@@ -708,6 +710,7 @@
       row={ungrouping}
       rows={data.posted.filter((r): r is PostedRow => r.kind === 'imported')}
       accounts={data.accounts}
+            accountParents={data.accountParents}
       onclose={() => (ungrouping = null)}
       ondone={(r) => void ungrouped(ungrouping!, r)}
       returnFocus={() => handOpener}
@@ -721,6 +724,7 @@
     {entity}
     selected={combining}
     accounts={data.accounts}
+            accountParents={data.accountParents}
     onclose={() => (combining = null)}
     ondone={(r) => void combined(combining!, r)}
     returnFocus={() => combineOpener}
@@ -734,6 +738,7 @@
       {entity}
       {role}
       accounts={data.accounts}
+            accountParents={data.accountParents}
       {waiting}
       {busy}
       {refusal}

@@ -114,7 +114,7 @@
 
 {#snippet legs(list: Leg[], struck = false)}
   {#each debitFirst(list) as leg, i (i)}
-    <div class="trail-row" class:is-cr={leg.side === 'credit'} class:struck class:has-tag={!leg.bank && leg.number}>
+    <div class="trail-row" class:trail-row-cr={leg.side === 'credit'} class:struck class:has-tag={!leg.bank && leg.number}>
       <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
       {#if !leg.bank && leg.number}
         <span class="trail-acct"><AcctPath path={leg.path} /><span class="acct-tag-line">{leg.number}{#if leg.taxTag}{' · '}{tagName(leg.taxTag)}{/if}</span></span>

@@ -23,10 +23,10 @@
 /* The journal form (POLY-242, DESIGN screen.css): every debit first at the left edge, then every credit indented one step, each in the order
    entered; the amount in its own Debit or Credit column, with no sign. Narrower than 560px (a phone, the popover), the empty column drops. */
 .txn .correction-trail .trail-row { container: acct-row / inline-size; }
-.txn .correction-trail .trail-row.is-cr { padding-left: 24px; }
+.txn .correction-trail .trail-row.trail-row-cr { padding-left: 24px; }
 .txn .correction-trail .trail-row > .trail-dr, .txn .correction-trail .trail-row > .trail-cr { flex: none; width: 11ch; margin-left: 4px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
-  .txn .correction-trail .trail-row.is-cr { padding-left: 16px; }
+  .txn .correction-trail .trail-row.trail-row-cr { padding-left: 16px; }
 }
 @container acct-row (max-width: 560px) {
   .txn .correction-trail .trail-row > .trail-dr, .txn .correction-trail .trail-row > .trail-cr { width: auto; }
