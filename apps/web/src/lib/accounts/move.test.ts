@@ -212,6 +212,6 @@ describe('homeOf under five top levels', () => {
   it('Expenses, left out as kept, says what it holds  [red if: it reads "their own entries"]', () => {
     const exp = { ...five[0]!, storedKey: 'expenses' };
     const p = placesFor([exp, ...five.slice(1)], five[2]!, { offered: [], left: [{ id: 'exp', reason: 'kept' }] }, new Map());
-    expect(p.left.find((x) => x.id === 'exp')?.why).toBe('Kept by the books for the three expense groups, so nothing goes under it.');
+    expect(p.left.find((x) => x.id === 'exp')?.why).toBe('Kept by the books for the three expense groups, so nothing goes under it directly.');
   });
 });
