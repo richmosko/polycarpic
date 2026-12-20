@@ -49,6 +49,7 @@ const one = (key: string) => {
   return got[0]!;
 };
 const kids = (key: string) => one(key).children.map((c) => c.key);
+const one2 = <T,>(t: readonly PickerNode<T>[], key: string) => walk(t).filter((n) => n.key === key)[0]!;
 
 describe('the tree from ids (K3)', () => {
   it('five top levels, each a node that cannot be chosen, in number order; Expenses holds the three expense groups  [red if: a top level is drawn another way, or the groups are top levels]', () => {
@@ -144,6 +145,36 @@ describe('the open list (K4)', () => {
     expect([...startOpenKeys(tree(), null, '2000')]).toEqual(['g2000']);
     expect(startOpenKeys(tree(), null, null).size).toBe(0);
     expect(startOpenKeys(tree(), 'gone', null).size).toBe(0);
+  });
+});
+
+// Lead ruling 2026-12-20: the five top levels are always drawn. One with nothing to choose opens to one muted line that is not a row to choose;
+// a lower parent with nothing to choose under it is not drawn at all.
+describe('a top level with nothing to choose (lead ruling)', () => {
+  const noLiab = ITEMS.filter((i) => i.group.number !== '2000');
+  const parentsPlus = [...PARENTS, r('empty', 'grp-liv', '7600', 'Travel', G.liv)];
+  const t = () => pickerTree(noLiab, parentsPlus);
+  it('still draws all five top levels, the empty one with count 0 and nothing to choose  [red if: a top level without accounts disappears]', () => {
+    expect(t().map((n) => [n.key, n.name, n.count, n.item])).toEqual([
+      ['g1000', 'Assets', 3, null],
+      ['g2000', 'Liabilities', 0, null],
+      ['g3000', 'Equity', 1, null],
+      ['g4000', 'Income', 1, null],
+      [EXPENSES_KEY, EXPENSES_CAP, 12, null],
+    ]);
+    expect(one2(t(), 'g2000').children).toEqual([]);
+  });
+  it('opened, it shows one muted line that is not choosable and is not a parent; closed, none  [red if: the empty line can be chosen, or the top level opens to nothing]', () => {
+    const lines = visibleLines(t(), new Set(['g2000']));
+    const at = lines.findIndex((l) => l.key === 'g2000');
+    const empty = lines[at + 1]!;
+    expect(empty).toMatchObject({ key: 'g2000:empty', level: 1, parent: false, open: false, choosable: false, empty: true });
+    expect(lines.filter((l) => l.empty)).toHaveLength(1);
+    expect(lines.filter((l) => l.choosable).map((l) => l.key)).not.toContain('g2000:empty');
+    expect(visibleLines(t(), new Set()).some((l) => l.empty)).toBe(false);
+  });
+  it('a lower parent with nothing to choose under it is not drawn  [red if: 7600 Travel shows with no accounts]', () => {
+    expect(walk(t()).some((n) => n.key === 'empty')).toBe(false);
   });
 });
 
