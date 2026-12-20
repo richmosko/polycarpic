@@ -37,9 +37,12 @@ export function generateConfig(layers, opts = {}) {
   // Exact paths only, in the two mode-'all' packages; anything else fails closed here rather than widening the exemption.
   const dynamicExecuteExempt = layers.dynamicExecuteExempt ?? [];
   if (!Array.isArray(dynamicExecuteExempt)) throw new Error('layers.json dynamicExecuteExempt must be an array of exact paths.');
+  // Seceng ruling Addendum 1: form first, then scope; the first message that applies is thrown.
   for (const f of dynamicExecuteExempt) {
-    if (typeof f !== 'string' || /[*?[\]{}!]/.test(f)) throw new Error(`layers.json dynamicExecuteExempt: ${JSON.stringify(f)} must be an exact path, with no glob character.`);
-    if (!f.startsWith('packages/db/') && !f.startsWith('packages/auth/')) throw new Error(`layers.json dynamicExecuteExempt: ${f} is outside packages/db/ and packages/auth/.`);
+    const e = JSON.stringify(f);
+    const exact = typeof f === 'string' && f !== '' && !/[*?[\]{}!\\]/.test(f) && !f.startsWith('/') && f.split('/').every((seg) => seg !== '' && seg !== '.' && seg !== '..');
+    if (!exact) throw new Error(`layers.json dynamicExecuteExempt: ${e} is not an exact repo-relative path (no glob, no backslash, no leading /, no . or .. or empty segment).`);
+    if (!f.startsWith('packages/db/') && !f.startsWith('packages/auth/')) throw new Error(`layers.json dynamicExecuteExempt: ${e} is outside packages/db/ and packages/auth/.`);
   }
 
   const elements = names.map((n) => ({ type: n, pattern: `${pk[n].dir}/**`, partialMatch: false }));
