@@ -1,7 +1,7 @@
 ---
 id: POLY-254
 title: Teammate memory writes refused
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -30,3 +30,9 @@ seceng wrote into its worktree copy and the lead copied the file at teardown; th
 ## Notes
 
 Candidate routes: (a) teammates write in the worktree copy and the lead copies at teardown (works today, as seceng did); (b) allow the shared folder for teammates. Route (a) keeps the worktree boundary whole. Related: POLY-224 (shell-write gap), POLY-236.
+
+## Comments
+
+### @team-lead — 2026-12-20
+
+Feature started. Branch: `feature/poly-254-teammate-memory-writes`.
