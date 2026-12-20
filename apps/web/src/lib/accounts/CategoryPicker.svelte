@@ -241,6 +241,14 @@
     void order.length;
     if (open && list) measure();
   });
+  // The list's height changes as parents open and close and as text is typed: fit it in its box again, as when it opened.
+  let pop = $state<HTMLElement | null>(null);
+  $effect(() => {
+    void openKeys;
+    void hits.length;
+    if (!open || !pop) return;
+    void tick().then(() => pop?.dispatchEvent(new Event('toggle')));
+  });
   const nodeLabel = (n: PickerNode<PickerItem>) => (n.key === EXPENSES_KEY && !n.item ? n.name : `${n.number} ${n.name}`);
   const keysHint = 'Type to search by name or number. Arrow keys move through the list; Right opens a group, Left closes it; Enter chooses an account.';
 </script>
@@ -320,6 +328,7 @@
     <div
       class="pk-pop border-border bg-card {inline ? '' : 'absolute z-30'} {popClass ?? 'mt-1 w-full max-w-[calc(100vw-3rem)] md:min-w-[22rem]'} flex flex-col rounded-md border shadow-lg"
       role="presentation"
+      bind:this={pop}
       style:--step-wide="{PICKER_STEP.wide}px"
       style:--step-phone="{PICKER_STEP.phone}px"
       use:fitInBox={!inline}
