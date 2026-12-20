@@ -153,6 +153,49 @@ class LoopIssueFromAgentNameTests(unittest.TestCase):
         self.assertEqual(f("qa-engineer-0231", ROSTER, "POLY"), "POLY-231")
 
 
+class SuffixBoundsTests(unittest.TestCase):
+    """Security read F2 (security-read.md @ debb86b68): the suffix is 1-9
+    ASCII digits. A huge suffix must not raise (it would stop the flush)."""
+
+    def test_a_suffix_of_thousands_of_digits_names_no_loop_and_does_not_raise(self):
+        self.assertIsNone(loopkey().loop_issue_from_agent_name("qa-engineer-" + "7" * 5000, ROSTER, "POLY"))
+
+    def test_ten_digits_is_past_the_bound_and_nine_is_inside_it(self):
+        f = loopkey().loop_issue_from_agent_name
+        self.assertIsNone(f("qa-engineer-1234567890", ROSTER, "POLY"))
+        self.assertEqual(f("qa-engineer-123456789", ROSTER, "POLY"), "POLY-123456789")
+
+    def test_non_ascii_digits_name_no_loop(self):
+        self.assertIsNone(loopkey().loop_issue_from_agent_name("qa-engineer-\u0662\u0663\u0661", ROSTER, "POLY"))
+
+
+class OpenLoopIdShapeTests(unittest.TestCase):
+    """Security read F1: an open-loop id reaches a committed row's `issue`
+    (lead-single), so only `<prefix>-<digits>` ids are returned. The checkout
+    also holds a free-text `id:` and a stray non-id file, both in-progress."""
+
+    def test_only_prefix_digit_ids_are_open_loops(self):
+        root = helpers.make_empty_tmp_dir(self)
+        git(root, "init", "-q", "-b", "main")
+        git(root, "config", "user.email", "t@example.com")
+        git(root, "config", "user.name", "t")
+        data_dir = make_data_dir(root)
+        write_issue(data_dir, "POLY-901", "backlog")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "seed")
+        git(root, "checkout", "-q", "-b", "feature/poly-901-a")
+        write_issue(data_dir, "POLY-901", "in-progress")
+        stray = (data_dir / "issues" / "POLY-901.md").read_text(encoding="utf-8")
+        (data_dir / "issues" / "POLY-907.md").write_text(stray.replace("id: POLY-901", "id: free text <b>"), encoding="utf-8")
+        (data_dir / "issues" / "notes.md").write_text(stray.replace("id: POLY-901\n", ""), encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "901 started, plus two malformed files")
+        got = loopkey().open_loop_ids(data_dir, prefix="POLY")
+        self.assertIn("POLY-901", got)
+        for i in got:
+            self.assertRegex(i, r"\APOLY-[0-9]+\Z")
+
+
 # open_loop_ids: read from git refs since architect review F1; pinned through
 # the receiver tests below (ReceiverLoopsOnSeparateBranchesTests and its
 # remote-only variant), not through a working-tree data dir.
@@ -216,6 +259,13 @@ class TwoOverlappingLoopsReaderTests(unittest.TestCase):
         self.assertEqual(cairn.token_actuals(self.data_dir, "POLY-902")["rules"],
                          {"agent-suffix": 2, "fallback": 1, "lead-single": 0, "legacy": 0})
 
+    def test_rule_tokens_say_how_much_of_the_figure_each_rule_produced(self):
+        # Architect review F4: row counts alone do not weigh the figure.
+        rt = cairn.token_actuals(self.data_dir, "POLY-901")["rule_tokens"]
+        self.assertEqual({k: v for k, v in rt.items() if v}, {"agent-suffix": 1_110, "lead-single": 1, "legacy": 1_000_000_000})
+        rt2 = cairn.token_actuals(self.data_dir, "POLY-902")["rule_tokens"]
+        self.assertEqual({k: v for k, v in rt2.items() if v}, {"agent-suffix": 110_000, "fallback": 1_000_000})
+
     def test_lead_shared_rows_are_in_no_loop_total(self):
         r = cairn.token_actuals(self.data_dir, "lead-shared")
         self.assertIsNone(r["tokens"], "a lead-shared row must never be read as a loop's spend")
@@ -267,7 +317,7 @@ class TwoOverlappingLoopsScorecardTests(unittest.TestCase):
         text = loop_stats.format_scorecard(self.card)
         rules_lines = [l for l in text.splitlines() if l.startswith("rules:")]
         self.assertEqual(len(rules_lines), 1, text)
-        for part in ("agent-suffix=3", "lead-single=1", "legacy=1"):
+        for part in ("agent-suffix=3 (1110 tokens)", "lead-single=1 (1 tokens)", "legacy=1 (1000000000 tokens)"):
             self.assertIn(part, rules_lines[0])
         self.assertNotIn("fallback", rules_lines[0], "a rule that produced no row is not listed")
         self.assertIn("lead, shared across 3 loops:", text)

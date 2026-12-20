@@ -75,6 +75,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -84,6 +85,8 @@ from pathlib import Path
 from typing import Optional
 
 import helpers  # noqa: F401
+
+import cairn
 
 SCRIPT_PATH = helpers.CAIRN_DIR / "otel_receiver.py"
 FIXTURES = helpers.FIXTURES_DIR / "otlp"
@@ -251,6 +254,72 @@ class PrivacyAllowListTests(unittest.TestCase):
                  ALLOWED_LINE_KEYS_ORDERED + ("loop_key", "loops")),
                 f"got key order {keys}",
             )
+
+    # Security read F3 (process/cairn/reviews/POLY-265/security-read.md @ debb86b68):
+    # the pin checks the new fields' values, not only the key order.
+    def _assert_line_values(self, lines, prefix):
+        from cairnlib import loopkey
+        issue_re = re.compile(rf"{re.escape(prefix)}-[0-9]+")
+        for line in lines:
+            if "loop_key" in line:
+                self.assertIn(line["loop_key"], loopkey.LOOP_KEYS, line)
+            if "loops" in line:
+                self.assertIs(type(line["loops"]), int, line)
+                self.assertEqual(line.get("loop_key"), "lead-shared", line)
+            issue = line["issue"]
+            self.assertTrue(
+                issue_re.fullmatch(issue) or issue in ("lead-shared", "main") or issue.startswith("milestone:"),
+                f"issue value {issue!r} is not an id, lead-shared, main or a milestone bucket",
+            )
+
+    def test_new_field_values_are_closed_set_on_a_plain_ingest(self):
+        out_path = helpers.make_empty_tmp_dir(self) / "token-usage.jsonl"
+        result = ingest("basic.json", out_path)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        lines = read_jsonl(out_path)
+        self.assertTrue(lines)
+        self.assertTrue(all("loop_key" in l for l in lines), "every new otel line carries loop_key")
+        # No --repo-root: the receiver resolves the prefix of the repo it lives in.
+        prefix = cairn.load_config(SCRIPT_PATH.resolve().parents[2] / "process" / "cairn")["prefix"]
+        self._assert_line_values(lines, prefix)
+
+    def test_a_lead_shared_line_passes_the_same_key_order_and_value_pins(self):
+        # Two open loops, each on its own feature branch (architect F1), the
+        # checkout on the second; the lead's session then writes lead-shared.
+        repo = make_repo_on_branch(self, "main")
+        data_dir = repo / "process" / "cairn"
+        (data_dir / "issues").mkdir(parents=True)
+        (data_dir / "config.yml").write_text(
+            "prefix: POLY\nport: 8766\ndata_dir: process/cairn\nboard:\n"
+            "  columns: [backlog, todo, in-progress, in-review, done]\n  swimlane: milestone\n", encoding="utf-8")
+
+        def issue(i, status):
+            (data_dir / "issues" / f"{i}.md").write_text(
+                f"---\nid: {i}\ntitle: t\nstatus: {status}\nmilestone: null\nparent: null\nblocked_by: []\n"
+                "assignee: null\nlabels: []\npriority: null\npr: null\ncreated: 2026-12-20\nupdated: 2026-12-20\n---\n",
+                encoding="utf-8")
+
+        issue("POLY-901", "backlog")
+        issue("POLY-902", "backlog")
+        _run_git(repo, "add", "-A")
+        _run_git(repo, "commit", "-q", "-m", "seed")
+        for i, branch in (("POLY-901", "feature/poly-901-a"), ("POLY-902", "feature/poly-902-b")):
+            _run_git(repo, "checkout", "-q", "main")
+            _run_git(repo, "checkout", "-q", "-b", branch)
+            issue(i, "in-progress")
+            _run_git(repo, "commit", "-q", "-am", f"{i} started")
+        out_path = helpers.make_empty_tmp_dir(self) / "token-usage.jsonl"
+        result = ingest("role_resolver_lead_session.json", out_path, repo_root=repo,
+                        transcripts_dir=RoleResolutionTests.TRANSCRIPTS_DIR)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        lines = read_jsonl(out_path)
+        shared = [l for l in lines if l.get("loop_key") == "lead-shared"]
+        self.assertTrue(shared, f"no lead-shared line: {lines}")
+        self.assertEqual({l["loops"] for l in shared}, {2})
+        for keys in read_jsonl_raw_order(out_path):
+            self.assertIn(tuple(keys), (ALLOWED_LINE_KEYS_ORDERED + ("loop_key",),
+                                        ALLOWED_LINE_KEYS_ORDERED + ("loop_key", "loops")), keys)
+        self._assert_line_values(lines, "POLY")
 
     def test_source_is_always_the_literal_string_otel(self):
         out_dir = helpers.make_empty_tmp_dir(self)
