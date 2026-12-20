@@ -15,15 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**In progress, three parallel loops started 2026-12-20 (milestone `POLY-D`), each driven to an open PR; the merges wait for the Principal:**
-
-- **POLY-252** with **POLY-264** (Unit runs clash over the Vite cache; CI: print-pdf cleanup test flakes) — branch `feature/poly-252-test-flakes-vite-and-print-pdf`; goal: ten full parallel unit runs pass and the print-pdf cleanup test has a named cause and holds on CI.
-- **POLY-231** (Board: milestone lane order) — merged 2026-12-20 via PR [#271](https://github.com/richmosko/polycarpic/pull/271); no doc changes; one follow-up goes on POLY-187.
-- **POLY-254** (Teammate memory writes refused) — branch `feature/poly-254-teammate-memory-writes`; goal: one supported route for a teammate to save a memory that survives teardown.
+_None. Three parallel loops of milestone `POLY-D` merged 2026-12-20, no doc changes: POLY-254 (Teammate memory writes refused) via PR [#270](https://github.com/richmosko/polycarpic/pull/270), the shell half of its third criterion on POLY-224; POLY-252 with POLY-264 (Unit runs clash over the Vite cache; CI: print-pdf cleanup test flakes) via PR [#272](https://github.com/richmosko/polycarpic/pull/272); POLY-231 (Board: milestone lane order) via PR [#271](https://github.com/richmosko/polycarpic/pull/271); follow-ups go on POLY-187._
 
 - **Before them:** POLY-262 (Chart and picker fixes, holding POLY-239 to 242, 258, 260 and 261) merged 2026-12-20 via PR [#268](https://github.com/richmosko/polycarpic/pull/268) — ARCH 1.72.1, DESIGN 0.70.0, no migration; it closed milestone `POLY-M2c`; follow-ups on POLY-263 and POLY-264.
 
-- **Next:** `POLY-M2b` (Notices & Members), now eight issues with POLY-255 first; POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
+- **Next:** the rest of `POLY-D` on the Principal's grant of 2026-12-20 (POLY-188, POLY-187, POLY-224), then `POLY-M2b` (Notices & Members), now eight issues with POLY-255 first; POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
 
 - **Before it:** POLY-243 (Chart of accounts: five top levels) merged 2026-12-20 via PR [#267](https://github.com/richmosko/polycarpic/pull/267) — ARCH 1.72.0, SECURITY 1.69.0, DESIGN 0.68.1, migration 0067; follow-ups on POLY-257, POLY-258, POLY-259.; read back on staging 2026-12-20 (f882f27, 68 migrations).
 
