@@ -75,7 +75,7 @@ If tests are red, **do not proceed**. Surface the failure and let the user (or Q
 
 ### Commit, pull, and push the metrics branch (POLY-4)
 
-`process/cairn/metrics/` is a nested worktree of the orphan `metrics` branch (never merged — see `process/WORKFLOW.md` → Metrics branch). `test_run_record.py` commits its own `test-runs.jsonl` append after every test run, including the gate run above, but `token-usage.jsonl` (the otel receiver's own flushes) is never committed by any hook — catch it here. Skip silently if the path isn't a worktree yet (nothing to push):
+`process/cairn/metrics/` is a nested worktree of the orphan `metrics` branch (never merged — see `process/WORKFLOW.md` → Metrics branch). `test_run_record.py` commits its own `test-runs.jsonl` append after every test run, including the gate run above, but `token-usage.jsonl` (the otel receiver's own flushes) is never committed by any hook — catch it here. When the path is not a worktree, the block says so and what to do (never a silent skip: the numbers since the last sync then exist on this machine only):
 
 ```bash
 if [ -f process/cairn/metrics/.git ]; then
@@ -85,6 +85,10 @@ if [ -f process/cairn/metrics/.git ]; then
   # --no-rebase: *.jsonl merge=union resolves any concurrent-append conflict automatically.
   git -C process/cairn/metrics pull -q --no-rebase origin metrics
   git -C process/cairn/metrics push origin metrics
+else
+  echo "WARNING: process/cairn/metrics is not a worktree of the metrics branch, so no timings or token records were synced and they exist on this machine only." >&2
+  echo "  Fix, from the main checkout: python3 scripts/cairn/ensure_metrics_worktree.py   (if it fails, the error is in ~/.cache/polycarpic-ensure-metrics.log once the SessionStart line in process/cairn/reviews/POLY-187/settings-line.md is in place)." >&2
+  echo "  The script keeps the old folder (renamed aside to metrics.pre-worktree, never deleted); check its *.jsonl lines reached the branch before the next sync." >&2
 fi
 ```
 
