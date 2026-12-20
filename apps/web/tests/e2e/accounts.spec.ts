@@ -276,17 +276,21 @@ test.describe('the No branch tells the number and lists the places  [D1, D2]', (
     // clipped, a box still has a position: ask the page what is under its centre, before anything scrolls
     const hit = await opts.first().evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!t && (t === el || el.contains(t)); });
     expect(hit, 'the first option is what a click on it would reach (not clipped by the dialog body)').toBe(true);
-    const names = (await opts.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
+    // POLY-262 layout B: a row's accessible name is its name; a number match shows the number beside it (pk-number), never in the name
+    const names = await opts.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
     expect(names.length).toBeGreaterThan(5);
-    for (const want of [/^1000 Assets/, /^1100 Cash and cash equivalents/]) expect(names.some((t) => want.test(t)), String(want)).toBe(true);
+    for (const want of [/^Assets(, |$)/, /^Cash and cash equivalents(, |$)/]) expect(names.some((t) => want.test(t)), String(want)).toBe(true);
     // POLY-209 §5: a number matches from its start, so each other place is found by its own number
-    for (const [n, want] of [['2000', /^\s*2000 Liabilities/], ['3000', /^\s*3000 Equity/], ['4000', /^\s*4000 Income/]] as const) {
+    for (const [n, want] of [['2000', 'Liabilities'], ['3000', 'Equity'], ['4000', 'Income']] as const) {
       await page.getByLabel('Search by name').fill(n);
-      await expect(opts.filter({ hasText: want }).first(), String(want)).toBeVisible();
+      const hit = page.getByRole('treeitem', { name: want, exact: true });
+      await expect(hit, want).toBeVisible();
+      await expect(hit.getByTestId('pk-number'), `${want} shows its number on a number match`).toHaveText(n);
     }
     await page.getByLabel('Search by name').fill('2000');
-    await opts.filter({ hasText: /^\s*2000 Liabilities/ }).first().click();
-    await expect(d.getByRole('combobox', { name: /under/i })).toContainText(/2000 Liabilities/);
+    await page.getByRole('treeitem', { name: 'Liabilities', exact: true }).click();
+    await expect(d.getByRole('combobox', { name: /under/i })).toContainText('Liabilities');
+    await expect(d.getByRole('combobox', { name: /under/i })).not.toContainText('2000');
   });
 });
 

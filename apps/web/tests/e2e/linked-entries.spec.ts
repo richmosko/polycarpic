@@ -83,7 +83,8 @@ test.describe('Adjust balance (#adjust, #adjust-filled, #adjust-invalid, #adjust
     await expect(dialog(page).getByText('Bank Y checking').first()).toBeVisible();
     await expect(dialog(page).getByText('Choose decrease or increase to post.')).toBeVisible();
     await expect(button(page, 'Post adjustment')).toHaveAttribute('aria-disabled', 'true');
-    await expect(dialog(page).getByRole('combobox', { name: 'Other side' })).toContainText('3200 Reconciliation adjustments');
+    await expect(dialog(page).getByRole('combobox', { name: 'Other side' })).toContainText('Reconciliation adjustments');
+    await expect(dialog(page).getByRole('combobox', { name: 'Other side' })).not.toContainText('3200'); // POLY-262 layout B
     const before = await adjustments();
     await button(page, 'Post adjustment').click({ force: true });
     expect(await adjustments(), 'a disabled Post sends nothing').toBe(before);

@@ -81,7 +81,7 @@ test.describe('an owner reviews and posts', () => {
     await open(page, ids().books);
     await button(page, `Review Jan 11 ${D} Amazon, ${M}$42.18`).click();
     await expect(dialog(page).getByText('Review and post')).toBeVisible();
-    await chooseAccount(page, 2, /^1900 Suspense/);
+    await chooseAccount(page, 2, /^Suspense$/); // POLY-262 layout B: the name, no number
     await dialog(page).getByRole('textbox', { name: 'Debit, line 2' }).fill('40.00');
     await expect(dialog(page).getByRole('button', { name: 'Post', exact: true })).toHaveAttribute('aria-disabled', 'true');
     await expect(dialog(page).getByText('Debits and credits must match to post.')).toBeVisible();

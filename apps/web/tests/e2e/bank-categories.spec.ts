@@ -40,7 +40,7 @@ test.describe('an owner reads and maps the bank categories', () => {
     const m = SEL.row(page, BANK(mapped.bank));
     await expect(m).toHaveCount(1);
     await expect(m).toContainText(`${mapped.waiting} waiting`);
-    await expect(SEL.picker(page, mapped.bank)).toContainText(`${mapped.number}`);
+    await expect(SEL.picker(page, mapped.bank)).not.toContainText(`${mapped.number}`); // POLY-262 layout B: names only
     await expect(SEL.picker(page, mapped.bank)).toContainText(mapped.name);
     await expect(SEL.row(page, unmapped.bank)).toContainText(`${unmapped.waiting} waiting`);
     await expect(SEL.row(page, unmapped.bank)).toContainText('Not mapped');
