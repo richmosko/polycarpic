@@ -203,8 +203,8 @@ are pinned by one case list both languages run,
   strings, a prefix first (`POLY-1.2 < POLY-1.10 < POLY-D < POLY-M2 < POLY-M2a <
   POLY-M10`).
 - `milestoneOrder(milestones) -> id[]` — input untouched. Key 1, top down:
-  `in-progress`, `planned` (and any other status), `done`, archived
-  (`archived: true` wins). Key 2 inside a group: after every same-group id its
+  `in-progress`, `planned`, `done`, archived (`archived: true` wins);
+  `paused` and `cancelled` are placed by seams.md and not pinned by these tests. Key 2 inside a group: after every same-group id its
   `after` names; other-group or unknown names ignored. Pinned choice: key 2 and 3
   together are a topological sort that always takes the naturally smallest ready
   milestone. A cycle neither throws nor drops a milestone. The group order is
