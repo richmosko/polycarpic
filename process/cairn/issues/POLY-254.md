@@ -65,3 +65,7 @@ Not decided: how the role is established and how the list is shown; the builder 
 ### @team-lead — 2026-12-20
 
 Lead decision on F6 and F7 of the security review (@ 7c288f986): both are fixed in this loop, neither is accepted. F7: the write refuses to replace a file that appeared in the main folder after the listing run, and says so; it gets a test.
+
+### @team-lead — 2026-12-20
+
+Lead decision on F8 and F9 of the re-review (security-review.md @ 8d049f79e): both are fixed in this loop, and as a class, not case by case. What the fix must achieve: a carried file's name and the text that reaches an index line are held to a stated allowlist of characters (a refusal names the file), so no further Unicode form, line break or control character needs its own rule; and every check still runs before the first write. Each of F8 and F9 gets a test red on 852e3cac6, plus one test that a character outside the allowlist is refused.
