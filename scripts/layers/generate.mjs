@@ -166,11 +166,6 @@ export function generateConfig(layers, opts = {}) {
     rules['poly/no-require-factory'] = 2;
     rules['import-x/no-extraneous-dependencies'] = [2, { packageDir: [path.join(root, e.dir), root], devDependencies: true }];
     cfg.push({ name: `poly/restrictions/${n}`, files: [base(n)], plugins: { poly }, rules });
-    // POLY-188 (seceng ruling §1): the exact paths in layers.json dynamicExecuteExempt skip the EXECUTE check only; SET checks stay on.
-    // Adding an entry is a SECURITY change.
-    if (n === 'db' && dynamicExecuteExempt.length) {
-      cfg.push({ name: 'poly/dynamic-execute-exempt', files: dynamicExecuteExempt, plugins: { poly }, rules: { 'poly/no-session-set': [2, { mode: 'all', dynamicExecute: false }] } });
-    }
     // POLY-191 D56: a package's root named in `serverOnly` is for the listed server files alone, so client code can load only its pure subpath.
     // A later block replaces a rule whole, so it repeats this package's lists and adds the root.
     for (const [root_, importers] of Object.entries(layers.serverOnly?.[n] ?? {})) {
@@ -195,6 +190,12 @@ export function generateConfig(layers, opts = {}) {
         rules: { 'no-restricted-imports': [2, { paths: [...paths, ...webSide], patterns: [...patterns, ...webSidePatterns] }] },
       });
     }
+  }
+
+  // POLY-188 (seceng ruling §1): the exact paths in layers.json dynamicExecuteExempt skip the EXECUTE check only; SET checks stay on.
+  // Pushed after every package's restrictions block, so a packages/auth entry is not overridden by auth's block. Adding one is a SECURITY change.
+  if (dynamicExecuteExempt.length) {
+    cfg.push({ name: 'poly/dynamic-execute-exempt', files: dynamicExecuteExempt, plugins: { poly }, rules: { 'poly/no-session-set': [2, { mode: 'all', dynamicExecute: false }] } });
   }
 
   // POLY-128 R7 (SECURITY C-41, A-39): {@html} is refused in every .svelte file. noInlineConfig makes every inline
