@@ -62,6 +62,11 @@ describe('F1: the app image ships exactly the manifest at /release/infra', () =>
     expect(got.filter((g) => !files.includes(g) && !pg.includes(g)), 'nothing off the manifest (gate-check.sh is host code, shipped by install.sh)').toEqual([]);
   });
 
+  it('the runtime image carries no /app/infra: the app runs nothing from it (POLY-187 row 7)  [red if: the Dockerfile drops its `rm -rf /app/infra`]', () => {
+    const r = sh('docker', ['cp', `${cid}:/app/infra`, '-']);
+    expect(r.code, '/app/infra is in the image').not.toBe(0);
+  });
+
   it('the old path is not the contract: /app/infra holds more than the manifest, and the installed filter refuses it (the mutant `cp of /app/infra`)', () => {
     const tar = sh('docker', ['cp', `${cid}:/app/infra`, '-']);
     if (tar.code !== 0) return; // an image that no longer ships /app/infra is fine
