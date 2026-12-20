@@ -21,22 +21,22 @@ Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the 
 Cut on 2026-12-20 from `process/cairn/reviews/POLY-187/inventory.md`; row numbers are that table's. The earlier checklists are in the git history of this file, and every row of them is in the inventory with its state.
 
 - [ ] Row 2: the host-psql fallback checks for psql >= 16 or is removed.
-- [ ] Row 7: `infra/ci/*` no longer ships in the runtime image beyond what the app runs; seceng has read the diff.
-- [ ] Row 10 (F11): pre-pr checks the image id its own build step produced.
-- [ ] Row 11 (F14): the layers covering step is matched on one line, and the test fixture carries the real step body.
-- [ ] Row 12: the `lint` job has at least 50% headroom over its normal run, or is split.
+- [x] Row 7: `infra/ci/*` no longer ships in the runtime image beyond what the app runs; seceng has read the diff. — Dockerfile `rm -rf /app/infra` (a7f1c2e67); test in `release-bundle.test.ts`; `build.yml` rescan now reads `/release/infra/release/images.env`
+- [x] Row 10 (F11): pre-pr checks the image id its own build step produced. — `infra/ci/pre-pr.mjs` checks the id its build produced; `tests/ci/pre-pr-image-id.test.ts`
+- [x] Row 11 (F14): the layers covering step is matched on one line, and the test fixture carries the real step body. — one-line match in `pre-pr.mjs`; fixture carries the real two-line body; red on the old matcher (2 failed), green now
+- [x] Row 12: the `lint` job has at least 50% headroom over its normal run, or is split. — lint cap 15 min (7 m 51 s normal, +91%); `ci-workflow.test.ts` pins it
 - [ ] Row 13: a test makes the provision build time out first and shows the retry.
 - [ ] Row 14 (sweep): every elapsed-time assertion under `scripts/cairn/tests/` and `tests/` has 10x over its measured figure or is replaced by a count of work.
 - [ ] Row 15: the self-stop margin figure goes where a script can collect it, or the line is dropped.
-- [ ] Row 16: `/finish-feature` says what to do when the metrics folder is not a worktree; the hook line for the Principal is written down.
+- [x] Row 16: `/finish-feature` says what to do when the metrics folder is not a worktree; the hook line for the Principal is written down. — skill warns and says what to do; the hook line is in `process/cairn/reviews/POLY-187/settings-line.md`
 - [ ] Row 18: the gitleaks "leading v" test no longer sits at its time limit on the Mac.
-- [ ] Row 23: the weekly `renovate-check` failure is diagnosed, and fixed or made to name the package.
+- [x] Row 23: the weekly `renovate-check` failure is diagnosed, and fixed or made to name the package. — diagnosed by instrumenting: the failure now names each problem entry (red first); cause shown by the next weekly run
 - [ ] Row 24: the two older db files reset their role; the `sql` helper's header warns of the session and the blocked event loop.
-- [ ] Row 27: `check_dist_freshness.py` says to install the dashboard's packages when they are absent.
+- [x] Row 27: `check_dist_freshness.py` says to install the dashboard's packages when they are absent. — `check_dist_freshness.py` names `npm ci --ignore-scripts`; red first
 - [ ] Row 30: the signed-in case of `hooks.server.remote.test.ts` names a gated path.
 - [ ] Row 42: the e2e worker address stride has a test at its edge.
-- [ ] Row 52: the comment in `token-chart-logic.ts` states the milestone order, with the dashboard output rebuilt.
-- [ ] Rows 4 and 31: WORKFLOW names the browser-suite runner per stage and the backup suite as CI-only.
+- [x] Row 52: the comment in `token-chart-logic.ts` states the milestone order, with the dashboard output rebuilt. — comment states the board's order (POLY-231); dist rebuilt byte-identical
+- [x] Rows 4 and 31: WORKFLOW names the browser-suite runner per stage and the backup suite as CI-only. — `process/WORKFLOW.md` pre-PR gate, two bullets
 
 ## Comments
 
