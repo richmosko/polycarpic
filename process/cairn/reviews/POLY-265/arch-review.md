@@ -1,0 +1,48 @@
+# POLY-265 architect review of build 8c48a00b4
+
+Read against `cause.md` (key and the lead's three conditions) and the plan comment on `POLY-265.md`. Ran `python3 scripts/cairn/run_tests.py -p 'test_loopkey*'`: 23 tests, OK. Privacy pin and the walk-app option are seceng's and are not reviewed here.
+
+| # | point | verdict |
+|---|---|---|
+| 1 | attribution key | **F1 (blocking)**, F2, F3 |
+| 2 | old records, rule per figure | F4 |
+| 3 | pool and self-stop grace | pass, with one recommendation |
+| 4 | modularity, TRACKER | F5, F6 |
+
+## 1. The attribution key
+
+**F1, blocking: the open-loop set is read from the lead's checkout, where a second loop's issue is not open.** `otel_receiver._loop_keying` (`scripts/cairn/otel_receiver.py` line 630) calls `open_loop_ids(branch_repo_root / "process" / "cairn")`, which reads the issue files in the lead's main checkout working tree (`cairnlib/loopkey.py` lines 43-58). `/start-feature` sets `status: in-progress` by a commit on the feature branch (`a2ac773d8`); main carries the old status (`git show origin/main:process/cairn/issues/POLY-265.md` reads `status: backlog`). With loops A and B running and the lead's checkout on `feature/A`, B's issue reads `todo`/`backlog` in that tree, so every B teammate fails condition (1) and falls back to the flush branch, which is A. That is the 2026-12-20 fault for the loop the lead is not standing on, now labelled `fallback` rather than fixed. The receiver test does not reach it: `ReceiverTwoOverlappingLoopsTests.setUp` (`tests/test_loopkey.py` lines ~325-340) seeds POLY-901 and POLY-902 both in-progress in one commit on main and then branches.
+Second effect, same seam: `POLY-224` is `in-review` on main today (merged with stage 2 named), so it counts as an open loop in every tree. Right now the open set is {POLY-224, POLY-265}, and every lead row of this loop goes to `lead-shared`; `lead-single` is unreachable while any parked in-review issue exists.
+Fix (one form): an issue is an open loop when a ref `refs/heads/feature/<id-lower>-*` or `refs/remotes/origin/feature/<id-lower>-*` exists and the issue file at that ref's tip has status in-progress or in-review (`git for-each-ref` once per flush, `git show <ref>:process/cairn/issues/<ID>.md` per branch). That takes status from the branch that owns it and drops an in-review issue with no live branch. Test: the two loops' in-progress commits on two separate branches, the checkout on one, and an in-review issue on main with no branch; expected rows: both loops `agent-suffix`, the lead `lead-shared` with `loops: 2`.
+
+**F2: name shapes the tests do not pin.** `_SUFFIX_RE` (`loopkey.py` line 29) gives the right answer for each, by reading, but no row holds it: `implementation-lead-265b` (a sub-issue letter) -> no match -> fallback; `qa-engineer-231-2` -> stem `qa-engineer-231` not in roster -> fallback; `qa-engineer-0231` -> `POLY-231` (the `int()`). qa adds these three rows to `LoopIssueFromAgentNameTests`, expected values as above.
+
+**F3: a session reused across loops.** `agent_name_cache` is per `session.id` (`otel_receiver.py` line 557), so a teammate re-messaged for a second loop keeps its first suffix: its tokens go to the first loop while that one is open, else fallback. The WORKFLOW paragraph (line 263) says how a name is formed but not that a teammate is never carried into another loop. Add that sentence; the pinned-text test follows it.
+
+Pass, by reading: closed then reopened (status is read at every flush, so rows follow the status at that flush); a record at the instant of a status change (credited by the status at the next flush, at most one interval later, per condition 1 as the lead worded it); the lead's rows on a shared line in no loop's total (`actuals.py` line 85 drops `lead-shared` from `token_actuals`; `lead_shared_actuals` reports them; tested). Backfill: `backfill_tokens.py` is unchanged and still resolves teammates through the lead's branch timeline; `close` and `loop-stats` read only `source: otel`, so it does not feed a loop figure. See F6 for saying so.
+
+## 2. Old records
+
+Behaviour unchanged for rows without `loop_key`: they pass the same filters and count as `legacy`; the `lead-shared` exclusion touches only keyed rows. Pass on behaviour.
+
+**F4: the rule line counts rows, not the figure.** `token_actuals` returns `rules` as row counts (`actuals.py` line 97) and `format_scorecard` prints `rules: agent-suffix=n, legacy=m` (`loop_stats.py` lines 867-869). Rows differ in size by orders of magnitude, so "40 agent-suffix rows, 3 legacy rows" does not say how much of the cost came from which rule. Carry tokens per rule (and cost per rule where priced) beside the count, and print the per-agent token figures' rule too, or state on the card that `rules` covers the cost line only.
+
+## 3. The pool and the self-stop grace
+
+Pool: 4 is a sound pick from run 50695547521 (4.48 s against 4.44 s at 8, inside the spread). Pass.
+
+Grace: the 10 s `INSIDE_WINDOW_GRACE` does not depend on the pool. The self-stop tests run a fake engine in a throwaway root of a few commits (`helpers.copy_engine`), so their flush's milestone lookup is on that root, never on this repo's history; the 4.5 s cold figure the new comment cites (`tests/test_otel_receiver_self_stop.py` lines 117-118) does not apply to them. The production default (`DEFAULT_GRACE_PERIOD_SECONDS = 10.0`, `otel_receiver.py` line 230) is the wait for the exporter's last batch, also not the pool.
+
+Recommendation (one): keep 10 s as the test's wall budget, drop the POLY-265 sentence from the comment, and turn the `remaining >= 1.0` time assertion (test line ~675) into an ordering check: the in-window `--status` reads running **and** the self-stop log line is not yet written when it returns (the log line already carries a `registry drained at` timestamp to compare). The 2x margin on a runner seen 17x slower is then no longer a gate; elapsed stays in the failure message only.
+
+## 4. Modularity and the tracker spec
+
+The key is its own module (`cairnlib/loopkey.py`) with its own test file; `cairn.py` is not touched. Pass. `measure_pool.py` is a measuring tool, not a module; keeping it is fine.
+
+**F5: `lead-shared` shows as an issue bar on the dashboard.** `_token_bucket_kind` (`cairnlib/tokens.py` lines 146-156) returns `issue` for anything not `main` or `milestone:`, so `/api/tokens` ranks `lead-shared` with real issues. Give it its own kind (or `main`'s muted treatment) and a test row.
+
+**F6: `process/TRACKER.md` describes token records and is not updated.** It says attribution is branch-first (line 92) and the schema is 12 keys (line 78). State the suffix key, the open-loop source (as fixed under F1), the `loop_key`/`loops` fields, the `lead-shared` line, that backfill rows are not keyed, and that the key is prospective only for `otel` rows (line 114's rule).
+
+## Owners
+
+F1, F3 text, F4, F5, F6: implementation-lead-265. F1 test, F2 rows, F5 test: qa-engineer-265.
