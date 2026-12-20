@@ -1,13 +1,21 @@
 ---
 id: POLY-188a
 title: Lint 2: ruling and review
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-188
 blocked_by: []
 assignee: seceng
 paths: [packages/**, apps/**, tests/**, scripts/layers/**, infra/ci/**, infra/postgres/**, .github/workflows/**, layers.json, eslint.config.js, package.json, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, docs/SECURITY/**, docs/ARCH/**, process/cairn/reviews/POLY-188/**, process/cairn/issues/**]
-labels: []
+stage: review
+estimate.cost_usd: "8.00"
+estimate.gate_cycles: 2
+actual.cost_usd: "3.5625"
+actual.tokens: 9419183
+actual.gate_cycles: 5
+actual.wall_clock: 24
+ratio: "0.45"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20
