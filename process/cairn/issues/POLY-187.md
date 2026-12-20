@@ -165,3 +165,15 @@ Decisions:
 - Row 31: the backup container suite is named CI-only in the gate list, with the rule that a chart or seed change reads `ledger-seed.ts`.
 - Row 16: the hook line in `.claude/settings.json` is the Principal's own commit; the builder writes the exact line into the review folder and changes only the skill.
 - Moved out: rows 45, 35 and row 14's pool measurement to POLY-265; rows 1, 5, 40, 41 and every watch row to POLY-266.
+
+### @team-lead — 2026-12-20
+
+Builder notes for devops-engineer's rows (Light tier; CI is the check, the lead reads the diff):
+- Per row: change the test with the code, show a new test red first where a red is possible, tick the row's criterion with its proof.
+- Row 7: report the sha of the Dockerfile change alone; the lead sends that diff to seceng before the PR.
+- Row 16: write the exact `.claude/settings.json` hook line the Principal would commit into `process/cairn/reviews/POLY-187/settings-line.md`; settings.json itself is not edited.
+- Row 23: read the failing run with `gh` first; if the fix is not small, make the failure name the package and stop there.
+- Row 12: prefer headroom over a split unless the numbers say otherwise; state INFRA's text if INFRA names the cap.
+- Rows 4 and 31: WORKFLOW texts; send them to the lead if the file is refused.
+- qa-engineer-187's files (rows 2, 13, 14 sweep, 15, 18, 24, 30, 42) are not touched; settle any overlap with qa directly.
+- CI runs on a PR or a dispatch, never on a push: batch pushes, one dispatch at a time, tell qa before dispatching. The lead opens the PR.
