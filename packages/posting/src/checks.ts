@@ -188,6 +188,8 @@ export interface EntryAccountDTO {
   groupNumber: string;
   groupName: string;
   depth: number;
+  /** POLY-262 K3: the stored parent; the picker builds its tree from ids, never from `path`. */
+  parentId: string | null;
 }
 
 export interface PostedRow {
@@ -237,6 +239,19 @@ export interface PostableAccount {
   groupNumber: string;
   groupName: string;
   depth: number;
+  /** POLY-262 K3: the stored parent; the picker builds its tree from ids, never from `path`. */
+  parentId: string;
+}
+
+/** POLY-262 K3: an in-between parent of a postable account; a node in the picker that cannot be chosen. */
+export interface PickerParent {
+  id: string;
+  parentId: string;
+  number: string;
+  name: string;
+  groupNumber: string;
+  groupName: string;
+  depth: number;
 }
 
 export interface ReviewList {
@@ -248,6 +263,8 @@ export interface ReviewList {
   canPost: boolean;
   /** Empty for a viewer. */
   accounts: PostableAccount[];
+  /** POLY-262 K3: the parents between `accounts` and their group, which cannot be chosen; never merged into `accounts`. Empty for a viewer. */
+  accountParents: PickerParent[];
   /** A manager's, for New journal entry's picker; empty for a viewer (POLY-211 §2.3). */
   entryAccounts: EntryAccountDTO[];
 }

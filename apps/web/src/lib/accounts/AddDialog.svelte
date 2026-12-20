@@ -6,7 +6,7 @@
   import Frame from '../connections/Frame.svelte';
   import { createAccount, type AccountAnswer } from './api';
   import { ACCT_COPY as C, CONTRA_COPY as K, tagGloss, tagName } from './copy';
-  import { placeIn } from './picker';
+  import { chartParents, placeIn } from './picker';
   import ContraField from './ContraField.svelte';
   import { COUNTS_COPY, HELD_COPY, NATURE_NAMES } from './copy-manage';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
@@ -46,7 +46,7 @@
   let held = $state<'yes' | 'no' | null>(asked ? (start?.add?.preselect === 'custodial' ? 'yes' : start?.add?.preselect === 'ledger' ? 'no' : null) : 'no');
   let under = $state<string | null>(start?.id ?? null);
   const parent = $derived(all.accounts.find((a) => a.id === under) ?? null);
-  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, ...placeIn(all.accounts, a) }));
+  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, parentId: a.parentId, ...placeIn(all.accounts, a) }));
 
   let name = $state('');
   let tag = $state<string | null>(null);
@@ -159,7 +159,7 @@
         </div>
         <div class="flex flex-col gap-1">
           <span id="cat-under-label" class="font-medium">{C.underLabel}</span>
-          <CategoryPicker id="cat-under" label={C.underLabel} listLabel={C.pickerLabel} {items} value={under} onchoose={(v) => (under = v)} disabled={busy} placeholder={C.underPlaceholder} inline />
+          <CategoryPicker id="cat-under" label={C.underLabel} listLabel={C.pickerLabel} {items} parents={chartParents(all.accounts)} value={under} onchoose={(v) => (under = v)} disabled={busy} placeholder={C.underPlaceholder} inline />
           <p class="text-muted-foreground text-xs">{C.underHelp}</p>
           {#if counts}
             <p class="text-muted-foreground m-0 flex items-start gap-1.5 text-xs" data-testid="counts-line">

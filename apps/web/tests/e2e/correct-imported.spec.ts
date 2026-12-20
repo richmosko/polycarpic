@@ -42,7 +42,7 @@ function corrects(page: Page): Request[] {
 async function pick(page: Page, entry: string, leaf: string, how: 'click' | 'dblclick' = 'click'): Promise<void> {
   await rowOf(page, entry).getByRole('button', { name: /^Category: .+\. Change category$/ }).click();
   await typeToFind(page, leaf); // POLY-209 §5
-  const option = page.getByRole('listbox', { name: 'Categories and accounts' }).getByRole('option', { name: new RegExp(leaf) }).first();
+  const option = page.getByRole('tree', { name: 'Categories and accounts' }).getByRole('treeitem', { name: new RegExp(leaf) }).first();
   await (how === 'dblclick' ? option.dblclick() : option.click());
 }
 const confirm = (page: Page) => page.getByRole('dialog', { name: 'Change category?' });
@@ -99,7 +99,7 @@ test.describe('an owner', () => {
     const seen = corrects(page);
     await rowOf(page, enter.entry).getByRole('button', { name: /^Category: .+\. Change category$/ }).click();
     await typeToFind(page, 'Groceries'); // POLY-209 §5
-    await page.getByRole('listbox', { name: 'Categories and accounts' }).getByRole('option', { name: /Groceries/ }).first().focus();
+    await page.getByRole('tree', { name: 'Categories and accounts' }).getByRole('treeitem', { name: /Groceries/ }).first().focus();
     await page.keyboard.press('Enter');
     await sleep(150);
     await page.keyboard.press('Enter');
@@ -212,12 +212,12 @@ test.describe('an owner', () => {
         expect(b.y + b.height, `${what}: opens above the cell`).toBeLessThanOrEqual(cb.y + 1);
       };
       await cell.click();
-      const list = page.getByRole('listbox', { name: 'Categories and accounts' });
+      const list = page.getByRole('tree', { name: 'Categories and accounts' });
       await expect(list).toBeVisible();
       await inside('the picker', list);
       await above('the picker', list);
       await typeToFind(page, 'Restaurants'); // POLY-209 §5: options show once something is typed
-      await list.getByRole('option').first().click(); // any category: the lowest row may already be on Groceries
+      await list.getByRole('treeitem').first().click(); // any category: the lowest row may already be on Groceries
       await expect(confirm(page)).toBeVisible();
       await inside('the confirm', confirm(page));
       if (w > 640) await above('the confirm', confirm(page)); // at 390 the confirm is a bottom sheet
@@ -229,7 +229,7 @@ test.describe('an owner', () => {
     const { network } = ids(); // never saved: its own case aborts the request
     await openPosted(page);
     const seen = corrects(page);
-    const list = page.getByRole('listbox', { name: 'Categories and accounts' });
+    const list = page.getByRole('tree', { name: 'Categories and accounts' });
     const open = () => rowOf(page, network.entry).getByRole('button', { name: /^Category: .+\. Change category$/ }).click();
     const outside = () => page.getByRole('heading', { level: 1 }).first().click();
     await open();
@@ -377,7 +377,7 @@ test.describe('an owner', () => {
     await d.getByRole('textbox', { name: /Debit/ }).first().fill('60.00');
     await d.getByRole('combobox').last().click();
     await typeToFind(page, 'Restaurants'); // POLY-209 §5
-    await page.getByRole('option', { name: /Restaurants/ }).first().click();
+    await page.getByRole('treeitem', { name: /Restaurants/ }).first().click();
     await d.getByRole('textbox', { name: /Debit/ }).last().fill('40.00');
     await expect(d).toContainText('Balanced · $100.00');
     await d.getByRole('button', { name: 'Post correction' }).click();
@@ -404,7 +404,7 @@ test.describe('an owner', () => {
     await expect(d).toContainText(apos(`${grouped.rows.length === 2 ? 'Lines 1 and 2' : `Lines 1 to ${grouped.rows.length}`} are from the bank, so their account, amount and date can’t change.`));
     await d.getByRole('combobox').last().click();
     await typeToFind(page, 'Restaurants'); // POLY-209 §5
-    await page.getByRole('option', { name: /Restaurants/ }).first().click();
+    await page.getByRole('treeitem', { name: /Restaurants/ }).first().click();
     await d.getByRole('button', { name: 'Post correction' }).click();
     await expect(page.getByRole('status')).toContainText(`Corrected JE-${E}`);
     const live = await rows(`SELECT DISTINCT entry_id FROM public.draft WHERE raw_transaction_id IN ('${grouped.rows.join("','")}')`);

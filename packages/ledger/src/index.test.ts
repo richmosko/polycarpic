@@ -20,6 +20,8 @@ test('the export list is exactly the ruled one', () => {
       'journalRefusalGate',
       'lockedLegAccounts',
       'postableAccounts',
+      // POLY-262 K3: the picker's in-between parents
+      'pickerParents',
       'LedgerInputError',
       'LedgerRefused',
       'NATURE_CLASSES',

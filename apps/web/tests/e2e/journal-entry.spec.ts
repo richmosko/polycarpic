@@ -45,7 +45,7 @@ async function entriesNamed(description: string): Promise<number> {
 const chooseAccount = async (page: Page, line: number, option: RegExp) => {
   await dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();
   await typeToFind(page, option); // POLY-209 §5: the grouped picker shows options once something is typed
-  await page.getByRole('option', { name: option }).click();
+  await page.getByRole('treeitem', { name: option }).click();
 };
 /** Fill New journal entry with a three-line entry: expense debited 30.00, asset debited 20.00, income credited 50.00. */
 async function fillThree(page: Page, description: string): Promise<void> {
@@ -99,12 +99,12 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await button(page, 'New journal entry').click();
     await dialog(page).getByRole('combobox', { name: 'Account, line 1' }).click();
     await typeToFind(page, 'Boat loan'); // POLY-209 §5; "Sailboat" is no word start of "boat", so each is found by its own words
-    await expect(page.getByRole('option', { name: /Boat loan/ })).toContainText('Cr');
+    await expect(page.getByRole('treeitem', { name: /Boat loan/ })).toContainText('Cr');
     await page.getByLabel('Search by name').fill('Sailboat');
-    await expect(page.getByRole('option', { name: /Sailboat/ })).toContainText('Dr');
+    await expect(page.getByRole('treeitem', { name: /Sailboat/ })).toContainText('Dr');
     // POLY-218: the picker's Dr/Cr is plain mono text with its meaning in the title, never the browser's dotted abbr underline
-    expect(await page.getByRole('option', { name: /Sailboat/ }).locator('abbr').evaluate((a) => getComputedStyle(a).textDecorationLine), 'no underline on the picker tag').toBe('none');
-    await page.getByRole('option', { name: /Sailboat/ }).click();
+    expect(await page.getByRole('treeitem', { name: /Sailboat/ }).locator('abbr').evaluate((a) => getComputedStyle(a).textDecorationLine), 'no underline on the picker tag').toBe('none');
+    await page.getByRole('treeitem', { name: /Sailboat/ }).click();
     await expect(dialog(page).getByText('Normal balance Dr')).toBeVisible();
   });
 

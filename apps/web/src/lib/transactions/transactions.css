@@ -147,6 +147,12 @@
 .txn .cl-note-more { display: block; margin-top: 4px; }
 .txn .ml-box { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 12px 10px; background: var(--card); }
 .txn .ml-row { display: grid; grid-template-columns: 60px minmax(0, 1.25fr) minmax(0, 1fr) 104px 104px 28px; column-gap: 8px; align-items: center; padding: 5px 0; font-size: 13px; }
+/* POLY-262 K12: on a desktop the account picker's open list runs from the Account field's left edge (the 60px label column and its gap) to the
+   Credit column's right edge (the 28px remove column and its gap); the grid row is its positioning box. On a phone it is the field's width. */
+@media (min-width: 761px) {
+  .txn .ml-row:has(.pk-in-row) { position: relative; }
+  .txn .ml-row .pk-row-pop { left: calc(60px + 8px); right: calc(28px + 8px); top: calc(100% - 1px); width: auto; max-width: none; }
+}
 .txn .ml-head { font-size: 12px; color: var(--muted-foreground); padding: 6px 0 4px; border-bottom: 1px solid var(--border); }
 .txn .ml-num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .txn .ml-head .ml-num { font-family: inherit; }

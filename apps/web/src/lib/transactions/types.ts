@@ -6,6 +6,7 @@ export type {
   LineDTO,
   ManagerLine,
   PostableAccount,
+  PickerParent,
   PostedBy,
   PostedRow,
   Proposal,

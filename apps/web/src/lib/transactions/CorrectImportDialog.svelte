@@ -17,7 +17,7 @@
   import LineGrid from './LineGrid.svelte';
   import { fieldText, money, signed } from './money';
   import { journalId } from './requests';
-  import type { PostableAccount, PostedBy, PostedRow } from './types';
+  import type { PickerParent, PostableAccount, PostedBy, PostedRow } from './types';
   import { ACCT_COPY } from '../accounts/copy';
 
   let {
@@ -25,6 +25,7 @@
     entity,
     row,
     accounts,
+    accountParents = [],
     refused = null,
     pick = null,
     markDescription = false,
@@ -38,6 +39,8 @@
     row: PostedRow;
     /** The manager's postable accounts (ReviewList.accounts). */
     accounts: PostableAccount[];
+    /** POLY-262 K3: the parents above the postable accounts that the picker draws and never offers. */
+    accountParents?: PickerParent[];
     /** A refusal the one-action change already met, shown on open. */
     refused?: CorrectionRefusal | null;
     /** The category the one-action change picked: line 1 opens with it. */
@@ -84,7 +87,7 @@
   };
   const asItem = (id: string, number: string | null, path: string | null): PickerItem => {
     const parts = (path ?? '').split(' › ');
-    return { id, number: number ?? '', name: parts.at(-1) ?? '', path: parts.slice(0, -1).join(' › ') || undefined, contra: contraOf(id) };
+    return { id, number: number ?? '', name: parts.at(-1) ?? '', path: parts.slice(0, -1).join(' › ') || undefined, contra: contraOf(id), parentId: null };
   };
   /** The entry's own accounts, so a line keeps showing one the picker no longer lists. */
   const known = $derived([
@@ -290,6 +293,7 @@
           </div>
 
           <LineGrid
+            parents={accountParents}
             rows={[]}
             bank={row.bankLines}
             bankNote={row.bankLines.length > 1 ? `Lines 1 ${row.bankLines.length === 2 ? 'and' : 'to'} ${row.bankLines.length} are from the bank, so their account, amount and date can’t change.` : 'From the bank, so its account, amount and date can’t change.'}

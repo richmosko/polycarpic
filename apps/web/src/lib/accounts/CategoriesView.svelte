@@ -29,7 +29,7 @@
   import './chart-deep.css';
   import ContraBadge from './ContraBadge.svelte';
   import type { CategoryAccount, CategoryList, CustodialType } from './types';
-  import { groupHasChildren, INDENT_STEP, isBare, isSubgroup, marked as markParts, matchSpans, nameIndent, pathOf, rowsOf, tagsFor } from './view';
+  import { groupHasChildren, INDENT_STEP, isBare, isMutedRow, lockOf, isSubgroup, marked as markParts, matchSpans, nameIndent, pathOf, rowsOf, tagsFor } from './view';
   import { allClosed, countsUnder, keepClosed, keptClosed, startClosed, visibleRows } from './tree';
   import { CHART_COPY as G } from '../gl/copy';
   import { chartFigure, computedFigure, computedLabels, equityExtra, equityTail, nothingPosted, rangeText } from '../gl/figures';
@@ -68,8 +68,6 @@
     if (searching) searchClosed = next;
     else keepClosed(entity.id, (closed = next));
   }
-  /** Depth indents the name, never the number (view.ts `nameIndent`): a root and the rows directly under it (the expense groups too) sit level. */
-  const indent = (r: { parentId: string | null; depth: number }, step: number) => (r.parentId === null ? 0 : nameIndent(r.depth, step));
   /** A shaded row: a top level (bold, `bg-muted/50`) or an expense group under Expenses (the lighter band, the same weight). */
   const shade = (r: CategoryAccount) => (r.parentId === null ? 'bg-muted/50 font-medium' : isSubgroup(r) ? 'cat-subgroup bg-muted/35 font-medium' : '');
   const setAll = (next: Set<string>) => keepClosed(entity.id, (closed = next));
@@ -192,9 +190,12 @@
     toast = { text: r.code === 'not_found' ? I.activeRefused(entity.name) : I.activeFailed, refused: true };
   }
 
-  const lock = (a: CategoryAccount): string | null => (a.canRename ? null : a.systemKey === 'legacy_expenses' ? C.lockedLegacy : a.systemKey ? C.lockedGains : null);
+  // The lock reads the system row as `listOf` derives it from the server's own predicate, so a viewer sees the owner's locks (POLY-258, K10).
+  const lock = (a: CategoryAccount): string | null => ({ legacy: C.lockedLegacy, gains: C.lockedGains, none: null })[lockOf(a) ?? 'none'];
   const parentOf = (a: CategoryAccount) => list?.accounts.find((p) => p.id === a.parentId) ?? null;
-  const muted = (a: CategoryAccount) => a.inactive || (a.group === '' && a.parentId !== null && !a.canRename);
+  const muted = (a: CategoryAccount) => isMutedRow(a);
+  /** The two computed lines sit as Equity's children, one step in (POLY-239). */
+  const EQUITY_CHILD = { parentId: 'equity', depth: 0 };
   // POLY-206: balances. Each row's figure is read under its parent by id; the two computed lines follow the last row under Equity.
   const gl = $derived(list?.gl ?? null);
   const byId = $derived(new Map((list?.accounts ?? []).map((a) => [a.id, a])));
@@ -265,7 +266,7 @@
             <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {shade(r)} {muted(r) || context ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}" data-context={context ? 'true' : undefined} data-marked={marked === r.id ? 'true' : undefined} class:cat-deep={numW !== null} style:--lvl={r.parentId === null ? 0 : r.depth + 1}>
               <!-- The number starts at the same left edge on every row; depth indents the name, never the number. -->
               <th scope="row" class="{(r.parentId === null || r.isGroup) && !r.inactive && !context ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 text-left font-mono whitespace-nowrap max-md:pr-0 max-md:pl-3 max-md:col-start-1 max-md:row-start-1">{r.number}</th>
-              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pr-1 max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{indent(r, INDENT_STEP.wide)}px" style:--ind-sm="{indent(r, INDENT_STEP.phone)}px">
+              <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind))] max-md:pr-1 max-md:col-start-2 max-md:row-start-1 max-md:pl-[calc(0.5rem+var(--ind-sm))]" style:--ind="{nameIndent(r, INDENT_STEP.wide)}px" style:--ind-sm="{nameIndent(r, INDENT_STEP.phone)}px">
                 <span class="flex min-w-0 items-start gap-1.5">
                 {#if count > 0}
                   <button type="button" class="cat-toggle text-muted-foreground hover:bg-accent focus-visible:ring-ring -ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none" aria-expanded={isOpen(r.id)} aria-label="{isOpen(r.id) ? F.collapse : F.expand} {r.number} {r.name}" onclick={() => toggle(r.id)}><Icon name={isOpen(r.id) ? 'chevronDown' : 'chevronRight'} class="size-4" /></button>
@@ -285,7 +286,7 @@
                 </span>
               </td>
               <!-- DESIGN 7f6d0e67: on a phone the second line starts at its name's edge (the indent and the toggle's room). -->
-              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:pl-[calc(0.5rem+var(--ind-sm)+1.625rem)] max-md:empty:hidden" style:--ind-sm="{indent(r, INDENT_STEP.phone)}px">
+              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:pl-[calc(0.5rem+var(--ind-sm)+1.625rem)] max-md:empty:hidden" style:--ind-sm="{nameIndent(r, INDENT_STEP.phone)}px">
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
               {#if fig}
@@ -318,8 +319,8 @@
               {#each computed as c (c.key)}
                 <tr class="border-border border-b max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start" data-testid="computed-line" class:cat-deep={numW !== null} class:cat-nonum={numW !== null} style:--lvl="1">
                   <td class="px-4 py-2 max-md:pr-0 max-md:pl-3"></td>
-                  <!-- Level with 3100 and 3200: their toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
-                  <td class="py-2 pr-2 pl-[calc(0.5rem+1.625rem)] max-md:pr-1 max-md:col-start-2">
+                  <!-- Level with 3100 and 3200, Equity's children: their indent (nameIndent at the first level), toggle spacer (1.5rem less 0.25rem) and the 0.375rem gap. -->
+                  <td class="py-2 pr-2 pl-[calc(0.5rem+var(--ind)+1.625rem)] max-md:pr-1 max-md:col-start-2 max-md:pl-[calc(0.5rem+var(--ind-sm)+1.625rem)]" style:--ind="{nameIndent(EQUITY_CHILD, INDENT_STEP.wide)}px" style:--ind-sm="{nameIndent(EQUITY_CHILD, INDENT_STEP.phone)}px">
                     <span class="flex flex-wrap items-center gap-x-1 pt-0.5"><span>{c.name}</span>{' '}<span class="border-border text-muted-foreground inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal" title={G.computedTip}><Icon name="calculator" class="size-3" />{G.computed}<span class="sr-only">. {G.computedTip}</span></span></span>
                     <span class="text-muted-foreground block text-xs">{c.sub}</span>
                   </td>

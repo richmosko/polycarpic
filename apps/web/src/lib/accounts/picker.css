@@ -1,0 +1,53 @@
+/* The account picker as a tree (POLY-262; DESIGN screen.css, the .pk-* block). Tokens only. One row look at every level: the indent (one step a
+   level, the top level at none), a chevron or its spacer, the name on one line cut with an ellipsis, then the count of a closed parent or the check
+   of the chosen account. */
+.pk-root { position: relative; }
+.pk-pop { --tree-step: var(--step-wide); --tree-row: 36px; }
+.pk-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; position: relative; }
+.pk-list ul { list-style: none; margin: 0; padding: 0; }
+.pk-row { display: flex; align-items: center; min-height: 36px; padding: 0 8px; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; }
+.pk-row:hover, .pk-row.is-active { background: var(--accent); color: var(--accent-foreground); }
+.pk-row.is-kbd, .pk-hit.is-kbd { box-shadow: inset 0 0 0 2px var(--ring); }
+/* An open row that cannot be chosen is held at the top while its own rows scroll. */
+.pk-list li.is-stuck { position: sticky; top: calc(var(--lvl) * var(--tree-row)); z-index: calc(3 - var(--lvl)); background: var(--popover); }
+.pk-list li.is-stuck > .pk-row:not(:hover, .is-active) { background: var(--popover); }
+.pk-row.is-head { font-weight: 600; }
+.pk-row.pk-empty-row { cursor: default; color: var(--muted-foreground); font-size: 13px; }
+.pk-row.pk-empty-row:hover { background: transparent; color: var(--muted-foreground); }
+.pk-list > li + li { border-top: 1px solid var(--border); }
+.pk-ind { flex: none; width: calc(var(--lvl, 0) * var(--tree-step)); }
+.pk-chev, .pk-spacer { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 4px; color: var(--muted-foreground); }
+.pk-chev { padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
+button.pk-chev:hover { background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); }
+.pk-name { display: block; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pk-count { flex: none; margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.pk-check { flex: none; display: inline-flex; width: 16px; height: 16px; margin-left: 8px; color: var(--primary); }
+.pk-row.is-chosen .pk-name { font-weight: 500; }
+/* A search, a short list or a list without groups: one flat list, each match with its path on a second line; the tax treatment at the right on a
+   desktop and after the path on a phone. A match found by its number shows that number, marked, before the name. */
+.pk-hit { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; }
+.pk-hit:hover, .pk-hit.is-active { background: var(--accent); color: var(--accent-foreground); }
+.pk-hit.is-dim { cursor: default; color: var(--muted-foreground); }
+.pk-hit.is-dim:hover { background: transparent; }
+.pk-hit-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pk-hit-main > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pk-hit-main > .pk-hit-why { white-space: normal; font-size: 12px; line-height: 1.35; color: var(--muted-foreground); margin-top: 2px; }
+.pk-hit-main > .pk-hit-note { font-size: 12px; font-style: italic; color: var(--muted-foreground); }
+.pk-hit-num { font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); margin-right: 6px; }
+.pk-hit-path { font-size: 12px; color: var(--muted-foreground); }
+.pk-hit-tag { flex: none; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.pk-hit-ptag { display: none; }
+.pk-pop mark { background: color-mix(in srgb, var(--warning) 30%, transparent); color: var(--foreground); border-radius: 2px; }
+.pk-empty { padding: 10px 8px; font-size: 13px; color: var(--muted-foreground); }
+@media (max-width: 760px) {
+  .pk-pop { --tree-step: var(--step-phone); --tree-row: 44px; }
+  .pk-row { min-height: 44px; }
+  .pk-chev, .pk-spacer { width: 32px; height: 40px; margin-right: 0; }
+  .pk-hit-tag { display: none; }
+  .pk-hit-path .pk-hit-ptag { display: inline; }
+}
+/* In a lines grid on a desktop the open list runs from the Account field's left edge to the Credit column's right edge: the grid row is the
+   list's positioning box (ruling K12); the closed field keeps its width. On a phone the list is the field's width. */
+@media (min-width: 761px) {
+  .pk-root.pk-in-row { position: static; }
+}

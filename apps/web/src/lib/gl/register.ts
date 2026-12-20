@@ -97,5 +97,13 @@ export function blocksOf(e: LedgerEntry, asOf: string, withWho = true): EntryBlo
   return blocks;
 }
 
-/** A leg's amount in an opened entry: a debit as is, a credit with a minus ("−$84.20"). */
-export const legAmount = (l: { side: 'debit' | 'credit'; amount: string }): string => formatMoney(plain(l.side === 'debit' ? cents(l.amount) : -cents(l.amount)));
+/** A leg's amount in an opened entry, in its own Debit or Credit column: no sign on either side (ruling K9). */
+export const legAmount = (l: { side: 'debit' | 'credit'; amount: string }): string => formatMoney(plain(cents(l.amount)));
+
+/**
+ * The journal form of a posted entry (POLY-242, ruling K8): every debit, then every credit, each side in the order given. A stable partition for
+ * display only; the stored line order, the hash and the exports never pass through it. Every read-only view of a posted entry draws its legs through it.
+ */
+export function debitFirst<L extends { side: 'debit' | 'credit' }>(lines: readonly L[]): L[] {
+  return [...lines.filter((l) => l.side === 'debit'), ...lines.filter((l) => l.side === 'credit')];
+}

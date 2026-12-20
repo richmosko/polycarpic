@@ -18,7 +18,7 @@ afterAll(() => disconnect());
 const ROW_KEYS = ['adjustmentMatch', 'amount', 'bank', 'bankCategory', 'beforeOpening', 'blocked', 'currency', 'draftVersion', 'held', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
 // POLY-219 ruling §5: + entryId, corrected, trail, bankLines, correctable
 const POSTED_KEYS = ['amount', 'bankLine', 'bankLines', 'correctable', 'corrected', 'currency', 'description', 'entryId', 'journalNumber', 'kind', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source', 'trail', 'ungroupable']; // POLY-222 §4 and Addendum 1 A1.1: ungroupable, bankLine
-const PAGE_KEYS = ['accounts', 'canPost', 'counts', 'entryAccounts', 'forReview', 'lastImportAt', 'posted']; // entryAccounts: ruling §2.3
+const PAGE_KEYS = ['accountParents', 'accounts', 'canPost', 'counts', 'entryAccounts', 'forReview', 'lastImportAt', 'posted']; // entryAccounts: ruling §2.3; accountParents: POLY-262 K11
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const keys = (o: object) => Object.keys(o).sort();
@@ -171,12 +171,12 @@ describe('For review', () => {
     const w = await world(db);
     const seen = (await load(w, 'manager')).accounts;
     expect([...seen].sort((a: any, b: any) => a.number.localeCompare(b.number))).toEqual([
-      { id: w.suspense, number: acct(db, w.e, 'suspense').number, path: `${acct(db, w.e, 'assets').name} › Suspense`, class: 'asset', taxTag: null, contra: false, normalSide: 'debit', groupNumber: acct(db, w.e, 'assets').number, groupName: acct(db, w.e, 'assets').name, depth: 1 }, // POLY-215 §3: + contra, normalSide; POLY-209 §5: + group and depth
-      { id: w.income, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.income}'`), path: `${acct(db, w.e, 'income').name} › Wages`, class: 'income', taxTag: 'ordinary_income', contra: false, normalSide: 'credit', groupNumber: acct(db, w.e, 'income').number, groupName: acct(db, w.e, 'income').name, depth: 1 },
-      { id: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), path: `${acct(db, w.e, 'living_expense').name} › Groceries`, class: 'expense', taxTag: 'not_deductible', contra: false, normalSide: 'debit', groupNumber: acct(db, w.e, 'living_expense').number, groupName: acct(db, w.e, 'living_expense').name, depth: 1 },
+      { id: w.suspense, parentId: acct(db, w.e, 'assets').id, number: acct(db, w.e, 'suspense').number, path: `${acct(db, w.e, 'assets').name} › Suspense`, class: 'asset', taxTag: null, contra: false, normalSide: 'debit', groupNumber: acct(db, w.e, 'assets').number, groupName: acct(db, w.e, 'assets').name, depth: 1 }, // POLY-215 §3: + contra, normalSide; POLY-209 §5: + group and depth
+      { id: w.income, parentId: acct(db, w.e, 'income').id, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.income}'`), path: `${acct(db, w.e, 'income').name} › Wages`, class: 'income', taxTag: 'ordinary_income', contra: false, normalSide: 'credit', groupNumber: acct(db, w.e, 'income').number, groupName: acct(db, w.e, 'income').name, depth: 1 },
+      { id: w.expenses, parentId: acct(db, w.e, 'living_expense').id, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), path: `${acct(db, w.e, 'living_expense').name} › Groceries`, class: 'expense', taxTag: 'not_deductible', contra: false, normalSide: 'debit', groupNumber: acct(db, w.e, 'living_expense').number, groupName: acct(db, w.e, 'living_expense').name, depth: 1 },
     ]);
     const viewer = await load(w, 'viewer');
-    expect([viewer.accounts, viewer.canPost]).toEqual([[], false]);
+    expect([viewer.accounts, viewer.accountParents, viewer.canPost]).toEqual([[], [], false]); // POLY-262 K11
   });
   it('newest bank date first; the newest finished import is the last import time', async () => {
     const w = await world(db);

@@ -19,6 +19,19 @@ export interface PostableAccount {
   groupNumber: string;
   groupName: string;
   depth: number;
+  /** POLY-262 K3: the stored parent; the picker builds its tree from ids, never from `path`. */
+  parentId: string;
+}
+
+/** POLY-262 K3: an in-between parent of a postable account, which takes no posting itself; the picker shows it as a node that cannot be chosen. */
+export interface PickerParent {
+  id: string;
+  parentId: string;
+  number: string;
+  name: string;
+  groupNumber: string;
+  groupName: string;
+  depth: number;
 }
 
 export type EntryLineSummary = {
@@ -48,14 +61,14 @@ const list = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uui
 /** Every account of the entity with its path. */
 const tree = (entityId: string) => sql`
   WITH RECURSIVE tree AS (
-    SELECT a.id, a.number, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at, a.contra, a.normal_side,
+    SELECT a.id, a.number, a.name, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at, a.contra, a.normal_side,
            a.number AS group_number, a.name AS group_name, 0 AS depth
       FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
         -- POLY-243 K9: paths start at the four other roots and at the three groups under Expenses; Expenses is on no path.
         AND ((a.parent_id IS NULL AND a.system_key IS DISTINCT FROM 'expenses')
           OR a.parent_id IN (SELECT x.id FROM public.ledger_account x WHERE x.entity_id = ${entityId}::uuid AND x.system_key = 'expenses' AND x.parent_id IS NULL))
     UNION ALL
-    SELECT c.id, c.number, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at, c.contra, c.normal_side,
+    SELECT c.id, c.number, c.name, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at, c.contra, c.normal_side,
            tree.group_number, tree.group_name, tree.depth + 1
       FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id
      WHERE c.entity_id = ${entityId}::uuid
@@ -74,13 +87,34 @@ export async function accountPaths(tx: Tx, entityId: string, accountIds: readonl
  * realized-gains accounts or the legacy group. app.check_import_entry() holds the database to the same predicate.
  */
 export async function postableAccounts(tx: Tx, entityId: string): Promise<PostableAccount[]> {
-  const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class']; tax_tag: string | null; contra: boolean; normal_side: 'debit' | 'credit'; group_number: string; group_name: string; depth: number }>(sql`${tree(entityId)}
-    SELECT id, number, path, class, tax_tag, contra, normal_side, group_number, group_name, depth FROM tree
-     WHERE custodial_account_id IS NULL AND depth > 0 AND inactive_at IS NULL
-       AND ((class IN ('income', 'expense') AND system_key IS NULL AND tax_tag IS NOT NULL)
-         OR (class IN ('asset', 'liability', 'equity') AND (system_key IS NULL OR system_key = 'suspense')))
+  const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class']; tax_tag: string | null; contra: boolean; normal_side: 'debit' | 'credit'; group_number: string; group_name: string; depth: number; parent_id: string }>(sql`${tree(entityId)}
+    SELECT id, number, path, class, tax_tag, contra, normal_side, group_number, group_name, depth, parent_id FROM tree
+     WHERE ${POSTABLE}
      ORDER BY number COLLATE "C"`);
-  return res.rows.map((r) => ({ id: r.id, number: r.number, path: r.path, class: r.class, taxTag: r.tax_tag, contra: r.contra, normalSide: r.normal_side, groupNumber: r.group_number, groupName: r.group_name, depth: r.depth }));
+  return res.rows.map((r) => ({ id: r.id, number: r.number, path: r.path, class: r.class, taxTag: r.tax_tag, contra: r.contra, normalSide: r.normal_side, groupNumber: r.group_number, groupName: r.group_name, depth: r.depth, parentId: r.parent_id }));
+}
+
+/** The postable predicate over a `tree` row; postableAccounts and pickerParents share it, so the two sets never drift. */
+const POSTABLE = sql`custodial_account_id IS NULL AND depth > 0 AND inactive_at IS NULL
+       AND ((class IN ('income', 'expense') AND system_key IS NULL AND tax_tag IS NOT NULL)
+         OR (class IN ('asset', 'liability', 'equity') AND (system_key IS NULL OR system_key = 'suspense')))`;
+
+/**
+ * POLY-262 K3: every ancestor of a postable account that is not postable itself and not a root (depth > 0), in number order, from the same
+ * `tree`. Never merged into postableAccounts' answer, which the pickers treat as the set that can be chosen.
+ */
+export async function pickerParents(tx: Tx, entityId: string): Promise<PickerParent[]> {
+  const res = await tx.execute<{ id: string; parent_id: string; number: string; name: string; group_number: string; group_name: string; depth: number }>(sql`${tree(entityId)},
+    postable AS (SELECT id, parent_id FROM tree WHERE ${POSTABLE}),
+    up AS (
+      SELECT t.id, t.parent_id FROM tree t WHERE t.id IN (SELECT parent_id FROM postable)
+      UNION
+      SELECT t.id, t.parent_id FROM tree t JOIN up ON t.id = up.parent_id
+    )
+    SELECT t.id, t.parent_id, t.number, t.name, t.group_number, t.group_name, t.depth FROM tree t
+     WHERE t.id IN (SELECT id FROM up) AND t.depth > 0 AND t.id NOT IN (SELECT id FROM postable)
+     ORDER BY t.number COLLATE "C"`);
+  return res.rows.map((r) => ({ id: r.id, parentId: r.parent_id, number: r.number, name: r.name, groupNumber: r.group_number, groupName: r.group_name, depth: r.depth }));
 }
 
 /**

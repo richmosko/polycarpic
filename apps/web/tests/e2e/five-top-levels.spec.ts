@@ -55,4 +55,27 @@ test.describe('POLY-243: five top levels on the chart', () => {
     await expect(page.getByRole('button', { name: /^Actions for 5000 / })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Add an account under 7000 / })).toHaveCount(1);
   });
+
+  // POLY-239, ruling K1 @ da646413d: the first level under a top level is one step in, each deeper level one more; the number never moves.
+  for (const [vp, step] of [[{ width: 1280, height: 800 }, 42], [{ width: 390, height: 844 }, 12]] as const) test(`POLY-239 at ${vp.width}: names step ${step}px a level from the top level, the first level included; every number keeps one left edge  [red if: the first level sits level with Assets, or a number moves]`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await chart(page);
+    // 5000 Expenses (a top level) › 7000 Non-deductible expenses › Groceries
+    const rowOf = (n: string) => (/^\d/.test(n) ? row(page, n) : table(page).getByRole('row').filter({ has: page.getByRole('link', { name: n, exact: true }) }));
+    const chain = ['5000', '7000', ids().groceries.name];
+    const nameX = async (n: string) => rowOf(n).locator('td').first().evaluate((td) => {
+      const w = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.textContent?.trim() && !t.parentElement?.closest('button, .sr-only') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+      const t = w.nextNode();
+      if (!t) return NaN;
+      const r = document.createRange();
+      r.selectNodeContents(t);
+      return r.getBoundingClientRect().x;
+    });
+    const xs = [];
+    for (const n of chain) xs.push(await nameX(n));
+    expect(Math.round(xs[1]! - xs[0]!), '7000 is one step in from Expenses').toBe(step);
+    expect(Math.round(xs[2]! - xs[1]!), 'Groceries one more').toBe(step);
+    const nums = await table(page).getByRole('rowheader').evaluateAll((hs) => hs.filter((h) => (h as HTMLElement).offsetParent !== null).map((h) => Math.round(h.getBoundingClientRect().x)));
+    expect(new Set(nums).size, 'one left edge for every number').toBe(1);
+  });
 });

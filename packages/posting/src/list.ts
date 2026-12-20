@@ -1,7 +1,7 @@
 // The For review and Posted lists (POLY-191 ruling §4, D34, D54; seceng P1). A read and nothing else: no statement here writes, and none
 // names raw_transaction_payload (D21). Everything is read under the caller's own session and row-level security.
 import { sql, type Tx } from '@poly/db';
-import { type BankLine, type TrailEntry, accountPaths, pairBankLines, adjustmentMatches, bankLinesOf, entryAccounts, entrySummaries, entryTrails, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, openingsBefore, postableAccounts, heldInfo } from '@poly/ledger';
+import { type BankLine, type TrailEntry, accountPaths, pairBankLines, adjustmentMatches, bankLinesOf, entryAccounts, entrySummaries, entryTrails, inactiveAccounts, lockedLegAccounts, manualEntries, manualEntryCount, openingsBefore, pickerParents, postableAccounts, heldInfo } from '@poly/ledger';
 import {
   decimalOf,
   type AccountType,
@@ -358,6 +358,7 @@ export async function reviewList(tx: Tx, entityId: string, opts: { posted?: stri
     lastImportAt: last.at,
     canPost: manager,
     accounts: manager ? postable : [],
+    accountParents: manager ? await pickerParents(tx, entityId) : [],
     entryAccounts: manager ? await entryAccounts(tx, entityId) : [],
   };
 }

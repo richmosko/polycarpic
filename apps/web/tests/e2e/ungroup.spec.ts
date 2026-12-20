@@ -38,7 +38,7 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: 'Ungroup entry' 
 async function category(page: Page, k: number, leaf: string): Promise<void> {
   await dialog(page).getByRole('combobox', { name: `Category, entry ${k}` }).click();
   await typeToFind(page, leaf); // POLY-209 §5
-  await page.getByRole('option', { name: new RegExp(leaf) }).first().click();
+  await page.getByRole('treeitem', { name: new RegExp(leaf) }).first().click();
 }
 function ungroups(page: Page): Request[] {
   const seen: Request[] = [];

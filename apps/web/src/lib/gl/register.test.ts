@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountRegister, EntryLeg, LedgerEntry, RegisterRow } from '@poly/ledger/chart';
-import { blocksOf, headOf, registerLinkLine, legAmount, parentsOf, postedByText, registerFigure, rowDate, statusOf, yearLine } from './register';
+import { blocksOf, debitFirst, headOf, registerLinkLine, legAmount, parentsOf, postedByText, registerFigure, rowDate, statusOf, yearLine } from './register';
 
 const acct = (o: Partial<AccountRegister['account']> = {}): AccountRegister['account'] => ({
   id: 'a',
@@ -112,8 +112,32 @@ describe('opened entry', () => {
   it('a viewer reads Manager; a reversal names itself', () => {
     expect(blocksOf(entry({ status: 'reversal', postedBy: { kind: 'manager' }, journalNumber: '43', postingDate: '2026-01-05' }), '2026-09-12')[0]!.label).toBe('Reversal JE-000043 (Jan 5) · Manager');
   });
-  it('legAmount: a credit reads with a minus', () => {
-    expect(legAmount({ side: 'credit', amount: '84.20' })).toBe('−$84.20');
+  // POLY-242, ruling K9 @ fdeb90acd: each amount sits in its own Debit or Credit column, so neither side carries a sign.
+  it('legAmount: no sign on either side; the column says which (POLY-242 K9)  [red if: a credit keeps its minus]', () => {
+    expect(legAmount({ side: 'credit', amount: '84.20' })).toBe('$84.20');
     expect(legAmount({ side: 'debit', amount: '84.20' })).toBe('$84.20');
+  });
+});
+
+// POLY-242, ruling K8 @ fdeb90acd: the journal form, display only. A stable partition: every debit in its entered order, then every credit in its.
+describe('debitFirst (POLY-242 K8)', () => {
+  const L = (tag: string, side: 'debit' | 'credit') => ({ tag, side });
+  it('a mixed entry D1 C1 D2 C2 reads D1 D2 C1 C2  [red if: the lines keep the stored order, or credits come first]', () => {
+    expect(debitFirst([L('D1', 'debit'), L('C1', 'credit'), L('D2', 'debit'), L('C2', 'credit')]).map((l) => l.tag)).toEqual(['D1', 'D2', 'C1', 'C2']);
+  });
+  it('within a side the entered order is kept, never sorted by account or amount  [red if: a side is sorted]', () => {
+    const lines = [L('C9', 'credit'), L('D9', 'debit'), L('C1', 'credit'), L('D1', 'debit'), L('C5', 'credit')];
+    expect(debitFirst(lines).map((l) => l.tag)).toEqual(['D9', 'D1', 'C9', 'C1', 'C5']);
+  });
+  it('an all-credit or all-debit block, and an empty one, come back as given', () => {
+    expect(debitFirst([L('C2', 'credit'), L('C1', 'credit')]).map((l) => l.tag)).toEqual(['C2', 'C1']);
+    expect(debitFirst([L('D2', 'debit'), L('D1', 'debit')]).map((l) => l.tag)).toEqual(['D2', 'D1']);
+    expect(debitFirst([])).toEqual([]);
+  });
+  it('the lines given are not changed: the stored order stays for every other reader  [red if: it sorts in place]', () => {
+    const lines = [L('C1', 'credit'), L('D1', 'debit')];
+    const out = debitFirst(lines);
+    expect(lines.map((l) => l.tag)).toEqual(['C1', 'D1']);
+    expect(out).not.toBe(lines);
   });
 });

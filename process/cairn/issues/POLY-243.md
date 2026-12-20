@@ -60,3 +60,7 @@ The Principal approved building migration 0067 as laid out in reviews/POLY-243/r
 ### @team-lead — 2026-12-20
 
 PR opened: https://github.com/richmosko/polycarpic/pull/267. Closes when it merges. Verdicts green at 4657237f9 (qa, architect, seceng); full CI run 50600326886 green. Before deploy: reviews/POLY-243/preflight.sql read on staging. Follow-ups: POLY-257, POLY-258, POLY-259.
+
+### @team-lead — 2026-12-20
+
+Staging, 2026-12-20. Pre-flight (`reviews/POLY-243/preflight.sql`, read-only, as postgres) at 16:2xZ before the merge: every refusal check 0, system-data counts as expected, 7 live entities, 21 group rows to rename; R6 closed for staging. Merged as f882f2752; main build green; staging migrated 16:40Z, healthy 16:41Z, STATUS GREEN, 68 migrations. Read back: 7 entities each with five roots, Expenses at 5000, investment group at 5010, 21 groups under Expenses with the short names, 13 triggers all ALWAYS, FORCE RLS on, no p0067 object left, poly_journal holds no CREATE on app, 7 chart.reshaped events. R1's first condition is met; the second (a fresh backup right before any production deploy) stands.

@@ -9,7 +9,7 @@
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
-  import { placeByPath } from '../accounts/picker';
+  import { placeByPath, readParents } from '../accounts/picker';
   import Icon from '../shell/Icon.svelte';
   import AcctPath from '../transactions/AcctPath.svelte';
   import { longDate, shortDate } from '../transactions/format';
@@ -62,7 +62,7 @@
   const unlisted = $derived(accounts.filter((a) => !listed.some((l) => l.id === a.id)));
   // `contra` stays null here on purpose: a contra account's badge takes the Dr/Cr marker's place at the option's end (the badge snippet);
   // setting it would draw a second badge after the name.
-  const items = $derived<PickerItem[]>(listed.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined, contra: null, ...placeByPath(a) })));
+  const items = $derived<PickerItem[]>(listed.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined, contra: null, parentId: a.parentId, ...placeByPath(a) })));
 
   const start = untrack(() => ({ direction: from?.direction ?? null, amount: original ? fieldText(original.amount) : '', date: original ? original.postedDate : today, reason: original ? original.description : '', otherId: from?.offsetAccountId ?? usual?.id ?? '' }));
   let direction = $state<Direction | null>(start.direction);
@@ -271,6 +271,7 @@
           <div class="field">
             <label for="adj-other">Other side{#if correcting && otherId !== start.otherId}<span class="ml-changed" title="Changed from {jid}"><span class="sr-only">, changed</span></span>{/if}</label>
             <CategoryPicker
+              parents={readParents(unlisted)}
               id="adj-other"
               label="Other side"
               listLabel="Accounts"

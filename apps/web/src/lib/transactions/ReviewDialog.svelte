@@ -12,13 +12,14 @@
   import { ruleName } from './list';
   import { cents, signed } from './money';
   import type { Refusal } from './refusals';
-  import type { PostableAccount, ReviewRow, Submit } from './types';
+  import type { PickerParent, PostableAccount, ReviewRow, Submit } from './types';
 
   let {
     rows,
     entity,
     role,
     accounts,
+    accountParents = [],
     waiting,
     busy,
     refusal,
@@ -35,6 +36,8 @@
     entity: string;
     role: 'viewer' | 'manager' | 'owner';
     accounts: PostableAccount[];
+    /** POLY-262 K3: the parents above the postable accounts that the picker draws and never offers. */
+    accountParents?: PickerParent[];
     /** Every loaded row waiting for review, for what removing a rule will touch. */
     waiting: ReviewRow[];
     busy: 'posting' | 'saving' | 'removing' | null;
@@ -295,6 +298,7 @@
           </div>
 
           <LineGrid
+            parents={accountParents}
             {rows}
             bind:lines
             {accounts}

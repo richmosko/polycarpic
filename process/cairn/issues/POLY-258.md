@@ -1,23 +1,25 @@
 ---
 id: POLY-258
 title: Viewer chart: empty line and locks
-status: backlog
-milestone: null
+status: done
+milestone: POLY-M2c
 parent: null
 blocked_by: []
 assignee: null
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/268
 created: 2026-12-19
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 A viewer of a full chart sees the "start empty" page line and a lock on every income and expense row. The chart view treats any row the viewer cannot rename as a system row, so a viewer's chart reads as empty and locked.
 
 ## Acceptance criteria
 
-- [ ] 
+- [x] A viewer of a chart that holds accounts sees no "start empty" line. — proved: view.test.ts "a viewer of a chart that holds accounts is not bare".
+- [x] A viewer sees a lock only on the rows an owner sees one on. — proved: view.test.ts "the lock is read from the system row alone … never a group" (plant U4 red) and "the same muted rows as the owner" (plant U5 red).
+- [x] An owner's chart is unchanged. — proved: view.test.ts owner pins ("marks the four groups by stored key") and "a viewer reads the same system rows as the owner".
 
 ## Comments
 

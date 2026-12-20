@@ -21,22 +21,41 @@ export function fitIn(height: number, top: number, bottom: number, boxTop: numbe
 /** About five rows (36px each) plus the search field. */
 export const MIN_CAP = 5 * 36 + 40;
 
+/** True when a panel starting at `left` and `width` wide would run past the viewport's right edge (less `margin`): it then aligns to its anchor's right edge. */
+export const endsPastRight = (left: number, width: number, viewport: number, margin: number): boolean => left + width > viewport - margin;
+
+/** A dialog's footer that stays in view while its body scrolls: the room under a field ends at its top (POLY-262 design check D1). */
+export function footTop(box: HTMLElement | null): number | null {
+  const foot = box?.querySelector<HTMLElement>('.je-modal-footer, [data-sticky-foot]');
+  if (!foot || getComputedStyle(foot).position !== 'sticky') return null;
+  return foot.getBoundingClientRect().top;
+}
+
 export function fitInBox(node: HTMLElement, enabled = true) {
   const GAP = 4;
   const fit = () => {
-    for (const p of ['top', 'bottom', 'max-height', 'margin-top'] as const) node.style.removeProperty(p);
+    for (const p of ['top', 'bottom', 'max-height', 'margin-top', 'left', 'right'] as const) node.style.removeProperty(p);
     if (!enabled || getComputedStyle(node).position === 'fixed') return;
     const anchor = node.parentElement;
     if (!anchor) return;
     const a = anchor.getBoundingClientRect();
-    const box = boxOf(anchor)?.getBoundingClientRect();
-    const p = fitIn(node.offsetHeight, a.top, a.bottom, Math.max(0, box?.top ?? 0), Math.min(window.innerHeight, box?.bottom ?? window.innerHeight), GAP);
+    const boxEl = boxOf(anchor);
+    const box = boxEl?.getBoundingClientRect();
+    const foot = footTop(boxEl);
+    const bottom = Math.min(window.innerHeight, box?.bottom ?? window.innerHeight, foot ?? Infinity);
+    const p = fitIn(node.offsetHeight, a.top, a.bottom, Math.max(0, box?.top ?? 0), bottom, GAP);
     if (p.side === 'above') {
       node.style.top = 'auto';
       node.style.bottom = `calc(100% + ${GAP}px)`;
       node.style.marginTop = '0';
     }
     if (p.cap !== null) node.style.maxHeight = `${p.cap}px`;
+    // A list wider than its field (22rem at least) in a right-hand column would run past the page's edge: it aligns to the field's right edge instead.
+    const r = node.getBoundingClientRect();
+    if (endsPastRight(r.left, r.width, document.documentElement.clientWidth, 8)) {
+      node.style.left = 'auto';
+      node.style.right = '0';
+    }
   };
   fit();
   window.addEventListener('resize', fit);
