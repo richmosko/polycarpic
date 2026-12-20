@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: null
 ga: false
+after: [POLY-M3]
 ---
 
 **Cut from POLY-M3 on 2026-12-15** (`process/DECISIONS.md`). Runs after POLY-M3 or beside it: neither issue waits on transfer matching.

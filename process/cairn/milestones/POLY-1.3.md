@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: v1.3.0
 ga: false
+after: [POLY-1.2]
 ---
 
 **Scope:** web-side work that only matters once a native iOS/macOS app is on the way. Created 2026-11-09 to give Sign in with Apple a home (Principal). The native app itself is a later initiative and gets its own major when it is approved for Research (`docs/project_kickoff.md` § 2.3); this milestone holds only what ships on the web stack ahead of it.

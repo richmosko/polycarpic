@@ -64,6 +64,8 @@
   // -- both board-logic.js pure functions, board.js supplies the DOM.
   var releaseChipLabel = CairnLogic.releaseChipLabel;
   var appendMilestoneOnlyLanes = CairnLogic.appendMilestoneOnlyLanes;
+  var milestoneOrder = CairnLogic.milestoneOrder;
+  var sortListIssues = CairnLogic.sortListIssues;
   // PT-29: BOARD_COLUMNS relocated into board-logic.js (architect's
   // ruling § 4) as the single canonical column-order list. PT-35 (closing
   // review finding): the bare BOARD_COLUMNS alias that used to live here is
@@ -997,7 +999,7 @@
     // uniqueMilestoneKeys (board-logic.js), the same function
     // filteredIssues' comparison calls via issueMilestoneKey -- one
     // shared invariant, not two hand-written expressions that must agree.
-    var msPairs = uniqueMilestoneKeys(board.issues);
+    var msPairs = uniqueMilestoneKeys(board.issues, board.milestones);
     populateSelect(
       "filter-milestone",
       msPairs.map(function (p) { return p.key; }),
@@ -1065,9 +1067,10 @@
     // cairn serve) must not filter every milestone out via
     // `undefined === null`; treat "no repo dimension" as "everything is
     // the primary" rather than an empty, broken select.
+    var primaryMs = primaryMilestones(board.milestones, primaryId);
     populateSelect(
       "new-issue-milestone",
-      primaryMilestones(board.milestones, primaryId).map(function (m) { return m.id; }).sort(),
+      milestoneOrder(primaryMs),
       function (v) { return milestoneLabel(board, v, primaryId); }
     );
   }
@@ -1724,13 +1727,7 @@
     main.innerHTML = "";
     var columns = listColumns(state.board);
     var issues = filteredIssues().slice();
-    issues.sort(function (a, b) {
-      var av = a[state.sortKey] || "";
-      var bv = b[state.sortKey] || "";
-      if (av < bv) return -1 * state.sortDir;
-      if (av > bv) return 1 * state.sortDir;
-      return 0;
-    });
+    issues = sortListIssues(issues, state.sortKey, state.sortDir, (state.board && state.board.milestones) || []);
 
     var table = document.createElement("table");
     table.className = "issue-list";

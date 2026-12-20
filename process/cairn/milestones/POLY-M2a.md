@@ -6,6 +6,7 @@ major: POLY-V1
 status: done
 target_tag: null
 ga: false
+after: [POLY-M2]
 ---
 
 **Cut from POLY-M2 on 2026-12-15** (`process/DECISIONS.md`). Runs after POLY-M2. No issue here waits on POLY-M2b or POLY-M2c, but all three add migrations, so their merges go in turn.
