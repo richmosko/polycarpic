@@ -37,6 +37,7 @@ Not run under the sandbox: `tests/db`, the e2e suite, `scripts/export-pdf.sh`.
 - [ ] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on.
 - [ ] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not.
 - [ ] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test).
+- [ ] A teammate's shell write to the main checkout's `.claude/agent-memory/` is refused, as its Write tool is (from POLY-254).
 - [ ] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit.
 - [ ] seceng records the residual risk in SECURITY: Colima mounts the home folder, so Docker access is a write route the sandbox does not close.
 
