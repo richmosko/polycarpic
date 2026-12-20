@@ -248,6 +248,52 @@ class HookRefusesSilentlyTests(unittest.TestCase):
         got = _git(repo.main, "config", "--file", str(admin), "--get", "user.name", check=False).stdout.strip()
         self.assertEqual(got, "", "a symlinked `.git` pointer is refused")
 
+    # seceng race fix R2, plants 2-4 (review-9a77e1087.md @ 26542893b):
+    # the admin folder is writable from the teammate's sandbox, so the
+    # hook must not follow a link there or overwrite other keys.
+
+    def _admin(self, repo: _Repo) -> Path:
+        return repo.main / ".git" / "worktrees" / "probe"
+
+    def test_config_worktree_symlinked_to_an_outside_file(self):
+        repo = _Repo(self)
+        outside = repo.main.parent / "outside-config"
+        outside.write_text("[user]\n\tname = fixture-outside\n", encoding="utf-8")
+        before = outside.read_bytes()
+        (self._admin(repo) / "config.worktree").symlink_to(outside)
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        self.assertEqual(outside.read_bytes(), before, "the file behind the symlink is byte-identical")
+
+    def test_config_worktree_with_an_extra_key_is_left_alone(self):
+        repo = _Repo(self)
+        cfg = self._admin(repo) / "config.worktree"
+        cfg.write_text("[core]\n\tsparseCheckout = true\n", encoding="utf-8")
+        before = cfg.read_bytes()
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        self.assertEqual(cfg.read_bytes(), before, "a config.worktree holding another key is not rewritten")
+
+    def test_control_existing_user_lines_are_replaced(self):
+        # Control for the case above: name/email lines alone are rewritten.
+        repo = _Repo(self)
+        cfg = self._admin(repo) / "config.worktree"
+        cfg.write_text("[user]\n\tname = stale\n\temail = stale@example.invalid\n", encoding="utf-8")
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        self.assertEqual(repo.identity(repo.worktree), (ROLE, ROLE + DOMAIN))
+
+    def test_admin_id_folder_is_a_symlink(self):
+        repo = _Repo(self)
+        admin = self._admin(repo)
+        moved = repo.main.parent / "moved-admin"
+        shutil.move(str(admin), str(moved))
+        # Absolute commondir, so git still accepts the moved folder and
+        # the case reaches the hook's own walk.
+        (moved / "commondir").write_text(f"{repo.main / '.git'}\n", encoding="utf-8")
+        admin.symlink_to(moved, target_is_directory=True)
+        self.assertEqual(_git(repo.worktree, "rev-parse", "--is-inside-work-tree").stdout.strip(), "true",
+                         "precondition: git works through the symlinked admin folder")
+        _run_hook(self, _payload(repo.worktree, agent_type=ROLE), _sleeper(self))
+        self.assertFalse((moved / "config.worktree").exists(), "nothing written through a symlinked admin folder")
+
     def test_malformed_stdin_exits_zero(self):
         self.assertTrue(HOOK.is_file(), f"expected the hook at {HOOK}")
         result = subprocess.run([sys.executable, str(HOOK), "1"], input="not json",

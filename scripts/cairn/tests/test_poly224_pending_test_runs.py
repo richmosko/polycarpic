@@ -262,5 +262,69 @@ class HookRefusesSymlinkedPendingPathsTests(unittest.TestCase):
         self.assertEqual(_read_lines(main / MAIN_FILE), main_before, "nothing moves through a symlinked metrics folder")
 
 
+def _load_record_hook():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("poly224_test_run_record", HOOK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class OpenPendingWalkRefusesEverySymlinkTests(unittest.TestCase):
+    """seceng race fix R1, plant 1 (review-9a77e1087.md @ 26542893b): the
+    swap between the hook's `resolve()` checks and its open cannot be
+    timed, so `_open_pending` is called directly. With each of `process/`,
+    `cairn/`, `metrics/` and then the pending file itself a symlink to an
+    outside copy, it returns None and the outside file is byte-identical."""
+
+    def _layout(self):
+        base = Path(tempfile.mkdtemp(prefix="poly224-walk-")).resolve()
+        self.addCleanup(shutil.rmtree, base, ignore_errors=True)
+        wt = base / "wt"
+        outside = base / "outside"
+        (outside / PENDING_FILE).parent.mkdir(parents=True)
+        _write_lines(outside / PENDING_FILE, [_record(SESSION, marker="outside")])
+        wt.mkdir()
+        return wt, outside
+
+    def _assert_refused(self, wt: Path, outside: Path):
+        before = (outside / PENDING_FILE).read_bytes()
+        fd = _load_record_hook()._open_pending(wt)
+        if fd is not None:
+            os.close(fd)
+        self.assertIsNone(fd, "the walk must refuse a symlink at any level")
+        self.assertEqual((outside / PENDING_FILE).read_bytes(), before)
+
+    def test_control_a_real_pending_file_opens(self):
+        wt, _ = self._layout()
+        _write_lines(wt / PENDING_FILE, [_record(SESSION)])
+        fd = _load_record_hook()._open_pending(wt)
+        self.assertIsNotNone(fd, "control: a plain pending file must open, or the refusals below prove nothing")
+        os.close(fd)
+
+    def test_process_folder_is_a_symlink(self):
+        wt, outside = self._layout()
+        (wt / "process").symlink_to(outside / "process", target_is_directory=True)
+        self._assert_refused(wt, outside)
+
+    def test_cairn_folder_is_a_symlink(self):
+        wt, outside = self._layout()
+        (wt / "process").mkdir()
+        (wt / "process" / "cairn").symlink_to(outside / "process" / "cairn", target_is_directory=True)
+        self._assert_refused(wt, outside)
+
+    def test_metrics_folder_is_a_symlink(self):
+        wt, outside = self._layout()
+        (wt / METRICS_REL).parent.mkdir(parents=True)
+        (wt / METRICS_REL).symlink_to(outside / METRICS_REL, target_is_directory=True)
+        self._assert_refused(wt, outside)
+
+    def test_pending_file_is_a_symlink(self):
+        wt, outside = self._layout()
+        (wt / METRICS_REL).mkdir(parents=True)
+        (wt / PENDING_FILE).symlink_to(outside / PENDING_FILE)
+        self._assert_refused(wt, outside)
+
+
 if __name__ == "__main__":
     unittest.main()
