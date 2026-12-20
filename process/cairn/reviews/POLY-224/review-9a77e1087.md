@@ -43,3 +43,30 @@ F1–F5 are closed. I reran the scratch-repo attacks on the fixed hooks:
 - F3: `probe.py` now undoes a refusal check that succeeds. F4: the `/merge-pr` text is added. F5: the settings command commits on `phase/poly-224-settings`.
 
 What stays open, accepted for the careless class: a folder swapped for a symlink between the `resolve()` check and `os.open` is a race. `O_NOFOLLOW` guards only the last path component. Exploiting it needs a deliberate teammate that times its write to the hook run.
+
+## The race: fixed in this loop (the lead's call). The form:
+
+**R1. `test_run_record`.** Put the walk in its own function, `_open_pending(wt) -> fd | None`:
+- open `wt` with `O_RDONLY|O_DIRECTORY`;
+- open each of `process`, `cairn` and `metrics` with `os.open(name, O_RDONLY|O_DIRECTORY|O_NOFOLLOW, dir_fd=parent)`;
+- open the pending file with `O_RDWR|O_NOFOLLOW`, `dir_fd=metrics_fd`, and require `fstat` to show a regular file (`S_ISREG`).
+
+Every read, truncate and rewrite goes through that descriptor. Any `OSError` (`ELOOP`, `ENOTDIR`) means write nothing. The `resolve()` check stays, but the walk must refuse on its own.
+
+**R2. `worktree_identity`.** `<main>/.git/worktrees/<id>/` is writable from the teammate's sandbox, because its commits write there. `git config --file` follows a symlinked `config.worktree`, since git's lockfile dereferences symlinks by default. So the hook writes the file itself:
+- open `<main>/.git` with `O_DIRECTORY`, then `worktrees` and `<id>` with `O_DIRECTORY|O_NOFOLLOW`;
+- read `gitdir` through that descriptor with `O_NOFOLLOW`;
+- if `config.worktree` exists and is not a regular file, or holds anything besides the `[user]` name and email lines, write nothing;
+- otherwise write a temp file in the same folder (`O_CREAT|O_EXCL|O_NOFOLLOW`, `dir_fd`), then `os.rename(tmp, "config.worktree", src_dir_fd=fd, dst_dir_fd=fd)`. The rename replaces the entry and never follows a link.
+
+Expose the walk as `admin_fd_of(main, wt)`.
+
+**Plants (qa), deterministic.** The TOCTOU window cannot be timed, so the stand-in is to call each walk directly, bypassing the `resolve()` checks:
+1. With `process/`, `cairn/` and `metrics/` each a symlink in turn, and then the pending file itself a symlink, `_open_pending` returns `None` and the outside file is byte-identical.
+2. With `config.worktree` a symlink to an outside file, the outside file is byte-identical after `apply()`.
+3. With `config.worktree` holding an extra key, nothing is written.
+4. With the `<id>` folder a symlink, nothing is written.
+
+Plants 1 and 2 are shown red on 2f31d44a2.
+
+The verdict names one sha: the race fix, the builder's F5 commit, and qa's N1–N7, with the F1 and F2 cases shown red on 9a77e1087.
