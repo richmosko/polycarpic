@@ -47,3 +47,20 @@ Order the Principal asked for, as three keys:
 ### @team-lead — 2026-12-20
 
 Feature started. Branch: `feature/poly-231-board-milestone-lane-order`.
+
+### @team-lead — 2026-12-20
+
+Plan (Standard tier; this stands in for the ruling). Confirmed by the Principal 2026-12-20.
+
+Roster: qa-engineer (POLY-231a: red tests, then validate), frontend-lead (POLY-231b: the build), architect (POLY-231c: one review of one sha).
+
+Decided:
+1. Key 1, state groups from the top of the board down: in-progress, planned, done, archived. `(none)` stays last.
+2. Key 2: a milestone file may carry a frontmatter field `after:`, a list of the milestone ids it comes after. `cairn check` refuses an unknown id and a cycle. Inside its state group a milestone sorts after everything it names.
+3. Key 3: ties fall back to a natural order of the id.
+4. The token chart takes this same order, so the board has one order. TRACKER states it.
+5. The existing milestone files get `after:` from their bodies' "Runs after" prose.
+
+Not decided here, the builder and qa settle it and the architect reviews the choice: the function's name and home, and how the Python side (`cairn check`, the chart) and the board's JavaScript share or mirror the order.
+
+Order of work: qa pushes the red tests first; no build push before qa's red sha.
