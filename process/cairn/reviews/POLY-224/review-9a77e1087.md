@@ -132,3 +132,30 @@ Fix: refuse unless `claimed.name` matches `^[A-Za-z0-9._-]+$` and is not `.` or 
   - a link at each folder and at the file: nothing moves and the outside file is byte-identical (red on 9a77e1087);
   - with the walk called directly and the other checks bypassed, the same holds (red on 2f31d44a2);
   - in the green case, the line moves.
+
+## Verdict at 6372d6354 (range ea907d983..6372d6354: 4593263b4, 7a663eff7, 2541c3064, 6372d6354)
+
+**Code: passes.** The identity hook follows R3: main and `<name>` come from `cwd` lexically, it runs no git command, it opens every step with `O_NOFOLLOW`, the `.git` pointer and admin `gitdir` are only string-compared, and it writes by temp file and rename. The record hook follows R1. probe.py has T1c. At 6372d6354: `tests/workflow` (the six poly224, identity and protocol modules) gives 65 OK; `test_poly224_pending_test_runs` gives 15 OK.
+
+**Plants, shown red by swapping in the old hook:**
+
+| Hook version | Result |
+|---|---|
+| identity @ 9a77e1087 | 8 fail: the `.git` pointer cases, `config.worktree` link and extra key, `<id>` link, `worktrees/..` |
+| identity @ 2f31d44a2 | 2 fail: `config.worktree` link, extra key |
+| identity @ 52803606c | 1 fails: `worktrees/..` |
+| identity @ 56fc2788f | green |
+| record @ 9a77e1087 and @ 2f31d44a2 | error only, because `_open_pending` does not exist yet, so those runs are not red for the right reason |
+
+For the record hook the mutants stand in:
+- dropping `O_NOFOLLOW` from the folder walk fails 4 (the `process`, `cairn` and `metrics` links, plus the hook-level `metrics` case);
+- dropping it from the file open fails 2 (the pending-file link).
+
+Each is red for its own reason.
+
+**Missing: no test goes red when an R3 guard is removed.** Each guard below was deleted in turn and the suite stayed green:
+1. **Temp file `O_EXCL|O_NOFOLLOW` → `O_CREAT|O_TRUNC`.** Load-bearing: the temp name is predictable (`.identity-<pid>.tmp`), and a pre-planted link there would be written through, outside the sandbox. **Must add:** plant `<admin>/.identity-<pid>.tmp` as a link to an outside file, run with that pid, and require the outside file byte-identical and no write.
+2. **Admin `gitdir` back-link compare.** **Must add:** a back-link mismatch writes nothing. It is a verification the ruling names, and it has no pin.
+3. The `realpath(cwd) == cwd` check, the `<name>` pattern, and the `CLAUDE_PROJECT_DIR` check: defense in depth over a harness-given `cwd`. Recommended plants: a `cwd` with a link component, a `cwd` whose `<name>` fails the pattern, and a mismatched `CLAUDE_PROJECT_DIR`. Each writes nothing.
+
+**Verdict:** PASS for the code at 6372d6354. The final sha is the first one that adds plants 1 and 2, each shown red on its mutant beside the green run, with no change to `.claude/hooks/`. I check that sha by its test diff only.
