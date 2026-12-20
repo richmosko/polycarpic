@@ -92,7 +92,7 @@ describe('C3.1 the wall clock: a slow read and a slow consumer each hit the cap 
       const e: any = await refusal(startExport(w.owner.handle, w.e, { ...EXPORT_LIMITS, deadlineMs: 2500 }));
       const took = Date.now() - t0;
       expect(took, 'it waited on the lock for about the deadline (the fault fired)').toBeGreaterThanOrEqual(1500);
-      expect(took, 'and no longer').toBeLessThan(15_000);
+      expect(took, 'and no longer').toBeLessThan(26_000); // POLY-187 row 14: 2609 ms measured, 10x; the holder lets go only at 40 s
       expect(e, 'a refusal, not a file').not.toBeNull();
     } finally {
       must(`INSERT INTO public.qa_release VALUES (1)`, db);

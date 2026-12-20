@@ -159,20 +159,19 @@ describe('pre-pr secret scan (P11): the run, against a stand-in gitleaks', () =>
     expect(r.called, 'a wrong version must not scan').toBe(false);
     expect(existsSync(join(r.rec, 'after'))).toBe(true);
   });
-  it('a one-patch-lower version fails too, and a longer version string that merely starts with the pin fails  [red if: a prefix or a numeric compare is used]', () => {
-    const [a, b, c] = PIN.split('.').map(Number) as [number, number, number];
-    for (const v of [`${a}.${b}.${c - 1}`, `${PIN}0`, `${PIN}-rc1`, `${a}.${b}.${c + 1}`]) {
-      const r = runWith(v);
-      expect([v, r.code]).toEqual([v, 1]);
-      expect([v, r.called]).toEqual([v, false]);
-    }
+  // POLY-187 row 18: one pre-pr run per case (about 0.45 s each on the Mac), so no case carries four runs against a 5 s default limit.
+  const [pa, pb, pc] = PIN.split('.').map(Number) as [number, number, number];
+  it.each([`${pa}.${pb}.${pc - 1}`, `${PIN}0`, `${PIN}-rc1`, `${pa}.${pb}.${pc + 1}`])('a one-patch-lower version fails too, and a longer version string that merely starts with the pin fails: %j  [red if: a prefix or a numeric compare is used]', (v) => {
+    const r = runWith(v);
+    expect([v, r.code]).toEqual([v, 1]);
+    expect([v, r.called]).toEqual([v, false]);
   });
-  it(`the pin with a leading v, and the bare pin, both run  [red if: the v prefix is not removed, or more than one v is removed]`, () => {
-    for (const v of [`v${PIN}`, PIN, `${PIN}\n`]) {
-      const r = runWith(v);
-      expect([v, r.code, text(r)]).toEqual([v, 0, text(r)]);
-      expect([v, r.called]).toEqual([v, true]);
-    }
+  it.each([`v${PIN}`, PIN, `${PIN}\n`])(`the pin with a leading v, and the bare pin, both run: %j  [red if: the v prefix is not removed]`, (v) => {
+    const r = runWith(v);
+    expect([v, r.code, text(r)]).toEqual([v, 0, text(r)]);
+    expect([v, r.called]).toEqual([v, true]);
+  });
+  it(`two leading v are not the pin  [red if: more than one v is removed]`, () => {
     const two = runWith(`vv${PIN}`);
     expect(two.code, 'two leading v are not the pin').toBe(1);
   });

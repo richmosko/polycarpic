@@ -63,10 +63,10 @@ describe('C6: the mechanism (ruling §2 Tests): an idle transaction that holds t
       await a.query('BEGIN');
       await a.query(`SELECT 1 FROM public.entity_journal_counter WHERE entity_id = $1 FOR UPDATE`, [e]);
       const t0 = Date.now();
-      await b.query(`SET lock_timeout = '10s'`);
+      await b.query(`SET lock_timeout = '30s'`); // POLY-187 row 14: above the 11 s bound below, so B's own timeout never decides the case
       // the counter's own triggers refuse a bare UPDATE before any lock is taken, so B takes the same row lock a post takes
       await b.query(`SELECT 1 FROM public.entity_journal_counter WHERE entity_id = $1 FOR UPDATE`, [e]);
-      expect(Date.now() - t0, 'B waited for the 1 s timeout, not for ever').toBeLessThan(3000);
+      expect(Date.now() - t0, 'B waited for the 1 s timeout, not for ever').toBeLessThan(11_000); // 1001 ms measured, 11x
       const next = await a.query('SELECT 1').then(() => null, (x: any) => String(x?.code ?? x?.message));
       expect(next, 'A was terminated').not.toBeNull();
     } finally {

@@ -37,7 +37,7 @@ async function chained(postings = 3, text: { description?: string; memo?: string
 }
 /** The verdict as the worker reads it: [verdict, journal number or null, entries]. The caller is poly_worker. */
 function verify(e: string): [string, number | null, number] {
-  const r = must(`SET ROLE poly_worker; SELECT verdict, coalesce(journal_number::text, ''), entries FROM app.verify_chain('${e}')`, f.db).rows;
+  const r = must(`SET ROLE poly_worker; SELECT verdict, coalesce(journal_number::text, ''), entries FROM app.verify_chain('${e}'); RESET ROLE`, f.db).rows;
   expect(r).toHaveLength(1);
   return [r[0]![0]!, r[0]![1] ? Number(r[0]![1]) : null, Number(r[0]![2])];
 }
@@ -81,7 +81,7 @@ describe('a clean ledger, and what is not a target', () => {
     const live = await chained(1);
     const gone = await chained(1);
     tombstone(f.db, gone.e);
-    const got = must('SET ROLE poly_worker; SELECT * FROM app.verify_targets()', f.db).rows;
+    const got = must('SET ROLE poly_worker; SELECT * FROM app.verify_targets(); RESET ROLE', f.db).rows;
     expect(got.every((r) => r.length === 1)).toBe(true);
     const want = rows('SELECT id FROM public.entity WHERE purged_at IS NULL').map((r) => r[0]!).sort();
     expect(got.map((r) => r[0]!).sort()).toEqual(want);

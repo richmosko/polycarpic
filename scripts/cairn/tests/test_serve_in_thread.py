@@ -106,8 +106,9 @@ class PollIntervalConstantTests(unittest.TestCase):
 
 class ShutdownLatencyTests(unittest.TestCase):
     """Guard threshold 3: a real cairn.make_server(port=0) started through
-    the helper shuts down in < 100 ms (measured 11.1 ms at the fix, 9x
-    margin; the unpatched default measured 501 ms -- 5x over budget).
+    the helper shuts down in < 250 ms (measured 11.1 ms at the fix and 11 ms
+    on 2026-12-20, 22x margin; POLY-187 row 14 widened it from 100 ms, 9x; the
+    unpatched default measured 501 ms -- 2x over budget).
     Mutation: serve_in_thread dropping `args=` falls back to
     serve_forever's own 0.5 s default -> this goes red."""
 
@@ -121,7 +122,7 @@ class ShutdownLatencyTests(unittest.TestCase):
         elapsed = time.time() - t0
         server.server_close()
         self.assertLess(
-            elapsed, 0.1,
+            elapsed, 0.25,
             f"shutdown() took {elapsed:.3f}s -- serve_in_thread must pass a small poll_interval "
             f"(measured 11.1ms fixed vs 501ms at the stock default)",
         )

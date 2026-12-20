@@ -33,7 +33,9 @@ fi
 empty='(. == null or . == [] or . == "" or . == {})'
 problems="$(jq -r "[(.problems // empty), (.repositories[].problems // empty)] | map(select($empty | not)) | length" "$report")"
 if [ "$problems" -gt 0 ]; then
-  fail "$report carries $problems problem entries: the lookup is not trustworthy"
+  # Name each entry (its text, else its whole JSON), so the failed run says what Renovate reported without a second read of the report.
+  named="$(jq -r "[(.problems // empty), (.repositories[].problems // empty)] | flatten | map(select($empty | not)) | map(\"[\" + (.topic // \"\" | tostring) + \"] \" + (.msg // .message // tostring)) | join(\"; \")" "$report")"
+  fail "$report carries $problems problem entries: the lookup is not trustworthy: $named"
 fi
 warned="$(jq -r "[.repositories[].packageFiles | .[][] | .packageFile as \$f | .deps[]? | select(.warnings | $empty | not) | \"\(\$f): \(.depName)\"] | join(\"; \")" "$report")"
 if [ -n "$warned" ]; then

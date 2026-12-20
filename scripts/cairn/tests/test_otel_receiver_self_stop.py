@@ -667,15 +667,10 @@ class LastSessionSelfStopTests(unittest.TestCase):
         # PT-105 (architect's ruling, PT-105.md @ e66af1e): same margin
         # characterisation as GraceWindowFlushContentTests above -- the
         # in-window `--status` probe must complete with a full second of
-        # budget left before `grace` elapses.
+        # budget left before `grace` elapses. POLY-187 row 15: the figure is in the failure message only. A pass's
+        # stderr is dropped by run_tests.py and `gh` cannot read a job summary, so a margin line on a pass reached no one.
         elapsed = time.monotonic() - t0
         remaining = grace - elapsed
-        margin_line = f"SELF_STOP_MARGIN elapsed={elapsed:.3f} remaining={remaining:.3f} grace={grace}"
-        print(margin_line, file=sys.stderr, flush=True)
-        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")  # CI: the job summary shows it on a pass too
-        if summary_path:
-            with open(summary_path, "a", encoding="utf-8") as summary:
-                summary.write(margin_line + "\n\n")
         self.assertGreaterEqual(
             remaining, 1.0,
             f"in-window --status margin too tight -- grace={grace}s, elapsed={elapsed:.3f}s, "
