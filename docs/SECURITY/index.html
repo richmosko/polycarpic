@@ -26,7 +26,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.71.0</span>
+    <span><strong>Version:</strong> 1.72.0</span>
     <span><strong>Last updated:</strong> 2026-12-20</span>
   </div>
 </header>
@@ -1895,7 +1895,7 @@ host  replication  all          all                reject</code></pre></li>
           No <code>excludedCommands</code> entry exists: every entry would apply to every teammate as well. An excluded <code>gh</code> runs any shell command through <code>gh alias set --shell</code>, and an excluded <code>ssh</code> runs any local command through <code>-o ProxyCommand</code>.</li>
         <li><strong>Procedures that replace an allowance.</strong>
           <ul>
-            <li>A teammate's git identity is written outside the sandbox by the <code>PostToolUse</code> hook <code>.claude/hooks/worktree_identity.py</code>. The role comes from the hook input or the Claude process's <code>--agent-type</code>, and must be a role file. The target is the admin folder whose <code>gitdir</code> back-link names the worktree, never what the worktree's own <code>.git</code> file claims. The teammate cannot change its identity afterwards, because <code>config.worktree</code> is protected.</li>
+            <li>A teammate's git identity is written outside the sandbox by the <code>PostToolUse</code> hook <code>.claude/hooks/worktree_identity.py</code>. The role comes from the hook input or the Claude process's <code>--agent-type</code>, and must be a role file in the main checkout. The write target is built from the harness's <code>cwd</code> alone. <code>cwd</code> must contain no link and have the form <code>&lt;main&gt;/.claude/worktrees/&lt;name&gt;</code>, with a strictly patterned name. The hook writes <code>&lt;main&gt;/.git/worktrees/&lt;name&gt;/config.worktree</code>, opening each folder without following a link, and writes the file by temp file and rename. It runs no git command. The files a teammate can write, the worktree's <code>.git</code> file and the admin folder's <code>gitdir</code>, are compared with fixed strings and never choose the target; any difference means no write. The teammate cannot change its identity afterwards, because <code>config.worktree</code> is protected.</li>
             <li>Staging reads over SSH are <code>!</code> commands typed by the Principal: the sandbox hides <code>~/.ssh</code> and blocks the key agent.</li>
             <li>A teammate removes its own worktree with <code>ExitWorktree</code>. A worktree left behind is removed by the lead, or by a <code>!</code> command when the sandbox refuses it.</li>
             <li>Pushes never use <code>-u</code>.</li>
@@ -1909,6 +1909,7 @@ host  replication  all          all                reject</code></pre></li>
             <li><strong>The GitHub token is readable.</strong> <code>git credential fill</code> returns it from the keychain, and <code>github.com</code> accepts uploads, so a command can send it, or any file it can read, off the machine.</li>
             <li><strong>Localhost servers act for the caller.</strong> The board (8766) and docs (8765) servers accept POSTs that create or change issues and doc comments in the checkout they serve. A sandboxed <code>curl</code> with the right <code>Host</code> header and no <code>Origin</code> passes their guards.</li>
             <li><strong>Pulled code runs outside the sandbox.</strong> Code a teammate commits under <code>.claude/hooks/</code>, <code>.githooks/</code>, or in the scripts that hooks call runs unsandboxed once the lead pulls it. The controls are the push guard's <code>paths:</code> check and review.</li>
+            <li><strong>The metrics commit runs outside the sandbox.</strong> The test-run hook runs <code>git commit</code> in the main checkout's nested <code>process/cairn/metrics</code> worktree. That worktree's admin folder, under the main <code>.git</code>, is in a part of <code>.git</code> a sandboxed command can write. A <code>config.worktree</code> there holding, for example, <code>core.fsmonitor</code> would run its command outside the sandbox on the next metrics commit. What stops it today is the sandbox's protection of <code>config.worktree</code> files, which refuses a teammate's write to its own. That it also refuses the metrics admin folder is unmeasured. The sandbox-on probe check T1c (writes to that folder's <code>config.worktree</code>, <code>HEAD</code> and <code>index</code>) gates the switch-on: if any of them is not refused, the sandbox is not switched on until this is closed.</li>
             <li><strong>Outside the worktree.</strong> Before <code>EnterWorktree</code> and after <code>ExitWorktree</code>, a teammate's working folder is the main checkout, so its shell can write there.</li>
           </ul></li>
         <li><strong>Not in force yet.</strong> The block and the identity hook reach <code>.claude/settings.json</code> by the Principal's commit and a restart of Claude Code (POLY-224). Until then, every procedure above holds with the sandbox off.</li>
