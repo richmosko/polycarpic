@@ -1,14 +1,18 @@
-# POLY-188 seceng ruling (F8, F3, L-2 pin)
+# POLY-188 seceng ruling (F8, F3, F11, L-2 pin), reissued whole
 
-Read at 1afa13e70. Measurements ran on the actual rule's helpers (`stripComments` from `scripts/layers/sql-text.mjs`, `foldSql`/`sqlText`
-copied line for line from `scripts/layers/plugin.mjs`) and on the real `poly/no-session-set` through ESLint's `Linter`, over every
-lint-scope source file. That is 726 files across all `layers.json` packages, with each package's mode as `generate.mjs` sets it and
-`migrate.ts` (sessionSetExempt) left out. Planted strings were reported as predicted before each tree run. The probe stays in the
-session scratchpad. No container suite was run.
+This text replaces the ruling at 790c110fd and its two addenda. It holds them, corrects one count (5 sites, not 6), and adds F11's
+anchor in a form that passes UPDATE's SET clause (§3).
 
-Summary: **9 refused forms (F8), 12 statement starts, 3 permitted forms; 726 files checked, 6 existing sites refused, all in 2
-named files, which get an exemption from this one check only; F3 folded (56 existing `+` expressions, 0 new refusals).**
-No risk is accepted, so nothing goes to the Principal.
+Measurements ran on the actual rule's helpers (`stripComments` from `scripts/layers/sql-text.mjs`, `foldSql`/`sqlText` copied line
+for line from `scripts/layers/plugin.mjs`) and on the real `poly/no-session-set` through ESLint's `Linter`. They covered every
+lint-scope source file: 726 files across all `layers.json` packages, each in the mode `generate.mjs` sets, with `migrate.ts`
+(sessionSetExempt) left out. Planted strings were reported as predicted before each tree run. The probe stays in the session
+scratchpad. No container suite was run.
+
+Summary: **F8 refuses 9 forms, read at 12 statement starts, with 3 permitted forms. Of the 726 files checked, 5 existing sites are
+refused, all in 2 named files, which are exempted from that one check only. F3 folds (56 existing `+` expressions, 0 new
+refusals). F11 adds a slot anchor for unambiguous session forms only (0 tree refusals; W2's pass row and UPDATE's SET clause
+pass).** No risk is accepted, so nothing goes to the Principal.
 
 ## 1. F8: dynamic EXECUTE in `poly/no-session-set`, both modes
 
@@ -20,9 +24,8 @@ each followed by `\s*EXECUTE\b`: start of text, `;`, a template slot, `BEGIN`, `
 (`$$` or `$tag$`), and the three non-statement places PL/pgSQL runs a dynamic string: `IN` (`FOR r IN EXECUTE`), `QUERY`
 (`RETURN QUERY EXECUTE`) and `FOR` (`OPEN c FOR EXECUTE`). `IN`, `QUERY` and `FOR` matter: a cursor runs
 `SELECT set_config('role', …, false)` built by `format()`. The slot matters: `` `BEGIN ${x}EXECUTE format(…)` `` is otherwise unread.
-*Why not unanchored as in the file check:* measured, the unanchored word refuses 28 sites in packages/db and packages/auth. Of those,
-24 are prose ("execute is never called", the check id `dynamic-execute`, a TS literal type). Mode `all` reads every string, so prose
-can't be avoided. The anchored form refuses no prose.
+*Why not unanchored, as the file check is:* measured, the bare word refuses 28 sites in packages/db and packages/auth, and 24 of them
+are prose ("execute is never called", the check id `dynamic-execute`, a TS literal type). The anchored form refuses no prose.
 
 **Permitted (3), exactly the file check's:** `EXECUTE ON`. `EXECUTE FUNCTION|PROCEDURE` with an optionally qualified name and `(`.
 `EXECUTE '…'` holding one plain literal (`''` an escape, **no slot inside**), then `\s*;`.
@@ -31,12 +34,12 @@ can't be avoided. The anchored form refuses no prose.
 1. `EXECUTE format('SET search_path TO evil')`, and `pg_catalog.format(…)`
 2. a string concatenated in the SQL: `EXECUTE 'SE' || 'T ROLE x';`
 3. a parenthesised string: `EXECUTE ('SET ROLE x');`
-4. a variable: `EXECUTE v_sql;`
+4. a variable or a prepared name: `EXECUTE v_sql;`, `EXECUTE stmt`
 5. a prefixed or dollar-quoted literal: `EXECUTE E'\x53ET ROLE x';` (a backslash escape the SET check can't read) and `EXECUTE $q$SELECT 1$q$;`
 6. a literal not closed by `;`: `USING`, `INTO`, or `|| x`
 7. two adjacent literals: `EXECUTE 'SE'` newline `'T ROLE x';`
 8. a literal holding a template slot: `` `DO $$ BEGIN EXECUTE '${s}'; END $$` ``
-9. EXECUTE with nothing readable after it (end of text): `'DO $$ BEGIN EXECUTE ' + q` in mode `all`, where each literal is read alone
+9. EXECUTE with nothing readable after it (end of text): `'DO $$ BEGIN EXECUTE ' + q` in mode `all`, where each literal is also read alone
 
 Plus a lower-case and a mixed-case row. One row per anchor (12), each with form 1. One row with a comment between the anchor and
 EXECUTE (`BEGIN /* c */ EXECUTE format(…)`).
@@ -45,11 +48,15 @@ EXECUTE (`BEGIN /* c */ EXECUTE format(…)`).
 `FOR EACH ROW EXECUTE FUNCTION f()`, `EXECUTE PROCEDURE app.f()`, `'the query failed to execute'`, `'dynamic-execute'`,
 `-- EXECUTE format(…)` inside a comment, and in mode `sql` a non-SQL string `'EXECUTE format(x)'` (not a SQL argument).
 
+**Existing pass row that changes.** `tests/layers/poly-131-lint.test.ts:119`, "F2: EXECUTE of a prepared name" (`EXECUTE stmt`), is
+now refused as form 4. It moves to the refused rows. A prepared statement's text sits in its PREPARE, which the SET checks read,
+so refusing the EXECUTE costs nothing: the tree has none.
+
 **Refusal text (exact):** `Dynamic EXECUTE is refused (SECURITY A-39): an EXECUTE must take one plain '…' literal followed by ;, so this lint can read the statement.`
 It is reported in addition to the SET checks, not in an else branch. One node can carry both this report and a SET report, so
 tests assert the message is present, and for pass rows that there are no reports. The two existing texts stay as they are.
 
-**Existing sites (726 files): 6 refused, in 2 files, 0 in mode `sql` packages.**
+**Existing sites (726 files): 5 refused, in 2 files, 0 in mode `sql` packages.**
 
 | Site | Text | Why it is legitimate |
 |---|---|---|
@@ -62,10 +69,19 @@ tests assert the message is present, and for pass rows that there are no reports
 stay on in both files. Seam: in `layers.json`, `"dynamicExecuteExempt": ["packages/db/src/migrations-check.ts",
 "packages/db/src/migrations-check.test.ts"]`. Then a rule option `dynamicExecute: boolean` (default `true`), and a generated block
 `poly/dynamic-execute-exempt` placed after the `poly/restrictions/db` block, with `files` set to that list and the rule at
-`[2, { mode: 'all', dynamicExecute: false }]`. `generate.mjs` throws on an entry with a glob character (`*?[]{}!`), or one outside
-`packages/db/` or `packages/auth/`. I rule this over rewriting the strings with `['EXE','CUTE'].join('')`: a run-time-built dodge in
-product code can't be seen, and an exemption can be seen and tested. No other legitimate code is refused. `.sql` migrations aren't
-in lint scope (the file check covers them), and `tests/` gets no `no-session-set` block.
+`[2, { mode: 'all', dynamicExecute: false }]`. I rule this over rewriting the strings with `['EXE','CUTE'].join('')`: a dodge built at
+run time in product code can't be seen, and an exemption can be seen and tested. No other legitimate code is refused. `.sql`
+migrations aren't in lint scope (the file check covers them), and `tests/` gets no `no-session-set` block.
+
+**Refused exempt entries.** `generate.mjs` checks each entry in this order and throws the first message that applies. `<e>` is
+`JSON.stringify(entry)`.
+1. Form. Refused if it is not a non-empty string, or holds a glob character (`*?[]{}!`), a backslash, a leading `/`, a `.` or `..`
+   segment (a `./` prefix included) or an empty segment (`//`). Message:
+   `layers.json dynamicExecuteExempt: <e> is not an exact repo-relative path (no glob, no backslash, no leading /, no . or .. or empty segment).`
+2. Scope. Refused unless it starts with `packages/db/` or `packages/auth/`, trailing slash included, so `packages/dbx/src/x.ts` is
+   refused. Message: `layers.json dynamicExecuteExempt: <e> is outside packages/db/ and packages/auth/.`
+
+A path that does not exist is the config test's red, not a generator throw.
 
 **Exemption tests:** the generated config has exactly one block with `dynamicExecute: false`. Its `files` equal the list, each
 path exists, and it sets mode `all`. A planted `SET search_path TO evil` in an exempt path is still refused. A planted
@@ -83,15 +99,51 @@ Measured on the tree: 56 outermost `+` expressions in db/auth, and the real rule
 Ruling: in mode `all`, test the `foldSql` text of each outermost `+` BinaryExpression (its parent is not a `+`), reported on that
 node. Keep testing every literal and template alone as well: a slot between parts can hide text from the fold (`'-- ' + x + 'SET …'`).
 Rows: the two strings above are refused in mode `all`. `'SELECT 1 ' + 'FROM t'` passes. A three-part fold with a non-literal middle
-is refused when its last literal holds a SET at a statement start. SECURITY 4.3's "What the session-SET rule cannot read" loses the `+`
-sentence and the `EXECUTE format(…)` sentence. Seceng edits it at the build review, against the build sha.
+is refused when its last literal holds a SET at a statement start.
 
-## 3. L-2 pin: a real `pg.Pool` over a stub `Client`
+## 3. F11: a template slot before a session SET
 
-Location: a new unit file in `packages/db/src/` (suggested `pg-pool-contract.test.ts`), with no database. It imports `pg` the way
-`pool.ts` does (`import pg from 'pg'`) and builds `new pg.Pool({ Client: Stub, idleTimeoutMillis: 0 })`, which is the production
-`Client:` seam. The stub counts constructions, `connect(cb)` sets `_queryable = true` and calls back on the next tick, `end(cb)`
-counts calls and calls back, and `on` and `removeListener` exist.
+Mechanism: a slot can be any text, a `;` or an `UPDATE t` alike, so `${x} SET …` is ambiguous. Kysely interpolates `sql.raw`,
+`sql.lit` and identifiers as raw text. Measured: `` sql`${x}SET search_path TO evil` ``, the same in `sql.raw(…)` and in a mode-`all`
+template each pass today. Anchoring every SET on the slot refuses W2's pass row `db.query(prefix + ' SET x = 1')` and every
+`` sql`UPDATE ${tbl} SET x = 1` ``, so that form is not ruled.
+
+**Ruled form:** a second alternative in `SESSION_SET`, a slot then `\s*` then one of:
+- `RESET\s+\S`
+- `SET\s+` and a session keyword: `ROLE`, `SESSION`, `LOCAL\s+(?:ROLE|SESSION)`, `SCHEMA`, `NAMES`, `TIME\s+ZONE`, `SEED`, or
+  `XML\s+OPTION`. The keyword is followed by `\b` and not by `\s*=`.
+- `SET\s+` and a name (plain `[A-Za-z_][A-Za-z0-9_$]*` or `"…"` with `""` an escape, dotted parts allowed), then `\s+TO\b`.
+
+Probed regex (the builder may restate it in an equal form):
+`|\u0000\s*(RESET\s+\S|SET\s+(?:(?:ROLE|SESSION|LOCAL\s+(?:ROLE|SESSION)|SCHEMA|NAMES|TIME\s+ZONE|SEED|XML\s+OPTION)\b(?!\s*=)|(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")(?:\s*\.\s*(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+"))*\s+TO)\b)`
+
+**Measured, in mode `sql`, and in mode `all` where it applies:**
+- (a) The 3 F11 plants are refused.
+- Also refused: `${x} SET "search_path" TO evil`, `${x} SET my.opt TO 1`, `${x} SET SCHEMA 'e'`, `${x} SET TIME ZONE 'UTC'`,
+  `${x} RESET ALL`, `${x} SET LOCAL ROLE r` and `${x} SET ROLE poly_owner`.
+- (b) W2's row `db.query(prefix + ' SET x = 1')` passes in mode `sql` (its mode). It is unchanged and stays a pass row.
+- (c) These pass in both modes: `UPDATE ${tbl} SET x = 1, y = ${v}`, `SET total = 1`, `SET (a, b) = (1, 2)`, `SET "to" = 1`,
+  `SET schema_name = 1, tozone = 2`, `SET roles = 1, sessions = 2`, `SET role = ${r}`, `SET session = 1`, and
+  `${x} SET LOCAL search_path TO a` (transaction-scoped).
+- (d) The tree: 0 refusals over the 726 files.
+
+All of the above are test rows. Message: the existing session-SET text.
+
+**What it still cannot read:** a slot followed by `SET name = value` (for example `${x} SET search_path = evil`, or
+`${x} SET role = 'poly_owner'`) is the same text as an UPDATE's SET clause. It is a statement built at run time, the limit SECURITY
+4.3 already states, with C-87 standing in. This is no new acceptance. It names the case the existing limit covers.
+
+## 4. L-2 pin: a real `pg.Pool` over a stub `Client`
+
+Location: a new unit file in `packages/db/src/` (`pg-pool-contract.test.ts`), with no database. It imports `pg` the way `pool.ts`
+does (`import pg from 'pg'`) and builds `new pg.Pool({ Client: Stub, idleTimeoutMillis: 0 })`, which is the production `Client:`
+seam. The stub counts constructions, `connect(cb)` sets `_queryable = true` and calls back on the next tick, `end(cb)` counts calls
+and calls back, and `on` and `removeListener` exist.
+
+**Identity:** `const PgPool = Object.getPrototypeOf(pg.Pool)`. `PgPool.name` is `'Pool'`, `typeof PgPool.prototype._release` is
+`'function'`, and the pool under test is `instanceof PgPool`, the class `pg` itself loads. `createRequire` is refused by the layer
+lint (POLY-140), and `pg-pool` is not a packages/db dependency. A source scan of the test file refuses `vi.mock(`, `vi.doMock(` and
+`vi.hoisted(`.
 
 Must show, in one test: after `connect()`, `totalCount` 1. After `client.release(new Error('rollback failed'))`, `totalCount` 0 at
 once, the stub's `end` was called exactly once, the pool emitted `remove` with that client, and it emitted no `error`. The next
@@ -99,36 +151,13 @@ once, the stub's `end` was called exactly once, the pool emitted `remove` with t
 
 **The control is required (what makes a wrong build pass without it).** pg-pool removes a client on `!client._queryable`,
 `client._ending`, `this.ending` or `maxUses` reached, whatever `err` is. A stub with no `_queryable`, a pool that is ending, or
-`maxUses: 1` passes the test even if pg-pool ignored `err`. So a second test, with the same stub, calls `release()` with no argument.
-`totalCount` stays 1, `idleCount` is 1, `end` is not called, and the next `connect()` returns the same client. The err test must not
-set `maxUses` and must not call `pool.end()` before the assertions. Also refused: `vi.mock('pg')` or `vi.mock('pg-pool')` in the
-file, and a pool that is not from `pg`. Assert `pool instanceof` the `pg-pool` module resolved from `pg`'s own directory
-(`createRequire(require.resolve('pg'))('pg-pool')`), so a hoisted copy or a mock fails. Red proof: a local patch of the err branch
-out of `_release`'s condition, shown red, then reverted. The patch is never committed.
+`maxUses: 1` passes the err test even if pg-pool ignored `err`. So a second test, with the same stub, calls `release()` with no
+argument. `totalCount` stays 1, `idleCount` is 1, `end` is not called, and the next `connect()` returns the same client. The err test
+must not set `maxUses` and must not call `pool.end()` before its assertions. Red proof: a local patch of the err branch out of
+`_release`'s condition, shown red, then reverted. The patch is never committed.
 
-## Outside the three criteria (the lead's call)
+## 5. SECURITY 4.3
 
-**F11, Low, measured: a template slot directly before SET hides it, in both modes.** `` sql`${x}SET search_path TO evil` ``, the same
-in `sql.raw(…)`, and a mode-`all` template each pass (3 of 3). Kysely interpolates `sql.raw`/`sql.lit` as raw text. Fix: add the slot
-to `SESSION_SET`'s anchor alternation. Measured: 0 new refusals on the 726 files, and 3 of 3 plants refused. It sits on the same
-line as F8's anchor work. I recommend folding it into this loop, with those three rows. That is a change of scope for the lead to
-make or decline. It is no risk acceptance.
-
-## Addendum 1: refused `dynamicExecuteExempt` entries (qa's two gaps)
-
-An entry is checked in this order, and `generate.mjs` throws the first message that applies. `<e>` is `JSON.stringify(entry)`.
-
-1. Form. The entry is refused if it is not a non-empty string, or if it holds a glob character (`*?[]{}!`), a backslash, a leading
-   `/`, or a `.` or `..` segment (a `./` prefix included) or an empty segment (`//`). Message:
-   `layers.json dynamicExecuteExempt: <e> is not an exact repo-relative path (no glob, no backslash, no leading /, no . or .. or empty segment).`
-2. Scope. The entry is refused unless it starts with `packages/db/` or `packages/auth/`, trailing slash included, so
-   `packages/dbx/src/x.ts` is refused. Message: `layers.json dynamicExecuteExempt: <e> is outside packages/db/ and packages/auth/.`
-
-`packages/db/../ledger/src/x.ts` fails rule 1. A path that does not exist is the config test's red (§1), not a generator throw.
-
-## Addendum 2: the L-2 pin's pg-pool identity (replaces §3's `createRequire` sentence)
-
-The layer lint refuses `createRequire` (node:module, POLY-140), and `pg-pool` is not a packages/db dependency. So the identity check
-is: `const PgPool = Object.getPrototypeOf(pg.Pool)`. `PgPool.name` is `'Pool'`, `typeof PgPool.prototype._release` is `'function'`, and
-the pool under test is `instanceof PgPool`. That is the class `pg` itself loads, the same one production gets. A source scan of the
-test file refuses `vi.mock(`, `vi.doMock(` and `vi.hoisted(`. The rest of §3 stands, the no-err control included.
+Seceng edits the section at the build review, against the build sha. "What the session-SET rule cannot read" loses the `+` sentence
+and the `EXECUTE format(…)` sentence. The session-SET bullet gains the dynamic-EXECUTE refusal, its exemption and the slot anchor's
+forms. The remaining limit is the slot followed by `name = value` (§3), backed by C-87.
