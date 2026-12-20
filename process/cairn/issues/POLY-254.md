@@ -21,11 +21,11 @@ seceng wrote into its worktree copy and the lead copied the file at teardown; th
 
 ## Acceptance criteria
 
-- [ ] The cause is named: which setting or hook began refusing the shared memory path, and since when.
-- [ ] One supported route for a teammate to save a memory is chosen with the Principal and written into the worktree protocol in every `.claude/agents/*.md`.
-- [ ] The worktree protocol says a write the file tool refuses is never retried from the shell. The enforced half (the shell refused the shared memory path, as the Write tool is) is a criterion of POLY-224.
-- [ ] The teardown steps in `/merge-pr` match the chosen route.
-- [ ] A test or a recorded trial shows a teammate in a worktree saving a memory that survives teardown.
+- [x] The cause is named: which setting or hook began refusing the shared memory path, and since when.
+- [x] One supported route for a teammate to save a memory is chosen with the Principal and written into the worktree protocol in every `.claude/agents/*.md`.
+- [x] The worktree protocol says a write the file tool refuses is never retried from the shell. The enforced half (the shell refused the shared memory path, as the Write tool is) is a criterion of POLY-224.
+- [x] The teardown steps in `/merge-pr` match the chosen route.
+- [x] A test or a recorded trial shows a teammate in a worktree saving a memory that survives teardown.
 
 ## Notes
 
@@ -69,3 +69,21 @@ Lead decision on F6 and F7 of the security review (@ 7c288f986): both are fixed 
 ### @team-lead — 2026-12-20
 
 Lead decision on F8 and F9 of the re-review (security-review.md @ 8d049f79e): both are fixed in this loop, and as a class, not case by case. What the fix must achieve: a carried file's name and the text that reaches an index line are held to a stated allowlist of characters (a refusal names the file), so no further Unicode form, line break or control character needs its own rule; and every check still runs before the first write. Each of F8 and F9 gets a test red on 852e3cac6, plus one test that a character outside the allowlist is refused.
+
+### @qa-engineer — 2026-12-20
+
+qa validate: green on build bee068af3 with tests @ 6ad799c81 (`test_poly254_memory_carry.py`, 43 OK).
+
+| # | Result | Proof |
+|---|---|---|
+| 1 | Met; harness version unmeasured | `process/cairn/reviews/POLY-254/cause.md` @ db0e0da0c: the harness's worktree isolation on Write/Edit, not a repo setting; repo side unchanged since db906a006; seceng reproduced it on its own (security-review.md Q4). |
+| 2 | Met | Route (a) in the shared protocol block of every `.claude/agents/*.md`: `ProtocolNamesTheRouteTests`; the block is byte-identical across files (`test_agent_worktree_protocol_block.py` OK). |
+| 3 | Met as wording (enforcement is POLY-224) | The block says "never retried from the shell": same test, its own pattern key. |
+| 4 | Met | `/merge-pr` step 7.2: one role per run, a listing run first, then `--apply`, and the lead reads each carried file and line: `MergePrCallsTheCarryTests` (3). |
+| 5 | Met | `TeardownTrialTests`: a real `git worktree add`, a memory saved in the worktree copy, carry, `git worktree remove`; the file and its one index line survive in main, and main's index keeps its prior bytes. |
+
+Security findings: F1–F6 (@ 7c288f986) and F7–F9 (@ 8d049f79e, decisions @ f79fc35ff and 04b20dea0) each have a test that is red on the build before its fix. Planted-fault pass: 12 plants on 852e3cac6 and 4 on bee068af3, each guard removed alone. Every plant reddened its own test except one: the NFC key in name matching survives, because the ASCII-only name allowlist already refuses an NFD name (two guards cover it; the test goes red only if both go). Two earlier weak plants (F2 .md suffix, F3 casefold index name) were strengthened @ ea488c727.
+
+No test: the main-side symlink checks, the bad-role refusal. A race at the write exits 1 but may leave earlier files copied in the same run (no index line written); the failure is reported, nothing is replaced.
+
+The verdict stands subject to seceng's re-review of bee068af3. The full suite is left to CI.
