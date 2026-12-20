@@ -12,8 +12,8 @@ import {
 } from './helpers/reshape';
 
 const one = (db: string, sql: string): string => must(sql, db).rows[0]![0]!;
-/** The checks that raised: a raised message ends with its count, while RAISE literals quoted with the failed query end in (%). */
-const fired = (r: ReturnType<OldWorld['run']>): string[] => [...new Set([...runText(r).matchAll(/0067 (P\d+|SC\d+): [^\n'"]*?\(\d+\)(?!')/g)].map((m) => m[1]!))];
+/** The checks that raised: a raised message ends with its count and holds no `%`, while RAISE literals quoted with the failed query hold their placeholders. */
+const fired = (r: ReturnType<OldWorld['run']>): string[] => [...new Set([...runText(r).matchAll(/0067 (P\d+|SC\d+): [^\n%"]*?\(\d+\)(?!')/g)].map((m) => m[1]!))];
 const keyId = (w: OldWorld, e: string, k: string) => one(w.db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND system_key = '${k}'`);
 
 describe('0067 over planted rows', () => {
@@ -200,7 +200,7 @@ describe('plants on the copy of 0067 (plants.md)', () => {
     plantMigration(w, (s) => replaceOnce(s, /DROP TABLE app\.p0067_post;/, '', 'SC17'));
     const r = w.run();
     expect(r.code).not.toBe(0);
-    expect(fired(r), 'only SC17 fired').toEqual(['SC17']);
+    expect(fired(r), `only SC17 fired: ${runText(r).slice(-600)}`).toEqual(['SC17']);
     unchanged(w);
   }, 180_000);
   // The plant anchors are taken from the source the ruling names, so a plant can never match nothing.
