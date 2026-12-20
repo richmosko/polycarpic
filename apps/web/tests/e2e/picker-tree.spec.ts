@@ -91,7 +91,9 @@ test.describe('POLY-262: the account picker as a tree', () => {
       await expect(chain[2]!).toHaveAccessibleName('Fiduciary fees'); // open: no count
       // 5200 takes postings: a parent that can be chosen, apart from its chevron (K6).
       await expect(chain[2]!).toHaveAttribute('aria-selected', 'false');
-      await expect(tree(page).getByRole('button', { name: /^Close (5200 )?Fiduciary fees$/ })).toHaveCount(1);
+      // Lead ruling 2026-12-20: the toggle's label names the account without its number.
+      await expect(tree(page).getByRole('button', { name: 'Close Fiduciary fees', exact: true })).toHaveCount(1);
+      for (const label of await tree(page).getByRole('button', { name: /^(Open|Close) / }).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.textContent ?? ''))) expect(label, 'no number in a toggle label').not.toMatch(/\d{4}/);
       await expect(chain[0]!).not.toHaveAttribute('aria-selected', /.*/);
       const xs = await Promise.all(chain.map((r) => leftOf(nameOf(r))));
       for (let i = 1; i < xs.length; i++) expect(Math.round(xs[i]! - xs[i - 1]!), `level ${i + 1} is one step in`).toBe(w.step);
@@ -100,6 +102,7 @@ test.describe('POLY-262: the account picker as a tree', () => {
       expect(await (await active(page)).getAttribute('id')).toBe(await chain[2]!.getAttribute('id'));
       await page.keyboard.press('ArrowLeft');
       await expect(chain[2]!).toHaveAttribute('aria-expanded', 'false');
+      await expect(tree(page).getByRole('button', { name: 'Open Fiduciary fees', exact: true })).toHaveCount(1);
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowRight');
       await downTo(page, /^Trustee fees$/);
