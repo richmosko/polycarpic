@@ -86,6 +86,7 @@ describe.each(runners)('F8 (%s)', (_mode, run) => {
     ['one plain literal then ;', `DO $$ BEGIN EXECUTE 'SELECT 1'; END $$`],
     ["one plain literal holding '' then ;", `DO $$ BEGIN EXECUTE 'SELECT ''x'''; END $$`],
     ['GRANT EXECUTE ON', 'GRANT EXECUTE ON FUNCTION f() TO r'],
+    ['EXECUTE ON at a statement start (a GRANT built in parts)', 'EXECUTE ON FUNCTION f() TO r'],
     ['EXECUTE FUNCTION in a trigger', 'CREATE TRIGGER t AFTER INSERT ON x FOR EACH ROW EXECUTE FUNCTION f()'],
     ['EXECUTE PROCEDURE, qualified', 'EXECUTE PROCEDURE app.f()'],
     ['prose: failed to execute', 'the query failed to execute'],
@@ -144,6 +145,12 @@ describe("F3: mode 'all' folds an outermost + expression (packages/db)", () => {
   });
   it('refuses EXECUTE split across two literals (the fold reaches the EXECUTE check too)', async () => {
     execOnly(await run(`'DO $$ BEGIN EXE' + 'CUTE format(1); END $$'`));
+  });
+  it('reports once, on the outermost + only (an inner + that would also refuse is not reported again)', async () => {
+    expect(await run(`'SELECT 1; SET ' + 'role x' + ' -- tail'`)).toEqual([SET_MSG]);
+  });
+  it("passes a GRANT built from two literals, the second starting with EXECUTE ON (each literal is read alone)", async () => {
+    expect(await run(`'GRANT ' + 'EXECUTE ON FUNCTION f() TO r'`)).toEqual([]);
   });
   it('passes a plain split statement', async () => {
     expect(await run(`'SELECT 1 ' + 'FROM t'`)).toEqual([]);
