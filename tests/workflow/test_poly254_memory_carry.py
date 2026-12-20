@@ -399,6 +399,66 @@ class SecurityReviewIndexLineTests(_Fixture):
         self.assertEqual(len(linked), 1, f"new-lesson has no link-position line: {index!r}")
 
 
+class MainSideAndRoleGuardTests(_Fixture):
+    """Lead @ 3418d329c review: the main-side symlink checks and the role-name
+    check are security guards and each needs a test, red with its guard
+    removed. Both are judged on the whole temp tree (main, worktree and the
+    folder beside them), since a guard failure writes outside main."""
+
+    def setUp(self):
+        super().setUp()
+        (mem_dir(self.wt) / "new-lesson.md").write_text(NEW_LESSON, encoding="utf-8")
+        self.base = Path(self._tmp.name)
+
+    def assert_refused_everywhere(self, role: str = ROLE, needle: str | None = None):
+        self.assertTrue(SCRIPT.is_file(), f"no carry script at {SCRIPT}")
+        before = snapshot(self.base)
+        result = run_carry(self.wt, self.main, role=role)
+        out = result.stdout + result.stderr
+        self.assertNotEqual(result.returncode, 0, f"expected a refusal for role {role!r}; got: {out}")
+        if needle:
+            self.assertIn(needle, out)
+        self.assertEqual(snapshot(self.base), before, f"a refusal wrote somewhere: {out}")
+        self.assertNotIn("Traceback", out)
+
+    def _outside(self) -> Path:
+        outside = self.base / "outside"
+        outside.mkdir()
+        (outside / "MEMORY.md").write_text("outside index\n", encoding="utf-8")
+        return outside
+
+    def test_a_symlinked_main_role_folder_is_refused(self):
+        shutil.rmtree(mem_dir(self.main))
+        mem_dir(self.main).symlink_to(self._outside())
+        self.assert_refused_everywhere(needle=ROLE)
+
+    def test_a_symlinked_main_agent_memory_folder_is_refused(self):
+        shutil.rmtree(self.main / ".claude" / "agent-memory")
+        outside = self._outside()
+        (outside / ROLE).mkdir()
+        (self.main / ".claude" / "agent-memory").symlink_to(outside)
+        self.assert_refused_everywhere(needle="agent-memory")
+
+    def test_a_symlinked_main_claude_folder_is_refused(self):
+        shutil.rmtree(self.main / ".claude")
+        outside = self._outside()
+        (outside / "agent-memory" / ROLE).mkdir(parents=True)
+        (self.main / ".claude").symlink_to(outside)
+        self.assert_refused_everywhere(needle=".claude")
+
+    def test_a_role_that_is_not_a_plain_name_is_refused(self):
+        # An empty agent-memory in the worktree leaves the other-role check
+        # nothing to refuse, so only the role-name rule stands between a
+        # "../" role and a read and write outside both checkouts.
+        shutil.rmtree(mem_dir(self.wt))
+        escape = self.base / "escaped" / ROLE
+        escape.mkdir(parents=True)
+        (escape / "planted.md").write_text(memory("planted", "outside both checkouts"), encoding="utf-8")
+        for role in ("../../../escaped/" + ROLE, "", "a/b", "..", ".hidden"):
+            with self.subTest(role=role):
+                self.assert_refused_everywhere(role=role)
+
+
 # Control and separator characters other than the index's own "\n".
 BAD_TEXT = re.compile("[\x00-\x09\x0b-\x1f\x7f\x85\u2028\u2029]")
 
