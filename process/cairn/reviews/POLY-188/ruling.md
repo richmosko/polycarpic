@@ -125,3 +125,10 @@ An entry is checked in this order, and `generate.mjs` throws the first message t
    `packages/dbx/src/x.ts` is refused. Message: `layers.json dynamicExecuteExempt: <e> is outside packages/db/ and packages/auth/.`
 
 `packages/db/../ledger/src/x.ts` fails rule 1. A path that does not exist is the config test's red (§1), not a generator throw.
+
+## Addendum 2: the L-2 pin's pg-pool identity (replaces §3's `createRequire` sentence)
+
+The layer lint refuses `createRequire` (node:module, POLY-140), and `pg-pool` is not a packages/db dependency. So the identity check
+is: `const PgPool = Object.getPrototypeOf(pg.Pool)`. `PgPool.name` is `'Pool'`, `typeof PgPool.prototype._release` is `'function'`, and
+the pool under test is `instanceof PgPool`. That is the class `pg` itself loads, the same one production gets. A source scan of the
+test file refuses `vi.mock(`, `vi.doMock(` and `vi.hoisted(`. The rest of §3 stands, the no-err control included.
