@@ -640,6 +640,36 @@ var CairnLogic = (function () {
     };
   }
 
+  // POLY-231: the list view's row order. "milestone" sorts through
+  // compareMilestoneIds over each issue's own repo (repos first by id,
+  // issues with no milestone last when ascending); `sortDir` -1 reverses.
+  // Every other key keeps the plain string compare. Returns a copy.
+  function sortListIssues(issues, sortKey, sortDir, milestones) {
+    var dir = sortDir === -1 ? -1 : 1;
+    var cmpByRepo = Object.create(null);
+    function cmpFor(repo) {
+      if (!(repo in cmpByRepo)) {
+        cmpByRepo[repo] = compareMilestoneIds((milestones || []).filter(function (ms) {
+          return ms.repo == null || String(ms.repo) === repo;
+        }));
+      }
+      return cmpByRepo[repo];
+    }
+    return (issues || []).slice().sort(function (a, b) {
+      if (sortKey === "milestone") {
+        var ra = a.repo == null ? "" : String(a.repo);
+        var rb = b.repo == null ? "" : String(b.repo);
+        if (ra !== rb) return (ra < rb ? -1 : 1) * dir;
+        return cmpFor(ra)(a.milestone || "(none)", b.milestone || "(none)") * dir;
+      }
+      var av = a[sortKey] || "";
+      var bv = b[sortKey] || "";
+      if (av < bv) return -1 * dir;
+      if (av > bv) return 1 * dir;
+      return 0;
+    });
+  }
+
   // The child records belonging to `issue`, unsorted -- THE single
   // membership rule for "is this a child of that issue". childProgress
   // counts over it, childrenOf sorts it, so the badge and the drawer
@@ -1439,6 +1469,7 @@ var CairnLogic = (function () {
     naturalIdCompare: naturalIdCompare,
     milestoneOrder: milestoneOrder,
     compareMilestoneIds: compareMilestoneIds,
+    sortListIssues: sortListIssues,
     childProgress: childProgress,
     childrenOf: childrenOf,
     splitAcceptanceCriteria: splitAcceptanceCriteria,

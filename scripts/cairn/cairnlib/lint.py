@@ -428,7 +428,7 @@ def check_repo(data_dir: Path) -> List[str]:
             continue
         for dep in after:
             if dep == p.stem:
-                errors.append(f"{p.stem}: after names the milestone itself")
+                errors.append(f"{p.stem}: after cycle {p.stem} -> {p.stem} -- names the milestone itself")
             elif dep not in known_milestones:
                 errors.append(f"{p.stem}: unknown milestone in after {dep!r}")
         after_graph[p.stem] = list(dict.fromkeys(after))

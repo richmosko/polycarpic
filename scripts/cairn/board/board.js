@@ -64,7 +64,8 @@
   // -- both board-logic.js pure functions, board.js supplies the DOM.
   var releaseChipLabel = CairnLogic.releaseChipLabel;
   var appendMilestoneOnlyLanes = CairnLogic.appendMilestoneOnlyLanes;
-  var compareMilestoneIds = CairnLogic.compareMilestoneIds;
+  var milestoneOrder = CairnLogic.milestoneOrder;
+  var sortListIssues = CairnLogic.sortListIssues;
   // PT-29: BOARD_COLUMNS relocated into board-logic.js (architect's
   // ruling § 4) as the single canonical column-order list. PT-35 (closing
   // review finding): the bare BOARD_COLUMNS alias that used to live here is
@@ -1066,12 +1067,10 @@
     // cairn serve) must not filter every milestone out via
     // `undefined === null`; treat "no repo dimension" as "everything is
     // the primary" rather than an empty, broken select.
+    var primaryMs = primaryMilestones(board.milestones, primaryId);
     populateSelect(
       "new-issue-milestone",
-      (function () {
-        var primary = primaryMilestones(board.milestones, primaryId);
-        return primary.map(function (m) { return m.id; }).sort(compareMilestoneIds(primary));
-      })(),
+      milestoneOrder(primaryMs),
       function (v) { return milestoneLabel(board, v, primaryId); }
     );
   }
@@ -1728,32 +1727,7 @@
     main.innerHTML = "";
     var columns = listColumns(state.board);
     var issues = filteredIssues().slice();
-    // POLY-231: the Milestone column sorts by the milestone order
-    // (compareMilestoneIds over the issue's own repo), not by the id
-    // string; every other column keeps its plain string compare.
-    var milestoneCmpByRepo = Object.create(null);
-    function milestoneCmpFor(repo) {
-      var r = repo == null ? "" : String(repo);
-      if (!(r in milestoneCmpByRepo)) {
-        milestoneCmpByRepo[r] = compareMilestoneIds(((state.board && state.board.milestones) || []).filter(function (ms) {
-          return ms.repo == null || String(ms.repo) === r;
-        }));
-      }
-      return milestoneCmpByRepo[r];
-    }
-    issues.sort(function (a, b) {
-      if (state.sortKey === "milestone") {
-        var ra = a.repo == null ? "" : String(a.repo);
-        var rb = b.repo == null ? "" : String(b.repo);
-        if (ra !== rb) return (ra < rb ? -1 : 1) * state.sortDir;
-        return milestoneCmpFor(ra)(a.milestone || "(none)", b.milestone || "(none)") * state.sortDir;
-      }
-      var av = a[state.sortKey] || "";
-      var bv = b[state.sortKey] || "";
-      if (av < bv) return -1 * state.sortDir;
-      if (av > bv) return 1 * state.sortDir;
-      return 0;
-    });
+    issues = sortListIssues(issues, state.sortKey, state.sortDir, (state.board && state.board.milestones) || []);
 
     var table = document.createElement("table");
     table.className = "issue-list";
