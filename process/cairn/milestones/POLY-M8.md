@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: null
 ga: false
+after: [POLY-M7, POLY-M5]
 ---
 
 **Cut from POLY-1.0 on 2026-12-15** (`process/DECISIONS.md`). Runs after POLY-M7 (the cap table) and POLY-M5 (period close, POLY-217).

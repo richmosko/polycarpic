@@ -555,13 +555,15 @@ class LedgerReaderGuardTests(unittest.TestCase):
                     flagged.add(path.name)
         return flagged
 
-    def test_ledger_tests_is_exactly_the_four_ruled_files(self):
+    def test_ledger_tests_is_exactly_the_ruled_files(self):
+        # POLY-231 (lead's decision, POLY-231.md @ 8bb410bb6) added test_milestone_order.py.
         self.assertEqual(
             self._ledger_tests(),
-            {"test_state_releases_bound.py", "test_ruling_archive_records.py", "test_check_budgets.py", "test_dashboard_roster.py"},
+            {"test_state_releases_bound.py", "test_ruling_archive_records.py", "test_check_budgets.py", "test_dashboard_roster.py",
+             "test_milestone_order.py"},
         )
 
-    def test_all_four_ledger_tests_are_flagged_by_the_rule(self):
+    def test_all_ledger_tests_are_flagged_by_the_rule(self):
         # sanity: the heuristic can see the files it exists to protect
         self.assertTrue(self._ledger_tests() <= self._flagged(), f"not flagged: {sorted(self._ledger_tests() - self._flagged())}")
 

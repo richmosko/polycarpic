@@ -412,6 +412,39 @@ def check_repo(data_dir: Path) -> List[str]:
                 f"{expected_tag!r} for major {major_id!r} (V<N> means the line that culminates in v<N>.0.0)"
             )
 
+    # POLY-231: a milestone's `after:` -- the milestones it comes after,
+    # key 2 of the board's milestone order (cairnlib/milestone_order.py,
+    # process/TRACKER.md). Must be a list of known milestone ids (live or
+    # archived -- an archived predecessor still resolves) and the live
+    # milestones' `after` graph must have no cycle. Live files only, the
+    # same "don't re-validate archived files" posture as the GA checks.
+    after_graph: Dict[str, List[str]] = {}
+    for p, fm in parsed_milestones:
+        if "after" not in fm:
+            continue
+        after = fm.get("after")
+        if not isinstance(after, list) or not all(isinstance(a, str) for a in after):
+            errors.append(f"{p.stem}: after must be a list of milestone ids, got {after!r}")
+            continue
+        for dep in after:
+            if dep == p.stem:
+                errors.append(f"{p.stem}: after cycle {p.stem} -> {p.stem} -- names the milestone itself")
+            elif dep not in known_milestones:
+                errors.append(f"{p.stem}: unknown milestone in after {dep!r}")
+        after_graph[p.stem] = list(dict.fromkeys(after))
+    live_milestone_stems = {p.stem for p, _fm in parsed_milestones}
+    for stem in live_milestone_stems:
+        after_graph.setdefault(stem, [])
+    after_graph = {
+        stem: [d for d in deps if d != stem and d in live_milestone_stems]
+        for stem, deps in after_graph.items()
+    }
+    for cycle in _detect_blocked_by_cycles(after_graph):
+        path_str = " -> ".join(cycle + [cycle[0]])
+        errors.append(
+            f"{cycle[0]}: after cycle {path_str} -- a milestone cannot come after itself"
+        )
+
     # PT-59 (2026-08-23 decision, never enforced until now): milestone <->
     # target_tag is 1:1 -- no two milestone records, live or archived, may
     # carry the same non-null target_tag. Reported per offending record

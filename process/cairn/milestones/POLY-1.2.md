@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: v1.2.0
 ga: false
+after: [POLY-1.1]
 ---
 
 **Scope:** the operator's side of a self-hosted instance beyond the GA box: the home box, the Vercel + Neon tertiary target, and the SSH-only Admin view. Created 2026-11-09 to give three deliberately unscheduled issues a home (Principal); order and timing after POLY-1.1 are still the Principal's to set.

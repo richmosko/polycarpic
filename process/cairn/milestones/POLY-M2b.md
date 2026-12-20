@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: null
 ga: false
+after: [POLY-M2d]
 ---
 
 **Cut from POLY-M2 on 2026-12-15** (`process/DECISIONS.md`). No issue here waits on POLY-M2a or POLY-M2c, but all three add migrations, so their merges go in turn. POLY-77 (POLY-M10) waits on POLY-193.

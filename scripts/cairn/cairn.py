@@ -45,6 +45,7 @@ import cairnlib
 from cairnlib.enginesrc import *  # noqa: F401,F403 (POLY-60 step 0: leaf, no cairnlib deps)
 from cairnlib.worktree import *  # noqa: F401,F403 (POLY-79: leaf, no cairnlib deps)
 from cairnlib.branch import *  # noqa: F401,F403 (POLY-79: leaf, no cairnlib deps)
+from cairnlib.milestone_order import *  # noqa: F401,F403 (POLY-231: leaf, no cairnlib deps)
 from cairnlib.constants import *  # noqa: F401,F403 (POLY-58 step 1)
 from cairnlib.errors import *  # noqa: F401,F403 (POLY-58 step 2)
 from cairnlib.yamlsub import *  # noqa: F401,F403 (POLY-58 step 3)
@@ -72,6 +73,7 @@ __all__ = (
     cairnlib.enginesrc.__all__
     + cairnlib.worktree.__all__
     + cairnlib.branch.__all__
+    + cairnlib.milestone_order.__all__
     + cairnlib.constants.__all__
     + cairnlib.errors.__all__
     + cairnlib.yamlsub.__all__

@@ -6,6 +6,7 @@ major: POLY-V1
 status: planned
 target_tag: null
 ga: false
+after: [POLY-M4a]
 ---
 
 **Layers:** L6 reports (docs/ARCH §2.1, §11).
