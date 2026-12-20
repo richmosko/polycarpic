@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 const src = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const VIEWS = ['./EntryDetail.svelte', '../journal/ManualPopover.svelte', '../journal/ImportPopover.svelte'];
-const FORMS = ['../journal/EntryLines.svelte', '../journal/OpeningDialog.svelte', '../journal/AdjustDialog.svelte', '../transactions/DraftRow.svelte'];
+// ruling §5 @ 6574b338f: forms and previews of entries not yet posted keep entered order.
+const FORMS = ['../journal/EntryLines.svelte', '../journal/OpeningDialog.svelte', '../journal/AdjustDialog.svelte', '../transactions/DraftRow.svelte', '../transactions/LineGrid.svelte', '../transactions/UngroupDialog.svelte', '../transactions/CombineDialog.svelte', '../transactions/CorrectImportDialog.svelte'];
 
 describe('the journal form lives in one place (K8, K9)', () => {
   it.each(VIEWS)('%s orders its lines with debitFirst and draws the Debit and Credit columns  [red if: a view keeps the stored order or its own sort]', (f) => {

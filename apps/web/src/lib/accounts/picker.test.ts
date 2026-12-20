@@ -64,7 +64,7 @@ describe('the grouped picker under five top levels', () => {
   });
   it('a server read’s expense account gets the same group and the caption; a balance-sheet or income one gets no caption', () => {
     const p = placeByPath({ groupNumber: '5010', groupName: 'Investment expenses', depth: 2, path: 'Investment expenses › Fiduciary fees › Trustee fees', class: 'expense' });
-    expect(p).toEqual({ group: { number: '5010', name: 'Investment expenses', cap: EXPENSES_CAP }, depth: 1, trail: 'Fiduciary fees' });
+    expect(p).toMatchObject({ group: { number: '5010', name: 'Investment expenses', cap: EXPENSES_CAP }, depth: 1, trail: 'Fiduciary fees' }); // POLY-262 adds parentId
     expect(placeByPath({ groupNumber: '4000', groupName: 'Income', depth: 1, path: 'Income › Interest', class: 'income' }).group).toEqual({ number: '4000', name: 'Income' });
   });
 });

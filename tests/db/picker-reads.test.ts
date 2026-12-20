@@ -144,8 +144,7 @@ describe('Review and Post: accountParents behind the manager gate (K11)', () => 
     expect(list.accountParents).toEqual([]);
   });
   it('a manager of B reading A gets [] for both lists  [red if: another entity’s rows reach the list]', async () => {
-    const list = await asUser(B.manager, (_q, tx) => P.reviewList(tx, A.e)).catch((e: unknown) => ({ refused: String(e) }));
-    if ('refused' in list) return expect(list.refused).toMatch(/./);
+    const list = await asUser(B.manager, (_q, tx) => P.reviewList(tx, A.e));
     expect(list.accounts).toEqual([]);
     expect(list.accountParents).toEqual([]);
   });

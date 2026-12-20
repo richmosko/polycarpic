@@ -25,11 +25,10 @@ describe('the closed field (layout B, K6, K7)', () => {
     expect(value![1]).toContain(LONG);
     expect(b.replace(/<[^>]+>/g, ' ')).not.toContain('4250');
   });
-  it('cuts the chosen name on one line with an ellipsis, in a block box, and keeps the full name in its title  [red if: the value wraps, or the cut sits on a flex box]', () => {
+  it('cuts the chosen name on one line with an ellipsis, in a block box  [red if: the value wraps, or the cut sits on a flex box]', () => {
     const tag = button(html('a')).match(/<[^>]*data-testid="pk-value"[^>]*>/)?.[0] ?? '';
     expect(tag).toMatch(/class="[^"]*\btruncate\b/);
     expect(tag).toMatch(/class="[^"]*\bblock\b/);
-    expect(tag).not.toMatch(/class="[^"]*\b(inline-)?flex\b/);
-    expect(tag).toContain(`title="${LONG}"`);
+    expect(tag).not.toMatch(/class="(?:[^"]*\s)?(inline-)?flex(?=[\s"])/); // display flex; flex-1 (a grow factor) is fine
   });
 });

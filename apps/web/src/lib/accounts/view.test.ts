@@ -215,7 +215,8 @@ describe('listOf', () => {
     d.accounts.push({ ...d.accounts.find((a) => a.number === '7255')!, id: 'cc', number: '7260', custodial: cust, canRename: true });
     expect(listOf(d).accounts.find((a) => a.number === '7260')?.systemKey).toBeTruthy();
   });
-  it('the lock is read from the system row alone: 4100 and 7990 only, for owner and viewer alike  [red if: a viewer sees a lock on every income and expense row]', () => {
+  // A group row draws Add for an owner, so its lock shows only to a viewer: lockOf must give a group none (POLY-258: locks only where the owner sees one).
+  it('the lock is read from the system row alone: 4100 and 7990 only, never a group, for owner and viewer alike  [red if: a viewer sees a lock on every income and expense row, or on a group]', () => {
     const locks = (l: CategoryList) => l.accounts.filter((a) => lockOf(a) !== null).map((a) => [a.number, lockOf(a)]);
     const want = [['4100', 'gains'], ['7990', 'legacy']];
     expect(locks(listOf(fiveDto()))).toEqual(want);
