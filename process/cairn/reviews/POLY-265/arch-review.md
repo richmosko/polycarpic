@@ -66,3 +66,14 @@ This pass covers **ca62c3e42**. Ran `python3 scripts/cairn/run_tests.py -p 'test
 Fix (one form): skip any ref whose tip is an ancestor of `refs/remotes/origin/main` (else `refs/heads/main`); `git merge-base --is-ancestor <ref> <main>` costs one call per ref. A merged branch is closed whatever its tip's status says, and a local branch nobody deleted is covered by the same check. Test (qa): give POLY-905 a `refs/remotes/origin/feature/poly-905-*` ref at a commit on `main` with in-review status. The four existing assertions stay the same, with the lead row still at `loops: 2`.
 
 Owners: R1 code, implementation-lead-265; R1 test, qa-engineer-265.
+
+## Re-check of 8ed8b9c95 (diff `ca62c3e42..8ed8b9c95`, R1 only)
+
+This pass covers **8ed8b9c95**. **R1: pass; F1 is closed.**
+
+- Skip: `_merged_into_main` (`cairnlib/loopkey.py` lines 61-64) runs `git merge-base --is-ancestor <ref> main` and the same against `origin/main`, both on local refs. No fetch and no prune. The skip runs before the tip's status is read (line 112), so a merged tip is closed whatever its status says.
+- Tests: with the skip removed in a scratch copy (`if False and ...`), `test_loopkey*` fails 4 of 39. Each of the two branch-shape classes fails `..._branch_is_merged_is_not_an_open_loop` (POLY-905, an origin-only ref at a main commit) and `..._shared_across_the_two_live_loops_only` (the lead row reads more than `loops: 2` once POLY-905 and the local `feature/poly-906-merged-not-deleted` count). With the skip restored: 39 of 39 OK.
+- A loop with only its start commit is not an ancestor of main, so it still counts. `feature/poly-902-second-loop` and `feature/poly-901-first-loop` each carry one start commit, and their `agent-suffix` assertions pass.
+- On this repo now: `open_loop_ids(Path('process/cairn'), 'POLY')` returns `['POLY-265']` in 0.09 s. The stale POLY-224 ref is skipped.
+
+Two notes, neither blocking. First, the tests do not tell the `main` base from the `origin/main` base: both fixtures point at the same seed commit. Second, this diff drops per-rule cost from the scorecard text (`loop_stats.py` line 873); the line now gives row counts and tokens. F4 asked for tokens, with cost only where priced, so F4 still passes, and `rule_cost_usd` stays on the card.
