@@ -53,7 +53,7 @@ git checkout -b feature/<id-lowercase>-<kebab-slugified-title>
 
 Slug rule: lowercase, ASCII, hyphens; max 50 chars total branch length. (`PT-14` → `feature/pt-14-google-oauth`.)
 
-**Push the branch to origin before spawning any teammate** (PT-82): each teammate's `EnterWorktree` pins its worktree to the branch's tip *at entry* (`worktree.baseRef: "head"` resolves against the caller's own HEAD, not the lead's), so origin must already carry the commits a teammate is meant to start from — `git push -u origin HEAD` right after step 4's commit, before step 6.
+**Push the branch to origin before spawning any teammate** (PT-82): each teammate's `EnterWorktree` pins its worktree to the branch's tip *at entry* (`worktree.baseRef: "head"` resolves against the caller's own HEAD, not the lead's), so origin must already carry the commits a teammate is meant to start from — `git push origin HEAD` right after (no `-u`: it writes the shared `.git/config`, which the shell sandbox refuses) step 4's commit, before step 6.
 
 ### 4. Claim the issue
 

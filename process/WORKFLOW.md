@@ -388,7 +388,7 @@ Observed empirically on a derived project at ~70% rate (14/20 events) — both t
 
 This is a prompt-level convention, not a platform fix. It applies to every team-mode session.
 
-## Shell sandbox
+## Sandbox for teammate shells
 
 The OS sandbox (Claude Code `sandbox` settings, macOS Seatbelt) confines a shell's writes. A worktree confines a teammate's file tools only; the sandbox closes the plain-shell route to the main checkout, the home folder, hooks and settings. The lead and every teammate are confined alike. The sandbox is on only when `.claude/settings.json` carries the `sandbox` block of `process/cairn/reviews/POLY-224/sandbox-block.json` (the Principal's commit and a restart of Claude Code); every rule below holds with it off. `scripts/sandbox/probe.py lead|teammate` reports whether it is on and which confinements hold.
 
