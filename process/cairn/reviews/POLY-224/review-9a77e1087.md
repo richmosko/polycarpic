@@ -70,3 +70,16 @@ Expose the walk as `admin_fd_of(main, wt)`.
 Plants 1 and 2 are shown red on 2f31d44a2.
 
 The verdict names one sha: the race fix, the builder's F5 commit, and qa's N1–N7, with the F1 and F2 cases shown red on 9a77e1087.
+
+## Review of 52803606c (range 26542893b..52803606c: e8239a12f, 52803606c)
+
+R1 matches the form: every folder on the path is opened without following links, and the pending file must be a regular file. The `resolve()` check was dropped; the descriptor walk refuses on its own, so that is accepted. R2 writes the identity through the admin folder's descriptor with a temp file and a rename, and refuses a symlinked or foreign `config.worktree`. F5 (e8239a12f) is accepted.
+
+**F6 (must fix). A `..` admin name reaches the main `.git`.** `admin_fd_of` checks only that the claimed path's parent is named `worktrees`, and then opens `claimed.name` relative to `worktrees`. Measured on a scratch repo:
+- set the worktree's `.git` to `gitdir: <main>/.git/worktrees/..`;
+- create `<main>/.git/gitdir` holding `<wt>/.git`. A teammate's sandbox can write in `.git`, because its commits do.
+- `apply()` returned `True` and wrote `<main>/.git/config.worktree` with `name = seceng`: the main checkout's identity again.
+
+Fix: refuse unless `claimed.name` matches `^[A-Za-z0-9._-]+$` and is not `.` or `..`. After opening `<id>`, also require that `os.open("..", O_DIRECTORY, dir_fd=fd)` has the same `st_dev`/`st_ino` as the `worktrees` descriptor. qa plants it: with the `.git` pointer to `worktrees/..` and a planted `.git/gitdir`, nothing is written, shown red on 52803606c.
+
+**Not yet on the branch:** qa's plants for F1, F2 and the race (R1, R2). `test_poly224_worktree_identity_hook.py` and `test_poly224_pending_test_runs.py` hold no symlink or `.git`-pointer case at 52803606c. The verdict waits for one sha that holds the F6 fix and those plants, each shown red.
