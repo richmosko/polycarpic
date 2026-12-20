@@ -192,6 +192,45 @@ the function itself is correct, only a hypothetical bad call site wouldn't be.
   items list read `issue.checklist_items` directly; this function is
   description-display-only.
 
+## POLY-231 — the milestone order (tests: `milestone-order.test.js`, `../test_milestone_order.py`)
+
+One order everywhere the board lists milestones. The case list both languages run
+is `../fixtures/milestone_order_cases.json`; JS and Python are a drift pair, like
+`idSortKey` / `_id_sort_key`.
+
+- `orderMilestones(milestones) -> record[]` — a new array, same records, board
+  order; the input is untouched. Reads `id`, `status`, `archived`, `after`.
+  Key 1, groups top down: `in-progress`, `planned`, `done`, archived
+  (`archived: true` wins over `status`). `paused` and `cancelled` are not pinned
+  by the tests; the builder places them and TRACKER states where. The group order
+  is written once, as one array literal of quoted strings (the no-second-copy
+  guard greps for that sequence). Key 2, inside a group: a milestone comes after
+  every milestone of its own group that its `after:` names; names outside the
+  group, or unknown, are ignored. Key 3, ties: natural id order — digit runs
+  compare as numbers, a digit run before a letter run, a shorter id before its
+  own extension (`POLY-1.2 < POLY-1.10 < POLY-D < POLY-M2 < POLY-M2a < POLY-M10`).
+  Key 2 and key 3 together are a topological sort that always takes the naturally
+  smallest ready milestone. A cycle neither throws nor drops a milestone.
+- `appendMilestoneOnlyLanes(order, groups, milestones, repoId)` — `result.order`
+  is the repo's milestones in `orderMilestones` order, with or without issues,
+  then lane keys with no milestone record (natural order), then `(none)`.
+  `groupByMilestone` keeps no sort of its own.
+- `uniqueMilestoneKeys(issues, milestones)` — the filter-milestone select, in the
+  same order (repo key first, then the milestone order). New second argument.
+- `sortListIssues(issues, sortKey, sortDir, milestones) -> issue[]` — the list
+  view's sort; `renderList` calls it. `sortKey === "milestone"` sorts by the
+  milestone order, issues with no milestone last when ascending; `sortDir === -1`
+  reverses the milestone order. Other keys keep the string compare.
+- The new-issue select maps `orderMilestones(primaryMilestones(...))`; board.js
+  sorts no milestone list with a plain `.sort()`.
+- Python: `cairnlib/milestone_order.py`, `order_milestones(list[dict]) ->
+  list[dict]`, the same contract; `cairnlib/tokens.py` orders the chart's
+  milestone buckets through it, not `milestone_rank_map`.
+- `cairn check`: `after:` is a list of milestone ids (live or archived). An error
+  names the file's id, contains `after`, and names the bad id; a non-list says
+  `list`; a cycle error contains `cycle` and every id on the cycle (a
+  self-reference is a cycle), and no id that only hangs off it.
+
 ## Not extracted in this pass (stretch / out of scope)
 
 - `filteredIssues`'s full predicate chain — the richest target (and
