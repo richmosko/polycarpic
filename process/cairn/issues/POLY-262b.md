@@ -17,4 +17,4 @@ updated: 2026-12-20
 A short ruling for POLY-262 from the inventory, and the review of the build against it.
 
 ## Acceptance criteria
-- [ ] The ruling is counted and the verdict names each rule as met or not.
+- [x] The ruling is counted and the verdict names each rule as met or not.

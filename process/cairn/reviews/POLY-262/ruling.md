@@ -32,6 +32,13 @@ Read with `design.md` in this folder and DESIGN 0.69.0 (d140612c9): names only i
 
 - **K11 Reads disclose nothing new.** The added rows and fields come from the same `tree(entityId)` CTE (`entity_id = $entityId` at both levels), in the same transaction and under the same role and row-level security as the rows returned today, behind the same `manager` gate; their names are already in today's `path` strings. Test (backend, against the database): for entity A, `pickerParents` and both reads hold no id of entity B's accounts; `reviewList` for a viewer gives `accounts` and `accountParents` both `[]`; `postableAccounts`' id set is equal before and after for the same chart.
 
+Lead rulings made during the build, counted here:
+
+- **K13 No number on a tree row.** A tree row's text, `title`, accessible name and chevron label ("Open …"/"Close …") carry the name, never the number; a closed parent's accessible name adds its count.
+- **K14 Muted from the server's predicate.** A chart row is muted when it is inactive, or a balance-sheet row with a stored system key or a custodial account; `muted` and the lock never read `canRename`, so a viewer sees muted rows and locks exactly where an owner does.
+- **K15 Five top levels always.** Assets, Liabilities, Equity, Income and Expenses are always drawn and open and close alike; one with nothing to choose opens to one muted line that cannot be chosen and is no parent.
+- **K16 Placement.** A list that would pass the page's right edge aligns to its field's right edge; a list never covers a dialog's sticky footer (the room below a field ends at the footer's top).
+
 ## 3. Data, permission, migration, server read
 
 Two server reads change. No migration, no grant, no policy, no write check.
@@ -46,7 +53,7 @@ Of the 11 picker users: LineGrid, QuickCategory, UngroupDialog, CombineDialog an
 
 ## 4. Docs
 
-DESIGN 0.69.0 (ux-designer, landed). ARCH: the `PostableAccount`/`EntryAccount` wire shapes gain `parentId` and `ReviewList` gains `accountParents`. Architect writes that into ARCH's read table with a patch bump on this branch at the verdict, so it ships in this PR.
+DESIGN 0.69.0 (ux-designer, landed). ARCH: the `PostableAccount`/`EntryAccount` wire shapes gain `parentId` and `ReviewList` gains `accountParents`. ARCH 1.72.1 records them (the hand-entry row and the Postable accounts rule).
 
 ## 5. Debit-first by screen
 
