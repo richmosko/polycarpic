@@ -209,6 +209,19 @@ class DistFreshnessModuleTests(unittest.TestCase):
         self.assertEqual(result["reason"], "stale", result)
         self.assertTrue(result["message"], "a stale result must carry a non-empty explanatory message")
 
+    def test_stale_dist_with_dependencies_not_installed_says_to_install_them(self):
+        """POLY-187 row 27: a dashboard whose package.json lists dependencies but has no node_modules cannot rebuild; the verdict must say to install them,
+        not carry a Node stack trace. [red if: the install hint is missing]"""
+        repo_root = make_dashboard_repo(self)
+        dashboard = repo_root / "scripts" / "cairn" / "dashboard"
+        (dashboard / "package.json").write_text('{"name": "dashboard", "devDependencies": {"vite": "1.0.0"}}\n', encoding="utf-8")
+        (dashboard / "src" / "App.svelte").write_text("<div>v2</div>\n", encoding="utf-8")
+        _commit(repo_root, "src and manifest change, dist not rebuilt", when="2026-08-21T10:00:00")
+        result = self.module.check_dist_freshness(repo_root)
+        self.assertIs(result["stale"], True, result)
+        self.assertIn("npm ci --ignore-scripts", result["message"])
+        self.assertIn("setup-dev-machine.sh", result["message"])
+
     def test_dist_rebuilt_after_src_change_is_fresh_again(self):
         repo_root = make_dashboard_repo(self)
         dashboard = repo_root / "scripts" / "cairn" / "dashboard"
