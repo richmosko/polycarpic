@@ -26,8 +26,12 @@ from pathlib import Path
 
 INDEX = "MEMORY.md"
 MAX_BYTES = 16384
-BAD = r"\x00-\x1f\x7f-\x9f\u2028\u2029"
-LINE_OK = r"^- \[[^\]" + BAD + r"]{1,80}\]\(%s\) — [^" + BAD + r"]{1,200}$"
+# Allowlists. A file name is ASCII; index text is printable ASCII plus a few
+# typographic marks, so no line break, control or lookalike character passes.
+NAME_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.md")
+TEXT = "\x20-\x7e\u2013\u2014\u2018\u2019\u201c\u201d\u2026"
+TITLE = "\x20-\x5a\x5c\x5e-\x7e\u2013\u2014\u2018\u2019\u201c\u201d\u2026"  # TEXT without [ and ]
+LINE_OK = r"^- \[[" + TITLE + r"]{1,80}\]\(%s\) \u2014 [" + TEXT + r"]{1,200}$"
 
 
 def key(name: str) -> str:
@@ -103,8 +107,8 @@ def main(argv: list[str]) -> int:
         if key(f.name) == key(INDEX):
             problems.append(f"name collides with the index, refused: {f}")
             continue
-        if not f.is_file() or f.name.startswith(".") or not f.name.endswith(".md"):
-            problems.append(f"not a memory file (*.md, no dotfile), refused: {f}")
+        if not f.is_file() or not NAME_OK.fullmatch(f.name):
+            problems.append(f"not a memory file (name must match [A-Za-z0-9][A-Za-z0-9._-]*.md), refused: {f}")
             continue
         if f.stat().st_size > MAX_BYTES:
             problems.append(f"over {MAX_BYTES} bytes, refused: {f}")
