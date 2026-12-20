@@ -13,7 +13,7 @@ Build 759bdcf5f; ruling K1 to K16 @ da646413d; tests @ the sha of this file. Evi
 | Chart indent (K1) | pass in unit; e2e not yet run | view.test.ts (plant U6 red); five-top-levels.spec.ts geometry is new at this sha |
 | Debit-first, display only (K8, K9) | pass | register.test.ts, debit-first.static.test.ts, journal-form.spec.ts at 1280 and 390; plants U1 to U3 red |
 | Viewer chart (K10, K14) | pass | view.test.ts; plants U4 and U5 red |
-| Reads disclose nothing new (K11) | pass, plants pending | picker-reads.test.ts 9 of 9 green on 8bf31b235; plants D1 and D2 |
+| Reads disclose nothing new (K11) | pass | picker-reads.test.ts 9 of 9 green on 8bf31b235; plant D1 red (2 of 9), plant D2 red (1 of 9) |
 | Scroll cue | fixed at 759bdcf5f; CI run 50667133176 in flight | chart-templates.spec.ts:288, red in CI run 50665214784 |
 | Old pins | 7 of 7 moved | ci-triage.md |
 

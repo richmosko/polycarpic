@@ -20,7 +20,14 @@ Each plant is one fault written into the build at 759bdcf5f. The file was restor
 
 ## Database (one container run on the lead's grant)
 
-Pending: one run on the lead's grant (D1: no entity filter at either level of reads.ts tree(); D2: accountParents served to a viewer).
+Two runs of `tests/db/picker-reads.test.ts`, one plant each.
+
+| # | Fault planted | File | Red | Tests that catch it |
+|---|---|---|---|---|
+| D1 | no entity filter at either level of `tree()` (the anchor and the recursive step) | `packages/ledger/src/reads.ts` | 2 of 9 | "holds no account of another entity, read by a member of both" (B's ids reach A's reads); "a manager gets … accountParents = pickerParents" (the same manager now sits in B, so 11 parents come back where 7 are A's) |
+| D2 | `accountParents` served with no manager gate | `packages/posting/src/list.ts` | 1 of 9 | "a viewer gets [] for both lists" |
+
+D1 is red only because the reader is a member of both entities. For a reader seated in one entity, row-level security still filters the rows. The test seats A's manager in B on purpose, so the filter itself is what is under test.
 
 ## e2e: the scroll cue, a fault found by CI
 
