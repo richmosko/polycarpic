@@ -55,3 +55,16 @@ So POLY-231 is credited 3.5M against 63.4M spent (about 5%: the $1.15 close); PO
 | `compact` (line ~960) | merges by `(issue, role, model)`; must include `loop_key` or a legacy and a keyed row would merge |
 
 Changes land in `otel_receiver.py` (so a receiver restart after merge), a new `cairnlib/loopkey.py` (+ test file), `actuals.py` (read the key), `loop_stats.py` (rule line, lead-shared line).
+
+## Confirmed key and seams (lead's go, three conditions)
+
+Conditions: (1) suffix counts only if `<prefix>-<n>` is an existing issue with status in-progress/in-review at flush time (flush runs within one interval of the record, so "at the record's time" = flush time); else the row falls back to today's rule, `loop_key: "fallback"`. No numeric suffix = fallback, never a guess. (2) Lead rows: one open loop -> that loop (`loop_key: "lead-single"`); two or more open -> `issue: "shared:<n>"`... precisely `issue: "lead-shared"`, `loop_key: "lead-shared"`, `loops: <N>`, counted in no loop's total, printed on their own line "lead, shared across N loops". No pro-rata. (3) Spawn-naming rule goes into WORKFLOW with a test pinning the text.
+
+Seams (module `scripts/cairn/cairnlib/loopkey.py`, test `scripts/cairn/tests/test_loopkey.py`):
+- `loop_issue_from_agent_name(agent_name, roster, prefix) -> Optional[str]`: `"qa-engineer-231"` -> `"POLY-231"`; None when no `-<digits>` suffix or stem not in roster.
+- `open_loop_ids(data_dir) -> List[str]`: issue ids whose status is in-progress or in-review (parent issues only, no `parent:` set).
+- `attribute_session(agent_name, roster, prefix, open_ids, flush_issue) -> Tuple[str, str]`: returns `(issue, loop_key)`; loop_key in `agent-suffix | fallback | lead-single | lead-shared`. Lead = `agent_name` falsy.
+- Row fields added to `token-usage.jsonl` otel lines: `loop_key` (str); `loops` (int, only on `lead-shared`). Legacy rows lack `loop_key`.
+- `otel_receiver.flush` buckets on `(issue, role, model, loop_key)`; `compact` likewise.
+- Reader: `token_actuals(...)` result gains `rules: {"agent-suffix": n, "fallback": n, "lead-single": n, "legacy": n}` (row counts) and ignores `lead-shared` rows; new `lead_shared_actuals(data_dir, since, until) -> {tokens, cost_usd, loops_max, lines}`. `loop-stats` prints the `rules` line and the lead-shared line.
+- WORKFLOW text pinned by `test_loopkey.py::test_workflow_names_suffix_rule`.
