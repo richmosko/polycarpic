@@ -54,7 +54,7 @@ describe('F1 the validator: one dotted-quad IPv4 in 198.18.0.0/15', () => {
   });
   // POLY-187 row 42: the stride's edges. A worker restarts with a new index after each failure, so the index count is how many reds a run survives.
   it('the stride edge: 128 worker indexes, the last ends at 198.19.255.255, and test 1024 of a worker is refused  [red if: the stride grows back to 4096, or n spills into the next index]', async () => {
-    const m = addr as unknown as { STRIDE: number; addressFor(w: number, n: number): string };
+    const m = addr as unknown as { STRIDE: number; addressFor(w: number, n: number): string; e2eClientAddress(v: unknown): string | undefined };
     expect(m.STRIDE).toBe(1024);
     expect(m.addressFor(127, 1023)).toBe('198.19.255.255');
     expect(m.e2eClientAddress(m.addressFor(127, 1023))).toBe('198.19.255.255');
