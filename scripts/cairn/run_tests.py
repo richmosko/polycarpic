@@ -384,6 +384,7 @@ def exit_code(agg: Dict[str, object]) -> int:
 
 
 _RECORDS_REL = Path("process") / "cairn" / "metrics" / "test-runs.jsonl"
+_PENDING_REL = Path("process") / "cairn" / "metrics" / "test-runs.pending.jsonl"
 # PT-97 gate-4 verdict delta 7 (PT-97.md @ f66fe09, blocking): _self_record
 # derives repo_root from this script's own __file__ location -- for a REAL
 # subprocess spawn of the real run_tests.py (several guard tests do this),
@@ -445,10 +446,12 @@ def _self_record(args: argparse.Namespace, agg: Dict[str, object]) -> None:
     try:
         repo_root = SCRIPT_DIR.parent.parent
         records_repo_root = repo_root
+        pending_in_worktree = False
         if not os.environ.get(_RECORDS_PATH_ENV):
             main_checkout = _resolve_worktree_main_checkout(repo_root)
             if main_checkout is not None:
                 records_repo_root = main_checkout
+                pending_in_worktree = True
         record = {
             "ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
             "who": None,
@@ -481,6 +484,12 @@ def _self_record(args: argparse.Namespace, agg: Dict[str, object]) -> None:
         }
         override = os.environ.get(_RECORDS_PATH_ENV)
         path = Path(override) if override else (records_repo_root / _RECORDS_REL)
+        if pending_in_worktree:
+            # POLY-224 S12: a sandboxed teammate cannot write the main
+            # checkout. From a linked worktree the line goes to the
+            # worktree's own pending file; the PostToolUse hook (outside
+            # the sandbox) moves it into the main file.
+            path = repo_root / _PENDING_REL
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps(record) + "\n")

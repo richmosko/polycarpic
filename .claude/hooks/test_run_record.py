@@ -71,6 +71,7 @@ _FAILURES_RE = re.compile(r"failures=(\d+)")
 _ERRORS_RE = re.compile(r"errors=(\d+)")
 
 _RECORDS_REL = Path("process") / "cairn" / "metrics" / "test-runs.jsonl"
+_PENDING_REL = Path("process") / "cairn" / "metrics" / "test-runs.pending.jsonl"
 
 
 def _commit_metrics_worktree(metrics_dir: Path) -> None:
@@ -225,6 +226,83 @@ def _scrape_record(data: dict, command: str, project_dir: Path) -> dict:
     }
 
 
+def _is_linked_worktree_of(cwd, project_dir: Path) -> bool:
+    """POLY-224 S12: True only if `cwd` is a linked worktree registered
+    in `git worktree list --porcelain` of `project_dir`'s repo, and not
+    the main checkout itself."""
+    if not isinstance(cwd, str) or not cwd:
+        return False
+    try:
+        wt = Path(cwd).resolve()
+        main = project_dir.resolve()
+    except OSError:
+        return False
+    if wt == main:
+        return False
+    out = _run_git(project_dir, "worktree", "list", "--porcelain")
+    if not out:
+        return False
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            try:
+                if Path(line[len("worktree "):]).resolve() == wt:
+                    return True
+            except OSError:
+                pass
+    return False
+
+
+def _move_pending(data: dict, project_dir: Path) -> bool:
+    """POLY-224 S12: under the shell sandbox `run_tests.py` cannot write
+    the main checkout, so from a linked worktree it appends to
+    `<worktree>/process/cairn/metrics/test-runs.pending.jsonl`. This hook
+    runs outside the sandbox: it moves the lines whose `session` equals
+    its `session_id` into the main `test-runs.jsonl`, under the same
+    `flock` the patch uses. Acts only when the input `cwd` is a
+    registered linked worktree; no match or no worktree -> writes
+    nothing. Never raises."""
+    session_id = data.get("session_id")
+    if session_id is None:
+        return False
+    try:
+        if not _is_linked_worktree_of(data.get("cwd"), project_dir):
+            return False
+        pending = Path(data["cwd"]) / _PENDING_REL
+        if not pending.is_file():
+            return False
+        main_path = project_dir / _RECORDS_REL
+        main_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(main_path, "a", encoding="utf-8") as out:
+            try:
+                fcntl.flock(out, fcntl.LOCK_EX)
+            except OSError:
+                pass
+            try:
+                keep, move = [], []
+                for line in pending.read_text(encoding="utf-8").splitlines():
+                    if not line.strip():
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except Exception:
+                        keep.append(line)
+                        continue
+                    (move if rec.get("session") == session_id else keep).append(line)
+                if not move:
+                    return False
+                out.write("\n".join(move) + "\n")
+                out.flush()
+                pending.write_text("".join(k + "\n" for k in keep), encoding="utf-8")
+                return True
+            finally:
+                try:
+                    fcntl.flock(out, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+    except Exception:
+        return False
+
+
 def main() -> int:
     try:
         data = json.load(sys.stdin)
@@ -241,6 +319,7 @@ def main() -> int:
     project_dir = Path(os.environ.get("CLAUDE_PROJECT_DIR", "."))
     path = project_dir / _RECORDS_REL
     try:
+        _move_pending(data, project_dir)
         if _patch_session_who(path, data.get("session_id"), data.get("agent_type")):
             return 0
         # No session-matched self-recorded entry to patch. For a bare
