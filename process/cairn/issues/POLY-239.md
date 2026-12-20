@@ -19,5 +19,5 @@ Cause: the indent is zero on purpose for an account directly under a root (`apps
 
 ## Acceptance criteria
 - [x] Every level under a top level is indented one step more than its parent, the first level included, at desktop and phone width. — proved: view.test.ts "a top level has no indent; the first level under it one step" (42 and 12px; plant U6 red); CI run 50665214784 green.
-- [ ] The number column keeps one left edge on every row. — open: five-top-levels.spec.ts "POLY-239 at 1280/390 … every number keeps one left edge" added, not yet run in CI.
+- [x] The number column keeps one left edge on every row. — proved: five-top-levels.spec.ts "POLY-239 at 1280/390 … every number keeps one left edge" (local run on da6a329d5 on the lead's grant, 4 of 4 green).
 - [x] The drawings and the DESIGN text show the same indent. — proved: design-check.md (ux-designer, chart-owner, chart-viewer and template-preview matched at 1280 and 390).
