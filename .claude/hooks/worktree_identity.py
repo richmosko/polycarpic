@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -116,6 +117,8 @@ def admin_fd_of(main: Path, wt: Path):
     claimed = Path(text[len("gitdir:"):].strip())
     if claimed.parent.name != "worktrees" or claimed.parent.parent.resolve() != (main / ".git").resolve():
         return None
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", claimed.name) or claimed.name in (".", ".."):
+        return None
     opened = []
     try:
         g = os.open(str(main / ".git"), os.O_RDONLY | os.O_DIRECTORY)
@@ -124,6 +127,13 @@ def admin_fd_of(main: Path, wt: Path):
         opened.append(w)
         fd = os.open(claimed.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=w)
         opened.append(fd)
+        up = os.open("..", os.O_RDONLY | os.O_DIRECTORY, dir_fd=fd)
+        try:
+            a, b = os.fstat(up), os.fstat(w)
+        finally:
+            os.close(up)
+        if (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino):
+            raise OSError("admin folder is not a child of worktrees/")
         bfd = os.open("gitdir", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fd)
         with os.fdopen(bfd, "r", encoding="utf-8", errors="replace") as f:
             back = f.read().strip()
