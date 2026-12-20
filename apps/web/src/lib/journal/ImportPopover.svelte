@@ -1,6 +1,7 @@
 <script lang="ts">
   // The Journal ID of an imported entry on Posted, and its popover (POLY-219, DESIGN correct-imported.html): where it came from, its legs with the bank's locked,
   // the correction trail, and Correct entry for a manager. From a corrected entry, "corrects JE-n" shows the original in the same popover.
+  import { debitFirst } from '../gl/register';
   import '../transactions/transactions.css';
   import './journal.css';
   import '../transactions/CorrectImportDialog.css';
@@ -112,8 +113,8 @@
 </script>
 
 {#snippet legs(list: Leg[], struck = false)}
-  {#each list as leg, i (i)}
-    <div class="trail-row" class:struck class:has-tag={!leg.bank && leg.number}>
+  {#each debitFirst(list) as leg, i (i)}
+    <div class="trail-row" class:is-cr={leg.side === 'credit'} class:struck class:has-tag={!leg.bank && leg.number}>
       <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
       {#if !leg.bank && leg.number}
         <span class="trail-acct"><AcctPath path={leg.path} /><span class="acct-tag-line">{leg.number}{#if leg.taxTag}{' · '}{tagName(leg.taxTag)}{/if}</span></span>
@@ -121,7 +122,7 @@
         <AcctPath path={leg.path} />
       {/if}
       {#if leg.bank}<span class="icon icon-xs ci-leg-lock" title="From the bank"><Icon name="lock" class="" /></span>{/if}
-      <span>{money(cents(leg.amount))}</span>
+      <span class="trail-dr">{leg.side === 'debit' ? money(cents(leg.amount)) : ''}</span><span class="trail-cr">{leg.side === 'credit' ? money(cents(leg.amount)) : ''}</span>
     </div>
   {/each}
 {/snippet}

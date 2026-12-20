@@ -13,8 +13,10 @@ const isGroupKey = (k: string | null): k is GroupKey => k !== null && (GROUP_KEY
 export function listOf(dto: ChartTreeDTO): CategoryList {
   const accounts = dto.accounts.map((a): CategoryAccount => {
     if (isGroupKey(a.systemKey)) return { ...a, group: a.systemKey, isGroup: true, storedKey: a.systemKey };
-    const inGroup = a.group !== null;
-    const systemKey = inGroup && !a.canRename ? (a.taxTag === null ? 'legacy_expenses' : 'gain') : null;
+    // A system row is one the server calls its own (`chart.ts` `own`): a stored key or a custodial role, read from fields every reader
+    // gets; never `canRename`, which is false for every row a viewer reads (POLY-258, ruling K10).
+    const system = a.group !== null && (a.systemKey !== null || a.custodial !== null);
+    const systemKey = system ? (a.taxTag === null ? 'legacy_expenses' : 'gain') : null;
     return { ...a, group: a.group ?? '', systemKey, storedKey: a.systemKey };
   });
   return { accounts, tags: dto.tags, pageCustodialTypes: dto.pageCustodialTypes, gl: { asOf: dto.asOf, period: dto.period, equity: dto.equity } };
@@ -43,10 +45,10 @@ export function rowsOf(list: CategoryList): Row[] {
 export const INDENT_STEP = { wide: 42, phone: 12 } as const;
 
 /**
- * How far a name is indented, by its depth below its root (an account directly under a root is 0, a root below 0): none for a root or an
- * account directly under one (so the three expense groups sit level with Expenses), then one even step a level. Never the number.
+ * How far a name is indented (POLY-239, ruling K1): none for a root, then one even step a level from the first level, so the three expense
+ * groups sit one step under Expenses. `depth` as `rowsOf` and TemplatePreview give it (a row directly under a root is 0). Never the number.
  */
-export const nameIndent = (depth: number, step: number): number => Math.max(0, depth) * step;
+export const nameIndent = (r: { parentId: string | null; depth: number }, step: number): number => (r.parentId === null ? 0 : (Math.max(0, r.depth) + 1) * step);
 
 /** One of the three expense groups: a group that sits under a top level (Expenses), drawn in the lighter band (`.cat-subgroup`). */
 export const isSubgroup = (a: { parentId: string | null; isGroup?: boolean }): boolean => a.isGroup === true && a.parentId !== null;

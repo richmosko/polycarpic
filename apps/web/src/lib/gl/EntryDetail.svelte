@@ -8,7 +8,7 @@
   import Icon from '../shell/Icon.svelte';
   import AcctPath from '../transactions/AcctPath.svelte';
   import { readEntry } from './api';
-  import { blocksOf, legAmount } from './register';
+  import { blocksOf, debitFirst, legAmount } from './register';
 
   let {
     entityId,
@@ -47,15 +47,15 @@
   {:else}
     {#each blocksOf(state.entry, asOf, withWho) as b (b.key)}
       <div class="trail-label">{b.label}</div>
-      {#each b.lines as leg, i (i)}
-        <div class="trail-row" class:struck={b.struck} class:has-tag={leg.taxTag !== null} data-testid="entry-leg">
+      {#each debitFirst(b.lines) as leg, i (i)}
+        <div class="trail-row" class:is-cr={leg.side === 'credit'} class:struck={b.struck} class:has-tag={leg.taxTag !== null} data-testid="entry-leg">
           <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
           {#if leg.taxTag}
             <span class="trail-acct"><AcctPath path={leg.path} /><span class="acct-tag-line" data-testid="leg-tax">{leg.number} · {tagName(leg.taxTag)}</span></span>
           {:else}
             <AcctPath path={leg.path} />
           {/if}
-          <span>{legAmount(leg)}</span>
+          <span class="trail-dr">{leg.side === 'debit' ? legAmount(leg) : ''}</span><span class="trail-cr">{leg.side === 'credit' ? legAmount(leg) : ''}</span>
         </div>
       {/each}
     {/each}
