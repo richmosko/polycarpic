@@ -138,6 +138,15 @@ describe('infra/renovate/check-report.sh', () => {
       expect(o.err).toMatch(/problem|warning/i);
       expect(o.out).not.toMatch(/No update is due/);
     });
+    it('the failure names each problem entry by its own text, whichever of msg and message holds it (POLY-187 row 23)  [red if: the message only counts entries]', () => {
+      const r = clean();
+      r.problems = [{ level: 40, msg: 'Some release(s) did not have a releaseTimestamp' }];
+      r.repositories.local!.problems = [{ level: 40, message: 'registry unreachable for postgres' }];
+      const o = run(J(r));
+      expect(o.code).toBe(2);
+      expect(o.err).toContain('Some release(s) did not have a releaseTimestamp');
+      expect(o.err).toContain('registry unreachable for postgres');
+    });
     it('a lookup that failed for one dependency while another has an update: not exit 0', () => {
       const r = clean();
       find(r, 'dockerfile', CD, (d) => d.depName === 'caddy' && /builder/.test(d.currentValue ?? '')).updates = [{ newValue: '2.11.10' }];
