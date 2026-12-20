@@ -111,7 +111,7 @@ describe('A2 item 2: the wrapper', () => {
     const s = await start(e, a, 'google', { token: invite(email) });
     await callback(e, a, 'google', s.state, s.cookie, { email });
     expect(got?.err).toBeTruthy();
-    expect(got!.ms).toBeLessThan(3000);
+    expect(got!.ms, 'the 300 ms signal ended it, not the 10 s deadline (POLY-187 row 14: 303 ms measured, 16x)').toBeLessThan(5000);
   });
   it('it is installed once: a second install throws  [red if: installProviderDeadline wraps the wrapper]', async () => {
     const m: any = await import('../../packages/auth/src/provider-deadline.ts');

@@ -17,4 +17,4 @@ updated: 2026-12-20
 The test-file rows of POLY-187's cut scope: 2, 13, 14 (sweep only), 15, 18, 24, 30, 42.
 
 ## Acceptance criteria
-- [ ] Each row is done with its proof named on POLY-187, or reported back with the reason it could not be.
+- [x] Each row is done with its proof named on POLY-187, or reported back with the reason it could not be.

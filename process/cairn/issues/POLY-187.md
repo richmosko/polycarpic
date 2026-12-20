@@ -20,21 +20,21 @@ Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the 
 
 Cut on 2026-12-20 from `process/cairn/reviews/POLY-187/inventory.md`; row numbers are that table's. The earlier checklists are in the git history of this file, and every row of them is in the inventory with its state.
 
-- [ ] Row 2: the host-psql fallback checks for psql >= 16 or is removed.
+- [x] Row 2: the host-psql fallback checks for psql >= 16 or is removed. Proof: the check (global-setup since POLY-147) is now `tests/db/helpers/psql-version.ts`, pinned by stand-in psql cases in `tests/ci/db-harness.test.ts` (14 and 15 refused, 16-18 admitted, missing or failing refused); plants red: bound 14, exit status ignored, call removed. The old parse read `16beta1` as 1; fixed.
 - [x] Row 7: `infra/ci/*` no longer ships in the runtime image beyond what the app runs; seceng has read the diff. — Dockerfile `rm -rf /app/infra` (a7f1c2e67); test in `release-bundle.test.ts`; `build.yml` rescan now reads `/release/infra/release/images.env`
 - [x] Row 10 (F11): pre-pr checks the image id its own build step produced. — `infra/ci/pre-pr.mjs` checks the id its build produced; `tests/ci/pre-pr-image-id.test.ts`
 - [x] Row 11 (F14): the layers covering step is matched on one line, and the test fixture carries the real step body. — one-line match in `pre-pr.mjs`; fixture carries the real two-line body; red on the old matcher (2 failed), green now
 - [x] Row 12: the `lint` job has at least 50% headroom over its normal run, or is split. — lint cap 15 min (7 m 51 s normal, +91%); `ci-workflow.test.ts` pins it
-- [ ] Row 13: a test makes the provision build time out first and shows the retry.
-- [ ] Row 14 (sweep): every elapsed-time assertion under `scripts/cairn/tests/` and `tests/` has 10x over its measured figure or is replaced by a count of work.
-- [ ] Row 15: the self-stop margin figure goes where a script can collect it, or the line is dropped.
+- [x] Row 13: a test makes the provision build time out first and shows the retry. Proof: `tests/infra/provision/build-retry.test.ts` (no Docker) runs a stand-in builder past a 300 ms spawn limit: Node's own ETIMEDOUT, then a second attempt; both timed out, one non-timeout failure, one success each pinned. Plants red: retry removed (2 cases), every failure retried (1). `box.ts` builds through `build-retry.ts`.
+- [x] Row 14 (sweep): every elapsed-time assertion under `scripts/cairn/tests/` and `tests/` has 10x over its measured figure or is replaced by a count of work. Proof: `process/cairn/reviews/POLY-187/row14-timing.md`, every assertion with its bound, figure and margin: 9 changed (2 to counts of work, 1 to look counts, 6 widened to 10x or more), the rest already 10x or more, and the bands and criteria kept (timer and deadline values, S-8, POLY-63 c10, POLY-225 SC6) with slack over overhead of 40x or more. Plants red: the serial origin lookups, the stock poll interval.
+- [x] Row 15: the self-stop margin figure goes where a script can collect it, or the line is dropped. Dropped: `run_tests.py` drops a pass's stderr and `gh` cannot read a job summary, so it reached no one; the figures stay in the assertion's failure message. 37 of 37 pass.
 - [x] Row 16: `/finish-feature` says what to do when the metrics folder is not a worktree; the hook line for the Principal is written down. — skill warns and says what to do; the hook line is in `process/cairn/reviews/POLY-187/settings-line.md`
-- [ ] Row 18: the gitleaks "leading v" test no longer sits at its time limit on the Mac.
+- [x] Row 18: the gitleaks "leading v" test no longer sits at its time limit on the Mac. Proof: one pre-pr run per version case (`it.each`); 1759 ms for four runs became 451 ms at most per case, 11x under vitest's 5 s default (the config's 30 s is 66x). Plants red: the v kept (one case), every v removed (one case).
 - [x] Row 23: the weekly `renovate-check` failure is diagnosed, and fixed or made to name the package. — diagnosed by instrumenting: the failure now names each problem entry (red first); cause shown by the next weekly run
-- [ ] Row 24: the two older db files reset their role; the `sql` helper's header warns of the session and the blocked event loop.
+- [x] Row 24: the two older db files reset their role; the `sql` helper's header warns of the session and the blocked event loop. Neither relied on a leaked role: both send SET ROLE through `helpers/pg.ts` `must`, a fresh psql per call (never `helpers/sql.ts`, per the git log), so the role ended with the call. `RESET ROLE` added in the same call; the header carries both traps. Both files green (tests/db run, 2026-12-20).
 - [x] Row 27: `check_dist_freshness.py` says to install the dashboard's packages when they are absent. — `check_dist_freshness.py` names `npm ci --ignore-scripts`; red first
-- [ ] Row 30: the signed-in case of `hooks.server.remote.test.ts` names a gated path.
-- [ ] Row 42: the e2e worker address stride has a test at its edge.
+- [x] Row 30: the signed-in case of `hooks.server.remote.test.ts` names a gated path. Proof: a signed-in `/dashboard` case; with the remote refusal moved below the session read it fails on its own `withSession` assertion. 8 of 8 green.
+- [x] Row 42: the e2e worker address stride has a test at its edge. Proof: stride 1024 (128 indexes, about 127 reds a run survives, was 32); a test n beyond the stride is refused instead of taking the next index's address (at 4096, `addressFor(0, 4096)` equalled `addressFor(1, 0)`). The edge test is red on the parent (2 cases) and on a dropped n check.
 - [x] Row 52: the comment in `token-chart-logic.ts` states the milestone order, with the dashboard output rebuilt. — comment states the board's order (POLY-231); dist rebuilt byte-identical
 - [x] Rows 4 and 31: WORKFLOW names the browser-suite runner per stage and the backup suite as CI-only. — `process/WORKFLOW.md` pre-PR gate, two bullets
 

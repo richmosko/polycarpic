@@ -385,7 +385,8 @@ describe('C10: the lock bound', () => {
       const before = counts();
       const t0 = Date.now();
       const r = await invite(`locked-${stamp()}@qa.test`, true);
-      expect(Date.now() - t0).toBeLessThan(3000);
+      // POLY-187 row 14: 1990 ms measured (the lock_timeout); 10x is 20 s. With no lock_timeout it would wait out the holder's 8 s and write: exit 0.
+      expect(Date.now() - t0).toBeLessThan(20_000);
       expect(r.code, r.err).toBe(1);
       expect(r.out).toBe('');
       expect(r.err).not.toMatch(/select|app\.issue_operator_invitation/i); // no SQL text
