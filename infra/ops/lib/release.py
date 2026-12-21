@@ -9,6 +9,7 @@ import json
 import os
 import re
 import stat
+import sys
 import tarfile
 
 from lib import ts
@@ -593,9 +594,18 @@ def adopt(ctx, incoming, digest):
     return final, True
 
 
-def remove_created(ctx, rdir, digest):
-    """Remove a directory this run renamed itself, and only when no project's pointer names it."""
+def remove_created(ctx, rdir, digest, project=None):
+    """Remove a directory this run renamed itself, and only when no project's pointer names it. A refusal that is not quarantined keeps the images
+    (the 5-minute timer retries the digest); a quarantined one, or a caller naming no project, removes them first."""
     if named_by_a_pointer(ctx, digest):
+        return
+    exc = sys.exc_info()[1]
+    if project and not (isinstance(exc, Refusal) and exc.quarantine):
+        from lib import images
+        refs = images.release_refs(ctx, rdir)
+        if refs is None or not hold_images(ctx, project, digest, sorted(refs)):
+            return
+        remove_tree(rdir)
         return
     if release_images_gone(ctx, rdir):  # POLY-268: its images go before its folder; a failure leaves the folder for the next prune
         remove_tree(rdir)
@@ -644,10 +654,89 @@ def pulled_images_gone(ctx, refs):
         keep = kept_names(ctx)
         if keep is None:
             return
-        failed, kind = images.remove_pulled(ctx, ctx.p(RELEASES), sorted(keep), refs)
-        _report_images(ctx, failed, kind)
+        left, kind = images.remove_pulled(ctx, ctx.p(RELEASES), sorted(keep), refs)
+        _report_images(ctx, len(left), kind)
     except Exception:
         pass
+
+
+# ---- images a retried candidate keeps (POLY-268): `held-images`, one `<candidate digest> <ref>` line per ref
+HELD = "held-images"
+HELD_LINE = re.compile(r"(sha256:[0-9a-f]{64}) (ghcr\.io/richmosko/polycarpic(?:-postgres|-tools|-caddy)?@sha256:[0-9a-f]{64})")
+
+
+def held_lines(ctx, project):
+    """The record's (digest, ref) pairs; [] when there is none; None when any line is malformed or the file cannot be read. Creates nothing."""
+    try:
+        with open(os.path.join(ctx.p(STATE), project, HELD), "rb") as fh:
+            text = fh.read(1 << 20).decode("utf-8", "replace")
+    except FileNotFoundError:
+        return []
+    except OSError:
+        return None
+    out = []
+    for line in text.split("\n"):
+        if line == "":
+            continue
+        m = HELD_LINE.fullmatch(line)
+        if not m:
+            return None
+        out.append((m.group(1), m.group(2)))
+    return out
+
+
+def _write_held(ctx, project, lines):
+    path = os.path.join(sdir(ctx, project), HELD)
+    if lines:
+        write(ctx, path, "".join("%s %s\n" % l for l in lines))
+    else:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+
+
+def hold_images(ctx, project, digest, refs):
+    """Keeps a retried candidate's images: merges its lines into the record, old lines beside new ones. True when the record holds them; never raises."""
+    try:
+        old = held_lines(ctx, project)
+        if old is None:
+            ctx.err("deploy: images: record unreadable")
+            return False
+        new = old + [(digest, r) for r in refs if (digest, r) not in old]
+        _write_held(ctx, project, new)
+        return True
+    except Exception:
+        return False
+
+
+def release_held(ctx, project, active):
+    """Removes the images of every held digest other than `active` (all of them when None), by the same path as the rest. A ref leaves the record only
+    once removed; an unreadable pointer or record removes nothing. Never raises."""
+    from lib import images
+    try:
+        lines = held_lines(ctx, project)
+        if lines is None:
+            ctx.err("deploy: images: record unreadable")
+            return
+        gone = [l for l in lines if l[0] != active]
+        if not gone:
+            return
+        keep = kept_names(ctx)
+        if keep is None:
+            return
+        left, kind = images.remove_pulled(ctx, ctx.p(RELEASES), sorted(keep), [r for _, r in gone])
+        rest = [l for l in lines if l[0] == active] + [l for l in gone if l[1] in left]
+        _write_held(ctx, project, rest)
+        _report_images(ctx, len(left), kind)
+    except Exception:
+        pass
+
+
+def release_held_all(ctx):
+    for project in ("prod", "staging", "edge"):
+        if os.path.exists(os.path.join(ctx.p(STATE), project, HELD)):
+            release_held(ctx, project, None)
 
 
 def remove_tree(path):

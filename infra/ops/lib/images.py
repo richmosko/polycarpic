@@ -91,20 +91,20 @@ def remove_releases(ctx, root, keep, names, empty_ok=False):
 
 
 def remove_pulled(ctx, root, keep, refs):
-    """The refs of a candidate that never got a folder: removes each whose digest no kept release lists. -> (count not removed, first failure type).
+    """The refs of a candidate that never got a folder: removes each whose digest no kept release lists. -> (the refs not removed, first failure type).
     A kept release whose list cannot be read removes nothing."""
     kept = set()
     for name in keep:
         got = release_refs(ctx, os.path.join(root, name))
         if got is None:
-            return len(refs), "error"
+            return list(refs), "error"
         kept.update(got.values())
-    failed, kind = 0, None
+    left, kind = [], None
     for ref in refs:
         if ref.rsplit("@", 1)[-1] in kept:
             continue
         why = remove(ctx, ref)
         if why:
-            failed += 1
+            left.append(ref)
             kind = kind or why
-    return failed, kind
+    return left, kind

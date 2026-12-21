@@ -166,7 +166,7 @@ def _run(tag, ctx, seen, run):
         return _up(ctx, rdir, digest, tag, commit, cur, judged, run)
     finally:
         if not keep and created:
-            rel.remove_created(ctx, rdir, digest)
+            rel.remove_created(ctx, rdir, digest, "edge")
 
 
 def _up(ctx, rdir, digest, tag, commit, cur, judged, run):

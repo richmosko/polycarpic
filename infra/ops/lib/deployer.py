@@ -6,6 +6,7 @@ import fcntl
 import os
 import re
 import signal
+import sys
 import tempfile
 import threading
 
@@ -573,7 +574,9 @@ def _deploy_checked(project, ctx, first, existing_data, seen, run):
         digest, commit, tag = _candidate(project, ctx, tok, work, cur, seen, run, first)
     except _Skip:
         clear_transient(ctx, project)
+        rel.release_held(ctx, project, None)
         return 0
+    rel.release_held(ctx, project, digest)  # a held digest that is no longer the candidate loses its images
     rel.log(ctx, project, "candidate", digest, commit)
     if project == "prod":
         check_edge_env(ctx)  # F10, before V1
@@ -588,7 +591,7 @@ def _deploy_checked(project, ctx, first, existing_data, seen, run):
         return _roll_out(project, ctx, rdir, digest, tag, commit, cur, first, existing_data, owner, fresh, judged, run)
     finally:
         if not keep and created:
-            rel.remove_created(ctx, rdir, digest)
+            rel.remove_created(ctx, rdir, digest, project)
 
 
 def check_staging_auth(ctx):
@@ -678,8 +681,8 @@ def _verify(project, ctx, tok, work, digest, commit):
     try:
         ref = rel.verify_image(ctx, tok, work, "polycarpic", digest, commit)
         incoming = rel.extract(ctx, ref, digest)
-    except BaseException:
-        rel.pulled_images_gone(ctx, pulled)
+    except BaseException as err:
+        _pulled_gone(project, ctx, digest, pulled, err)
         raise
     try:
         text = open(os.path.join(incoming, "infra/release/images.env"), encoding="utf-8").read()
@@ -691,10 +694,18 @@ def _verify(project, ctx, tok, work, digest, commit):
         rel.write_images_env(ctx, incoming, ref, text)
         rdir, created = rel.adopt(ctx, incoming, digest)
     except BaseException:
-        rel.pulled_images_gone(ctx, pulled)  # the images go before `.incoming-*` does
+        _pulled_gone(project, ctx, digest, pulled, sys.exc_info()[1])  # the images go (or are held) before `.incoming-*` does
         rel.remove_tree(incoming)
         raise
     return rdir, stack.kinds(stack.refs(rdir)), created
+
+
+def _pulled_gone(project, ctx, digest, pulled, err):
+    """A refusal that is not quarantined is retried by the timer: its pulled images are held, not removed. A quarantined one removes them now."""
+    if isinstance(err, Refusal) and err.quarantine:
+        rel.pulled_images_gone(ctx, pulled)
+    else:
+        rel.hold_images(ctx, project, digest, pulled)
 
 
 def _gate(project, ctx, rdir, images, cur, commit, tag):
@@ -1029,6 +1040,7 @@ def _prune(ctx):
             pass
     for name in free:
         rel.remove_tree(os.path.join(root, name))
+    rel.release_held_all(ctx)  # a healthy deploy: no held digest is still the candidate
     kept = set(n[len("sha256-"):][:12] for n in keep)
     for project in ("prod", "staging", "edge"):  # A17: a saved render goes with its release, and no other is touched
         sdir = ctx.p("%s/%s" % (compose_guard.STATE, project))

@@ -2,6 +2,8 @@
 import json
 import re
 
+from lib import release as rel
+from lib import release as rel
 from lib.out import Line
 
 PROJECTS = ("host",)
@@ -45,5 +47,10 @@ def run(ctx):
     detail = "/ %d%%, /srv/polycarpic %d%%" % (root, srv)
     rec = _reclaimable(ctx)
     detail += ", images %s reclaimable" % rec if rec else ", images unread"
+    held = [rel.held_lines(ctx, p) for p in ("prod", "staging", "edge")]
+    if any(h is None for h in held):
+        detail += ", held unreadable"
+    elif any(held):
+        detail += ", held"
     worst = max(root, srv)
     return [Line("RED" if worst >= 80 else "WARN" if worst >= WARN else "OK", "disk", "host", detail)]
