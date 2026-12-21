@@ -545,6 +545,46 @@ class ReceiverLoopOnRemoteBranchOnlyTests(ReceiverLoopsOnSeparateBranchesTests):
     remote_only = True
 
 
+class MergedIntoWhichMainTests(unittest.TestCase):
+    """Architect re-check of 8ed8b9c95: a branch merged into only one of `main` and
+    `origin/main` is finished work. Each case is caught by one check alone: merged
+    into `origin/main` with local `main` behind (the lead never pulled), and merged
+    into local `main` with `origin/main` behind (merged here, not yet fetched).
+    POLY-901 is a live loop in both, the positive control."""
+
+    def build(self, merged_into: str) -> Path:
+        root = helpers.make_empty_tmp_dir(self)
+        git(root, "init", "-q", "-b", "main")
+        git(root, "config", "user.email", "t@example.com")
+        git(root, "config", "user.name", "t")
+        data_dir = make_data_dir(root)
+        write_issue(data_dir, "POLY-901", "backlog")
+        write_issue(data_dir, "POLY-907", "backlog")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "seed")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        for issue_id, branch, status in (("POLY-901", "feature/poly-901-live", "in-progress"),
+                                         ("POLY-907", "feature/poly-907-done", "in-review")):
+            git(root, "checkout", "-q", "main")
+            git(root, "checkout", "-q", "-b", branch)
+            write_issue(data_dir, issue_id, status)
+            git(root, "commit", "-q", "-am", f"{issue_id} started")
+        tip = git(root, "rev-parse", "feature/poly-907-done").strip()
+        git(root, "checkout", "-q", "main")
+        if merged_into == "origin/main":
+            git(root, "update-ref", "refs/remotes/origin/main", tip)
+        else:
+            git(root, "merge", "-q", "--ff-only", "feature/poly-907-done")
+        git(root, "checkout", "-q", "feature/poly-901-live")
+        return data_dir
+
+    def test_merged_only_into_origin_main_is_not_an_open_loop(self):
+        self.assertEqual(loopkey().open_loop_ids(self.build("origin/main"), "POLY"), ["POLY-901"])
+
+    def test_merged_only_into_local_main_is_not_an_open_loop(self):
+        self.assertEqual(loopkey().open_loop_ids(self.build("main"), "POLY"), ["POLY-901"])
+
+
 class LeadSharedBucketKindTests(unittest.TestCase):
     """Architect review F5: the dashboard must not rank `lead-shared` as an issue."""
 
