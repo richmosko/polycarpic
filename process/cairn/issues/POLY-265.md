@@ -16,10 +16,10 @@ updated: 2026-12-20
 With loops side by side, token costs land on the wrong loop: on 2026-12-20 POLY-231 closed at $1.15 with `cost=None` on two sub-issues while POLY-254's window read $29 and listed POLY-231's and POLY-252's teammates. Rows 45, 14 (pool part) and 35 of `process/cairn/reviews/POLY-187/inventory.md`.
 
 ## Acceptance criteria
-- [ ] The fault is reproduced and measured: two loops at once, tokens credited to each against what each spent.
-- [ ] `cairn close` and `cairn loop-stats` attribute a teammate's tokens to its own loop (by branch or worktree, not by time window alone); a test with two overlapping loops pins it.
-- [ ] The receiver's lookup pool is measured in CI at 2, 4 and 8 workers and the smallest that holds the cold-flush time is kept; the self-stop margin test follows the measured figure.
-- [ ] Walk app: a tracked option writes the MFA secret line in `apps/web/tests/e2e/serve.ts`; seceng confirms CI and deploy cannot set it.
+- [x] The fault is reproduced and measured: two loops at once, tokens credited to each against what each spent.
+- [x] `cairn close` and `cairn loop-stats` attribute a teammate's tokens to its own loop (by branch or worktree, not by time window alone); a test with two overlapping loops pins it.
+- [x] The receiver's lookup pool is measured in CI at 2, 4 and 8 workers and the smallest that holds the cold-flush time is kept; the self-stop margin test follows the measured figure.
+- [x] Walk app: a tracked option writes the MFA secret line in `apps/web/tests/e2e/serve.ts`; seceng confirms CI and deploy cannot set it.
 
 Tier: Standard, architect as reviewer; seceng reads the walk-app option.
 
@@ -36,3 +36,22 @@ Order:
 4. Pool size (criterion 3): one CI dispatch measuring 2, 4 and 8 workers in the same run; a same-day control; 10x margins on any time assertion, counts where a count can prove it.
 5. Walk app (criterion 4): the option is test-harness only. seceng reads it once it is built.
 6. One architect review of one sha.
+
+### @qa-engineer — 2026-12-20
+
+Validate verdict on 8ed8b9c95 (build) plus the test commit beside this comment: **pass, all four criteria ticked.**
+
+| criterion | proving test / record | result |
+|---|---|---|
+| 1 reproduced and measured | `reviews/POLY-265/cause.md` (b), the 2026-12-20 replay (POLY-231 credited 3.5M of 63.4M spent); `test_loopkey.py::ReceiverLoopsOnSeparateBranchesTests` red on 8c48a00b4 for the loop the checkout is not on | met |
+| 2 own-loop attribution, two overlapping loops | `test_loopkey.py`: `ReceiverTwoOverlappingLoopsTests`, `ReceiverLoopsOnSeparateBranchesTests` (+ remote-only), `MergedIntoWhichMainTests`, `TwoOverlappingLoopsReaderTests` (`close`'s `token_actuals` by role), `TwoOverlappingLoopsScorecardTests` (`loop-stats` rules + lead-shared lines), `LeadSharedBucketKindTests` | test_loopkey.py 41 green |
+| 3 pool at 2/4/8, margin test | `cairnlib/attribution.py` comment: one CI run, 5.25 / 4.48 / 4.44 s, 4 kept; `test_otel_receiver_self_stop.py` margin turned into an order check (architect F3-pool) | 37 green |
+| 4 walk-app option | `tests/layers/poly-265-walk-flag.test.ts` (git ls-files scan, prose exempt by extension only); seceng read `security-read.md` @ bed54b88c, F1-F4 closed | 3 green |
+
+Red first: the two-overlapping-loops tests at 04d5e5629 (20 of 23 red before the build); F1 at 842c71691, R1 at ce28b73ed, each red on the build it followed.
+
+Planted faults, one guard reverted at a time, each red on its own tests: tree id-shape guard; suffix bound `\d+` (also crashes the receiver setup on a 5,000-digit name); branch bound `\d+`; `loops` written as a string (privacy value pin); `main` ancestor check removed; `origin/main` ancestor check removed; walk flag added to `infra/ci/anchor.mjs`; a `process.env` read in `serve.ts`; the old folder-wide prose exemption.
+
+Also green as run: `test_otel_receiver.py` 31, `test_estimation.py` 81, `test_loop_stats.py` 55, `test_tokens_endpoint.py` 31, `test_dashboard_token_block.py` 19. Container suites and the full suite are not run here (lead's gate).
+
+Open, not blocking: no separate same-day control run for the pool (the 8-worker arm, the old default, ran in the same job in rotated order); the self-stop order check was not shown red on a planted early stop; the walk-flag test was written by the builder, so it had no red first (planted afterwards, above).
