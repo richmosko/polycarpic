@@ -9,7 +9,7 @@ import signal
 import tempfile
 import threading
 
-from lib import compose, compose_guard, dirs, guardhelp, release as rel, sauth, spool, stack, tokenexp
+from lib import compose, compose_guard, dirs, guardhelp, images, release as rel, sauth, spool, stack, tokenexp
 from lib.release import Refusal
 
 LOCK = "/run/polycarpic/deploy.lock"
@@ -1010,9 +1010,18 @@ def _prune(ctx):
     except Refusal:
         return
     root = ctx.p(rel.RELEASES)
-    for name in os.listdir(root):
-        if name.startswith("sha256-") and name not in keep:
-            rel.remove_tree(os.path.join(root, name))
+    gone = sorted(n for n in os.listdir(root) if n.startswith("sha256-") and n not in keep)
+    try:  # POLY-268: a release's images go before its folder; a failure leaves the folder, never fails the deploy
+        free, failed = images.remove_releases(ctx, root, sorted(keep), gone)
+    except Exception:
+        free, failed = [], 1
+    if failed:
+        try:
+            ctx.err("deploy: image-removal-failed %d" % failed)
+        except Exception:
+            pass
+    for name in (free if keep else gone):  # with no pointer at all the folders go as before; no image is named
+        rel.remove_tree(os.path.join(root, name))
     kept = set(n[len("sha256-"):][:12] for n in keep)
     for project in ("prod", "staging", "edge"):  # A17: a saved render goes with its release, and no other is touched
         sdir = ctx.p("%s/%s" % (compose_guard.STATE, project))
