@@ -349,10 +349,10 @@ class Status(OpsTest):
     HELD = "/var/lib/polycarpic/state/deploy/%s/held-images"
 
     def held_words(self, r):
-        """Where the screen says it, uncut: a line cut at 80 characters ends in an ellipsis and may have lost the words."""
-        return [m.group(1) for l in r.out.splitlines()[1:-1] for m in [re.search(r", (held( unreadable)?)$", l)] if m]
+        """[(item, project, words)] of every line that ends in the words, uncut: a line cut at 80 characters ends in an ellipsis."""
+        return [(l.split()[1], l.split()[2], m.group(1)) for l in r.out.splitlines()[1:-1] for m in [re.search(r", (held( unreadable)?)$", l)] if m]
 
-    def test_images_held_for_a_retry_are_shown_whole_on_the_screen_and_no_word_without_a_record(self):  # POLY-268: which line is the build's choice, being cut is not
+    def test_images_held_for_a_retry_are_shown_whole_on_that_projects_deploy_line_alone_and_no_word_without_a_record(self):  # POLY-268
         self.assertEqual(self.held_words(self.go()), [])
         good = "sha256:%s ghcr.io/richmosko/polycarpic@sha256:%s\n" % ("b" * 64, "b" * 64)
         for project in ("prod", "staging"):
@@ -365,7 +365,7 @@ class Status(OpsTest):
                         self.host.write(self.HELD % project, text)
                         before = self.host.tree()
                         r = self.go()
-                        self.assertEqual(self.held_words(r), [words], r.out)
+                        self.assertEqual(self.held_words(r), [("deploy", project, words)], r.out)
                         self.assertEqual((r.rc, r.out.splitlines()[-1]), (0, "STATUS GREEN"))
                         self.assertEqual(self.host.tree(), before)
 
