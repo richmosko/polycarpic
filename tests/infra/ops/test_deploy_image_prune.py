@@ -174,6 +174,13 @@ class Rule(Box):
         for x in (a, b):
             self.assertGone(x, refs[x])
 
+    def test_with_no_pointer_at_all_a_folder_never_goes_without_its_images(self):
+        x = self.put("only")
+        refs = self.refs(x)
+        self.prune()
+        left = [r for r in refs if r in self.world.local]
+        self.assertEqual((self.here(x), len(left)), (True, 4) if self.here(x) else (False, 0), "the folder is the only list of these images: both go, or neither")
+
     # ---- fail closed: pointers
     def test_a_damaged_or_unreadable_pointer_removes_no_image_and_no_folder_and_a_mended_one_does(self):
         good = "%s - %s %s 2026-11-22T18:40:00Z\n" % (digest("x"), "a" * 40, "0" * 64)
