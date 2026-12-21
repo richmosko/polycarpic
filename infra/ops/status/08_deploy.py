@@ -23,7 +23,7 @@ def _one(ctx, project):
     if alert:
         rows = alert.split("\n")
         parts = rows[0].split()
-        return Line("RED", "deploy", project, "stopped: %s" % clean(parts[1] if len(parts) > 1 else "unknown"), tuple(clean(r) for r in rows[1:]))
+        return Line("RED", "deploy", project, "stopped: %s" % clean(parts[1] if len(parts) > 1 else "unknown") + _held(ctx, project), tuple(clean(r) for r in rows[1:]))
     try:
         cur = rel.load_pointer(ctx, project, "current") if os.path.isdir(d) else None
     except rel.Refusal:
