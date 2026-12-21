@@ -631,6 +631,20 @@ class Held(Candidates):
                     self.assertEqual(self.left(refs), ["app", "caddy", "postgres", "tools"])
                     self.assertEqual([h for h in held if h not in self.world.local], [])
 
+    def test_a_box_fault_after_the_release_was_adopted_is_held_too_and_the_retry_pulls_nothing(self):
+        x1, held, _ = self.kept()
+        x2, refs = self.candidate()
+        env = str(self.host.p("/etc/polycarpic/staging-host.env"))
+        os.chmod(env, 0o600)
+        self.assertRefused(self.deploy("staging"), "render-path")
+        self.assertEqual((self.rms(), self.left(refs), self.lines()), ([], ["app", "caddy", "postgres", "tools"], self.rows(x2, refs, refs)))
+        self.world.docker_log.clear()
+        self.assertRefused(self.deploy("staging"), "render-path")
+        self.assertEqual((self.pulls(), self.rms()), ([], []))
+        os.chmod(env, 0o644)
+        self.assertEqual(self.deploy("staging").rc, 0)
+        self.assertEqual((self.pulls(), self.lines(), self.left(refs)), ([], None, ["app", "caddy", "postgres", "tools"]))
+
     def test_another_digest_as_the_candidate_removes_the_old_ones_images_though_it_is_held_itself(self):
         for way in self.WAYS:
             with self.subTest(way):

@@ -369,6 +369,20 @@ class Status(OpsTest):
                         self.assertEqual((r.rc, r.out.splitlines()[-1]), (0, "STATUS GREEN"))
                         self.assertEqual(self.host.tree(), before)
 
+    def test_a_stopped_deploy_shows_the_held_word_too_and_its_help_lines_stay(self):
+        """A refusal that is retried always leaves an alert, so this is the line an operator sees while images are held."""
+        good = "sha256:%s ghcr.io/richmosko/polycarpic@sha256:%s\n" % ("b" * 64, "b" * 64)
+        for text, words in ((good, "held"), (good + "damaged\n", "held unreadable")):
+            for name in ("sibling-postgres", "render-path"):
+                with self.subTest(words=words, name=name):
+                    self.setUp()
+                    self.host.write("/var/lib/polycarpic/state/deploy/staging/alert", "2026-11-22T18:35:00Z %s\nhelp line\n" % name)
+                    self.host.write(self.HELD % "staging", text)
+                    r = self.go()
+                    self.assertEqual(self.find(r, "deploy", "staging"), line("RED", "deploy", "staging", "stopped: %s, %s" % (name, words)))
+                    self.assertIn("help line", r.out.splitlines())
+                    self.assertEqual(self.held_words(r), [("deploy", "staging", words)])
+
     def test_disk_asks_docker_once_with_real_options_and_only_reads(self):
         calls = [c for c in self.go().runner.calls if c["argv"][1:2] == ["system"]]
         self.assertEqual([c["argv"] for c in calls], [["docker", "system", "df", "--format", "{{json .}}"]])
