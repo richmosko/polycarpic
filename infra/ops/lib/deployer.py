@@ -6,10 +6,11 @@ import fcntl
 import os
 import re
 import signal
+import sys
 import tempfile
 import threading
 
-from lib import compose, compose_guard, dirs, guardhelp, release as rel, sauth, spool, stack, tokenexp
+from lib import compose, compose_guard, dirs, guardhelp, images, release as rel, sauth, spool, stack, tokenexp
 from lib.release import Refusal
 
 LOCK = "/run/polycarpic/deploy.lock"
@@ -411,7 +412,7 @@ def settle(project, ctx, rdir, digest):
         except Exception:
             ok = False
     try:
-        _prune(ctx)  # its failure does not count
+        _prune(ctx, project)  # its failure does not count
     except Exception:
         pass
     if ok:
@@ -573,7 +574,9 @@ def _deploy_checked(project, ctx, first, existing_data, seen, run):
         digest, commit, tag = _candidate(project, ctx, tok, work, cur, seen, run, first)
     except _Skip:
         clear_transient(ctx, project)
+        rel.release_held(ctx, project, None)
         return 0
+    rel.release_held(ctx, project, digest)  # a held digest that is no longer the candidate loses its images
     rel.log(ctx, project, "candidate", digest, commit)
     if project == "prod":
         check_edge_env(ctx)  # F10, before V1
@@ -588,7 +591,7 @@ def _deploy_checked(project, ctx, first, existing_data, seen, run):
         return _roll_out(project, ctx, rdir, digest, tag, commit, cur, first, existing_data, owner, fresh, judged, run)
     finally:
         if not keep and created:
-            rel.remove_created(ctx, rdir, digest)
+            rel.remove_created(ctx, rdir, digest, project)
 
 
 def check_staging_auth(ctx):
@@ -674,20 +677,34 @@ def _not_newer(project, ctx, digest):
 def _verify(project, ctx, tok, work, digest, commit):
     """R3 V1-V5: the app image, then the bundle and each sibling, all in `.incoming-*`; then the directory is adopted (F3).
     Nothing of the digest is run. -> (release dir, the four image refs, whether this run created the directory)."""
-    ref = rel.verify_image(ctx, tok, work, "polycarpic", digest, commit)
-    incoming = rel.extract(ctx, ref, digest)
+    pulled = []  # POLY-268: the refs whose pull was tried, which a refusal before adoption leaves on the box
+    try:
+        ref = rel.verify_image(ctx, tok, work, "polycarpic", digest, commit, pulled=pulled)
+        incoming = rel.extract(ctx, ref, digest)
+    except BaseException as err:
+        _pulled_gone(project, ctx, digest, pulled, err)
+        raise
     try:
         text = open(os.path.join(incoming, "infra/release/images.env"), encoding="utf-8").read()
         siblings = rel.parse_images_env(text)
         for key in rel.IMAGE_KEYS:
             repo, dig = siblings[key]
-            rel.verify_image(ctx, tok, work, "polycarpic-" + repo, dig, commit, sibling=repo)
+            rel.verify_image(ctx, tok, work, "polycarpic-" + repo, dig, commit, sibling=repo, pulled=pulled)
         rel.write_images_env(ctx, incoming, ref, text)
         rdir, created = rel.adopt(ctx, incoming, digest)
     except BaseException:
+        _pulled_gone(project, ctx, digest, pulled, sys.exc_info()[1])  # the images go (or are held) before `.incoming-*` does
         rel.remove_tree(incoming)
         raise
     return rdir, stack.kinds(stack.refs(rdir)), created
+
+
+def _pulled_gone(project, ctx, digest, pulled, err):
+    """A refusal that is not quarantined is retried by the timer: its pulled images are held, not removed. A quarantined one removes them now."""
+    if isinstance(err, Refusal) and err.quarantine:
+        rel.pulled_images_gone(ctx, pulled, project, digest)
+    else:
+        rel.hold_images(ctx, project, digest, pulled)
 
 
 def _gate(project, ctx, rdir, images, cur, commit, tag):
@@ -996,23 +1013,25 @@ def link_current(ctx, project, rdir):
     os.replace(tmp, link)
 
 
-def _prune(ctx):
+def _prune(ctx, own=None):
     """Removes only releases no pointer names; an unreadable or damaged pointer counts as naming all, so nothing is removed (F3)."""
-    keep = set()
-    try:
-        prod_has_current = bool(rel.load_pointer(ctx, "prod", "current"))
-        # edge's current and previous are kept only until prod has a `current` (R4, R9): after that Caddy comes from prod's releases
-        for project in ("prod", "staging") + (() if prod_has_current else ("edge",)):
-            for name in ("current", "previous"):
-                p = rel.load_pointer(ctx, project, name)
-                if p:
-                    keep.add("sha256-" + p["digest"].split(":", 1)[1])
-    except Refusal:
+    keep = rel.kept_names(ctx)
+    if keep is None:
         return
     root = ctx.p(rel.RELEASES)
-    for name in os.listdir(root):
-        if name.startswith("sha256-") and name not in keep:
-            rel.remove_tree(os.path.join(root, name))
+    gone = sorted(n for n in os.listdir(root) if n.startswith("sha256-") and n not in keep)
+    try:  # POLY-268: a release's images go before its folder; a failure leaves the folder, never fails the deploy
+        free, failed, kind = images.remove_releases(ctx, root, sorted(keep), gone, empty_ok=True)  # every pointer cleanly absent: the keep set is empty; an unreadable pointer returned above
+    except Exception:
+        free, failed, kind = [], 1, "error"
+    if failed:
+        try:
+            ctx.err("deploy: images: %d not removed (%s)" % (failed, kind))
+        except Exception:
+            pass
+    for name in free:
+        rel.remove_tree(os.path.join(root, name))
+    rel.release_held_all(ctx, own)  # a healthy deploy: none of its own project's held digests is still the candidate
     kept = set(n[len("sha256-"):][:12] for n in keep)
     for project in ("prod", "staging", "edge"):  # A17: a saved render goes with its release, and no other is touched
         sdir = ctx.p("%s/%s" % (compose_guard.STATE, project))

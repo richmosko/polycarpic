@@ -11,13 +11,19 @@ PROJECTS = ("prod", "staging")
 STALE = 3600
 
 
+def _held(ctx, project):
+    """`, held` when the project keeps a retried candidate's images, `, held unreadable` when that record is damaged."""
+    h = rel.held_lines(ctx, project)
+    return ", held unreadable" if h is None else ", held" if h else ""
+
+
 def _one(ctx, project):
     d = ctx.p("%s/%s" % (rel.STATE, project))
     alert = (ts.read_text(os.path.join(d, "alert"), limit=8192) or "").strip("\n") if os.path.isdir(d) else ""
     if alert:
         rows = alert.split("\n")
         parts = rows[0].split()
-        return Line("RED", "deploy", project, "stopped: %s" % clean(parts[1] if len(parts) > 1 else "unknown"), tuple(clean(r) for r in rows[1:]))
+        return Line("RED", "deploy", project, "stopped: %s" % clean(parts[1] if len(parts) > 1 else "unknown") + _held(ctx, project), tuple(clean(r) for r in rows[1:]))
     try:
         cur = rel.load_pointer(ctx, project, "current") if os.path.isdir(d) else None
     except rel.Refusal:
@@ -25,11 +31,11 @@ def _one(ctx, project):
     if os.path.lexists(os.path.join(d, "in-progress")) and (project == "edge" or not cur):
         return Line("RED", "deploy", project, "interrupted or running; run the command again")
     if not cur:
-        return Line("WAIT", "deploy", project, "not deployed")
+        return Line("WAIT", "deploy", project, "not deployed" + _held(ctx, project))
     poll = ts.parse((ts.read_text(os.path.join(d, "last-poll"), limit=64) or "").strip())
     age = None if poll is None else ctx.epoch() - poll
     tag = cur["tag"] if cur["tag"] != "-" else cur["commit"][:7]
-    detail = "%s %s, %s old" % (tag, cur["digest"][7:19], ts.age(ctx.epoch() - (ts.parse(cur["at"]) or ctx.epoch())))
+    detail = "%s %s, %s old" % (tag, cur["digest"][7:19], ts.age(ctx.epoch() - (ts.parse(cur["at"]) or ctx.epoch()))) + _held(ctx, project)
     if age is None or age > STALE:
         return Line("WARN", "deploy", project, detail + "; GitHub not read for over 1 h")
     return Line("OK", "deploy", project, detail)

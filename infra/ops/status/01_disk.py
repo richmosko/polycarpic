@@ -1,4 +1,7 @@
 """status item disk: used space of / and /srv/polycarpic (R7)."""
+import json
+import re
+
 from lib.out import Line
 
 PROJECTS = ("host",)
@@ -11,6 +14,25 @@ def _pct(ctx, path):
     return -(-used * 100 // total) if total else 0
 
 
+WARN = 70  # percent of either filesystem: the line is WARN from here, before the RED line at 80
+
+
+def _reclaimable(ctx):
+    """The `Reclaimable` text of the Images row of `docker system df` (e.g. `57GB`), or None when it cannot be read."""
+    try:
+        code, out, _ = ctx.run(["docker", "system", "df", "--format", "{{json .}}"], timeout=8)
+        if code != 0:
+            return None
+        for line in out.splitlines():
+            row = json.loads(line)
+            if row.get("Type") == "Images":
+                size = str(row.get("Reclaimable", "")).split(" ", 1)[0]
+                return size if re.fullmatch(r"[0-9]+(\.[0-9]+)?[kKMGTP]?i?B", size) else None
+    except Exception:
+        return None
+    return None
+
+
 def run(ctx):
     try:
         root = _pct(ctx, "/")
@@ -21,4 +43,7 @@ def run(ctx):
     except OSError:
         return [Line("RED", "disk", "host", "/ %d%%, /srv/polycarpic not mounted" % root)]
     detail = "/ %d%%, /srv/polycarpic %d%%" % (root, srv)
-    return [Line("RED" if max(root, srv) >= 80 else "OK", "disk", "host", detail)]
+    rec = _reclaimable(ctx)
+    detail += ", images %s reclaimable" % rec if rec else ", images unread"
+    worst = max(root, srv)
+    return [Line("RED" if worst >= 80 else "WARN" if worst >= WARN else "OK", "disk", "host", detail)]

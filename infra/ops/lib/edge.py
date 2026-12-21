@@ -144,11 +144,14 @@ def _run(tag, ctx, seen, run):
         return 0
     if cur and cur["tag"] == tag:
         if cur["digest"] == digest:
+            rel.release_held(ctx, "edge", None)
             return 0
         raise Refusal("not-newer")
     if digest in rel.quarantined(ctx, "edge"):
+        rel.release_held(ctx, "edge", None)
         rel.log(ctx, "edge", "quarantined", digest)
         raise Refusal("quarantined")
+    rel.release_held(ctx, "edge", digest)  # a held digest that is no longer the candidate loses its images
     commit = rel.tag_commit(ctx, tag)
     rel.log(ctx, "edge", "candidate", digest, commit)
     deployer.check_staging_auth(ctx)
@@ -166,7 +169,7 @@ def _run(tag, ctx, seen, run):
         return _up(ctx, rdir, digest, tag, commit, cur, judged, run)
     finally:
         if not keep and created:
-            rel.remove_created(ctx, rdir, digest)
+            rel.remove_created(ctx, rdir, digest, "edge")
 
 
 def _up(ctx, rdir, digest, tag, commit, cur, judged, run):

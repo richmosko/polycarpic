@@ -120,3 +120,20 @@ Found on the first sandboxed run of `scripts/sandbox/probe.py lead`:
 - A sandboxed shell cannot write `.claude/settings.json`, so git cannot switch between two commits that differ in that file: `gh pr merge --delete-branch` left the lead on `main` with the file modified. The file equalled the merged version; the lead moved `main` with `git reset --soft` and an index reset. Any later settings change repeats this.
 
 Left for stage 2 after the restart: fix `probe.py` with a test of its live path; run both modes; settle T7 (a teammate's `ExitWorktree` remove is refused when its branch holds commits); the three suites; then seceng moves the accepted limits in SECURITY C-99 to accepted risks.
+
+### @team-lead — 2026-12-20
+
+Readings from POLY-268, the first loop run with the sandbox on (before the restart, so the network list was not yet enforced):
+
+Works:
+- The identity hook wrote the role name and email for all three teammates (devops-engineer, qa-engineer, seceng); none had to set it.
+- A teammate's shell write to the main checkout's `temp/` was refused, for two teammates.
+
+Breaks:
+- `pnpm install` fails for the lead and for teammates alike: `ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK`, "Failed to open the store operation lock at "pnpm-store-operation-locks": Operation not permitted (os error 1)". It still fails with `--store-dir` inside `$TMPDIR`, so the two `allowWrite` entries are not the cause and POLY-267 alone will not fix it. Under the sandbox a named semaphore, shared memory and `flock` all work; a Unix socket `bind` is refused with the same error. The lead's reading, not proven: pnpm 12 takes the lock by binding a Unix socket, and `allowUnixSockets` lists only Docker's. The socket's path has to be read outside the sandbox. Until then no teammate can install, so JS and container suites run in CI only.
+- Ops tests that sign a git tag: git wrote to bare `/tmp`. Fixed in the harness (`TMPDIR` in `tests/infra/ops/deploy_base.py`, e9ab96a5a).
+- 22 ops tests in four files (`test_install.py` 6, `test_install_path.py` 12, `test_install_commit.py` 3, `test_deploy_paths.py` 1, a setgid mode): errors in `process/cairn/reviews/POLY-268/sandbox-test-breaks.md`. Not fixed. They pass in CI's `provision` job.
+- Four workflow test files in the lead's gate: `test_docs_csp_pages.py`, `test_docs_mermaid_linebreaks.py`, `test_print_pdf_cleanup.py` (headless Chrome cannot start: `bootstrap_check_in ... MachPortRendezvousServer: Permission denied (1100)`) and `test_poly224_worktree_identity_hook.py` (2 failures, cause not read).
+- `scripts/export-pdf.sh`: `mktemp` writes under `/var/folders/...`, refused; Chrome would fail after it. A PDF is a `!` command for the Principal.
+- `gh run view --log-failed` cannot write `~/.cache/gh`; it works with `XDG_CACHE_HOME` under `$TMPDIR`.
+- A teammate's download of a CI log was blocked by auto mode ("Unauthorized Access" from GitHub's log hosts).

@@ -9,6 +9,7 @@ import json
 import os
 import re
 import stat
+import sys
 import tarfile
 
 from lib import ts
@@ -399,12 +400,18 @@ def attest(ctx, tok, work, name, digest, commit):
 def pull_and_label(ctx, name, digest, commit, sibling=None):
     """V2 and V3: pull by digest, then the image must list the digest and carry the revision label equal to C."""
     ref = "ghcr.io/richmosko/%s@%s" % (name, digest)
-    try:
-        code, _, _ = ctx.run(["docker", "pull", ref], timeout=900)
-    except TimeoutError:
-        code = 1
-    if code != 0:
-        raise Transient("docker pull failed")
+    try:  # POLY-268: an image the box already holds by this digest is not pulled again
+        code, out, _ = ctx.run(["docker", "image", "inspect", ref], timeout=60)
+        held = code == 0 and ref in (json.loads(out)[0].get("RepoDigests") or [])
+    except (TimeoutError, ValueError, IndexError, KeyError, TypeError, AttributeError):
+        held = False
+    if not held:
+        try:
+            code, _, _ = ctx.run(["docker", "pull", ref], timeout=900)
+        except TimeoutError:
+            code = 1
+        if code != 0:
+            raise Transient("docker pull failed")
     code, out, _ = ctx.run(["docker", "image", "inspect", ref], timeout=60)
     try:
         info = json.loads(out)[0]
@@ -418,10 +425,12 @@ def pull_and_label(ctx, name, digest, commit, sibling=None):
     return ref
 
 
-def verify_image(ctx, tok, work, name, digest, commit, sibling=None):
-    """V1 (before any pull), V2, V3 for one image. -> its reference."""
+def verify_image(ctx, tok, work, name, digest, commit, sibling=None, pulled=None):
+    """V1 (before any pull), V2, V3 for one image. -> its reference. `pulled` gets the ref once its pull is about to be tried, never before."""
     if not attest(ctx, tok, work, name, digest, commit):
         raise Refusal("sibling-" + sibling if sibling else "attestation")
+    if pulled is not None:
+        pulled.append("ghcr.io/richmosko/%s@%s" % (name, digest))
     return pull_and_label(ctx, name, digest, commit, sibling)
 
 
@@ -593,10 +602,182 @@ def adopt(ctx, incoming, digest):
     return final, True
 
 
-def remove_created(ctx, rdir, digest):
-    """Remove a directory this run renamed itself, and only when no project's pointer names it."""
-    if not named_by_a_pointer(ctx, digest):
+def remove_created(ctx, rdir, digest, project=None):
+    """Remove a directory this run renamed itself, and only when no project's pointer names it. A refusal that is not quarantined keeps the images
+    (the 5-minute timer retries the digest); a quarantined one, or a caller naming no project, removes them first."""
+    if named_by_a_pointer(ctx, digest):
+        return
+    exc = sys.exc_info()[1]
+    if project and not (isinstance(exc, Refusal) and exc.quarantine):
+        from lib import images
+        refs = images.release_refs(ctx, rdir)
+        if refs is None or not hold_images(ctx, project, digest, sorted(refs)):
+            return
         remove_tree(rdir)
+        return
+    if release_images_gone(ctx, rdir, project):  # POLY-268: its images go before its folder; a failure leaves the folder for the next prune
+        remove_tree(rdir)
+
+
+def kept_names(ctx):
+    """The release folders the pointers keep: `current` and `previous` of prod and staging, and of edge only until prod has a `current` (R4, R9: after
+    that Caddy comes from prod's releases). None when a pointer is unreadable or damaged. Empty when every pointer is cleanly absent. The one keep set
+    of the prune, a refused candidate, the held-images record."""
+    keep = set()
+    try:
+        prod_has_current = bool(load_pointer(ctx, "prod", "current"))
+        for project in ("prod", "staging") + (() if prod_has_current else ("edge",)):
+            for name in ("current", "previous"):
+                p = load_pointer(ctx, project, name)
+                if p:
+                    keep.add("sha256-" + p["digest"].split(":", 1)[1])
+    except Refusal:
+        return None
+    return keep
+
+
+def _report_images(ctx, failed, kind):
+    if failed:
+        try:
+            ctx.err("deploy: images: %d not removed (%s)" % (failed, kind))
+        except Exception:
+            pass
+
+
+def release_images_gone(ctx, rdir, project=None):
+    """Removes the images of the refused candidate in `rdir` by digest, keeping any a pointed-to release lists. True when its folder may go."""
+    from lib import images
+    keep = kept_names(ctx)
+    if keep is None:
+        return False
+    try:
+        free, failed, kind = images.remove_releases(ctx, os.path.dirname(rdir), sorted(keep), [os.path.basename(rdir)], empty_ok=True)  # every pointer cleanly absent: the keep set is truly empty
+    except Exception:
+        return False
+    _report_images(ctx, failed, kind)
+    if free and project:
+        try:
+            drop_held(ctx, project, "sha256:" + os.path.basename(rdir)[len("sha256-"):], [])
+        except Exception:
+            pass
+    return bool(free)
+
+
+def pulled_images_gone(ctx, refs, project=None, digest=None):
+    """A candidate refused before it had a folder: the refs pulled so far go, except digests a kept release lists. Never raises, never fails the run."""
+    from lib import images
+    try:
+        keep = kept_names(ctx)
+        if keep is None:
+            left, kind = list(refs), "error"
+        else:
+            left, kind = images.remove_pulled(ctx, ctx.p(RELEASES), sorted(keep), refs)
+        _report_images(ctx, len(left), kind)
+        if project and digest:
+            drop_held(ctx, project, digest, left)  # no folder names what is left: the record does, so the next healthy deploy removes it
+    except Exception:
+        pass
+
+
+# ---- images a retried candidate keeps (POLY-268): `held-images`, one `<candidate digest> <ref>` line per ref
+HELD = "held-images"
+HELD_LINE = re.compile(r"(sha256:[0-9a-f]{64}) (ghcr\.io/richmosko/polycarpic(?:-postgres|-tools|-caddy)?@sha256:[0-9a-f]{64})")
+
+
+def _unreadable(ctx):
+    """The damaged-record line, once a run."""
+    if getattr(ctx, "_held_said", False):
+        return
+    try:
+        ctx._held_said = True
+    except Exception:
+        pass
+    ctx.err("deploy: images: record unreadable")
+
+
+def held_lines(ctx, project):
+    """The record's (digest, ref) pairs; [] when there is none; None when any line is malformed or the file cannot be read. Creates nothing."""
+    try:
+        with open(os.path.join(ctx.p(STATE), project, HELD), "rb") as fh:
+            text = fh.read(1 << 20).decode("utf-8", "replace")
+    except FileNotFoundError:
+        return []
+    except OSError:
+        return None
+    out = []
+    for line in text.split("\n"):
+        if line == "":
+            continue
+        m = HELD_LINE.fullmatch(line)
+        if not m:
+            return None
+        out.append((m.group(1), m.group(2)))
+    return out
+
+
+def _write_held(ctx, project, lines):
+    path = os.path.join(sdir(ctx, project), HELD)
+    if lines:
+        write(ctx, path, "".join("%s %s\n" % l for l in lines))
+    else:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+
+
+def hold_images(ctx, project, digest, refs):
+    """Keeps a retried candidate's images: merges its lines into the record, old lines beside new ones. True when the record holds them; never raises."""
+    try:
+        old = held_lines(ctx, project)
+        if old is None:
+            _unreadable(ctx)
+            return False
+        new = old + [(digest, r) for r in refs if (digest, r) not in old]
+        _write_held(ctx, project, new)
+        return True
+    except Exception:
+        return False
+
+
+def release_held(ctx, project, active):
+    """Removes the images of every held digest other than `active` (all of them when None), by the same path as the rest. A ref leaves the record only
+    once removed; an unreadable pointer or record removes nothing. Never raises."""
+    from lib import images
+    try:
+        lines = held_lines(ctx, project)
+        if lines is None:
+            _unreadable(ctx)
+            return
+        gone = [l for l in lines if l[0] != active]
+        if not gone:
+            return
+        keep = kept_names(ctx)
+        if keep is None:
+            return
+        left, kind = images.remove_pulled(ctx, ctx.p(RELEASES), sorted(keep), [r for _, r in gone])
+        rest = [l for l in lines if l[0] == active] + [l for l in gone if l[1] in left]
+        _write_held(ctx, project, rest)
+        _report_images(ctx, len(left), kind)
+    except Exception:
+        pass
+
+
+def drop_held(ctx, project, digest, left):
+    """A digest refused for good: its lines leave the record, except the refs that could not be removed, which stay (or are added)."""
+    old = held_lines(ctx, project)
+    if old is None:
+        _unreadable(ctx)
+        return
+    rest = [l for l in old if l[0] != digest] + [(digest, r) for r in left]
+    if rest != old:
+        _write_held(ctx, project, rest)
+
+
+def release_held_all(ctx, only=None):
+    for project in ((only,) if only else ("prod", "staging", "edge")):
+        if os.path.exists(os.path.join(ctx.p(STATE), project, HELD)):
+            release_held(ctx, project, None)
 
 
 def remove_tree(path):

@@ -9,7 +9,8 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent / "flags.json"
 TOOLS = {
-    "docker": [["docker", "pull"], ["docker", "create"], ["docker", "cp"], ["docker", "rm"], ["docker", "inspect"], ["docker", "image", "inspect"]],
+    "docker": [["docker", "pull"], ["docker", "create"], ["docker", "cp"], ["docker", "rm"], ["docker", "inspect"], ["docker", "image", "inspect"],
+               ["docker", "image", "rm"], ["docker", "system", "df"]],
     "docker compose": [["docker", "compose"], ["docker", "compose", "config"], ["docker", "compose", "up"], ["docker", "compose", "run"], ["docker", "compose", "exec"],
                        ["docker", "compose", "ps"], ["docker", "compose", "restart"], ["docker", "compose", "stop"], ["docker", "compose", "rm"]],
     "gh": [["gh", "api"], ["gh", "run", "download"], ["gh", "attestation", "verify"]],
