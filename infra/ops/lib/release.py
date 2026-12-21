@@ -613,8 +613,8 @@ def release_images_gone(ctx, rdir):
                     keep.add("sha256-" + p["digest"].split(":", 1)[1])
     except Refusal:
         return False
-    if not keep:  # no pointer at all (a first deploy): nothing is known to be kept, so the folder goes as before and no image is named
-        return True
+    if not keep:  # no pointer at all: nothing is known to be kept, so neither the images nor the folder go
+        return False
     try:
         free, failed, kind = images.remove_releases(ctx, os.path.dirname(rdir), sorted(keep), [os.path.basename(rdir)])
     except Exception:

@@ -8,7 +8,8 @@ import os
 import re
 
 KEYS = ("POLY_APP_IMAGE", "POLY_POSTGRES_IMAGE", "POLY_TOOLS_IMAGE", "POLY_CADDY_IMAGE")
-LINE = re.compile(r"(POLY_[A-Z]+_IMAGE)=(ghcr\.io/richmosko/polycarpic(?:-[a-z]+)?@(sha256:[0-9a-f]{64}))")
+LINE = re.compile(r"(POLY_(?:APP|POSTGRES|TOOLS|CADDY)_IMAGE)=(ghcr\.io/richmosko/(polycarpic(?:-postgres|-tools|-caddy)?)@(sha256:[0-9a-f]{64}))")
+REPO = {"POLY_APP_IMAGE": "polycarpic", "POLY_POSTGRES_IMAGE": "polycarpic-postgres", "POLY_TOOLS_IMAGE": "polycarpic-tools", "POLY_CADDY_IMAGE": "polycarpic-caddy"}
 ZERO = "sha256:" + "0" * 64
 
 
@@ -24,9 +25,9 @@ def release_refs(ctx, rdir):
         if not line.strip():
             continue
         m = LINE.fullmatch(line)
-        if not m or m.group(1) in got or m.group(3) == ZERO:
+        if not m or m.group(1) in got or m.group(4) == ZERO or REPO[m.group(1)] != m.group(3):
             return None
-        got[m.group(1)] = (m.group(2), m.group(3))
+        got[m.group(1)] = (m.group(2), m.group(4))
     if sorted(got) != sorted(KEYS):
         return None
     return {ref: dig for ref, dig in got.values()}

@@ -1020,7 +1020,7 @@ def _prune(ctx):
             ctx.err("deploy: images: %d not removed (%s)" % (failed, kind))
         except Exception:
             pass
-    for name in (free if keep else gone):  # with no pointer at all the folders go as before; no image is named
+    for name in free:
         rel.remove_tree(os.path.join(root, name))
     kept = set(n[len("sha256-"):][:12] for n in keep)
     for project in ("prod", "staging", "edge"):  # A17: a saved render goes with its release, and no other is touched
