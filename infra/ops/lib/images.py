@@ -68,12 +68,12 @@ def remove(ctx, ref):
     return "in-use" if ("in use" in low or "being used" in low or "conflict" in low) else "error"
 
 
-def remove_releases(ctx, root, keep, names):
+def remove_releases(ctx, root, keep, names, empty_ok=False):
     """Removes the images of each release in `names`. -> (names whose folder may go, count not removed, first failure type).
     A kept release's unreadable list, or a doomed release's, keeps the folder and removes nothing for that case."""
     if not names:
         return [], 0, None
-    if not keep:  # no pointer names a release: nothing is known to be kept, so nothing is removed
+    if not keep and not empty_ok:  # no pointer names a release: nothing is known to be kept, so nothing is removed
         return [], 0, None
     refs, unread = removable(ctx, root, keep, names)
     if refs is None:
