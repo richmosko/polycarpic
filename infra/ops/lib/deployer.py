@@ -1012,7 +1012,7 @@ def _prune(ctx):
     root = ctx.p(rel.RELEASES)
     gone = sorted(n for n in os.listdir(root) if n.startswith("sha256-") and n not in keep)
     try:  # POLY-268: a release's images go before its folder; a failure leaves the folder, never fails the deploy
-        free, failed, kind = images.remove_releases(ctx, root, sorted(keep), gone)
+        free, failed, kind = images.remove_releases(ctx, root, sorted(keep), gone, empty_ok=True)  # every pointer cleanly absent: the keep set is empty; an unreadable pointer returned above
     except Exception:
         free, failed, kind = [], 1, "error"
     if failed:
