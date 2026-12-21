@@ -1,14 +1,14 @@
 ---
 id: POLY-265
 title: Loop cost attribution
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: implementation-lead
 labels: [tooling, cairn]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/276
 created: 2026-12-20
 updated: 2026-12-20
 ---
@@ -57,3 +57,7 @@ Also green as run: `test_otel_receiver.py` 31, `test_estimation.py` 81, `test_lo
 Open, not blocking: no separate same-day control run for the pool (the 8-worker arm, the old default, ran in the same job in rotated order); the walk-flag test was written by the builder, so it had no red first (planted afterwards, above).
 
 Order-check plant, on 8ed8b9c95 (`test_otel_receiver_self_stop.py`). Plant B wrote the self-stop line when the drain was seen, before the in-window event: both order checks went red (`_log_lines == []`, in LastSessionSelfStopTests and GraceWindowFlushContentTests). Plant A ignored grace, so the receiver stopped one or two 0.2 s ticks after the drain: both order tests stayed green and `test_a_start_during_the_grace_window_cancels_the_exit` went red. The grace length is pinned by that test, not by the order checks (the old margin check would also have stayed green under A). No test change.
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/276. Closes when it merges.

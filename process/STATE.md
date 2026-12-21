@@ -17,6 +17,8 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 
 **POLY-224** (Sandbox for teammate shells) — In Review. Stage 1 merged 2026-12-20 via PR [#275](https://github.com/richmosko/polycarpic/pull/275), SECURITY 1.72.0; the sandbox is off. Stage 2 waits for the Principal: the command in `process/cairn/reviews/POLY-224/settings-lines.md`, a restart, then the probe runs named in the issue's last comment.
 
+- **Before it:** POLY-265 (Loop cost attribution) merged 2026-12-21 via PR [#276](https://github.com/richmosko/polycarpic/pull/276) — no doc changes.
+
 - **Before it:** POLY-187 (CI and test follow-ups 3) merged 2026-12-20 via PR [#274](https://github.com/richmosko/polycarpic/pull/274) — no doc changes; follow-ups on POLY-265 and POLY-266.
 
 - **Before it:** POLY-188 (Layer lint follow-ups 2) merged 2026-12-20 via PR [#273](https://github.com/richmosko/polycarpic/pull/273) — SECURITY 1.70.0, no migration.
@@ -25,7 +27,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 
 - **Before them:** POLY-262 (Chart and picker fixes, holding POLY-239 to 242, 258, 260 and 261) merged 2026-12-20 via PR [#268](https://github.com/richmosko/polycarpic/pull/268) — ARCH 1.72.1, DESIGN 0.70.0, no migration; it closed milestone `POLY-M2c`; follow-ups on POLY-263 and POLY-264.
 
-- **Next:** the rest of `POLY-D` on the Principal's grant of 2026-12-20 (POLY-224 stage 2, POLY-265; POLY-266 stays filed), then `POLY-M2b` (Notices & Members), now eight issues with POLY-255 first; POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
+- **Next:** the rest of `POLY-D` on the Principal's grant of 2026-12-20 (POLY-224 stage 2; POLY-266 stays filed), then `POLY-M2b` (Notices & Members), now eight issues with POLY-255 first; POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
 
 - **Before it:** POLY-243 (Chart of accounts: five top levels) merged 2026-12-20 via PR [#267](https://github.com/richmosko/polycarpic/pull/267) — ARCH 1.72.0, SECURITY 1.69.0, DESIGN 0.68.1, migration 0067; follow-ups on POLY-257, POLY-258, POLY-259.; read back on staging 2026-12-20 (f882f27, 68 migrations).
 
