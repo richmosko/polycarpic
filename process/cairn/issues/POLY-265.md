@@ -54,4 +54,6 @@ Planted faults, one guard reverted at a time, each red on its own tests: tree id
 
 Also green as run: `test_otel_receiver.py` 31, `test_estimation.py` 81, `test_loop_stats.py` 55, `test_tokens_endpoint.py` 31, `test_dashboard_token_block.py` 19. Container suites and the full suite are not run here (lead's gate).
 
-Open, not blocking: no separate same-day control run for the pool (the 8-worker arm, the old default, ran in the same job in rotated order); the self-stop order check was not shown red on a planted early stop; the walk-flag test was written by the builder, so it had no red first (planted afterwards, above).
+Open, not blocking: no separate same-day control run for the pool (the 8-worker arm, the old default, ran in the same job in rotated order); the walk-flag test was written by the builder, so it had no red first (planted afterwards, above).
+
+Order-check plant, on 8ed8b9c95 (`test_otel_receiver_self_stop.py`). Plant B wrote the self-stop line when the drain was seen, before the in-window event: both order checks went red (`_log_lines == []`, in LastSessionSelfStopTests and GraceWindowFlushContentTests). Plant A ignored grace, so the receiver stopped one or two 0.2 s ticks after the drain: both order tests stayed green and `test_a_start_during_the_grace_window_cancels_the_exit` went red. The grace length is pinned by that test, not by the order checks (the old margin check would also have stayed green under A). No test change.
