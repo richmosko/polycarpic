@@ -1,14 +1,14 @@
 ---
 id: POLY-268
 title: Staging box: old images never removed
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: []
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/279
 created: 2026-12-20
 updated: 2026-12-20
 ---
@@ -71,3 +71,7 @@ Also covered: a candidate that will be retried keeps its images and is not pulle
 **Not tested**
 - The 8.17 sweep has run only against a fake `docker` and `flock`, never real ones.
 - `deploy-real` has no assertion about image removal; the removal itself is tested against the fake. Docker's answers for an image in use and a missing one were measured on 29.5.2.
+
+### @team-lead — 2026-12-20
+
+PR opened: https://github.com/richmosko/polycarpic/pull/279. Closes when it merges. Validate pass (qa-engineer, 6e05fc4b2); seceng pass at b70601c3f. Still to do after the merge: a disk read before and after the first staging deploy, and the Principal's run of INFRA §8.17.

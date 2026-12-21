@@ -1,7 +1,7 @@
 ---
 id: POLY-268b
 title: Image cleanup: the build
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: POLY-268
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [infra/**, tests/**, scripts/**, docs/INFRA/**, docs/SECURITY/**, docs/AR
 stage: execute
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "3.8866"
+actual.tokens: 21057876
+actual.gate_cycles: 2
+actual.wall_clock: 76
+ratio: "0.39"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20
