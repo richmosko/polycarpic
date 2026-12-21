@@ -103,3 +103,20 @@ PR opened: https://github.com/richmosko/polycarpic/pull/275 (stage 1). The issue
 ### @team-lead — 2026-12-20
 
 T7 measured at stage 1's teardown, 2026-12-20, sandbox off: `ExitWorktree` with `action: "remove"` was refused for a worktree whose branch held commits ("57 commits on worktree-devops-224c"), though all were pushed and merged in PR #275. So S8's main step does not work as ruled after any loop in which the teammate committed. The lead removed the three worktrees itself (pid gone, clean tree, no `--force`). With the sandbox on, that fallback may be refused too, which would make every teardown a `!` command for the Principal. Stage 2 must settle this before the switch counts: measure the lead's `git worktree remove` under the sandbox (L10 and L11), and if it is refused, seceng rules a different teardown.
+
+### @team-lead — 2026-12-20
+
+Stage 2 began 2026-12-21. The Principal ran the settings command; PR #277 merged (`fbaf05e0f`). Claude Code is not yet restarted, so the network list is not yet enforced and nothing measured so far counts.
+
+The Principal's decisions, 2026-12-21:
+- P1: Colima's mounts are narrowed (home folder out), with the container suites run straight after.
+- P2: `strictAllowlist` goes into the Principal's user settings.
+- The shared pnpm store is closed by a store per checkout: POLY-267.
+- P3: accepted as worded once the probe passes: the readable GitHub token, the localhost board and docs servers, pulled code running outside the sandbox, and the windows before `EnterWorktree` and after `ExitWorktree`. The metrics-worktree route is not accepted; probe check T1c must show it closed. The Docker limit stands with its file route closed by P1 and its network route open.
+
+Found on the first sandboxed run of `scripts/sandbox/probe.py lead`:
+- The script crashes at L8: `cmd_ok()` takes no `timeout` argument. Checks after L8 have not run, T1c among them. No test ran the script's live path, so nothing caught it.
+- `L6 unlisted host refused` reads FAIL before the restart; reread after it.
+- A sandboxed shell cannot write `.claude/settings.json`, so git cannot switch between two commits that differ in that file: `gh pr merge --delete-branch` left the lead on `main` with the file modified. The file equalled the merged version; the lead moved `main` with `git reset --soft` and an index reset. Any later settings change repeats this.
+
+Left for stage 2 after the restart: fix `probe.py` with a test of its live path; run both modes; settle T7 (a teammate's `ExitWorktree` remove is refused when its branch holds commits); the three suites; then seceng moves the accepted limits in SECURITY C-99 to accepted risks.
