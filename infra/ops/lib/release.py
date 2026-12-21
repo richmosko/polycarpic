@@ -595,8 +595,36 @@ def adopt(ctx, incoming, digest):
 
 def remove_created(ctx, rdir, digest):
     """Remove a directory this run renamed itself, and only when no project's pointer names it."""
-    if not named_by_a_pointer(ctx, digest):
+    if named_by_a_pointer(ctx, digest):
+        return
+    if release_images_gone(ctx, rdir):  # POLY-268: its images go before its folder; a failure leaves the folder for the next prune
         remove_tree(rdir)
+
+
+def release_images_gone(ctx, rdir):
+    """Removes the images of the refused candidate in `rdir` by digest, keeping any a pointed-to release lists. True when its folder may go."""
+    from lib import images
+    keep = set()
+    try:
+        for project in ("prod", "staging", "edge"):
+            for name in ("current", "previous"):
+                p = load_pointer(ctx, project, name)
+                if p:
+                    keep.add("sha256-" + p["digest"].split(":", 1)[1])
+    except Refusal:
+        return False
+    if not keep:  # no pointer at all (a first deploy): nothing is known to be kept, so the folder goes as before and no image is named
+        return True
+    try:
+        free, failed, kind = images.remove_releases(ctx, os.path.dirname(rdir), sorted(keep), [os.path.basename(rdir)])
+    except Exception:
+        return False
+    if failed:
+        try:
+            ctx.err("deploy: images: %d not removed (%s)" % (failed, kind))
+        except Exception:
+            pass
+    return bool(free)
 
 
 def remove_tree(path):
