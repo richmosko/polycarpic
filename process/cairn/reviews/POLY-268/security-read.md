@@ -4,7 +4,7 @@ Read at `80aed721e`: `git diff main...80aed721e -- infra/ docs/INFRA/`. No conta
 
 The sweep command was read again at `866970f02`, after the builder replaced it.
 
-**Verdict.** Nothing blocks the merge. The deploy code passes. F1 (the one-time command in INFRA §8.17) was unsafe at `80aed721e` and is closed at `866970f02`. F2 is open: it fails closed, but it brings the disk problem back once prod is live.
+**Verdict.** Nothing blocks the merge. The deploy code passes. F1 (the one-time command in INFRA §8.17) was unsafe at `80aed721e` and is closed at `866970f02`. F2 (held images never removed once prod is live) is closed at `15a18d3ef`. The last section covers the changes up to `b70601c3f`.
 
 ## Findings
 
@@ -31,7 +31,7 @@ It has not been run against a real Docker or a real `flock`. It is safe to hand 
 
 On a box where prod has a `current` and an old edge pointer remains, the sweep stops with `names a release folder that is missing` (the same cause as F2). It removes nothing.
 
-### F2: after prod's first deploy, held images are never removed (open, does not block; `release.py:622`)
+### F2: after prod's first deploy, held images are never removed (closed at `15a18d3ef`, did not block; was `release.py:622`)
 
 `_prune` ignores edge's pointers once prod has a `current` (`deployer.py:1022`) and removes edge's folders. Nothing removes the pointer files. `kept_names` still counts edge, finds no `images.env` for it, and treats that as an unreadable kept list. From then on `release_held` and `pulled_images_gone` remove nothing, for any project.
 
@@ -65,3 +65,15 @@ The candidate's own `images.env` comes from the release bundle, but each sibling
 ## SECURITY doc
 
 No change needed: no new trust boundary, control or accepted risk.
+
+## Reread at `b70601c3f`
+
+Read: `git diff 866970f02..b70601c3f -- infra/ docs/INFRA/ tests/infra/ops/`. **Both are closed, and nothing blocks the merge.**
+
+**F2, one keep set: closed (`15a18d3ef`).** `kept_names` (`release.py:622`) now holds the edge rule, and `_prune`, the refused candidate and the held record all use it. The reproduction above now leaves no held image, no record line and no error. A damaged prod or staging pointer still removes nothing. The keep set is the one `_prune` already used, so no kept release loses protection.
+
+**§8.17, the four repositories only: closed (`b70601c3f`).** The sweep removes an id only when every repository name it carries matches an anchored pattern for the project's four. Any other unused image, `<none>` included, is left and printed as `skipped`. This replaces the note under F1 that it also removes images that are not polycarpic's. It ignores edge pointers once prod has a `current`, so it no longer stops on such a box; a damaged prod pointer still stops it.
+
+The sweep compares ids from three Docker commands, so a difference in format would drop a kept image from the comparison. On a real local Docker the ids from `image inspect` and `image ls --no-trunc` had the same form (read-only commands).
+
+Tests run alone: `test_deploy_image_prune.py` 37 pass, `test_runbook_image_sweep.py` 7 pass. Not run: the sweep as a whole on a real Docker or a real `flock`, and any container suite.
