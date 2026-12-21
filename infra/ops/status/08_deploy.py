@@ -12,9 +12,9 @@ STALE = 3600
 
 
 def _held(ctx, project):
-    """` , images held` when the project keeps a retried candidate's images, `, images held unreadable` when that record is damaged."""
+    """`, held` when the project keeps a retried candidate's images, `, held unreadable` when that record is damaged."""
     h = rel.held_lines(ctx, project)
-    return ", images held unreadable" if h is None else ", images held" if h else ""
+    return ", held unreadable" if h is None else ", held" if h else ""
 
 
 def _one(ctx, project):
