@@ -146,6 +146,17 @@ class Sweep(unittest.TestCase):
                 for x in self.asked:
                     self.images = {r: i for r, i in self.images.items() if i != x}
 
+    def test_an_image_that_also_carries_another_repositorys_name_is_left_and_listed_and_one_with_two_of_ours_goes(self):
+        both, ours = sha("idoldAPP"), sha("idoldCADDY")
+        self.images["postgres@" + sha("x")] = both
+        self.images["ghcr.io/richmosko/polycarpic-tools@" + sha("y")] = ours
+        p = self.sweep()
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn(both, self.asked)
+        self.assertIn("skipped %s postgres" % both, p.stdout.splitlines())
+        self.assertEqual(self.asked.count(ours), 1)
+        self.assertEqual(len(self.asked), 6)
+
     def test_a_remaining_release_whose_list_is_unreadable_missing_or_damaged_stops_it_before_any_removal(self):
         good = self.env_file.read_text()
         rows = good.splitlines(True)
