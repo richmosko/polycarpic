@@ -54,28 +54,36 @@ def removable(ctx, root, keep, names):
 
 
 def remove(ctx, ref):
-    """True when the image is gone or was never there; False on any other outcome. Never forced."""
+    """None when the image is gone or was never there; else the type of the failure: in-use, timeout or error. Never forced."""
     try:
         code, _, err = ctx.run(["docker", "image", "rm", ref], timeout=120)
-    except (TimeoutError, OSError):
-        return False
-    return code == 0 or "no such image" in err.lower()
+    except TimeoutError:
+        return "timeout"
+    except OSError:
+        return "error"
+    low = err.lower()
+    if code == 0 or "no such image" in low:
+        return None
+    return "in-use" if ("in use" in low or "being used" in low or "conflict" in low) else "error"
 
 
 def remove_releases(ctx, root, keep, names):
-    """Removes the images of each release in `names`. -> (names whose folder may go, count of images and lists that failed).
-    A kept release's unreadable list keeps every folder; a doomed release's unreadable list names no image, so its folder may go."""
+    """Removes the images of each release in `names`. -> (names whose folder may go, count not removed, first failure type).
+    A kept release's unreadable list, or a doomed release's, keeps the folder and removes nothing for that case."""
     if not names:
-        return [], 0
+        return [], 0, None
     if not keep:  # no pointer names a release: nothing is known to be kept, so nothing is removed
-        return [], len(names)
+        return [], 0, None
     refs, unread = removable(ctx, root, keep, names)
     if refs is None:
-        return [], len(names)
-    failed_names = set()
+        return [], len(names), "error"
+    stay = set(unread)
     failed = len(unread)
+    kind = "error" if unread else None
     for ref, name in sorted(refs.items()):
-        if not remove(ctx, ref):
+        why = remove(ctx, ref)
+        if why:
             failed += 1
-            failed_names.add(name)
-    return [n for n in names if n not in failed_names], failed
+            stay.add(name)
+            kind = kind or why
+    return [n for n in names if n not in stay], failed, kind

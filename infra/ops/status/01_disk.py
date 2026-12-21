@@ -42,8 +42,7 @@ def run(ctx):
         return [Line("RED", "disk", "host", "/ %d%%, /srv/polycarpic not mounted" % root)]
     detail = "/ %d%%, /srv/polycarpic %d%%" % (root, srv)
     rec = _reclaimable(ctx)
-    if rec:
-        detail += ", images %s reclaimable" % rec
-        if max(root, srv) >= WARN:
-            detail += " (RED at 80%)"
+    detail += ", images %s reclaimable" % rec if rec else ", images unread"
+    if max(root, srv) >= WARN:
+        detail += " (RED at 80%)"
     return [Line("RED" if max(root, srv) >= 80 else "OK", "disk", "host", detail)]
