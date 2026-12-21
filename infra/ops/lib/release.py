@@ -620,10 +620,13 @@ def remove_created(ctx, rdir, digest, project=None):
 
 
 def kept_names(ctx):
-    """The release folders any project's `current` or `previous` names; None when a pointer is unreadable or damaged. Empty when every pointer is cleanly absent."""
+    """The release folders the pointers keep: `current` and `previous` of prod and staging, and of edge only until prod has a `current` (R4, R9: after
+    that Caddy comes from prod's releases). None when a pointer is unreadable or damaged. Empty when every pointer is cleanly absent. The one keep set
+    of the prune, a refused candidate, the held-images record."""
     keep = set()
     try:
-        for project in ("prod", "staging", "edge"):
+        prod_has_current = bool(load_pointer(ctx, "prod", "current"))
+        for project in ("prod", "staging") + (() if prod_has_current else ("edge",)):
             for name in ("current", "previous"):
                 p = load_pointer(ctx, project, name)
                 if p:

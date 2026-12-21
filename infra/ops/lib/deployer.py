@@ -1015,16 +1015,8 @@ def link_current(ctx, project, rdir):
 
 def _prune(ctx, own=None):
     """Removes only releases no pointer names; an unreadable or damaged pointer counts as naming all, so nothing is removed (F3)."""
-    keep = set()
-    try:
-        prod_has_current = bool(rel.load_pointer(ctx, "prod", "current"))
-        # edge's current and previous are kept only until prod has a `current` (R4, R9): after that Caddy comes from prod's releases
-        for project in ("prod", "staging") + (() if prod_has_current else ("edge",)):
-            for name in ("current", "previous"):
-                p = rel.load_pointer(ctx, project, name)
-                if p:
-                    keep.add("sha256-" + p["digest"].split(":", 1)[1])
-    except Refusal:
+    keep = rel.kept_names(ctx)
+    if keep is None:
         return
     root = ctx.p(rel.RELEASES)
     gone = sorted(n for n in os.listdir(root) if n.startswith("sha256-") and n not in keep)
