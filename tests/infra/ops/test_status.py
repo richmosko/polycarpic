@@ -346,6 +346,28 @@ class Status(OpsTest):
                     self.disk["/"] = pct
                     self.assertEqual(self.find(self.go(), "disk", "host"), line(want, "disk", "host", "/ %d%%, /srv/polycarpic 4%%, images unread" % pct))
 
+    HELD = "/var/lib/polycarpic/state/deploy/%s/held-images"
+
+    def held_words(self, r):
+        """Where the screen says it, uncut: a line cut at 80 characters ends in an ellipsis and may have lost the words."""
+        return [m.group(0) for l in r.out.splitlines()[1:-1] for m in [re.search(r"images held( unreadable)?(?![\w\u2026])", l)] if m]
+
+    def test_images_held_for_a_retry_are_shown_whole_on_the_screen_and_no_word_without_a_record(self):  # POLY-268: which line is the build's choice, being cut is not
+        self.assertEqual(self.held_words(self.go()), [])
+        good = "sha256:%s ghcr.io/richmosko/polycarpic@sha256:%s\n" % ("b" * 64, "b" * 64)
+        for project in ("prod", "staging"):
+            for text, words in ((good, "images held"), (good + "damaged\n", "images held unreadable")):
+                for root in (23, 79):
+                    with self.subTest(project, words=words, root=root):
+                        self.setUp()
+                        self.disk["/"] = root
+                        self.host.write(self.HELD % project, text)
+                        before = self.host.tree()
+                        r = self.go()
+                        self.assertEqual(self.held_words(r), [words], r.out)
+                        self.assertEqual((r.rc, r.out.splitlines()[-1]), (0, "STATUS GREEN"))
+                        self.assertEqual(self.host.tree(), before)
+
     def test_disk_asks_docker_once_with_real_options_and_only_reads(self):
         calls = [c for c in self.go().runner.calls if c["argv"][1:2] == ["system"]]
         self.assertEqual([c["argv"] for c in calls], [["docker", "system", "df", "--format", "{{json .}}"]])

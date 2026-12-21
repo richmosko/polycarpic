@@ -392,7 +392,7 @@ class World(object):
                 return 0, "", ""
             return 1, "", "manifest unknown\n"
         if sub == "image" and argv[2] == "inspect":
-            e = self.registry.get(argv[3])
+            e = self.registry.get(argv[3]) if argv[3] in self.local else None  # Docker looks at the box alone: an image never pulled, or removed, is not there
             if e is None:
                 return 1, "[]", "No such image\n"
             return 0, json.dumps([{"RepoDigests": [argv[3]], "Config": {"Labels": e["labels"]}}]), ""

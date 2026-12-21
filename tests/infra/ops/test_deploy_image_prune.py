@@ -404,8 +404,8 @@ class Deploys(Box):
         self.assertNotIn(APP + x1, self.world.local, "a healthy one does")
 
 
-class Refused(Box):
-    """A candidate refused after its pull: its images go too, before its folder, by the same rules."""
+class Candidates(Box):
+    """Helpers: a box with a healthy `current`, and candidates that share its Postgres image or fail in a chosen way."""
 
     def setUp(self):
         super().setUp()
@@ -450,7 +450,28 @@ class Refused(Box):
         self.world.registry[refs["caddy"]]["labels"]["org.opencontainers.image.revision"] = "b" * 40
         return "sibling-caddy"
 
-    WAYS = ("by_guard", "by_attestation", "by_label")
+    def by_pull(self, x, refs):
+        self.gone_entry = self.world.registry.pop(refs["caddy"])
+        return None  # Transient: exit 0, no alert, the next poll tries again
+
+    def mend(self, refs):
+        self.world.attested.add((refs["caddy"].split("@")[1], self.world.runs[0]["head_sha"]))
+        if refs["caddy"] not in self.world.registry:
+            self.world.registry[refs["caddy"]] = self.gone_entry
+
+    def deploy(self, *a, **kw):
+        r = super().deploy(*a, **kw)
+        for c in self.world.docker_log:  # whatever a run removes, it names by digest and never forces
+            if c[1] == "image" and c[2] != "inspect":
+                self.assertRegex(" ".join(c), r"\Adocker image rm ghcr\.io/richmosko/polycarpic(-(postgres|tools|caddy))?@sha256:[0-9a-f]{64}\Z")
+            self.assertFalse(c[1] in ("rmi", "system") or "prune" in c, c)
+        return r
+
+    def pulls(self):
+        return [c[2] for c in self.world.docker_log if c[1] == "pull"]
+
+    def image_lines(self, r):
+        return [l for l in r.err.splitlines() if l.startswith("deploy: images")]
 
     def assertRefused(self, r, name):
         self.assertEqual((r.rc, r.err.splitlines()[-1]), (1, "deploy: refused " + name), r.err)
@@ -458,6 +479,12 @@ class Refused(Box):
 
     def left(self, refs):
         return sorted(k for k, ref in refs.items() if ref in self.world.local)
+
+
+class Refused(Candidates):
+    """A candidate that is quarantined after its pull: its images go too, before its folder, by the same rules."""
+
+    WAYS = ("by_guard", "by_label")
 
     def test_the_images_of_a_refused_candidate_go_before_its_folder_and_the_kept_releases_stay(self):
         for way in self.WAYS:
@@ -476,8 +503,6 @@ class Refused(Box):
                 self.assertEqual(os.listdir(self.releases()).count(os.path.basename(self.hex_dir(x2))), 0)
                 self.assertEqual([n for n in os.listdir(self.releases()) if n.startswith(".incoming-")], [])
                 self.assertEqual([ref for ref, folders in self.seen if not folders], [], "a removal was asked for after the folder had gone")
-                for a in self.rms():
-                    self.assertRegex(" ".join(a), r"\Adocker image rm ghcr\.io/richmosko/polycarpic(-(postgres|tools|caddy))?@sha256:[0-9a-f]{64}\Z")
 
     def test_a_refused_first_deploy_with_every_pointer_absent_leaves_no_image_and_no_folder(self):
         for way in self.WAYS:
@@ -508,8 +533,7 @@ class Refused(Box):
                     self.world.render_hooks.clear()
                     x3, _ = self.candidate()
                     self.assertEqual(self.deploy("staging").rc, 0)
-                    if way == "by_guard":
-                        self.assertEqual((self.left(refs), self.here(x2)), ([], False), "the pointer is mended: the next healthy deploy finishes it")
+                    self.assertEqual((self.left(refs), self.here(x2)), ([], False), "the pointer is mended: the next healthy deploy finishes it")
 
     def test_a_kept_release_whose_images_env_cannot_be_read_keeps_everything_of_the_refused_candidate(self):
         for way in self.WAYS:
@@ -541,13 +565,214 @@ class Refused(Box):
                     self.assertEqual([l for l in r.err.splitlines() if l.startswith("deploy: images")], ["deploy: images: 1 not removed (%s)" % kind])
                     self.assertEqual(self.left(refs), ["tools"])
                     self.assertEqual([h for h in held if h not in self.world.local], [])
-                    if way == "by_guard":
-                        self.assertTrue(self.here(x2), "the folder is the only list of the image that is left")
-                        self.world.rm_fail = {}
-                        self.world.render_hooks.clear()
-                        self.candidate()
-                        self.assertEqual(self.deploy("staging").rc, 0)
-                        self.assertEqual((self.left(refs), self.here(x2)), ([], False))
+                    self.world.rm_fail = {}
+                    self.world.render_hooks.clear()
+                    self.candidate()
+                    self.assertEqual(self.deploy("staging").rc, 0)
+                    self.assertEqual((self.left(refs), self.here(x2)), ([], False), "the image that was left is still named somewhere, so the next healthy deploy removes it")
+
+
+class Held(Candidates):
+    """A candidate that is not quarantined is tried again by the next poll: its images stay and `held-images` names them until that digest is healthy, is
+    quarantined or is no longer the candidate."""
+
+    WAYS = ("by_attestation", "by_pull")
+
+    def record(self, project="staging"):
+        return self.sdir(project) / "held-images"
+
+    def lines(self, project="staging"):
+        f = self.record(project)
+        if not f.exists():
+            return None
+        text = f.read_text()
+        self.assertTrue(text.endswith("\n"), repr(text))
+        self.assertEqual(len(set(text.splitlines())), len(text.splitlines()), "a line twice")
+        return sorted(text.splitlines())
+
+    def rows(self, x, refs, kinds=("app", "postgres", "tools")):
+        return sorted("%s %s" % (x, refs[k]) for k in kinds)
+
+    def hold(self, way="by_attestation", postgres=None):
+        """One more candidate, tried once and held. -> (digest, refs)."""
+        x, refs = self.candidate(postgres=postgres)
+        name = getattr(self, way)(x, refs)
+        r = self.deploy("staging")
+        self.assertRefused(r, name) if name else self.assertEqual(r.rc, 0, r.err)
+        return x, refs
+
+    def test_a_retry_of_the_same_digest_pulls_nothing_again_and_the_healthy_end_clears_the_record(self):
+        for way in self.WAYS:
+            for first in (False, True):
+                with self.subTest(way, first_deploy=first):
+                    self.setUp()
+                    cmd = {"cmd": "first-deploy"} if first else {}
+                    held = [] if first else self.kept()[1]
+                    x, refs = self.candidate()
+                    getattr(self, way)(x, refs)
+                    self.deploy("staging", **cmd)
+                    self.assertEqual(self.rms(), [])
+                    self.assertEqual(self.left(refs), ["app", "postgres", "tools"])
+                    got = self.lines()
+                    self.assertTrue(set(self.rows(x, refs)) <= set(got or []) <= set(self.rows(x, refs, refs)), got)
+                    self.assertEqual(self.record().stat().st_mode & 0o7777, 0o644)
+                    for _ in range(2):
+                        self.world.docker_log.clear()
+                        self.deploy("staging", **cmd)
+                        self.assertLessEqual(set(self.pulls()), {refs["caddy"]} if way == "by_pull" else set(), "a retry asked for an image the box holds")
+                        self.assertEqual((self.rms(), self.lines()), ([], got))
+                    self.mend(refs)
+                    self.world.docker_log.clear()
+                    r = self.deploy("staging", **cmd)
+                    self.assertEqual((r.rc, self.state("staging", "current").split()[0]), (0, x), r.err)
+                    self.assertEqual(self.pulls(), [refs["caddy"]], "the one image it did not have")
+                    self.assertEqual(self.rms(), [])
+                    self.assertIsNone(self.lines(), "healthy: the release's own folder names its images now")
+                    self.assertEqual(self.left(refs), ["app", "caddy", "postgres", "tools"])
+                    self.assertEqual([h for h in held if h not in self.world.local], [])
+
+    def test_another_digest_as_the_candidate_removes_the_old_ones_images_though_it_is_held_itself(self):
+        for way in self.WAYS:
+            with self.subTest(way):
+                self.setUp()
+                x1, held, shared = self.kept()
+                x2, old = self.hold(way, postgres=shared)
+                x3, new = self.hold("by_attestation")
+                self.assertEqual(self.left(old), ["postgres"], "only the image `current` also lists stays")
+                self.assertNotIn(old["postgres"], self.world.image_rms)
+                self.assertEqual(self.left(new), ["app", "postgres", "tools"])
+                self.assertEqual(self.lines(), self.rows(x3, new))
+                self.assertEqual([h for h in held if h not in self.world.local], [])
+
+    def test_a_poll_that_finds_the_running_release_again_removes_the_held_images(self):
+        x1, held, _ = self.kept()
+        run = self.world.runs[0]
+        x2, old = self.hold()
+        self.world.staging_run(run["head_sha"], x1, run_id="9001")
+        r = self.deploy("staging")
+        self.assertEqual(r.rc, 0, r.err)
+        self.assertEqual((self.left(old), self.lines()), ([], None))
+        self.assertEqual([h for h in held if h not in self.world.local], [])
+
+    def test_a_held_candidate_that_is_then_quarantined_leaves_no_image_and_no_record(self):
+        for way in ("by_guard", "by_label"):
+            with self.subTest(way):
+                self.setUp()
+                self.kept()
+                x2, refs = self.hold()
+                self.mend(refs)
+                name = getattr(self, way)(x2, refs)
+                self.assertRefused(self.deploy("staging"), name)
+                self.assertIn(x2, self.state("staging", "quarantine"))
+                self.assertEqual((self.left(refs), self.lines()), ([], None))
+
+    def test_a_held_candidate_that_is_unhealthy_leaves_nothing_after_the_next_poll(self):
+        x1, held, _ = self.kept()
+        x2, refs = self.hold()
+        self.mend(refs)
+        self.world.bad_apps.add(x2)
+        r = self.deploy("staging")
+        self.assertEqual((r.rc, self.state("staging", "current").split()[0]), (1, x1), r.err)
+        self.assertIn(x2, self.state("staging", "quarantine"))
+        self.assertEqual(self.deploy("staging").rc, 0)  # the same digest again: skipped, for it is quarantined
+        self.assertIsNone(self.lines(), "a quarantined digest is not tried again: nothing is held for it")
+        self.assertTrue(self.here(x2) or not self.left(refs), "images that nothing names")
+        self.world.bad_apps.clear()
+        x3, _ = self.candidate()
+        self.assertEqual(self.deploy("staging").rc, 0)
+        self.assertEqual((self.left(refs), self.lines(), self.here(x2)), ([], None, False))
+        self.assertEqual([h for h in held if h not in self.world.local], [])
+
+    def test_a_failed_removal_keeps_the_old_lines_beside_the_new_and_the_next_healthy_deploy_clears_both(self):
+        self.kept()
+        x2, old = self.hold()
+        self.world.rm_fail = {old["tools"]: (1, IN_USE[0])}
+        x3, new = self.candidate()
+        self.assertRefused(self.held_again(x3, new), "sibling-caddy")
+        self.assertEqual(self.lines(), sorted(self.rows(x2, old, ["tools"]) + self.rows(x3, new)))
+        self.assertEqual(self.left(old), ["tools"])
+        self.assertEqual(self.image_lines(self.last), ["deploy: images: 1 not removed (in-use)"])
+        self.world.rm_fail = {}
+        x4, _ = self.candidate()
+        self.assertEqual(self.deploy("staging").rc, 0)
+        self.assertEqual((self.left(old), self.left(new), self.lines()), ([], [], None))
+
+    def held_again(self, x, refs):
+        self.by_attestation(x, refs)
+        self.last = self.deploy("staging")
+        return self.last
+
+    def test_a_damaged_record_removes_nothing_is_never_rewritten_and_is_reported_once(self):
+        ref = "ghcr.io/richmosko/polycarpic@" + digest("q")
+        tails = {"garbage": "x\n", "a tag": "%s ghcr.io/richmosko/polycarpic:latest\n" % digest("q"), "another owner": "%s %s\n" % (digest("q"), ref.replace("richmosko", "anyone")),
+                 "an option": "%s -f\n" % digest("q"), "no candidate": ref + "\n", "a short candidate": "%s %s\n" % (digest("q")[:-1], ref), "a third word": "%s %s %s\n" % (digest("q"), ref, ref),
+                 "another repository": "%s %s\n" % (digest("q"), ref.replace("polycarpic@", "polycarpic-other@")), "not text": b"\xff\xfe\n", "a directory": None}
+        for fault, tail in tails.items():
+            for healthy in (True, False):
+                with self.subTest(fault, healthy=healthy):
+                    self.setUp()
+                    x1, held, _ = self.kept()
+                    x2, old = self.hold()
+                    f = self.record()
+                    good = ("\n".join(self.rows(x2, old)) + "\n").encode()
+                    f.write_bytes(good)
+                    self.world.local.update(old[k] for k in ("app", "postgres", "tools"))
+                    self.world.docker_log.clear()
+                    if tail is None:
+                        f.unlink()
+                        f.mkdir()
+                    else:
+                        f.write_bytes(good + (tail if isinstance(tail, bytes) else tail.encode()))
+                    before = None if tail is None else f.read_bytes()
+                    x3, new = self.candidate()
+                    r = self.deploy("staging") if healthy else self.held_again(x3, new)
+                    self.assertEqual(r.rc, 0, r.err) if healthy else self.assertRefused(r, "sibling-caddy")
+                    self.assertEqual(self.rms(), [])
+                    self.assertEqual(self.left(old), ["app", "postgres", "tools"])
+                    self.assertEqual(f.is_dir() if tail is None else f.read_bytes(), True if tail is None else before, "the record was rewritten")
+                    self.assertEqual(self.image_lines(r), ["deploy: images: record unreadable"])
+
+    def test_a_kept_releases_image_in_the_record_is_never_asked_to_go(self):
+        x1, held, _ = self.kept()
+        x2, old = self.hold()
+        with open(str(self.record()), "a") as fh:
+            fh.write("".join("%s %s\n" % (x2, h) for h in held))
+        x3, new = self.hold()
+        self.assertEqual(self.left(old), [], "the rest does go")
+        x4, _ = self.candidate()
+        self.assertEqual(self.deploy("staging").rc, 0)
+        self.assertEqual(set(held) & set(self.world.image_rms), set())
+        self.assertIsNone(self.lines())
+
+    def test_a_damaged_pointer_or_a_kept_list_that_cannot_be_read_removes_no_held_image_and_loses_no_line(self):
+        for fault in ("pointer", "images.env"):
+            with self.subTest(fault):
+                self.setUp()
+                x1, held, _ = self.kept()
+                x2, old = self.hold()
+                bad = self.sdir("prod") / "current" if fault == "pointer" else self.host.p("/opt/polycarpic/releases/sha256-%s/images.env" % x1.split(":")[1])
+                was = bad.read_text() if bad.exists() else None
+                self.host.write(str(bad.relative_to(self.host.root)), "damaged\n")
+                x3, new = self.candidate()
+                self.assertRefused(self.held_again(x3, new), "sibling-caddy")
+                self.assertEqual((self.rms(), self.left(old)), ([], ["app", "postgres", "tools"]))
+                self.assertEqual(self.lines(), sorted(self.rows(x2, old) + self.rows(x3, new)))
+                bad.unlink() if was is None else bad.write_text(was)
+                x4, _ = self.candidate()
+                self.assertEqual(self.deploy("staging").rc, 0)
+                self.assertEqual((self.left(old), self.left(new), self.lines()), ([], [], None))
+
+    def test_a_healthy_staging_deploy_leaves_what_prod_holds(self):
+        self.kept()
+        x, refs = self.candidate()
+        for ref in refs.values():
+            self.world.local.add(ref)
+        text = "".join(l + "\n" for l in self.rows(x, refs, refs))
+        self.host.write("/var/lib/polycarpic/state/deploy/prod/held-images", text)
+        self.candidate()
+        self.assertEqual(self.deploy("staging").rc, 0)
+        self.assertEqual(self.left(refs), ["app", "caddy", "postgres", "tools"], "prod's next poll would download them again")
+        self.assertEqual(self.record("prod").read_text(), text)
 
 
 class RefusedShared(EdgeBase):
@@ -579,3 +804,27 @@ class RefusedShared(EdgeBase):
         self.assertEqual([i for i in refs if i not in self.world.pulled], [])
         self.assertEqual([i for i in refs if i in self.world.local], [])
         self.assertFalse(os.path.isdir(self.hex_dir(x)))
+
+    def test_an_edge_candidate_that_is_held_goes_when_the_next_edge_release_comes(self):
+        x, c = self.edge_release(1)
+        sibs = self.last_sibs
+        refs = [APP + x] + ["ghcr.io/richmosko/polycarpic-%s@%s" % (n, sibs[n]) for n in ("postgres", "tools")]
+        self.world.attested.discard((sibs["caddy"], c))
+        r = self.edge("edge-1")
+        self.assertEqual((r.rc, r.err.splitlines()[-1]), (1, "deploy: refused sibling-caddy"), r.err)
+        self.assertEqual([i for i in refs if i not in self.world.local], [])
+        self.assertEqual(sorted((self.state("edge", "held-images") or "").splitlines()), sorted("%s %s" % (x, i) for i in refs))
+        pulled = len(self.world.pulled)
+        self.edge("edge-1")
+        self.assertEqual(len(self.world.pulled), pulled, "the same tag again")
+        y, c2 = self.edge_release(2)
+        caddy = (self.last_sibs["caddy"], c2)
+        self.world.attested.discard(caddy)
+        self.assertEqual(self.edge("edge-2").rc, 1)
+        self.assertEqual([i for i in refs if i in self.world.local], [], "edge-1 is no longer the candidate, though edge-2 is held itself")
+        self.assertEqual(set(l.split()[0] for l in self.state("edge", "held-images").splitlines()), {y})
+        self.world.attested.add(caddy)
+        r = self.edge("edge-2")
+        self.assertEqual(r.rc, 0, r.err)
+        self.assertEqual([i for i in refs if i in self.world.local], [])
+        self.assertIsNone(self.state("edge", "held-images"))
