@@ -61,6 +61,7 @@ from cairnlib.attribution import *  # noqa: F401,F403 (POLY-58 step 11)
 from cairnlib.flow import *  # noqa: F401,F403 (POLY-58 step 12)
 from cairnlib.tokens import *  # noqa: F401,F403 (POLY-58 step 13)
 from cairnlib.actuals import *  # noqa: F401,F403 (POLY-58 step 14)
+from cairnlib.loopkey import *  # noqa: F401,F403 (POLY-265)
 from cairnlib.payloads import *  # noqa: F401,F403 (POLY-58 step 15)
 from cairnlib.multiroot import *  # noqa: F401,F403 (POLY-58 step 16)
 from cairnlib.watch import *  # noqa: F401,F403 (POLY-58 step 17)
@@ -89,6 +90,7 @@ __all__ = (
     + cairnlib.flow.__all__
     + cairnlib.tokens.__all__
     + cairnlib.actuals.__all__
+    + cairnlib.loopkey.__all__
     + cairnlib.payloads.__all__
     + cairnlib.multiroot.__all__
     + cairnlib.watch.__all__
