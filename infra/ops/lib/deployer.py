@@ -674,17 +674,24 @@ def _not_newer(project, ctx, digest):
 def _verify(project, ctx, tok, work, digest, commit):
     """R3 V1-V5: the app image, then the bundle and each sibling, all in `.incoming-*`; then the directory is adopted (F3).
     Nothing of the digest is run. -> (release dir, the four image refs, whether this run created the directory)."""
-    ref = rel.verify_image(ctx, tok, work, "polycarpic", digest, commit)
-    incoming = rel.extract(ctx, ref, digest)
+    pulled = ["%s/polycarpic@%s" % (rel.REGISTRY.rsplit("/", 1)[0], digest)]  # POLY-268: what a refusal before adoption leaves on the box
+    try:
+        ref = rel.verify_image(ctx, tok, work, "polycarpic", digest, commit)
+        incoming = rel.extract(ctx, ref, digest)
+    except BaseException:
+        rel.pulled_images_gone(ctx, pulled)
+        raise
     try:
         text = open(os.path.join(incoming, "infra/release/images.env"), encoding="utf-8").read()
         siblings = rel.parse_images_env(text)
         for key in rel.IMAGE_KEYS:
             repo, dig = siblings[key]
+            pulled.append("ghcr.io/richmosko/polycarpic-%s@%s" % (repo, dig))
             rel.verify_image(ctx, tok, work, "polycarpic-" + repo, dig, commit, sibling=repo)
         rel.write_images_env(ctx, incoming, ref, text)
         rdir, created = rel.adopt(ctx, incoming, digest)
     except BaseException:
+        rel.pulled_images_gone(ctx, pulled)  # the images go before `.incoming-*` does
         rel.remove_tree(incoming)
         raise
     return rdir, stack.kinds(stack.refs(rdir)), created

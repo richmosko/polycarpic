@@ -601,9 +601,8 @@ def remove_created(ctx, rdir, digest):
         remove_tree(rdir)
 
 
-def release_images_gone(ctx, rdir):
-    """Removes the images of the refused candidate in `rdir` by digest, keeping any a pointed-to release lists. True when its folder may go."""
-    from lib import images
+def kept_names(ctx):
+    """The release folders any project's `current` or `previous` names; None when a pointer is unreadable or damaged. Empty when every pointer is cleanly absent."""
     keep = set()
     try:
         for project in ("prod", "staging", "edge"):
@@ -612,17 +611,43 @@ def release_images_gone(ctx, rdir):
                 if p:
                     keep.add("sha256-" + p["digest"].split(":", 1)[1])
     except Refusal:
-        return False
-    try:
-        free, failed, kind = images.remove_releases(ctx, os.path.dirname(rdir), sorted(keep), [os.path.basename(rdir)], empty_ok=True)  # every pointer cleanly absent (a refused first deploy): the keep set is truly empty; an unreadable pointer returned above
-    except Exception:
-        return False
+        return None
+    return keep
+
+
+def _report_images(ctx, failed, kind):
     if failed:
         try:
             ctx.err("deploy: images: %d not removed (%s)" % (failed, kind))
         except Exception:
             pass
+
+
+def release_images_gone(ctx, rdir):
+    """Removes the images of the refused candidate in `rdir` by digest, keeping any a pointed-to release lists. True when its folder may go."""
+    from lib import images
+    keep = kept_names(ctx)
+    if keep is None:
+        return False
+    try:
+        free, failed, kind = images.remove_releases(ctx, os.path.dirname(rdir), sorted(keep), [os.path.basename(rdir)], empty_ok=True)  # every pointer cleanly absent: the keep set is truly empty
+    except Exception:
+        return False
+    _report_images(ctx, failed, kind)
     return bool(free)
+
+
+def pulled_images_gone(ctx, refs):
+    """A candidate refused before it had a folder: the refs pulled so far go, except digests a kept release lists. Never raises, never fails the run."""
+    from lib import images
+    try:
+        keep = kept_names(ctx)
+        if keep is None:
+            return
+        failed, kind = images.remove_pulled(ctx, ctx.p(RELEASES), sorted(keep), refs)
+        _report_images(ctx, failed, kind)
+    except Exception:
+        pass
 
 
 def remove_tree(path):
