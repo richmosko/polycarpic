@@ -412,7 +412,7 @@ def settle(project, ctx, rdir, digest):
         except Exception:
             ok = False
     try:
-        _prune(ctx)  # its failure does not count
+        _prune(ctx, project)  # its failure does not count
     except Exception:
         pass
     if ok:
@@ -702,7 +702,7 @@ def _verify(project, ctx, tok, work, digest, commit):
 def _pulled_gone(project, ctx, digest, pulled, err):
     """A refusal that is not quarantined is retried by the timer: its pulled images are held, not removed. A quarantined one removes them now."""
     if isinstance(err, Refusal) and err.quarantine:
-        rel.pulled_images_gone(ctx, pulled)
+        rel.pulled_images_gone(ctx, pulled, project, digest)
     else:
         rel.hold_images(ctx, project, digest, pulled)
 
@@ -1013,7 +1013,7 @@ def link_current(ctx, project, rdir):
     os.replace(tmp, link)
 
 
-def _prune(ctx):
+def _prune(ctx, own=None):
     """Removes only releases no pointer names; an unreadable or damaged pointer counts as naming all, so nothing is removed (F3)."""
     keep = set()
     try:
@@ -1039,7 +1039,7 @@ def _prune(ctx):
             pass
     for name in free:
         rel.remove_tree(os.path.join(root, name))
-    rel.release_held_all(ctx)  # a healthy deploy: no held digest is still the candidate
+    rel.release_held_all(ctx, own)  # a healthy deploy: none of its own project's held digests is still the candidate
     kept = set(n[len("sha256-"):][:12] for n in keep)
     for project in ("prod", "staging", "edge"):  # A17: a saved render goes with its release, and no other is touched
         sdir = ctx.p("%s/%s" % (compose_guard.STATE, project))

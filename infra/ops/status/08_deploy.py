@@ -11,6 +11,12 @@ PROJECTS = ("prod", "staging")
 STALE = 3600
 
 
+def _held(ctx, project):
+    """` , images held` when the project keeps a retried candidate's images, `, images held unreadable` when that record is damaged."""
+    h = rel.held_lines(ctx, project)
+    return ", images held unreadable" if h is None else ", images held" if h else ""
+
+
 def _one(ctx, project):
     d = ctx.p("%s/%s" % (rel.STATE, project))
     alert = (ts.read_text(os.path.join(d, "alert"), limit=8192) or "").strip("\n") if os.path.isdir(d) else ""
@@ -25,11 +31,11 @@ def _one(ctx, project):
     if os.path.lexists(os.path.join(d, "in-progress")) and (project == "edge" or not cur):
         return Line("RED", "deploy", project, "interrupted or running; run the command again")
     if not cur:
-        return Line("WAIT", "deploy", project, "not deployed")
+        return Line("WAIT", "deploy", project, "not deployed" + _held(ctx, project))
     poll = ts.parse((ts.read_text(os.path.join(d, "last-poll"), limit=64) or "").strip())
     age = None if poll is None else ctx.epoch() - poll
     tag = cur["tag"] if cur["tag"] != "-" else cur["commit"][:7]
-    detail = "%s %s, %s old" % (tag, cur["digest"][7:19], ts.age(ctx.epoch() - (ts.parse(cur["at"]) or ctx.epoch())))
+    detail = "%s %s, %s old" % (tag, cur["digest"][7:19], ts.age(ctx.epoch() - (ts.parse(cur["at"]) or ctx.epoch()))) + _held(ctx, project)
     if age is None or age > STALE:
         return Line("WARN", "deploy", project, detail + "; GitHub not read for over 1 h")
     return Line("OK", "deploy", project, detail)
