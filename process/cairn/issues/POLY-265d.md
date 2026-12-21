@@ -1,7 +1,7 @@
 ---
 id: POLY-265d
 title: Walk-app option: security read
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-265
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/**, tests/**, apps/web/tests/**, apps/web/package.json, package.
 stage: review
 estimate.cost_usd: "3.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "2.5059"
+actual.tokens: 5968523
+actual.gate_cycles: 4
+actual.wall_clock: 32
+ratio: "0.84"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20

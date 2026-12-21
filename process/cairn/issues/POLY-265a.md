@@ -1,7 +1,7 @@
 ---
 id: POLY-265a
 title: Cost attribution: tests
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-265
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/**, tests/**, apps/web/tests/**, apps/web/package.json, package.
 stage: execute
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "6.9498"
+actual.tokens: 19357015
+actual.gate_cycles: 5
+actual.wall_clock: 40
+ratio: "0.87"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-20
