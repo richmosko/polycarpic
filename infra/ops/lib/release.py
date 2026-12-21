@@ -419,10 +419,12 @@ def pull_and_label(ctx, name, digest, commit, sibling=None):
     return ref
 
 
-def verify_image(ctx, tok, work, name, digest, commit, sibling=None):
-    """V1 (before any pull), V2, V3 for one image. -> its reference."""
+def verify_image(ctx, tok, work, name, digest, commit, sibling=None, pulled=None):
+    """V1 (before any pull), V2, V3 for one image. -> its reference. `pulled` gets the ref once its pull is about to be tried, never before."""
     if not attest(ctx, tok, work, name, digest, commit):
         raise Refusal("sibling-" + sibling if sibling else "attestation")
+    if pulled is not None:
+        pulled.append("ghcr.io/richmosko/%s@%s" % (name, digest))
     return pull_and_label(ctx, name, digest, commit, sibling)
 
 
