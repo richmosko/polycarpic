@@ -453,7 +453,8 @@ class World(object):
         return 1, "", "FAKE docker: unhandled %r\n" % (argv,)
 
     def _image_rm(self, argv):
-        """POLY-268: Docker's own answers: an unknown ref is `No such image` (29.5.2, exit 1), and an image a container uses is a conflict without -f."""
+        """POLY-268: Docker's own answers: an unknown ref is `No such image`, and an image a container uses, running, stopped or only created,
+        is a conflict without -f. Both exit 1; both texts measured on 29.5.2 with the containerd image store."""
         for ref in [a for a in argv[3:] if not a.startswith("-")]:
             self.image_rms.append(ref)
             if self.on_image_rm:
@@ -466,7 +467,7 @@ class World(object):
             if ref not in self.local:
                 return 1, "", "Error response from daemon: No such image: %s\n" % ref
             if any(c["image"] == ref for svcs in self.containers.values() for c in svcs.values()):
-                return 1, "", "Error response from daemon: conflict: unable to remove repository reference \"%s\" (must force) - container 0123456789ab is using its referenced image ba9876543210\n" % ref
+                return 1, "", "Error response from daemon: conflict: unable to delete %s (must be forced) - container 0123456789ab is using its referenced image ba9876543210\n" % ref
             self.local.discard(ref)
         return 0, "Untagged: %s\n" % argv[-1], ""
 

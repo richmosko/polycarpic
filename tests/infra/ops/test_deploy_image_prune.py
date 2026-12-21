@@ -2,7 +2,7 @@
 
 Releases here are real ones: the bundle goes through the tool's own extract, write_images_env and adopt, and pointers through save_pointer. The box's image
 store is World.local (a pull fills it, `docker image rm` empties it, with Docker's own answers). `Rule` calls the prune on a box with a chosen set of pointers;
-`Deploys` runs whole staging deploys."""
+`Deploys` runs whole staging deploys; `Refused` and `RefusedShared` runs whose candidate was pulled and then refused."""
 import io
 import os
 import re
@@ -11,14 +11,15 @@ import sys
 
 from base import OPS, Runner, ctx_class
 from deploy_base import DeployTest, digest
+from test_deploy_edge import EdgeBase
 from test_deploy_bundle import good_files, images_env_text, make_tar, sibling_digests
 import test_deploy_flow as fl
 
 APP = "ghcr.io/richmosko/polycarpic@"
 TAGS = {"prod": "v1.0.0", "staging": "-", "edge": "edge-1"}
 NAMES = ("postgres", "tools", "caddy")
-IN_USE = ("Error response from daemon: conflict: unable to remove repository reference \"x\" (must force) - container 0123456789ab is using its referenced image ba9876543210\n",
-          "Error response from daemon: conflict: unable to delete ba9876543210 (cannot be forced) - image is being used by running container 0123456789ab\n")
+IN_USE = ("Error response from daemon: conflict: unable to delete x (must be forced) - container 0123456789ab is using its referenced image ba9876543210\n",  # measured, Docker 29.5.2
+          "Error response from daemon: conflict: unable to remove repository reference \"x\" (must force) - container 0123456789ab is using its referenced image ba9876543210\n")  # the older image store's text, not measured
 
 
 class Box(DeployTest):
@@ -174,12 +175,11 @@ class Rule(Box):
         for x in (a, b):
             self.assertGone(x, refs[x])
 
-    def test_with_no_pointer_at_all_a_folder_never_goes_without_its_images(self):
+    def test_with_every_pointer_cleanly_absent_the_images_and_the_folder_both_go(self):
         x = self.put("only")
         refs = self.refs(x)
         self.prune()
-        left = [r for r in refs if r in self.world.local]
-        self.assertEqual((self.here(x), len(left)), (True, 4) if self.here(x) else (False, 0), "the folder is the only list of these images: both go, or neither")
+        self.assertGone(x, refs, "no pointer")
 
     # ---- fail closed: pointers
     def test_a_damaged_or_unreadable_pointer_removes_no_image_and_no_folder_and_a_mended_one_does(self):
@@ -358,7 +358,7 @@ class Deploys(Box):
         self.assertEqual((self.world.bad_flags, self.world.unhandled), ([], []))
 
     def test_a_failed_removal_leaves_the_deploy_healthy_and_is_one_line_with_its_type_and_count(self):
-        cases = [("in use, by reference", (1, IN_USE[0]), "in-use"), ("in use, by id", (1, IN_USE[1]), "in-use"), ("time", TimeoutError("rm"), "timeout"),
+        cases = [("in use", (1, IN_USE[0]), "in-use"), ("in use, older store", (1, IN_USE[1]), "in-use"), ("time", TimeoutError("rm"), "timeout"),
                  ("another error", (1, "Error response from daemon: something broke\n"), "error"), ("no docker", OSError("exec"), "error")]
         for name, fault, kind in cases:
             with self.subTest(name):
@@ -402,3 +402,180 @@ class Deploys(Box):
         x4, r = self.deploy_next()
         self.assertEqual((r.rc, self.state("staging", "current").split()[0]), (0, x4), r.err)
         self.assertNotIn(APP + x1, self.world.local, "a healthy one does")
+
+
+class Refused(Box):
+    """A candidate refused after its pull: its images go too, before its folder, by the same rules."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.rmtree(self.hex_dir(self.current_digest))  # the base class's seeded release
+        self.seen = []
+        self.world.on_image_rm = lambda ref: self.seen.append((ref, [n for n in os.listdir(self.releases()) if n.startswith(("sha256-", ".incoming-")) and n != self.kept_name]))
+        self.kept_name = None
+
+    def releases(self):
+        return str(self.host.p("/opt/polycarpic/releases"))
+
+    def candidate(self, postgres=None):
+        """The next staging candidate, sharing the kept release's Postgres image when asked. -> (digest, {kind: ref})."""
+        x = self.staging_candidate()
+        w, c = self.world, self.world.runs[0]["head_sha"]
+        sibs = sibling_digests(str(self.n))
+        if postgres:
+            sibs["postgres"] = postgres
+            w.attested.add((postgres, c))
+            w.image("polycarpic-postgres", postgres, c)
+            w.registry[APP + x]["bundle"] = make_tar(good_files(images_env_text(sibs)))
+        return x, dict({n: "ghcr.io/richmosko/polycarpic-%s@%s" % (n, d) for n, d in sibs.items()}, app=APP + x)
+
+    def kept(self):
+        """A healthy `current`. -> (digest, its refs, its Postgres digest)."""
+        x, refs = self.candidate()
+        r = self.deploy("staging", cmd="first-deploy")
+        self.assertEqual(r.rc, 0, r.err)
+        self.kept_name = os.path.basename(self.hex_dir(x))
+        self.seen.clear()
+        return x, sorted(refs.values()), refs["postgres"].split("@")[1]
+
+    def by_guard(self, x, refs):
+        self.world.render_hooks[("staging", None)] = lambda d: d["services"]["web"].update(privileged=True) or d
+        return "guard-key"
+
+    def by_attestation(self, x, refs):
+        self.world.attested.discard((refs["caddy"].split("@")[1], self.world.runs[0]["head_sha"]))
+        return "sibling-caddy"
+
+    def by_label(self, x, refs):
+        self.world.registry[refs["caddy"]]["labels"]["org.opencontainers.image.revision"] = "b" * 40
+        return "sibling-caddy"
+
+    WAYS = ("by_guard", "by_attestation", "by_label")
+
+    def assertRefused(self, r, name):
+        self.assertEqual((r.rc, r.err.splitlines()[-1]), (1, "deploy: refused " + name), r.err)
+        self.assertEqual(self.alert_name("staging"), name)
+
+    def left(self, refs):
+        return sorted(k for k, ref in refs.items() if ref in self.world.local)
+
+    def test_the_images_of_a_refused_candidate_go_before_its_folder_and_the_kept_releases_stay(self):
+        for way in self.WAYS:
+            with self.subTest(way):
+                self.setUp()
+                x1, held, shared = self.kept()
+                x2, refs = self.candidate(postgres=shared)
+                name = getattr(self, way)(x2, refs)
+                pulled = len(self.world.pulled)
+                r = self.deploy("staging")
+                self.assertRefused(r, name)
+                self.assertGreaterEqual(len(self.world.pulled) - pulled, 3, "it was pulled before it was refused")
+                self.assertEqual(self.left(refs), ["postgres"], "only the image `current` also lists stays")
+                self.assertEqual([h for h in held if h not in self.world.local], [], "the kept release's images")
+                self.assertNotIn(refs["postgres"], [ref for ref, _ in self.seen], "a kept release's image was asked to go")
+                self.assertEqual(os.listdir(self.releases()).count(os.path.basename(self.hex_dir(x2))), 0)
+                self.assertEqual([n for n in os.listdir(self.releases()) if n.startswith(".incoming-")], [])
+                self.assertEqual([ref for ref, folders in self.seen if not folders], [], "a removal was asked for after the folder had gone")
+                for a in self.rms():
+                    self.assertRegex(" ".join(a), r"\Adocker image rm ghcr\.io/richmosko/polycarpic(-(postgres|tools|caddy))?@sha256:[0-9a-f]{64}\Z")
+
+    def test_a_refused_first_deploy_with_every_pointer_absent_leaves_no_image_and_no_folder(self):
+        for way in self.WAYS:
+            with self.subTest(way):
+                self.setUp()
+                x, refs = self.candidate()
+                name = getattr(self, way)(x, refs)
+                self.assertRefused(self.deploy("staging", cmd="first-deploy"), name)
+                self.assertEqual(self.left(refs), [])
+                self.assertEqual([n for n in os.listdir(self.releases()) if n.startswith(("sha256-", ".incoming-"))], [])
+
+    def test_a_damaged_pointer_of_another_project_keeps_the_images_and_the_folder_of_the_refused_candidate(self):
+        for way in self.WAYS:
+            for project, fname in (("prod", "current"), ("prod", "previous"), ("edge", "current")):
+                with self.subTest(way, pointer=project + " " + fname):
+                    self.setUp()
+                    x1, held, shared = self.kept()
+                    self.host.write("/var/lib/polycarpic/state/deploy/%s/%s" % (project, fname), "damaged\n")
+                    x2, refs = self.candidate()
+                    name = getattr(self, way)(x2, refs)
+                    self.assertRefused(self.deploy("staging"), name)
+                    self.assertEqual(self.rms(), [])
+                    self.assertIn("app", self.left(refs))
+                    self.assertIn("tools", self.left(refs))
+                    if way == "by_guard":  # a sibling refusal has no adopted folder: `.incoming-*` never outlives a run
+                        self.assertTrue(self.here(x2))
+                    os.unlink(str(self.sdir(project) / fname))
+                    self.world.render_hooks.clear()
+                    x3, _ = self.candidate()
+                    self.assertEqual(self.deploy("staging").rc, 0)
+                    if way == "by_guard":
+                        self.assertEqual((self.left(refs), self.here(x2)), ([], False), "the pointer is mended: the next healthy deploy finishes it")
+
+    def test_a_kept_release_whose_images_env_cannot_be_read_keeps_everything_of_the_refused_candidate(self):
+        for way in self.WAYS:
+            with self.subTest(way):
+                self.setUp()
+                x1, held, shared = self.kept()
+                with open(os.path.join(self.hex_dir(x1), "images.env"), "a") as fh:
+                    fh.write("POLY_OTHER_IMAGE=x\n")
+                x2, refs = self.candidate(postgres=shared)
+                name = getattr(self, way)(x2, refs)
+                self.assertRefused(self.deploy("staging"), name)
+                self.assertEqual(self.rms(), [])
+                self.assertIn("app", self.left(refs))
+                self.assertEqual([h for h in held if h not in self.world.local], [])
+                if way == "by_guard":
+                    self.assertTrue(self.here(x2))
+
+    def test_a_failed_removal_is_one_line_before_the_refusal_and_changes_nothing_of_it(self):
+        for way in self.WAYS:
+            for fault, kind in (((1, IN_USE[0]), "in-use"), (TimeoutError("rm"), "timeout"), (OSError("exec"), "error")):
+                with self.subTest(way, kind=kind):
+                    self.setUp()
+                    x1, held, shared = self.kept()
+                    x2, refs = self.candidate()
+                    name = getattr(self, way)(x2, refs)
+                    self.world.rm_fail = {refs["tools"]: fault}
+                    r = self.deploy("staging")
+                    self.assertRefused(r, name)
+                    self.assertEqual([l for l in r.err.splitlines() if l.startswith("deploy: images")], ["deploy: images: 1 not removed (%s)" % kind])
+                    self.assertEqual(self.left(refs), ["tools"])
+                    self.assertEqual([h for h in held if h not in self.world.local], [])
+                    if way == "by_guard":
+                        self.assertTrue(self.here(x2), "the folder is the only list of the image that is left")
+                        self.world.rm_fail = {}
+                        self.world.render_hooks.clear()
+                        self.candidate()
+                        self.assertEqual(self.deploy("staging").rc, 0)
+                        self.assertEqual((self.left(refs), self.here(x2)), ([], False))
+
+
+class RefusedShared(EdgeBase):
+    def test_a_prod_candidate_with_the_digest_staging_runs_is_refused_and_staging_keeps_its_images(self):
+        for way in ("guard", "sibling"):
+            with self.subTest(way):
+                self.setUp()
+                x = self.release_of("v1.0.0")
+                c = self.world.git("rev-parse", "v1.0.0^{commit}")
+                self.world.staging_run(c, x, run_id="3001")
+                r = self.deploy("staging", cmd="first-deploy")
+                self.assertEqual(r.rc, 0, r.err)
+                held = [l.split("=", 1)[1] for l in open(os.path.join(self.hex_dir(x), "images.env")).read().splitlines()]
+                if way == "guard":
+                    self.world.render_hooks[("prod", None)] = lambda d: d["services"]["web"].update(privileged=True) or d
+                else:
+                    self.world.attested.discard((sibling_digests("v1.0.0")["caddy"], c))
+                r = self.deploy("prod", cmd="first-deploy")
+                self.assertEqual((r.rc, r.err.splitlines()[-1]), (1, "deploy: refused " + ("guard-key" if way == "guard" else "sibling-caddy")), r.err)
+                self.assertEqual([h for h in held if h not in self.world.local], [], "staging runs these images")
+                self.assertTrue(os.path.isdir(self.hex_dir(x)))
+
+    def test_a_refused_edge_candidate_loses_its_images_and_folder_too(self):
+        x, _ = self.edge_release(1)
+        refs = [APP + x] + ["ghcr.io/richmosko/polycarpic-%s@%s" % i for i in self.last_sibs.items()]
+        self.world.render_hooks[("edge", None)] = lambda d: d["services"]["caddy"].update(privileged=True) or d
+        r = self.edge("edge-1")
+        self.assertEqual((r.rc, r.err.splitlines()[-1]), (1, "deploy: refused guard-key"), r.err)
+        self.assertEqual([i for i in refs if i not in self.world.pulled], [])
+        self.assertEqual([i for i in refs if i in self.world.local], [])
+        self.assertFalse(os.path.isdir(self.hex_dir(x)))
