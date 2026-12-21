@@ -13,6 +13,7 @@ import unittest
 from types import SimpleNamespace
 
 from base import APP_REF, BUNDLE, NOW, OpsTest, PG_REF, Runner, stack
+from deploy_base import bad_options
 
 H = dt.timedelta
 
@@ -29,7 +30,7 @@ def line(state, item, project, detail):
     return "%-4s %-9s %-8s %s" % (state, item, project, detail)
 
 
-DISK_OK = line("OK", "disk", "host", "/ 23%, /srv/polycarpic 4%")
+DISK_OK = line("OK", "disk", "host", "/ 23%, /srv/polycarpic 4%, images 57GB reclaimable")
 APP_OK = line("OK", "app", "prod", "sha256:1a2b3c4d5e6f, deployed 2026-11-22 18:21Z (19 m)")
 CERT_OK = line("OK", "cert", "prod", "app.example.com, 84 days left")
 BACKUP_OK = line("OK", "backup", "prod", "last upload 2026-11-22 02:31Z (16 h)")
@@ -47,6 +48,12 @@ NEW = re.compile(r"^(OK|RED|WAIT|WARN) +(deploy|token) ")  # POLY-100's items (0
 FIX = lambda p: "run: sudo polycarpic-ops provision --stage database --project " + p
 
 
+# `docker system df --format '{{json .}}'` as Docker 29.5.2 prints it, with the staging box's image figures (POLY-268)
+DF_ROW = '{"Active":"3","Reclaimable":"%s","Size":"58.69GB","TotalCount":"453","Type":"Images"}\n'
+DF_REST = ('{"Active":"5","Reclaimable":"0B","Size":"1.1MB","TotalCount":"5","Type":"Containers"}\n{"Active":"1","Reclaimable":"6.372GB (100%)","Size":"6.372GB","TotalCount":"10","Type":"Local Volumes"}\n'
+           '{"Active":"0","Reclaimable":"216.2MB","Size":"2.957GB","TotalCount":"56","Type":"Build Cache"}\n')
+
+
 def vfs(used_pct):
     return SimpleNamespace(f_blocks=100, f_bfree=100 - used_pct, f_bavail=100 - used_pct, f_frsize=4096)
 
@@ -55,6 +62,7 @@ class Status(OpsTest):
     def setUp(self):
         super().setUp()
         self.disk = {"/": 23, "/srv/polycarpic": 4}
+        self.df = dict(out=DF_ROW % "57GB (97%)" + DF_REST)  # what `docker system df` answers: Runner.on's keywords
         self.tls = {"app.example.com": {"ok": True, "not_after": NOW + H(days=84, hours=3)}, "staging.example.com": {"ok": True, "not_after": NOW + H(days=84, hours=3)}}
         self.prod = None
         self.staging = None
@@ -111,6 +119,7 @@ class Status(OpsTest):
             return (0, self.revokes[project], "")
 
         r.on(lambda a: "psql" in a, fn=psql)
+        r.on(("docker", "system", "df"), **self.df)
         if self.inspect_fails:
             r.on(("inspect", self.inspect_fails), code=1, err="Error: No such object")
         for tokens in self.timeouts:
@@ -132,7 +141,7 @@ class Status(OpsTest):
         return vfs(v)
 
     def find(self, r, item, project):
-        hits = [l for l in r.out.splitlines() if re.match(r"^(OK|RED|WAIT) +%s +%s " % (item, project), l) or re.match(r"^(OK|RED|WAIT) +%s +%s$" % (item, project), l)]
+        hits = [l for l in r.out.splitlines() if re.match(r"^(OK|RED|WAIT|WARN) +%s +%s " % (item, project), l) or re.match(r"^(OK|RED|WAIT|WARN) +%s +%s$" % (item, project), l)]
         self.assertEqual(len(hits), 1, "want one %s %s line in:\n%s" % (item, project, r.out))
         return hits[0]
 
@@ -284,32 +293,63 @@ class Status(OpsTest):
         self.assertLess(time.time() - t, 15)
 
     # ---- disk
-    def test_disk_ok_exact_and_79_is_ok_80_is_red(self):
+    def test_disk_ok_exact_and_79_is_warn_80_is_red(self):
         self.assertEqual(self.find(self.go(), "disk", "host"), DISK_OK)
         self.disk["/"] = 79
-        self.assertTrue(self.find(self.go(), "disk", "host").startswith("OK   disk      host     / 79%"))
+        self.assertTrue(self.find(self.go(), "disk", "host").startswith("WARN disk      host     / 79%"))
         self.disk["/"] = 80
         l = self.find(self.go(), "disk", "host")
-        self.assertEqual(l, line("RED", "disk", "host", "/ 80%, /srv/polycarpic 4%"))
+        self.assertEqual(l, line("RED", "disk", "host", "/ 80%, /srv/polycarpic 4%, images 57GB reclaimable"))
 
     def test_disk_percent_is_dfs_not_blocks_over_total(self):  # architect Addendum 2: ceil(used*100/(used+bavail))
         v = lambda p: SimpleNamespace(f_blocks=100, f_bfree=30, f_bavail=20, f_frsize=4096)
         self.disk["/"] = 0
         self._vfs = lambda path: v(path) if not path.rstrip("/").endswith("srv/polycarpic") else vfs(4)
-        self.assertEqual(self.find(self.go(), "disk", "host"), line("OK", "disk", "host", "/ 78%, /srv/polycarpic 4%"))
+        self.assertEqual(self.find(self.go(), "disk", "host"), line("WARN", "disk", "host", "/ 78%, /srv/polycarpic 4%, images 57GB reclaimable"))
 
     def test_reserved_blocks_fixture_is_red_at_80_by_dfs_formula(self):  # architect G1: df says 76/95 = 80%, plain used/blocks says 76%
         self.disk["/"] = 0
         self._vfs = lambda path: SimpleNamespace(f_blocks=100, f_bfree=24, f_bavail=19, f_frsize=4096) if not path.rstrip("/").endswith("srv/polycarpic") else vfs(4)
-        self.assertEqual(self.find(self.go(), "disk", "host"), line("RED", "disk", "host", "/ 80%, /srv/polycarpic 4%"))
+        self.assertEqual(self.find(self.go(), "disk", "host"), line("RED", "disk", "host", "/ 80%, /srv/polycarpic 4%, images 57GB reclaimable"))
 
     def test_disk_srv_over_80_or_not_mounted_is_red(self):
         self.disk["/srv/polycarpic"] = 85
-        self.assertEqual(self.find(self.go(), "disk", "host"), line("RED", "disk", "host", "/ 23%, /srv/polycarpic 85%"))
+        self.assertEqual(self.find(self.go(), "disk", "host"), line("RED", "disk", "host", "/ 23%, /srv/polycarpic 85%, images 57GB reclaimable"))
         self.disk["/srv/polycarpic"] = None
         l = self.find(self.go(), "disk", "host")
         self.assertTrue(l.startswith("RED  disk      host     "), l)
         self.assertIn("/srv/polycarpic not mounted", l)
+
+    def test_disk_warns_from_70_to_79_on_either_volume_and_the_screen_stays_green(self):  # POLY-268: before the line goes RED
+        for root, srv, want in ((69, 4, "OK"), (70, 4, "WARN"), (79, 4, "WARN"), (80, 4, "RED"), (23, 69, "OK"), (23, 70, "WARN"), (23, 79, "WARN"), (70, 80, "RED")):
+            with self.subTest(root=root, srv=srv):
+                self.disk = {"/": root, "/srv/polycarpic": srv}
+                r = self.go()
+                self.assertEqual(self.find(r, "disk", "host"), line(want, "disk", "host", "/ %d%%, /srv/polycarpic %d%%, images 57GB reclaimable" % (root, srv)))
+                self.assertEqual((r.rc, r.out.splitlines()[-1]), (1, "STATUS RED: 1: disk host") if want == "RED" else (0, "STATUS GREEN"))
+
+    def test_disk_shows_the_images_row_alone_and_its_size_without_the_percent(self):
+        for text, shown in (("57GB (97%)", "57GB"), ("3.093GB (39%)", "3.093GB"), ("216.2MB", "216.2MB"), ("0B", "0B"), ("12.5kB (1%)", "12.5kB")):
+            for out in (DF_ROW % text + DF_REST, DF_REST + DF_ROW % text):
+                with self.subTest(text):
+                    self.df = dict(out=out)
+                    self.assertEqual(self.find(self.go(), "disk", "host"), line("OK", "disk", "host", "/ 23%%, /srv/polycarpic 4%%, images %s reclaimable" % shown))
+
+    def test_disk_image_space_that_cannot_be_read_says_so_and_the_percentages_still_decide(self):
+        faults = {"docker fails": dict(code=1, err="Cannot connect to the Docker daemon"), "it takes too long": dict(raises=TimeoutError("df")), "no docker": dict(raises=OSError("exec")), "nothing": dict(out=""),
+                  "not JSON": dict(out="TYPE  TOTAL\n"), "not an object": dict(out="[1]\n"), "no Images row": dict(out=DF_REST), "no figure": dict(out='{"Type":"Images"}\n'), "a number": dict(out='{"Type":"Images","Reclaimable":57}\n'),
+                  "a figure that is not a size": dict(out=DF_ROW % "lots of it"), "a hostile figure": dict(out=DF_ROW % ("57GB" + "x" * 200)), "a full answer with a failing exit": dict(code=1, out=DF_ROW % "57GB (97%)")}
+        for name, df in faults.items():
+            for pct, want in ((23, "OK"), (75, "WARN"), (85, "RED")):
+                with self.subTest(name, pct=pct):
+                    self.df = df
+                    self.disk["/"] = pct
+                    self.assertEqual(self.find(self.go(), "disk", "host"), line(want, "disk", "host", "/ %d%%, /srv/polycarpic 4%%, images unread" % pct))
+
+    def test_disk_asks_docker_once_with_real_options_and_only_reads(self):
+        calls = [c for c in self.go().runner.calls if c["argv"][1:2] == ["system"]]
+        self.assertEqual([c["argv"] for c in calls], [["docker", "system", "df", "--format", "{{json .}}"]])
+        self.assertEqual(bad_options(calls[0]["argv"]), [])
 
     # ---- app
     def test_app_ok_exact_with_digest_deployed_time_and_age(self):

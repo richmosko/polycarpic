@@ -90,6 +90,9 @@ def bad_options(argv):
         elif first == "image" and toks[i + 1:i + 2] == ["inspect"]:
             i += 2
             scan("docker image inspect")
+        elif (first, toks[i + 1:i + 2]) in (("image", ["rm"]), ("system", ["df"])):  # POLY-268
+            i += 2
+            scan("docker %s %s" % (first, toks[i - 1]))
     elif tool == "gh":
         first = toks[0] if toks else ""
         key = {"api": "gh api", "run": "gh run " + (toks[1] if len(toks) > 1 else ""), "attestation": "gh attestation " + (toks[1] if len(toks) > 1 else "")}.get(first)
@@ -149,6 +152,8 @@ class World(object):
         self.gh_version = GH_PINNED  # POLY-104 F15: what `gh --version` answers: a version string, None (no gh on the box: the real seam's 127) or (code, out, err)
         self.gh_fails = {}  # {"api" | "api -i" | "run download" | "attestation verify": (code, stderr)}: that call fails with exactly this
         self.docker_log, self.unhandled, self.pulled = [], [], []
+        self.local = set()  # POLY-268: the refs the box holds: a pull adds one, `docker image rm` takes it away
+        self.image_rms, self.rm_fail, self.on_image_rm = [], {}, None  # every ref asked for; ref -> an exception to raise or (code, stderr); a callback(ref) before the answer
         self.cids = {}
         self.compose_log, self.containers, self.by_name, self.render_hooks = [], {}, {}, {}
         self.stopped_names, self.stop_log, self.stop_fail, self.stop_unknown_flags = set(), [], set(), []  # POLY-160: plain `docker ps -q` / `inspect <cid>` / `stop`; stop_fail holds cids, ("ps", proj, svc) or "stop"
@@ -383,6 +388,7 @@ class World(object):
         if sub == "pull":
             if argv[2] in self.registry:
                 self.pulled.append(argv[2])
+                self.local.add(argv[2])
                 return 0, "", ""
             return 1, "", "manifest unknown\n"
         if sub == "image" and argv[2] == "inspect":
@@ -390,6 +396,8 @@ class World(object):
             if e is None:
                 return 1, "[]", "No such image\n"
             return 0, json.dumps([{"RepoDigests": [argv[3]], "Config": {"Labels": e["labels"]}}]), ""
+        if sub == "image" and argv[2] == "rm":
+            return self._image_rm(argv)
         if sub == "create":
             ref = argv[-1]
             cid = "cid" + hexd(ref)[:12]
@@ -443,6 +451,24 @@ class World(object):
             return 0, json.dumps([{"Id": "x", "Created": utc(), "Image": "sha256:" + "cd" * 32, "Config": {"Image": c["image"]}, "State": {"StartedAt": utc()}}]), ""
         self.unhandled.append(list(argv))
         return 1, "", "FAKE docker: unhandled %r\n" % (argv,)
+
+    def _image_rm(self, argv):
+        """POLY-268: Docker's own answers: an unknown ref is `No such image` (29.5.2, exit 1), and an image a container uses is a conflict without -f."""
+        for ref in [a for a in argv[3:] if not a.startswith("-")]:
+            self.image_rms.append(ref)
+            if self.on_image_rm:
+                self.on_image_rm(ref)
+            f = self.rm_fail.get(ref)
+            if isinstance(f, BaseException):
+                raise f
+            if f:
+                return f[0], "", f[1]
+            if ref not in self.local:
+                return 1, "", "Error response from daemon: No such image: %s\n" % ref
+            if any(c["image"] == ref for svcs in self.containers.values() for c in svcs.values()):
+                return 1, "", "Error response from daemon: conflict: unable to remove repository reference \"%s\" (must force) - container 0123456789ab is using its referenced image ba9876543210\n" % ref
+            self.local.discard(ref)
+        return 0, "Untagged: %s\n" % argv[-1], ""
 
     # --- docker compose: renders from committed fixtures (gen_compose.py), containers scripted ---
     APP_SVC = ("web", "auth", "worker", "parser", "migrate", "operator")

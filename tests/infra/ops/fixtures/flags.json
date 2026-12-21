@@ -291,6 +291,11 @@
   "--platform",
   "-f"
  ],
+ "docker image rm": [
+  "--force",
+  "--no-prune",
+  "-f"
+ ],
  "docker inspect": [
   "--format",
   "--size",
@@ -311,6 +316,11 @@
   "--volumes",
   "-f",
   "-l",
+  "-v"
+ ],
+ "docker system df": [
+  "--format",
+  "--verbose",
   "-v"
  ],
  "gh api": [
