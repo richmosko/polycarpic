@@ -88,11 +88,17 @@ class Sweep(unittest.TestCase):
 
     def sweep(self, **env):
         (self.w / "images").write_text("".join("%s %s\n" % i for i in self.images.items()))
-        cmd = command().replace("/opt/polycarpic", str(self.w / "opt/polycarpic")).replace("/run/", str(self.w / "run") + "/")
+        cmd = command().replace("/opt/polycarpic", str(self.w / "opt/polycarpic")).replace("/run/", str(self.w / "run") + "/").replace("/var/lib/polycarpic", str(self.w / "var"))
         p = subprocess.run(["bash", "-c", cmd], env=dict(os.environ, W=str(self.w), PATH="%s:%s" % (self.w / "bin", os.environ["PATH"]), **env), capture_output=True, text=True, timeout=60)
         f = self.w / "rm"
         self.asked = f.read_text().splitlines() if f.exists() else []
         return p
+
+    def pointer(self, project, name, text):
+        f = self.w / "var/state/deploy" / project / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+        return f
 
     def assertNothing(self, p):
         self.assertEqual(sorted(set(self.names.get(x, x) for x in self.asked)), [], "images were removed")
@@ -121,6 +127,23 @@ class Sweep(unittest.TestCase):
                     self.env_file.write_text(text)
                 (self.w / "rm").unlink(missing_ok=True)
                 self.assertNothing(self.sweep())
+
+    def test_whole_pointers_let_it_run_and_a_damaged_one_or_one_whose_folder_is_gone_stops_it(self):
+        row = "%s - " + "a" * 40 + " " + "0" * 64 + " 2026-11-22T18:40:00Z\n"
+        self.pointer("staging", "current", row % sha("current"))
+        self.pointer("staging", "previous", row % sha("previous"))
+        self.assertEqual(self.sweep().returncode, 0)
+        self.assertEqual(len(self.asked), 7)
+        for project in ("prod", "staging", "edge"):
+            for name in ("current", "previous"):
+                for text in ("", "damaged\n", (row % sha("current"))[1:], row % sha("a folder that is gone")):
+                    with self.subTest(project=project, name=name, text=text[:12]):
+                        f = self.w / "var/state/deploy" / project / name
+                        was = f.read_text() if f.exists() else None
+                        self.pointer(project, name, text)
+                        (self.w / "rm").unlink(missing_ok=True)
+                        self.assertNothing(self.sweep())
+                        f.unlink() if was is None else f.write_text(was)
 
     def test_a_listed_image_the_box_lacks_or_a_docker_that_does_not_answer_stops_it(self):
         self.assertNothing(self.sweep(DOWN="ps"))
