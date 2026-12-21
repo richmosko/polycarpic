@@ -129,6 +129,10 @@ async function enrolTotp(email: string): Promise<{ secret: string; backupCodes: 
 addManager('Tess Totp', 'tess@e2e.test');
 const tess = await enrolTotp('tess@e2e.test');
 writeSecret('tess.json', { email: 'tess@e2e.test', password: PASSWORD, secret: tess.secret, backupCodes: tess.backupCodes });
+// POLY-265 (walking the app by hand): `--print-mfa-secret` on this command's own argument list prints Tess's TOTP secret, once, so an authenticator app can enrol it.
+// An argument, never an environment variable: CI and deploy set environment (ci.yml, the compose files) but never pass arguments to this entry point; the Playwright
+// webServer command (playwright.config.ts) names none, and a test pins that.
+if (process.argv.includes('--print-mfa-secret')) console.log(`walk: tess@e2e.test TOTP secret ${tess.secret}`);
 // Sven: a manager with TOTP for the safeNext spec (POLY-161 R13), so no other spec's wrong-code count or replay window is shared with it.
 addManager('Sven Safenext', 'safe@e2e.test');
 const sven = await enrolTotp('safe@e2e.test');

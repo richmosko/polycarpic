@@ -187,6 +187,7 @@ from urllib.parse import urlparse
 import cairn
 import backfill_tokens
 import worktree_root
+from cairnlib.loopkey import attribute_session, open_loop_ids
 from cairnlib.watch import engine_fingerprint, engine_is_stale
 
 SOURCE_NAME = "otel"
@@ -278,6 +279,13 @@ _OUTPUT_KEY_ORDER = (
     "source", "generated", "window_start", "window_end",
     "issue", "role", "model", "input", "cache_write", "cache_read", "output", "records",
 )
+# POLY-265: present only on rows written with loop keying on; legacy rows lack them.
+_OPTIONAL_OUTPUT_KEYS = ("loop_key", "loops")
+
+
+def _output_line(line: Dict[str, Any]) -> Dict[str, Any]:
+    keys = _OUTPUT_KEY_ORDER + tuple(k for k in _OPTIONAL_OUTPUT_KEYS if k in line)
+    return {k: line[k] for k in keys}
 
 
 class ReceiverError(Exception):
@@ -546,6 +554,8 @@ class ReceiverState:
         # a session's transcript appears on its first turn, so a miss
         # must retry on the next datapoint, not pin an early false guard.
         self.role_cache: Dict[str, str] = {}
+        # POLY-265: session_id -> agentName (None = the lead); same lifetime rule.
+        self.agent_name_cache: Dict[str, Optional[str]] = {}
         # POLY-49 ruling §1.2: the foreign-session filter -- since the
         # exporter's endpoint is now user-global (M7: >= 2.1.282 only
         # reads OTEL_* from the user's own settings.json), EVERY project
@@ -615,6 +625,11 @@ def _current_branch(repo_root: Path) -> Optional[str]:
     if result.returncode != 0:
         return None
     return result.stdout.strip() or None
+
+
+def _loop_keying(repo_root: Path, prefix: str) -> Tuple[str, List[str]]:
+    """POLY-265: `(prefix, open loop ids)` read from the tracker at flush time."""
+    return prefix, open_loop_ids(repo_root / "process" / "cairn", prefix)
 
 
 def resolve_issue(
@@ -705,6 +720,28 @@ def _resolve_role_from_session(
     return role
 
 
+def _agent_name_from_session(
+    session_id: Optional[str], transcripts_dir: Path, cache: Dict[str, Optional[str]]
+) -> Tuple[bool, Optional[str]]:
+    """POLY-265: `(found, agentName)` for one session, read from the same
+    transcript header scan role resolution uses. `found` is False when no
+    transcript exists yet (not cached: retried on the next flush); a found
+    transcript with no `agentName` is the lead, `(True, None)`."""
+    if not session_id:
+        return False, None
+    if session_id in cache:
+        return True, cache[session_id]
+    path = backfill_tokens._transcript_path_for(session_id, transcripts_dir)
+    if path is None:
+        return False, None
+    try:
+        _setting, name = backfill_tokens._scan_header_fields(path)
+    except OSError:
+        return False, None
+    cache[session_id] = name
+    return True, name
+
+
 def resolve_role(
     role_raw: Optional[str], session_id: Optional[str], transcripts_dir: Path, roster: Set[str], cache: Dict[str, str]
 ) -> str:
@@ -754,6 +791,7 @@ def flush(
     roster: Optional[Set[str]] = None,
     transcripts_dir: Optional[Path] = None,
     milestone_windows_table: Optional[List[Tuple[str, str]]] = None,
+    loop_keying: Optional[Tuple[str, List[str]]] = None,
 ) -> List[Dict[str, Any]]:
     """Computes each series' delta since its last-flushed baseline,
     buckets by (issue, role, model), and appends the resulting `source:
@@ -773,6 +811,11 @@ def flush(
     this file's own on-disk location) when omitted -- the CLI always
     passes its own resolved values explicitly instead of relying on this
     fallback, so `--repo-root`/`--transcripts-dir` overrides take effect.
+
+    POLY-265: `loop_keying=(prefix, open_loop_ids)` credits each session's
+    rows by its teammate name's numeric suffix (cairnlib.loopkey) instead of
+    `issue`; rows then carry `loop_key`. `None` keeps the flush-branch reading
+    and writes no `loop_key`.
     """
     if roster is None:
         roster = backfill_tokens._roster_names(backfill_tokens._repo_root())
@@ -899,14 +942,21 @@ def flush(
                 file=sys.stderr,
             )
 
-        buckets: Dict[Tuple[str, str, str], Dict[str, float]] = {}
+        buckets: Dict[Tuple[str, str, str, Optional[str]], Dict[str, float]] = {}
         for series_key, delta in kept_deltas.items():
             meta = state.series_meta[series_key]
             role = resolve_role(meta.get("role_raw"), meta.get("session_id"), transcripts_dir, roster, state.role_cache)
             model = meta.get("model") or "unknown"
             counter = meta["counter"]
+            row_issue, loop_key = issue, None
+            if loop_keying is not None:
+                found, agent_name = _agent_name_from_session(meta.get("session_id"), transcripts_dir, state.agent_name_cache)
+                if found:
+                    row_issue, loop_key = attribute_session(agent_name, roster, loop_keying[0], loop_keying[1], issue)
+                else:
+                    row_issue, loop_key = issue, "fallback"
             acc = buckets.setdefault(
-                (issue, role, model),
+                (row_issue, role, model, loop_key),
                 {"input": 0.0, "cache_write": 0.0, "cache_read": 0.0, "output": 0.0, "records": 0},
             )
             acc[counter] += delta
@@ -921,7 +971,7 @@ def flush(
             # than anything it actually contains.
             window_start = _ns_to_date(kept_min_ns)
             window_end = _ns_to_date(kept_max_ns)
-            for (b_issue, b_role, b_model), acc in buckets.items():
+            for (b_issue, b_role, b_model, b_loop_key), acc in buckets.items():
                 line = {
                     "source": SOURCE_NAME,
                     "generated": generated,
@@ -936,7 +986,11 @@ def flush(
                     "output": int(round(acc["output"])),
                     "records": int(acc["records"]),
                 }
-                new_lines.append({k: line[k] for k in _OUTPUT_KEY_ORDER})
+                if b_loop_key is not None:
+                    line["loop_key"] = b_loop_key
+                    if b_loop_key == "lead-shared":
+                        line["loops"] = len(loop_keying[1])
+                new_lines.append(_output_line(line))
             milestone_rank_map = cairn.milestone_rank_map(milestone_windows_table)
             new_lines.sort(key=lambda line: backfill_tokens._sort_key(line, milestone_rank_map))
             _append_lines(out_path, new_lines, milestone_rank_map)
@@ -992,9 +1046,9 @@ def compact(out_path: Path, milestone_rank_map: Optional[Dict[str, int]] = None)
         existing = backfill_tokens._read_existing_lines(out_path)
         others = [l for l in existing if l.get("source") != SOURCE_NAME]
         mine = [l for l in existing if l.get("source") == SOURCE_NAME]
-        coalesced: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        coalesced: Dict[Tuple[str, str, str, Optional[str]], Dict[str, Any]] = {}
         for line in mine:
-            key = (line["issue"], line["role"], line["model"])
+            key = (line["issue"], line["role"], line["model"], line.get("loop_key"))
             if key not in coalesced:
                 coalesced[key] = dict(line)
                 continue
@@ -1007,7 +1061,7 @@ def compact(out_path: Path, milestone_rank_map: Optional[Dict[str, int]] = None)
                 acc["window_start"] = line["window_start"]
             if line["window_end"] > acc["window_end"]:
                 acc["window_end"] = line["window_end"]
-        combined = others + [{k: v[k] for k in _OUTPUT_KEY_ORDER} for v in coalesced.values()]
+        combined = others + [_output_line(v) for v in coalesced.values()]
         combined.sort(key=lambda line: backfill_tokens._sort_key(line, milestone_rank_map))
         text = "".join(json.dumps(line) + "\n" for line in combined)
         backfill_tokens._atomic_write_text(out_path, text)
@@ -1915,7 +1969,7 @@ def run_once(port: int, out_path: Path, branch_repo_root: Path, prefix: str, ros
     milestone_windows_table = cairn.milestone_windows(branch_repo_root)
     issue = resolve_issue(branch, prefix, hint, milestone_windows_table=milestone_windows_table)
     try:
-        flush(state, out_path, issue, _now_iso(), roster=roster, transcripts_dir=transcripts_dir, milestone_windows_table=milestone_windows_table)
+        flush(state, out_path, issue, _now_iso(), roster=roster, transcripts_dir=transcripts_dir, milestone_windows_table=milestone_windows_table, loop_keying=_loop_keying(branch_repo_root, prefix))
     except (ReceiverError, backfill_tokens.BackfillError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -1983,7 +2037,7 @@ def serve(
         issue = resolve_issue(branch, prefix, hint, milestone_windows_table=milestone_windows_table)
         lines_written = 0
         try:
-            lines_written = len(flush(state, out_path, issue, _now_iso(), roster=roster, transcripts_dir=transcripts_dir, milestone_windows_table=milestone_windows_table))
+            lines_written = len(flush(state, out_path, issue, _now_iso(), roster=roster, transcripts_dir=transcripts_dir, milestone_windows_table=milestone_windows_table, loop_keying=_loop_keying(branch_repo_root, prefix)))
         except (ReceiverError, backfill_tokens.BackfillError) as e:
             print(f"otel_receiver: flush refused: {e}", file=sys.stderr)
         # Gate-4 verdict (architect, POLY-49.md @ c56d2b7), blocking: every
@@ -2620,7 +2674,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         milestone_windows_table = cairn.milestone_windows(branch_repo_root)
         issue = resolve_issue(branch, prefix, hint, milestone_windows_table=milestone_windows_table)
         try:
-            lines = flush(state, out_path, issue, _now_iso(), roster=roster, transcripts_dir=transcripts_dir, milestone_windows_table=milestone_windows_table)
+            lines = flush(state, out_path, issue, _now_iso(), roster=roster, transcripts_dir=transcripts_dir, milestone_windows_table=milestone_windows_table, loop_keying=_loop_keying(branch_repo_root, prefix))
         except (ReceiverError, backfill_tokens.BackfillError) as e:
             print(f"error: {e}", file=sys.stderr)
             return 1

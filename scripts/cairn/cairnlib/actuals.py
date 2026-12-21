@@ -15,8 +15,12 @@ from cairnlib.tokens import TOKEN_USAGE_REL, _TOKEN_COUNTERS, _read_token_usage_
 __all__ = [
     "_parse_iso_any",
     "gate_cycle_actuals",
+    "lead_shared_actuals",
     "token_actuals",
 ]
+
+
+_EMPTY_RULES = {"agent-suffix": 0, "fallback": 0, "lead-single": 0, "legacy": 0}
 
 
 def token_actuals(
@@ -57,6 +61,9 @@ def token_actuals(
         result["cost_usd"] = None
         result["lines"] = 0
         result["unpriced_models"] = []
+        result["rules"] = dict(_EMPTY_RULES)
+        result["rule_tokens"] = dict(_EMPTY_RULES)
+        result["rule_cost_usd"] = {k: None for k in _EMPTY_RULES}
         return result
 
     rows, _warning = _read_token_usage_lines(usage_path)
@@ -64,6 +71,9 @@ def token_actuals(
     lines = 0
     raw_cost = 0.0
     any_unpriced = False
+    rules = dict(_EMPTY_RULES)
+    rule_tokens = dict(_EMPTY_RULES)
+    rule_cost: Dict[str, Optional[float]] = {}
     # POLY-34 (ruling §0.2): names the unpriced model(s) in W -- `close`
     # prints them in its warning rather than just "some model was
     # unpriced".
@@ -76,7 +86,7 @@ def token_actuals(
         # to cover.
         if row.get("source") != "otel":
             continue
-        if row.get("issue") != issue_id:
+        if row.get("issue") != issue_id or row.get("loop_key") == "lead-shared":
             continue
         if role is not None and row.get("role") != role:
             continue
@@ -88,12 +98,18 @@ def token_actuals(
         for c in _TOKEN_COUNTERS:
             totals[c] += row.get(c, 0) or 0
         lines += 1
+        rule = row.get("loop_key") or "legacy"
+        rules[rule] = rules.get(rule, 0) + 1
+        rule_tokens[rule] = rule_tokens.get(rule, 0) + sum(row.get(c, 0) or 0 for c in _TOKEN_COUNTERS)
         rate = models.get(row.get("model"))
         if rate is None:
             any_unpriced = True
             unpriced_models.add(row.get("model"))
+            rule_cost[rule] = None
         else:
             raw_cost += _row_cost_usd(row, rate)
+            if rule not in rule_cost or rule_cost[rule] is not None:
+                rule_cost[rule] = (rule_cost.get(rule) or 0.0) + _row_cost_usd(row, rate)
 
     result = dict(totals)
     if lines == 0:
@@ -112,7 +128,50 @@ def token_actuals(
         result["cost_usd"] = None if any_unpriced else round(raw_cost, 6)
     result["lines"] = lines
     result["unpriced_models"] = sorted(unpriced_models)
+    result["rules"] = rules
+    result["rule_tokens"] = rule_tokens
+    result["rule_cost_usd"] = {k: (None if v is None else round(v, 6)) for k, v in rule_cost.items()}
     return result
+
+
+def lead_shared_actuals(
+    data_dir: Path, since: Optional[str] = None, until: Optional[str] = None,
+    prices: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """POLY-265: the lead's tokens while two or more loops were open --
+    reported on their own line, in no loop's total. `loops_max` is the
+    widest overlap seen; `tokens`/`cost_usd` are None with no such rows."""
+    data_dir = Path(data_dir)
+    prices = load_prices() if prices is None else prices
+    models = prices.get("models") or {}
+    usage_path = data_dir / TOKEN_USAGE_REL
+    out: Dict[str, Any] = {"tokens": None, "cost_usd": None, "loops_max": 0, "lines": 0}
+    if not usage_path.is_file():
+        return out
+    rows, _warning = _read_token_usage_lines(usage_path)
+    total = 0
+    raw_cost = 0.0
+    unpriced = False
+    for row in rows:
+        if row.get("source") != "otel" or row.get("loop_key") != "lead-shared":
+            continue
+        generated = row.get("generated")
+        if since is not None and (generated is None or generated <= since):
+            continue
+        if until is not None and (generated is None or generated > until):
+            continue
+        total += sum(row.get(c, 0) or 0 for c in _TOKEN_COUNTERS)
+        out["lines"] += 1
+        out["loops_max"] = max(out["loops_max"], row.get("loops", 0) or 0)
+        rate = models.get(row.get("model"))
+        if rate is None:
+            unpriced = True
+        else:
+            raw_cost += _row_cost_usd(row, rate)
+    if out["lines"]:
+        out["tokens"] = total
+        out["cost_usd"] = None if unpriced else round(raw_cost, 6)
+    return out
 
 
 def _parse_iso_any(value: str) -> datetime.datetime:
