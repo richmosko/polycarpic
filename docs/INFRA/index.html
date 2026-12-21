@@ -1044,7 +1044,7 @@ box$ sudo polycarpic-ops restart --staging worker</code></pre>
 <!-- ============================================================ -->
 <section id="rulings" data-section="rulings">
   <h3 id="rb-image-sweep">8.17 Remove the images of releases already gone</h3>
-  <p>The deploy's own pruning names an image through a release folder's <code>images.env</code>, so it cannot name the images of folders removed before it existed. This one-time sweep keeps every image a container (running or stopped) uses and every image a remaining release folder lists, and removes the rest by id, never forced. It holds the deploy lock (waiting up to 10 minutes), and it stops without removing anything when a remaining release's list is missing or damaged, a listed image cannot be read, or Docker does not answer. It is not run until the Principal runs it on each box that shows a large reclaimable figure in <code>polycarpic-ops status</code>.</p>
+  <p>The deploy's own pruning names an image through a release folder's <code>images.env</code>, so it cannot name the images of folders removed before it existed. This one-time sweep keeps every image a container (running or stopped) uses and every image a remaining release folder lists, and removes the rest by id, never forced. It holds the deploy lock (waiting up to 10 minutes), and it stops without removing anything when a pointer or a remaining release's list is missing or damaged, a listed image cannot be read, or Docker does not answer. It is not run until the Principal runs it on each box that shows a large reclaimable figure in <code>polycarpic-ops status</code>.</p>
   <ol class="steps">
     <li><strong>Read the disk, sweep, read it again.</strong> The two <code>df</code> lines are the before and after.
       <pre class="cmd"><code>box$ sudo bash -c 'set -u -o pipefail
@@ -1052,6 +1052,15 @@ stop() { echo "$1: nothing removed"; exit 1; }
 exec 9&gt;/run/polycarpic/deploy.lock || stop "the deploy lock cannot be opened"
 flock -w 600 9 || stop "a deploy holds the lock"
 df -h / | tail -1
+for pj in prod staging edge; do
+  for n in current previous; do
+    pf="/var/lib/polycarpic/state/deploy/$pj/$n"
+    test -e "$pf" || continue
+    dg=$(cut -d" " -f1 "$pf") || stop "$pf cannot be read"
+    printf "%s" "$dg" | grep -qE "^sha256:[0-9a-f]{64}$" || stop "$pf is damaged"
+    test -d "/opt/polycarpic/releases/sha256-${dg#sha256:}" || stop "$pf names a release folder that is missing"
+  done
+done
 refs=""
 for d in /opt/polycarpic/releases/sha256-*/; do
   f="${d}images.env"
@@ -1064,7 +1073,9 @@ for d in /opt/polycarpic/releases/sha256-*/; do
 done
 rel=$(docker image inspect --format "{{.Id}}" $refs) || stop "a listed image cannot be read"
 run=$(docker ps -aq | xargs -r docker inspect --format "{{.Image}}") || stop "containers cannot be read"
-docker image ls -aq --no-trunc | sort -u | comm -23 - &lt;(printf "%s\n" $rel $run | sort -u) | xargs -r -n1 docker image rm
+gone=$(docker image ls -aq --no-trunc | sort -u | comm -23 - &lt;(printf "%s\n" $rel $run | sort -u)) || stop "the image list cannot be read"
+printf "removing %s\n" $gone
+printf "%s\n" $gone | xargs -r -n1 docker image rm
 df -h / | tail -1
 docker system df'</code></pre>
       Errors of the form <code>image has dependent child images</code> or <code>image is being used</code> are Docker declining; they are not removed and the next deploy's pruning does not need them gone. Not run.</li>
