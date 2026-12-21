@@ -776,6 +776,32 @@ class Held(Candidates):
                 self.assertEqual(self.deploy("staging").rc, 0)
                 self.assertEqual((self.left(old), self.left(new), self.lines()), ([], [], None))
 
+    def test_edge_pointers_left_behind_once_prod_has_a_current_keep_no_image_on_the_box(self):
+        """Prod's first healthy deploy removes edge's release folders and leaves its pointer files: from then on edge names nothing, for every removal."""
+        for way in ("by_attestation", "by_guard", "by_label"):
+            for prod in (True, False):
+                with self.subTest(way, prod_has_a_current=prod):
+                    self.setUp()
+                    self.kept()
+                    row = self.state("staging", "current").split()
+                    line = lambda x, tag: " ".join([x, tag] + row[2:]) + "\n"
+                    for name in ("current", "previous"):
+                        self.host.write("/var/lib/polycarpic/state/deploy/edge/" + name, line(digest("edge folder gone " + name), "edge-1"))
+                    if prod:
+                        self.host.write("/var/lib/polycarpic/state/deploy/prod/current", line(row[0], "v1.0.0"))
+                    x2, old = self.candidate()
+                    name = getattr(self, way)(x2, old)
+                    self.assertRefused(self.deploy("staging"), name)
+                    if way == "by_attestation":
+                        self.assertEqual((self.rms(), self.left(old)), ([], ["app", "postgres", "tools"]), "held for the retry")
+                        x3, new = self.candidate()
+                        self.assertRefused(self.held_again(x3, new), "sibling-caddy")
+                    if prod:
+                        self.assertEqual(self.left(old), [], "images no pointer names stay for good")
+                        self.assertNotIn(x2, " ".join(self.lines() or []))
+                    else:
+                        self.assertEqual(self.rms(), [], "edge still names a release whose list cannot be read")
+
     def test_a_healthy_staging_deploy_leaves_what_prod_holds(self):
         self.kept()
         x, refs = self.candidate()
