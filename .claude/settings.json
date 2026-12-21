@@ -58,11 +58,7 @@
           },
           {
             "type": "command",
-            "command": "[ -f scripts/cairn/ensure_metrics_worktree.py ] || exit 0; python3 scripts/cairn/ensure_metrics_worktree.py >/dev/null 2>&1; exit 0"
-          },
-          {
-            "type": "command",
-            "command": "[ -f scripts/cairn/otel_receiver.py ] || exit 0; python3 scripts/cairn/otel_receiver.py --ensure-running --session-pid \"$PPID\" >/dev/null; exit 0"
+            "command": "if [ -f scripts/cairn/ensure_metrics_worktree.py ]; then mkdir -p \"$HOME/.cache\"; python3 scripts/cairn/ensure_metrics_worktree.py >/dev/null 2>>\"$HOME/.cache/polycarpic-ensure-metrics.log\"; fi; [ -f scripts/cairn/otel_receiver.py ] || exit 0; python3 scripts/cairn/otel_receiver.py --ensure-running --session-pid \"$PPID\" >/dev/null; exit 0"
           },
           {
             "type": "command",
@@ -115,7 +111,41 @@
             "command": "in=$(cat); case \"$in\" in *unittest*|*run_tests*) printf %s \"$in\" | python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/test_run_record.py\";; *) exit 0;; esac"
           }
         ]
+      },
+      {
+        "matcher": "EnterWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree_identity.py\" \"$PPID\""
+          }
+        ]
       }
     ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": false,
+    "allowUnsandboxedCommands": false,
+    "enableWeakerNetworkIsolation": true,
+    "filesystem": {
+      "allowWrite": [
+        "~/Library/pnpm",
+        "~/Library/Caches/pnpm"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "registry.npmjs.org",
+        "staging.polycarpic.com"
+      ],
+      "allowUnixSockets": [
+        "~/.colima/default/docker.sock"
+      ],
+      "allowLocalBinding": true
+    }
   }
 }
