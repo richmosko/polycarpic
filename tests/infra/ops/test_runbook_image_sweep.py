@@ -1,0 +1,139 @@
+"""POLY-268: the one-time image sweep of INFRA 8.17, run as the page gives it. The Principal pastes it as root, so it must fail closed: a remaining release whose
+list is unreadable, missing or damaged stops it before anything is removed (a rollback starts with `--pull never`). `docker` and `flock` are fakes on PATH; paths move to a temp tree."""
+import hashlib
+import html
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+KINDS = (("POSTGRES", "polycarpic-postgres"), ("TOOLS", "polycarpic-tools"), ("CADDY", "polycarpic-caddy"), ("APP", "polycarpic"))
+DOCKER = '''#!/usr/bin/env python3
+import os, sys
+W, a = os.environ["W"], sys.argv[1:]
+imgs = dict(l.split() for l in open(W + "/images"))
+if a[0] in os.environ.get("DOWN", "").split(","):
+    sys.exit("Cannot connect to the Docker daemon")
+if a[:2] == ["image", "inspect"]:
+    rc = 0
+    for r in [x for x in a[2:] if x in imgs or "@sha256:" in x]:
+        if r in imgs:
+            print(imgs[r])
+        else:
+            rc = 1
+            print("Error response from daemon: No such image: " + r, file=sys.stderr)
+    sys.exit(rc)
+if a[:2] == ["image", "ls"]:
+    print("\\n".join(sorted(set(imgs.values()))))
+elif a[:2] == ["image", "rm"]:
+    open(W + "/rm", "a").write(" ".join(a[2:]) + "\\n")
+elif a[0] == "ps":
+    print("c1")
+elif a[0] in ("inspect", "container"):
+    print(open(W + "/running").read())
+elif a[:2] != ["system", "df"]:
+    sys.exit("FAKE docker: %r" % (a,))
+'''
+FLOCK = '''#!/usr/bin/env python3
+import os, sys
+a = sys.argv[1:]
+open(os.environ["W"] + "/flock", "a").write(" ".join(a) + "\\n")
+while a and a[0].startswith("-"):
+    a = a[2:] if a[0] in ("-w", "--timeout", "--wait", "-E") else a[1:]
+if os.environ.get("BUSY"):
+    sys.exit(1)
+if a[1:]:
+    os.execvp(a[1], a[1:])
+'''
+
+
+def sha(s):
+    return "sha256:" + hashlib.sha256(s.encode()).hexdigest()
+
+
+def command():
+    doc = (REPO / "docs" / "INFRA" / "index.html").read_text()
+    sec = doc[doc.index('id="rb-image-sweep"'):]
+    pre = html.unescape(re.sub(r"<[^<>]*>", "", re.search(r"<pre.*?</pre>", sec, re.S).group(0)))
+    return pre.split("box$ sudo ", 1)[1]
+
+
+class Sweep(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.w = Path(t.name)
+        for d in ("bin", "run/polycarpic", "opt/polycarpic/releases"):
+            (self.w / d).mkdir(parents=True)
+        for n, text in (("docker", DOCKER), ("flock", FLOCK)):
+            (self.w / "bin" / n).write_text(text)
+            (self.w / "bin" / n).chmod(0o755)
+        self.images, self.names = {}, {}
+        for rel in ("current", "previous", "old", "running"):
+            rows = []
+            for k, repo in KINDS:
+                ref = "ghcr.io/richmosko/%s@%s" % (repo, sha(rel + k))
+                self.images[ref] = sha("id" + rel + k)
+                self.names[self.images[ref]] = rel
+                rows.append("POLY_%s_IMAGE=%s\n" % (k, ref))
+            if rel in ("current", "previous"):
+                d = self.w / "opt/polycarpic/releases" / ("sha256-" + sha(rel)[7:])
+                d.mkdir()
+                (d / "images.env").write_text("".join(rows))
+        self.env_file = self.w / "opt/polycarpic/releases" / ("sha256-" + sha("previous")[7:]) / "images.env"
+        (self.w / "running").write_text(self.images["ghcr.io/richmosko/polycarpic@" + sha("runningAPP")])
+
+    def sweep(self, **env):
+        (self.w / "images").write_text("".join("%s %s\n" % i for i in self.images.items()))
+        cmd = command().replace("/opt/polycarpic", str(self.w / "opt/polycarpic")).replace("/run/", str(self.w / "run") + "/")
+        p = subprocess.run(["bash", "-c", cmd], env=dict(os.environ, W=str(self.w), PATH="%s:%s" % (self.w / "bin", os.environ["PATH"]), **env), capture_output=True, text=True, timeout=60)
+        f = self.w / "rm"
+        self.asked = f.read_text().splitlines() if f.exists() else []
+        return p
+
+    def assertNothing(self, p):
+        self.assertEqual(sorted(set(self.names.get(x, x) for x in self.asked)), [], "images were removed")
+        self.assertNotEqual(p.returncode, 0, "it must say that it stopped")
+        self.assertIn("nothing removed", p.stdout + p.stderr)
+
+    def test_it_removes_by_id_only_what_no_remaining_release_lists_and_no_container_uses(self):
+        p = self.sweep()
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(sorted(self.names[x] for x in self.asked), ["old"] * 4 + ["running"] * 3, "one id a call, no option")
+        self.assertNotIn(sha("idrunningAPP"), self.asked)
+
+    def test_a_remaining_release_whose_list_is_unreadable_missing_or_damaged_stops_it_before_any_removal(self):
+        good = self.env_file.read_text()
+        rows = good.splitlines(True)
+        faults = {"missing": None, "a directory": "dir", "empty": "", "a line short": "".join(rows[:3]), "a key twice": "".join(rows[:3] + rows[:1]), "a tag": good.replace("@" + sha("previousAPP"), ":latest"), "not a list": "x\n"}
+        for name, text in faults.items():
+            with self.subTest(name):
+                if self.env_file.is_dir():
+                    self.env_file.rmdir()
+                elif self.env_file.exists():
+                    self.env_file.unlink()
+                if text == "dir":
+                    self.env_file.mkdir()
+                elif text is not None:
+                    self.env_file.write_text(text)
+                (self.w / "rm").unlink(missing_ok=True)
+                self.assertNothing(self.sweep())
+
+    def test_a_listed_image_the_box_lacks_or_a_docker_that_does_not_answer_stops_it(self):
+        self.assertNothing(self.sweep(DOWN="ps"))
+        self.assertNothing(self.sweep(DOWN="inspect"))
+        del self.images["ghcr.io/richmosko/polycarpic-caddy@" + sha("previousCADDY")]
+        self.assertNothing(self.sweep())
+
+    def test_it_holds_the_deploy_lock_and_a_running_deploy_stops_it(self):
+        """The timer deploys every 5 minutes: a candidate's images are pulled before any folder or container names them."""
+        self.assertNothing(self.sweep(BUSY="1"))
+        self.assertIn("/run/polycarpic/deploy.lock", command())
+        self.assertTrue((self.w / "flock").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
