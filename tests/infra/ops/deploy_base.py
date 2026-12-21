@@ -186,7 +186,7 @@ class World(object):
 
     # --- real git origin: A (what staging runs now) <- B (what main is) ---
     def _genv(self):
-        return {"PATH": SYSTEM_PATH, "HOME": str(self.tmp), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+        return {"PATH": SYSTEM_PATH, "HOME": str(self.tmp), "TMPDIR": str(self.tmp), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
                 "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
 
     def git(self, *args, cwd=None, env=None, stdin=None):
@@ -277,7 +277,7 @@ class World(object):
     def _real(self, argv, stdin):
         env = self._last_env(argv)
         argv = [a.replace("https://github.com/" + SLUG, str(self.origin)) if a.startswith("https://github.com/" + SLUG) else a for a in argv]
-        real_env = {"PATH": SYSTEM_PATH, "HOME": str(self.tmp)}  # the tool's own GIT_* only: a fixture global config in HOME must not rescue it
+        real_env = {"PATH": SYSTEM_PATH, "HOME": str(self.tmp), "TMPDIR": str(self.tmp)}  # the tool's own GIT_* only: a fixture global config in HOME must not rescue it
         real_env.update({k: v for k, v in (env or {}).items() if k.startswith("GIT_") or k == "SSH_AUTH_SOCK"})
         p = REAL_RUN(argv, env=real_env, input=stdin, capture_output=True, text=True, check=False)
         return p.returncode, p.stdout, p.stderr
