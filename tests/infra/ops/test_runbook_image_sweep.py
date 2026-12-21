@@ -12,7 +12,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 KINDS = (("POSTGRES", "polycarpic-postgres"), ("TOOLS", "polycarpic-tools"), ("CADDY", "polycarpic-caddy"), ("APP", "polycarpic"))
 DOCKER = '''#!/usr/bin/env python3
-import os, sys
+import os, re, sys
 W, a = os.environ["W"], sys.argv[1:]
 imgs = dict(l.split() for l in open(W + "/images"))
 if a[0] in os.environ.get("DOWN", "").split(","):
@@ -27,7 +27,25 @@ if a[:2] == ["image", "inspect"]:
             print("Error response from daemon: No such image: " + r, file=sys.stderr)
     sys.exit(rc)
 if a[:2] == ["image", "ls"]:
-    print("\\n".join(sorted(set(imgs.values()))))
+    if os.environ.get("NO_LS"):
+        sys.exit("Cannot connect to the Docker daemon")
+    form, rest = "{{.ID}}", a[2:]
+    while rest:
+        o = rest.pop(0)
+        if o == "--format":
+            form = rest.pop(0)
+        elif o.startswith("--format="):
+            form = o[9:]
+        elif o not in ("-a", "-q", "-aq", "-qa", "--all", "--quiet", "--no-trunc", "--digests"):
+            sys.exit("FAKE docker image ls: " + o)
+    out = set()
+    for ref, i in imgs.items():
+        repo, dig = ref.split("@")
+        row = form.replace("{{.ID}}", i).replace("{{.Repository}}", repo).replace("{{.Tag}}", "<none>").replace("{{.Digest}}", dig)
+        if "{{" in row:
+            sys.exit("FAKE docker image ls --format: " + form)
+        out.add(row)
+    print("\\n".join(sorted(out)))
 elif a[:2] == ["image", "rm"]:
     open(W + "/rm", "a").write(" ".join(a[2:]) + "\\n")
 elif a[0] == "ps":
@@ -111,6 +129,23 @@ class Sweep(unittest.TestCase):
         self.assertEqual(sorted(self.names[x] for x in self.asked), ["old"] * 4 + ["running"] * 3, "one id a call, no option")
         self.assertNotIn(sha("idrunningAPP"), self.asked)
 
+    def test_an_image_of_any_other_repository_is_left_and_listed_as_skipped(self):
+        """Measured, Docker 29.5.2: an image pulled by digest keeps its repository in `docker image ls`, with the tag <none>."""
+        others = ("postgres", "ghcr.io/richmosko/polycarpic-other", "ghcr.io/richmosko/polycarpicx", "ghcr.io/someone/polycarpic", "example.test/ghcr.io/richmosko/polycarpic", "polycarpic-tools", "ghcrxio/richmosko/polycarpic", "<none>")
+        for repo in others:
+            self.images["%s@%s" % (repo, sha(repo))] = sha("id" + repo)
+            self.names[sha("id" + repo)] = repo
+        for only_others in (False, True):
+            with self.subTest(only_others=only_others):
+                (self.w / "rm").unlink(missing_ok=True)
+                p = self.sweep()
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(sorted(self.names[x] for x in self.asked), [] if only_others else ["old"] * 4 + ["running"] * 3)
+                skipped = [l.split() for l in p.stdout.splitlines() if l.startswith("skipped ")]
+                self.assertEqual(sorted(skipped), sorted(["skipped", sha("id" + r), r] for r in others), "one line each: skipped <id> <repository>")
+                for x in self.asked:
+                    self.images = {r: i for r, i in self.images.items() if i != x}
+
     def test_a_remaining_release_whose_list_is_unreadable_missing_or_damaged_stops_it_before_any_removal(self):
         good = self.env_file.read_text()
         rows = good.splitlines(True)
@@ -148,6 +183,7 @@ class Sweep(unittest.TestCase):
     def test_a_listed_image_the_box_lacks_or_a_docker_that_does_not_answer_stops_it(self):
         self.assertNothing(self.sweep(DOWN="ps"))
         self.assertNothing(self.sweep(DOWN="inspect"))
+        self.assertNothing(self.sweep(NO_LS="1"))
         del self.images["ghcr.io/richmosko/polycarpic-caddy@" + sha("previousCADDY")]
         self.assertNothing(self.sweep())
 

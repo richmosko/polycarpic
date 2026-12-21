@@ -791,12 +791,15 @@ class Held(Candidates):
                         self.host.write("/var/lib/polycarpic/state/deploy/prod/current", line(row[0], "v1.0.0"))
                     x2, old = self.candidate()
                     name = getattr(self, way)(x2, old)
-                    self.assertRefused(self.deploy("staging"), name)
+                    r = self.deploy("staging")
+                    self.assertRefused(r, name)
                     if way == "by_attestation":
                         self.assertEqual((self.rms(), self.left(old)), ([], ["app", "postgres", "tools"]), "held for the retry")
                         x3, new = self.candidate()
-                        self.assertRefused(self.held_again(x3, new), "sibling-caddy")
+                        r = self.held_again(x3, new)
+                        self.assertRefused(r, "sibling-caddy")
                     if prod:
+                        self.assertEqual(self.image_lines(r) + self.image_lines(self.deploy("staging")), [], "an error at every poll")
                         self.assertEqual(self.left(old), [], "images no pointer names stay for good")
                         self.assertNotIn(x2, " ".join(self.lines() or []))
                     else:
