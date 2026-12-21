@@ -191,6 +191,17 @@ class Sweep(unittest.TestCase):
                         self.assertNothing(self.sweep())
                         f.unlink() if was is None else f.write_text(was)
 
+    def test_edge_pointers_left_behind_once_prod_has_a_current_do_not_stop_it(self):
+        row = "%s v1.0.0 " + "a" * 40 + " " + "0" * 64 + " 2026-11-22T18:40:00Z\n"
+        self.pointer("edge", "current", row % sha("a folder that is gone"))
+        self.assertNothing(self.sweep())
+        self.pointer("prod", "current", row % sha("current"))
+        p = self.sweep()
+        self.assertEqual((p.returncode, len(self.asked)), (0, 7), p.stdout + p.stderr)
+        (self.w / "rm").unlink()
+        self.pointer("prod", "current", "damaged\n")
+        self.assertNothing(self.sweep())
+
     def test_a_listed_image_the_box_lacks_or_a_docker_that_does_not_answer_stops_it(self):
         self.assertNothing(self.sweep(DOWN="ps"))
         self.assertNothing(self.sweep(DOWN="inspect"))
