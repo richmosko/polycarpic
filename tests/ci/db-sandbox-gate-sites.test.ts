@@ -124,6 +124,84 @@ describe('E1: the socket files gate at file top', () => {
   }
 });
 
+// Addendum 8: the unit-suite files that bind a Unix socket (serve() from the parser server, a .listen() on a path, or the parser
+// binary spawned) gate at file top, and every socket call sits in a gated top-level describe, directly or through a helper.
+const UNIT_SITES = ['apps/parser/src/residue.test.ts', 'apps/parser/src/server.test.ts', 'apps/parser/src/slot.test.ts', 'packages/import/src/parser-client.test.ts'];
+const UNIT_BINDS = /\bserve\b[^\n]*from '\.\/server|\.listen\(\s*[a-z]\w*\s*[,)]|'bin', 'polycarpic'/;
+const SOCK_CALL = /\bserve\(|\.listen\(\s*[a-z]\w*\s*[,)]|\bspawn\(/;
+const TOP = /^(?:(describe|it|test)(\.skipIf\(gate\.skip\))?\(|(?:async )?function (\w+)|const (\w+) =|(beforeAll|afterAll|beforeEach|afterEach)\()/;
+
+type Seg = { kind: 'gated' | 'block' | 'hook' | 'helper' | 'other'; name?: string; head: string; code: string };
+function segments(src: string): Seg[] {
+  const segs: Seg[] = [];
+  for (const line of src.split('\n')) {
+    const m = TOP.exec(line);
+    if (m) {
+      const kind = m[1] ? (m[2] ? 'gated' : 'block') : m[5] ? 'hook' : (m[3] ?? m[4]) ? 'helper' : 'other';
+      segs.push({ kind, name: m[3] ?? m[4], head: line.slice(0, 90), code: '' });
+    } else if (segs.length === 0) segs.push({ kind: 'other', head: '(preamble)', code: '' });
+    const t = line.trim();
+    if (!t.startsWith('//') && !t.startsWith('*') && !t.startsWith('/*')) segs[segs.length - 1].code += line.replace(/\s\/\/ .*$/, '') + '\n';
+  }
+  return segs;
+}
+/** Segments that reach a socket call outside a gated describe (helpers followed to their callers). */
+function ungatedSocketUse(src: string): string[] {
+  const segs = segments(src);
+  const bad: string[] = [];
+  const binders = new Set<string>();
+  const pending = segs.filter((s) => SOCK_CALL.test(s.code));
+  const seen = new Set<Seg>();
+  while (pending.length) {
+    const s = pending.pop()!;
+    if (seen.has(s)) continue;
+    seen.add(s);
+    if (s.kind === 'gated') continue;
+    if (s.kind === 'helper' && s.name && s.name !== 'gate') {
+      binders.add(s.name);
+      const call = new RegExp(`\\b${s.name}\\(`);
+      for (const o of segs) if (o !== s && call.test(o.code)) pending.push(o);
+      continue;
+    }
+    bad.push(s.head);
+  }
+  return bad;
+}
+
+describe('Addendum 8: the unit-suite socket files', () => {
+  it('the list is complete: every apps/ or packages/ test file that binds a Unix socket is a site  [red if: a new one binds ungated]', () => {
+    const files = spawnSync('git', ['ls-files', 'apps/*.test.ts', 'packages/*.test.ts'], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+    expect(files.length).toBeGreaterThan(20);
+    expect(files.filter((f) => UNIT_BINDS.test(readFileSync(join(ROOT, f), 'utf8'))).sort()).toEqual([...UNIT_SITES].sort());
+  });
+
+  for (const f of UNIT_SITES) {
+    it(`${f}: gateFile(await socketRefusal()) before any block; no socket call outside a gated describe  [red if: a bind runs past a refused probe]`, () => {
+      const src = readFileSync(join(ROOT, f), 'utf8');
+      const lines = src.split('\n');
+      expect(src).toMatch(/^import \{[^}]*\bgateFile\b[^}]*\bsocketRefusal\b[^}]*\} from '(\.\.\/)+tests\/db\/helpers\/sandbox-gate';$/m);
+      const gateAt = lines.findIndex((l) => /^const gate = gateFile\(await socketRefusal\(\)\);/.test(l));
+      expect(gateAt, 'one file-top gate').toBeGreaterThanOrEqual(0);
+      expect(lines.filter((l) => /^const gate = /.test(l))).toHaveLength(1);
+      expect(gateAt).toBeLessThan(lines.findIndex((l) => /^(describe|it|test)\b/.test(l) || HOOK.test(l)));
+      expect(segments(src).filter((s) => s.kind === 'gated').length).toBeGreaterThan(0);
+      expect(ungatedSocketUse(src), 'socket use outside a gated describe').toEqual([]);
+      expect(src.match(/skipIf\(/g)?.length).toBe(src.match(/skipIf\(gate\.skip\)/g)?.length);
+      expect(src).not.toMatch(/\b(it|describe|test)\.skip\(|ctx\.skip\(|\bmayskip\(/);
+    });
+  }
+
+  it('the segment reader finds a bind through a helper in an ungated block (control)', () => {
+    const planted = [
+      'const gate = gateFile(await socketRefusal());',
+      'async function up(p) { return serve(p, {}); }',
+      "describe.skipIf(gate.skip)('ok', () => { it('a', async () => { await up('x'); }); });",
+      "describe('leak', () => { it('b', async () => { await up('y'); }); });",
+    ].join('\n');
+    expect(ungatedSocketUse(planted)).toEqual(["describe('leak', () => { it('b', async () => { await up('y'); }); });"]);
+  });
+});
+
 describe('E2: web-server-start skips S3 only on the Mach refusal', () => {
   it('chromium.launch catches: a non-Mach error rethrows, a Mach refusal throws the named cause unless mayskip, then the one ctx.skip  [red if: any launch error skips, or CI skips]', () => {
     const src = db('web-server-start');
