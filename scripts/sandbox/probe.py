@@ -13,6 +13,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -111,6 +112,15 @@ def _s1_hosts(main: Path) -> set:
         return set()
 
 
+_CI_LOG_RECEIVER = "results-receiver.actions.githubusercontent.com:443"
+_CI_LOG_BLOB = re.compile(r"^productionresultssa[0-9]{1,3}\.blob\.core\.windows\.net:443$")
+
+
+def _ci_log_host(h: str) -> bool:
+    """Ruling Addendum 15: the two hosts a CI log read needs may stand in user settings, exactly with :443; nothing near them does."""
+    return h == _CI_LOG_RECEIVER or _CI_LOG_BLOB.fullmatch(h) is not None
+
+
 def user_settings_checks(main: Path):
     # L13: nothing in user or local settings widens the sandbox
     bad = []
@@ -127,7 +137,7 @@ def user_settings_checks(main: Path):
                         and net["strictAllowlist"] is True and isinstance(hosts, list) and all(isinstance(h, str) for h in hosts))
             if not shape_ok:
                 bad.append("user settings sandbox holds more than network.strictAllowlist and network.allowedDomains")
-            extra = [h for h in hosts if h not in s1] if shape_ok else []
+            extra = [h for h in hosts if h not in s1 and not _ci_log_host(h)] if shape_ok else []
             if extra:
                 bad.append(f"user allowedDomains outside S1's list: {extra}")
         perms = (d.get("permissions") or {}).get("allow") or []
