@@ -211,3 +211,9 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - WORKFLOW's `pnpm pre-pr` line changes. Run it from the main checkout root as `TMPDIR="$PWD/temp/tmp" XDG_CACHE_HOME="$PWD/temp/xdg-cache" scripts/sandbox/pnpm_run.py pre-pr …`, with both folders created at mode 0700 first. The reason: `$TMPDIR` is shared by every sandboxed session of this user in every project, so the clean checkout and the actionlint binary staged there could be changed before the lead's shell runs them.
 - Measure at the first run whether `git worktree add` under `temp/tmp` works, and whether a main-checkout test run collects nothing from there. If either fails, the fallback is a `!` command, never the shared `$TMPDIR`.
 - Rule: nothing a sandboxed shell executes is staged in the shared `$TMPDIR`. Detail: `stage2-breaks.md`, last section.
+
+## Addendum 7 (E1 widened; pre-pr clone)
+
+- **E1:** `import-couple-staging` and `packages/import/src/parser-client.test.ts` take E1's gate (Addendum 5). The CI evidence covers the package suite.
+- **pre-pr's clean checkout:** `git clone --local --no-checkout` plus a detached checkout, replacing `git worktree add`. Accepted on one condition: the clone sits under the checkout's `temp/tmp` (Addendum 6). `--local` hard-links objects, so in the shared `$TMPDIR` any session could rewrite the main repository's objects in place. Anywhere else it takes `--no-hardlinks`.
+- devops confirms no pre-pr step needs a repository hook in the clean checkout, since the clone has no `core.hooksPath`. Detail: `stage2-breaks.md`, last section.
