@@ -256,3 +256,9 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **Gate form:** one Chromium probe launch per run, in Playwright's global setup or a worker-scoped fixture. Every test skips with the named cause only when that launch fails on the Mach refusal, the sandbox is detected, and `CI` is unset. Otherwise the run fails, naming the cause: no other launch failure skips. qa pins it in the 2639b00d6 form.
 - **CI evidence:** the e2e job shows 0 skips.
 - **The lead's local pre-PR exception for new pages:** a `!` command under the PDF export's conditions (main checkout, a reviewed sha the lead names, the container slot). It has the F1 temp rule too: the Principal's own terminal, or `TMPDIR="$PWD/temp/tmp"` set and made at 0700 first, until `! echo $TMPDIR` is read.
+
+## Addendum 13 (the e2e gate takes no cache variable)
+
+- **No cache variable is permitted.** The gate reads and writes no environment variable of its own. The runner and each worker probe Chromium themselves and decide from that probe, the sandbox check and `CI` (devops's form at a6997feb1). The reason: a cache read from the environment is a skip switch that a `!` line or a CI `env:` line could set, the reach Addendum 10 ruled out.
+- **A refusal with `CI` set, or outside the sandbox, fails the run, naming the cause.** One Chromium launch per process is an accepted cost.
+- **Pins (qa):** no `E2E_GATE` name appears anywhere under `apps/web`. A preset `E2E_GATE_SKIP=1` with `CI` set does not skip and fails with the refusal message.
