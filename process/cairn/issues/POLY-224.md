@@ -1,7 +1,7 @@
 ---
 id: POLY-224
 title: Sandbox for teammate shells
-status: in-review
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: https://github.com/richmosko/polycarpic/pull/275
 created: 2026-12-14
-updated: 2026-12-20
+updated: 2026-12-22
 ---
 
 ## Why
@@ -137,3 +137,16 @@ Breaks:
 - `scripts/export-pdf.sh`: `mktemp` writes under `/var/folders/...`, refused; Chrome would fail after it. A PDF is a `!` command for the Principal.
 - `gh run view --log-failed` cannot write `~/.cache/gh`; it works with `XDG_CACHE_HOME` under `$TMPDIR`.
 - A teammate's download of a CI log was blocked by auto mode ("Unauthorized Access" from GitHub's log hosts).
+
+### @team-lead — 2026-12-22
+
+Stage 2 started. Branch: `feature/poly-224-sandbox-stage-2`. Under the Principal's POLY-D grant of 2026-12-20, confirmed 2026-12-22.
+
+Found at session start, after the restart (network list enforced):
+- `gh` and `git ls-remote` were refused: "host is not on the allow list" for `github.com` and `api.github.com`. The live sandbox held none of the four hosts in the project's `sandbox.network.allowedDomains`.
+- The Principal's user settings held only `sandbox.network.strictAllowlist: true` (P2). No managed settings file exists on this Mac.
+- The Principal added the four hosts to `~/.claude/settings.json`. Both commands then worked in the same session, with no restart.
+- Reading: with `strictAllowlist` on, hosts listed in project settings are not applied; only user-scope hosts count. The docs say host lists merge across scopes "with limits on project and local settings" and do not name this limit. Ruling S3 and SECURITY C-99 assume the project list applies; both need correcting. The project's `allowedDomains` block has no effect while `strictAllowlist` stays on.
+- Cost: user settings apply to every project on this Mac, so the four hosts, `staging.polycarpic.com` among them, are reachable from a sandboxed shell in any project.
+
+Plan: qa-engineer writes a red test of `scripts/sandbox/probe.py`'s live path; devops-engineer fixes the L8 crash; the lead runs `probe.py lead` and one throwaway teammate runs `probe.py teammate` (T1c must read refused); T7 and the pnpm lock failure are read; the three suites run; seceng corrects C-99 and moves the accepted limits to accepted risks. Exit test at the end, for the Principal: if teammates still cannot install and run the suites locally, choose between the sandbox as is, dropping `strictAllowlist`, or the file half only.

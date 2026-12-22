@@ -15,7 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**POLY-224** (Sandbox for teammate shells) — In Review. Stage 1 merged 2026-12-20 via PR [#275](https://github.com/richmosko/polycarpic/pull/275), SECURITY 1.72.0; the sandbox is on since 2026-12-21 (PR [#277](https://github.com/richmosko/polycarpic/pull/277)), with the network list enforced only after a restart of Claude Code. Stage 2 waits for the Principal: the command in `process/cairn/reviews/POLY-224/settings-lines.md`, a restart, then the probe runs named in the issue's last comment.
+**POLY-224** (Sandbox for teammate shells) — In Progress, stage 2, branch `feature/poly-224-sandbox-stage-2`, started 2026-12-22. Goal: the probe passes in both modes and the seven waiting criteria are ticked, or the Principal narrows the sandbox. Stage 1 merged 2026-12-20 via PR [#275](https://github.com/richmosko/polycarpic/pull/275), SECURITY 1.72.0; the sandbox is on since 2026-12-21 (PR [#277](https://github.com/richmosko/polycarpic/pull/277)). The four network hosts sit in the Principal's user settings since 2026-12-22; the project's list is not applied under `strictAllowlist`.
 
 - **Before it:** POLY-268 (Staging box: old images never removed) merged 2026-12-21 via PR [#279](https://github.com/richmosko/polycarpic/pull/279) — INFRA §8.17 added; the one-time image sweep on the box is the Principal's to run.
 
