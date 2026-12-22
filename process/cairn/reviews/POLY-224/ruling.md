@@ -248,3 +248,11 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **Measured by devops:** a sandboxed run gave 5 skips, and `CI=1` failed all of them.
 - **CI evidence:** the job that runs `tests/workflow` shows these files with 0 skips. That job must have Chrome; a missing Chrome there is a failure, not a skip.
 - No `allowMachLookup` entry.
+
+## Addendum 12 (E2 extended: the e2e suite)
+
+- **Measured by qa-224 on 2639b00d6:** `handle-cookie.spec.ts` failed 2 of 2 at `browserType.launch` on the Mach rendezvous refusal (`bootstrap_check_in … Permission denied (1100)`). Everything else came up sandboxed: Postgres, migrate, seed, build, preview.
+- **Ruled:** the e2e suite is CI-only in a sandboxed shell, under E2's gate. No `allowMachLookup` entry.
+- **Gate form:** one Chromium probe launch per run, in Playwright's global setup or a worker-scoped fixture. Every test skips with the named cause only when that launch fails on the Mach refusal, the sandbox is detected, and `CI` is unset. Otherwise the run fails, naming the cause: no other launch failure skips. qa pins it in the 2639b00d6 form.
+- **CI evidence:** the e2e job shows 0 skips.
+- **The lead's local pre-PR exception for new pages:** a `!` command under the PDF export's conditions (main checkout, a reviewed sha the lead names, the container slot). It has the F1 temp rule too: the Principal's own terminal, or `TMPDIR="$PWD/temp/tmp"` set and made at 0700 first, until `! echo $TMPDIR` is read.
