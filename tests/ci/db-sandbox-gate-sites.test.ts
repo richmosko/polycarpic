@@ -1,11 +1,11 @@
-// POLY-224 ruling Addendum 5 (tests/db E1-E3): each of the eight sites skips locally only on its own fault, with CI unset and the
+// POLY-224 ruling Addendum 5 (tests/db E1-E3): each site (the socket files, found by grep, plus S3 and S7) skips locally only on its own fault, with CI unset and the
 // sandbox seen; in every other state the fault fails the file and names the cause. One pin per site, plus gateFile run for real.
 //
 // gateFile: a throwaway vitest project under temp/ gates one test on a planted fault; a child vitest runs it with CI set, CI unset
 // and no fault, and its exit code and output are read. The sites: each file's gate is read from its source (the db files need
 // containers, so they cannot run here); every case names the line shape the ruling's form needs, and a site planted out reads red.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -83,10 +83,21 @@ describe('the detectors', () => {
   });
 });
 
-const SOCKET_SITES = ['chart-provider-ingest', 'import-first-range', 'import-poll', 'import-schedule-due', 'import-writer', 'per-entity-lock'];
+const SOCKET_SITES = ['chart-provider-ingest', 'import-couple-staging', 'import-first-range', 'import-poll', 'import-schedule-due', 'import-writer', 'per-entity-lock'];
 const HOOK = /^(beforeAll|afterAll|beforeEach|afterEach)\(/;
+const BINDS = /startTestParser|startFakeParser|helpers\/parser/;
 
-describe('E1: the six socket files gate at file top', () => {
+describe('E1: the socket list is complete', () => {
+  it('every tests/db file that starts the parser fake is a gated site, and no other helper reaches parser.ts  [red if: a new file binds a Unix socket ungated]', () => {
+    const dir = join(ROOT, 'tests/db');
+    const binding = readdirSync(dir).filter((f) => f.endsWith('.test.ts') && BINDS.test(readFileSync(join(dir, f), 'utf8'))).map((f) => f.replace(/\.test\.ts$/, ''));
+    expect(binding.sort()).toEqual([...SOCKET_SITES].sort());
+    const helpers = readdirSync(join(dir, 'helpers')).filter((f) => f.endsWith('.ts') && f !== 'parser.ts');
+    expect(helpers.filter((f) => /from '\.\/parser(\.ts)?'|startTestParser|startFakeParser/.test(readFileSync(join(dir, 'helpers', f), 'utf8')))).toEqual([]);
+  });
+});
+
+describe('E1: the socket files gate at file top', () => {
   for (const name of SOCKET_SITES) {
     it(`${name}: gateFile(await socketRefusal()) before any hook; every top-level describe/it skips on it; every hook returns on it  [red if: a block or hook runs past a refused bind]`, () => {
       const src = db(name);
@@ -102,9 +113,10 @@ describe('E1: the six socket files gate at file top', () => {
       expect(ungated, 'a top-level block not gated').toEqual([]);
       expect(lines.filter((l) => /^(describe|it|test)\.skipIf\(gate\.skip\)\(/.test(l)).length).toBeGreaterThan(0);
 
-      const hooks = lines.filter((l) => HOOK.test(l));
+      // each hook's first statement is the early return (on its own line or the hook's)
+      const hooks = lines.map((l, i) => (HOOK.test(l) ? lines.slice(i, i + 3).join('\n') : null)).filter((h): h is string => h !== null);
       expect(hooks.length).toBeGreaterThan(0);
-      expect(hooks.filter((l) => !/^\w+\((async )?\(\) => \{ if \(gate\.skip\) return;/.test(l)), 'a hook that runs on a gated file').toEqual([]);
+      expect(hooks.filter((h) => !/^\w+\((async )?\(\) => \{\s*if \(gate\.skip\) return;/.test(h)).map((h) => h.split('\n')[0]), 'a hook that runs on a gated file').toEqual([]);
 
       expect(src.match(/skipIf\(/g)?.length).toBe(src.match(/skipIf\(gate\.skip\)/g)?.length);
       expect(src).not.toMatch(/\b(it|describe|test)\.skip\(|ctx\.skip\(|\bmayskip\(/);
