@@ -14,7 +14,7 @@ import unittest
 import urllib.request
 
 import workflow_helpers
-from test_docs_mermaid_linebreaks import find_chrome, tried_paths
+from test_docs_mermaid_linebreaks import chrome_gate, find_chrome, tried_paths
 from test_docs_server_restart import free_port, start, stop, wait_serving
 
 DOCS = workflow_helpers.REPO_ROOT / "docs"
@@ -78,6 +78,7 @@ class ServedHeaderAndStateSwitcherTests(unittest.TestCase):
         chrome = find_chrome()
         if not chrome:
             self.skipTest(f"SKIP CASE no-chrome: no headless Chrome found; tried: {tried_paths()}")
+        chrome_gate(self, chrome)
         url = f"http://127.0.0.1:{self.port}/DESIGN/styled-screens/sign-in-second-step.html#wrong"
         run = subprocess.run(
             [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",

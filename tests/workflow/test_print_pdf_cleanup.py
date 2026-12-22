@@ -24,7 +24,7 @@ import http.server
 import threading
 
 import workflow_helpers
-from test_docs_mermaid_linebreaks import find_chrome
+from test_docs_mermaid_linebreaks import chrome_gate, find_chrome
 
 SCRIPT = workflow_helpers.REPO_ROOT / "scripts" / "print-pdf.mjs"
 FAKE_CHROME = """#!/bin/sh
@@ -203,6 +203,7 @@ class PrintPdfNormalRunTests(unittest.TestCase):
         self.export_leaves_nothing(STRAGGLER_CHROME)
 
     def export_leaves_nothing(self, wrapper_script):
+        chrome_gate(self, find_chrome())  # POLY-224 E2: the real Chrome is refused at start in a sandboxed shell
         site = Path(tempfile.mkdtemp(prefix="print-pdf-site-"))
         self.addCleanup(shutil.rmtree, site, ignore_errors=True)
         (site / "index.html").write_text("<html><body><h1>Probe</h1></body></html>", encoding="utf-8")
