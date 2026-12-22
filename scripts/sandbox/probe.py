@@ -85,14 +85,30 @@ def main_checkout() -> Path:
     return (Path.cwd() / out).resolve().parent
 
 
+def _s1_hosts(main: Path) -> set:
+    try:
+        d = json.loads((main / ".claude" / "settings.json").read_text())
+        return set(d["sandbox"]["network"]["allowedDomains"])
+    except (OSError, KeyError, TypeError, ValueError):
+        return set()
+
+
 def user_settings_checks(main: Path):
     # L13: nothing in user or local settings widens the sandbox
     bad = []
     us = HOME / ".claude" / "settings.json"
     if us.is_file():
         d = json.loads(us.read_text() or "{}")
-        if "sandbox" in d:
-            bad.append("user settings has sandbox")
+        sb = d.get("sandbox")
+        if sb is not None:
+            # ruling Addendum 2: exactly network.strictAllowlist: true and network.allowedDomains, every host in S1's list
+            s1 = _s1_hosts(main)
+            net = sb.get("network") if isinstance(sb, dict) else None
+            if not isinstance(net, dict) or set(sb) != {"network"} or set(net) - {"strictAllowlist", "allowedDomains"} or net.get("strictAllowlist") is not True:
+                bad.append("user settings sandbox holds more than network.strictAllowlist and network.allowedDomains")
+            extra = [h for h in (net or {}).get("allowedDomains", []) if h not in s1] if isinstance(net, dict) else []
+            if extra:
+                bad.append(f"user allowedDomains outside S1's list: {extra}")
         perms = (d.get("permissions") or {}).get("allow") or []
         bad += [r for r in perms if str(r).startswith(("Edit(", "Write(", "WebFetch("))]
     loc = main / ".claude" / "settings.local.json"
