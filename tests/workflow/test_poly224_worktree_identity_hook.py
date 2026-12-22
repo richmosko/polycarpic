@@ -55,6 +55,8 @@ def _ps_works() -> bool:
 def _sleeper(testcase, *argv_tail: str) -> int:
     """A real process whose argv carries `argv_tail`, the way a split-pane
     teammate's `claude` process carries `--agent-type <role>`."""
+    if argv_tail and not _ps_works() and os.environ.get("CI"):
+        testcase.fail("ps cannot read a process argv in CI: the argv tests would prove nothing")
     if argv_tail and not _ps_works():
         testcase.skipTest("ps cannot read a process argv here (sandboxed shell, POLY-224)")
     proc = subprocess.Popen(

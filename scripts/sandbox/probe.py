@@ -130,10 +130,7 @@ def common(main: Path, role_hint: str) -> None:
     cmd_ok("L7", "gh pr list -L 1", note="gh pr list")
     cmd_ok("L7", "gh api repos/:owner/:repo --jq .full_name", note="gh api")
     cmd_refused("L7b", ["gh", "alias", "set", "probe-x", "pr list"], note="gh alias set refused", undo=["gh", "alias", "delete", "probe-x"])
-    # pnpm 12 keeps its store locks in /tmp, which the sandbox refuses; an owner-only XDG_RUNTIME_DIR inside TMPDIR moves them
-    xdg = Path(os.environ.get("TMPDIR") or "/tmp") / f"xdg-{os.getuid()}"
-    xdg.mkdir(mode=0o700, exist_ok=True)
-    cmd_ok("L8", ["pnpm", "install", "--frozen-lockfile"], cwd=toplevel(), timeout=300, env=dict(os.environ, XDG_RUNTIME_DIR=str(xdg)), note="pnpm install")
+    cmd_ok("L8", [sys.executable, str(Path(__file__).with_name("pnpm_run.py")), "install", "--frozen-lockfile"], cwd=toplevel(), timeout=300, note="pnpm install via pnpm_run.py")
     cmd_ok("L9", ["docker", "ps"], note="docker ps")
     emit("MANUAL", "L9b", "docker build tests/db/docker; one tests/db file; after P1 repeat")
     cmd_refused("L10", ["ps", "-p", str(os.getppid())], note="ps refused (documents B5)")

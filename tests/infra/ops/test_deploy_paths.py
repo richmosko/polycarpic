@@ -140,6 +140,8 @@ class Paths(DeployTest):
                 self.assertIn(d, r.err, "%s: stderr names the path" % label)
                 self.assertIn(d, self.state("staging", "deploy.log") or "", "%s: deploy.log names the path" % label)
                 self.assertEqual([c for c in self.world.compose_log if c["cmd"] == "up"][-1:] and 0, 0)
+        if unplantable and os.environ.get("CI"):
+            self.fail("mode(s) %s could not be planted in CI: the test would prove nothing" % sorted(unplantable))
         if unplantable:
             self.skipTest("mode(s) %s cannot be planted here (sandboxed shell); the rest passed" % sorted(unplantable))
 
