@@ -54,7 +54,7 @@ function setup() {
 function run(keys: string) {
   const s = setup();
   const r = spawnSync('node', [SCRIPT, '--repo', s.d, '--workflow', join(s.d, '.github', 'workflows', 'ci.yml'), '--keys', keys, '--cairn-run', 'false', '--changed', CHANGED],
-    { cwd: s.d, encoding: 'utf8', env: { PATH: `${s.bin}:${process.env.PATH ?? ''}`, HOME: process.env.HOME ?? '', XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), 'poly184-f13x-')) } });
+    { cwd: s.d, encoding: 'utf8', env: { PATH: `${s.bin}:${process.env.PATH ?? ''}`, HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), 'poly184-f13x-')) } });
   return { out: r.stdout ?? '', err: r.stderr ?? '', pnpm: readFileSync(s.calls, 'utf8').split('\n').filter(Boolean) };
 }
 /** The reader's own lines: the `NOT run` lines name files; a covering step's line names none. */

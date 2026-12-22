@@ -26,7 +26,7 @@ const realStep = () => {
 const PIN = /^\s*V=(\d+\.\d+\.\d+)\s*$/m.exec(realStep().run)?.[1] ?? '';
 
 const exec = (args: string[], cwd: string, env: Record<string, string>) =>
-  { const r = spawnSync('node', [SCRIPT, ...args], { cwd, encoding: 'utf8', env: { HOME: process.env.HOME ?? '', ...env } }); return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' }; };
+  { const r = spawnSync('node', [SCRIPT, ...args], { cwd, encoding: 'utf8', env: { HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', XDG_CACHE_HOME: join(cwd, '.cache'), ...env } }); return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' }; };
 
 /** A directory of fake tools. `gitleaks` reports `version` and exits `exitCode`; every call is recorded under `rec`. `curl` and `wget` only record that they were called. */
 function fakeTools(opts: { version: string | null; exitCode?: number }) {
@@ -91,7 +91,7 @@ const text = (r: { out: string; err: string }) => `${r.out}\n${r.err}`;
 
 describe('pre-pr secret scan (P11): the plan', () => {
   const planRows = (workflow?: string) => {
-    const r = spawnSync('node', [SCRIPT, '--plan', '--keys', 'node,layers,db,image,ci,e2e,backup,provision,deploy', '--cairn-run', 'true', ...(workflow ? ['--workflow', workflow] : [])], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' } });
+    const r = spawnSync('node', [SCRIPT, '--plan', '--keys', 'node,layers,db,image,ci,e2e,backup,provision,deploy', '--cairn-run', 'true', ...(workflow ? ['--workflow', workflow] : [])], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp' } });
     return { r, row: (r.stdout ?? '').split('\n').map((l) => l.split('\t')).find((c) => c[1] === 'guard' && c[2] === STEP) };
   };
   const fixture = (edit: (run: string) => string): string => {
@@ -114,7 +114,7 @@ describe('pre-pr secret scan (P11): the plan', () => {
   });
   it('a step with no V= line, or two V= lines, is refused with exit 2, naming the step  [red if: the pin is guessed or the first line wins]', () => {
     for (const [what, edit] of [['no V=', (r: string) => r.replace(/^\s*V=\S+\n/m, '')], ['two V=', (r: string) => r.replace(/^(\s*)V=(\S+)\n/m, '$1V=$2\n$1V=1.2.3\n')]] as const) {
-      const r = spawnSync('node', [SCRIPT, '--plan', '--keys', 'node', '--cairn-run', 'true', '--workflow', fixture(edit)], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' } });
+      const r = spawnSync('node', [SCRIPT, '--plan', '--keys', 'node', '--cairn-run', 'true', '--workflow', fixture(edit)], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp' } });
       expect([what, r.status]).toEqual([what, 2]);
       expect(r.stderr, what).toContain(STEP);
     }
@@ -128,7 +128,7 @@ describe('pre-pr secret scan (P11): the plan', () => {
     ] as const) {
       const f = fixture(edit);
       expect(readFileSync(f, 'utf8'), `${what}: the fixture changed something`).not.toBe(readFileSync(wfPath('ci.yml'), 'utf8'));
-      const r = spawnSync('node', [SCRIPT, '--plan', '--keys', 'node', '--cairn-run', 'true', '--workflow', f], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' } });
+      const r = spawnSync('node', [SCRIPT, '--plan', '--keys', 'node', '--cairn-run', 'true', '--workflow', f], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp' } });
       expect([what, r.status]).toEqual([what, 2]);
       expect(r.stderr, what).toContain(STEP);
     }

@@ -42,7 +42,7 @@ function setup() {
 function run(keys: string) {
   const s = setup();
   const r = spawnSync('node', [SCRIPT, '--repo', s.d, '--workflow', join(s.d, '.github', 'workflows', 'ci.yml'), '--keys', keys, '--cairn-run', 'false', '--changed', '.github/workflows/build.yml'],
-    { cwd: s.d, encoding: 'utf8', env: { PATH: `${s.bin}:${process.env.PATH ?? ''}`, HOME: process.env.HOME ?? '', XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), 'poly184-covx-')) } });
+    { cwd: s.d, encoding: 'utf8', env: { PATH: `${s.bin}:${process.env.PATH ?? ''}`, HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), 'poly184-covx-')) } });
   return { out: r.stdout ?? '', err: r.stderr ?? '', pnpm: readFileSync(s.calls, 'utf8').split('\n').filter(Boolean) };
 }
 const readerRuns = (pnpm: string[]) => pnpm.filter((c) => /vitest run .*tests\/ci\/f1-direct\.test\.ts/.test(c));

@@ -17,7 +17,7 @@ function idWith(reply: string, code: number): string {
   writeFileSync(join(bin, 'docker'), `#!/bin/sh\nprintf '%s\\n' '${reply}'\nexit ${code}\n`);
   chmodSync(join(bin, 'docker'), 0o755);
   const r = spawnSync('node', ['--input-type=module', '-e', `import { imageIdOf } from ${JSON.stringify(SCRIPT)}; process.stdout.write(JSON.stringify(imageIdOf('polycarpic:ci')));`],
-    { encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH ?? ''}`, HOME: process.env.HOME ?? '' } });
+    { encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH ?? ''}`, HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp' } });
   expect(r.status, r.stderr).toBe(0);
   return JSON.parse(r.stdout);
 }

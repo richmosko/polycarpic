@@ -25,7 +25,7 @@ function repo(lint: { name: string; run: string }[], cairn: { name: string; run:
 const run = (d: string) => {
   if (!existsSync(SCRIPT)) throw new Error('infra/ci/pre-pr.mjs does not exist');
   const r = spawnSync('node', [SCRIPT, '--repo', d, '--workflow', join(d, '.github', 'workflows', 'ci.yml'), '--keys', 'node', '--cairn-run', 'false', '--no-install'],
-    { cwd: d, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', XDG_CACHE_HOME: join(d, '.cache') } });
+    { cwd: d, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', XDG_CACHE_HOME: join(d, '.cache') } });
   return { code: r.status, text: `${r.stdout}\n${r.stderr}` };
 };
 
@@ -72,7 +72,7 @@ describe('pre-pr reports every failure in one run', () => {
   it('P10: a step sees no CI variable, even when the caller has CI=true  [red if: CI is set or inherited, so Linux-only suites throw instead of skipping on a Mac]', () => {
     const d = repo([{ name: 'Show CI', run: '[ -z "${CI+x}" ]' }]);
     const r = spawnSync('node', [SCRIPT, '--repo', d, '--workflow', join(d, '.github', 'workflows', 'ci.yml'), '--keys', 'node', '--cairn-run', 'false', '--no-install'],
-      { cwd: d, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', CI: 'true' } });
+      { cwd: d, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', CI: 'true' } });
     expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
     expect(r.stdout).toMatch(/pre-pr: green/);
   });

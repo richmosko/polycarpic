@@ -47,7 +47,7 @@ describe('P8 the cairn suite runs at the finish tier, and nothing else about its
 
 describe('finding 7 and 8: the leg guard and its clock', () => {
   const guard = (env: Record<string, string>) => {
-    const r = spawnSync('node', [join(ROOT, 'infra', 'ci', 'leg-budget.mjs')], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env } });
+    const r = spawnSync('node', [join(ROOT, 'infra', 'ci', 'leg-budget.mjs')], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', ...env } });
     return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
   };
   it('the skip marker with no end passes silently, with or without a start  [red if: a leg where no e2e test is affected goes red]', () => {

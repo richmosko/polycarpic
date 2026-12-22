@@ -401,7 +401,9 @@ Changed procedures and exceptions:
 
 - **Identity.** A `PostToolUse` hook on `EnterWorktree` (`.claude/hooks/worktree_identity.py`) writes the teammate's `user.name` and `user.email` outside the sandbox. The teammate reads them after `EnterWorktree`; if they are absent it sets them, and a refused set or a foreign value stops it (worktree protocol block).
 
-- **`pnpm install`.** The pnpm store and cache folders are writable (`filesystem.allowWrite`).
+- **`pnpm install`.** The pnpm store and cache folders are writable (`filesystem.allowWrite`). pnpm 12 keeps its store locks in `/tmp`, which the sandbox refuses: run every pnpm command that installs or runs a script through `scripts/sandbox/pnpm_run.py <pnpm args>`, which sets an owner-only `XDG_RUNTIME_DIR` under `$TMPDIR` for that one command.
+
+- **`pnpm pre-pr`.** `XDG_CACHE_HOME=$TMPDIR/xdg-cache scripts/sandbox/pnpm_run.py pre-pr [--keys …]`. `$TMPDIR` carries the clean checkout and step logs; `XDG_CACHE_HOME` moves the kept failure logs and the actionlint cache off `~/Library/Caches`, which is refused. The clean checkout is a `git worktree add` into `.git/worktrees`: refused in a teammate's shell, so a teammate runs `--plan` only and the lead runs the full check (unmeasured in the lead's shell).
 
 - **`gh`.** Runs sandboxed; `enableWeakerNetworkIsolation` opens the TLS trust service it needs. No `excludedCommands` entry is ever added for `gh`, `ssh` or any command a teammate can steer.
 

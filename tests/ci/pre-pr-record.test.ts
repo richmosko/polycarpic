@@ -69,7 +69,7 @@ function fixture(o: Opts = {}): Fx {
 }
 function run(fx: Fx, args: string[] = [], env: Record<string, string> = {}, cwd = fx.dir) {
   const base = ['--keys', 'layers', '--cairn-run', 'true', '--no-install'];
-  const r = spawnSync('node', [SCRIPT, ...base, ...args], { cwd, encoding: 'utf8', env: { PATH: `${fx.docker}:${process.env.PATH ?? ''}`, HOME: process.env.HOME ?? '', XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), 'poly184-xdg-')), ...env } });
+  const r = spawnSync('node', [SCRIPT, ...base, ...args], { cwd, encoding: 'utf8', env: { PATH: `${fx.docker}:${process.env.PATH ?? ''}`, HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), 'poly184-xdg-')), ...env } });
   return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
 const recordPath = (fx: Fx) => join(fx.gitdir, 'pre-pr-record.json');
@@ -115,7 +115,7 @@ describe('A4 writer: when a record is written (S11, F6, F7)', () => {
   for (const v of ['false', 'ledger'])
     it(`--cairn-run ${v}: the suite did not run, no record  [red if: a record says the suite passed when it was not run]`, () => {
       const fx = fixture();
-      const r = spawnSync('node', [SCRIPT, '--keys', 'layers', '--cairn-run', v, '--no-install', '--no-image'], { cwd: fx.dir, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), 'x-')) } });
+      const r = spawnSync('node', [SCRIPT, '--keys', 'layers', '--cairn-run', v, '--no-install', '--no-image'], { cwd: fx.dir, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), 'x-')) } });
       expect(r.status === null).toBe(false);
       expect(existsSync(recordPath(fx))).toBe(false);
     });
