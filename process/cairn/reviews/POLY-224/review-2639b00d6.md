@@ -33,3 +33,24 @@ Range `7011a379e..2639b00d6`, over `infra/ops/install.sh`, `scripts/sandbox/**`,
 5. **Files to raise (lead):** POLY-269 is the box-side content check. The `pre-pr` clean-checkout clone has its own issue, under Addendum 7's condition.
 
 Verdict: **pass, on F1.** F1 is a text change in two files. N1 to N3 are small and recommended; N3's pin is the condition for the one CI skip.
+
+## Delta read: 2563529b8 (devops-224's closing batch)
+
+Range `bee4f3400..2563529b8`: `install.sh`, WORKFLOW's `pnpm pre-pr` bullet, `pre-pr-checkout.md`, and `apps/web/tests/e2e/chromium-gate.ts`, `chromium-skipped.spec.ts`, `apps/web/playwright.config.ts`. Read only; no run.
+
+| Item | Result | Evidence |
+|---|---|---|
+| F1 | **closed.** The full `pre-pr` runs from the Principal's own terminal, on a reviewed sha the lead names, with `TMPDIR` and `XDG_CACHE_HOME` under `temp/` made at 0700. A `!` line carries the same prefixes after `! echo $TMPDIR` is read. | WORKFLOW `pnpm pre-pr`; `pre-pr-checkout.md` |
+| N1 | **closed.** `mktemp -d "$tmp_base/…"`, the checked path | `install.sh` |
+| N2 | **closed.** `/tmp/claude*` arm added | `install.sh` |
+| N3 | **closed at 50d8052c0.** A text pin that runs everywhere holds the guard's one `case` line with all three arms (`/private/tmp/claude*`, `/tmp/claude*`, `"$repo"/*`), each exiting 2, before the first `git`, `repo_git` or `ssh`. The `/tmp/claude*` arm runs for real on CI's Linux runner. The macOS arm's real-folder test is the one named skip in CI. | `test_install_tmp_guard.py` `InstallTempGuardText`, `test_temp_folder_under_tmp_claude_is_refused` |
+| e2e gate pins (Add. 12, 13) | **hold.** `decide()` truth table: refusal skips only when sandboxed with `CI` unset, any other launch failure runs, an ok probe runs in every state; a preset `E2E_GATE_*` is inert with `CI` set and outside the sandbox; no `E2E_GATE` name under `apps/web`; skip mode has no web server | `tests/ci/e2e-chromium-gate.test.ts` @ 50d8052c0 |
+| Addendum 12 | **holds.** `decide()` skips only on the Mach refusal with the sandbox detected and `CI` unset, and throws naming the cause on the refusal with `CI` set or no sandbox. A launch that works, fails another way or times out goes to `run`, so the suite fails on its own. In skip mode the config runs only `chromium-skipped.spec.ts` (one named skip) and starts no web server or containers. | `chromium-gate.ts` `decide`, `probeChromium`; `playwright.config.ts` |
+| Addendum 13 | **holds.** No environment variable carries the answer: each process probes and decides itself. `TEST_WORKER_INDEX` only chooses who prints the notice. If the runner and a worker ever disagree, their projects differ and Playwright fails, which is loud and not a skip. | `skipThisRun` |
+
+Notes, none blocking:
+- `mkdir -p -m 700 temp/tmp …` sets the mode only on a folder it creates; an existing `temp/tmp` keeps its mode. Only the lead's shell and the Principal can write the main checkout, so this opens nothing.
+- Addendum 6's measurement is still open: that a main-checkout test run (vitest, `run_tests.py`) collects nothing from the clean checkout under `temp/tmp`. Read it at the Principal's first full `pre-pr` run.
+- The e2e job's 0-skips evidence needs a CI run on the new tip.
+
+Verdict: **pass at 50d8052c0.** F1 and N1 to N3 are closed, and Addenda 2 to 13 are met. Pending only the CI run on that tip: 0 skips in every gated file, apart from N3's one named macOS-arm skip.
