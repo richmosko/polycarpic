@@ -204,3 +204,10 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - E2 may also run as a `!` command under the PDF export's conditions, when the lead's local pre-PR exception for new pages applies.
 - E3: `rssMiB` stops crashing on a refused `ps`.
 - `secret-env.ts`: no objection. Detail: `stage2-breaks.md`, last section.
+
+## Addendum 6 (pre-pr in the sandbox, e7acc2fb0)
+
+- Test-env change (`TMPDIR` passed to the child; the gitleaks `XDG_CACHE_HOME`): accepted.
+- WORKFLOW's `pnpm pre-pr` line changes. Run it from the main checkout root as `TMPDIR="$PWD/temp/tmp" XDG_CACHE_HOME="$PWD/temp/xdg-cache" scripts/sandbox/pnpm_run.py pre-pr …`, with both folders created at mode 0700 first. The reason: `$TMPDIR` is shared by every sandboxed session of this user in every project, so the clean checkout and the actionlint binary staged there could be changed before the lead's shell runs them.
+- Measure at the first run whether `git worktree add` under `temp/tmp` works, and whether a main-checkout test run collects nothing from there. If either fails, the fallback is a `!` command, never the shared `$TMPDIR`.
+- Rule: nothing a sandboxed shell executes is staged in the shared `$TMPDIR`. Detail: `stage2-breaks.md`, last section.
