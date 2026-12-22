@@ -81,3 +81,16 @@ qa's red pins are 0812f897b; devops's fix is dd9bde52b (`ci_unittest.py`, `run_t
 **N6 (follow-up issue, not this PR):** a failed child's printed output, and any CI step that prints test output (vitest included), turns a line starting with `::` into a workflow command. That was so before c8c00ef40, and the collect path does not make it worse: it removes only well-formed `@@annot@@` lines and prints them back escaped. The fix is to wrap printed test output in GitHub's `::stop-commands::<random token>` … `::<token>::`. A line split by a character Python's `splitlines` breaks on (`\r`, `\x1c`) is printed unchanged, which is the same N6 class.
 
 Verdict on this delta: **pass.** N4 and N5 are closed. The CI run on dd9bde52b is the lead's.
+
+## Delta read: 0303a3ddf..f259f44a7
+
+Read only. CI run 51192981510 is the lead's.
+
+- **599e4b0f0 (qa):** `ops-wiring.test.ts` pins the ops step's exact run line, with the `PYTHONPATH=scripts/cairn/ci_hooks ` prefix. That matches c8c00ef40's `ci.yml`. Holds.
+- **f259f44a7 (devops):** `_annotating()` is `GITHUB_ACTIONS` and `(SCRIPT_DIR / "ci_hooks").is_dir()`, with `SCRIPT_DIR = Path(__file__).resolve().parent`. **Holds; it cannot be steered elsewhere.**
+  - Both import sites take the module from that one folder. The runner inserts `SCRIPT_DIR/ci_hooks` at `sys.path[0]` before `import ci_unittest`. A child gets that same resolved path first on its `PYTHONPATH`, and its `sitecustomize` puts its own folder at `sys.path[0]` before its own import.
+  - The test reads no environment variable or argument for the folder.
+  - A copy of `run_tests.py` without `ci_hooks/` beside it runs as before, unannotated. That fails safe: output only, and exit codes are unchanged (an earlier delta read).
+  - A foreign `ci_unittest` could load only from a module already in `sys.modules`, or from a `sitecustomize` placed earlier on the path. Either needs control of CI's environment or a committed file, which is already code execution in CI and goes through review.
+
+Verdict on this delta: **pass.**
