@@ -226,3 +226,10 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **CI evidence:** `@poly/parser` and `@poly/import` with 0 skips.
 - **No standing `!` run per parser or import PR:** it would run unreviewed code unsandboxed, and CI's Linux runner is the platform that counts.
 - Detail: `stage2-breaks.md`, last section.
+
+## Addendum 9 (CI logs)
+
+- No host is added. `*.blob.core.windows.net` is refused: it covers every Azure storage account, which makes it an upload route from every sandboxed project. `results-receiver.actions.githubusercontent.com` alone is refused as well: it fetches no log while the blob host is closed.
+- **First read, sandboxed:** the runs `jobs` API and the check-run `annotations` API, on `api.github.com`.
+- **Full log:** one `!` command for the Principal, `gh run view <id> --log-failed > temp/ci-<id>.log`. The file is never committed.
+- Detail: `stage2-breaks.md`, last section.

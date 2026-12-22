@@ -104,3 +104,13 @@ Ruled form: the lead's sandboxed pre-pr keeps its temp files and cache inside it
 - The CI evidence at that push shows `@poly/parser` and `@poly/import` with 0 skips.
 
 **Item 3 (a `!` run before each PR touching `apps/parser/` or `packages/import/`): not ruled.** It would run teammate code outside the sandbox before review, which R-SBX-5 limits to code already pulled and reviewed. It also proves nothing CI does not. The parser runs on Linux in production, and CI's Linux runner is the platform that counts for SC5 and SC7, not macOS. CI on the PR is the proof. If the lead wants a local run anyway, it follows the PDF export's conditions (main checkout, a sha the lead has pulled and named, after the diff's review), as a one-off, not a standing step.
+
+## CI logs under `strictAllowlist` (devops-224, measured)
+
+`gh run view --log[-failed]` asks `api.github.com` (allowed), which redirects to a pre-signed URL on `results-receiver.actions.githubusercontent.com` (refused), and the log itself sits on an Azure blob shard (`productionresultssa8.blob.core.windows.net`, the lead's reading).
+
+Ruling: **the full log is a `!` read; no host is added.**
+- `*.blob.core.windows.net` is refused. It matches every Azure storage account in the world, so any sandboxed command, in every project (the list is user-wide), could upload anything it reads to an account the attacker owns. A single shard name is not stable, so no exact entry works either.
+- `results-receiver.actions.githubusercontent.com` alone is refused too. It gets no log while the blob host stays closed, and it is one more upload endpoint on the user-wide list for no gain.
+- First read, sandboxed, `api.github.com` only: `gh api repos/{owner}/{repo}/actions/runs/<id>/jobs` (the failed job and step) and `gh api repos/{owner}/{repo}/check-runs/<job_id>/annotations` (the `::error` lines most failing steps print; whether ours do is unmeasured). Often enough to act on.
+- Full log: the lead hands the Principal one `!` command from the main checkout, `gh run view <id> --log-failed > temp/ci-<id>.log`, then reads the file. A CI log can echo environment values and fixture secrets, so the file stays in `temp/` and is never committed (gitleaks would also trip on it).
