@@ -262,3 +262,10 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **No cache variable is permitted.** The gate reads and writes no environment variable of its own. The runner and each worker probe Chromium themselves and decide from that probe, the sandbox check and `CI` (devops's form at a6997feb1). The reason: a cache read from the environment is a skip switch that a `!` line or a CI `env:` line could set, the reach Addendum 10 ruled out.
 - **A refusal with `CI` set, or outside the sandbox, fails the run, naming the cause.** One Chromium launch per process is an accepted cost.
 - **Pins (qa):** no `E2E_GATE` name appears anywhere under `apps/web`. A preset `E2E_GATE_SKIP=1` with `CI` set does not skip and fails with the refusal message.
+
+## Addendum 14 (host list: the Principal's option A)
+
+- **Option A is the standing ruling.** That replaces Addendum 2's recommendation of B, which stays on the record in `strict-allowlist.md` § 3. `strictAllowlist` stays on, and the user list holds `github.com`, `api.github.com`, `registry.npmjs.org` and `staging.polycarpic.com`.
+- **The Principal's reason** is in `strict-allowlist.md` § 6.
+- **Unchanged:** L13 (every user host in S1's list, so staging passes) and `L6 staging https`.
+- **SECURITY C-99 already describes this state** (the user-wide host list, an open limit), so there is no edit.

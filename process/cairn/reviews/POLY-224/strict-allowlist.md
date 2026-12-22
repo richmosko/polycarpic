@@ -44,3 +44,7 @@ For an attacker who controls a sandboxed shell in such a project (a malicious de
 ## 5. Probe L13 is now wrong
 
 L13 fails on any `sandbox` key in user settings, so it reads FAIL with P2 in place. Re-ruled in Addendum 2 (`ruling.md`).
+
+## 6. The Principal's choice (2026-12-22): option A
+
+The Principal chose **A**: keep `strictAllowlist`, and the user list stays at the four hosts, `staging.polycarpic.com` included. They were given § 2's mechanism and reach first. Their reason, as relayed by the lead: the lead's unattended staging HTTPS check after a deploy is a common flow, and B's gain is small against one paste per check. seceng's recommendation was B, as given in § 3, and stays on the record. Standing state: staging is reachable from every sandboxed project on this Mac. SECURITY C-99 already states this, and it stays an open limit until the P3 sign-off moves the limits to accepted risks with the Principal's own rationale. Probe L13 and `L6 staging https` are unchanged.
