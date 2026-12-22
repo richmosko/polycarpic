@@ -114,3 +114,13 @@ Ruling: **the full log is a `!` read; no host is added.**
 - `results-receiver.actions.githubusercontent.com` alone is refused too. It gets no log while the blob host stays closed, and it is one more upload endpoint on the user-wide list for no gain.
 - First read, sandboxed, `api.github.com` only: `gh api repos/{owner}/{repo}/actions/runs/<id>/jobs` (the failed job and step) and `gh api repos/{owner}/{repo}/check-runs/<job_id>/annotations` (the `::error` lines most failing steps print; whether ours do is unmeasured). Often enough to act on.
 - Full log: the lead hands the Principal one `!` command from the main checkout, `gh run view <id> --log-failed > temp/ci-<id>.log`, then reads the file. A CI log can echo environment values and fixture secrets, so the file stays in `temp/` and is never committed (gitleaks would also trip on it).
+
+## install.sh guard: no override (lint-poly99 red on 2159fe7d2)
+
+Ruling: **the guard takes no switch. `POLY_INSTALL_TMP_OK` goes, and it does not join `ALLOW`.**
+- **Why:** the guard protects the Principal's real run, the one whose temp files become root code on the box. An environment variable that turns it off is one line in a `!` command the lead hands over. That command can carry text a teammate wrote, and a teammate is exactly who the guard stands against. B-2's rule that `infra/ops` reads no test-only variable exists for this reason, and `ALLOW` is for keys of root-owned env files, which this is not. POLY-269, the box-side content check, is the real close. Once it lands, the temp folder holds no trust and the guard can be removed whole; it is not weakened before then.
+- **The tests (devops-224 builds, qa-224 pins):**
+  - Refusal tests run wherever they can. Locally under the sandbox, `install.sh` with the session's own `TMPDIR` (under `/private/tmp/claude-…`) must exit 2 with the guard's message, before any git or ssh. In CI, a `TMPDIR` inside the checkout must exit 2 the same way: the repo arm. Neither arm skips anywhere it can be planted.
+  - Tests that need `install.sh` to get past the guard skip locally by the pinned rule. They skip only when the guard's own exit 2 and message are seen and `CI` is unset; with `CI` set the same result fails, naming the cause. They run in CI, where `TMPDIR` is outside both arms. The CI evidence shows them with 0 skips (the `provision` job runs `tests/infra/ops`).
+  - lint-poly99 stays as it is and goes green once the variable is gone.
+- **Cost:** the install tests do not run in a sandboxed shell. They were already broken there (22 ops errors on POLY-268), and CI is their proof.

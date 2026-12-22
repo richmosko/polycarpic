@@ -233,3 +233,10 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **First read, sandboxed:** the runs `jobs` API and the check-run `annotations` API, on `api.github.com`.
 - **Full log:** one `!` command for the Principal, `gh run view <id> --log-failed > temp/ci-<id>.log`. The file is never committed.
 - Detail: `stage2-breaks.md`, last section.
+
+## Addendum 10 (install.sh guard override)
+
+- **`POLY_INSTALL_TMP_OK` is removed. It does not join `ALLOW`. The guard has no switch.** It protects the Principal's real run, where the temp files become root code on the box. An env override is one line in a `!` command a teammate could have written. POLY-269 removes the need for the guard; nothing weakens it before then.
+- **Refusal tests:** they run wherever they can. Locally under the sandbox, the session's `TMPDIR` must give exit 2. In CI, a `TMPDIR` inside the checkout must give exit 2.
+- **Tests that need to get past the guard:** they skip locally only on the guard's own exit 2 and message, with `CI` unset, and fail with `CI` set. They run in CI with 0 skips.
+- lint-poly99 is unchanged. Detail: `stage2-breaks.md`, last section.
