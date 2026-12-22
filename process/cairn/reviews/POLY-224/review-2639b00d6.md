@@ -54,3 +54,18 @@ Notes, none blocking:
 - The e2e job's 0-skips evidence needs a CI run on the new tip.
 
 Verdict: **pass at 50d8052c0.** F1 and N1 to N3 are closed, and Addenda 2 to 13 are met. Pending only the CI run on that tip: 0 skips in every gated file, apart from N3's one named macOS-arm skip.
+
+## Delta read: e03a5c2c3 and c8c00ef40 (L13 log hosts; Python `::error` annotations in CI)
+
+Read only; no run. CI on c8c00ef40 is the lead's.
+
+**e03a5c2c3 (L13): holds Addendum 15.** qa-224's red pins at 3dfe22151 carry the near misses.
+
+**c8c00ef40, `scripts/cairn/ci_hooks/` and `run_tests.py`: pass, with two hardening notes.**
+- **`GITHUB_ACTIONS` switches output only.** `install()` swaps in a `TextTestResult` subclass whose four overrides call `super()` first and only append to `annots`. `run()` returns the same result object, so `wasSuccessful()` and the exit codes of `unittest.main` and `-m unittest` are unchanged. In `run_tests.py`, pass and fail still come from the child's return code and its `Ran`/`OK|FAILED` lines. The only lines the runner removes start with `@@annot@@ `, so a summary line cannot be removed that way. No guard or skip rule reads `GITHUB_ACTIONS`: the sandbox gates read `CI`. A local shell that sets it gains annotation lines on stderr, nothing else.
+- **Workflow-command injection through title or message: closed in `render()`.** It escapes data (`%`, CR, LF) and properties (`:` and `,` too) as GitHub specifies, so a test name or traceback line cannot end the `::error` line early or start another command. Any code under test can already print any workflow command to the log directly, and this adds no new channel for that.
+- **N4 (hardening, recommended):** `run_tests.py` trusts the shape of a collected `@@annot@@` line. `render()` writes `line={line}` unescaped, so a forged line from a test or its subject, such as `["f", "1::stop-commands::x", "t", "m"]`, puts raw text into a workflow command. It is not a new capability, but the fix is cheap. Accept a collected line only if it is a JSON list of exactly `[str, int, str, str]`; otherwise leave it in the output as plain text. `render()` should also print `line=` as `int(line)`. One red test with a forged line.
+- **N5 (correctness, not security):** in CI, `PYTHONPATH` and `POLY_ANNOT_COLLECT` are inherited by every Python process a test spawns. A test that runs a nested `python3 -m unittest` or `run_tests.py` as its subject gets the hook as well. Its fixture failures (tests meant to fail) then come back as `@@annot@@` lines that the outer runner reports as real failing tests, and its stderr differs between CI and local. Either collect only in the runner's direct children (the runner passes its pid, and the hook checks `os.getppid()`), or strip both variables from subprocess environments in the tests that run unittest as a subject. Processes run with `python3 -I` (the box install) ignore `PYTHONPATH` already.
+- The hook's `sitecustomize` replaces any distribution `sitecustomize` for those processes in CI only. That is harmless on the runner.
+
+Verdict on this delta: **pass.** N4 and N5 are recommended and do not block, since neither changes an exit code or opens a channel CI code lacks today.
