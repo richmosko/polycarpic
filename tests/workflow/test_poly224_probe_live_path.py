@@ -19,7 +19,7 @@ no live command (gh, docker, curl, ssh, git) runs on any machine.
 The tests do not judge PASS or FAIL: the fakes' answers are arbitrary.
 They assert the run ends with exit 0 or 1, every printed line is a
 `PASS|FAIL|MANUAL <id>` line, and, across both modes, every L/T id of
-ruling § 6 is emitted (not only named in the source).
+probe.py names in a check call is emitted (a check line no run reaches is dead).
 """
 from __future__ import annotations
 
@@ -38,7 +38,6 @@ import workflow_helpers
 
 ROOT = workflow_helpers.REPO_ROOT
 PROBE = ROOT / "scripts" / "sandbox" / "probe.py"
-RULING = ROOT / "process" / "cairn" / "reviews" / "POLY-224" / "ruling.md"
 LINE = re.compile(r"^(PASS|FAIL|MANUAL) ([LTS]\d+[a-z]?)( .*)?$")
 
 
@@ -49,18 +48,11 @@ def _load_probe():
     return module
 
 
-def _ruling_probe_ids() -> list:
-    text = RULING.read_text(encoding="utf-8")
-    section = text.split("## 6. Proofs", 1)[1].split("\n## ", 1)[0]
-    ids = []
-    for line in section.splitlines():
-        cells = line.split("|")
-        if not line.startswith("|") or len(cells) < 4:
-            continue
-        for found in re.findall(r"\*\*([LT]\d+b?)\*\*", cells[3]):
-            if found not in ids:
-                ids.append(found)
-    return ids
+def _source_probe_ids() -> set:
+    """Every check id probe.py names in an emit/expect/cmd call. The ruling's ids are matched against the source by
+    test_poly224_probe.py (a ledger test); this file reads no ledger file, so it stays out of LEDGER_TESTS."""
+    src = PROBE.read_text(encoding="utf-8")
+    return set(re.findall(r'(?:emit\(\s*"(?:PASS|FAIL|MANUAL)"|emit\("FAIL" if \w+ else "PASS"|emit\("PASS" if [^\n]+? else "FAIL"|expect_ok\(|expect_refused\(|cmd_ok\(|cmd_refused\()\s*,?\s*"([LTS]\d+[a-z]?)"', src))
 
 
 def _signature_checked(real, answer):
@@ -136,14 +128,14 @@ class ProbeLivePathTests(unittest.TestCase):
         lines = self._assert_complete("teammate")
         self.assertTrue(any(l.split()[1] == "L13" for l in lines), "teammate mode reaches L13")
 
-    def test_both_modes_emit_every_ruling_id(self):
+    def test_both_modes_emit_every_id_the_source_names(self):
         emitted = set()
         for mode in ("lead", "teammate"):
             _, lines, _ = self._drive(mode)
             emitted |= {l.split()[1] for l in lines if LINE.match(l)}
-        missing = [i for i in _ruling_probe_ids() if i not in emitted]
-        self.assertEqual(missing, [], "ruling § 6: every L/T id is emitted by a live run of one mode")
-
+        named = _source_probe_ids()
+        self.assertGreaterEqual(len(named), 25, f"parsed {sorted(named)}")
+        self.assertEqual(sorted(named - emitted), [], "a check id in probe.py that no live run reaches")
 
 if __name__ == "__main__":
     unittest.main()
