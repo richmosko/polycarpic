@@ -30,13 +30,11 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 repo_git() { (cd -- "$repo" && git "$@"); }
 
 # The temp folder's files become root code on the box, so it must not be one a sandboxed session shares or writes freely (POLY-224): exit 2 before any git or ssh
-# when it resolves under /private/tmp/claude* or the repo. POLY_INSTALL_TMP_OK=1 is for the test harness only.
+# when it resolves under /private/tmp/claude* or the repo. There is no switch: a caller picks another TMPDIR.
 tmp_base=$(cd -- "${TMPDIR:-/tmp}" 2> /dev/null && pwd -P) || { echo "install.sh: TMPDIR is not a folder" >&2; exit 2; }
-if [ "${POLY_INSTALL_TMP_OK:-}" != 1 ]; then
-  case "$tmp_base/" in
-    /private/tmp/claude* | "$repo"/*) echo "install.sh: the temp folder $tmp_base is under a sandbox temp area or the repo; run it with TMPDIR outside them" >&2; exit 2 ;;
-  esac
-fi
+case "$tmp_base/" in
+  /private/tmp/claude* | "$repo"/*) echo "install.sh: the temp folder $tmp_base is under a sandbox temp area or the repo; run it with TMPDIR outside them" >&2; exit 2 ;;
+esac
 
 PATHS="infra/ops infra/backup infra/postgres/archive-wal.sh infra/postgres/pg_hba.prod.conf infra/postgres/pg_hba.staging.conf infra/provision.sh infra/provision-check.sh infra/postgres/gate-check.sh infra/postgres/gate-check.sql infra/operator/b2-capabilities.json infra/deploy/compose-allow.json infra/deploy/compose-version infra/deploy/gh-version infra/deploy/gh-sha256 infra/deploy/systemd infra/compose/prod.yml infra/compose/staging.yml infra/compose/edge.yml packages/db/sql/roles.sql"
 
