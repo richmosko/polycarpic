@@ -55,7 +55,7 @@ ssh_run() { # remote command (a fixed string)
 
 # sh gives a pipe its last command's status, so `git | ssh` would hide a failed git: both outputs are written out and git's status checked before
 # the first ssh. The box cannot tell a tar cut between two members from a whole one. (Committed files only, no secrets.)
-tmp=$(mktemp -d)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/polycarpic-install.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 git_to() { # file, git arguments
   out=$1; shift
