@@ -1,13 +1,15 @@
 """POLY-224 ruling Addendum 3 (install.sh accepted, interim guard) and Addendum 10 (no switch): infra/ops/install.sh exits 2, before
-any git or ssh, when the resolved temp folder is under /private/tmp/claude* or the repo, and it reads no POLY_INSTALL_* variable.
+any git or ssh, when the resolved temp folder is under /private/tmp/claude*, /tmp/claude* or the repo, and it reads no POLY_INSTALL_* variable.
 
 Each run copies install.sh into a throwaway tree (its `repo` is that tree's root) with a logging `git` and `ssh` first on PATH. A
 refusal asserts the exit code, the stderr text and that neither shim ran. The control (a temp folder outside both) asserts that the
 guard admits it: install.sh goes on and calls git. The throwaway tree lives under this checkout's temp/ (gitignored), so on a
 sandboxed Mac, where the default temp folder is itself under /private/tmp/claude, the control still has a folder outside both.
-The /private/tmp/claude arm needs a real folder there, so it runs on macOS only.
+The /private/tmp/claude arm needs a real folder there, so it runs on macOS only; review N3's text pin holds it in place in CI, and the
+/tmp/claude arm runs on Linux for real.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -84,6 +86,13 @@ class InstallTempGuard(unittest.TestCase):
         self.assertTrue(os.path.realpath(d).startswith("/private/tmp/claude"), d)
         self.assertRefused(d)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the /tmp/claude* arm is for a Linux laptop; on macOS /tmp resolves to /private/tmp")
+    def test_temp_folder_under_tmp_claude_is_refused(self):
+        d = Path(tempfile.mkdtemp(prefix="claude-poly224-", dir="/tmp"))
+        self.addCleanup(shutil.rmtree, str(d), True)
+        self.assertTrue(os.path.realpath(d).startswith("/tmp/claude"), d)
+        self.assertRefused(d)
+
     def test_control_a_temp_folder_outside_both_is_admitted(self):
         outside = self.base / "elsewhere"
         outside.mkdir()
@@ -127,7 +136,7 @@ class InstallInPlace(unittest.TestCase):
     def test_the_session_temp_folder_is_refused_exactly_when_it_is_a_sandbox_temp_area(self):
         session = os.path.realpath(os.environ.get("TMPDIR") or "/tmp")
         rc, err, calls = self.run_install(session)
-        if (session + "/").startswith("/private/tmp/claude") or (session + "/").startswith(str(REPO) + "/"):
+        if (session + "/").startswith(("/private/tmp/claude", "/tmp/claude")) or (session + "/").startswith(str(REPO) + "/"):
             self.assertEqual((rc, calls), (2, []), err)
             self.assertIn(GUARD_TEXT, err)
         else:
@@ -154,6 +163,23 @@ class InstallTempGuardHasNoSwitch(unittest.TestCase):
         self.assertEqual(hits, [], "no file outside the rulings names a POLY_INSTALL_* variable")
 
 
+class InstallTempGuardText(unittest.TestCase):
+    """Review N3 (review-2639b00d6.md): the /private/tmp/claude* arm runs only on macOS, so this text pin, which runs everywhere, holds
+    every arm in the guard's `case`, and the guard before install.sh's first git call."""
+
+    def test_the_guard_case_holds_every_arm_and_comes_before_the_first_git_call(self):
+        lines = (OPS / "install.sh").read_text().splitlines()
+        arm = [i for i, l in enumerate(lines) if l.lstrip().startswith("/private/tmp/claude*")]
+        self.assertEqual(len(arm), 1, "one guard arm line")
+        self.assertRegex(lines[arm[0]], r'^\s*/private/tmp/claude\* \| /tmp/claude\* \| "\$repo"/\*\) .*exit 2 ;;$')
+        self.assertEqual(lines[arm[0] - 1].strip(), 'case "$tmp_base/" in')
+        calls = [i for i, l in enumerate(lines) if re.search(r"\brepo_git\b", l) and not l.lstrip().startswith(("#", "repo_git()"))]
+        gits = [i for i, l in enumerate(lines) if re.search(r"(^|[;&|(]\s*|\$\()git\s", l.split("#")[0]) and "repo_git()" not in l]
+        ssh = [i for i, l in enumerate(lines) if re.search(r"(^|[;&|(]\s*|\$\()ssh\s", l.split("#")[0])]
+        first = min(calls + gits + ssh)
+        self.assertLess(arm[0], first, "the guard runs before line %d: %s" % (first + 1, lines[first].strip()))
+
+
 class InstallTestsSkipOnlyOnTheGuard(unittest.TestCase):
     """test_install.Install.install(): the guard's own exit 2 and message skip only with CI unset in a sandboxed shell; otherwise
     they fail the test naming the cause (the 253b220c8 form). Planted with a fake run result; the four states."""
@@ -170,6 +196,44 @@ class InstallTestsSkipOnlyOnTheGuard(unittest.TestCase):
                 mock.patch.object(ti.subprocess, "run", return_value=fake):
             try:
                 return ("ran", case.install())
+            except unittest.SkipTest as exc:
+                return ("skip", str(exc))
+            except AssertionError as exc:
+                return ("fail", str(exc))
+
+    def test_skips_only_when_sandboxed_and_ci_unset(self):
+        status, msg = self._state(sandboxed=True, ci=None)
+        self.assertEqual(status, "skip", msg)
+        self.assertIn("Addendum 10", msg)
+
+    def test_fails_naming_the_cause_otherwise(self):
+        for sandboxed, ci in ((True, "true"), (False, None), (False, "true")):
+            with self.subTest(sandboxed=sandboxed, ci=ci):
+                status, msg = self._state(sandboxed, ci)
+                self.assertEqual(status, "fail", msg)
+                self.assertIn("this is not a local sandboxed shell", msg)
+
+    def test_another_exit_2_is_returned_not_skipped(self):
+        status, got = self._state(sandboxed=True, ci=None, err="install.sh: bad host\n")
+        self.assertEqual((status, got[0]), ("ran", 2))
+
+
+class InstallPathTestsSkipOnlyOnTheGuard(unittest.TestCase):
+    """test_install_path.ByPath.run_from(): the same rule (901ada198). GitFailure goes through test_install's install(), pinned above."""
+
+    def _state(self, sandboxed, ci, rc=2, err="install.sh: the temp folder /x " + GUARD_TEXT + "\n"):
+        import test_install as ti
+        import test_install_path as tp
+        env = {k: v for k, v in os.environ.items() if k != "CI"}
+        if ci is not None:
+            env["CI"] = ci
+        case = tp.ByPath("run")  # an instance only: setUp never runs
+        case.bin, case.log, case.repo = Path("/nonexistent"), Path("/nonexistent"), Path(".")
+        fake = subprocess.CompletedProcess([], rc, "", err)
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(ti, "_sandboxed", return_value=sandboxed), \
+                mock.patch.object(tp.subprocess, "run", return_value=fake):
+            try:
+                return ("ran", case.run_from(Path(".")))
             except unittest.SkipTest as exc:
                 return ("skip", str(exc))
             except AssertionError as exc:
