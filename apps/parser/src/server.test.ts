@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { gateFile, socketRefusal } from '../../../tests/db/helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only (one probe per file, never a child's exit code)
 
 const ROOT = join(dirname(new URL(import.meta.url).pathname), '..', '..', '..');
 const BIN = join(ROOT, 'bin', 'polycarpic');
@@ -79,7 +81,7 @@ const request = async (path: string, header: Record<string, unknown>, b: Buffer 
 const okOf = (r: { head: any }) => r.head?.ok === true;
 const tx = (id = randomUUID()) => ({ v: 1, id, kind: 'transactions', format: 'fake-rows/1' });
 
-describe('start (§5: refuses a secret-bearing or unconfigured environment)', () => {
+describe.skipIf(gate.skip)('start (§5: refuses a secret-bearing or unconfigured environment)', () => {
   const refuses = (env: Record<string, string>, needle: RegExp) => {
     const r = spawnSync('sh', [BIN, 'parser'], { env: { ...BASE_ENV(), ...env }, encoding: 'utf8', timeout: 10_000 });
     expect(r.status, r.stderr).toBe(78);
@@ -107,7 +109,7 @@ describe('start (§5: refuses a secret-bearing or unconfigured environment)', ()
   });
 });
 
-describe('requests', () => {
+describe.skipIf(gate.skip)('requests', () => {
   it('a fake-rows/1 request returns its rows with the request id [red if: the id is not echoed or rows change]', async () => {
     const { path } = await start();
     const id = randomUUID();
@@ -183,7 +185,7 @@ describe('requests', () => {
  */
 const OOM_FIRST = "import { writeFileSync as setOom } from 'node:fs'; try { setOom('/proc/self/oom_score_adj', '1000'); } catch {}\n";
 
-describe('the child (§5 child.ts)', () => {
+describe.skipIf(gate.skip)('the child (§5 child.ts)', () => {
   it('a child that runs out of its 32 MB heap is parser_crashed, and the server answers the next request [red if: no heap cap, or the crash takes the server]', async () => {
     const { serve } = await import('./main.ts');
     const path = sockPath();
@@ -212,7 +214,7 @@ describe('the child (§5 child.ts)', () => {
   });
 });
 
-describe('one request at a time (Q6)', () => {
+describe.skipIf(gate.skip)('one request at a time (Q6)', () => {
   it('a second connection while the first is open is answered parser_busy and closed [red if: requests run concurrently]', async () => {
     const { path } = await start();
     const first = connect(path);
@@ -225,7 +227,7 @@ describe('one request at a time (Q6)', () => {
   });
 });
 
-describe('the child deadline (injected)', () => {
+describe.skipIf(gate.skip)('the child deadline (injected)', () => {
   it('a child past its deadline is killed and answered parser_timeout; the server lives on [red if: no deadline on the child]', async () => {
     const { serve } = await import('./main.ts');
     const path = sockPath();
@@ -238,7 +240,7 @@ describe('the child deadline (injected)', () => {
   }, 15_000);
 });
 
-describe('SC7: a stalled worker never holds the server busy', () => {
+describe.skipIf(gate.skip)('SC7: a stalled worker never holds the server busy', () => {
   it('a connection that sends a header and stops is dropped by the read deadline, and the next connection is served [red if: no read deadline]', async () => {
     const { path } = await start();
     const stalled = connect(path);
@@ -257,7 +259,7 @@ describe('SC7: a stalled worker never holds the server busy', () => {
   }, 30_000);
 });
 
-describe('SC5: residue in the socket directory stops the server (exit 70)', () => {
+describe.skipIf(gate.skip)('SC5: residue in the socket directory stops the server (exit 70)', () => {
   /** Runs serve(path, { childScript }) in its own process, since a residue exit ends the process. */
   function runner(path: string, childScript: string): ChildProcess {
     const main = join(ROOT, 'apps', 'parser', 'src', 'main.ts');
@@ -319,7 +321,7 @@ describe('SC5: residue in the socket directory stops the server (exit 70)', () =
   }, 30_000);
 });
 
-describe('SC7: the server relays, holds nothing, and trusts nothing either side sends', () => {
+describe.skipIf(gate.skip)('SC7: the server relays, holds nothing, and trusts nothing either side sends', () => {
   /** serve() in-process with a tests-only child script; returns the path and a closer. */
   async function withChild(src: string, opts: Record<string, unknown> = {}) {
     const { serve } = await import('./main.ts');

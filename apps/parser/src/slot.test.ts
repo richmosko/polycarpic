@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { residueCheck, serve, type ParserServer } from './server.ts';
 import { ChildSlot, type Settle } from './slot.ts';
+import { gateFile, socketRefusal } from '../../../tests/db/helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only (one probe per file, never a child's exit code)
 
 const DEADLINE = 8_000;
 const BOUND = 2_000;
@@ -195,7 +197,7 @@ describe('ChildSlot orderings (fake child, fake timers)', () => {
   });
 });
 
-describe('ChildSlot with serve(): pings and busy connections never write the slot', () => {
+describe.skipIf(gate.skip)('ChildSlot with serve(): pings and busy connections never write the slot', () => {
   const dirs: string[] = [];
   let srv: ParserServer | null = null;
   afterEach(async () => {

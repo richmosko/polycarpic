@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PARSER_REAP_BOUND_MS, residueCheck, serve, type ParserServer } from './server.ts';
+import { gateFile, socketRefusal } from '../../../tests/db/helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only (one probe per file, never a child's exit code)
 
 const dirs: string[] = [];
 const tmp = (): string => {
@@ -47,7 +49,7 @@ describe('SC5 exec tree (container rule)', () => {
     expect(verdict([P1, { pid: 81, ppid: 80, pgid: 80 }], [P1, { pid: 81, ppid: 1, pgid: 80 }])).toBe('process'));
 });
 
-describe('SC5 reap bound', () => {
+describe.skipIf(gate.skip)('SC5 reap bound', () => {
   let srv: ParserServer | null = null;
   let held: number | null = null;
   afterEach(async () => {
