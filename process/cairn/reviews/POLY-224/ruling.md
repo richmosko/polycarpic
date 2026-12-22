@@ -196,3 +196,11 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **Measured:** the local file reaches teammates. An excluded `ps` ran from this seceng teammate's shell; the `sh -c` control was refused.
 - **Reach:** `ps` reads every process's argv (every `--lead-verify-key`) and, with `-E`, its environment. `git worktree remove` deletes any worktree. It is also plausibly a full escape (unmeasured): its clean check runs a child git against an admin folder a sandboxed command can write (`commondir`, the `.git` file), and a `core.fsmonitor` placed there runs unsandboxed. `prune` and `unlock` are unsandboxed deletes under `.git/worktrees/`. Detail: `stage2-breaks.md`, last section.
 - **Teardown without them:** `ExitWorktree` (Addendum 3). A worktree left behind is a `!` command (S8 step 5).
+
+## Addendum 5 (tests/db E1–E3)
+
+- E1 (socket bind, 6 files), E2 (Chromium, 1) and E3 (`ps`, 1) are CI-only. There is no `allowUnixSockets` glob, no `allowMachLookup` and no exclusion.
+- Each skips locally only on the fault itself, with `CI` unset. With `CI` set it fails, naming the cause (the 253b220c8 form), with one red test per site. devops shows the eight files in CI with 0 skips.
+- E2 may also run as a `!` command under the PDF export's conditions, when the lead's local pre-PR exception for new pages applies.
+- E3: `rssMiB` stops crashing on a refused `ps`.
+- `secret-env.ts`: no objection. Detail: `stage2-breaks.md`, last section.
