@@ -24,4 +24,12 @@ Nothing else in the 33.
 Do not open sockets in settings. Keep the parser security suite (SC5, SC7) running where it runs for real:
 1. CI runs it (`@poly/parser`, `@poly/import` are in the unit job: confirm 0 skips there).
 2. Gate the 78 tests the E1 way (skip locally only on `listen EPERM` with the sandbox seen and `CI` unset; fail otherwise), one gate per file.
-3. Because this is the parser's own security suite, a change under `apps/parser/` or `packages/import/` also gets one `!` command from the Principal before the PR: `pnpm --filter @poly/parser --filter @poly/import test`, outside the sandbox, run on a named sha. That costs one command per such PR and keeps the local proof for exactly the changes that touch it.
+3. (Dropped: a standing `!` run before PRs touching `apps/parser/` or `packages/import/` is not ruled, Addendum 8; CI's Linux runner is the platform that counts.)
+
+## 5. The 19 children measured (stderr, replayed in a sandboxed shell, 2026-12-22)
+The tests do not capture the child's stderr, so I replayed each spawn: `env -i … PARSER_SOCKET=<tmp>/s/parser.sock sh bin/polycarpic parser` (the `start()` case, 16) and `node --input-type=module -e "await serve(<path>, { childScript })"` (the SC5 runner, 3). Each prints, then exits:
+```
+Error: listen EPERM: operation not permitted /tmp/claude-501/meas.PVD74t/s/parser.sock
+    at Server.setupListenHandle [as _listen2] (node:net:2369:21)
+```
+The 19 are the same cause as the 14. The gate is a probe bind per file (`gateFile(await socketRefusal())`), never a child's exit code.
