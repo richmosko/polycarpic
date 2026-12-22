@@ -73,6 +73,14 @@ def chrome_gate(tc: unittest.TestCase, chrome: str) -> None:
     tc.skipTest("headless Chrome is refused at start in a sandboxed shell (Mach rendezvous, POLY-224 E2)")
 
 
+def no_chrome(tc: unittest.TestCase) -> None:
+    """POLY-224 Addendum 11: with CI set, a missing Chrome is a failure, not a skip (the runner must have one)."""
+    msg = f"no headless Chrome found; tried: {tried_paths()}"
+    if os.environ.get("CI"):
+        tc.fail("SKIP CASE no-chrome is a failure in CI: " + msg)
+    tc.skipTest("SKIP CASE no-chrome: " + msg)
+
+
 def tried_paths() -> str:
     return ", ".join(str(c) for c in chrome_candidates() if c) or "(none resolved; PATH has no chrome-headless-shell, chromium or google-chrome)"
 
@@ -103,7 +111,7 @@ class EveryDiagramParsesTests(unittest.TestCase):
     def test_no_doc_renders_a_mermaid_syntax_error(self):
         chrome = find_chrome()
         if not chrome:
-            self.skipTest(f"SKIP CASE no-chrome: no headless Chrome found; tried: {tried_paths()}")
+            no_chrome(self)
         chrome_gate(self, chrome)
         for page in ("ARCH", "SECURITY", "DESIGN"):
             with self.subTest(page=page):
@@ -132,7 +140,7 @@ class MermaidLineBreakTests(unittest.TestCase):
     def test_arch_labels_break_onto_two_lines(self):
         chrome = find_chrome()
         if not chrome:
-            self.skipTest(f"SKIP CASE no-chrome: no headless Chrome found; tried: {tried_paths()}")
+            no_chrome(self)
         chrome_gate(self, chrome)
         port = free_port()
         srv = start(port)

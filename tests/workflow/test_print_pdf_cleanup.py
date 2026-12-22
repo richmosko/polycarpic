@@ -24,7 +24,7 @@ import http.server
 import threading
 
 import workflow_helpers
-from test_docs_mermaid_linebreaks import chrome_gate, find_chrome
+from test_docs_mermaid_linebreaks import chrome_gate, find_chrome, no_chrome
 
 SCRIPT = workflow_helpers.REPO_ROOT / "scripts" / "print-pdf.mjs"
 FAKE_CHROME = """#!/bin/sh
@@ -188,7 +188,7 @@ wait $child
 """
 
 
-@unittest.skipUnless(node_available() and find_chrome(), "node or headless Chrome is not installed")
+@unittest.skipUnless(node_available(), "node is not installed")
 class PrintPdfNormalRunTests(unittest.TestCase):
     """devops measured (poly-79h exporter-leak note): even a run that finishes
     normally leaves /tmp/print-pdf-<pid>-<ms> behind, because Chrome recreates
@@ -203,6 +203,8 @@ class PrintPdfNormalRunTests(unittest.TestCase):
         self.export_leaves_nothing(STRAGGLER_CHROME)
 
     def export_leaves_nothing(self, wrapper_script):
+        if not find_chrome():
+            no_chrome(self)
         chrome_gate(self, find_chrome())  # POLY-224 E2: the real Chrome is refused at start in a sandboxed shell
         site = Path(tempfile.mkdtemp(prefix="print-pdf-site-"))
         self.addCleanup(shutil.rmtree, site, ignore_errors=True)
