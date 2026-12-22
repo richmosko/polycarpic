@@ -30,10 +30,10 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 repo_git() { (cd -- "$repo" && git "$@"); }
 
 # The temp folder's files become root code on the box, so it must not be one a sandboxed session shares or writes freely (POLY-224): exit 2 before any git or ssh
-# when it resolves under /private/tmp/claude* or the repo. There is no switch: a caller picks another TMPDIR.
+# when it resolves under /private/tmp/claude*, /tmp/claude* (a Linux laptop) or the repo. There is no switch: a caller picks another TMPDIR.
 tmp_base=$(cd -- "${TMPDIR:-/tmp}" 2> /dev/null && pwd -P) || { echo "install.sh: TMPDIR is not a folder" >&2; exit 2; }
 case "$tmp_base/" in
-  /private/tmp/claude* | "$repo"/*) echo "install.sh: the temp folder $tmp_base is under a sandbox temp area or the repo; run it with TMPDIR outside them" >&2; exit 2 ;;
+  /private/tmp/claude* | /tmp/claude* | "$repo"/*) echo "install.sh: the temp folder $tmp_base is under a sandbox temp area or the repo; run it with TMPDIR outside them" >&2; exit 2 ;;
 esac
 
 PATHS="infra/ops infra/backup infra/postgres/archive-wal.sh infra/postgres/pg_hba.prod.conf infra/postgres/pg_hba.staging.conf infra/provision.sh infra/provision-check.sh infra/postgres/gate-check.sh infra/postgres/gate-check.sql infra/operator/b2-capabilities.json infra/deploy/compose-allow.json infra/deploy/compose-version infra/deploy/gh-version infra/deploy/gh-sha256 infra/deploy/systemd infra/compose/prod.yml infra/compose/staging.yml infra/compose/edge.yml packages/db/sql/roles.sql"
@@ -62,7 +62,7 @@ ssh_run() { # remote command (a fixed string)
 
 # sh gives a pipe its last command's status, so `git | ssh` would hide a failed git: both outputs are written out and git's status checked before
 # the first ssh. The box cannot tell a tar cut between two members from a whole one. (Committed files only, no secrets.)
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/polycarpic-install.XXXXXX")
+tmp=$(mktemp -d "$tmp_base/polycarpic-install.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 git_to() { # file, git arguments
   out=$1; shift

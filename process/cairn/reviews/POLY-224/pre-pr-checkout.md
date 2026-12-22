@@ -17,8 +17,8 @@ Not built in this loop (the clone form changes a gate tool and its pins; it gets
 
 Mechanism: the full run needs `git worktree add` into `.git/worktrees`, which the sandbox refuses for every shell (measured by the lead, e7acc2fb0). What it leaves open: nothing, the command runs outside the sandbox on the committed HEAD it prints. Cost: one command per PR for the Principal.
 
-The command, run by the Principal from a terminal at the main checkout after the lead names the sha (**I have not run it**; the `--plan` form is the only part I ran, sandboxed):
+The command, run from the Principal's own terminal (not a bare `!` line: `$TMPDIR` there may still be the sandbox's shared folder, which `pre-pr` writes the clean checkout and the actionlint binary into) at the main checkout, on a reviewed sha the lead names (**I have not run it**; the `--plan` form is the only part I ran, sandboxed):
 ```
-cd /Users/mosko/Projects/polycarpic && git fetch origin main && test "$(git rev-parse --short HEAD)" = "<sha the lead named>" && pnpm pre-pr
+cd /Users/mosko/Projects/polycarpic && mkdir -p -m 700 temp/tmp temp/xdg-cache && git fetch origin main && test "$(git rev-parse --short HEAD)" = "<sha the lead named>" && TMPDIR="$PWD/temp/tmp" XDG_CACHE_HOME="$PWD/temp/xdg-cache" pnpm pre-pr
 ```
-It reads `origin/main` for the change keys, so the fetch comes first; the `test` stops it on the wrong head. In Claude Code the same line goes after `!`.
+`temp/` is gitignored. If the Principal runs it after a `!` line instead, the same `TMPDIR=` and `XDG_CACHE_HOME=` prefixes apply, and `! echo $TMPDIR` is read first. The fetch comes first because `pre-pr` reads `origin/main` for the change keys; the `test` stops it on the wrong head.

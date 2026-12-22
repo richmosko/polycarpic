@@ -403,7 +403,7 @@ Changed procedures and exceptions:
 
 - **`pnpm install`.** The pnpm store and cache folders are writable (`filesystem.allowWrite`). pnpm 12 keeps its store locks in `/tmp`, which the sandbox refuses: run every pnpm command that installs or runs a script through `scripts/sandbox/pnpm_run.py <pnpm args>`, which sets an owner-only `XDG_RUNTIME_DIR` under `$TMPDIR` for that one command.
 
-- **`pnpm pre-pr`.** The full run is a `!` command for the Principal until the clean-checkout follow-up issue lands (`process/cairn/reviews/POLY-224/pre-pr-checkout.md` holds the command): its `git worktree add` into `.git/worktrees` is refused in every sandboxed shell. A sandboxed shell can run `pnpm pre-pr --plan [--keys …]` through `scripts/sandbox/pnpm_run.py`.
+- **`pnpm pre-pr`.** The full run is a command for the Principal's own terminal until the clean-checkout follow-up issue lands, on a reviewed sha the lead names, with `TMPDIR="$PWD/temp/tmp" XDG_CACHE_HOME="$PWD/temp/xdg-cache"` (both made at 0700 first) so nothing lands in the shared sandbox temp folder; `process/cairn/reviews/POLY-224/pre-pr-checkout.md` holds the command. Its `git worktree add` into `.git/worktrees` is refused in every sandboxed shell. A sandboxed shell can run `pnpm pre-pr --plan [--keys …]` through `scripts/sandbox/pnpm_run.py`.
 
 - **`gh`.** Runs sandboxed; `enableWeakerNetworkIsolation` opens the TLS trust service it needs. No `excludedCommands` entry is ever added for `gh`, `ssh` or any command a teammate can steer.
 
