@@ -11,3 +11,14 @@ Break (measured by the lead on e7acc2fb0): the full `pnpm pre-pr` fails at `git 
 **Clean-checkout property kept:** committed HEAD only, tracked files only, detached, no working-tree state. Difference: a clone has its own `.git`, and clone copies no hooks, so none run on checkout.
 
 **Unmeasured:** hardlink across `$TMPDIR` and the repo volume; time of a full local clone; `pre-pr-record.json` is written under the repo's absolute git dir (writable for the lead's `.git`, own admin folder for a teammate), confirmed in the run. `tests/ci/pre-pr*.test.ts` pin the worktree form in places and change with it. Test to add: no `.git/worktrees` entry is created, and BASE..HEAD history is present in the checkout.
+
+## Named exception until the follow-up issue lands: the full `pre-pr` is a `!` command (devops, POLY-224e)
+Not built in this loop (the clone form changes a gate tool and its pins; it gets its own issue, this file as its start, seceng-224's Addendum 7 condition: the clone under the checkout's `temp/tmp`, never the shared `$TMPDIR`, else `--no-hardlinks`). No `pre-pr` step reads a repo hook: grep of `pre-pr.mjs`, `ci.yml` and `infra/ci/*.sh` finds no `hooksPath`/`.githooks` use beyond a path pattern in `cairn-changes.sh`.
+
+Mechanism: the full run needs `git worktree add` into `.git/worktrees`, which the sandbox refuses for every shell (measured by the lead, e7acc2fb0). What it leaves open: nothing, the command runs outside the sandbox on the committed HEAD it prints. Cost: one command per PR for the Principal.
+
+The command, run by the Principal from a terminal at the main checkout after the lead names the sha (**I have not run it**; the `--plan` form is the only part I ran, sandboxed):
+```
+cd /Users/mosko/Projects/polycarpic && git fetch origin main && test "$(git rev-parse --short HEAD)" = "<sha the lead named>" && pnpm pre-pr
+```
+It reads `origin/main` for the change keys, so the fetch comes first; the `test` stops it on the wrong head. In Claude Code the same line goes after `!`.
