@@ -240,3 +240,11 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **Refusal tests:** they run wherever they can. Locally under the sandbox, the session's `TMPDIR` must give exit 2. In CI, a `TMPDIR` inside the checkout must give exit 2.
 - **Tests that need to get past the guard:** they skip locally only on the guard's own exit 2 and message, with `CI` unset, and fail with `CI` set. They run in CI with 0 skips.
 - lint-poly99 is unchanged. Detail: `stage2-breaks.md`, last section.
+
+## Addendum 11 (E2 extended: Python Chrome sites, d212a0ad8)
+
+- **Accepted, under E2's gate.** The sites are `test_docs_mermaid_linebreaks` (2 tests), `test_docs_csp_pages` (1) and `test_print_pdf_cleanup` `PrintPdfNormalRunTests` (2).
+- **The probe:** one launch of the same Chrome. The tests skip only when that launch's stderr shows the Mach refusal (`mach_port_rendezvous`/`bootstrap_check_in`), the sandbox is detected, and `CI` is unset; otherwise they fail, naming the cause.
+- **Measured by devops:** a sandboxed run gave 5 skips, and `CI=1` failed all of them.
+- **CI evidence:** the job that runs `tests/workflow` shows these files with 0 skips. That job must have Chrome; a missing Chrome there is a failure, not a skip.
+- No `allowMachLookup` entry.
