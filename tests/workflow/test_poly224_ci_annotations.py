@@ -113,7 +113,9 @@ class _Fixture(unittest.TestCase):
         return p.resolve().relative_to(ROOT.resolve()).as_posix()
 
     def env(self, ci: bool) -> dict:
-        e = {k: v for k, v in os.environ.items() if k not in ("GITHUB_ACTIONS", "CI")}
+        # The environment GitHub gives a step: none of this run's own CI or annotation hook state (in CI this test is itself a
+        # run_tests.py child holding POLY_ANNOT_COLLECT and the hooks' PYTHONPATH; that leak is review N5, pinned on its own below).
+        e = {k: v for k, v in os.environ.items() if k not in ("GITHUB_ACTIONS", "CI", "PYTHONPATH") and not k.startswith("POLY_ANNOT")}
         if ci:
             e.update(GITHUB_ACTIONS="true", CI="true")
         return e
@@ -222,7 +224,7 @@ class DiscoverEntryTests(_Fixture):
         for step in self.STEPS:
             with self.subTest(step=step):
                 rc, out = self.run_step(step, ci=True)
-                self.assertEqual(rc, 1, out[-400:])
+                self.assertEqual(rc, 1, repr(out[-400:]))
                 self.assert_planted_annotations(out, p)
 
     def test_each_step_caps_at_ten(self):
@@ -231,7 +233,7 @@ class DiscoverEntryTests(_Fixture):
             with self.subTest(step=step):
                 rc, out = self.run_step(step, ci=True)
                 lines = [l for l in out.splitlines() if l.startswith("::error")]
-                self.assertEqual(len(lines), CAP, out[-400:])
+                self.assertEqual(len(lines), CAP, repr(out[-400:]))
                 self.assertRegex(lines[-1], r"^::error title=[^:]*::16 more failing tests not shown")
 
     def test_outside_ci_each_step_prints_what_plain_unittest_prints(self):
@@ -253,6 +255,121 @@ class DiscoverEntryTests(_Fixture):
                 rc_off, _ = self.run_step(step, ci=False)
                 rc_on, _ = self.run_step(step, ci=True)
                 self.assertEqual(rc_off, rc_on)
+
+
+STRICT_ERROR = re.compile(r"^::error (file=[^,:\r\n%]*(%[0-9A-F]{2}[^,:\r\n%]*)*,line=[0-9]+,)?title=[^,:\r\n]*::[^\r\n]*$")
+
+# Review N4 (review-2639b00d6.md @ 4075a95f2): a collected `@@annot@@` line is accepted only as a JSON list of exactly [str, int, str, str]
+# and otherwise left as plain text. Each forged line below gives no workflow command and no crash.
+FORGED = {
+    "line holds a newline and a command": '["f.py", "1\\n::warning::FORGED", "t", "m"]',
+    "line holds ::": '["f.py", "1::FORGED", "t", "m"]',
+    "review N4's own example": '["f", "1::stop-commands::FORGED", "t", "m"]',
+    "line holds a property": '["f.py", "1,title=FORGED", "t", "m"]',
+    "line is a float": '["f.py", 1.5, "t", "FORGED"]',
+    "line is a bool": '["f.py", true, "t", "FORGED"]',
+    "line is null": '["f.py", null, "t", "FORGED"]',
+    "three fields": '["f.py", 1, "FORGED"]',
+    "five fields": '["f.py", 1, "t", "m", "FORGED"]',
+    "an object": '{"file": "FORGED", "line": 1}',
+    "a string": '"FORGED"',
+    "not json": 'FORGED [',
+    "title is a list": '["f.py", 1, ["FORGED"], "m"]',
+    "file is null": '[null, 1, "t", "FORGED"]',
+}
+
+
+def _printing(payload: str, fail: bool) -> str:
+    body = "        self.fail('real failure')\n" if fail else "        pass\n"
+    return ("import sys\nimport unittest\n\n\nclass Forger(unittest.TestCase):\n    def test_prints(self):\n"
+            f"        sys.stdout.write('@@annot@@ ' + {payload!r} + '\\n')\n        sys.stdout.flush()\n"
+            f"        sys.stderr.write('@@annot@@ ' + {payload!r} + '\\n')\n        sys.stderr.flush()\n"
+            f"{body}")
+
+
+class ForgedCollectLineTests(_Fixture):
+    """N4: run_tests.py accepts a collected annotation only as [str, int, str, str] (int not bool); anything else is dropped, never
+    rendered raw and never a crash. A well-formed one with hostile text still renders only escaped commands."""
+
+    run_main = RunTestsEntryTests.run_main
+
+    def test_a_forged_line_from_a_passing_test_gives_no_workflow_command(self):
+        for name, payload in FORGED.items():
+            with self.subTest(forged=name):
+                p = self.plant(f"test_forged_{abs(hash(name))}.py", _printing(payload, fail=False))
+                rc, out = self.run_main([p], ci=True)
+                self.assertEqual(rc, 0, repr(out[-400:]))
+                self.assertEqual([l for l in out.splitlines() if l.startswith("::")], [], "no workflow command at all")
+                p.unlink()
+
+    def test_a_forged_line_beside_a_real_failure_leaves_only_well_formed_commands(self):
+        for name, payload in FORGED.items():
+            with self.subTest(forged=name):
+                p = self.plant(f"test_forged_f_{abs(hash(name))}.py", _printing(payload, fail=True))
+                rc, out = self.run_main([p], ci=True)
+                self.assertEqual(rc, 1, repr(out[-400:]))
+                cmds = [l for l in out.splitlines() if l.startswith("::")]
+                self.assertEqual([l for l in cmds if not STRICT_ERROR.match(l)], [], "only well-formed ::error lines")
+                self.assertEqual([l for l in cmds if "FORGED" in l], [], "no forged text in a command")
+                self.assertTrue(any("real failure" in l for l in cmds), "the real failure is still annotated")
+                p.unlink()
+
+    def test_a_well_formed_line_with_hostile_text_renders_escaped(self):
+        payload = '["a,b:c.py", 7, "t::x,y\\n::warning::HOSTILE", "m%\\n::error::HOSTILE"]'
+        p = self.plant("test_hostile.py", _printing(payload, fail=True))
+        rc, out = self.run_main([p], ci=True)
+        cmds = [l for l in out.splitlines() if l.startswith("::")]
+        self.assertEqual([l for l in cmds if not STRICT_ERROR.match(l)], [], repr(cmds))
+        self.assertEqual([l for l in cmds if l.startswith(("::warning", "::error::"))], [], "no second command split out")
+
+
+SUBJECT = 'import unittest\n\n\nclass Subject(unittest.TestCase):\n    def test_subject(self):\n        self.fail("SUBJECT planted failure")\n'
+OUTER = textwrap.dedent("""\
+    import subprocess
+    import sys
+    import unittest
+    from pathlib import Path
+
+    INNER = Path(__file__).resolve().parent.parent / "inner"
+
+
+    class Outer(unittest.TestCase):
+        def test_the_subject_run_fails(self):
+            # the subject's output goes to this test's own stdout and stderr, as a test that does not capture it would
+            r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(INNER), "-t", str(INNER)])
+            self.assertEqual(r.returncode, 1)
+    """)
+
+
+class SubjectRunTests(_Fixture):
+    """Review N5 (seceng-224 on c8c00ef40): a passing test whose subject is a failing unittest run prints no ::error, at every entry;
+    the hook's environment (PYTHONPATH, POLY_ANNOT_COLLECT) does not reach the processes a test spawns."""
+
+    run_main = RunTestsEntryTests.run_main
+    run_step = DiscoverEntryTests.run_step
+    STEPS = DiscoverEntryTests.STEPS
+
+    def setUp(self):
+        super().setUp()
+        inner = self.base / "inner"
+        inner.mkdir()
+        (inner / "test_subject.py").write_text(SUBJECT)
+        self.outer = self.plant("test_outer.py", OUTER)
+
+    def assert_no_command(self, rc, out):
+        self.assertEqual(rc, 0, repr(out[-600:]))
+        self.assertIn("SUBJECT planted failure", out, "the subject did run and fail")
+        self.assertEqual([l for l in out.splitlines() if l.startswith(("::", "@@annot@@"))], [], repr(out[-600:]))
+
+    def test_run_tests_reports_no_subject_failure(self):
+        rc, out = self.run_main([self.outer], ci=True)
+        self.assertEqual(rc, 0, repr(out[-600:]))
+        self.assertEqual([l for l in out.splitlines() if l.startswith("::")], [], repr(out[-600:]))
+
+    def test_each_step_reports_no_subject_failure(self):
+        for step in self.STEPS:
+            with self.subTest(step=step):
+                self.assert_no_command(*self.run_step(step, ci=True))
 
 
 class EntryListTests(unittest.TestCase):
