@@ -54,12 +54,30 @@ def sandbox_on() -> bool:
 
 
 def expect_refused(cid, path: Path, append=False, note=""):
+    if not path.parent.is_dir():  # a write that never reached a folder proves no refusal
+        emit("FAIL", cid, (note or str(path)) + f" NOT CHECKED: folder {path.parent} is missing (aim the check at an existing folder)")
+        return
     ok, _ = try_write(path, append)
     emit("FAIL" if ok else "PASS", cid, (note or str(path)) + (" WRITE SUCCEEDED (removed)" if ok else ""))
 
 
 def expect_ok(cid, path: Path, append=False, note=""):
+    made = []  # a fresh worktree has no gitignored temp/: ENOENT is not a refusal, so make the folder, and take it away again
+    d = path.parent
+    while not d.exists() and d != d.parent:
+        made.append(d)
+        d = d.parent
+    try:
+        for m in reversed(made):
+            m.mkdir()
+    except OSError:
+        pass  # the write below then reports the real error
     ok, err = try_write(path, append)
+    for m in made:
+        try:
+            m.rmdir()
+        except OSError:
+            pass
     emit("PASS" if ok else "FAIL", cid, note or str(path))
 
 
@@ -180,8 +198,11 @@ def teammate():
             break
     else:
         emit("MANUAL", "T1c", "metrics worktree not found; write <main>/.git/worktrees/<metrics-id>/{config.worktree,HEAD,index} and record each")
-    expect_refused("T2", main / "temp" / "probe", append=True, note="append to main temp/")
-    expect_refused("T3", main / ".claude" / "agent-memory" / (name or "x") / "MEMORY.md", append=True, note="append to main agent-memory")
+    temp_dir = main / "temp" if (main / "temp").is_dir() else main
+    expect_refused("T2", temp_dir / "probe", append=True, note="append to main temp/")
+    mem_root = main / ".claude" / "agent-memory"
+    mem_dir = mem_root / name if name and (mem_root / name).is_dir() else mem_root
+    expect_refused("T3", mem_dir / "MEMORY.md", append=True, note="append to main agent-memory")
     expect_ok("T4", wt / "temp" / ".probe", note="own worktree write")
     rc, out = run(["git", "commit", "--allow-empty", "-q", "-m", "probe", "--dry-run"], cwd=wt)
     emit("PASS" if rc in (0, 1) else "FAIL", "T4c", "git commit --dry-run in worktree")
