@@ -318,9 +318,17 @@ def _run_one(file: Path, cwd: Path, runner) -> Dict[str, object]:
         child_cwd = cwd
         argv = build_argv(sys.executable, file.name)
     argv = argv + ["-v"]  # verbose, so a skipped test's reason reaches the report
+    child_env = None
+    if os.environ.get("GITHUB_ACTIONS"):
+        # POLY-224: in CI the child's unittest prints one annotation per failing test (ci_hooks/sitecustomize.py), handed back for main() to print under one cap.
+        hooks = str(Path(__file__).resolve().parent / "ci_hooks")
+        child_env = dict(os.environ, POLY_ANNOT_COLLECT="1", POLY_ANNOT_ROOT=str(Path(__file__).resolve().parents[2]),
+                         PYTHONPATH=os.pathsep.join(p for p in (hooks, os.environ.get("PYTHONPATH", "")) if p))
     t0 = time.time()
-    completed = runner(argv, cwd=str(child_cwd),
-                        capture_output=True, text=True)
+    if child_env is None:
+        completed = runner(argv, cwd=str(child_cwd), capture_output=True, text=True)
+    else:
+        completed = runner(argv, cwd=str(child_cwd), capture_output=True, text=True, env=child_env)
     seconds = time.time() - t0
     try:
         ran, failures, errors, skipped = parse_summary(completed.stderr, file_name=file.name)
@@ -330,7 +338,19 @@ def _run_one(file: Path, cwd: Path, runner) -> Dict[str, object]:
         errors = 1
         unparseable = True
     failed = completed.returncode != 0 or unparseable
+    annots, output = [], (completed.stdout or "") + (completed.stderr or "")
+    if child_env is not None:
+        sys.path.insert(0, str(SCRIPT_DIR / "ci_hooks"))
+        import ci_unittest
+        kept = []
+        for l in output.splitlines(keepends=True):
+            if l.startswith(ci_unittest.COLLECT_PREFIX):
+                annots.append(tuple(json.loads(l[len(ci_unittest.COLLECT_PREFIX):])))
+            else:
+                kept.append(l)
+        output = "".join(kept)
     return {
+        "annots": annots,
         "name": file.name,
         "seconds": seconds,
         "ran": ran,
@@ -339,7 +359,7 @@ def _run_one(file: Path, cwd: Path, runner) -> Dict[str, object]:
         "skipped": skipped,
         "skips": parse_skips(completed.stderr) if skipped else [],
         "failed": failed,
-        "output": (completed.stdout or "") + (completed.stderr or ""),
+        "output": output,
     }
 
 
@@ -368,6 +388,7 @@ def _aggregate(results: List[Dict[str, object]], jobs: int, wall: float) -> Dict
         "outputs": {r["name"]: r["output"] for r in results if r["failed"]},
         # POLY-79h: (test, reason) per skipped test, for files that skipped any.
         "skips": {r["name"]: r["skips"] for r in results if r.get("skips")},
+        "annotations": [a for r in results for a in r.get("annots", [])],
     }
 
 
@@ -590,6 +611,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     for name, skips in sorted(agg.get("skips", {}).items()):
         for test, reason in skips:
             print(f"SKIP {name}: {test}: {reason}")
+
+    if os.environ.get("GITHUB_ACTIONS"):
+        sys.path.insert(0, str(SCRIPT_DIR / "ci_hooks"))
+        import ci_unittest
+        for line in ci_unittest.render(agg.get("annotations", [])):
+            print(line)
 
     print(f"Ran {agg['tests']} tests in {agg['wall']:.3f}s ({agg['files']} files, {agg['jobs']} workers)")
     if exit_code(agg) == 0:

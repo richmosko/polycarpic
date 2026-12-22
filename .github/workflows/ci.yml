@@ -1122,10 +1122,10 @@ jobs:
         run: docker run --rm -v "$PWD:/repo:ro" poly97-box:test shellcheck -x /repo/infra/hetzner/create.sh /repo/infra/provision.sh /repo/infra/provision-check.sh /repo/infra/ops/install.sh /repo/infra/backup/backup.sh /repo/infra/backup/upload.sh /repo/infra/backup/restore-lib.sh /repo/infra/restore.sh /repo/infra/drill.sh /repo/infra/postgres/archive-wal.sh /repo/infra/ci/images-env.sh /repo/infra/ci/deploy-real-undo.sh /repo/infra/ci/install-compose.sh
 
       - name: Operator tool tests (Python stdlib, injected transports, no network)
-        run: python3 -m unittest discover -s tests/infra/operator -t tests/infra/operator
+        run: PYTHONPATH=scripts/cairn/ci_hooks python3 -m unittest discover -s tests/infra/operator -t tests/infra/operator
 
       - name: Operator CLI tests (polycarpic-ops)
-        run: python3 -m unittest discover -s tests/infra/ops -t tests/infra/ops
+        run: PYTHONPATH=scripts/cairn/ci_hooks python3 -m unittest discover -s tests/infra/ops -t tests/infra/ops
 
       - name: Provisioning dry run (create.sh, cloud-init, host stage, H and D checks, summaries)
         run: pnpm exec vitest run -c tests/infra/vitest.provision.config.ts
