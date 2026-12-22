@@ -124,3 +124,28 @@ Ruling: **the guard takes no switch. `POLY_INSTALL_TMP_OK` goes, and it does not
   - Tests that need `install.sh` to get past the guard skip locally by the pinned rule. They skip only when the guard's own exit 2 and message are seen and `CI` is unset; with `CI` set the same result fails, naming the cause. They run in CI, where `TMPDIR` is outside both arms. The CI evidence shows them with 0 skips (the `provision` job runs `tests/infra/ops`).
   - lint-poly99 stays as it is and goes green once the variable is gone.
 - **Cost:** the install tests do not run in a sandboxed shell. They were already broken there (22 ops errors on POLY-268), and CI is their proof.
+
+## CI logs, revisited: the Principal calls log reading build-critical
+
+Facts: the lead read `gh api meta --jq .domains.actions` on 2026-12-22. GitHub publishes `*.actions.githubusercontent.com` and 140 exact hosts `productionresultssa<N>.blob.core.windows.net` (N = 0–19, 30–49, 100–199). The refused hosts were `results-receiver.actions.githubusercontent.com` and one `productionresultssa<N>`.
+
+Docs (settings-reference § `allowedDomains`, read 2026-12-22): an entry is an exact host, or `*.example.com` for subdomains, with an optional `:port`. "A `*` inside or at the end of a name, as in `example.*`, matches nothing." So `productionresultssa*.blob.core.windows.net` cannot be written. The choice is 140 exact entries or `*.blob.core.windows.net`. A `deniedDomains` entry only takes hosts away, and deny wins over allow, so it cannot narrow a wildcard down to GitHub's accounts. There is no narrower form.
+
+**What the 141 hosts add for an attacker, beyond `github.com`:**
+- **Write:** a storage account accepts a write only through a signed URL. An attacker can mint one for their own repository's run (artifact or results upload) and post anything a sandboxed command reads to it. They get no more than they have today through `github.com`: push to their own repository with a token they bring, or a gist with the Principal's readable token (R-SBX-3). The host list already gives no exfiltration barrier while `github.com` is on it.
+- **Read:** fetch a payload the attacker staged, which `github.com` raw content already allows.
+- **Domain fronting (unmeasured):** the proxy checks the host name only (docs warn of fronting). If Azure Storage's front end routes by the `Host` header across accounts, one allowed name could reach any storage account. That is again no more than the upload route `github.com` gives. It is still the reason the wildcard stays refused: with the wildcard, fronting is not even needed.
+- **Which account a run uses:** GitHub picks the account and does not say how. Only the full published set is reliable.
+- **Drift:** when GitHub changes the list, a log read is refused. That is fail-closed: the lead reports it and the Principal reruns the command below.
+
+**Ruling: add the 141 exact hosts, port 443 only, to the user list. Not `*.actions.githubusercontent.com`. Never `*.blob.core.windows.net`.** The hosts are `results-receiver.actions.githubusercontent.com:443`, plus each `productionresultssa<N>.blob.core.windows.net:443` from `gh api meta`. If a log read is refused on another `*.actions.githubusercontent.com` host, that one exact host is added the same way, with an addendum.
+- **L13 / S1:** the project list (S1) stays as it is; 141 lines would not be readable in `.claude/settings.json`. L13 admits a user host if it is in S1, or is exactly `results-receiver.actions.githubusercontent.com:443`, or matches `^productionresultssa[0-9]{1,3}\.blob\.core\.windows\.net:443$`. Anything else, the same host without `:443` included, is a FAIL. qa pins each arm and a near miss (`productionresultssa1.blob.core.windows.net` without a port, `x.blob.core.windows.net:443`, `evil-results-receiver.actions.githubusercontent.com:443`).
+- **SECURITY:** once the Principal applies it, C-99's host list names the log hosts, and the GitHub-token limit says this changes no exfiltration reach. That is a SECURITY version bump and one PDF export, done at that time and not before.
+
+**The settings change, for the Principal's own terminal** (not a `!` line; it writes `~/.claude/settings.json`). It needs `gh` and `jq`, and I have not run it:
+
+```
+f=~/.claude/settings.json; cp "$f" "$f.bak-$(date -u +%Y%m%dT%H%M%SZ)" && h=$(mktemp) && gh api meta --jq '[.domains.actions[] | select(test("^productionresultssa[0-9]{1,3}\\.blob\\.core\\.windows\\.net$")) | . + ":443"] + ["results-receiver.actions.githubusercontent.com:443"]' > "$h" && test "$(jq length "$h")" -ge 100 && jq --slurpfile add "$h" '.sandbox.network.allowedDomains = ((.sandbox.network.allowedDomains // []) + $add[0] | unique)' "$f" > "$f.new" && mv "$f.new" "$f" && rm -f "$h" && jq '.sandbox.network.allowedDomains | length' "$f"
+```
+
+Expect it to print 145 (the four hosts plus 141). The `test … -ge 100` stops it on an empty or short answer from `gh api meta`. Then, with no restart (the host list applies in the same session, as observed on 2026-12-22), the lead runs `gh run view <id> --log-failed` sandboxed and `probe.py lead`, where L13 must PASS.

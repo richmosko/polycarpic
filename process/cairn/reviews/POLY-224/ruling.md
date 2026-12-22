@@ -269,3 +269,13 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **The Principal's reason** is in `strict-allowlist.md` § 6.
 - **Unchanged:** L13 (every user host in S1's list, so staging passes) and `L6 staging https`.
 - **SECURITY C-99 already describes this state** (the user-wide host list, an open limit), so there is no edit.
+
+## Addendum 15 (CI log hosts; replaces Addendum 9's "no host is added")
+
+- **Add to the user list, port 443 only:** `results-receiver.actions.githubusercontent.com:443`, and the 140 `productionresultssa<N>.blob.core.windows.net:443` hosts from `gh api meta`. Not `*.actions.githubusercontent.com`. Never `*.blob.core.windows.net`.
+- **Why there is no narrower form:** `allowedDomains` takes exact hosts or `*.domain` only, and `deniedDomains` cannot carve a wildcard down.
+- **Reach:** writes need a signed URL the attacker mints from their own repository, which adds nothing beyond the upload route `github.com` already gives. Domain fronting is unmeasured, and it is why the wildcard stays refused.
+- **L13:** a user host also passes as exactly `results-receiver.actions.githubusercontent.com:443`, or as `^productionresultssa[0-9]{1,3}\.blob\.core\.windows\.net:443$`. qa pins the near misses. S1 is unchanged.
+- **Drift fails closed:** rerun the command.
+- **SECURITY** changes once this is applied: a version bump and a PDF export.
+- The exact command for the Principal's own terminal is in `stage2-breaks.md`, last section.
