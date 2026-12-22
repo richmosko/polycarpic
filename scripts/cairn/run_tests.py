@@ -344,8 +344,9 @@ def _run_one(file: Path, cwd: Path, runner) -> Dict[str, object]:
         import ci_unittest
         kept = []
         for l in output.splitlines(keepends=True):
-            if l.startswith(ci_unittest.COLLECT_PREFIX):
-                annots.append(tuple(json.loads(l[len(ci_unittest.COLLECT_PREFIX):])))
+            a = ci_unittest.parse_collected(l) if l.startswith(ci_unittest.COLLECT_PREFIX) else None
+            if a is not None:
+                annots.append(a)
             else:
                 kept.append(l)
         output = "".join(kept)

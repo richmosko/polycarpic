@@ -36,8 +36,11 @@ def _prop(s: str) -> str:
     return _data(s).replace(":", "%3A").replace(",", "%2C")
 
 
+_STATE = {"collect": False, "root": ""}  # read from the environment once, by install(), which then removes it
+
+
 def repo_root() -> Path:
-    return Path(os.environ.get("POLY_ANNOT_ROOT") or os.environ.get("GITHUB_WORKSPACE") or os.getcwd()).resolve()
+    return Path(_STATE["root"] or os.environ.get("POLY_ANNOT_ROOT") or os.environ.get("GITHUB_WORKSPACE") or os.getcwd()).resolve()
 
 
 def annotation(test, text: str, root: Optional[Path] = None) -> Annot:
@@ -54,6 +57,17 @@ def annotation(test, text: str, root: Optional[Path] = None) -> Annot:
             continue
     last = [l for l in text.splitlines() if l.strip()]
     return (file, line, str(test), last[-1].strip() if last else "")
+
+
+def parse_collected(line: str) -> Optional[Annot]:
+    """A collected `@@annot@@ <json>` line as an annotation, only when it is exactly a JSON list [str, int, str, str]; anything else is None (left as plain text)."""
+    try:
+        v = json.loads(line[len(COLLECT_PREFIX):])
+    except ValueError:
+        return None
+    if (isinstance(v, list) and len(v) == 4 and isinstance(v[0], str) and type(v[1]) is int and isinstance(v[2], str) and isinstance(v[3], str)):
+        return (v[0], v[1], v[2], v[3])
+    return None
 
 
 def render(annots: List[Annot]) -> List[str]:
@@ -96,13 +110,23 @@ def install() -> None:
     if not os.environ.get("GITHUB_ACTIONS"):
         return
     from unittest import runner
+    # The hook belongs to this process only: what it read is removed from the environment, so a test that runs unittest as its subject (a child
+    # of this process) starts without the hook and prints what plain unittest prints.
+    _STATE["collect"] = bool(os.environ.pop("POLY_ANNOT_COLLECT", ""))
+    _STATE["root"] = os.environ.pop("POLY_ANNOT_ROOT", "")
+    here = os.path.dirname(os.path.abspath(__file__))
+    rest = [d for d in os.environ.get("PYTHONPATH", "").split(os.pathsep) if d and os.path.abspath(d) != here]
+    if rest:
+        os.environ["PYTHONPATH"] = os.pathsep.join(rest)
+    else:
+        os.environ.pop("PYTHONPATH", None)
     plain_run = runner.TextTestRunner.run
 
     def run(self, test):
         result = plain_run(self, test)
         annots = getattr(result, "annots", None)
         if annots:
-            lines = [COLLECT_PREFIX + json.dumps(a) for a in annots] if os.environ.get("POLY_ANNOT_COLLECT") else render(annots)
+            lines = [COLLECT_PREFIX + json.dumps(a) for a in annots] if _STATE["collect"] else render(annots)
             print("\n".join(lines), file=sys.stderr, flush=True)
         return result
 
