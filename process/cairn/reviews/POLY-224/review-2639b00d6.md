@@ -69,3 +69,15 @@ Read only; no run. CI on c8c00ef40 is the lead's.
 - The hook's `sitecustomize` replaces any distribution `sitecustomize` for those processes in CI only. That is harmless on the runner.
 
 Verdict on this delta: **pass.** N4 and N5 are recommended and do not block, since neither changes an exit code or opens a channel CI code lacks today.
+
+## Delta read: 4075a95f2..dd9bde52b (N4, N5)
+
+qa's red pins are 0812f897b; devops's fix is dd9bde52b (`ci_unittest.py`, `run_tests.py`). Read only. The lead's run gave 16 of 16, both plainly and through `run_tests.py` with `GITHUB_ACTIONS` and `CI` set.
+
+**N4: closed.** `parse_collected()` accepts a collected line only when its JSON is a list of exactly four items, `str`, `int`, `str`, `str`, with `type(...) is int`, so `true` does not pass as a line number. Anything else returns `None`, and `run_tests.py` keeps the line in the output as plain text. A rejected line still starts with `@@annot@@ `, not `::`, so it cannot be a workflow command by itself. The only text that reaches `render()` is an `int` line number and escaped strings. Pins: a forged line from a passing test gives no workflow command; a forged line beside a real failure leaves only well-formed commands; a well-formed line with hostile text renders escaped.
+
+**N5: closed.** At interpreter start, before any test code runs, `install()` pops `POLY_ANNOT_COLLECT` and `POLY_ANNOT_ROOT` from the environment and removes its own folder from `PYTHONPATH` (compared by `abspath`, so the relative `scripts/cairn/ci_hooks` that `ci.yml` uses matches). Each subprocess env a test builds from `os.environ`, or inherits, is therefore clean, and a nested unittest is plain. A child gets the hook back only if a test puts the folder on `PYTHONPATH` itself, by another path spelling (a link, for example), and even then it renders its own escaped lines without collecting. The pins: a subject that fails on purpose is reported by neither `run_tests.py` nor the plain steps.
+
+**N6 (follow-up issue, not this PR):** a failed child's printed output, and any CI step that prints test output (vitest included), turns a line starting with `::` into a workflow command. That was so before c8c00ef40, and the collect path does not make it worse: it removes only well-formed `@@annot@@` lines and prints them back escaped. The fix is to wrap printed test output in GitHub's `::stop-commands::<random token>` … `::<token>::`. A line split by a character Python's `splitlines` breaks on (`\r`, `\x1c`) is printed unchanged, which is the same N6 class.
+
+Verdict on this delta: **pass.** N4 and N5 are closed. The CI run on dd9bde52b is the lead's.
