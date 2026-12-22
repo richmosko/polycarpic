@@ -189,3 +189,10 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **install.sh accepted.** It runs on the laptop, and no `TMPDIR` reaches the box. **Finding:** its temp files become root code on the box, unchecked. Interim: exit 2 if the temp folder resolves under `/private/tmp/claude` or the repo, with one red test. MANUAL: `! echo $TMPDIR`. Follow-up issue: the box checks git blob and tree ids before it runs anything.
 - **Skips accepted** only if, with `CI` set, each skip condition fails the test instead, with one red test for that; devops shows both files in CI with 0 skips.
 - **PDF export and the post-settings-merge pull: `!` commands**, with no exclusion and no Mach service. The PDF runs from the main checkout on a sha the lead has named. The pull is exactly `git pull --ff-only origin main`. The `reset --soft` workaround is not a ruled form. The three PDF scripts join R-SBX-5's list.
+
+## Addendum 4 (L13: the lead's local `excludedCommands`)
+
+- **Option (b).** The four `excludedCommands` in the main checkout's `.claude/settings.local.json` go. They are `ps *`, `git worktree unlock *`, `git worktree remove *` and `git worktree prune *`. L13 is unchanged: a `sandbox` key in the local file is a FAIL.
+- **Measured:** the local file reaches teammates. An excluded `ps` ran from this seceng teammate's shell; the `sh -c` control was refused.
+- **Reach:** `ps` reads every process's argv (every `--lead-verify-key`) and, with `-E`, its environment. `git worktree remove` deletes any worktree. It is also plausibly a full escape (unmeasured): its clean check runs a child git against an admin folder a sandboxed command can write (`commondir`, the `.git` file), and a `core.fsmonitor` placed there runs unsandboxed. `prune` and `unlock` are unsandboxed deletes under `.git/worktrees/`. Detail: `stage2-breaks.md`, last section.
+- **Teardown without them:** `ExitWorktree` (Addendum 3). A worktree left behind is a `!` command (S8 step 5).
