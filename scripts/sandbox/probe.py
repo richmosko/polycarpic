@@ -104,9 +104,12 @@ def user_settings_checks(main: Path):
             # ruling Addendum 2: exactly network.strictAllowlist: true and network.allowedDomains, every host in S1's list
             s1 = _s1_hosts(main)
             net = sb.get("network") if isinstance(sb, dict) else None
-            if not isinstance(net, dict) or set(sb) != {"network"} or set(net) - {"strictAllowlist", "allowedDomains"} or net.get("strictAllowlist") is not True:
+            hosts = net.get("allowedDomains") if isinstance(net, dict) else None
+            shape_ok = (isinstance(net, dict) and set(sb) == {"network"} and set(net) == {"strictAllowlist", "allowedDomains"}
+                        and net["strictAllowlist"] is True and isinstance(hosts, list) and all(isinstance(h, str) for h in hosts))
+            if not shape_ok:
                 bad.append("user settings sandbox holds more than network.strictAllowlist and network.allowedDomains")
-            extra = [h for h in (net or {}).get("allowedDomains", []) if h not in s1] if isinstance(net, dict) else []
+            extra = [h for h in hosts if h not in s1] if shape_ok else []
             if extra:
                 bad.append(f"user allowedDomains outside S1's list: {extra}")
         perms = (d.get("permissions") or {}).get("allow") or []

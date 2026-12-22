@@ -45,6 +45,19 @@ def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProce
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=check, env=env)
 
 
+def _sandboxed() -> bool:
+    """The shell sandbox is on: a home write is refused with EPERM/EACCES (the probe's own test)."""
+    import errno
+    p = Path.home() / f".sandbox-probe-{os.getpid()}"
+    try:
+        with open(p, "w"):
+            pass
+        p.unlink()
+        return False
+    except OSError as e:
+        return e.errno in (errno.EPERM, errno.EACCES)
+
+
 def _ps_works() -> bool:
     try:
         return subprocess.run(["ps", "-o", "args=", "-p", str(os.getpid())], capture_output=True, timeout=5).returncode == 0
@@ -55,9 +68,9 @@ def _ps_works() -> bool:
 def _sleeper(testcase, *argv_tail: str) -> int:
     """A real process whose argv carries `argv_tail`, the way a split-pane
     teammate's `claude` process carries `--agent-type <role>`."""
-    if argv_tail and not _ps_works() and os.environ.get("CI"):
-        testcase.fail("ps cannot read a process argv in CI: the argv tests would prove nothing")
     if argv_tail and not _ps_works():
+        if os.environ.get("CI") or not _sandboxed():
+            testcase.fail("ps cannot read a process argv, and this is not a local sandboxed shell: the argv tests would prove nothing")
         testcase.skipTest("ps cannot read a process argv here (sandboxed shell, POLY-224)")
     proc = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(60)", *argv_tail],
