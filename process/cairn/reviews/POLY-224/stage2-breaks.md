@@ -1,0 +1,52 @@
+# POLY-224 stage 2: rulings on the breaks (seceng, POLY-224f)
+
+Read at `feature/poly-224-sandbox-stage-2` @ cd7d5adf2 (devops-224's b4a6203f9 and cd7d5adf2). Ruling text: `ruling.md` Addendum 3. Tags as in `ruling.md`: (measured), (docs), (unmeasured).
+
+## B-pnpm. `pnpm install`: an `XDG_RUNTIME_DIR` per command. Accepted, with a check.
+
+Mechanism (devops-224, measured): pnpm 12 puts its store operation locks under `XDG_RUNTIME_DIR`, falling back to bare `/tmp`, which the sandbox refuses. Pointing it at a folder inside `$TMPDIR` makes the install pass with no settings change.
+
+What it opens. `$TMPDIR` for every sandboxed Claude shell on this Mac is `/tmp/claude-501` (measured: this session), shared by every session of this user, in every project. So a fixed path such as `$TMPDIR/xdg-501` is a folder any sandboxed shell, here or in another project, can create first, fill or replace. "Owner-only" (0700) does not separate them: they are the same user. The reach is pnpm's lock: a planted lock or socket can stall an install, or let two installs into the shared store at once (unmeasured whether pnpm then corrupts the store). It is not a route out of the sandbox: nothing there runs.
+
+Ruled form:
+1. The variable is set **per command**, never exported for the session (no `CLAUDE_ENV_FILE`, no `env` in settings): other programs read `XDG_RUNTIME_DIR` too.
+2. One tracked helper, run sandboxed, creates and checks the folder, then runs pnpm; WORKFLOW names it; `probe.py` L8 uses it. The folder is `$TMPDIR/pnpm-xdg-<uid>`. Before use, `lstat` must show a real folder (not a link), owned by this uid, mode exactly 0700; anything else stops with a named error. It never follows or repairs a wrong folder. `probe.py`'s current `mkdir(exist_ok=True)` has no check and must change to the helper.
+3. A fixed path, not a fresh `mktemp -d` per run: the lock must be shared by installs into the same store, or it locks nothing. A per-run folder becomes right only with a store per checkout (below).
+4. CI and a sandbox-off session: the helper works the same (the variable is harmless there).
+
+POLY-267 (store per checkout): unchanged in purpose, and no longer needed to unblock installs. Its reason was never the lock; it closes R-SBX-2 (a sandboxed command rewrites packages other checkouts install). The lock dir finding adds one point to it: with a store per checkout, the helper can put the lock folder inside the checkout, out of the user-wide `$TMPDIR`, closing the stall route too.
+
+## T7. Teardown: `ExitWorktree` with `discard_changes: true`, after two checks. Accepted.
+
+Mechanism: the tool refuses `remove` when the worktree branch holds commits not on the branch it was cut from (measured at stage 1). `discard_changes: true` deletes those commits **and** any uncommitted or untracked files, ignored ones included (`temp/`, agent memory).
+
+Ruled order (S8 step 3 replaced):
+1. The teammate's closing report carries its pushed sha and an empty `git status --porcelain` (the protocol already asks for both).
+2. The lead carries `temp/` and memory first (S8 step 2, unchanged).
+3. The lead fetches and checks, from the main checkout: `git merge-base --is-ancestor worktree-<name> origin/<feature-branch>` exits 0. The local branch ref is readable from the main checkout, so no `git -C` is needed.
+4. The shutdown request names the sha checked in 3 and asks the teammate to: run `git rev-parse HEAD` and `git status --porcelain`; if HEAD is not that sha or the status is not empty, stop and report; else call `ExitWorktree` with `action: "remove"`, `discard_changes: true`, then approve the shutdown in the same turn.
+5. The lead checks `git worktree list`, as today.
+
+Not chosen: `keep` and the lead removes. The lead's `git worktree remove` and `git branch -D` under the sandbox are unmeasured (L10, L11), and `-D` needs the Principal's word. `ExitWorktree`'s git runs outside the sandbox (docs) and removes worktree and branch in one step; the checks in 3 and 4 are the guard. What it leaves open: the R-SBX-6 window after the remove, the same for both forms.
+
+## install.sh: `mktemp -d "${TMPDIR:-/tmp}/…"`. Accepted; a finding it does not cause.
+
+`install.sh` runs on the laptop, not on the box (its header: "Run on the laptop"). On the box only `install_box.py` runs, and it makes its temp folder under `/opt/polycarpic` with `python3 -I`; no `TMPDIR` reaches it. So a caller's `TMPDIR` on the box opens nothing. The change does not widen the laptop side either: BSD and GNU `mktemp -d` with no template already use `TMPDIR`.
+
+**Finding (pre-existing, top severity in reach, deliberate attacker only).** On the laptop, `install.sh` writes `install_box.py` and `bundle.tar` into its temp folder, then ships them over two ssh sessions; the box runs `install_box.py` as root and installs the bundle with no content check (the `id` argument is a name). If that temp folder lies inside a folder a sandboxed command can write — `/tmp/claude-501`, a worktree, the checkout — a sandboxed process of the same user can replace either file during the ssh window, which includes the key's passphrase prompt. That is root on staging or prod from a sandboxed shell. Whether a `!` command typed at the Claude Code prompt inherits `TMPDIR=/tmp/claude-501` is unmeasured; the Principal's own terminal uses `/var/folders/…/T/`, which sandboxed commands cannot write (measured: refused for `export-pdf.sh`).
+- Interim control, this loop: `install.sh` stops (exit 2, before any git or ssh) when its resolved temp folder resolves (`pwd -P`) under `/private/tmp/claude` (that prefix covers `/private/tmp/claude` and `/private/tmp/claude-<uid>`, both sandbox-writable) or under the repository. The ops tests that run it sandboxed set a test-only variable the harness alone sets; the real run never does. One red test: the guard planted out, a temp folder under `/private/tmp/claude-501` proceeds.
+- Until the guard is built: the Principal runs `install.sh` from a terminal outside Claude Code, never as a `!` command.
+- Measure (MANUAL): `! echo $TMPDIR` at the Claude Code prompt.
+- Real close, follow-up issue for the lead to file: bind the content. `install.sh` passes the git blob id of `install_box.py` and the tree id of the bundle (taken from git, not from the temp files) in the ssh command; the box hashes stdin before it runs or unpacks anything and refuses a mismatch. Then the temp folder holds no trust.
+
+## Test skips. Accepted, if CI cannot skip them.
+
+The skip conditions detect the fault, not the environment: the setgid case skips only a mode `chmod` did not set (the other modes are still asserted first), and the identity cases skip only when `ps` cannot read an argv. Both are true under the sandbox and false on a CI runner. The risk is a silent skip in CI if a runner ever refuses them too (a `nosuid` mount, a locked-down `ps`), and the guard would then be tested nowhere.
+- Ruled: when `CI` is set, each of these conditions fails the test instead of skipping it, naming the cause. One test that sets `CI` and fakes the condition reads red.
+- devops-224 shows the two files ran in CI with 0 skips (the `provision` job runs `tests/infra/ops`; `run_tests.py` runs `tests/workflow`).
+
+## Named exceptions
+
+**PDF export: a `!` command. Accepted.** Headless Chrome cannot start under Seatbelt (measured, `MachPortRendezvousServer: Permission denied`), and a nested Chrome would need its own sandbox off. No `excludedCommands` entry: it applies to teammates, and a teammate can edit `export-pdf.sh` in its worktree, then run it excluded. No `allowMachLookup`: the services are Chrome's rendezvous, which would open them to every command. Conditions: the Principal runs it from the main checkout, on a sha the lead has pulled and named, never from a worktree. `scripts/export-pdf.sh`, `scripts/print-pdf.mjs` and the docs server it starts join the files R-SBX-5 names (code that runs outside the sandbox once pulled; review on change). Cost: one paste per doc-touching PR.
+
+**After a merge that changes `.claude/settings.json`: a `!` pull. Accepted.** A sandboxed git cannot write the file, so a checkout or pull stops part-way. Ruled form: one fixed command from the main checkout on `main`, `git pull --ff-only origin main`, after the lead names the merge sha. It runs the repository's git hooks unsandboxed, as any unsandboxed git does (R-SBX-5). The lead's own workaround of 2026-12-21 (`git reset --soft` and an index reset to move `main` over a file it could not write) is not a ruled form and is not repeated: it leaves the work tree and HEAD disagreeing about a file the sandbox reads its own settings from.
