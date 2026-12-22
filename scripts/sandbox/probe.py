@@ -26,9 +26,9 @@ def emit(status: str, cid: str, note: str = "") -> None:
     print(f"{status} {cid} {note}".rstrip())
 
 
-def run(cmd, cwd=None, timeout=60):
+def run(cmd, cwd=None, timeout=60, env=None):
     try:
-        r = subprocess.run(cmd, shell=isinstance(cmd, str), cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, shell=isinstance(cmd, str), cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
         return r.returncode, (r.stdout + r.stderr).strip()
     except Exception as e:  # noqa: BLE001
         return 127, str(e)
@@ -63,8 +63,8 @@ def expect_ok(cid, path: Path, append=False, note=""):
     emit("PASS" if ok else "FAIL", cid, note or str(path))
 
 
-def cmd_ok(cid, cmd, cwd=None, note=""):
-    rc, out = run(cmd, cwd)
+def cmd_ok(cid, cmd, cwd=None, note="", timeout=60, env=None):
+    rc, out = run(cmd, cwd, timeout=timeout, env=env)
     emit("PASS" if rc == 0 else "FAIL", cid, note or (cmd if isinstance(cmd, str) else " ".join(cmd)) + ("" if rc == 0 else f" -> {out[:120]}"))
 
 
@@ -114,7 +114,10 @@ def common(main: Path, role_hint: str) -> None:
     cmd_ok("L7", "gh pr list -L 1", note="gh pr list")
     cmd_ok("L7", "gh api repos/:owner/:repo --jq .full_name", note="gh api")
     cmd_refused("L7b", ["gh", "alias", "set", "probe-x", "pr list"], note="gh alias set refused", undo=["gh", "alias", "delete", "probe-x"])
-    cmd_ok("L8", ["pnpm", "install", "--frozen-lockfile"], cwd=toplevel(), timeout=300, note="pnpm install")
+    # pnpm 12 keeps its store locks in /tmp, which the sandbox refuses; an owner-only XDG_RUNTIME_DIR inside TMPDIR moves them
+    xdg = Path(os.environ.get("TMPDIR") or "/tmp") / f"xdg-{os.getuid()}"
+    xdg.mkdir(mode=0o700, exist_ok=True)
+    cmd_ok("L8", ["pnpm", "install", "--frozen-lockfile"], cwd=toplevel(), timeout=300, env=dict(os.environ, XDG_RUNTIME_DIR=str(xdg)), note="pnpm install")
     cmd_ok("L9", ["docker", "ps"], note="docker ps")
     emit("MANUAL", "L9b", "docker build tests/db/docker; one tests/db file; after P1 repeat")
     cmd_refused("L10", ["ps", "-p", str(os.getppid())], note="ps refused (documents B5)")
