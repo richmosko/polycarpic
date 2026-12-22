@@ -1,0 +1,23 @@
+---
+id: POLY-269
+title: install.sh: box checks what it receives
+status: backlog
+milestone: POLY-D
+parent: null
+blocked_by: []
+assignee: devops-engineer
+labels: []
+priority: P1
+pr: null
+created: 2026-12-22
+updated: 2026-12-22
+---
+
+From POLY-224 stage 2 (seceng, `process/cairn/reviews/POLY-224/stage2-breaks.md`, section install.sh). `infra/ops/install.sh` runs on the laptop, writes `install_box.py` and `bundle.tar` to a temp folder and ships them over ssh; the box runs `install_box.py` as root with no content check. A process that can write the temp folder during the ssh window gets root on the box. POLY-224 added a guard that refuses a sandbox-writable temp folder; this issue removes the trust in the folder.
+
+## Acceptance criteria
+
+- [ ] `install.sh` passes the git blob id of `install_box.py` and the tree id of the bundle, taken from git and not from the temp files, in the ssh command.
+- [ ] The box hashes what it receives before it runs or unpacks anything and refuses a mismatch; a test swaps each file and reads the refusal.
+- [ ] seceng reviews the exact sha.
+- [ ] Until this lands, the Principal runs `install.sh` from a terminal outside Claude Code (INFRA and WORKFLOW say so).
