@@ -633,7 +633,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Preflight (area map, import closure and harness proofs, before any container starts)
-        run: pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/db-filter-imports.test.ts tests/ci/db-areas.test.ts tests/ci/db-harness.test.ts tests/ci/db-shards.test.ts
+        run: pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/db-filter-imports.test.ts tests/ci/db-areas.test.ts tests/ci/db-harness.test.ts tests/ci/db-shards.test.ts tests/ci/db-sandbox-gate.test.ts tests/ci/db-sandbox-gate-sites.test.ts tests/ci/db-harness-secret-env.test.ts
 
       - name: Generate SvelteKit types (the battery imports apps/web/src/ops, whose tsconfig extends the generated one)
         run: pnpm --filter @poly/web exec svelte-kit sync
