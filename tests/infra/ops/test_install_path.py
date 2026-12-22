@@ -44,6 +44,10 @@ class ByPath(unittest.TestCase):
         env = dict(os.environ, **ti.ENV_GIT, PATH="%s:%s" % (self.bin, os.environ["PATH"]), LOG=str(self.log))
         argv = ["bash", script or str(self.repo / "infra" / "ops" / "install.sh"), "polyops@box.example"] + list(args)
         p = subprocess.run(argv, cwd=str(cwd), env=env, capture_output=True, text=True, timeout=60)
+        if p.returncode == 2 and ti.GUARD_REFUSAL in p.stderr:  # POLY-224 Addendum 10: the guard has no switch; the same rule as test_install.py
+            if os.environ.get("CI") or not ti._sandboxed():
+                self.fail("install.sh's temp-folder guard refused this run, and this is not a local sandboxed shell: the test would prove nothing -- %s" % p.stderr.strip())
+            self.skipTest("install.sh's temp-folder guard refuses the sandbox's TMPDIR (POLY-224 Addendum 10); runs in CI")
         return p.returncode, p.stdout, p.stderr
 
     def assert_shipped(self, rc, out, err, sha, text):
