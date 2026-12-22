@@ -122,6 +122,32 @@ class ProbeL13Tests(unittest.TestCase):
     def test_allowed_domains_a_string_fails_as_the_shape(self):
         self.assertFail(_with(allowedDomains="github.com"), SHAPE)
 
+    # --- Addendum 15: the CI log hosts (8784fef3d) ---
+    def test_the_results_receiver_on_443_passes(self):
+        self.assertPass(_with(allowedDomains=S1_HOSTS + ["results-receiver.actions.githubusercontent.com:443"]))
+
+    def test_a_production_results_blob_host_on_443_passes(self):
+        for host in ("productionresultssa1.blob.core.windows.net:443", "productionresultssa19.blob.core.windows.net:443",
+                     "productionresultssa123.blob.core.windows.net:443"):
+            with self.subTest(host=host):
+                self.assertPass(_with(allowedDomains=S1_HOSTS + [host]))
+
+    def test_near_misses_of_the_ci_log_hosts_fail(self):
+        for host in ("productionresultssa1.blob.core.windows.net",          # no port
+                     "x.blob.core.windows.net:443",                         # not a results account
+                     "evil-results-receiver.actions.githubusercontent.com:443",
+                     "*.blob.core.windows.net",
+                     "results-receiver.actions.githubusercontent.com",     # no port
+                     "results-receiver.actions.githubusercontent.com:80",
+                     "productionresultssa.blob.core.windows.net:443",       # no digits
+                     "productionresultssa1234.blob.core.windows.net:443",   # four digits
+                     "productionresultssa1.blob.core.windows.net:4430",
+                     "productionresultssa1.blob.core.windows.net.evil.com:443",
+                     "xproductionresultssa1.blob.core.windows.net:443",
+                     "productionresultssa1.blob.core.windows.net:443\n"):
+            with self.subTest(host=host):
+                self.assertFail(_with(allowedDomains=S1_HOSTS + [host]), OUTSIDE)
+
     # --- shape: exactly two keys ---
     def test_strict_allowlist_false_fails(self):
         self.assertFail(_with(strictAllowlist=False), SHAPE)
