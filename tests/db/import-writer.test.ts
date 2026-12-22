@@ -16,6 +16,8 @@ import type { Opener } from '@poly/secrets';
 import { dbEnv } from './helpers/api';
 import { seedGrant } from './helpers/job';
 import { ID, importFixture, must, seedAccount, seedConnection, type ImportFx } from './helpers/import';
+import { gateFile, socketRefusal } from './helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only
 
 const M = ID.manager;
 const RANGE = { from: '2026-01-01', to: '2026-01-31' };
@@ -55,7 +57,7 @@ async function refused(x: { t: any; grant: Buffer }, sock: string) {
   return err as { code: string; rows: number | null };
 }
 
-beforeAll(async () => {
+beforeAll(async () => { if (gate.skip) return;
   f = await importFixture();
   db = f.db;
   st = await import('../../packages/db/src/startup.ts');
@@ -77,7 +79,7 @@ beforeAll(async () => {
   REAL_SOCK = join(mkdtempSync(join(dir, 'real-')), 'parser.sock');
   realParser = await (serve as any)(REAL_SOCK);
 }, 60_000);
-afterAll(async () => {
+afterAll(async () => { if (gate.skip) return;
   for (const x of fakes) await x.close().catch(() => undefined);
   await realParser?.close().catch(() => undefined);
   if (db) must(`DROP TRIGGER IF EXISTS qa196_count_insert ON public.raw_transaction; DROP SCHEMA IF EXISTS qa196 CASCADE;`, db);
@@ -85,7 +87,7 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe('the counter sees inserts (positive control for C3)', () => {
+describe.skipIf(gate.skip)('the counter sees inserts (positive control for C3)', () => {
   it('a good one-row batch is one INSERT attempt and one row [red if: the counter is blind, making the C3 test vacuous]', async () => {
     const x = target('fake', ['acct-1']);
     const before = inserts();
@@ -95,7 +97,7 @@ describe('the counter sees inserts (positive control for C3)', () => {
   });
 });
 
-describe('C3: every row is validated before any write', () => {
+describe.skipIf(gate.skip)('C3: every row is validated before any write', () => {
   it('four good rows then one bad: no INSERT is attempted, nothing is kept, and the failure is row_field with 1 row [red if: validation runs inside the insert loop]', async () => {
     const x = target('fake', ['acct-1']);
     const before = inserts();
@@ -112,7 +114,7 @@ describe('C3: every row is validated before any write', () => {
   });
 });
 
-describe('the refusal is the writer\'s, never the database\'s', () => {
+describe.skipIf(gate.skip)('the refusal is the writer\'s, never the database\'s', () => {
   const CASES: [string, Record<string, unknown>, string][] = [
     ['a payee of 201 code points (the DB would say 23514)', { payee: 'p'.repeat(201) }, 'row_field'],
     ['a memo of 501 (23514)', { memo: 'm'.repeat(501) }, 'row_field'],
@@ -132,7 +134,7 @@ describe('the refusal is the writer\'s, never the database\'s', () => {
   }
 });
 
-describe('row_account', () => {
+describe.skipIf(gate.skip)('row_account', () => {
   it('rows naming the connection\'s other account are refused, and neither account gains a row [red if: rows are filed under the asked account, as today]', async () => {
     const x = target('fake', ['acct-1', 'acct-2']);
     const e = await refused(x, await fakeWith([ROW({ providerAccountRef: 'acct-2' })]));
@@ -141,7 +143,7 @@ describe('row_account', () => {
   });
 });
 
-describe('what the writer keeps', () => {
+describe.skipIf(gate.skip)('what the writer keeps', () => {
   it('control and bidi characters are removed from payee and memo before the INSERT, and NUL never reaches the database [red if: payee goes in raw]', async () => {
     const x = target('fake', ['acct-1']);
     await run(x, await fakeWith([ROW({ payee: 'A\u202EB\u0000C', memo: 'm\u2066e\u0007mo', providerTxnId: 'clean-1' })]));
@@ -174,7 +176,7 @@ describe('what the writer keeps', () => {
   });
 });
 
-describe('C6: the writer\'s caps are at or under the database\'s CHECKs', () => {
+describe.skipIf(gate.skip)('C6: the writer\'s caps are at or under the database\'s CHECKs', () => {
   const def = (table: string, name: string) => must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.${table}'::regclass AND conname = '${name}'`, db).rows[0]?.[0] ?? '';
   const num = (s: string) => { const m = /<=\s*(\d+)|BETWEEN\s+\d+\s+AND\s+(\d+)/i.exec(s); return Number(m?.[1] ?? m?.[2]); };
   it('payee, memo, txn id, category and payload [red if: a CHECK or a writer constant moves alone]', () => {
@@ -192,7 +194,7 @@ describe('C6: the writer\'s caps are at or under the database\'s CHECKs', () => 
   });
 });
 
-describe('SC9: a failure record leaks nothing', () => {
+describe.skipIf(gate.skip)('SC9: a failure record leaks nothing', () => {
   const MARKER = 'QA196MARKERzq';
   const allText = (connectionId: string) => must(`SELECT coalesce(string_agg(b::text, '|'), '') FROM public.import_batch b WHERE connection_id = '${connectionId}'`, db).rows[0]![0]!;
   it('an answer that is not JSON and holds a marker: answer_invalid, and the marker is in no message and no column [red if: a JSON.parse message is carried]', async () => {
@@ -217,7 +219,7 @@ describe('SC9: a failure record leaks nothing', () => {
   });
 });
 
-describe('the failure record', () => {
+describe.skipIf(gate.skip)('the failure record', () => {
   it('recordFailedBatch stores the code and the count [red if: the failure is recorded without them]', async () => {
     const x = target('fake', ['acct-1']);
     const id = await dbm.withSystem('import_poll', x.t, new Uint8Array(x.grant), (tx: any) => imp.recordFailedBatch(tx, x.t, RANGE, { code: 'row_field', rows: 3 }));
@@ -232,7 +234,7 @@ describe('the failure record', () => {
   });
 });
 
-describe('S4: the fakes through the real parser land what main landed', () => {
+describe.skipIf(gate.skip)('S4: the fakes through the real parser land what main landed', () => {
   it('fake: 60 rows on the first run, 60 duplicates on the second (main e20e5f33d) [red if: routing loses, adds or re-hashes a row]', async () => {
     const x = target('fake', ['fake-chk-001', 'fake-sav-002', 'fake-crd-003']);
     const a = await run(x, REAL_SOCK);
@@ -254,7 +256,7 @@ describe('S4: the fakes through the real parser land what main landed', () => {
 // SC8 (security-conditions.md @ 6b0bcd02b; Addendum 3): nothing reaches the database before `end` is read, counted and matched. A raw parser
 // written here sends the head and N good rows, then pauses until the test releases it: zero INSERT attempts while paused; then either a refusal
 // frame (zero ever) or end (the rows go in). Plant: insert each row as it arrives → INSERTs seen while paused, and left after a refusal.
-describe('SC8: no row reaches the database before end', () => {
+describe.skipIf(gate.skip)('SC8: no row reaches the database before end', () => {
   async function paused(n: number) {
     const { createServer } = await import('node:net');
     const path = join(mkdtempSync(join(dir, 'pause-')), 'p.sock');

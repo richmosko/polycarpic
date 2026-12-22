@@ -10,6 +10,8 @@ import { seedGrant } from './helpers/job';
 import { custodialOf, one, providerAccountOf, world, type World } from './helpers/posting';
 import { must } from './helpers/sql';
 import { startTestParser, type TestParser } from './helpers/parser';
+import { gateFile, socketRefusal } from './helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only
 
 const DAY = 86_400_000;
 const today = new Date().toISOString().slice(0, 10);
@@ -23,7 +25,7 @@ let dbm: typeof import('../../packages/db/src/index.ts');
 let ingest: (tx: any, opener: Opener, transport: unknown, target: { entityId: string; connectionId: string }, range: { from: string; to: string }) => Promise<{ batchId: string }>;
 let P: TestParser;
 
-beforeAll(async () => {
+beforeAll(async () => { if (gate.skip) return;
   db = cloneMigrated();
   configure({ app: dbEnv('poly_app', db), worker: dbEnv('poly_worker', db), max: 4 });
   dbm = await import('../../packages/db/src/index.ts');
@@ -31,7 +33,7 @@ beforeAll(async () => {
   w = await world(db);
   P = await startTestParser();
 }, 120_000);
-afterAll(async () => { await P?.close(); await close(); });
+afterAll(async () => { if (gate.skip) return; await P?.close(); await close(); });
 
 /** A persona 1 connection with one tracked provider account (`ref`), mapped through the route to a new checking account at `feedStart`. */
 async function mappedPersona(ref: 'p1-chk' | 'p1-sav', feedStart: string) {
@@ -50,7 +52,7 @@ async function mappedPersona(ref: 'p1-chk' | 'p1-sav', feedStart: string) {
   return { pa, run, pending, oldest, before, batchFrom };
 }
 
-describe('the first import of a newly mapped feed', () => {
+describe.skipIf(gate.skip)('the first import of a newly mapped feed', () => {
   it('the map sets first_import_from to the feed start  [red if: the map leaves it unset, so the first import reads 30 days]', async () => {
     const m = await mappedPersona('p1-chk', ago(200));
     expect(m.pending()).toBe(ago(200));

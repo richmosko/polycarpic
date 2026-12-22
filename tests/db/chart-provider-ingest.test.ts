@@ -6,6 +6,8 @@ import { dbEnv } from './helpers/api';
 import { seedGrant } from './helpers/job';
 import { ID, importFixture, must, seedAccount, seedConnection, type ImportFx } from './helpers/import';
 import { startTestParser, type TestParser } from './helpers/parser';
+import { gateFile, socketRefusal } from './helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only
 
 type Txn = { providerAccountRef: string; postedDate: string; amount: string; currency: string; payee: string; memo: string; providerTxnId: string | null; payload: unknown; providerCategory?: string };
 const S = vi.hoisted(() => ({ txns: [] as unknown[] }));
@@ -39,7 +41,7 @@ const run = (t: { entityId: string; connectionId: string }, grant: Buffer, txns:
 };
 const cats = (connectionId: string): (string | null)[] => must(`SELECT coalesce(provider_category, '<NULL>') FROM public.raw_transaction WHERE connection_id = '${connectionId}' ORDER BY provider_txn_id, dedup_hash`, db).rows.map((r) => (r[0] === '<NULL>' ? null : r[0]!));
 
-beforeAll(async () => {
+beforeAll(async () => { if (gate.skip) return;
   f = await importFixture();
   db = f.db;
   vi.resetModules();
@@ -50,9 +52,9 @@ beforeAll(async () => {
   ({ ingest } = await import('../../packages/import/src/ingest.ts'));
   P = await startTestParser();
 });
-afterAll(async () => { await P?.close(); await st?.close?.(); await f?.close(); });
+afterAll(async () => { if (gate.skip) return; await P?.close(); await st?.close?.(); await f?.close(); });
 
-describe('what ingest stores', () => {
+describe.skipIf(gate.skip)('what ingest stores', () => {
   // Mutants: the field not read from RawTxn; stored raw (untrimmed, control characters kept); empty stored as '' instead of NULL; over 100 kept.
   it('stores the cleaned, trimmed category; empty or absent is NULL; 100 characters at most', async () => {
     const a = target();
@@ -77,7 +79,7 @@ describe('what ingest stores', () => {
   });
 });
 
-describe('outside the identity (S15)', () => {
+describe.skipIf(gate.skip)('outside the identity (S15)', () => {
   // Mutant: the category in the hash or the ordinal key: a changed category makes a "new" row, or splits identical rows differently.
   it('a re-import with a changed category is a duplicate and leaves the stored row as it was', async () => {
     const a = target();
@@ -98,7 +100,7 @@ describe('outside the identity (S15)', () => {
   });
 });
 
-describe('the payload stays unread (S16)', () => {
+describe.skipIf(gate.skip)('the payload stays unread (S16)', () => {
   // Mutant: the column filled from payload.category when the adapter gave no providerCategory.
   it('a category present only in the payload is not stored', async () => {
     const a = target();

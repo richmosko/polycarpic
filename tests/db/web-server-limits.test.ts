@@ -5,6 +5,7 @@ import { appendFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { mayskip, psRefusal, refusalMessage } from './helpers/sandbox-gate';
 import { ROOT } from './helpers/pg';
 import { ask, requireBuild, startWeb, type Web } from './helpers/web-server';
 
@@ -12,7 +13,12 @@ const started: Web[] = [];
 afterEach(async () => { for (const w of started.splice(0)) await w.stop(); });
 const run = async () => { const w = await startWeb(); started.push(w); return w; };
 
-const rssMiB = (pid: number): number => Number(spawnSync('ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim()) / 1024;
+const rssMiB = (pid: number): number => {
+  const r = spawnSync('ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' });
+  const kib = Number(String(r.stdout ?? '').trim());
+  if (r.error !== undefined || r.status !== 0 || !Number.isFinite(kib) || kib <= 0) throw new Error(`ps could not read the server's RSS (${r.error?.message ?? `exit ${r.status}`})`);
+  return kib / 1024;
+};
 // POLY-184 A6: fails by name (and names the build command) when apps/web/build is missing, before any test here reads the build tree.
 beforeAll(() => requireBuild());
 
@@ -44,7 +50,9 @@ const extraAnswer = () => new Promise<string>((res) => {
 });
 
 describe('S7: the 512-connection cap fits staging\'s 384m (B37)', () => {
-  it('512 slow bodies, then 512 sockets with 14 KiB of headers and no end: the server holds 512, the 513th gets nothing, peak RSS stays under 300 MiB, health answers after  [red if: the cap is not 512, memory grows with held sockets, or the process falls over]', async () => {
+  it('512 slow bodies, then 512 sockets with 14 KiB of headers and no end: the server holds 512, the 513th gets nothing, peak RSS stays under 300 MiB, health answers after  [red if: the cap is not 512, memory grows with held sockets, or the process falls over]', async (ctx) => {
+    const ps = psRefusal(); // POLY-224 E3: a refused ps skips locally only in a sandboxed shell with CI unset
+    if (ps !== null) { if (!mayskip()) throw new Error(refusalMessage(ps)); ctx.skip(); }
     const w = await run();
     const pid = w.proc.pid!;
     const peaks: Record<string, number> = { idle: rssMiB(pid) };

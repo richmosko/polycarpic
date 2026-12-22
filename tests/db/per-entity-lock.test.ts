@@ -18,6 +18,8 @@ import {
   seatAs, seedBooks, sharedEntity, bankRow, tryAs, val, visibleTables, type Books, type Member, type Shared,
 } from './helpers/locked';
 import { startTestParser, type TestParser } from './helpers/parser';
+import { gateFile, socketRefusal } from './helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only
 
 // T14: the real importPoll against the real database. The opener opens nothing (it hands out the seeded grant), and `ingest` is the
 // real one with a hook before it, so a reset can be committed after the job has entered its marker.
@@ -47,8 +49,8 @@ vi.mock('../../packages/import/src/index.ts', async (importOriginal) => {
 
 let db: string;
 let P: TestParser;
-beforeAll(async () => { db = cloneMigrated(); uncapInstanceMail(db); P = await startTestParser({ env: true }); }); // POLY-196: the real importPoll reads PARSER_SOCKET
-afterAll(async () => { await P?.close(); });
+beforeAll(async () => { if (gate.skip) return; db = cloneMigrated(); uncapInstanceMail(db); P = await startTestParser({ env: true }); }); // POLY-196: the real importPoll reads PARSER_SOCKET
+afterAll(async () => { if (gate.skip) return; await P?.close(); });
 
 /** The positive case: the statement as `user` writes exactly one row. Rolled back, so each case starts from the same rows. */
 async function writesOne(user: string, sql: string, values: unknown[], o: { fresh?: boolean; db?: string } = {}): Promise<void> {
@@ -73,7 +75,7 @@ const writeGroups = (entity: string, connection: string): [string, string, strin
   ];
 };
 
-describe('T2: a locked manager or owner writes nothing on the shared entity (R1, R2)', () => {
+describe.skipIf(gate.skip)('T2: a locked manager or owner writes nothing on the shared entity (R1, R2)', () => {
   let s: Shared;
   let connection: string;
   beforeAll(async () => {
@@ -108,7 +110,7 @@ describe('T2: a locked manager or owner writes nothing on the shared entity (R1,
   });
 });
 
-describe('T1: a locked viewer, manager or owner reads nothing of the shared entity (R3)', () => {
+describe.skipIf(gate.skip)('T1: a locked viewer, manager or owner reads nothing of the shared entity (R3)', () => {
   let s: Shared;
   beforeAll(async () => {
     s = await sharedEntity(db);
@@ -137,7 +139,7 @@ describe('T1: a locked viewer, manager or owner reads nothing of the shared enti
   });
 });
 
-describe('T3: the journal stamp trigger refuses a locked manager on its own (R2)', () => {
+describe.skipIf(gate.skip)('T3: the journal stamp trigger refuses a locked manager on its own (R2)', () => {
   it('with the journal_entry insert policy planted open, the locked manager is still refused with the stamp message; the enrolled twin inserts [red if: the stamp check stops reading has_role]', async () => {
     const own = cloneMigrated();
     const s = await sharedEntity(own);
@@ -163,7 +165,7 @@ async function expectOwnPerson(u: Member, connection: string, openForUser: boole
   } finally { await c.end(); }
 }
 
-describe('T4-T6: the own Person (R1, decisions 4 and 5)', () => {
+describe.skipIf(gate.skip)('T4-T6: the own Person (R1, decisions 4 and 5)', () => {
   it('T4: an unshared own Person of a user with no MFA method reads and writes in every group [red if: the lock ignores the exemption]', async () => {
     const u = await member(db);
     const connection = seedConnection(db, u.person, u.id);
@@ -200,7 +202,7 @@ describe('T4-T6: the own Person (R1, decisions 4 and 5)', () => {
   });
 });
 
-describe('T7: the definers that check member_role take the lock too (R5)', () => {
+describe.skipIf(gate.skip)('T7: the definers that check member_role take the lock too (R5)', () => {
   let entity: string;
   let owner: string;
   let ownerEmail: string;
@@ -254,7 +256,7 @@ describe('T7: the definers that check member_role take the lock too (R5)', () =>
   });
 });
 
-describe('T8: a locked owner still counts as an owner (R10)', () => {
+describe.skipIf(gate.skip)('T8: a locked owner still counts as an owner (R10)', () => {
   it('with a locked co-owner the other owner invites: the governance-path refusal; on a one-owner entity the invite goes through [red if: a count skips locked owners]', async () => {
     const t = await twoOwners(db);
     lockOnly(db, t.co);
@@ -269,7 +271,7 @@ describe('T8: a locked owner still counts as an owner (R10)', () => {
 const COUNT = 'SELECT app.my_locked_count()';
 const lockedCount = async (user: string): Promise<number> => (await rowsAs(db, user, COUNT))[0].my_locked_count as number;
 
-describe('T9: app.my_locked_count() (R6)', () => {
+describe.skipIf(gate.skip)('T9: app.my_locked_count() (R6)', () => {
   it('takes no argument, returns one integer, and answers 0 with no marker [red if: it returns a row type, an id or a name]', async () => {
     expect(must(`SELECT pg_get_function_identity_arguments(oid), pg_get_function_result(oid), proretset::text FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname = 'my_locked_count'`, db).rows)
       .toEqual([['', 'integer', 'false']]);
@@ -320,7 +322,7 @@ const unguarded = (database: string): string[] =>
       AND NOT (tablename = 'chart_template_for_type' AND policyname = 'chart_template_for_type_app_select')
       AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ '(has_role|role_entities|visible_entities|current_user_id)' ORDER BY 1`, database).rows.map((r) => r[0]!);
 
-describe('T10: no third path to entity rows', () => {
+describe.skipIf(gate.skip)('T10: no third path to entity rows', () => {
   it('every poly_app and poly_worker policy names has_role, role_entities, visible_entities or current_user_id; a planted USING (true) policy is found and one guarded by role_entities alone is not [red if: a policy is added with no guard]', () => {
     expect(unguarded(db)).toEqual([]);
     const own = cloneMigrated();
@@ -336,7 +338,7 @@ const READERS = ['accept_offer', 'begin_step_up', 'complete_step_up', 'consume_p
 const readsStamp = (database: string): string[] =>
   must(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('app', 'public') AND p.prosrc LIKE '%second_step_at%' ORDER BY p.proname COLLATE "C"`, database).rows.map((r) => r[0]!);
 
-describe('T11: one predicate reads second_step_at for the lock (R1, seceng L1)', () => {
+describe.skipIf(gate.skip)('T11: one predicate reads second_step_at for the lock (R1, seceng L1)', () => {
   it('the functions whose body reads second_step_at are exactly the ruled twelve; a planted thirteenth is found [red if: another function copies the lock, or second_step_required still reads the column]', () => {
     expect(readsStamp(db)).toEqual(READERS);
     const own = cloneMigrated();
@@ -346,7 +348,7 @@ describe('T11: one predicate reads second_step_at for the lock (R1, seceng L1)',
 });
 
 // Addendum 6 (AG-eq): app.role_entities is the set form of has_role, and both are the seat test AND NOT seat_locked.
-describe('AG-eq: has_role and role_entities agree for every caller (Addendum 6)', () => {
+describe.skipIf(gate.skip)('AG-eq: has_role and role_entities agree for every caller (Addendum 6)', () => {
   const RANK = { viewer: 1, manager: 2, owner: 3 } as const;
   type State = 'enrolled' | 'unenrolled' | 'reset' | 'enrolled with a reset row';
   it.each<State>(['enrolled', 'unenrolled', 'reset', 'enrolled with a reset row'])(
@@ -383,7 +385,7 @@ describe('AG-eq: has_role and role_entities agree for every caller (Addendum 6)'
     });
 });
 
-describe('AG-eq: an invalid role and a job marker (Addendum 6)', () => {
+describe.skipIf(gate.skip)('AG-eq: an invalid role and a job marker (Addendum 6)', () => {
   it('an unknown or NULL role gives an empty array, as has_role gives false [red if: an unknown role ranks below every seat]', async () => {
     const u = await member(db);
     for (const role of ['admin', '', null]) {
@@ -415,7 +417,7 @@ describe('AG-eq: an invalid role and a job marker (Addendum 6)', () => {
   });
 });
 
-describe('T-audit: a locked owner reads none of the audit rows others wrote (Addendum 6)', () => {
+describe.skipIf(gate.skip)('T-audit: a locked owner reads none of the audit rows others wrote (Addendum 6)', () => {
   it('all three as an enrolled owner, none while locked, all three once enrolled again [red if: role_entities has no lock term, or the owner arm is gone]', async () => {
     const { entity, owner } = await company(db);
     const u = await member(db);
@@ -430,7 +432,7 @@ describe('T-audit: a locked owner reads none of the audit rows others wrote (Add
   });
 });
 
-describe('R8: second_step_required() holds a pending reset only', () => {
+describe.skipIf(gate.skip)('R8: second_step_required() holds a pending reset only', () => {
   it('false for an enrolled user and for a locked-only manager, true after a reset [red if: it still answers second_step_needed]', async () => {
     const u = await member(db);
     seatAs(db, business(db).entity, u.id, 'manager');
@@ -444,7 +446,7 @@ describe('R8: second_step_required() holds a pending reset only', () => {
   });
 });
 
-describe('R7: app.own_person_present() and provisionPerson', () => {
+describe.skipIf(gate.skip)('R7: app.own_person_present() and provisionPerson', () => {
   it('a hidden own Person is present, provisionPerson answers personId null and inserts nothing; a user with none gets one [red if: provisionPerson inserts a second Person (23505)]', async () => {
     const { configure, close } = await import('../../packages/db/src/startup.ts');
     const { withSession } = await import('../../packages/db/src/index.ts');
@@ -476,7 +478,7 @@ describe('R7: app.own_person_present() and provisionPerson', () => {
   });
 });
 
-describe('T14: the worker skips a locked linker (R9)', () => {
+describe.skipIf(gate.skip)('T14: the worker skips a locked linker (R9)', () => {
   let jobs: string;
   let entity: string;
   let linker: Member;
@@ -535,7 +537,7 @@ describe('T14: the worker skips a locked linker (R9)', () => {
   });
 });
 
-describe('T15: the verifier and the purge role see the same with the owner locked (R10)', () => {
+describe.skipIf(gate.skip)('T15: the verifier and the purge role see the same with the owner locked (R10)', () => {
   it('verify_chain and every poly_purge read are identical before and after the lock [red if: a verifier or purge policy reads has_role or visible_entities]', async () => {
     const b = business(db);
     await seedBooks(db, b.entity, b.owner);
@@ -551,7 +553,7 @@ describe('T15: the verifier and the purge role see the same with the owner locke
   });
 });
 
-describe('T16: own membership rows of a locked entity are hidden (R4)', () => {
+describe.skipIf(gate.skip)('T16: own membership rows of a locked entity are hidden (R4)', () => {
   it('the locked user reads no row of the locked seat, the landing entity is their own Person; enrolled, both rows and the newer seat [red if: membership_select keeps the unqualified own-row clause]', async () => {
     const { configure, close } = await import('../../packages/db/src/startup.ts');
     const { myLandingEntity } = await import('../../packages/auth/src/web.ts');
@@ -573,7 +575,7 @@ describe('T16: own membership rows of a locked entity are hidden (R4)', () => {
   });
 });
 
-describe('T18: offers on a locked seat (R5, W4)', () => {
+describe.skipIf(gate.skip)('T18: offers on a locked seat (R5, W4)', () => {
   it('my_offers drops the offer on a locked seat and keeps an invitation to a non-member [red if: my_offers has no lock term, or hides every offer from a locked user]', async () => {
     const seatOwner = business(db);
     const u = await member(db);
@@ -588,7 +590,7 @@ describe('T18: offers on a locked seat (R5, W4)', () => {
   });
 });
 
-describe('T19: a reset row means no second step (ruling §0.1)', () => {
+describe.skipIf(gate.skip)('T19: a reset row means no second step (ruling §0.1)', () => {
   it('after the operator reset: second_step_at NULL and one reset row; after enrolment: neither [red if: enrolment leaves the reset row]', async () => {
     const u = await member(db);
     const state = () => val(db, `SELECT (u.second_step_at IS NULL)::text || '|' || (SELECT count(*) FROM app.reset_code r WHERE r.user_id = u.id) FROM public."user" u WHERE u.id = '${u.id}'`);
@@ -599,7 +601,7 @@ describe('T19: a reset row means no second step (ruling §0.1)', () => {
   });
 });
 
-describe('T20: own audit and notification rows of a locked entity are hidden (AD1)', () => {
+describe.skipIf(gate.skip)('T20: own audit and notification rows of a locked entity are hidden (AD1)', () => {
   let u: Member;
   let twin: Member;
   let entity: string;
@@ -649,7 +651,7 @@ describe('T20: own audit and notification rows of a locked entity are hidden (AD
   });
 });
 
-describe('T21: my_offer_by_token names no locked entity (AD2)', () => {
+describe.skipIf(gate.skip)('T21: my_offer_by_token names no locked entity (AD2)', () => {
   it('the link of an accepted invitation gives no row to the locked claimer, one joined_entity row once enrolled [red if: the second branch has no lock term]', async () => {
     const b = business(db);
     const u = await member(db);
@@ -669,7 +671,7 @@ const canExecute = (database: string): string[] =>
     .filter((f) => must(`SELECT has_function_privilege('${role}', '${f}', 'EXECUTE')`, database).rows[0]![0] === 't')
     .map((f) => `${role}:${f}`));
 
-describe('T22: no login role executes the forms that name another user (AD3)', () => {
+describe.skipIf(gate.skip)('T22: no login role executes the forms that name another user (AD3)', () => {
   it('false for poly_app, poly_worker and PUBLIC on all three, and for poly_journal on all but seat_locked(uuid, uuid) (the one ruled exception, ruling §3.5); a planted grant is found [red if: a grant is added, or PUBLIC is not revoked]', () => {
     for (const f of TWO_ARGUMENT) expect(val(db, `SELECT to_regprocedure('${f}') IS NOT NULL`), f).toBe('t');
     // The one ruled exception: poly_journal executes the two-argument seat_locked, for the feed definers' own role check (ruling §3.5 line 142; seceng SC8). Nobody else does.
