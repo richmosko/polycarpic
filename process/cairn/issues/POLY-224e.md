@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-224
 blocked_by: []
 assignee: devops-engineer
-paths: [scripts/**, tests/**, infra/ops/**, .claude/agents/**, .claude/skills/**, .claude/roles/**, .claude/hooks/**, .githooks/**, .github/workflows/**, infra/ci/**, .gitignore, package.json, docs/SECURITY/**, docs/INFRA/**, process/WORKFLOW.md, process/cairn/reviews/POLY-224/**, process/cairn/issues/**]
+paths: [scripts/**, tests/**, infra/ops/**, packages/import/**, packages/parse/**, apps/parser/**, .claude/agents/**, .claude/skills/**, .claude/roles/**, .claude/hooks/**, .githooks/**, .github/workflows/**, infra/ci/**, .gitignore, package.json, docs/SECURITY/**, docs/INFRA/**, process/WORKFLOW.md, process/cairn/reviews/POLY-224/**, process/cairn/issues/**]
 labels: []
 priority: null
 pr: null
