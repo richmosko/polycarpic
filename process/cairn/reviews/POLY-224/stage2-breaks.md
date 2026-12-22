@@ -93,3 +93,14 @@ Ruled form: the lead's sandboxed pre-pr keeps its temp files and cache inside it
 - The clone's `.git/config` is written by the lead's shell alone, under the checkout. It carries no `core.hooksPath`, so no repository hook runs in the clean checkout. That is unchanged from the worktree form only if pre-pr never relied on a hook there; devops confirms.
 - `fetch` of `refs/remotes/origin/main` from the local repository is as fresh as the lead's last fetch, the same as the shared refs of the worktree form.
 - Cleanup with `rm -rf` must not follow links. A plain `rm -rf` on the clone's root does not follow them; no `rm -rf` of a path built from a value read inside the clone.
+
+## Unit suite: 78 socket tests (`unit-suite-and-unix-sockets.md` @ 4a1895c9a)
+
+**No `allowUnixSockets` entry: agreed.** The key takes exact paths (docs). The tests need a fresh private folder each, and a fixed path under the shared `$TMPDIR` would be bindable and connectable by every sandboxed session of this user, in every project. That is a socket the parser trusts by its path, placed where another project can take it first.
+
+**Items 1 and 2 (CI plus the E1 gate): accepted, with the gate reading the fault once per file.** In 19 of the 33 parser tests the bind happens in a child (`parser exited 1`, `runner exited 1`), so the test never sees the `EPERM`. A gate keyed on a child's exit code would skip any child failure, the real one included. So:
+- Each gated file probes once, before its tests: `listen` on a fresh `mkdtemp` socket under `$TMPDIR`. The tests skip only if that probe gets `EPERM` and `CI` is unset. With `CI` set, the same probe result fails the file, naming the cause. When the probe binds, every test runs, unchanged.
+- Before gating, devops reads the child's stderr in one sandboxed run and shows it is the `EPERM` (now unmeasured). Any other cause is a separate break, not gated.
+- The CI evidence at that push shows `@poly/parser` and `@poly/import` with 0 skips.
+
+**Item 3 (a `!` run before each PR touching `apps/parser/` or `packages/import/`): not ruled.** It would run teammate code outside the sandbox before review, which R-SBX-5 limits to code already pulled and reviewed. It also proves nothing CI does not. The parser runs on Linux in production, and CI's Linux runner is the platform that counts for SC5 and SC7, not macOS. CI on the PR is the proof. If the lead wants a local run anyway, it follows the PDF export's conditions (main checkout, a sha the lead has pulled and named, after the diff's review), as a one-off, not a standing step.

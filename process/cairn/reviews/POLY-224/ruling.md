@@ -217,3 +217,12 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **E1:** `import-couple-staging` and `packages/import/src/parser-client.test.ts` take E1's gate (Addendum 5). The CI evidence covers the package suite.
 - **pre-pr's clean checkout:** `git clone --local --no-checkout` plus a detached checkout, replacing `git worktree add`. Accepted on one condition: the clone sits under the checkout's `temp/tmp` (Addendum 6). `--local` hard-links objects, so in the shared `$TMPDIR` any session could rewrite the main repository's objects in place. Anywhere else it takes `--no-hardlinks`.
 - devops confirms no pre-pr step needs a repository hook in the clean checkout, since the clone has no `core.hooksPath`. Detail: `stage2-breaks.md`, last section.
+
+## Addendum 8 (unit-suite sockets, 78 tests)
+
+- No `allowUnixSockets` entry.
+- **Gate:** CI plus the E1 gate, with one probe per file. The file binds a fresh `mkdtemp` socket first and skips only on that probe's `EPERM` with `CI` unset; with `CI` set it fails. It is never keyed on a child's exit code.
+- **Before building:** devops shows from the child's stderr that the 19 child-exit failures are that `EPERM`.
+- **CI evidence:** `@poly/parser` and `@poly/import` with 0 skips.
+- **No standing `!` run per parser or import PR:** it would run unreviewed code unsandboxed, and CI's Linux runner is the platform that counts.
+- Detail: `stage2-breaks.md`, last section.
