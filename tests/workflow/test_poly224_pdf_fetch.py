@@ -155,6 +155,9 @@ class PdfFetchTests(unittest.TestCase):
         self.assertIn("51192981510", argv)
         self.assertEqual(argv[argv.index("--name") + 1], "pdf")
         self.assertEqual((self.base / "gh.log.mode").read_text().split(), ["drwx------", "0"], "a new 0700 folder")
+        # Named outright: without it gh takes the repository from the git remotes, which need not be the one whose run was checked.
+        repo = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a in ("--repo", "-R")] + [a[7:] for a in argv if a.startswith("--repo=")]
+        self.assertEqual(repo, ["richmosko/polycarpic"], "the download names the checked repository")
         dest = (self.repo / argv[argv.index("--dir") + 1]).resolve()
         self.assertIn((self.repo / "temp").resolve(), dest.parents)
 

@@ -236,6 +236,37 @@ describe('tools/pdf: mermaid-cli and its browser come from a lockfile (POLY-224,
     for (const [n, v] of Object.entries({ ...p.dependencies, ...p.devDependencies })) expect(lock.packages[`node_modules/${n}`]?.version, n).toBe(v);
     expect(lockFaults(lock.packages)).toEqual([]);
   });
+  /** Faults in the one Mermaid the export may use: the version and hash that scripts/vendor-mermaid.sh vendors for the pages. */
+  const mermaidFaults = (pkg: { overrides?: unknown }, lock: Record<string, Entry>, script: string): string[] => {
+    const v = /^MERMAID_VERSION="\$\{MERMAID_VERSION:-(\d+\.\d+\.\d+)\}"$/m.exec(script)?.[1];
+    const h = /^MERMAID_INTEGRITY="\$\{MERMAID_INTEGRITY:-(sha512-[A-Za-z0-9+/=]+)\}"$/m.exec(script)?.[1];
+    if (!v || !h) return ['vendor-mermaid.sh'];
+    const found = Object.entries(lock).filter(([k]) => k.split('node_modules/').at(-1) === 'mermaid').map(([, e]) => e);
+    const out: string[] = [];
+    if (JSON.stringify(pkg.overrides) !== JSON.stringify({ mermaid: v })) out.push('override');
+    if (found.length !== 1) out.push('count');
+    if (found.some((e) => e.version !== v)) out.push('version');
+    if (found.some((e) => e.integrity !== h)) out.push('integrity');
+    return out;
+  };
+  it('mermaid is the one the pages vendor: one copy, same version, same hash, exact override  [red if: either side moves alone]', () => {
+    const lock = json('package-lock.json') as { packages: Record<string, Entry> };
+    expect(mermaidFaults(json('package.json'), lock.packages, readFileSync(join(ROOT, 'scripts', 'vendor-mermaid.sh'), 'utf8'))).toEqual([]);
+  });
+  it('finds a range override, a second copy, another version, another hash, no copy  [plants on a small lock]', () => {
+    const script = 'MERMAID_VERSION="${MERMAID_VERSION:-1.2.3}"\nMERMAID_INTEGRITY="${MERMAID_INTEGRITY:-sha512-x}"\n';
+    const ok = { version: '1.2.3', integrity: 'sha512-x' };
+    const K = 'node_modules/mermaid';
+    const o = { overrides: { mermaid: '1.2.3' } };
+    expect(mermaidFaults(o, { [K]: ok, 'node_modules/@mermaid-js/parser': { version: '9.9.9' } }, script)).toEqual([]);
+    expect(mermaidFaults({ overrides: { mermaid: '^1.2.3' } }, { [K]: ok }, script)).toEqual(['override']);
+    expect(mermaidFaults({}, { [K]: ok }, script)).toEqual(['override']);
+    expect(mermaidFaults(o, { [K]: ok, [`node_modules/a/${K}`]: ok }, script)).toEqual(['count']);
+    expect(mermaidFaults(o, { [K]: { ...ok, version: '1.2.4' } }, script)).toEqual(['version']);
+    expect(mermaidFaults(o, { [K]: { ...ok, integrity: 'sha512-y' } }, script)).toEqual(['integrity']);
+    expect(mermaidFaults(o, {}, script)).toEqual(['count']);
+    expect(mermaidFaults(o, { [K]: ok }, '')).toEqual(['vendor-mermaid.sh']);
+  });
   it('finds an entry with no hash, a sha1 hash, another host, a git source, a link  [plants on an entry]', () => {
     const good: Entry = { resolved: 'https://registry.npmjs.org/x/-/x-1.0.0.tgz', integrity: `sha512-${'A'.repeat(86)}==` };
     expect(lockFaults({ '': {}, a: good })).toEqual([]);

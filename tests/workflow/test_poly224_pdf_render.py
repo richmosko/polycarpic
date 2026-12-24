@@ -1,5 +1,6 @@
 """POLY-224 ruling Addendum 19 items 3-5: `scripts/print-pdf.mjs` runs the locked mermaid-cli by path and never npx, a diagram that
-fails to render fails the export, and Chrome's --no-sandbox is passed on Linux only.
+fails to render fails the export, and Chrome's --no-sandbox is passed on Linux only. A page that is not ready in time fails it too, and
+`scripts/export-pdf.sh` passes that failure on.
 
 A fake Chrome (a node script) speaks just enough of the DevTools protocol over a real WebSocket, so this runs where headless Chrome
 cannot start (the macOS sandbox). It reports one diagram and records its own arguments. `mmdc` is a stub at the locked path.
@@ -7,23 +8,30 @@ The platform is set by a preload, so both sides of the Linux-only rule are check
 """
 from __future__ import annotations
 
+import functools
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
 import workflow_helpers
 
 SCRIPT = workflow_helpers.REPO_ROOT / "scripts" / "print-pdf.mjs"
+EXPORT = workflow_helpers.REPO_ROOT / "scripts" / "export-pdf.sh"
 
 FAKE_CHROME = r"""#!/usr/bin/env node
 const http = require('http'), crypto = require('crypto'), fs = require('fs');
 fs.writeFileSync(process.env.REC + '/chrome.json', JSON.stringify(process.argv.slice(2)));
 const page = JSON.stringify({ sources: JSON.parse(process.env.DIAGRAMS), theme: {} });
+let url = '';
 const reply = (m) => {
+  if (m.method === 'Page.navigate') url = m.params.url;
+  if (m.method === 'Runtime.evaluate' && m.params.expression.includes('document.readyState')) return { result: { value: !(process.env.NOT_READY && url.includes(process.env.NOT_READY)) } };
   if (m.method === 'Target.createTarget') return { targetId: 't' };
   if (m.method === 'Target.attachToTarget') return { sessionId: 's' };
   if (m.method === 'Page.printToPDF') return { data: Buffer.from('%PDF-1.4 fake').toString('base64') };
@@ -93,12 +101,12 @@ class PrintPdfDiagramTests(unittest.TestCase):
         path.write_text(text)
         path.chmod(0o755)
 
-    def export(self, diagrams=("graph TD; A-->B",), platform="linux"):
+    def export(self, diagrams=("graph TD; A-->B",), platform="linux", **extra):
         pre = self.tmp / "platform.cjs"
         pre.write_text("Object.defineProperty(process, 'platform', { value: %s });\n"
                        "require('os').platform = () => process.platform; require('module').syncBuiltinESMExports();\n" % json.dumps(platform))
         env = {"PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "HOME": str(self.tmp), "TMPDIR": str(self.tmp), "REC": str(self.tmp),
-               "DIAGRAMS": json.dumps(list(diagrams))}
+               "DIAGRAMS": json.dumps(list(diagrams)), **extra}
         return subprocess.run(["node", "--require", str(pre), str(self.tmp / "scripts" / "print-pdf.mjs"), str(self.chrome),
                                "http://127.0.0.1:1/X/index.html", str(self.out)], env=env, capture_output=True, text=True, timeout=90)
 
@@ -134,6 +142,39 @@ class PrintPdfDiagramTests(unittest.TestCase):
         self.assertNoPdf(r)
         self.assertIn("npm ci --ignore-scripts", r.stderr)
         self.assertFalse((self.tmp / "npx").exists(), "npx was run")
+
+    # PRINT_PDF_READY_WAIT_MS shortens the wait for the page (30 s by default), as PRINT_PDF_DEVTOOLS_WAIT_MS does for the endpoint.
+    def test_a_page_that_is_not_ready_in_time_fails_the_export(self):
+        r = self.export(NOT_READY="/X/", PRINT_PDF_READY_WAIT_MS="1000")
+        self.assertNoPdf(r)
+        self.assertIn("not ready", r.stderr)
+
+    def export_sh(self, *docs, **extra):
+        """The real export-pdf.sh over the real print-pdf.mjs; a server that already answers on the port stands in for serve-docs.py."""
+        shutil.copy(EXPORT, self.tmp / "scripts" / "export-pdf.sh")
+        for d in docs:
+            (self.tmp / "docs" / d).mkdir(parents=True, exist_ok=True)
+            (self.tmp / "docs" / d / "index.html").write_text("<html></html>")
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(self.tmp / "docs"))
+        handler.log_message = lambda *a: None
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        env = {"PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "HOME": str(self.tmp), "TMPDIR": str(self.tmp), "REC": str(self.tmp),
+               "DIAGRAMS": "[]", "CHROME": str(self.chrome), "DOCS_PORT": str(srv.server_address[1]), "PRINT_PDF_READY_WAIT_MS": "1000", **extra}
+        return subprocess.run(["bash", str(self.tmp / "scripts" / "export-pdf.sh"), *docs], env=env, capture_output=True, text=True, timeout=120)
+
+    def test_export_pdf_sh_passes_the_failure_on_even_when_a_later_doc_renders(self):
+        r = self.export_sh("PRD", "ARCH", NOT_READY="/PRD/")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("not ready", r.stderr)
+        self.assertFalse((self.tmp / "docs" / "PRD" / "PRD.pdf").exists())
+        self.assertTrue((self.tmp / "docs" / "ARCH" / "ARCH.pdf").exists())
+
+    def test_export_pdf_sh_succeeds_when_every_doc_renders(self):
+        r = self.export_sh("PRD", "ARCH")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_no_npx_is_left_in_the_script(self):
         self.assertNotIn("npx", SCRIPT.read_text())
