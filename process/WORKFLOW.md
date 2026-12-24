@@ -419,7 +419,7 @@ Changed procedures and exceptions:
 
 - **Lead's `open docs/…`** needs Apple Events, which are blocked: the Principal opens the file.
 
-**Docker limit.** The Docker socket is allowed (`tests/db` and the e2e suite need it). Colima mounts the home folder read-write by default, so a command that starts a container can write anywhere under it, outside the sandbox, and container traffic does not pass the host list. The sandbox does not close this route.
+**Docker limit.** The Docker socket is allowed (`tests/db` and the e2e suite need it). Colima's shared folders exclude the home folder on this machine (only `/tmp/colima` is shared), so a container cannot write under it; no probe checks that list, so re-read the Colima config after reinstalling it. Container traffic does not pass the host list, and the sandbox does not close that route.
 
 ## Hand-off protocol & the `temp/` buffer
 
