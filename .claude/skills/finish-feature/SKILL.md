@@ -121,7 +121,7 @@ git diff --name-only main...HEAD | grep -E '^docs/(_assets/|DESIGN/tokens\.css|[
 ```
 
 - Any `docs/_assets/**` or `docs/DESIGN/tokens.css` → all docs (`PRD ARCH SECURITY DESIGN INFRA`); otherwise only the docs whose own `index.html` changed; nothing matched → skip and say so in the PR body.
-- Render: `DOCS_PORT=8768 ./scripts/export-pdf.sh <DOC ...>` — the port override keeps the exporter's temp server off 8765 when the user's `/serve-docs` is up (it would otherwise render `main`, not this branch). A trailing `Terminated: 15` line is the script stopping its own server, not an error. If the render fails, surface it; never fabricate a successful render.
+- Render and fetch: CI renders, never this Mac — follow `/export-doc` (push the branch, wait for the `pdf` run, `scripts/pdf-fetch.sh <run-id> <DOC ...>`). If the run fails, surface it; never fabricate a successful render.
 - Commit the PDFs alone — `docs(<ID>): regenerate PDF artifacts (<versions>)` — so the binary churn stays out of the source diff.
 
 ### 2. Push and open PR

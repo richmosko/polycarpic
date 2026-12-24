@@ -42,11 +42,8 @@ Doc PDFs live at `docs/<DOC>/<DOC>.pdf` and are committed to the repo so they re
    - Otherwise → only the docs whose own `docs/<DOC>/index.html` changed.
    - If neither a doc `index.html` nor a shared asset changed (e.g. only `process/*` or `CLAUDE.md`), **skip this step** — there's nothing to render. Note that in the PR body.
 
-2. **Generate** (headless Chrome + a temp docs server — same engine as `/export-doc`):
-   ```bash
-   ./scripts/export-pdf.sh <DOC ...>
-   ```
-   - **If it fails**, don't silently drop it. The usual cause is that Chrome is already running and the headless instance conflicts (the script says so). Surface the error and either (a) ask the user to quit Chrome and re-run `./scripts/export-pdf.sh <DOC ...>`, or (b) proceed with the PR and clearly note the PDFs weren't regenerated. **Never fabricate a successful render.**
+2. **Generate in CI and fetch** — follow `/export-doc`: push the branch, wait for the `pdf` run, then `scripts/pdf-fetch.sh <run-id> <DOC ...>`.
+   - **If the run fails**, don't silently drop it. Read the failed step, and either fix it or proceed with the PR and clearly note the PDFs weren't regenerated. **Never fabricate a successful render.**
 
 3. **Commit the PDFs** as their own commit (keeps the binary churn separate from the source diff):
    ```bash
