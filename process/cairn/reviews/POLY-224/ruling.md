@@ -313,17 +313,30 @@ Results: `phone-approvals-trial.md` § Results.
 
 ## Addendum 19 (PDF export in CI)
 
-**Pass, with six changes.** The form: `.github/workflows/pdf.yml`, `workflow_dispatch` only, `contents: read` only, no commit from CI; the lead fetches, checks and commits. The wrapper loses its `pdf` verb (this replaces that part of Addendum 17).
+**Pass, with seven changes.** The form: `.github/workflows/pdf.yml`, on `workflow_dispatch` and on a filtered `push`, `contents: read` only, no commit from CI; the lead fetches, checks and commits. The wrapper loses its `pdf` verb (this replaces that part of Addendum 17).
 
 1. **Input.** The names reach the shell through `env:`, never `${{ }}` inside `run:`. Each is compared with PRD, ARCH, SECURITY, INFRA, DESIGN; an empty list or any other name fails before the render.
 2. **Job.** Checkout has `persist-credentials: false`. No secret, environment, or cache (`actions/cache`, or a setup action's cache). A `timeout-minutes`. Upload has `if-no-files-found: error` and a short retention. The PDFs are staged flat in one folder first, because the artifact's layout otherwise changes with the number of docs.
-3. **`mermaid-cli` is pinned.** `print-pdf.mjs` runs `npx -y @mermaid-js/mermaid-cli`, which is whatever npm serves that day, and its output is committed. CI installs it from a committed lockfile with integrity hashes, install scripts off, and uses the runner's own Chrome. The script never falls back to an unpinned `npx`.
+3. **`mermaid-cli` is pinned.** `print-pdf.mjs` runs `npx -y @mermaid-js/mermaid-cli`, which is whatever npm serves that day, and its output is committed. Required:
+   - `tools/pdf/package.json` and `tools/pdf/package-lock.json` hold `@mermaid-js/mermaid-cli` and `puppeteer` at exact versions. Every registry entry in the lockfile has a `sha512` `integrity` and a `resolved` URL on `registry.npmjs.org`.
+   - CI installs with `npm ci --ignore-scripts` in that folder, and nothing else from npm.
+   - `print-pdf.mjs` runs `tools/pdf/node_modules/.bin/mmdc` by path and fails, naming the install command, when it is missing. No `npx` remains in it: `npx` fetches from the registry when the local copy is absent.
+   - The browser is `chrome-headless-shell`, installed by the locked `puppeteer`'s own command, and used for both Chrome and `mmdc`. The build id is fixed by the lockfile. The zip has no hash of ours, only HTTPS from Google; accepted, because the job holds no secret and Playwright's browser arrives the same way.
 4. **A failed diagram fails the run.** Today `print-pdf.mjs` only logs `mmdc failed`, exits 0, and `export-pdf.sh` hides that log, so a PDF with a missing diagram looks good.
 5. **`--no-sandbox` stays on Linux only,** at both sites (Chrome and `pptr.json`). In CI the page is our own docs with a vendored Mermaid, on a throwaway machine with a read-only token and no secret, so an escape gains little. On macOS the flag goes, because there it would expose the Principal's account.
-6. **Fetch script.** It takes a run id and refuses unless GitHub says: workflow path `.github/workflows/pdf.yml`, event `workflow_dispatch`, conclusion `success`, and `head_sha` equal to the local `HEAD`. It downloads into a new 0700 folder under `temp/`. The file set must equal the names asked for, each a regular file (`lstat`), under a size cap, starting `%PDF-`. It writes by temp file and rename and refuses a link at the target or its folder. The magic bytes prove only the type; the `head_sha` check is what ties a PDF to its source.
+6. **Fetch script.** It takes a digits-only run id and checks everything before the first copy.
+   - The run, from GitHub's API: this repository, workflow path `.github/workflows/pdf.yml`, event `push` or `workflow_dispatch`, conclusion `success`.
+   - The source: the run's `head_sha` is `HEAD` or an ancestor of it, and `git diff --quiet <head_sha> -- <render inputs>` is clean, so the PDF matches the docs as they are now. Equality with `HEAD` is not required, because a later commit that touches no input starts no run.
+   - The files: downloaded into a new 0700 folder under `temp/`. Only the five names, no subfolder, each a regular file (`lstat`), under a size cap, starting `%PDF-`. A doc that was asked for and is missing is a refusal.
+   - The write: temp file and rename; a link at the target or its folder is refused. Any refusal leaves the tracked PDFs unchanged.
+7. **The `push` trigger.** Accepted. It adds no reach: whoever can push a branch can already dispatch `ci.yml` on it and run that branch's code with a read token. Fork pushes do not run here. Conditions:
+   - `branches: ['**']`, so that a tag push starts nothing (GitHub does not apply path filters to tags).
+   - `paths` is the render-input list: `docs/*/index.html`, `docs/_assets/**`, `scripts/export-pdf.sh`, `scripts/print-pdf.mjs`, `scripts/serve-docs.py`, `tools/pdf/**`, `.github/workflows/pdf.yml`, and any other file the pages load. The fetch script uses the same list, and a test pins the two equal. No PDF is on it.
+   - On `push` the five names are fixed in the workflow; nothing from the event (branch name, commit message) reaches a shell.
+   - Concurrency per ref. Never `pull_request_target` or `workflow_run`.
 
 **Hosts: none added.** Measured by seceng, 2026-12-24, sandboxed: `gh run download 51192981510 -n slot-waits-e2e-chromium-1` exited 0 with the 145-host list. The `XDG_CACHE_HOME` form of Addendum 16 was not needed. devops repeats it at PDF size.
 
-**First run.** GitHub accepts a dispatch only for a workflow file that is on the default branch (GitHub's docs), so `pdf.yml` cannot run from this branch before it is on `main`. For the lead to choose: land it first in its own small PR (recommended: this loop's PDFs and the ninth criterion's proof then exist before the merge), or prove it after this PR merges. No `push` or `pull_request` trigger is added to get round this.
+**First run.** GitHub accepts a dispatch only for a workflow file on the default branch (GitHub's docs). The `push` trigger gives this branch its first run before the merge.
 
 **SECURITY C-99** changes with the build: the PDF export leaves the `!` list and the "Pulled code" limit is reworded.
