@@ -94,3 +94,28 @@ Read only. CI run 51192981510 is the lead's.
   - A foreign `ci_unittest` could load only from a module already in `sys.modules`, or from a `sitecustomize` placed earlier on the path. Either needs control of CI's environment or a committed file, which is already code execution in CI and goes through review.
 
 Verdict on this delta: **pass.**
+
+## Closing verdict at 343ae1583
+
+CI run 51192981510 (attempt 2) is green in all 22 jobs on f259f44a7; 343ae1583 adds only this file's previous section. The figures below are from seceng's own read of the run's log.
+
+**The zero-skips condition: met.** Every gated file ran in CI with 0 skips, apart from N3's named macOS case.
+
+| Gated tests | CI result |
+|---|---|
+| Database socket files (Add. 5, 7): `import-poll`, `import-couple-staging`, `per-entity-lock`, `import-first-range`, `chart-provider-ingest`, `import-writer`, `import-schedule-due` | 9, 3, 53, 4, 5, 26, 16 tests; 0 skipped |
+| `web-server-start` (Chrome) | 11 tests, 0 skipped |
+| `web-server-limits` (`ps`) | 2 tests: the gated one ran. The 1 skip is the `POLY_MEASURE_S6` measurement, which is on `main` and has no sandbox gate |
+| Database shards, whole | 2304 passed and 1 skipped (the row above); 2021 passed; 1937 passed |
+| Parser and import (Add. 8): `slot`, `server`, `residue`, `parser-client` | 18, 29, 10, 47 tests; 0 skipped |
+| e2e (Add. 12, 13), five legs | 190, 158, 169, 162 and 3 passed; 0 skipped; no Mach refusal line anywhere in the log |
+| Python Chrome files and the `ps` hook tests (Add. 11) | in the cairn job's 152 files, 2535 tests. Its 4 skips are named in the log (contrast gate, dashboard reproducibility, prices table, svelte check); none is a gated test |
+| Ops tests (Add. 3, 10) | 819 tests, 1 skipped. The log gives no name. The `skipUnless(darwin)` case always skips on Linux, so it is that one |
+
+The unit job's 15 skips are in `tests/image` (`dockerfile` 7, `apt-and-pm` 8), which have no sandbox gate; the image job ran 147 tests with 0 skipped.
+
+**The log hosts (Addendum 15):** seceng read the user settings: `sandbox` holds `network` alone, with `strictAllowlist: true` and 145 distinct hosts, all in the ruled forms. The probe's lead-mode result (19 PASS, 5 MANUAL, 0 FAIL) is the lead's run, not repeated here. The log-read form is ruled in Addendum 16.
+
+**Still open, none blocking:** Addendum 6's collection check, at the Principal's first full `pre-pr`; N6 as a follow-up issue; POLY-269; C-99's open limits, which stay "not accepted" in SECURITY until the lead confirms both probe modes and the Principal's sign-off on each as now worded.
+
+Verdict: **pass at 343ae1583.** No condition of this review is outstanding for the merge.

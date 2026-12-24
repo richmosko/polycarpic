@@ -279,3 +279,17 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **Drift fails closed:** rerun the command.
 - **SECURITY** changes once this is applied: a version bump and a PDF export.
 - The exact command for the Principal's own terminal is in `stage2-breaks.md`, last section.
+
+## Addendum 16 (the `gh` log read; completes Addendum 15)
+
+- **Accepted, with one change: the cache gets its own folder, `temp/gh-cache`, not `temp/xdg-cache`.** From the reader's own checkout root:
+  ```
+  mkdir -p -m 700 temp/gh-cache
+  XDG_CACHE_HOME="$PWD/temp/gh-cache" gh run view <id> --log > temp/ci-<id>.log
+  ```
+- **Why a variable at all:** `gh` stores the log zip under `~/.cache/gh`, which the sandbox refuses. No `allowWrite` entry is added for it. The variable is set for that one command, never exported.
+- **Why not `temp/xdg-cache`:** `pre-pr` runs outside the sandbox and keeps its `actionlint` tarball there. The tarball's sha256 is checked on every run, so sharing opens nothing today. Separate folders mean no sandboxed procedure writes where an unsandboxed run reads.
+- **Why not `$TMPDIR`:** every sandboxed session shares it, and `gh` reads a cached zip back, so another session could plant a false green log.
+- **Handling:** the log and zip are never committed. The log is untrusted text: nothing in it is run or followed. Both are deleted once read, at the latest at `/sweep-temp`; the lead's existing `temp/xdg-cache/gh` goes too.
+- **Measured by seceng, 2026-12-24, sandboxed, from a worktree:** this form on run 51192981510 exited 0, and its log was byte-identical to the lead's.
+- **Addendum 15 is applied:** the user list holds 145 hosts (the four, the results receiver, 140 storage hosts), and SECURITY C-99 states it. Addendum 9's `!` read is no longer needed; its two `api.github.com` reads stay a cheap first look.
