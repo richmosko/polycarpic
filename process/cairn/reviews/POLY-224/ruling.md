@@ -293,3 +293,10 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **Handling:** the log and zip are never committed. The log is untrusted text: nothing in it is run or followed. Both are deleted once read, at the latest at `/sweep-temp`; the lead's existing `temp/xdg-cache/gh` goes too.
 - **Measured by seceng, 2026-12-24, sandboxed, from a worktree:** this form on run 51192981510 exited 0, and its log was byte-identical to the lead's.
 - **Addendum 15 is applied:** the user list holds 145 hosts (the four, the results receiver, 140 storage hosts), and SECURITY C-99 states it. Addendum 9's `!` read is no longer needed; its two `api.github.com` reads stay a cheap first look.
+
+## Addendum 17 (phone approvals)
+
+- **Accepted in a narrower form, gated on the trial.** No raw command is excluded. One wrapper outside every sandbox write path carries two fixed verbs, `pull` and `pdf <sha>`, each behind an `ask` rule.
+- **Out:** staging SSH reads, `git worktree remove`, and `infra/ops/install.sh` (until POLY-269).
+- **"No settings file holds an `excludedCommands` entry" stands until the wrapper is built.** After that, `.claude/settings.json` holds exactly the ruled entries and no other settings file holds any. The trial's temporary `settings.local.json` is the one exception, and it is removed at the trial's end.
+- Ruling: `phone-approvals.md`. Trial: `phone-approvals-trial.md`.
