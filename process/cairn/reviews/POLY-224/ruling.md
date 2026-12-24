@@ -300,3 +300,30 @@ Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this fold
 - **Out:** staging SSH reads, `git worktree remove`, and `infra/ops/install.sh` (until POLY-269).
 - **"No settings file holds an `excludedCommands` entry" stands until the wrapper is built.** After that, `.claude/settings.json` holds exactly the ruled entries and no other settings file holds any. The trial's temporary `settings.local.json` is the one exception, and it is removed at the trial's end.
 - Ruling: `phone-approvals.md`. Trial: `phone-approvals-trial.md`.
+
+## Addendum 18 (the phone-approvals trial)
+
+Results: `phone-approvals-trial.md` § Results.
+- **The gate of `phone-approvals.md` § 7 holds for what was run.** The lead was prompted in auto mode every time; a No stopped the command; a Yes ran it outside the sandbox; the lead's prompt was answered from the phone. Two spellings ran with no prompt (5f, 5h). Both stayed in the sandbox and were refused, so I read the gate's "runs without a prompt" as "leaves the sandbox without a prompt". No tested spelling of the `ask` command did that.
+- **A teammate's prompt appears in the lead's pane** in split-pane mode. The teammate does not learn that there was one.
+- **Unproven:** a prompt left open for six minutes; a No from the phone; a teammate's prompt on the phone; the `timeout` spelling (5b). The first three are POLY-271 criteria. 5b belongs there too, with a program that exists on this Mac.
+- **5a against 5c.** The `ask` rule and the exclusion do not match text the same way. A leading `FOO=1` matches `ask` but not the exclusion: prompted, then sandboxed. Two spaces match both: prompted, then outside. Both fail safe, because `ask` matched wherever the exclusion did. The bad case is the reverse, an exclusion that matches where `ask` does not. Step 4 shows its effect: an excluded command with no `ask` rule left the sandbox silently. So `ask` stays wider than every exclusion, and a Yes means "may leave the sandbox", not "will".
+- **The `/permissions` gap.** That screen is not evidence either way: the rule was in force and not listed. Cause unknown. Whether a rule is in force is read from the settings file (block test, L13) and from a live prompt, never from `/permissions`.
+- **The prompt is a weak control on its own.** Of the six step 5 prompts, all due a No, three got a Yes by mistake. That supports § 2's order: each verb must be harmless even when approved in error.
+
+## Addendum 19 (PDF export in CI)
+
+**Pass, with six changes.** The form: `.github/workflows/pdf.yml`, `workflow_dispatch` only, `contents: read` only, no commit from CI; the lead fetches, checks and commits. The wrapper loses its `pdf` verb (this replaces that part of Addendum 17).
+
+1. **Input.** The names reach the shell through `env:`, never `${{ }}` inside `run:`. Each is compared with PRD, ARCH, SECURITY, INFRA, DESIGN; an empty list or any other name fails before the render.
+2. **Job.** Checkout has `persist-credentials: false`. No secret, environment, or cache (`actions/cache`, or a setup action's cache). A `timeout-minutes`. Upload has `if-no-files-found: error` and a short retention. The PDFs are staged flat in one folder first, because the artifact's layout otherwise changes with the number of docs.
+3. **`mermaid-cli` is pinned.** `print-pdf.mjs` runs `npx -y @mermaid-js/mermaid-cli`, which is whatever npm serves that day, and its output is committed. CI installs it from a committed lockfile with integrity hashes, install scripts off, and uses the runner's own Chrome. The script never falls back to an unpinned `npx`.
+4. **A failed diagram fails the run.** Today `print-pdf.mjs` only logs `mmdc failed`, exits 0, and `export-pdf.sh` hides that log, so a PDF with a missing diagram looks good.
+5. **`--no-sandbox` stays on Linux only,** at both sites (Chrome and `pptr.json`). In CI the page is our own docs with a vendored Mermaid, on a throwaway machine with a read-only token and no secret, so an escape gains little. On macOS the flag goes, because there it would expose the Principal's account.
+6. **Fetch script.** It takes a run id and refuses unless GitHub says: workflow path `.github/workflows/pdf.yml`, event `workflow_dispatch`, conclusion `success`, and `head_sha` equal to the local `HEAD`. It downloads into a new 0700 folder under `temp/`. The file set must equal the names asked for, each a regular file (`lstat`), under a size cap, starting `%PDF-`. It writes by temp file and rename and refuses a link at the target or its folder. The magic bytes prove only the type; the `head_sha` check is what ties a PDF to its source.
+
+**Hosts: none added.** Measured by seceng, 2026-12-24, sandboxed: `gh run download 51192981510 -n slot-waits-e2e-chromium-1` exited 0 with the 145-host list. The `XDG_CACHE_HOME` form of Addendum 16 was not needed. devops repeats it at PDF size.
+
+**First run.** GitHub accepts a dispatch only for a workflow file that is on the default branch (GitHub's docs), so `pdf.yml` cannot run from this branch before it is on `main`. For the lead to choose: land it first in its own small PR (recommended: this loop's PDFs and the ninth criterion's proof then exist before the merge), or prove it after this PR merges. No `push` or `pull_request` trigger is added to get round this.
+
+**SECURITY C-99** changes with the build: the PDF export leaves the `!` list and the "Pulled code" limit is reworded.

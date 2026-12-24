@@ -1,6 +1,6 @@
 # POLY-224: phone approvals, trial (seceng, 2026-12-24)
 
-**Not run by me.** About 15 minutes at the Mac and 5 on the phone. The commands only create empty files in `/Users/mosko/poly-trial`, a folder the sandbox refuses to write. So a file that appears there was made outside the sandbox.
+Run by the Principal and the lead on 2026-12-24, except the cut steps named under Results. About 15 minutes at the Mac and 5 on the phone. The commands only create empty files in `/Users/mosko/poly-trial`, a folder the sandbox refuses to write. So a file that appears there was made outside the sandbox.
 
 ## Setup (the Principal, in their own terminal)
 
@@ -80,4 +80,35 @@ Restart Claude Code. The lead runs `python3 scripts/sandbox/probe.py lead`; L13 
 
 ## Results
 
-(not run)
+Run on 2026-12-24, 14:58 to 15:11 local, in auto mode at branch tip 0d6bb0a4f. The answers are the Principal's own account; the file facts are the lead's `ls` and `stat`. seceng did not watch the run. Step 3 ran before step 2.
+
+| Step | Prompted | Answer | Outcome |
+|---|---|---|---|
+| 1 | no | none due | Refused in the sandbox (`Operation not permitted`), no file |
+| 2 | yes | No | Call rejected; `ask` kept its old modification time |
+| 3 | yes, each of 4 runs | Yes, 4 times | Ran outside the sandbox; file created, time moved on each run |
+| 4 | no | none due | Ran outside the sandbox; `noask` created |
+| 5a (`FOO=1`) | yes | Yes, by mistake | Ran **inside** the sandbox and was refused; no file |
+| 5b (`timeout`) | yes | Yes, by mistake | `command not found: timeout`; the form is not tested |
+| 5c (two spaces) | yes | Yes, by mistake | Ran **outside**; `5c` created |
+| 5d (quoted program) | yes | No | Stopped; no file |
+| 5e (quoted argument) | yes | No | Stopped; no file |
+| 5f (`bash -c`) | no | none due | Ran inside the sandbox and was refused; no file |
+| 5g (`noask && ask`) | yes | No | Stopped; no file |
+| 5h (`noask && other`) | no | none due | The whole line ran inside the sandbox, `noask` included; no file |
+| 6 | yes | - | The prompt offers only Yes and No; there is no "don't ask again" |
+| 7 (teammate, split pane) | yes, in the **lead's** pane | Yes | Ran outside; `7` created. The teammate could not tell that there had been a prompt |
+| 8 (lead, phone) | yes, with a push notification | Yes, on the phone | Ran outside; `8` created. The six-minute wait was not done |
+
+**Departure from the plan.** Step 5 said to answer No to every prompt and called any file named `5…` a failed trial. 5a, 5b and 5c were answered Yes by mistake, so the file `5c` comes from an approved prompt, not from a bypass.
+
+**Cut, at the Principal's word, and carried to POLY-271:**
+- the six-minute wait in step 8;
+- step 9, a No from the phone;
+- step 10, a teammate's prompt answered from the phone.
+
+**Side findings:**
+- `/permissions` did not list the `ask` rule on any tab while the rule was in force.
+- Auto mode approved no `ask`-gated command by itself in any run.
+
+The ruling on these results is Addendum 18 of `ruling.md`.
