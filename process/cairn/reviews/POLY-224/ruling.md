@@ -340,3 +340,11 @@ Results: `phone-approvals-trial.md` § Results.
 **First run.** GitHub accepts a dispatch only for a workflow file on the default branch (GitHub's docs). The `push` trigger gives this branch its first run before the merge.
 
 **SECURITY C-99** changes with the build: the PDF export leaves the `!` list and the "Pulled code" limit is reworded.
+
+## Addendum 20 (the mermaid version in `tools/pdf`)
+
+- **Pass:** `mermaid-cli` 11.16.0, an npm override to `mermaid` 11.17.2 (the version the pages vendor), and `puppeteer` 25.19.0. CI then draws diagrams with the version the screen uses.
+- **Known advisory:** KaTeX, GHSA-238p-pmpm-9mq7, low, fixed in `katex` 0.18.2. It needs prototype pollution that already exists. The input is our own committed diagram sources, the job holds no secret and a read-only token, and the pages already ship this `mermaid`, so the pin adds no exposure.
+- **Conditions:** the override is the exact version and the lockfile holds one `mermaid`; a test keeps its version and integrity equal to those in `scripts/vendor-mermaid.sh`; Addendum 19 item 3 still applies to every entry.
+- **Page not ready:** `print-pdf.mjs` fails when the page is not ready in time, as it does for a failed diagram (review-8c3d7c124.md, F1).
+- **Later:** POLY-272 moves both to `mermaid` 12.x, which clears the advisory, and adds an audit step for the `tools/pdf` lockfile (F2).
