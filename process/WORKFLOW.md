@@ -411,6 +411,10 @@ Changed procedures and exceptions:
 
 - **Teardown.** A teammate removes its own worktree with `ExitWorktree` (`action: "remove"`) after the lead's pull and carry; the lead checks `git worktree list`; a worktree left behind is removed by the lead, or by one `!` command when that is refused (`/merge-pr` § 7).
 
+- **PDF export.** Runs in CI and needs no command outside the sandbox (`/export-doc`).
+
+- **Pulling `.claude/` changes into the main checkout.** The sandbox denies replacing files under `.claude/skills/`, `.claude/hooks/` and `.claude/settings.json`, so a `git pull` or branch switch that changes one stops halfway. Before pulling, the lead checks `git diff --name-only HEAD..origin/<branch> -- .claude`; if it lists any of these, the Principal runs `! git pull --ff-only origin <branch>`.
+
 - **Push.** `git push origin HEAD` and `gh pr create --head <branch>`, never `push -u`: it writes the shared `.git/config`.
 
 - **Test-run records.** From a linked worktree `run_tests.py` appends to the worktree's `process/cairn/metrics/test-runs.pending.jsonl`; the PostToolUse hook moves the session's lines into the main file.
