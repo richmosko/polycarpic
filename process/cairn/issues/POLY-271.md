@@ -21,5 +21,5 @@ From POLY-224 stage 2 (seceng, `process/cairn/reviews/POLY-224/phone-approvals.m
 - [ ] `pull` fast-forwards the main checkout by fixed path with hooks off, only when on `main` and clean.
 - [ ] The box install is a verb only once POLY-269 has landed; a staging status read is a verb only with a restricted key that seceng rules on.
 - [ ] The settings lines (one `ask` rule, one `deny` on the install folder, the exclusion list) are the Principal's commit; the probe and the settings-block test pin the list.
-- [ ] The three trial steps cut on 2026-12-24 are run: a prompt left open for six minutes, a No from the phone, a teammate's prompt answered from the phone.
+- [ ] The three trial steps cut on 2026-12-24 are run: a prompt left open for six minutes, a No from the phone, a teammate's prompt answered from the phone; and the wrapped-command spelling (trial step 5b, where `timeout` does not exist on macOS) is rerun with a wrapper that does.
 - [ ] The Principal signs off the limit that whoever holds the claude.ai sign-in can approve these verbs; seceng reviews the exact sha.
