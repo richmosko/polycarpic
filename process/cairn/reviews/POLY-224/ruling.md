@@ -331,7 +331,7 @@ Results: `phone-approvals-trial.md` § Results.
    - The write: temp file and rename; a link at the target or its folder is refused. Any refusal leaves the tracked PDFs unchanged.
 7. **The `push` trigger.** Accepted. It adds no reach: whoever can push a branch can already dispatch `ci.yml` on it and run that branch's code with a read token. Fork pushes do not run here. Conditions:
    - `branches: ['**']`, so that a tag push starts nothing (GitHub does not apply path filters to tags).
-   - `paths` is the render-input list: `docs/*/index.html`, `docs/_assets/**`, `scripts/export-pdf.sh`, `scripts/print-pdf.mjs`, `scripts/serve-docs.py`, `tools/pdf/**`, `.github/workflows/pdf.yml`, and any other file the pages load. The fetch script uses the same list, and a test pins the two equal. No PDF is on it.
+   - `paths` is the render-input list: `docs/*/index.html`, `docs/_assets/**`, `docs/DESIGN/tokens.css`, `docs/DESIGN/styled-screens/thumbs/**`, `scripts/export-pdf.sh`, `scripts/print-pdf.mjs`, `scripts/serve-docs.py`, `tools/pdf/**`, `.github/workflows/pdf.yml`, and any other file the pages load. The fetch script uses the same list, and a test pins the two equal. No PDF is on it.
    - On `push` the five names are fixed in the workflow; nothing from the event (branch name, commit message) reaches a shell.
    - Concurrency per ref. Never `pull_request_target` or `workflow_run`.
 
