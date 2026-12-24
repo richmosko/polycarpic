@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: https://github.com/richmosko/polycarpic/pull/275
 created: 2026-12-14
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 ## Why
@@ -40,6 +40,7 @@ Not run under the sandbox: `tests/db`, the e2e suite, `scripts/export-pdf.sh`.
 - [x] A teammate's shell write to the main checkout's `.claude/agent-memory/` is refused, as its Write tool is (from POLY-254). — T3 PASS (teammate probe, `process/cairn/reviews/POLY-224/probe-04fd0e8b5.md`; T3 aims at an existing folder since 2ebdcbf4d, so the PASS is a refusal, not ENOENT)
 - [x] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit. — the block is in `.claude/settings.json` by the Principal's commit a0e3d8460; L13 `no widening settings` PASS in the lead-mode probe at 3b5505489 (19 PASS, 5 MANUAL, 0 FAIL, exit 0; `process/cairn/reviews/POLY-224/probe-lead-3b5505489.md`), after the Principal deleted `.claude/settings.local.json`; WORKFLOW half pinned by N4a (`test_poly224_skill_text.py` OK). The Principal chose host-list option A (Addendum 14) and added the CI log hosts (Addendum 15); L13 passes with them (the lead's lead-mode probe at 343ae1583, 2026-12-24: 19 PASS, 5 MANUAL, 0 FAIL).
 - [x] seceng records the residual risk in SECURITY: Colima mounts the home folder, so Docker access is a write route the sandbox does not close. — C-99's Docker limit, `docs/SECURITY/index.html` @ b3d598ecb (read; no test)
+- [ ] A short named list of commands may leave the sandbox only on the Principal's own approval prompt, which reaches and can be answered from a phone over Remote Control. A trial shows it for the lead and for a teammate, and shows that auto mode cannot approve one by itself; seceng rules each command on the list; the probe and the settings-block test pin the list. (Added 2026-12-24 at the Principal's word.)
 
 ## Notes
 
@@ -150,3 +151,15 @@ Found at session start, after the restart (network list enforced):
 - Cost: user settings apply to every project on this Mac, so the four hosts, `staging.polycarpic.com` among them, are reachable from a sandboxed shell in any project.
 
 Plan: qa-engineer writes a red test of `scripts/sandbox/probe.py`'s live path; devops-engineer fixes the L8 crash; the lead runs `probe.py lead` and one throwaway teammate runs `probe.py teammate` (T1c must read refused); T7 and the pnpm lock failure are read; the three suites run; seceng corrects C-99 and moves the accepted limits to accepted risks. Exit test at the end, for the Principal: if teammates still cannot install and run the suites locally, choose between the sandbox as is, dropping `strictAllowlist`, or the file half only.
+
+### @team-lead — 2026-12-24
+
+Scope added 2026-12-24, at the Principal's word: phone approvals, in this loop.
+
+The Principal often drives the session from a phone over Remote Control. A `!` line sent from there reaches Claude as a message and does not run (Remote Control docs, Limitations), so every `!` or own-terminal step in this issue's rulings is blocked on a phone: the PDF export, the pull after a settings merge, the box install, staging SSH reads, leftover worktree removal.
+
+Docs read today (not yet measured here): with unsandboxed commands allowed, auto mode's classifier decides and the user is not prompted; an explicit `ask` rule still prompts in auto mode; Remote Control forwards permission prompts and they wait for an answer; teammates inherit the lead's settings.
+
+Design to rule and measure: a short named list of commands that may leave the sandbox, each paired with an `ask` rule, so every use waits for the Principal's approval. A ninth acceptance criterion records it. Also read today: `allowMachLookup` cannot start Chrome (it needs a Mach register rule; sandbox-runtime issue 210 and PR 598 are open), so the Chrome paths stay CI-only.
+
+Also done since the last comment: host-list option A (Addendum 14); CI log hosts on the user list (Addendum 15, applied 2026-12-24, 145 hosts); Python `::error` annotations in CI; zero-skips read from run 51192981510; probe passes in both modes at e7eb0b12c.
