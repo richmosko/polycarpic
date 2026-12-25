@@ -85,9 +85,10 @@ describe('polycarpic-ops install: install.sh to install_box.py on a real root', 
   });
 
   // POLY-269 rulings 5 to 7: the check inside the ssh command, under real sudo and real root. The command-level cases are tests/infra/ops/test_install_box_check.py.
-  it.each(['install_box.py', 'bundle.tar'])('%s swapped in the temp folder is refused with exit 5, and nothing runs or is unpacked', (name) => {
-    const r = ops(`install_ops > /dev/null; echo "first=$?"
+  // `disarm` runs after the first install, before the swap.
+  const swapped = (name: string, disarm = '') => ops(`install_ops > /dev/null; echo "first=$?"
 bump next
+${disarm}
 state() { { find /opt/polycarpic -path /opt/polycarpic/.incoming -prune -o -printf '%y %m %u:%g %i %T@ %l %p\\n' | sort; sha256sum /opt/polycarpic/.incoming/install_box.py; } > $1; }
 state /tmp/before
 mkdir /tmp/swap
@@ -102,6 +103,9 @@ state /tmp/after; diff /tmp/before /tmp/after && echo SAME
 [ -e /tmp/canary ] && echo CANARY
 find /opt/polycarpic -name evil | sed 's/^/EVIL /'
 rm -rf /tmp/swap; install_ops > /dev/null; echo "again=$?"`);
+
+  it.each(['install_box.py', 'bundle.tar'])('%s swapped in the temp folder is refused with exit 5, and nothing runs or is unpacked', (name) => {
+    const r = swapped(name);
     expect(r.out, r.all.slice(-600)).toContain('first=0');
     expect(r.out, 'the harness swapped nothing: this test would prove nothing').toContain(`SWAPPED ${name}`);
     expect(r.out, 'the swapped installer ran as root').not.toContain('CANARY');
@@ -112,6 +116,16 @@ rm -rf /tmp/swap; install_ops > /dev/null; echo "again=$?"`);
     expect(r.out).toMatch(/^rc=5$/m);
     expect(r.out).toContain('SAME');
     expect(r.out, 'the same commit installs once the swap is gone').toContain('again=0');
+  });
+
+  // The control: without the comparison the same swap does reach root, so the two refusals above are the check's doing and not the harness's.
+  it.each([['install_box.py', 'CANARY'], ['bundle.tar', 'EVIL /opt/polycarpic/ops/']])('%s swapped the same way lands as root once the comparison is taken out of install.sh', (name, landed) => {
+    const r = swapped(name, `sed -i 's/got==want or (/True or (/' /tmp/lap/infra/ops/install.sh; (cd /tmp/lap && git commit -qam disarmed && echo DISARMED)`);
+    expect(r.out, r.all.slice(-600)).toContain('first=0');
+    expect(r.out, 'the comparison was not found in install.sh, so nothing was taken out').toContain('DISARMED');
+    expect(r.out).toContain(`SWAPPED ${name}`);
+    expect(r.out).toMatch(/^rc=0$/m);
+    expect(r.out).toContain(landed);
   });
 
   it('a tar member with .., an absolute path or a link exits 1, current is unchanged, nothing lands outside', () => {

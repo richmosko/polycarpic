@@ -164,6 +164,26 @@ class GitFailure(unittest.TestCase):
     def test_git_archive_that_fails_after_writing_everything(self):
         self.check("archive", None)
 
+    def test_each_git_show_and_git_archive_alone_failing_stops_before_any_ssh(self):
+        """POLY-269 rulings 1, 3: the file sent and its hash are separate git calls, and either one's failure must stop the run. Each writes its whole output first."""
+        rc, out, err = self.install()
+        self.assertEqual(rc, 0, out + err)
+        log = (self.log / "git.log").read_text().splitlines()
+        for verb in ("show", "archive"):
+            total = len([l for l in log if l.startswith(verb + " ")])
+            self.assertGreaterEqual(total, 2, "one call for the file and one for its hash")
+            for nth in range(1, total + 1):
+                with self.subTest("git %s, call %d of %d" % (verb, nth, total)):
+                    for p in self.log.iterdir():
+                        p.unlink()
+                    (self.bin / "git").write_text(
+                        '#!/bin/sh\nif [ "$1" = %s ]; then echo x >> "$LOG/calls"; if [ "$(grep -c x "$LOG/calls")" = %d ]; then %s "$@"; exit %d; fi; fi\nexec %s "$@"\n'
+                        % (verb, nth, ti.REAL_GIT, self.CODE, ti.REAL_GIT))
+                    rc, out, err = self.install()
+                    self.assertEqual(self.ssh_calls(), [], "the box was reached although a git %s failed" % verb)
+                    self.assertEqual(rc, self.CODE, out + err)
+                    self.assertTrue([l for l in err.splitlines() if l.startswith("install.sh: ") and "git %s" % verb in l], err)
+
     def test_with_git_working_the_archive_sent_is_git_archives_whole_output(self):  # positive twin
         rc, out, err = self.install()
         self.assertEqual(rc, 0, out + err)
