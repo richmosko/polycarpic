@@ -28,3 +28,35 @@ Read against Addendum 19's seven changes, with qa's tests at c7d660655. **Verdic
 - The log of run 51688383268 (push, head 8c3d7c124, success): read for the token scopes, the install, the browser build and five rendered PDFs.
 - `gh run download` at full size: measured by devops, not by me.
 - Not run by me: `pdf-workflow.test.ts`; any plant.
+
+## Delta read: 8c3d7c124..8533ebe1b
+
+- **F1 is closed.** A page that is not ready in time throws, and `export-pdf.sh` passes the failure on even when a later doc renders. Both are tested. `PRINT_PDF_READY_WAIT_MS` changes only the length of the wait; it cannot turn the failure off.
+- **Addendum 20's conditions are met.** Read by script: every lockfile entry has a sha512 and an npm registry URL. There is one `mermaid`, 11.17.2, with the hash `scripts/vendor-mermaid.sh` holds. A test keeps version, hash and override equal to it.
+- `pdf-fetch.sh` names the repository on the download, so the run that was checked is the run that is fetched.
+- F2 is an acceptance criterion of POLY-272.
+
+## Closing verdict at 15789d415
+
+Covers 343ae1583..15789d415. The verdict for everything before that is in `review-2639b00d6.md`.
+
+| Axis | Result | Evidence |
+|---|---|---|
+| Addendum 19 (PDF in CI), Addendum 20 (`mermaid`) | Met | Table and delta above |
+| The committed `SECURITY.pdf` is the one CI rendered | Yes | seceng downloaded run 51690977432 again (push, 67cdc3890, success): its `SECURITY.pdf` has the same SHA-1 as the file at 15789d415. No render input differs between those two commits |
+| Phone-approvals trial | Gate holds for what was run | Addendum 18. The unproven steps, 5b included, are a POLY-271 criterion |
+| Nothing left over from the trial | Yes | No `settings.local.json` and no trial folder in the main checkout (seceng, 2026-12-24) |
+| Settings block | Unchanged and as ruled | The `sandbox` object at 15789d415 equals `sandbox-block.json`. The user settings hold `strictAllowlist: true` and 145 hosts, no other `sandbox` key |
+| Probe | Pass in both modes | Teammate: 27 PASS, 6 MANUAL, 0 FAIL (`probe-teammate-12c3b6af8.md`). Lead: 19 PASS, 0 FAIL at 4bbee6ed5, reported by the lead, output not committed |
+| SECURITY C-99 | Matches the state above | Version 1.75.0. The Docker file route is closed by Colima's mount list, read from the running VM's configuration |
+| WORKFLOW | Agrees with C-99 | PDF export, pulls that change `.claude/`, and the Docker limit |
+
+**Not run by seceng:** the tests at this sha (qa reports 95 of 95 PDF tests green at 12c3b6af8), any planted fault, and full CI on 15789d415, which is the lead's.
+
+**Open, none blocking the merge:**
+- The Principal's answer on the user-wide host list. Until it comes, C-99 lists it under "Open limits (not accepted)", which is accurate.
+- C-99's other open limits: Docker's network route, the shared pnpm store (POLY-267), the box install (POLY-269), the shared temp folder.
+- No check reads Colima's mount list. If it returns to the default, the home folder is writable from a container again.
+- POLY-271 and POLY-272.
+
+**Verdict: pass at 15789d415, on condition that full CI is green on that sha.**
