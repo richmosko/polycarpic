@@ -1,0 +1,20 @@
+---
+id: POLY-274c
+title: Sandbox off: scripts and texts
+status: in-progress
+milestone: POLY-D
+parent: POLY-274
+blocked_by: []
+assignee: devops-engineer
+paths: [scripts/**, tests/**, infra/ci/**, infra/ops/**, .claude/agents/**, .claude/skills/**, .claude/roles/**, .claude/hooks/**, .githooks/**, .github/workflows/**, .gitignore, package.json, docs/SECURITY/**, docs/INFRA/**, docs/ARCH/**, process/WORKFLOW.md, process/cairn/reviews/POLY-274/**, process/cairn/reviews/POLY-224/**, process/cairn/issues/**]
+labels: []
+priority: null
+pr: null
+created: 2026-12-24
+updated: 2026-12-24
+---
+
+
+## Acceptance criteria
+
+- [ ] 
