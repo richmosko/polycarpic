@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install polycarpic-ops on a box (POLY-98 R2, A1). Run on the laptop from the verified checkout (INFRA 7.1 step 6):
 #   infra/ops/install.sh polyops@<host> [--ssh-key <file>] [--commit <40 hex>]
-# Ships committed content only (git archive of HEAD, or of --commit C), never the working tree, over two ssh sessions. Run twice, it changes nothing.
+# Ships committed content only (git archive of HEAD, or of --commit C), never the working tree, over two ssh sessions, and the box checks both files' SHA-256 first. Run twice, it changes nothing.
 # --commit C (POLY-100 S21) ships C's files and C's install_box.py with no checkout; C must be an ancestor of origin/main (exit 2, before any ssh).
 set -eu
 
@@ -29,13 +29,6 @@ unset CDPATH
 repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 repo_git() { (cd -- "$repo" && git "$@"); }
 
-# The temp folder's files become root code on the box, so it must not be one an agent session shares or writes freely (POLY-224): exit 2 before any git or ssh
-# when it resolves under /private/tmp/claude*, /tmp/claude* (a Linux laptop) or the repo. There is no switch: a caller picks another TMPDIR.
-tmp_base=$(cd -- "${TMPDIR:-/tmp}" 2> /dev/null && pwd -P) || { echo "install.sh: TMPDIR is not a folder" >&2; exit 2; }
-case "$tmp_base/" in
-  /private/tmp/claude* | /tmp/claude* | "$repo"/*) echo "install.sh: the temp folder $tmp_base is under an agent temp area or the repo; run it with TMPDIR outside them" >&2; exit 2 ;;
-esac
-
 PATHS="infra/ops infra/backup infra/postgres/archive-wal.sh infra/postgres/pg_hba.prod.conf infra/postgres/pg_hba.staging.conf infra/provision.sh infra/provision-check.sh infra/postgres/gate-check.sh infra/postgres/gate-check.sql infra/operator/b2-capabilities.json infra/deploy/compose-allow.json infra/deploy/compose-version infra/deploy/gh-version infra/deploy/gh-sha256 infra/deploy/systemd infra/compose/prod.yml infra/compose/staging.yml infra/compose/edge.yml packages/db/sql/roles.sql"
 
 if [ -n "$commit" ]; then
@@ -55,24 +48,48 @@ else
 fi
 id="git-$(printf '%s' "$sha" | cut -c1-12)"
 
-# shellcheck disable=SC2029  # the remote command is a fixed string; only the validated id is substituted
-ssh_run() { # remote command (a fixed string)
+# shellcheck disable=SC2029  # the remote command is fixed text; only validated values (the two hashes, the id, the host) are substituted
+ssh_run() { # remote command
   if [ -n "$key" ]; then ssh -i "$key" "$host" "$1"; else ssh "$host" "$1"; fi
 }
 
-# sh gives a pipe its last command's status, so `git | ssh` would hide a failed git: both outputs are written out and git's status checked before
-# the first ssh. The box cannot tell a tar cut between two members from a whole one. (Committed files only, no secrets.)
-tmp=$(mktemp -d "$tmp_base/polycarpic-install.XXXXXX")
+# The temp files are not trusted (POLY-269): each hash is taken from git itself, never from them, and the box compares what it receives against it
+# before anything is run or unpacked. sh gives a pipe its last command's status, so git's status is checked, and both before the first ssh.
+# (Committed files only, no secrets.)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/polycarpic-install.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+git_failed() { # exit code, git command
+  echo "install.sh: git $2 failed (exit $1); nothing was sent to the box" >&2
+  exit "$1"
+}
 git_to() { # file, git arguments
   out=$1; shift
   rc=0
   repo_git "$@" > "$out" || rc=$?
-  [ "$rc" = 0 ] || { echo "install.sh: git $1 failed (exit $rc); nothing was sent to the box" >&2; exit "$rc"; }
+  [ "$rc" = 0 ] || git_failed "$rc" "$1"
+}
+sha256_stdin() { if command -v sha256sum > /dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }
+git_hash() { # git arguments; sets $hash to the SHA-256 of git's output
+  # fd 3 carries git's status past the pipe; it is written before the hash tool sees the end of its input, so it is the first line
+  both=$({ { rc=0; repo_git "$@" 3>&- || rc=$?; echo "$rc" >&3; } | sha256_stdin || true; } 3>&1)
+  rc=$(printf '%s\n' "$both" | sed -n 1p)
+  [ "$rc" = 0 ] || git_failed "$rc" "$1"
+  hash=$(printf '%s\n' "$both" | sed -n 2p)
+  case "$hash" in *[!0123456789abcdef]*) hash='' ;; esac
+  [ "${#hash}" -eq 64 ] || { echo "install.sh: could not take the sha256 of git $1's output; nothing was sent to the box" >&2; exit 1; }
 }
 git_to "$tmp/install_box.py" show "$sha:infra/ops/install_box.py"
 # shellcheck disable=SC2086
 git_to "$tmp/bundle.tar" archive --format=tar "$sha" -- $PATHS
+git_hash show "$sha:infra/ops/install_box.py"
+box_hash=$hash
+# shellcheck disable=SC2086
+git_hash archive --format=tar "$sha" -- $PATHS
+tar_hash=$hash
 
-ssh_run 'sudo install -d -m 0700 /opt/polycarpic/.incoming && sudo tee /opt/polycarpic/.incoming/install_box.py > /dev/null' < "$tmp/install_box.py"
-ssh_run "sudo /usr/bin/python3 -I /opt/polycarpic/.incoming/install_box.py $id $host" < "$tmp/bundle.tar"
+# The box's checker is part of the ssh command: never a file, never read from this machine's temp folder or from the box. It reads stdin (64 MiB at
+# most), and exits 5 unless its SHA-256 is the one git gave. The text holds no single quote: it is sent inside a pair.
+check='import hashlib,pathlib,subprocess,sys; d=sys.stdin.buffer.read(1<<26); n,want,p=sys.argv[1:4]; got=hashlib.sha256(d).hexdigest(); got==want or (sys.stderr.write("install.sh: the box refused %s: its sha256 is %s, git has %s; nothing was run or unpacked\n"%(n,got,want)),sys.exit(5));'
+incoming=/opt/polycarpic/.incoming
+ssh_run "sudo install -d -m 0700 $incoming && sudo /usr/bin/python3 -I -c '$check pathlib.Path(p).write_bytes(d)' install_box.py $box_hash $incoming/install_box.py" < "$tmp/install_box.py"
+ssh_run "sudo /usr/bin/python3 -I -c '$check sys.exit(subprocess.run([\"/usr/bin/python3\",\"-I\",p]+sys.argv[4:],input=d).returncode)' bundle.tar $tar_hash $incoming/install_box.py $id $host" < "$tmp/bundle.tar"

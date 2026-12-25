@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-274 (Sandbox off: repo matches) merged 2026-12-25 via PR [#281](https://github.com/richmosko/polycarpic/pull/281) — SECURITY 1.77.1; the shell sandbox is off (DECISIONS 2026-12-25); follow-ups on POLY-269, POLY-272 and POLY-266._
+_None. POLY-269 (install.sh: box checks what it receives) merged 2026-12-25 via PR [#282](https://github.com/richmosko/polycarpic/pull/282) — SECURITY 1.78.0, INFRA 1.3.72; follow-ups on POLY-272 and POLY-266._
 
-- **Next:** POLY-269 (P1, `install.sh` box checks), then `POLY-M2b`.
+- **Next:** `POLY-M2b`.
 
 ## Releases
 

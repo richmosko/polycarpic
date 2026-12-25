@@ -44,17 +44,13 @@ class ByPath(unittest.TestCase):
         env = dict(os.environ, **ti.ENV_GIT, PATH="%s:%s" % (self.bin, os.environ["PATH"]), LOG=str(self.log))
         argv = ["bash", script or str(self.repo / "infra" / "ops" / "install.sh"), "polyops@box.example"] + list(args)
         p = subprocess.run(argv, cwd=str(cwd), env=env, capture_output=True, text=True, timeout=60)
-        if p.returncode == 2 and ti.GUARD_REFUSAL in p.stderr:  # POLY-224 Addendum 10: the guard has no switch; the same rule as test_install.py
-            if os.environ.get("CI") or not ti._sandboxed():
-                self.fail("install.sh's temp-folder guard refused this run, and this is not a local sandboxed shell: the test would prove nothing -- %s" % p.stderr.strip())
-            self.skipTest("install.sh's temp-folder guard refuses the sandbox's TMPDIR (POLY-224 Addendum 10); runs in CI")
         return p.returncode, p.stdout, p.stderr
 
     def assert_shipped(self, rc, out, err, sha, text):
         self.assertEqual(rc, 0, out + err)
         calls = self.ssh_calls()
         self.assertEqual(len(calls), 2, out + err)
-        self.assertIn("install_box.py git-%s " % sha[:12], calls[1][0][-1], "the id is the verified checkout's commit")
+        self.assertTrue(calls[1][0][-1].endswith(" git-%s polyops@box.example" % sha[:12]), "the id is the verified checkout's commit")
         tar = tarfile.open(fileobj=io.BytesIO(calls[1][1]))
         for body in (calls[0][1].decode(), tar.extractfile("infra/provision.sh").read().decode()):
             self.assertIn("# " + text, body)
@@ -151,8 +147,7 @@ class GitFailure(unittest.TestCase):
         rc, out, err = self.install()
         self.assertEqual(rc, self.CODE, "install.sh must exit with git's code; got %d\n%s%s" % (rc, out, err))
         self.assertTrue([l for l in err.splitlines() if l.startswith("install.sh: ") and "git %s" % verb in l], "no install.sh line naming git %s:\n%s" % (verb, err))
-        ran = [args[-1] for args, _ in self.ssh_calls() if "/usr/bin/python3" in args[-1]]
-        self.assertEqual(ran, [], "install_box.py was run on the box although git %s failed" % verb)
+        self.assertEqual(self.ssh_calls(), [], "the box was reached although git %s failed" % verb)  # POLY-269 ruling 3
 
     def test_git_show_that_writes_nothing_and_fails(self):
         self.check("show", 0)
@@ -168,6 +163,26 @@ class GitFailure(unittest.TestCase):
 
     def test_git_archive_that_fails_after_writing_everything(self):
         self.check("archive", None)
+
+    def test_each_git_show_and_git_archive_alone_failing_stops_before_any_ssh(self):
+        """POLY-269 rulings 1, 3: the file sent and its hash are separate git calls, and either one's failure must stop the run. Each writes its whole output first."""
+        rc, out, err = self.install()
+        self.assertEqual(rc, 0, out + err)
+        log = (self.log / "git.log").read_text().splitlines()
+        for verb in ("show", "archive"):
+            total = len([l for l in log if l.startswith(verb + " ")])
+            self.assertGreaterEqual(total, 2, "one call for the file and one for its hash")
+            for nth in range(1, total + 1):
+                with self.subTest("git %s, call %d of %d" % (verb, nth, total)):
+                    for p in self.log.iterdir():
+                        p.unlink()
+                    (self.bin / "git").write_text(
+                        '#!/bin/sh\nif [ "$1" = %s ]; then echo x >> "$LOG/calls"; if [ "$(grep -c x "$LOG/calls")" = %d ]; then %s "$@"; exit %d; fi; fi\nexec %s "$@"\n'
+                        % (verb, nth, ti.REAL_GIT, self.CODE, ti.REAL_GIT))
+                    rc, out, err = self.install()
+                    self.assertEqual(self.ssh_calls(), [], "the box was reached although a git %s failed" % verb)
+                    self.assertEqual(rc, self.CODE, out + err)
+                    self.assertTrue([l for l in err.splitlines() if l.startswith("install.sh: ") and "git %s" % verb in l], err)
 
     def test_with_git_working_the_archive_sent_is_git_archives_whole_output(self):  # positive twin
         rc, out, err = self.install()
