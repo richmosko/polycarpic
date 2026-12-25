@@ -1614,7 +1614,7 @@ Add new decisions ABOVE this comment, newest first.
 **Approved by:** the Principal, 2026-12-24
 
 ### 2026-12-25 — POLY-224: the user-wide host list is accepted
-**Decision:** The Principal accepts that the sandbox's host list, being in user settings, applies to every sandboxed project on this Mac and can be changed by any unsandboxed process running as him. `strictAllowlist` stays on.
+**Decision:** The Principal accepts that the sandbox's host list, being in user settings, applies to every sandboxed project on this Mac and can be changed by any unsandboxed process running as him. The acceptance covers the GitHub token: a sandboxed command in any such project can read it and send it out through `github.com`, and the npm registry is a similar outlet. `strictAllowlist` stays on.
 **Why:** In the Principal's words: "It's imperfect but it does it's job of 'sandboxing' to prevent something accidental from happening. Something purposefully malicious is probably out of scope for this tooling." Turning `strictAllowlist` off would not remove the dependence on user settings and would add ways to widen the list.
 **Alternatives considered:** Turning `strictAllowlist` off (user settings still merge in; a local file and auto mode could add hosts); managed settings, which need an admin password to change (follow-up, unverified); running the probe at every session start to catch drift (follow-up).
 **Approved by:** the Principal, 2026-12-25
