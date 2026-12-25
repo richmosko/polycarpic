@@ -22,7 +22,7 @@ GUARD_REFUSAL = "is under a sandbox temp area or the repo; run it with TMPDIR ou
 
 
 def _sandboxed() -> bool:
-    """The shell sandbox is on: a home write is refused with EPERM/EACCES (the probe's own test)."""
+    """The shell sandbox is on: a home write is refused with EPERM/EACCES."""
     import errno
     p = Path.home() / (".sandbox-probe-%d" % os.getpid())
     try:

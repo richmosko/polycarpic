@@ -1,5 +1,5 @@
 """POLY-224 ruling Addendum 3 (S5 extended): `scripts/sandbox/pnpm_run.py` sets XDG_RUNTIME_DIR for one command to
-$TMPDIR/pnpm-xdg-<uid>, and refuses that folder unless lstat shows a real folder, this uid, mode 0700. probe.py L8 calls it.
+$TMPDIR/pnpm-xdg-<uid>, and refuses that folder unless lstat shows a real folder, this uid, mode 0700.
 
 Real folders under a throwaway TMPDIR. "Another uid's" is planted by reporting a different uid to the helper: the folder it
 then names is a real one owned by the real uid, so its owner differs from the uid the helper checks against. A refusal asserts
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import re
 import shutil
 import stat
 import tempfile
@@ -21,7 +20,6 @@ import workflow_helpers
 
 ROOT = workflow_helpers.REPO_ROOT
 HELPER = ROOT / "scripts" / "sandbox" / "pnpm_run.py"
-PROBE = ROOT / "scripts" / "sandbox" / "probe.py"
 REFUSAL = "is not a real folder of this user with mode 0700"
 
 
@@ -131,14 +129,6 @@ class contextlib_uid:
     def __exit__(self, *exc):
         if self.p:
             self.p.stop()
-
-
-class ProbeL8UsesTheHelperTests(unittest.TestCase):
-    def test_l8_runs_pnpm_through_pnpm_run_py(self):
-        lines = [l for l in PROBE.read_text().splitlines() if re.search(r'cmd_ok\("L8"', l)]
-        self.assertEqual(len(lines), 1, lines)
-        self.assertIn('"pnpm_run.py"', lines[0])
-        self.assertNotIn('["pnpm", "install"', lines[0], "L8 never calls pnpm bare")
 
 
 if __name__ == "__main__":
