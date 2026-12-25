@@ -14,6 +14,7 @@ created: 2026-12-24
 updated: 2026-12-24
 ---
 
+devops-engineer's part of POLY-274: the sandbox probe and its helper are removed, WORKFLOW and the skills no longer cite the sandbox, and the command that removes the settings block is prepared for the Principal.
 
 ## Acceptance criteria
 

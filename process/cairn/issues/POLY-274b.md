@@ -14,6 +14,7 @@ created: 2026-12-24
 updated: 2026-12-24
 ---
 
+qa-engineer's part of POLY-274: the tests that pinned the shell sandbox as on are removed or inverted, new pins hold the off state, and the criteria are ticked with their evidence.
 
 ## Acceptance criteria
 

@@ -14,6 +14,7 @@ created: 2026-12-24
 updated: 2026-12-24
 ---
 
+seceng's part of POLY-274: SECURITY states the no-sandbox position, the ruling record lists what is removed and kept, and the closing verdict reads the exact sha.
 
 ## Acceptance criteria
 
