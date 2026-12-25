@@ -32,3 +32,4 @@ Rows 3, 9, 17, 22, 28, 29, 33, 36, 37, 38, 39, 44, 46, 48, 50 and 53 of the inve
 Two more, seen on POLY-268 (2026-12-21):
 - `scripts/cairn/tests/test_milestone_windows_cache.py`, `test_sigterm_with_no_prior_flush_runs_its_git_lookups_side_by_side`, went red once on a shared runner (CI run 50711652397, job `cairn`): "3 not greater than or equal to 4 ... at most 3 git lookup(s) ran at once over 52 calls (2.28s)". It asserts how many lookups overlap in time. The change under test touched none of it; the job was rerun.
 - `deploy-real` took 12.5 of its 15 minutes on that run; nine recent runs took 11.5 to 13.1 (qa-engineer's reading).
+- Printed test output in CI is not wrapped in `::stop-commands::<token>`, so a test that prints a line starting `::error` or another workflow command is read by the runner (POLY-224 review, N6; moved here from POLY-273).

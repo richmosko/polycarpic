@@ -17,7 +17,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 
 **POLY-274** (Sandbox off: repo matches) — In Progress, milestone `POLY-D`, branch `feature/poly-274-sandbox-off`, started 2026-12-25. Goal: the repository describes the shell sandbox as off, as the Principal set it on 2026-12-25, and nothing in settings, docs, scripts or tests requires it.
 
-- **Before it:** POLY-224 (Sandbox for teammate shells) merged 2026-12-25 via PR [#280](https://github.com/richmosko/polycarpic/pull/280) — SECURITY 1.76.0; the sandbox is on since 2026-12-21 (PR [#277](https://github.com/richmosko/polycarpic/pull/277)), doc PDFs render in CI, and the host list sits in the Principal's user settings under `strictAllowlist`; follow-ups on POLY-271, POLY-272, POLY-273, POLY-269 and POLY-267.
+- **Before it:** POLY-224 (Sandbox for teammate shells) merged 2026-12-25 via PR [#280](https://github.com/richmosko/polycarpic/pull/280) — SECURITY 1.76.0; doc PDFs render in CI; follow-ups on POLY-272 and POLY-269.
 
 - **Before it:** POLY-268 (Staging box: old images never removed) merged 2026-12-21 via PR [#279](https://github.com/richmosko/polycarpic/pull/279) — INFRA §8.17 added; the one-time image sweep on the box is the Principal's to run.
 
