@@ -134,14 +134,16 @@ try {
     "if(document.readyState!=='complete')return false;" +
     "var m=document.querySelectorAll('.mermaid');if(m.length===0)return true;" +
     "return !!window.__mermaidThemeVars&&[].every.call(m,function(e){return e.dataset.source!=null;});})()";
-  const deadline = Date.now() + 30000;
+  const READY_WAIT_MS = Number(process.env.PRINT_PDF_READY_WAIT_MS) || 30000;
+  const deadline = Date.now() + READY_WAIT_MS;
   let ready = false;
   while (Date.now() < deadline) {
     const r = await S("Runtime.evaluate", { expression: READY, returnByValue: true });
     if (r.result && r.result.value === true) { ready = true; break; }
     await sleep(150);
   }
-  if (!ready) console.error("warning: page-ready timeout; proceeding");
+  // Printing a half-loaded page gives a PDF that looks good, so this fails the export.
+  if (!ready) throw new Error(`page not ready after ${READY_WAIT_MS} ms`);
 
   // Chrome does not paint INLINE <svg> into printed PDFs (diagrams render on
   // screen but come out blank). Re-render each Mermaid diagram with mermaid-cli

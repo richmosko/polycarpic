@@ -74,7 +74,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-gh run download "$run_id" --name pdf --dir "$dir" || die "download of run $run_id failed"
+gh run download "$run_id" --repo "$REPO" --name pdf --dir "$dir" || die "download of run $run_id failed"
 
 while IFS= read -r -d '' entry; do
   name="${entry#"$dir"/}"
