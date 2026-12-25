@@ -391,39 +391,26 @@ Observed empirically on a derived project at ~70% rate (14/20 events) — both t
 
 This is a prompt-level convention, not a platform fix. It applies to every team-mode session.
 
-## Sandbox for teammate shells
+## No shell sandbox
 
-The OS sandbox (Claude Code `sandbox` settings, macOS Seatbelt) confines a shell's writes. A worktree confines a teammate's file tools only; the sandbox closes the plain-shell route to the main checkout, the home folder, hooks and settings. The lead and every teammate are confined alike. The sandbox is on only when `.claude/settings.json` carries the `sandbox` block of `process/cairn/reviews/POLY-224/sandbox-block.json` (the Principal's commit and a restart of Claude Code); every rule below holds with it off. `scripts/sandbox/probe.py lead|teammate` reports whether it is on and which confinements hold.
+No shell sandbox confines the lead or a teammate. A shell can write wherever the user can: the main checkout, the home folder, hooks and settings. A worktree confines a teammate's file tools only. It is off because it made too many routine steps into commands that had to be typed by hand, which cannot be done from a phone. What stands in its place, and what that leaves open, is SECURITY C-99.
 
-It is not a security boundary: it stops a careless write, not a teammate that means to get out. `allowUnsandboxedCommands` is `false`, so a refused command is never retried outside it; only the Principal's `!` commands and hooks run outside.
+Steps that wait for the Principal:
 
-Changed procedures and exceptions:
+- **Settings.** A change to `.claude/settings.json` is his commit.
+- **SSH to staging or the box.** He loads the key with `ssh-add` and gives the go-ahead; the lead then runs the command.
+- **Merges.** A merge needs his word.
+- **`infra/ops/install.sh`.** It runs only on his go-ahead until POLY-269 lands.
 
-- **Identity.** A `PostToolUse` hook on `EnterWorktree` (`.claude/hooks/worktree_identity.py`) writes the teammate's `user.name` and `user.email` outside the sandbox. The teammate reads them after `EnterWorktree`; if they are absent it sets them, and a refused set or a foreign value stops it (worktree protocol block).
+Worktree procedures:
 
-- **`pnpm install`.** The pnpm store and cache folders are writable (`filesystem.allowWrite`). pnpm 12 keeps its store locks in `/tmp`, which the sandbox refuses: run every pnpm command that installs or runs a script through `scripts/sandbox/pnpm_run.py <pnpm args>`, which sets an owner-only `XDG_RUNTIME_DIR` under `$TMPDIR` for that one command.
-
-- **`pnpm pre-pr`.** The full run is a command for the Principal's own terminal until the clean-checkout follow-up issue lands, on a reviewed sha the lead names, with `TMPDIR="$PWD/temp/tmp" XDG_CACHE_HOME="$PWD/temp/xdg-cache"` (both made at 0700 first) so nothing lands in the shared sandbox temp folder; `process/cairn/reviews/POLY-224/pre-pr-checkout.md` holds the command. Its `git worktree add` into `.git/worktrees` is refused in every sandboxed shell. A sandboxed shell can run `pnpm pre-pr --plan [--keys …]` through `scripts/sandbox/pnpm_run.py`.
-
-- **`gh`.** Runs sandboxed; `enableWeakerNetworkIsolation` opens the TLS trust service it needs. No `excludedCommands` entry is ever added for `gh`, `ssh` or any command a teammate can steer.
-
-- **Staging reads over SSH.** The lead hands the Principal a complete `!` command; `ssh` and the key agent are blocked in the sandbox. HTTPS checks of staging stay sandboxed.
-
-- **Teardown.** A teammate removes its own worktree with `ExitWorktree` (`action: "remove"`) after the lead's pull and carry; the lead checks `git worktree list`; a worktree left behind is removed by the lead, or by one `!` command when that is refused (`/merge-pr` § 7).
-
-- **PDF export.** Runs in CI and needs no command outside the sandbox (`/export-doc`).
-
-- **Pulling `.claude/` changes into the main checkout.** The sandbox denies replacing files under `.claude/skills/`, `.claude/hooks/` and `.claude/settings.json`, so a `git pull` or branch switch that changes one stops halfway. Before pulling, the lead checks `git diff --name-only HEAD..origin/<branch> -- .claude`; if it lists any of these, the Principal runs `! git pull --ff-only origin <branch>`.
-
+- **Identity.** A `PostToolUse` hook on `EnterWorktree` (`.claude/hooks/worktree_identity.py`) writes the teammate's `user.name` and `user.email`. The teammate reads them after `EnterWorktree`; if they are absent it sets them, and a refused set or a foreign value stops it (worktree protocol block).
 - **Push.** `git push origin HEAD` and `gh pr create --head <branch>`, never `push -u`: it writes the shared `.git/config`.
-
+- **Teardown.** A teammate removes its own worktree with `ExitWorktree` (`action: "remove"`) after the lead's pull and carry; the lead checks `git worktree list` and removes a worktree left behind (`/merge-pr` § 7).
 - **Test-run records.** From a linked worktree `run_tests.py` appends to the worktree's `process/cairn/metrics/test-runs.pending.jsonl`; the PostToolUse hook moves the session's lines into the main file.
+- **Agent memory.** A teammate saves in its own worktree; the lead carries the files at teardown.
 
-- **Agent memory.** A teammate saves in its own worktree; the lead carries the files at teardown. A shell write to the main checkout's folder is refused with the sandbox on.
-
-- **Lead's `open docs/…`** needs Apple Events, which are blocked: the Principal opens the file.
-
-**Docker limit.** The Docker socket is allowed (`tests/db` and the e2e suite need it). Colima's shared folders exclude the home folder on this machine (only `/tmp/colima` is shared), so a container cannot write under it; no probe checks that list, so re-read the Colima config after reinstalling it. Container traffic does not pass the host list, and the sandbox does not close that route.
+**Docker limit.** A container reaches only what Colima shares with it. Colima's shared folders exclude the home folder on this machine (only `/tmp/colima` is shared), so a container cannot write under it; nothing checks that list, so re-read the Colima config after reinstalling it.
 
 ## Hand-off protocol & the `temp/` buffer
 

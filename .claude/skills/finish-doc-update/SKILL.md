@@ -60,7 +60,7 @@ If the branch edits any tracker file, run `scripts/cairn/cairn check` first (it 
 git push origin HEAD
 ```
 
-No `-u`: it writes the shared `.git/config`, which the shell sandbox refuses. Then `gh pr create --head <branch>` (the branch you just pushed, so it needs no upstream) with:
+No `-u`: it writes the shared `.git/config`. Then `gh pr create --head <branch>` (the branch you just pushed, so it needs no upstream) with:
 - **Title:** matches the most recent *source* commit's subject (or summarize if multiple commits)
 - **Body:** include
   - A `## Summary` section (2–3 bullets — what changed and why)
