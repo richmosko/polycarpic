@@ -17,6 +17,10 @@ find /tmp/lap -name __pycache__ -prune -exec rm -rf {} +
 cat > /tmp/bin/ssh <<'SSH'
 #!/bin/bash
 while [ $# -gt 1 ]; do shift; done
+for f in /tmp/swap/*; do # POLY-269: a file there overwrites install.sh's own of that name, in place, during the ssh window
+  [ -e "$f" ] || continue
+  for t in /tmp/polycarpic-install.*/"$(basename "$f")"; do cat "$f" > "$t" && echo "$(basename "$f")" >> /tmp/swapped; done
+done
 exec runuser -u polyops -- bash -c "$1"
 SSH
 chmod +x /tmp/bin/ssh
@@ -78,6 +82,36 @@ describe('polycarpic-ops install: install.sh to install_box.py on a real root', 
     expect(ls[1]!.length).toBe(3); // two ids + current
     expect(ls[2]!.length).toBe(3); // the oldest was deleted
     expect(ls[2]).not.toContain(ls[0]!.find((x) => x !== 'current')!);
+  });
+
+  // POLY-269 rulings 5 to 7: the check inside the ssh command, under real sudo and real root. The command-level cases are tests/infra/ops/test_install_box_check.py.
+  it.each(['install_box.py', 'bundle.tar'])('%s swapped in the temp folder is refused with exit 5, and nothing runs or is unpacked', (name) => {
+    const r = ops(`install_ops > /dev/null; echo "first=$?"
+bump next
+state() { { find /opt/polycarpic -path /opt/polycarpic/.incoming -prune -o -printf '%y %m %u:%g %i %T@ %l %p\\n' | sort; sha256sum /opt/polycarpic/.incoming/install_box.py; } > $1; }
+state /tmp/before
+mkdir /tmp/swap
+if [ ${name} = install_box.py ]; then
+  { echo "open('/tmp/canary', 'w').close()"; cat /tmp/lap/infra/ops/install_box.py; } > /tmp/swap/${name}; (cd /tmp/lap && git show HEAD:infra/ops/install_box.py) | sha256sum | cut -c1-64 > /tmp/want
+else
+  (cd /tmp/lap && echo evil > infra/ops/evil && git add -A && git archive --format=tar "$(git stash create)" -- infra packages && git reset -q --hard) > /tmp/swap/${name}
+fi
+out=$(install_ops 2>&1); echo "rc=$?"; echo "OUT $out"
+echo "SWAPPED $(sort -u /tmp/swapped)"; echo "GOT $(sha256sum < /tmp/swap/${name} | cut -c1-64)"; [ -e /tmp/want ] && echo "WANT $(cat /tmp/want)"
+state /tmp/after; diff /tmp/before /tmp/after && echo SAME
+[ -e /tmp/canary ] && echo CANARY
+find /opt/polycarpic -name evil | sed 's/^/EVIL /'
+rm -rf /tmp/swap; install_ops > /dev/null; echo "again=$?"`);
+    expect(r.out, r.all.slice(-600)).toContain('first=0');
+    expect(r.out, 'the harness swapped nothing: this test would prove nothing').toContain(`SWAPPED ${name}`);
+    expect(r.out, 'the swapped installer ran as root').not.toContain('CANARY');
+    expect(r.out, 'the swapped bundle was unpacked').not.toContain('EVIL');
+    const got = /GOT ([0-9a-f]{64})/.exec(r.out)![1]!;
+    const want = /WANT ([0-9a-f]{64})/.exec(r.out)?.[1] ?? '[0-9a-f]{64}';
+    expect(r.out).toMatch(new RegExp(`^OUT install\\.sh: the box refused ${name.replace('.', '\\.')}: its sha256 is ${got}, git has ${want}; nothing was run or unpacked$`, 'm'));
+    expect(r.out).toMatch(/^rc=5$/m);
+    expect(r.out).toContain('SAME');
+    expect(r.out, 'the same commit installs once the swap is gone').toContain('again=0');
   });
 
   it('a tar member with .., an absolute path or a link exits 1, current is unchanged, nothing lands outside', () => {
