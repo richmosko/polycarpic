@@ -1600,3 +1600,21 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** With `strictAllowlist` on, Claude Code ignores a repository's host list, so only a list in user or managed settings counts. That keeps the property that no commit and no automated approval can add a host. User settings reach every project on this Mac, so any other sandboxed project can reach the same four hosts. The Principal kept staging on the list because the lead's unattended staging check after a deploy is a common flow, and staging's added reach is small: the basic-auth prompt, which any unsandboxed program here already reaches.
 **Alternatives considered:** Removing staging from the user list (seceng's recommendation: each staging web check becomes a command the Principal pastes); turning `strictAllowlist` off (the classifier could approve any host per command, and a commit could add one); a polycarpic-only settings file passed at launch (a launch without the flag silently loses the lock; unmeasured).
 **Approved by:** the Principal, 2026-12-22
+
+### 2026-12-22 — POLY-224: GitHub's CI log hosts join the user host list, by exact name
+**Decision:** The Principal's user host list also holds `results-receiver.actions.githubusercontent.com:443` and GitHub's 140 `productionresultssa<N>.blob.core.windows.net:443` hosts (Addendum 15 of the ruling; applied 2026-12-24, 145 hosts in all). The probe's L13 admits exactly those forms. The Python suites also print `::error` annotations in CI, readable without a log.
+**Why:** With the sandbox on, the lead could no longer read a CI log, which is how a red build gets diagnosed. Exact names on port 443 give that back without opening Azure storage at large.
+**Alternatives considered:** A wildcard `*.blob.core.windows.net` (any storage account anyone creates becomes reachable); annotations alone (they cover the Python suites only); the Principal pasting logs (not workable from a phone).
+**Approved by:** the Principal, 2026-12-22
+
+### 2026-12-24 — POLY-224: doc PDFs render in CI; phone approvals are trialled now and built later
+**Decision:** The doc PDFs are rendered by `.github/workflows/pdf.yml` (push on a render input, or dispatch; read token only) and fetched by `scripts/pdf-fetch.sh`, so the export needs no command outside the sandbox. The approval-prompt trial ran in this loop (`process/cairn/reviews/POLY-224/phone-approvals-trial.md`, Addendum 18). The wrapper that would let a few named commands leave the sandbox on the Principal's approval is POLY-271, in or after POLY-269's loop.
+**Why:** The Principal often drives the session from a phone over Remote Control, where a `!` line does not run, and headless Chrome cannot start inside the sandbox on this Mac. Once the PDF export is in CI, the wrapper would carry only a rare pull, so it does not justify its review cost in this loop. The trial showed the gate holds: an `ask` rule prompts on every run in auto mode, a No stops the command, and the prompt can be answered from the phone.
+**Alternatives considered:** Raw commands on the sandbox's exclusion list (seceng ruled them out; each can run anything); building the wrapper now (most of its use disappears with the PDF move); CI committing the PDFs itself (needs a write token in CI).
+**Approved by:** the Principal, 2026-12-24
+
+### 2026-12-25 — POLY-224: the user-wide host list is accepted
+**Decision:** The Principal accepts that the sandbox's host list, being in user settings, applies to every sandboxed project on this Mac and can be changed by any unsandboxed process running as him. `strictAllowlist` stays on.
+**Why:** In the Principal's words: "It's imperfect but it does it's job of 'sandboxing' to prevent something accidental from happening. Something purposefully malicious is probably out of scope for this tooling." Turning `strictAllowlist` off would not remove the dependence on user settings and would add ways to widen the list.
+**Alternatives considered:** Turning `strictAllowlist` off (user settings still merge in; a local file and auto mode could add hosts); managed settings, which need an admin password to change (follow-up, unverified); running the probe at every session start to catch drift (follow-up).
+**Approved by:** the Principal, 2026-12-25
