@@ -400,7 +400,7 @@ Steps that wait for the Principal:
 - **Settings.** A change to `.claude/settings.json` is his commit.
 - **SSH to staging or the box.** He loads the key with `ssh-add` and gives the go-ahead; the lead then runs the command.
 - **Merges.** A merge needs his word.
-- **`infra/ops/install.sh`.** It runs only on his go-ahead until POLY-269 lands.
+- **`infra/ops/install.sh`.** It uses the box key, so it runs only on his go-ahead, like any other SSH to the box. The box checks what it receives before it runs or unpacks anything (SECURITY C-99).
 
 Worktree procedures:
 
