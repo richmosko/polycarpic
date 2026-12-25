@@ -1,0 +1,24 @@
+---
+id: POLY-280
+title: Pilot: three issues, then go or stop
+status: backlog
+milestone: POLY-S
+parent: null
+blocked_by: [POLY-275, POLY-277, POLY-278, POLY-279]
+assignee: null
+labels: [workflow, skills]
+priority: P2
+pr: null
+created: 2026-12-25
+updated: 2026-12-25
+---
+
+Run three real issues under the new loop and compare with the baseline. Proposed: POLY-255 (box measurement), the POLY-257, 259, 263 group (Standard) and POLY-251 (security).
+
+**Effort:** M.
+
+## Acceptance criteria
+- [ ] Each pilot issue records elapsed time, cost, commits, CI runs and the Principal's touchpoints.
+- [ ] Review findings and any fault found after merge are listed beside the baseline's.
+- [ ] The comparison goes to the Principal with a recommendation: convert, convert in part, or stop.
+- [ ] The decision is in DECISIONS.
