@@ -19,13 +19,13 @@ Kept, because each works with the sandbox off and has its own use: doc PDFs rend
 
 ## Acceptance criteria
 
-- [ ] `process/DECISIONS.md` records the decision, its reason in the Principal's words, and what is kept.
-- [ ] The `sandbox` block is gone from `.claude/settings.json` (the Principal's commit), and no test or script requires it; the local settings file is then no longer needed.
-- [ ] SECURITY C-99 and its accepted and open limits state the current position: no shell sandbox; what a teammate's shell can write; what stands in its place (the Write-tool refusal, the identity hook, review). No history text. The PDF is rendered by CI.
-- [ ] `process/WORKFLOW.md`, the agent files and the skills no longer tell anyone that a step needs the Principal because of the sandbox; the steps that need him for another reason (settings commits, `ssh-add`, merges, `install.sh` until POLY-269) stay.
-- [ ] `scripts/sandbox/probe.py` and its tests either describe the off state or are removed; nothing in CI fails or skips because the sandbox is off.
-- [ ] POLY-271 and POLY-273 are closed as not needed, with any part that still matters moved to an open issue; POLY-267 and POLY-270 are re-read for the same.
-- [ ] Full CI is green and seceng reviews the exact sha.
+- [x] `process/DECISIONS.md` records the decision, its reason in the Principal's words, and what is kept. (DECISIONS 2026-12-25, 519aae69d.)
+- [x] The `sandbox` block is gone from `.claude/settings.json` (the Principal's commit), and no test or script requires it; the local settings file is then no longer needed. (dfcb95d3d; pinned by `tests/workflow/test_poly274_sandbox_off.py`. The local file is deleted after the merge, in the order of seceng's verdict.)
+- [x] SECURITY C-99 and its accepted and open limits state the current position: no shell sandbox; what a teammate's shell can write; what stands in its place (the Write-tool refusal, the identity hook, review). No history text. The PDF is rendered by CI. (SECURITY 1.77.1, c9dbee580; PDF 62a3a6d0a from `pdf` run 51704920850; seceng's verdict at 4cdac94c7.)
+- [x] `process/WORKFLOW.md`, the agent files and the skills no longer tell anyone that a step needs the Principal because of the sandbox; the steps that need him for another reason (settings commits, `ssh-add`, merges, `install.sh` until POLY-269) stay. (b8677c987, 57798a320; the text scans in `test_poly274_sandbox_off.py`.)
+- [x] `scripts/sandbox/probe.py` and its tests either describe the off state or are removed; nothing in CI fails or skips because the sandbox is off. (Both scripts removed at b8677c987, their tests at 2c963f503 and bcfd9bc2b; CI run 51708513657: `cairn` ran 2522 with 4 skips, none about the sandbox.)
+- [x] POLY-271 and POLY-273 are closed as not needed, with any part that still matters moved to an open issue; POLY-267 and POLY-270 are re-read for the same. (40cb1a094: all four cancelled; POLY-273's N6 item moved to POLY-266, which already held its timing test; that test is fixed at c42632939.)
+- [x] Full CI is green and seceng reviews the exact sha. (Run 51708513657 on c42632939, every job green; seceng's verdict and delta, `process/cairn/reviews/POLY-274/verdict-dfcb95d3d.md` @ 4cdac94c7, asks for the PR's own CI run to be green as well.)
 
 ## Comments
 

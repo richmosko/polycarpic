@@ -18,4 +18,4 @@ qa-engineer's part of POLY-274: the tests that pinned the shell sandbox as on ar
 
 ## Acceptance criteria
 
-- [ ] 
+- [x] The sandbox-on pins are gone, the off state is pinned, and the POLY-274 criteria are ticked with evidence. (2c963f503, bcfd9bc2b, 9a7def465, c42632939)
