@@ -18,4 +18,4 @@ qa-engineer's part of POLY-269: the red tests that swap each shipped file and re
 
 ## Acceptance criteria
 
-- [ ] 
+- [x] Each shipped file is swapped and the refusal read; 16 Python tests were red on the old `install.sh` (10b6a994f, CI run 51717201805) and pass on the build; 23 of 23 planted faults caught (7e85a76dd); the POLY-269 criteria are ticked with evidence, except the review, which is seceng's.

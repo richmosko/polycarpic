@@ -17,10 +17,10 @@ From POLY-224 stage 2 (seceng, `process/cairn/reviews/POLY-224/stage2-breaks.md`
 
 ## Acceptance criteria
 
-- [ ] `install.sh` passes the SHA-256 of git's output for `install_box.py` and for the bundle (the bundle's paths have no single tree id), taken from git for one commit and not from the temp files, in the ssh command.
-- [ ] The box hashes what it receives before it runs or unpacks anything and refuses a mismatch; a test swaps each file and reads the refusal.
+- [x] `install.sh` passes the SHA-256 of git's output for `install_box.py` and for the bundle (the bundle's paths have no single tree id), taken from git for one commit and not from the temp files, in the ssh command. (Build 332fb9966. `test_install_box_check.py`: the commands carry git's hashes, and a file swapped before the hash tool reads is refused; CI run 51719832699 on 7e85a76dd, green.)
+- [x] The box hashes what it receives before it runs or unpacks anything and refuses a mismatch; a test swaps each file and reads the refusal. (`test_install_box_check.py` swaps each file and reads exit 5 and the refusal line; `tests/infra/provision/ops.test.ts` does it on a real root, with a control per file that lands as root once the comparison is taken out. All four passed in `provision`; CI run 51719832699 on 7e85a76dd, green. The two refusal tests were never seen red on the old `install.sh`; the controls stand in for that.)
 - [ ] seceng reviews the exact sha.
-- [ ] The interim rule ends with this issue: `install.sh` needs the Principal's go-ahead only because it uses the box key, as any ssh to the box does, and WORKFLOW and SECURITY say so.
+- [x] The interim rule ends with this issue: `install.sh` needs the Principal's go-ahead only because it uses the box key, as any ssh to the box does, and WORKFLOW and SECURITY say so. (WORKFLOW.md:403; SECURITY C-99, "Who runs it".)
 
 ## Comments
 
