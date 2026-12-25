@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-269
 blocked_by: []
 assignee: seceng
-paths: [infra/ops/**, infra/ci/**, scripts/**, tests/**, .github/workflows/**, .gitignore, package.json, docs/SECURITY/**, docs/INFRA/**, process/WORKFLOW.md, .claude/skills/**, process/cairn/reviews/POLY-269/**, process/cairn/issues/**]
+paths: [infra/**, scripts/**, tests/**, .github/workflows/**, .gitignore, package.json, docs/SECURITY/**, docs/INFRA/**, process/WORKFLOW.md, .claude/skills/**, process/cairn/reviews/POLY-269/**, process/cairn/issues/**]
 labels: []
 priority: null
 pr: null
