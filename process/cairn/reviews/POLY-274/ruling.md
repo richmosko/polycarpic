@@ -49,7 +49,7 @@ Measured from a teammate shell in a worktree: the main checkout's `.claude/setti
 
 12. POLY-269's last criterion says a terminal outside Claude Code is the interim protection. It protects nothing now; drop the claim.
 13. `process/STATE.md` "Before it": says the sandbox is on.
-14. SECURITY R-10's rationale says branch protection "already prevents unreviewed merges". GitHub requires 0 approvals, and the token on this Mac can merge or lift the protection. The rationale cell is the Principal's, so I have not changed it.
+14. SECURITY R-10's rationale says branch protection "already prevents unreviewed merges". GitHub requires 0 approvals, and the token on this Mac can merge or lift the protection. Corrected to these facts in SECURITY 1.77.1, after the Principal acknowledged them on 2026-12-25; he sees the line in the PR before the merge.
 
 Inert, no action needed: `strictAllowlist` and the 145 hosts in the Principal's user settings. They do nothing while the sandbox is off, and would apply again in any project that turns it on.
 
