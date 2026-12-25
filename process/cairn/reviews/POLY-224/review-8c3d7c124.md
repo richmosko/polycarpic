@@ -60,3 +60,13 @@ Covers 343ae1583..15789d415. The verdict for everything before that is in `revie
 - POLY-271 and POLY-272.
 
 **Verdict: pass at 15789d415, on condition that full CI is green on that sha.**
+
+## Delta: 15789d415..f556e092f
+
+- **Files changed:** SECURITY's page and PDF, DECISIONS, POLY-273 and this review. No code, test, workflow or settings file.
+- **The CI condition is met.** Run 51692026063 on 15789d415: success, 22 of 22 jobs, read by seceng.
+- **The user-wide host list is accepted by the Principal**, the GitHub token's reach in every sandboxed project included. C-99 (1.76.0) and DECISIONS say the same.
+- **`SECURITY.pdf` 1.76.0 is the one CI rendered.** seceng downloaded run 51693956929 (push, ab1bac37f, success) again: same SHA-1 as the file at f556e092f.
+- POLY-273 takes the missing Colima mount check and the managed-settings question.
+
+**Verdict: pass at f556e092f, no condition outstanding.** Later commits that touch only the tracker need no new read.
