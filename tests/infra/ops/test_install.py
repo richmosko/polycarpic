@@ -18,7 +18,7 @@ BUNDLE_PATHS = ["infra/ops", "infra/provision.sh", "infra/provision-check.sh", "
                 "infra/operator/b2-capabilities.json", "infra/compose/prod.yml", "infra/compose/staging.yml", "infra/compose/edge.yml", "packages/db/sql/roles.sql", "infra/backup", "infra/postgres/archive-wal.sh", "infra/deploy/compose-allow.json", "infra/deploy/compose-version", "infra/deploy/systemd", "infra/postgres/pg_hba.prod.conf", "infra/postgres/pg_hba.staging.conf"]  # POLY-99: the runner and the scripts it starts
 BUNDLE_PATHS += [p for p in ("infra/deploy/gh-version", "infra/deploy/gh-sha256") if (REPO / p).exists()]  # POLY-104 F15 (test_deploy_gh pins that both exist and ship)
 REAL_GIT = shutil.which("git")
-GUARD_REFUSAL = "is under a sandbox temp area or the repo; run it with TMPDIR outside them"
+GUARD_REFUSAL = "is under an agent temp area or the repo; run it with TMPDIR outside them"
 
 
 def _sandboxed() -> bool:
