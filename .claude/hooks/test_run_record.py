@@ -256,7 +256,8 @@ def _open_pending(wt: Path):
     """POLY-224 R1: open `<wt>/process/cairn/metrics/test-runs.pending.jsonl`
     read-write by walking each folder through a directory descriptor with
     O_NOFOLLOW, so a folder or the file swapped for a symlink at any moment
-    is refused (this hook runs outside the sandbox). Returns the file
+    is refused (the teammate can write that path, so it must not steer
+    this hook's write). Returns the file
     descriptor, or None on any refusal. The caller closes it."""
     fds = []
     try:
@@ -282,10 +283,10 @@ def _open_pending(wt: Path):
 
 
 def _move_pending(data: dict, project_dir: Path) -> bool:
-    """POLY-224 S12: under the shell sandbox `run_tests.py` cannot write
-    the main checkout, so from a linked worktree it appends to
+    """POLY-224 S12: a teammate writes only inside its own worktree, so
+    from a linked worktree `run_tests.py` appends to
     `<worktree>/process/cairn/metrics/test-runs.pending.jsonl`. This hook
-    runs outside the sandbox: it moves the lines whose `session` equals
+    moves the lines whose `session` equals
     its `session_id` into the main `test-runs.jsonl`, under the same
     `flock` the patch uses. Acts only when the input `cwd` is a
     registered linked worktree; no match or no worktree -> writes

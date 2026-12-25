@@ -23,7 +23,7 @@ The in-repo review loop (the comment widget + `comments.md` + `/refine-doc`) sta
 
 ## How it works (background)
 
-The export runs in CI (`.github/workflows/pdf.yml`, read-only token). The workflow runs `scripts/export-pdf.sh`, which serves `docs/` and drives Chrome through `scripts/print-pdf.mjs`. Diagrams are re-rendered with the **mermaid-cli** locked in `tools/pdf/` and injected as PNGs (Chrome's `printToPDF` won't paint inline `<svg>`); a diagram that fails to render fails the run. The result is one artifact, `pdf`, kept 7 days.
+The export runs in CI (`.github/workflows/pdf.yml`), with the locked renderer and a read-only token. The workflow runs `scripts/export-pdf.sh`, which serves `docs/` and drives Chrome through `scripts/print-pdf.mjs`. Diagrams are re-rendered with the **mermaid-cli** locked in `tools/pdf/` and injected as PNGs (Chrome's `printToPDF` won't paint inline `<svg>`); a diagram that fails to render fails the run. The result is one artifact, `pdf`, kept 7 days.
 
 `scripts/pdf-fetch.sh` takes it: it checks the run, its source commit and every file, then copies only the named docs. It refuses a run whose render inputs differ from the working tree.
 

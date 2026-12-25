@@ -1,4 +1,4 @@
-# Renders the doc PDFs (POLY-224, ruling Addendum 19): headless Chrome cannot start inside the sandbox on the dev Mac. Read-only token, no
+# Renders the doc PDFs (POLY-224, ruling Addendum 19) with the locked renderer. Read-only token, no
 # secret, nothing is committed from here. The lead takes the artifact with scripts/pdf-fetch.sh <run-id> <DOC>...
 name: pdf
 

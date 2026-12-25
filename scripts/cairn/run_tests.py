@@ -512,10 +512,10 @@ def _self_record(args: argparse.Namespace, agg: Dict[str, object]) -> None:
         override = os.environ.get(_RECORDS_PATH_ENV)
         path = Path(override) if override else (records_repo_root / _RECORDS_REL)
         if pending_in_worktree:
-            # POLY-224 S12: a sandboxed teammate cannot write the main
-            # checkout. From a linked worktree the line goes to the
-            # worktree's own pending file; the PostToolUse hook (outside
-            # the sandbox) moves it into the main file.
+            # POLY-224 S12: a teammate writes only inside its own
+            # worktree. From a linked worktree the line goes to the
+            # worktree's own pending file; the PostToolUse hook moves it
+            # into the main file.
             path = repo_root / _PENDING_REL
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:

@@ -393,7 +393,7 @@ This is a prompt-level convention, not a platform fix. It applies to every team-
 
 ## No shell sandbox
 
-No shell sandbox confines the lead or a teammate. A shell can write wherever the user can: the main checkout, the home folder, hooks and settings. A worktree confines a teammate's file tools only. It is off because it made too many routine steps into commands that had to be typed by hand, which cannot be done from a phone. What stands in its place, and what that leaves open, is SECURITY C-99.
+No shell sandbox confines the lead or a teammate. A shell can write wherever the user can: the main checkout, the home folder, hooks and settings. A worktree confines a teammate's file tools only. A teammate's shell writes only inside its own worktree and the scratch folders; that is a rule, and nothing blocks a breach. It is off because it made too many routine steps into commands that had to be typed by hand, which cannot be done from a phone. What stands in its place, and what that leaves open, is SECURITY C-99.
 
 Steps that wait for the Principal:
 
@@ -410,7 +410,7 @@ Worktree procedures:
 - **Test-run records.** From a linked worktree `run_tests.py` appends to the worktree's `process/cairn/metrics/test-runs.pending.jsonl`; the PostToolUse hook moves the session's lines into the main file.
 - **Agent memory.** A teammate saves in its own worktree; the lead carries the files at teardown.
 
-**Docker limit.** A container reaches only what Colima shares with it. Colima's shared folders exclude the home folder on this machine (only `/tmp/colima` is shared), so a container cannot write under it; nothing checks that list, so re-read the Colima config after reinstalling it.
+**Docker limit.** A container sees only the files Colima shares with it, and can reach any network host. Colima's shared folders exclude the home folder on this machine (only `/tmp/colima` is shared), so a container cannot write under it; nothing checks that list, so re-read the Colima config after reinstalling it.
 
 ## Hand-off protocol & the `temp/` buffer
 

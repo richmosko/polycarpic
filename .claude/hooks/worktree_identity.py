@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """PostToolUse hook on EnterWorktree (POLY-224 S4, R3): sets a teammate's
-git identity in its new worktree from OUTSIDE the shell sandbox, because
-`.git/worktrees/<name>/config.worktree` is a protected path a sandboxed
-`git config --worktree` cannot write.
+git identity in its new worktree, so it is there before the teammate's first
+command (`.git/worktrees/<name>/config.worktree`).
 
 Usage: worktree_identity.py <claude-pid>   (hook passes "$PPID")
 
