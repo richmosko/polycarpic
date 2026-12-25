@@ -21,3 +21,12 @@ Not run by me: `tests/ci/anchor.test.ts` and the full suite. CI covers both.
 ## After the merge
 
 Pull `main` into the main checkout, check that `.claude/settings.json` has no `sandbox` key there, and only then delete `.claude/settings.local.json`. In the other order the sandbox comes back on.
+
+## Delta: c42632939
+
+**Pass, on condition that the PR's own CI run ends green.** This replaces the condition above: run 51706821909 is red in job `cairn` on `test_milestone_windows_cache.py`.
+
+- The range a5802211b..c42632939 changes that one test file and no product code.
+- The threshold is unchanged: at least 4 git lookups at once. Counting by pid can only miss a call that was already running; it cannot add one.
+- Plant, run by me: `_LOOKUP_WORKERS = 1` makes the test red for its own reason, "2 not greater than or equal to 4", 19 calls in 19.01 s. Reverted. Unplanted: 3 runs, green, 12 s each.
+- Not run: the test on a slow runner. CI shows that.
