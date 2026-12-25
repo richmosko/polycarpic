@@ -15,7 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**POLY-224** (Sandbox for teammate shells) — In Progress, stage 2, branch `feature/poly-224-sandbox-stage-2`, started 2026-12-22. Goal: the probe passes in both modes and the seven waiting criteria are ticked, or the Principal narrows the sandbox. Stage 1 merged 2026-12-20 via PR [#275](https://github.com/richmosko/polycarpic/pull/275), SECURITY 1.72.0; the sandbox is on since 2026-12-21 (PR [#277](https://github.com/richmosko/polycarpic/pull/277)). The four network hosts sit in the Principal's user settings since 2026-12-22; the project's list is not applied under `strictAllowlist`.
+_None. POLY-224 (Sandbox for teammate shells) merged 2026-12-25 via PR [#280](https://github.com/richmosko/polycarpic/pull/280) — SECURITY 1.76.0; the sandbox is on since 2026-12-21 (PR [#277](https://github.com/richmosko/polycarpic/pull/277)), doc PDFs render in CI, and the host list sits in the Principal's user settings under `strictAllowlist`; follow-ups on POLY-271, POLY-272, POLY-273, POLY-269 and POLY-267._
 
 - **Before it:** POLY-268 (Staging box: old images never removed) merged 2026-12-21 via PR [#279](https://github.com/richmosko/polycarpic/pull/279) — INFRA §8.17 added; the one-time image sweep on the box is the Principal's to run.
 
@@ -29,7 +29,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 
 - **Before them:** POLY-262 (Chart and picker fixes, holding POLY-239 to 242, 258, 260 and 261) merged 2026-12-20 via PR [#268](https://github.com/richmosko/polycarpic/pull/268) — ARCH 1.72.1, DESIGN 0.70.0, no migration; it closed milestone `POLY-M2c`; follow-ups on POLY-263 and POLY-264.
 
-- **Next:** the rest of `POLY-D` on the Principal's grant of 2026-12-20 (POLY-224 stage 2; POLY-266 stays filed), then `POLY-M2b` (Notices & Members), now eight issues with POLY-255 first; POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
+- **Next:** POLY-269 (install.sh: box checks what it receives, P1) in `POLY-D`, with POLY-271 in or after its loop; then `POLY-M2b` (Notices & Members), eight issues with POLY-255 first. Until POLY-269 lands the Principal runs `install.sh` from a terminal outside Claude Code. POLY-M2c is closed and read back on staging 2026-12-20 (8cd6ec4), its archive waits for the release tag.
 
 - **Before it:** POLY-243 (Chart of accounts: five top levels) merged 2026-12-20 via PR [#267](https://github.com/richmosko/polycarpic/pull/267) — ARCH 1.72.0, SECURITY 1.69.0, DESIGN 0.68.1, migration 0067; follow-ups on POLY-257, POLY-258, POLY-259.; read back on staging 2026-12-20 (f882f27, 68 migrations).
 

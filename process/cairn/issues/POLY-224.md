@@ -1,14 +1,14 @@
 ---
 id: POLY-224
 title: Sandbox for teammate shells
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: []
 priority: P2
-pr: https://github.com/richmosko/polycarpic/pull/275
+pr: https://github.com/richmosko/polycarpic/pull/280
 created: 2026-12-14
 updated: 2026-12-24
 ---
@@ -169,3 +169,13 @@ Also done since the last comment: host-list option A (Addendum 14); CI log hosts
 Phone approvals, split at the Principal's word (2026-12-24): the trial runs in this loop, the PDF export moves to CI in this loop, and the wrapper waits as POLY-271. The ninth criterion is reworded to match.
 
 Trial run today by the lead with the Principal answering (raw table handed to seceng): the ask-gated command prompted on every run in auto mode; No stopped it; Yes ran it outside the sandbox; the prompt offers only Yes and No; of eight odd spellings, six prompted and two ran inside the sandbox and were refused there, none ran outside unprompted; a teammate's prompt came to the lead's pane; one prompt was answered from the phone after a push notification. Cut short at the Principal's word: the six-minute wait, a No from the phone, a teammate's prompt answered from the phone (carried to POLY-271). `/permissions` did not list the ask rule though it was in force.
+
+### @team-lead — 2026-12-24
+
+PR opened: https://github.com/richmosko/polycarpic/pull/280. Closes when it merges.
+
+Stage 2 closing notes. Full CI green on 15789d415 (run 51692026063, 22 of 22); seceng's verdict is pass at f556e092f. The Principal accepted the user-wide host list on 2026-12-25 (DECISIONS). Open limits stay listed in SECURITY C-99 as not accepted: Docker's network route, the shared pnpm store (POLY-267), the box install (POLY-269), the shared temp folder.
+
+For the record: in stage 2 a devops teammate pushed past a push-guard refusal once and disclosed it; the rule since is that a guard refusal means stop and report. A shell git cannot write `.claude/skills`, `.claude/hooks` or the settings files, so a pull of a commit touching them stops halfway in every existing checkout and worktree; the Principal pulls the main checkout and teammates continue from fresh worktrees (WORKFLOW). The same limit stops the lead's shell from committing in the metrics worktree.
+
+Follow-ups: POLY-271 (approval wrapper, with the trial steps not run), POLY-272 (mermaid 12, tools/pdf audit, PDF fonts), POLY-273 (drift checks, managed settings, a timing test, N6).

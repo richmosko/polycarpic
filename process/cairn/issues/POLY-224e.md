@@ -1,7 +1,7 @@
 ---
 id: POLY-224e
 title: Sandbox 2: probe fix and breaks
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-224
 blocked_by: []

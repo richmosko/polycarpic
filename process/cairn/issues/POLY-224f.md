@@ -1,7 +1,7 @@
 ---
 id: POLY-224f
 title: Sandbox 2: C-99 and accepted risks
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-224
 blocked_by: []
