@@ -1,14 +1,14 @@
 ---
 id: POLY-274
 title: Sandbox off: repo matches
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: seceng
 labels: []
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/281
 created: 2026-12-24
 updated: 2026-12-24
 ---
@@ -32,3 +32,7 @@ Kept, because each works with the sandbox off and has its own use: doc PDFs rend
 ### @team-lead — 2026-12-24
 
 Feature started. Branch: `feature/poly-274-sandbox-off`.
+
+### @team-lead — 2026-12-24
+
+PR opened: https://github.com/richmosko/polycarpic/pull/281. Closes when it merges. The timing test recorded on POLY-266 (`test_milestone_windows_cache`) is fixed here at c42632939.
