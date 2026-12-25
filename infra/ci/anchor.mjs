@@ -10,7 +10,7 @@ export const LEDGER = [/^process\/cairn\/(issues|milestones|majors|archive|revie
 // The five rulings test_ruling_archive_records.py pins by blob sha; equals ci.yml's PINNED_RULINGS literal.
 export const PINNED_RULINGS = /^process\/cairn\/reviews\/(POLY-6|POLY-10|POLY-26|POLY-48|POLY-51)\/ruling\.md$/;
 // Cairn test files whose result depends on real ledger content (ruling C17, addendum 2).
-export const LEDGER_TESTS = ['test_state_releases_bound.py', 'test_ruling_archive_records.py', 'test_check_budgets.py', 'test_dashboard_roster.py', 'test_milestone_order.py', 'test_poly224_probe.py', 'test_poly224_sandbox_block.py', 'test_poly224_worktree_identity_hook.py'];
+export const LEDGER_TESTS = ['test_state_releases_bound.py', 'test_ruling_archive_records.py', 'test_check_budgets.py', 'test_dashboard_roster.py', 'test_milestone_order.py', 'test_poly224_worktree_identity_hook.py'];
 
 const SHA = /^[0-9a-f]{40}$/;
 const TIMEOUT_MS = 30000;

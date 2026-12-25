@@ -30,13 +30,17 @@ FIXTURES = helpers.FIXTURES_DIR / "otlp"
 
 # The warm call is proved by count (no git subprocess); the time bound is a second check:
 # measured 1 ms against 0.5 s, 500x. SIGTERM with a prior flush: measured 0.15 s against 5 s, 33x.
-# SIGTERM with NO prior flush (cold, 50 files, 0.1 s per git call) is proved by a count of work (POLY-187
-# row 14): its time, 1.05-1.1 s, had 7.6x under the old 8 s bound, and no bound 10x over it stays red on the
-# serial parent (10 s of shim sleep alone). The shim logs each call's start and end, so the test counts the
-# git calls made after SIGTERM and how many ran at once: 8 measured, 2 when the origin lookups run one at a time.
+# SIGTERM with NO prior flush (cold) is proved by a count of work, not by its time (POLY-187 row 14): the shim
+# logs each call's start and end, so the test counts the git calls made after SIGTERM and how many ran at once.
+# The lookup pool holds 4 (POLY-265): 4 at once measured, 2 when the origin lookups run one at a time. The calls
+# overlap only while they wait in the shim, so the cold case waits 1 s, 10x the other case's, against a slow runner. It
+# takes 16 files, so that lookups run one at a time (19 s) still end inside the 30 s wait and fail on the count.
 FLUSH_BOUND_SECONDS = 0.5
 SIGTERM_BOUND_SECONDS = 5.0
 SHIM_DELAY_SECONDS = 0.1
+COLD_SHIM_DELAY_SECONDS = 1.0
+COLD_FILES = 16
+COLD_AT_ONCE = 4
 
 
 def _genv(i: int = 0) -> dict:
@@ -171,12 +175,13 @@ class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
         self._run(prior_flush=False)
 
     def _run(self, prior_flush: bool):
-        root = _make_repo(self, 50)
+        files, delay = (50, SHIM_DELAY_SECONDS) if prior_flush else (COLD_FILES, COLD_SHIM_DELAY_SECONDS)
+        root = _make_repo(self, files)
         shim_dir = helpers.make_empty_tmp_dir(self)
         real_git = shutil.which("git")
         shim = shim_dir / "git"
         calls_log = shim_dir / "calls.log"
-        shim.write_text(f'#!/bin/sh\necho "s $$" >> "{calls_log}"\nsleep {SHIM_DELAY_SECONDS}\necho "e $$" >> "{calls_log}"\n'
+        shim.write_text(f'#!/bin/sh\necho "s $$" >> "{calls_log}"\nsleep {delay}\necho "e $$" >> "{calls_log}"\n'
                         f'exec "{real_git}" "$@"\n', encoding="utf-8")
         shim.chmod(shim.stat().st_mode | stat.S_IXUSR)
 
@@ -241,15 +246,16 @@ class ReceiverSigtermWithManyMilestonesTests(unittest.TestCase):
             return
         events = calls_log.read_text(encoding="utf-8").splitlines()[len(calls_before):]
         started = sum(1 for e in events if e.startswith("s "))
-        running = most = 0
-        for e in events:
-            running += 1 if e.startswith("s ") else -1
-            most = max(most, running)
-        # 50 files, about two lookups each, all after SIGTERM (no flush ran before it).
-        self.assertGreaterEqual(started, 50, f"the cold flush made {started} git calls after SIGTERM: {elapsed:.2f}s")
-        self.assertLessEqual(started, 2 * 50 + 5, f"the cold flush made {started} git calls after SIGTERM: {elapsed:.2f}s")
-        # Measured 8 at once (the origin lookups run eight at a time); one at a time gives 2 (the two tied status lookups).
-        self.assertGreaterEqual(most, 4, f"at most {most} git lookup(s) ran at once over {started} calls ({elapsed:.2f}s): the cold origin lookups ran one at a time")
+        # By pid: a call already running when `calls_before` was read logs only its end here, and that end
+        # must not cancel another call's start.
+        running, most = set(), 0
+        for kind, pid in (e.split() for e in events):
+            (running.add if kind == "s" else running.discard)(pid)
+            most = max(most, len(running))
+        # At least one lookup for each file, all after SIGTERM (no flush ran before it).
+        self.assertGreaterEqual(started, files, f"the cold flush made {started} git calls after SIGTERM: {elapsed:.2f}s")
+        self.assertLessEqual(started, 2 * files + 5, f"the cold flush made {started} git calls after SIGTERM: {elapsed:.2f}s")
+        self.assertGreaterEqual(most, COLD_AT_ONCE, f"at most {most} git lookup(s) ran at once over {started} calls ({elapsed:.2f}s): the cold origin lookups ran one at a time")
 
 
 if __name__ == "__main__":

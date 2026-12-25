@@ -23,7 +23,7 @@ The in-repo review loop (the comment widget + `comments.md` + `/refine-doc`) sta
 
 ## How it works (background)
 
-The export runs in CI (`.github/workflows/pdf.yml`, read-only token), because headless Chrome cannot start inside the shell sandbox. The workflow runs `scripts/export-pdf.sh`, which serves `docs/` and drives Chrome through `scripts/print-pdf.mjs`. Diagrams are re-rendered with the **mermaid-cli** locked in `tools/pdf/` and injected as PNGs (Chrome's `printToPDF` won't paint inline `<svg>`); a diagram that fails to render fails the run. The result is one artifact, `pdf`, kept 7 days.
+The export runs in CI (`.github/workflows/pdf.yml`), with the locked renderer and a read-only token. The workflow runs `scripts/export-pdf.sh`, which serves `docs/` and drives Chrome through `scripts/print-pdf.mjs`. Diagrams are re-rendered with the **mermaid-cli** locked in `tools/pdf/` and injected as PNGs (Chrome's `printToPDF` won't paint inline `<svg>`); a diagram that fails to render fails the run. The result is one artifact, `pdf`, kept 7 days.
 
 `scripts/pdf-fetch.sh` takes it: it checks the run, its source commit and every file, then copies only the named docs. It refuses a run whose render inputs differ from the working tree.
 
@@ -61,4 +61,4 @@ List each generated PDF with its path and size. Offer to open one with `/open-do
 ## Notes
 
 - **Committing PDFs is optional and a judgment call.** They're binary and re-generate on demand, so many projects gitignore them and attach to PRs instead. Commit them only when in-repo GitHub-inline viewing is the goal. Ask the user before `git add`-ing them.
-- A local render outside the sandbox still works (`cd tools/pdf && npm ci --ignore-scripts`, then `scripts/export-pdf.sh <DOC ...>`), but is not the route: it needs a command outside the sandbox.
+- A local render works (`cd tools/pdf && npm ci --ignore-scripts`, then `scripts/export-pdf.sh <DOC ...>`), but the CI render is the documented route.

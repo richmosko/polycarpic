@@ -20,7 +20,7 @@ from pathlib import Path
 
 from base import OPS, REPO
 
-GUARD_TEXT = "is under a sandbox temp area or the repo; run it with TMPDIR outside them"
+GUARD_TEXT = "is under an agent temp area or the repo; run it with TMPDIR outside them"
 FLAG_PREFIX = "POLY_INSTALL_"
 
 

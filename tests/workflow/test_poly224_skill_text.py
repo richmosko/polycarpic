@@ -1,19 +1,14 @@
-"""POLY-224 N4, N4a, N5: skill and WORKFLOW text for the shell sandbox.
+"""POLY-224 N4, N5: skill text for pushes and for the `/merge-pr` teardown.
 
-Ruling: process/cairn/reviews/POLY-224/ruling.md (S7, S8, S9) and its
-Addendum 1 @ 5c67aee42. The text must work with the sandbox off (today)
-and on.
+Ruling: process/cairn/reviews/POLY-224/ruling.md (S8, S9) and its Addendum 1 @ 5c67aee42.
 
-- N4 (S9): `git push -u` writes the shared `.git/config`, a protected
-  path, so no skill pushes with `-u`/`--set-upstream`, and every skill
-  that runs `gh pr create` names `--head` (no upstream to read).
-- N4a (S7, criterion 7): WORKFLOW names the sandbox in its own section,
-  and that section says a staging read is a `!` command (ssh is
-  refused in the sandbox) and names the Docker limit.
+- N4 (S9): `git push -u` writes the shared `.git/config`, so no skill
+  pushes with `-u`/`--set-upstream`, and every skill that runs
+  `gh pr create` names `--head` (no upstream to read).
 - N5 (S8 as adjusted by Addendum 1): `/merge-pr` section 7 runs, in this
   order: pull -> carry -> shutdown asking for `ExitWorktree` remove ->
   `git worktree list` check -> the lead's own removal of a worktree left
-  behind, with its `ps -p` step -> a `!` command on a refusal.
+  behind, with its `ps -p` step.
 """
 from __future__ import annotations
 
@@ -24,11 +19,9 @@ import workflow_helpers
 
 ROOT = workflow_helpers.REPO_ROOT
 SKILL_FILES = sorted((ROOT / ".claude" / "skills").glob("*/SKILL.md"))
-WORKFLOW = ROOT / "process" / "WORKFLOW.md"
 MERGE_PR = ROOT / ".claude" / "skills" / "merge-pr" / "SKILL.md"
 
 PUSH_UPSTREAM_RE = re.compile(r"git\s+push\b[^\n`]*?(\s-u\b|--set-upstream\b)")
-BANG_RE = re.compile(r"`!`|`!\s|\"!\s|!\s?command|! command", re.IGNORECASE)
 
 
 class NoPushUpstreamInSkillsTests(unittest.TestCase):
@@ -71,22 +64,6 @@ def _section(text: str, heading_re: re.Pattern) -> str:
     return ""
 
 
-class WorkflowNamesTheSandboxTests(unittest.TestCase):
-    def _sandbox_section(self) -> str:
-        section = _section(WORKFLOW.read_text(encoding="utf-8"), re.compile(r"sandbox", re.IGNORECASE))
-        self.assertTrue(section, "expected a heading naming the sandbox in process/WORKFLOW.md (criterion 7)")
-        return section
-
-    def test_staging_read_is_a_bang_command(self):
-        section = self._sandbox_section()
-        self.assertRegex(section, re.compile(r"staging", re.IGNORECASE))
-        self.assertRegex(section, re.compile(r"\bssh\b"))
-        self.assertRegex(section, BANG_RE, "ruling S7: a staging read is a `!` command the Principal pastes")
-
-    def test_section_names_the_docker_limit(self):
-        self.assertRegex(self._sandbox_section(), re.compile(r"Docker"), "criterion 7: WORKFLOW names the Docker limit")
-
-
 class MergePrTeardownOrderTests(unittest.TestCase):
     def _section7(self) -> str:
         section = _section(MERGE_PR.read_text(encoding="utf-8"), re.compile(r"^###\s+7\."))
@@ -114,11 +91,6 @@ class MergePrTeardownOrderTests(unittest.TestCase):
         s = self._section7()
         idx = self._first(s, r"ExitWorktree", "`ExitWorktree`")
         self.assertRegex(s[idx:idx + 200], r"remove", "the shutdown asks for `ExitWorktree` with `action: \"remove\"`")
-
-    def test_a_refused_removal_becomes_a_bang_command_after_the_ps_step(self):
-        s = self._section7()
-        ps_idx = self._first(s, r"ps -p", "`ps -p`")
-        self.assertRegex(s[ps_idx:], BANG_RE, "Addendum 1: a refused removal step is handed to the Principal as a `!` command")
 
     def test_force_and_capital_d_still_wait_for_the_principal(self):
         s = self._section7()

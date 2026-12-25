@@ -1,7 +1,7 @@
 ---
 id: POLY-267
 title: pnpm store per checkout
-status: backlog
+status: cancelled
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-24
 ---
 
 The sandbox allows writes to the shared pnpm store (`~/Library/pnpm`, `~/Library/Caches/pnpm`) because installs need it. A sandboxed command can rewrite cached package files and their index; another checkout installs them on its next `pnpm install`, and in the main checkout they run with the lead's wider write access (SECURITY C-99, the shared-store limit). The Principal chose on 2026-12-21 to close it.
@@ -25,3 +25,9 @@ seceng measured the form on 2026-12-20 (`process/cairn/reviews/POLY-224/ruling.m
 - [ ] SECURITY C-99 drops the shared-store limit.
 
 Tier: Standard; seceng reads the settings change and the image test.
+
+## Comments
+
+### @team-lead — 2026-12-24
+
+Closed as not needed: the shell sandbox is switched off (DECISIONS 2026-12-25, POLY-274), and this issue existed only because of it. POLY-273's timing-test and `::stop-commands::` items are on POLY-266.

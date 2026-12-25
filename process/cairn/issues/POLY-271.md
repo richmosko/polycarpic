@@ -1,7 +1,7 @@
 ---
 id: POLY-271
 title: Outside wrapper: phone-approved commands
-status: backlog
+status: cancelled
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -23,3 +23,9 @@ From POLY-224 stage 2 (seceng, `process/cairn/reviews/POLY-224/phone-approvals.m
 - [ ] The settings lines (one `ask` rule, one `deny` on the install folder, the exclusion list) are the Principal's commit; the probe and the settings-block test pin the list.
 - [ ] The three trial steps cut on 2026-12-24 are run: a prompt left open for six minutes, a No from the phone, a teammate's prompt answered from the phone; and the wrapped-command spelling (trial step 5b, where `timeout` does not exist on macOS) is rerun with a wrapper that does.
 - [ ] The Principal signs off the limit that whoever holds the claude.ai sign-in can approve these verbs; seceng reviews the exact sha.
+
+## Comments
+
+### @team-lead — 2026-12-24
+
+Closed as not needed: the shell sandbox is switched off (DECISIONS 2026-12-25, POLY-274), and this issue existed only because of it. POLY-273's timing-test and `::stop-commands::` items are on POLY-266.

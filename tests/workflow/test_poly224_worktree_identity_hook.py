@@ -46,7 +46,7 @@ def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProce
 
 
 def _sandboxed() -> bool:
-    """The shell sandbox is on: a home write is refused with EPERM/EACCES (the probe's own test)."""
+    """The shell sandbox is on: a home write is refused with EPERM/EACCES."""
     import errno
     p = Path.home() / f".sandbox-probe-{os.getpid()}"
     try:
