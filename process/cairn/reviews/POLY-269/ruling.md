@@ -21,7 +21,7 @@ The hashes still come from git and not from the temp files, which is what the cr
 **Box**
 5. The checker is Python text inside the ssh command: `sudo /usr/bin/python3 -I -c '<checker>' …`. It is a literal in `install.sh`, on one line. It is never a file, and never read from the temp folder, from stdin or from the box. Only the two hashes, the id and the host are substituted, each validated first.
 6. Session 1 reads all of stdin into memory, compares, and only on a match writes `/opt/polycarpic/.incoming/install_box.py` (folder root, 0700). `tee` goes. *Test: a swapped `install_box.py` is refused; it never runs, a copy already in `.incoming` is unchanged, and no second ssh is made.*
-7. Session 2 reads all of stdin into memory, compares, and only on a match starts `install_box.py <id> <host>`, giving it those same bytes on stdin. *Test: a swapped, cut short or empty bundle is refused; `install_box.py` does not start, and `ops/`, `current` and `ssh-target` are unchanged.*
+7. Session 2 reads all of stdin into memory, compares, and only on a match starts `install_box.py <id> <host>`, giving it those same bytes on stdin. *Test: a swapped, cut short or empty bundle is refused; `install_box.py` does not start, and `ops/`, `current` and `ssh-target` are unchanged. The same refusal holds when that id is already installed: the comparison comes before `install_box.py`'s "already installed" path.*
 8. The check is not put in `install_box.py`: `--commit` ships that commit's copy, and an older one has no check. *Test: `install_box.py` is unchanged and still takes `<id> [<user@host>]`.*
 9. The read is capped at 64 MiB (`read(1<<26)`), so an oversized input fails the comparison instead of filling the box's memory.
 
@@ -30,7 +30,7 @@ The hashes still come from git and not from the temp files, which is what the cr
 11. On a match, `install_box.py`'s exit code and output reach the operator as they do today.
 
 **The temp-folder guard**
-12. The guard (`/private/tmp/claude*`, `/tmp/claude*`, the repo) is removed whole, with `test_install_tmp_guard.py` and the skip rule in the install tests that exists for it. A swap there is now a refusal, so it protects nothing. `mktemp -d` under `${TMPDIR:-/tmp}` stays.
+12. The guard (`/private/tmp/claude*`, `/tmp/claude*`, the repo) is removed whole, with `test_install_tmp_guard.py` and the skip rule in the install tests that exists for it. Nothing it refused is still exploitable: the guard only kept other processes from changing the two files, any change to them now fails the box's comparison, and reading them gives away nothing, because they are committed files with no secrets. What is left for such a process is to make an install fail. `mktemp -d` under `${TMPDIR:-/tmp}` stays.
 
 ## Reference checker
 
