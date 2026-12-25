@@ -70,3 +70,7 @@ Covers 343ae1583..15789d415. The verdict for everything before that is in `revie
 - POLY-273 takes the missing Colima mount check and the managed-settings question.
 
 **Verdict: pass at f556e092f, no condition outstanding.** Later commits that touch only the tracker need no new read.
+
+## Delta: 8c2adfef0 (`scripts/cairn/prices.json`)
+
+**Pass.** The commit adds two rows of numbers and the `retrieved` date to a data file that the cost scorecard reads; no code, permission, host or secret changes. seceng read Anthropic's pricing page on 2026-12-25 (UTC): all five rates match for both `claude-opus-5-6` and `claude-sonnet-5-6`. The other commit up to 6d8eab4ee touches the tracker and STATE only.
