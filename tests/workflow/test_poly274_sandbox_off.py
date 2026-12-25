@@ -1,7 +1,7 @@
 """POLY-274: no shell sandbox. The tracked settings, the scripts and the instruction texts match that.
 
 - The tracked `.claude/settings.json` has no `sandbox` key.
-- `scripts/sandbox/probe.py` is gone and nothing under tests/, scripts/ or infra/ci names it.
+- `scripts/sandbox/` (probe.py, pnpm_run.py) is gone and nothing under tests/, scripts/ or infra/ci names either script.
 - The agent, role and skill texts do not mention a sandbox; WORKFLOW.md does not describe one as on, and no paragraph there
   ties a step for the Principal to it.
 """
@@ -16,10 +16,10 @@ import workflow_helpers
 
 ROOT = workflow_helpers.REPO_ROOT
 CODE_SUFFIXES = {".py", ".mjs", ".js", ".ts", ".sh", ".json"}
-PROBE_RE = re.compile(r"sandbox/probe|test_poly224_probe|sandbox[\"'],? */? *[\"']probe\.py|with_name\([\"']probe\.py")
+PROBE_RE = re.compile(r"sandbox/probe|pnpm_run|test_poly224_probe|sandbox[\"'],? */? *[\"']probe\.py|with_name\([\"']probe\.py")
 # WORKFLOW phrases that are true only while a sandbox confines the shell.
 ON_RE = re.compile(
-    r"sandbox-block\.json|probe\.py|allowUnsandboxedCommands|excludedCommands|enableWeakerNetworkIsolation"
+    r"sandbox-block\.json|probe\.py|pnpm_run|allowUnsandboxedCommands|excludedCommands|enableWeakerNetworkIsolation"
     r"|sandbox(?: is)? on\b|sandboxed\b|(?:in|under|outside) the sandbox|(?<!no )(?<!no shell )sandbox (?:confines|closes|denies|refuses|blocks)",
     re.IGNORECASE,
 )
@@ -52,11 +52,11 @@ class SettingsTests(unittest.TestCase):
         self.assertNotIn("sandbox", settings, "POLY-274: the block leaves by the Principal's own commit")
 
 
-class ProbeRemovedTests(unittest.TestCase):
-    def test_probe_is_gone(self):
-        self.assertFalse((ROOT / "scripts" / "sandbox" / "probe.py").exists())
+class SandboxScriptsRemovedTests(unittest.TestCase):
+    def test_sandbox_scripts_are_gone(self):
+        self.assertEqual([n for n in ("probe.py", "pnpm_run.py") if (ROOT / "scripts" / "sandbox" / n).exists()], [])
 
-    def test_no_code_names_the_probe(self):
+    def test_no_code_names_a_sandbox_script(self):
         files = list(_code_files())
         self.assertGreater(len(files), 100, "control: the scan reads the tree")
         self.assertEqual([_rel(p) for p in files if PROBE_RE.search(p.read_text(encoding="utf-8", errors="replace"))], [])
