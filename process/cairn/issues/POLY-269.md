@@ -17,7 +17,7 @@ From POLY-224 stage 2 (seceng, `process/cairn/reviews/POLY-224/stage2-breaks.md`
 
 ## Acceptance criteria
 
-- [ ] `install.sh` passes the git blob id of `install_box.py` and the tree id of the bundle, taken from git and not from the temp files, in the ssh command.
+- [ ] `install.sh` passes the SHA-256 of git's output for `install_box.py` and for the bundle (the bundle's paths have no single tree id), taken from git for one commit and not from the temp files, in the ssh command.
 - [ ] The box hashes what it receives before it runs or unpacks anything and refuses a mismatch; a test swaps each file and reads the refusal.
 - [ ] seceng reviews the exact sha.
 - [ ] Until this lands, `install.sh` runs only on the Principal's go-ahead: with the shell sandbox off (DECISIONS 2026-12-25), any process run as him on the Mac can swap the two files in the temp folder during the ssh window, and a separate terminal does not prevent it.
