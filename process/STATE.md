@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**POLY-269** (install.sh: box checks what it receives) — In Progress, milestone `POLY-D`, branch `feature/poly-269-install-box-checks`, started 2026-12-25. Goal: the box verifies `install_box.py` and the bundle against git ids sent in the ssh command before it runs or unpacks anything, so the laptop's temp folder is no longer trusted.
+_None. POLY-269 (install.sh: box checks what it receives) merged 2026-12-25 via PR [#282](https://github.com/richmosko/polycarpic/pull/282) — SECURITY 1.78.0, INFRA 1.3.72; follow-ups on POLY-272 and POLY-266._
 
-- **Before it:** POLY-274 (Sandbox off: repo matches) merged 2026-12-25 via PR [#281](https://github.com/richmosko/polycarpic/pull/281) — SECURITY 1.77.1.
+- **Next:** `POLY-M2b`.
 
 ## Releases
 

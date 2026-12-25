@@ -1,14 +1,14 @@
 ---
 id: POLY-269
 title: install.sh: box checks what it receives
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: []
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/282
 created: 2026-12-22
 updated: 2026-12-24
 ---
@@ -27,3 +27,7 @@ From POLY-224 stage 2 (seceng, `process/cairn/reviews/POLY-224/stage2-breaks.md`
 ### @team-lead — 2026-12-24
 
 Feature started. Branch: `feature/poly-269-install-box-checks`.
+
+### @team-lead — 2026-12-24
+
+PR opened: https://github.com/richmosko/polycarpic/pull/282. Closes when it merges. Not done in this loop: no install against the live box; the next `install.sh` run on the Principal's go-ahead is the first real use of the check.
