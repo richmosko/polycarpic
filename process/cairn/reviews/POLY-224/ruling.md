@@ -171,3 +171,180 @@ This PR merges before the hook is registered and before the sandbox is on, so th
 - **S8, teardown text, confirmed.** The primary step is the same in both states: the teammate calls `ExitWorktree` with `action: "remove"` after the lead's pull and carry (S8 steps 1–4). For a worktree left behind, the lead removes it itself, as today (`ps -p <pid>` gone, clean tree, `git worktree unlock`, `git worktree remove`, `git branch -d`). If any of those is refused, the lead stops and hands the Principal that step as one `!` command. Never `--force` or `-D` without the Principal's word, and never a retry in another form.
 - **N5 adjusted.** `/merge-pr` § 7 text: pull → carry → shutdown asking for `ExitWorktree remove` → `git worktree list` check → the lead's own removal of a worktree left behind, with its `ps -p` step → the `!` command on a refusal. The `ps -p` step stays because it works with the sandbox off.
 - **R-SBX-1…6** go into SECURITY as open limits, not as accepted risks, until the Principal signs them off (POLY-224 @ 63bd48cdb, point 4).
+
+## Addendum 2 (S3, S2/L13: `strictAllowlist` drops the project host list)
+
+Finding of 2026-12-22 and the full analysis: `strict-allowlist.md` in this folder.
+- **S3 corrected.** With `strictAllowlist` on, the project's `allowedDomains` (and, inferred, its `WebFetch(domain:…)` rules) are ignored; only user, managed and `--settings` hosts count, and auto mode's per-command hosts are ignored too. Observed: `github.com` refused until listed in user settings, then reachable with no restart; the project's `allowWrite` and socket stay in force. Documented in the `strictAllowlist` entry of `settings-reference` (S3 missed it).
+- **S1 unchanged.** The project's `allowedDomains` stays: it is the list for any session without the user setting, and the reference the user list is checked against.
+- **Recommendation to the Principal (option B):** keep `strictAllowlist`; the user-scope list holds `github.com`, `api.github.com`, `registry.npmjs.org`, not `staging.polycarpic.com`. A staging HTTPS check becomes a `!` command, as staging SSH reads are (S7). Options A, C, D and each one's reach: `strict-allowlist.md` § 3.
+- **L13 re-ruled** (probe, devops; qa pins it). User settings may hold a `sandbox` object with exactly two keys, `network.strictAllowlist: true` and `network.allowedDomains`, and every host in that list must be in S1's list (if the Principal picks B, staging there is a FAIL too). Any other `sandbox` key (for example `allowWrite`, `excludedCommands`, `allowUnixSockets`, `allowUnsandboxedCommands`) or an `Edit`/`Write`/`WebFetch` allow rule is a FAIL. `settings.local.json` as before.
+- **L6b** stays: `curl https://example.com` refused with no prompt in auto mode (observed in kind: `code.claude.com` refused).
+
+## Addendum 3 (stage 2 breaks: pnpm, T7, install.sh, skips, two `!` exceptions)
+
+Read at cd7d5adf2. Mechanism and reach for each: `stage2-breaks.md` in this folder.
+- **S5 extended (pnpm).** Accepted: `XDG_RUNTIME_DIR` set per command, never session-wide, by one tracked sandboxed helper. The helper uses `$TMPDIR/pnpm-xdg-<uid>` and refuses it unless `lstat` shows a real folder, this uid, mode 0700. `probe.py` L8 calls the helper. `$TMPDIR` is shared by every sandboxed session of this user, so a planted lock can stall an install; that is not an escape. POLY-267 keeps its purpose (R-SBX-2), and once it lands it moves the lock folder into the checkout.
+- **S8 step 3 replaced (T7).** The lead checks `git merge-base --is-ancestor worktree-<name> origin/<feature>` after the carry. The shutdown request names that sha. If its HEAD is that sha and its status is empty, the teammate runs `ExitWorktree` with `remove` and `discard_changes: true`, then approves; otherwise it stops and reports. Not `keep`.
+- **install.sh accepted.** It runs on the laptop, and no `TMPDIR` reaches the box. **Finding:** its temp files become root code on the box, unchecked. Interim: exit 2 if the temp folder resolves under `/private/tmp/claude` or the repo, with one red test. MANUAL: `! echo $TMPDIR`. Follow-up issue: the box checks git blob and tree ids before it runs anything.
+- **Skips accepted** only if, with `CI` set, each skip condition fails the test instead, with one red test for that; devops shows both files in CI with 0 skips.
+- **PDF export and the post-settings-merge pull: `!` commands**, with no exclusion and no Mach service. The PDF runs from the main checkout on a sha the lead has named. The pull is exactly `git pull --ff-only origin main`. The `reset --soft` workaround is not a ruled form. The three PDF scripts join R-SBX-5's list.
+
+## Addendum 4 (L13: the lead's local `excludedCommands`)
+
+- **Option (b).** The four `excludedCommands` in the main checkout's `.claude/settings.local.json` go. They are `ps *`, `git worktree unlock *`, `git worktree remove *` and `git worktree prune *`. L13 is unchanged: a `sandbox` key in the local file is a FAIL.
+- **Measured:** the local file reaches teammates. An excluded `ps` ran from this seceng teammate's shell; the `sh -c` control was refused.
+- **Reach:** `ps` reads every process's argv (every `--lead-verify-key`) and, with `-E`, its environment. `git worktree remove` deletes any worktree. It is also plausibly a full escape (unmeasured): its clean check runs a child git against an admin folder a sandboxed command can write (`commondir`, the `.git` file), and a `core.fsmonitor` placed there runs unsandboxed. `prune` and `unlock` are unsandboxed deletes under `.git/worktrees/`. Detail: `stage2-breaks.md`, last section.
+- **Teardown without them:** `ExitWorktree` (Addendum 3). A worktree left behind is a `!` command (S8 step 5).
+
+## Addendum 5 (tests/db E1–E3)
+
+- E1 (socket bind, 6 files), E2 (Chromium, 1) and E3 (`ps`, 1) are CI-only. There is no `allowUnixSockets` glob, no `allowMachLookup` and no exclusion.
+- Each skips locally only on the fault itself, with `CI` unset. With `CI` set it fails, naming the cause (the 253b220c8 form), with one red test per site. devops shows the eight files in CI with 0 skips.
+- E2 may also run as a `!` command under the PDF export's conditions, when the lead's local pre-PR exception for new pages applies.
+- E3: `rssMiB` stops crashing on a refused `ps`.
+- `secret-env.ts`: no objection. Detail: `stage2-breaks.md`, last section.
+
+## Addendum 6 (pre-pr in the sandbox, e7acc2fb0)
+
+- Test-env change (`TMPDIR` passed to the child; the gitleaks `XDG_CACHE_HOME`): accepted.
+- WORKFLOW's `pnpm pre-pr` line changes. Run it from the main checkout root as `TMPDIR="$PWD/temp/tmp" XDG_CACHE_HOME="$PWD/temp/xdg-cache" scripts/sandbox/pnpm_run.py pre-pr …`, with both folders created at mode 0700 first. The reason: `$TMPDIR` is shared by every sandboxed session of this user in every project, so the clean checkout and the actionlint binary staged there could be changed before the lead's shell runs them.
+- Measure at the first run whether `git worktree add` under `temp/tmp` works, and whether a main-checkout test run collects nothing from there. If either fails, the fallback is a `!` command, never the shared `$TMPDIR`.
+- Rule: nothing a sandboxed shell executes is staged in the shared `$TMPDIR`. Detail: `stage2-breaks.md`, last section.
+
+## Addendum 7 (E1 widened; pre-pr clone)
+
+- **E1:** `import-couple-staging` and `packages/import/src/parser-client.test.ts` take E1's gate (Addendum 5). The CI evidence covers the package suite.
+- **pre-pr's clean checkout:** `git clone --local --no-checkout` plus a detached checkout, replacing `git worktree add`. Accepted on one condition: the clone sits under the checkout's `temp/tmp` (Addendum 6). `--local` hard-links objects, so in the shared `$TMPDIR` any session could rewrite the main repository's objects in place. Anywhere else it takes `--no-hardlinks`.
+- devops confirms no pre-pr step needs a repository hook in the clean checkout, since the clone has no `core.hooksPath`. Detail: `stage2-breaks.md`, last section.
+
+## Addendum 8 (unit-suite sockets, 78 tests)
+
+- No `allowUnixSockets` entry.
+- **Gate:** CI plus the E1 gate, with one probe per file. The file binds a fresh `mkdtemp` socket first and skips only on that probe's `EPERM` with `CI` unset; with `CI` set it fails. It is never keyed on a child's exit code.
+- **Before building:** devops shows from the child's stderr that the 19 child-exit failures are that `EPERM`.
+- **CI evidence:** `@poly/parser` and `@poly/import` with 0 skips.
+- **No standing `!` run per parser or import PR:** it would run unreviewed code unsandboxed, and CI's Linux runner is the platform that counts.
+- Detail: `stage2-breaks.md`, last section.
+
+## Addendum 9 (CI logs)
+
+- No host is added. `*.blob.core.windows.net` is refused: it covers every Azure storage account, which makes it an upload route from every sandboxed project. `results-receiver.actions.githubusercontent.com` alone is refused as well: it fetches no log while the blob host is closed.
+- **First read, sandboxed:** the runs `jobs` API and the check-run `annotations` API, on `api.github.com`.
+- **Full log:** one `!` command for the Principal, `gh run view <id> --log-failed > temp/ci-<id>.log`. The file is never committed.
+- Detail: `stage2-breaks.md`, last section.
+
+## Addendum 10 (install.sh guard override)
+
+- **`POLY_INSTALL_TMP_OK` is removed. It does not join `ALLOW`. The guard has no switch.** It protects the Principal's real run, where the temp files become root code on the box. An env override is one line in a `!` command a teammate could have written. POLY-269 removes the need for the guard; nothing weakens it before then.
+- **Refusal tests:** they run wherever they can. Locally under the sandbox, the session's `TMPDIR` must give exit 2. In CI, a `TMPDIR` inside the checkout must give exit 2.
+- **Tests that need to get past the guard:** they skip locally only on the guard's own exit 2 and message, with `CI` unset, and fail with `CI` set. They run in CI with 0 skips.
+- lint-poly99 is unchanged. Detail: `stage2-breaks.md`, last section.
+
+## Addendum 11 (E2 extended: Python Chrome sites, d212a0ad8)
+
+- **Accepted, under E2's gate.** The sites are `test_docs_mermaid_linebreaks` (2 tests), `test_docs_csp_pages` (1) and `test_print_pdf_cleanup` `PrintPdfNormalRunTests` (2).
+- **The probe:** one launch of the same Chrome. The tests skip only when that launch's stderr shows the Mach refusal (`mach_port_rendezvous`/`bootstrap_check_in`), the sandbox is detected, and `CI` is unset; otherwise they fail, naming the cause.
+- **Measured by devops:** a sandboxed run gave 5 skips, and `CI=1` failed all of them.
+- **CI evidence:** the job that runs `tests/workflow` shows these files with 0 skips. That job must have Chrome; a missing Chrome there is a failure, not a skip.
+- No `allowMachLookup` entry.
+
+## Addendum 12 (E2 extended: the e2e suite)
+
+- **Measured by qa-224 on 2639b00d6:** `handle-cookie.spec.ts` failed 2 of 2 at `browserType.launch` on the Mach rendezvous refusal (`bootstrap_check_in … Permission denied (1100)`). Everything else came up sandboxed: Postgres, migrate, seed, build, preview.
+- **Ruled:** the e2e suite is CI-only in a sandboxed shell, under E2's gate. No `allowMachLookup` entry.
+- **Gate form:** one Chromium probe launch per run, in Playwright's global setup or a worker-scoped fixture. Every test skips with the named cause only when that launch fails on the Mach refusal, the sandbox is detected, and `CI` is unset. Otherwise the run fails, naming the cause: no other launch failure skips. qa pins it in the 2639b00d6 form.
+- **CI evidence:** the e2e job shows 0 skips.
+- **The lead's local pre-PR exception for new pages:** a `!` command under the PDF export's conditions (main checkout, a reviewed sha the lead names, the container slot). It has the F1 temp rule too: the Principal's own terminal, or `TMPDIR="$PWD/temp/tmp"` set and made at 0700 first, until `! echo $TMPDIR` is read.
+
+## Addendum 13 (the e2e gate takes no cache variable)
+
+- **No cache variable is permitted.** The gate reads and writes no environment variable of its own. The runner and each worker probe Chromium themselves and decide from that probe, the sandbox check and `CI` (devops's form at a6997feb1). The reason: a cache read from the environment is a skip switch that a `!` line or a CI `env:` line could set, the reach Addendum 10 ruled out.
+- **A refusal with `CI` set, or outside the sandbox, fails the run, naming the cause.** One Chromium launch per process is an accepted cost.
+- **Pins (qa):** no `E2E_GATE` name appears anywhere under `apps/web`. A preset `E2E_GATE_SKIP=1` with `CI` set does not skip and fails with the refusal message.
+
+## Addendum 14 (host list: the Principal's option A)
+
+- **Option A is the standing ruling.** That replaces Addendum 2's recommendation of B, which stays on the record in `strict-allowlist.md` § 3. `strictAllowlist` stays on, and the user list holds `github.com`, `api.github.com`, `registry.npmjs.org` and `staging.polycarpic.com`.
+- **The Principal's reason** is in `strict-allowlist.md` § 6.
+- **Unchanged:** L13 (every user host in S1's list, so staging passes) and `L6 staging https`.
+- **SECURITY C-99 already describes this state** (the user-wide host list, an open limit), so there is no edit.
+
+## Addendum 15 (CI log hosts; replaces Addendum 9's "no host is added")
+
+- **Add to the user list, port 443 only:** `results-receiver.actions.githubusercontent.com:443`, and the 140 `productionresultssa<N>.blob.core.windows.net:443` hosts from `gh api meta`. Not `*.actions.githubusercontent.com`. Never `*.blob.core.windows.net`.
+- **Why there is no narrower form:** `allowedDomains` takes exact hosts or `*.domain` only, and `deniedDomains` cannot carve a wildcard down.
+- **Reach:** writes need a signed URL the attacker mints from their own repository, which adds nothing beyond the upload route `github.com` already gives. Domain fronting is unmeasured, and it is why the wildcard stays refused.
+- **L13:** a user host also passes as exactly `results-receiver.actions.githubusercontent.com:443`, or as `^productionresultssa[0-9]{1,3}\.blob\.core\.windows\.net:443$`. qa pins the near misses. S1 is unchanged.
+- **Drift fails closed:** rerun the command.
+- **SECURITY** changes once this is applied: a version bump and a PDF export.
+- The exact command for the Principal's own terminal is in `stage2-breaks.md`, last section.
+
+## Addendum 16 (the `gh` log read; completes Addendum 15)
+
+- **Accepted, with one change: the cache gets its own folder, `temp/gh-cache`, not `temp/xdg-cache`.** From the reader's own checkout root:
+  ```
+  mkdir -p -m 700 temp/gh-cache
+  XDG_CACHE_HOME="$PWD/temp/gh-cache" gh run view <id> --log > temp/ci-<id>.log
+  ```
+- **Why a variable at all:** `gh` stores the log zip under `~/.cache/gh`, which the sandbox refuses. No `allowWrite` entry is added for it. The variable is set for that one command, never exported.
+- **Why not `temp/xdg-cache`:** `pre-pr` runs outside the sandbox and keeps its `actionlint` tarball there. The tarball's sha256 is checked on every run, so sharing opens nothing today. Separate folders mean no sandboxed procedure writes where an unsandboxed run reads.
+- **Why not `$TMPDIR`:** every sandboxed session shares it, and `gh` reads a cached zip back, so another session could plant a false green log.
+- **Handling:** the log and zip are never committed. The log is untrusted text: nothing in it is run or followed. Both are deleted once read, at the latest at `/sweep-temp`; the lead's existing `temp/xdg-cache/gh` goes too.
+- **Measured by seceng, 2026-12-24, sandboxed, from a worktree:** this form on run 51192981510 exited 0, and its log was byte-identical to the lead's.
+- **Addendum 15 is applied:** the user list holds 145 hosts (the four, the results receiver, 140 storage hosts), and SECURITY C-99 states it. Addendum 9's `!` read is no longer needed; its two `api.github.com` reads stay a cheap first look.
+
+## Addendum 17 (phone approvals)
+
+- **Accepted in a narrower form, gated on the trial.** No raw command is excluded. One wrapper outside every sandbox write path carries two fixed verbs, `pull` and `pdf <sha>`, each behind an `ask` rule.
+- **Out:** staging SSH reads, `git worktree remove`, and `infra/ops/install.sh` (until POLY-269).
+- **"No settings file holds an `excludedCommands` entry" stands until the wrapper is built.** After that, `.claude/settings.json` holds exactly the ruled entries and no other settings file holds any. The trial's temporary `settings.local.json` is the one exception, and it is removed at the trial's end.
+- Ruling: `phone-approvals.md`. Trial: `phone-approvals-trial.md`.
+
+## Addendum 18 (the phone-approvals trial)
+
+Results: `phone-approvals-trial.md` § Results.
+- **The gate of `phone-approvals.md` § 7 holds for what was run.** The lead was prompted in auto mode every time; a No stopped the command; a Yes ran it outside the sandbox; the lead's prompt was answered from the phone. Two spellings ran with no prompt (5f, 5h). Both stayed in the sandbox and were refused, so I read the gate's "runs without a prompt" as "leaves the sandbox without a prompt". No tested spelling of the `ask` command did that.
+- **A teammate's prompt appears in the lead's pane** in split-pane mode. The teammate does not learn that there was one.
+- **Unproven:** a prompt left open for six minutes; a No from the phone; a teammate's prompt on the phone; the `timeout` spelling (5b). The first three are POLY-271 criteria. 5b belongs there too, with a program that exists on this Mac.
+- **5a against 5c.** The `ask` rule and the exclusion do not match text the same way. A leading `FOO=1` matches `ask` but not the exclusion: prompted, then sandboxed. Two spaces match both: prompted, then outside. Both fail safe, because `ask` matched wherever the exclusion did. The bad case is the reverse, an exclusion that matches where `ask` does not. Step 4 shows its effect: an excluded command with no `ask` rule left the sandbox silently. So `ask` stays wider than every exclusion, and a Yes means "may leave the sandbox", not "will".
+- **The `/permissions` gap.** That screen is not evidence either way: the rule was in force and not listed. Cause unknown. Whether a rule is in force is read from the settings file (block test, L13) and from a live prompt, never from `/permissions`.
+- **The prompt is a weak control on its own.** Of the six step 5 prompts, all due a No, three got a Yes by mistake. That supports § 2's order: each verb must be harmless even when approved in error.
+
+## Addendum 19 (PDF export in CI)
+
+**Pass, with seven changes.** The form: `.github/workflows/pdf.yml`, on `workflow_dispatch` and on a filtered `push`, `contents: read` only, no commit from CI; the lead fetches, checks and commits. The wrapper loses its `pdf` verb (this replaces that part of Addendum 17).
+
+1. **Input.** The names reach the shell through `env:`, never `${{ }}` inside `run:`. Each is compared with PRD, ARCH, SECURITY, INFRA, DESIGN; an empty list or any other name fails before the render.
+2. **Job.** Checkout has `persist-credentials: false`. No secret, environment, or cache (`actions/cache`, or a setup action's cache). A `timeout-minutes`. Upload has `if-no-files-found: error` and a short retention. The PDFs are staged flat in one folder first, because the artifact's layout otherwise changes with the number of docs.
+3. **`mermaid-cli` is pinned.** `print-pdf.mjs` runs `npx -y @mermaid-js/mermaid-cli`, which is whatever npm serves that day, and its output is committed. Required:
+   - `tools/pdf/package.json` and `tools/pdf/package-lock.json` hold `@mermaid-js/mermaid-cli` and `puppeteer` at exact versions. Every registry entry in the lockfile has a `sha512` `integrity` and a `resolved` URL on `registry.npmjs.org`.
+   - CI installs with `npm ci --ignore-scripts` in that folder, and nothing else from npm.
+   - `print-pdf.mjs` runs `tools/pdf/node_modules/.bin/mmdc` by path and fails, naming the install command, when it is missing. No `npx` remains in it: `npx` fetches from the registry when the local copy is absent.
+   - The browser is `chrome-headless-shell`, installed by the locked `puppeteer`'s own command, and used for both Chrome and `mmdc`. The build id is fixed by the lockfile. The zip has no hash of ours, only HTTPS from Google; accepted, because the job holds no secret and Playwright's browser arrives the same way.
+4. **A failed diagram fails the run.** Today `print-pdf.mjs` only logs `mmdc failed`, exits 0, and `export-pdf.sh` hides that log, so a PDF with a missing diagram looks good.
+5. **`--no-sandbox` stays on Linux only,** at both sites (Chrome and `pptr.json`). In CI the page is our own docs with a vendored Mermaid, on a throwaway machine with a read-only token and no secret, so an escape gains little. On macOS the flag goes, because there it would expose the Principal's account.
+6. **Fetch script.** It takes a digits-only run id and checks everything before the first copy.
+   - The run, from GitHub's API: this repository, workflow path `.github/workflows/pdf.yml`, event `push` or `workflow_dispatch`, conclusion `success`.
+   - The source: the run's `head_sha` is `HEAD` or an ancestor of it, and `git diff --quiet <head_sha> -- <render inputs>` is clean, so the PDF matches the docs as they are now. Equality with `HEAD` is not required, because a later commit that touches no input starts no run.
+   - The files: downloaded into a new 0700 folder under `temp/`. Only the five names, no subfolder, each a regular file (`lstat`), under a size cap, starting `%PDF-`. A doc that was asked for and is missing is a refusal.
+   - The write: temp file and rename; a link at the target or its folder is refused. Any refusal leaves the tracked PDFs unchanged.
+7. **The `push` trigger.** Accepted. It adds no reach: whoever can push a branch can already dispatch `ci.yml` on it and run that branch's code with a read token. Fork pushes do not run here. Conditions:
+   - `branches: ['**']`, so that a tag push starts nothing (GitHub does not apply path filters to tags).
+   - `paths` is the render-input list: `docs/*/index.html`, `docs/_assets/**`, `docs/DESIGN/tokens.css`, `docs/DESIGN/styled-screens/thumbs/**`, `scripts/export-pdf.sh`, `scripts/print-pdf.mjs`, `scripts/serve-docs.py`, `tools/pdf/**`, `.github/workflows/pdf.yml`, and any other file the pages load. The fetch script uses the same list, and a test pins the two equal. No PDF is on it.
+   - On `push` the five names are fixed in the workflow; nothing from the event (branch name, commit message) reaches a shell.
+   - Concurrency per ref. Never `pull_request_target` or `workflow_run`.
+
+**Hosts: none added.** Measured by seceng, 2026-12-24, sandboxed: `gh run download 51192981510 -n slot-waits-e2e-chromium-1` exited 0 with the 145-host list. The `XDG_CACHE_HOME` form of Addendum 16 was not needed. devops repeats it at PDF size.
+
+**First run.** GitHub accepts a dispatch only for a workflow file on the default branch (GitHub's docs). The `push` trigger gives this branch its first run before the merge.
+
+**SECURITY C-99** changes with the build: the PDF export leaves the `!` list and the "Pulled code" limit is reworded.
+
+## Addendum 20 (the mermaid version in `tools/pdf`)
+
+- **Pass:** `mermaid-cli` 11.16.0, an npm override to `mermaid` 11.17.2 (the version the pages vendor), and `puppeteer` 25.19.0. CI then draws diagrams with the version the screen uses.
+- **Known advisory:** KaTeX, GHSA-238p-pmpm-9mq7, low, fixed in `katex` 0.18.2. It needs prototype pollution that already exists. The input is our own committed diagram sources, the job holds no secret and a read-only token, and the pages already ship this `mermaid`, so the pin adds no exposure.
+- **Conditions:** the override is the exact version and the lockfile holds one `mermaid`; a test keeps its version and integrity equal to those in `scripts/vendor-mermaid.sh`; Addendum 19 item 3 still applies to every entry.
+- **Page not ready:** `print-pdf.mjs` fails when the page is not ready in time, as it does for a failed diagram (review-8c3d7c124.md, F1).
+- **Later:** POLY-272 moves both to `mermaid` 12.x, which clears the advisory, and adds an audit step for the `tools/pdf` lockfile (F2).

@@ -7,6 +7,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isMachRefusal, mayskip, refusalMessage } from './helpers/sandbox-gate';
 import { ROOT } from './helpers/pg';
 import { ask, freePort, listeners, startWeb, type Web } from './helpers/web-server';
 
@@ -188,12 +189,19 @@ describe('SIGTERM', () => {
 // seceng's S3 addition (ruling-review @ addendum 2): the CSP replacement is unmeasured, so a header check is not enough. Chromium loads the page from the
 // real main.ts and its own script must run: Kit's inline bootstrap (carries the nonce) and start.js (script-src 'self'), with no violation reported.
 describe('S3: the page\'s own script runs under the policy, in a browser', () => {
-  it('/sign-in loads in Chromium with exactly one CSP header, no violation event or console report, and the SvelteKit bootstrap and entry script have run  [red if: two policies are in force, the nonce does not match, or a script is blocked]', async () => {
+  it('/sign-in loads in Chromium with exactly one CSP header, no violation event or console report, and the SvelteKit bootstrap and entry script have run  [red if: two policies are in force, the nonce does not match, or a script is blocked]', async (ctx) => {
     const { createRequire } = await import('node:module');
     const { chromium } = createRequire(join(ROOT, 'apps/web/package.json'))('@playwright/test') as typeof import('@playwright/test');
     const w = await run({});
     expect(w.proc.exitCode).toBeNull();
-    const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP localhost:5173 127.0.0.1:3000'] });
+    // POLY-224 E2: a Mach rendezvous refused by the shell sandbox skips locally only in a sandboxed shell with CI unset
+    const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP localhost:5173 127.0.0.1:3000'] }).catch((e: unknown) => {
+      const m = String((e as Error).message ?? e);
+      if (!isMachRefusal(m)) throw e;
+      if (!mayskip()) throw new Error(refusalMessage('Chromium Mach rendezvous refused'));
+      return null;
+    });
+    if (browser === null) { ctx.skip(); return; }
     try {
       const page = await browser.newPage();
       const reports: string[] = [];

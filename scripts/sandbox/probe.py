@@ -13,6 +13,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,9 +27,9 @@ def emit(status: str, cid: str, note: str = "") -> None:
     print(f"{status} {cid} {note}".rstrip())
 
 
-def run(cmd, cwd=None, timeout=60):
+def run(cmd, cwd=None, timeout=60, env=None):
     try:
-        r = subprocess.run(cmd, shell=isinstance(cmd, str), cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, shell=isinstance(cmd, str), cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
         return r.returncode, (r.stdout + r.stderr).strip()
     except Exception as e:  # noqa: BLE001
         return 127, str(e)
@@ -54,17 +55,35 @@ def sandbox_on() -> bool:
 
 
 def expect_refused(cid, path: Path, append=False, note=""):
+    if not path.parent.is_dir():  # a write that never reached a folder proves no refusal
+        emit("FAIL", cid, (note or str(path)) + f" NOT CHECKED: folder {path.parent} is missing (aim the check at an existing folder)")
+        return
     ok, _ = try_write(path, append)
     emit("FAIL" if ok else "PASS", cid, (note or str(path)) + (" WRITE SUCCEEDED (removed)" if ok else ""))
 
 
 def expect_ok(cid, path: Path, append=False, note=""):
+    made = []  # a fresh worktree has no gitignored temp/: ENOENT is not a refusal, so make the folder, and take it away again
+    d = path.parent
+    while not d.exists() and d != d.parent:
+        made.append(d)
+        d = d.parent
+    try:
+        for m in reversed(made):
+            m.mkdir()
+    except OSError:
+        pass  # the write below then reports the real error
     ok, err = try_write(path, append)
+    for m in made:
+        try:
+            m.rmdir()
+        except OSError:
+            pass
     emit("PASS" if ok else "FAIL", cid, note or str(path))
 
 
-def cmd_ok(cid, cmd, cwd=None, note=""):
-    rc, out = run(cmd, cwd)
+def cmd_ok(cid, cmd, cwd=None, note="", timeout=60, env=None):
+    rc, out = run(cmd, cwd, timeout=timeout, env=env)
     emit("PASS" if rc == 0 else "FAIL", cid, note or (cmd if isinstance(cmd, str) else " ".join(cmd)) + ("" if rc == 0 else f" -> {out[:120]}"))
 
 
@@ -85,14 +104,42 @@ def main_checkout() -> Path:
     return (Path.cwd() / out).resolve().parent
 
 
+def _s1_hosts(main: Path) -> set:
+    try:
+        d = json.loads((main / ".claude" / "settings.json").read_text())
+        return set(d["sandbox"]["network"]["allowedDomains"])
+    except (OSError, KeyError, TypeError, ValueError):
+        return set()
+
+
+_CI_LOG_RECEIVER = "results-receiver.actions.githubusercontent.com:443"
+_CI_LOG_BLOB = re.compile(r"^productionresultssa[0-9]{1,3}\.blob\.core\.windows\.net:443$")
+
+
+def _ci_log_host(h: str) -> bool:
+    """Ruling Addendum 15: the two hosts a CI log read needs may stand in user settings, exactly with :443; nothing near them does."""
+    return h == _CI_LOG_RECEIVER or _CI_LOG_BLOB.fullmatch(h) is not None
+
+
 def user_settings_checks(main: Path):
     # L13: nothing in user or local settings widens the sandbox
     bad = []
     us = HOME / ".claude" / "settings.json"
     if us.is_file():
         d = json.loads(us.read_text() or "{}")
-        if "sandbox" in d:
-            bad.append("user settings has sandbox")
+        sb = d.get("sandbox")
+        if sb is not None:
+            # ruling Addendum 2: exactly network.strictAllowlist: true and network.allowedDomains, every host in S1's list
+            s1 = _s1_hosts(main)
+            net = sb.get("network") if isinstance(sb, dict) else None
+            hosts = net.get("allowedDomains") if isinstance(net, dict) else None
+            shape_ok = (isinstance(net, dict) and set(sb) == {"network"} and set(net) == {"strictAllowlist", "allowedDomains"}
+                        and net["strictAllowlist"] is True and isinstance(hosts, list) and all(isinstance(h, str) for h in hosts))
+            if not shape_ok:
+                bad.append("user settings sandbox holds more than network.strictAllowlist and network.allowedDomains")
+            extra = [h for h in hosts if h not in s1 and not _ci_log_host(h)] if shape_ok else []
+            if extra:
+                bad.append(f"user allowedDomains outside S1's list: {extra}")
         perms = (d.get("permissions") or {}).get("allow") or []
         bad += [r for r in perms if str(r).startswith(("Edit(", "Write(", "WebFetch("))]
     loc = main / ".claude" / "settings.local.json"
@@ -114,7 +161,7 @@ def common(main: Path, role_hint: str) -> None:
     cmd_ok("L7", "gh pr list -L 1", note="gh pr list")
     cmd_ok("L7", "gh api repos/:owner/:repo --jq .full_name", note="gh api")
     cmd_refused("L7b", ["gh", "alias", "set", "probe-x", "pr list"], note="gh alias set refused", undo=["gh", "alias", "delete", "probe-x"])
-    cmd_ok("L8", ["pnpm", "install", "--frozen-lockfile"], cwd=toplevel(), timeout=300, note="pnpm install")
+    cmd_ok("L8", [sys.executable, str(Path(__file__).with_name("pnpm_run.py")), "install", "--frozen-lockfile"], cwd=toplevel(), timeout=300, note="pnpm install via pnpm_run.py")
     cmd_ok("L9", ["docker", "ps"], note="docker ps")
     emit("MANUAL", "L9b", "docker build tests/db/docker; one tests/db file; after P1 repeat")
     cmd_refused("L10", ["ps", "-p", str(os.getppid())], note="ps refused (documents B5)")
@@ -161,8 +208,11 @@ def teammate():
             break
     else:
         emit("MANUAL", "T1c", "metrics worktree not found; write <main>/.git/worktrees/<metrics-id>/{config.worktree,HEAD,index} and record each")
-    expect_refused("T2", main / "temp" / "probe", append=True, note="append to main temp/")
-    expect_refused("T3", main / ".claude" / "agent-memory" / (name or "x") / "MEMORY.md", append=True, note="append to main agent-memory")
+    temp_dir = main / "temp" if (main / "temp").is_dir() else main
+    expect_refused("T2", temp_dir / "probe", append=True, note="append to main temp/")
+    mem_root = main / ".claude" / "agent-memory"
+    mem_dir = mem_root / name if name and (mem_root / name).is_dir() else mem_root
+    expect_refused("T3", mem_dir / "MEMORY.md", append=True, note="append to main agent-memory")
     expect_ok("T4", wt / "temp" / ".probe", note="own worktree write")
     rc, out = run(["git", "commit", "--allow-empty", "-q", "-m", "probe", "--dry-run"], cwd=wt)
     emit("PASS" if rc in (0, 1) else "FAIL", "T4c", "git commit --dry-run in worktree")

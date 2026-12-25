@@ -12,6 +12,8 @@ import { asWorker, seedGrant } from './helpers/job';
 import { member, seatAs } from './helpers/locked';
 import { must } from './helpers/sql';
 import { startTestParser, type TestParser } from './helpers/parser';
+import { gateFile, socketRefusal } from './helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only
 
 const J = vi.hoisted(() => ({ grants: new Map<string, Uint8Array>() }));
 vi.mock('../../packages/secrets/src/open.ts', () => ({
@@ -30,7 +32,7 @@ let refs: { ref: string; name: string }[];
 const one = (sql: string) => must(sql, db).rows[0]?.[0] ?? null;
 const NEVER = { use: async () => { throw new Error('the fake source opens nothing'); } };
 
-beforeAll(async () => {
+beforeAll(async () => { if (gate.skip) return;
   db = cloneMigrated();
   const { fakeAdapter } = await import('../../packages/import/src/fake.ts');
   refs = (await fakeAdapter(NEVER as never).listAccounts({ enc: new Uint8Array(0), ciphertext: new Uint8Array(0), key_id: 'k1', alg_version: 1 })).map((a: any) => ({ ref: a.ref, name: a.name }));
@@ -39,7 +41,7 @@ beforeAll(async () => {
   st.configure({ app: dbEnv('poly_app', db), worker: dbEnv('poly_worker', db), max: 2 });
   P = await startTestParser({ env: true }); // POLY-196: the real importPoll reads PARSER_SOCKET
 });
-afterAll(async () => { await P?.close(); await st?.close(); });
+afterAll(async () => { if (gate.skip) return; await P?.close(); await st?.close(); });
 let P: TestParser;
 
 type T = { entity: string; linker: string; conn: string };
@@ -71,7 +73,7 @@ const poll = async (now = new Date()) => {
   return importPoll(log as never, now);
 };
 
-describe('job_schedule(import_poll): the due facts', () => {
+describe.skipIf(gate.skip)('job_schedule(import_poll): the due facts', () => {
   it('a never-run connection on an entity with no setting: schedule 6h, last_run_at null, allowance_run_at null, sync_requested false, first_import_pending false  [red if: a fact is missing, or the default is stored]', async () => {
     const t = await target();
     const r = await facts(t);
@@ -131,7 +133,7 @@ describe('job_schedule(import_poll): the due facts', () => {
   });
 });
 
-describe('importPoll(log, now) runs only the due targets (R4)', () => {
+describe.skipIf(gate.skip)('importPoll(log, now) runs only the due targets (R4)', () => {
   it('6h last run 7 h ago runs; 6h last run 1 h ago does not; 12h last run 7 h ago does not  [red if: the worker polls every linked target]', async () => {
     const due = await target();
     batchAt(due, 7 * 3600);

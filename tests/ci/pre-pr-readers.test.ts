@@ -20,7 +20,7 @@ import { stringify } from 'yaml';
 import { ROOT, wfText } from './helpers.ts';
 
 const SCRIPT = join(ROOT, 'infra', 'ci', 'pre-pr.mjs');
-const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp' };
 
 function fixtureRepo(): string {
   const d = mkdtempSync(join(tmpdir(), 'poly184-a3-'));

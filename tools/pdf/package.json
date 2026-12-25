@@ -1,0 +1,11 @@
+{
+  "name": "poly-pdf-export",
+  "private": true,
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "11.16.0",
+    "puppeteer": "25.19.0"
+  },
+  "overrides": {
+    "mermaid": "11.17.2"
+  }
+}

@@ -17,7 +17,7 @@ export const DB_SHARED = [
   /^package\.json$/, /^pnpm-workspace\.yaml$/, /^\.npmrc$/, /^tsconfig[^/]*\.json$/, /^apps\/web\/package\.json$/, /^apps\/web\/tsconfig\.json$/,
   // C25: the files the db job itself executes (its steps, the area selector, the timing report, the preflight).
   /^\.github\/workflows\/ci\.yml$/, /^infra\/ci\/(changes\.mjs|db-shards\.mjs|job-report\.mjs|budgets\.json)$/,
-  /^tests\/ci\/(db-filter-imports\.test\.ts|db-areas\.test\.ts|db-harness\.test\.ts|db-shards\.test\.ts|helpers\.ts|vitest\.config\.ts)$/,
+  /^tests\/ci\/(db-filter-imports\.test\.ts|db-areas\.test\.ts|db-harness\.test\.ts|db-shards\.test\.ts|db-sandbox-gate\.test\.ts|db-sandbox-gate-sites\.test\.ts|db-harness-secret-env\.test\.ts|helpers\.ts|vitest\.config\.ts)$/,
 ];
 const T = (names) => names.map((n) => `tests/db/${n}.test.ts`);
 export const DB_AREAS = {

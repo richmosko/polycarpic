@@ -12,6 +12,8 @@ import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { PARSER_ANSWER_MAX_BYTES, PARSER_INPUT_MAX_BYTES, PARSER_ROW_MAX_BYTES, PARSER_ROWS_MAX } from '@poly/parse';
 import { requestRows, socketTransport } from './parser-client.ts';
+import { gateFile, socketRefusal } from '../../../tests/db/helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only
 
 const dir = mkdtempSync(join(tmpdir(), 'poly196-client-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -78,7 +80,7 @@ function drip(c: Socket, frames: Buffer[], ms: number, close = false) {
   c.on('close', () => clearInterval(t));
 }
 
-describe('the request on the wire', () => {
+describe.skipIf(gate.skip)('the request on the wire', () => {
   it('is a header frame { v: 1, id: uuid, kind: "transactions", format } then the body bytes exactly [red if: the body is re-encoded, or the header carries anything else]', async () => {
     const s = await raw((h) => stream(h.id, []));
     expect(await ask(s.path)).toEqual({ ok: true, rows: [] });
@@ -95,7 +97,7 @@ describe('the request on the wire', () => {
   });
 });
 
-describe('a good answer', () => {
+describe.skipIf(gate.skip)('a good answer', () => {
   it('head, rows, end: returns the rows unchecked (the writer checks them) [red if: the client drops or reshapes rows]', async () => {
     const s = await raw((h) => stream(h.id, [ROW, { odd: true }]));
     expect(await ask(s.path)).toEqual({ ok: true, rows: [ROW, { odd: true }] });
@@ -114,7 +116,7 @@ describe('a good answer', () => {
   });
 });
 
-describe('caps as frames arrive (SC6): never at end', () => {
+describe.skipIf(gate.skip)('caps as frames arrive (SC6): never at end', () => {
   it('a frame prefix of PARSER_ROW_MAX_BYTES + 1 is answer_too_large at once, its body never sent [red if: the body is read before the prefix check (it would wait for the deadline)]', async () => {
     const s = await raw((h, _b, c) => { c.write(j({ v: 1, id: h.id, ok: true })); c.write(be32(PARSER_ROW_MAX_BYTES + 1)); return null; });
     const t0 = Date.now();
@@ -134,7 +136,7 @@ describe('caps as frames arrive (SC6): never at end', () => {
   });
 });
 
-describe('answer_invalid: the order and shape of frames (SC6)', () => {
+describe.skipIf(gate.skip)('answer_invalid: the order and shape of frames (SC6)', () => {
   const CASES: [string, (id: string) => Buffer][] = [
     ['a row before the head', (id) => Buffer.concat([j(ROW), stream(id, [])])],
     ['a second head', (id) => Buffer.concat([j({ v: 1, id, ok: true }), stream(id, [])])],
@@ -166,7 +168,7 @@ describe('answer_invalid: the order and shape of frames (SC6)', () => {
   });
 });
 
-describe('the parser\'s own refusals map to the ruled codes', () => {
+describe.skipIf(gate.skip)('the parser\'s own refusals map to the ruled codes', () => {
   const MAP: [string, string][] = [
     ['parse_failed', 'parse_failed'], ['unknown_format', 'parse_failed'], ['input_too_large', 'input_too_large'], ['frame_invalid', 'internal'],
     ['parser_busy', 'parser_unavailable'], ['parser_crashed', 'parser_crashed'], ['parser_timeout', 'parser_timeout'],
@@ -179,7 +181,7 @@ describe('the parser\'s own refusals map to the ruled codes', () => {
   }
 });
 
-describe('the input', () => {
+describe.skipIf(gate.skip)('the input', () => {
   it('a body over PARSER_INPUT_MAX_BYTES is input_too_large without connecting [red if: the worker sends it and lets the parser refuse]', async () => {
     const s = await raw(() => null);
     const big = { format: 'fake-rows/1' as const, bytes: new Uint8Array(PARSER_INPUT_MAX_BYTES + 1) };
@@ -194,7 +196,7 @@ describe('the input', () => {
   });
 });
 
-describe('one total deadline, and a close before end (SC6)', () => {
+describe.skipIf(gate.skip)('one total deadline, and a close before end (SC6)', () => {
   it('silent: parser_timeout at the injected deadline, not before and not long after [red if: no deadline]', async () => {
     const s = await raw(() => null);
     const t0 = Date.now();
@@ -252,7 +254,7 @@ describe('one total deadline, and a close before end (SC6)', () => {
   });
 });
 
-describe('no parser', () => {
+describe.skipIf(gate.skip)('no parser', () => {
   it('a socket path that does not exist is parser_unavailable at once [red if: it throws, or waits for the deadline]', async () => {
     const t0 = Date.now();
     expect(await ask(join(dir, 'absent.sock'), 2_000)).toEqual({ ok: false, code: 'parser_unavailable' });

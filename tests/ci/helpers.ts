@@ -28,7 +28,7 @@ export function node(script: string, o: { input?: string; env?: Record<string, s
   if (!existsSync(ci(script))) throw new Error(`infra/ci/${script} does not exist`);
   const r = spawnSync('node', [ci(script), ...(o.args ?? [])], {
     input: o.input ?? '', cwd: o.cwd ?? ROOT, encoding: 'utf8',
-    env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...(o.env ?? {}) },
+    env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', ...(o.env ?? {}) },
   });
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }

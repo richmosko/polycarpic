@@ -60,7 +60,7 @@ describe('a real run with two failed steps', () => {
     const cache = mkdtempSync(join(tmpdir(), 'poly184-a9-cache-'));
     caches.push(cache);
     const r = spawnSync('node', [join(ROOT, 'infra', 'ci', 'pre-pr.mjs'), '--repo', d, '--workflow', join(d, '.github', 'workflows', 'ci.yml'), '--keys', 'node', '--cairn-run', 'false', '--no-install'],
-      { cwd: d, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', XDG_CACHE_HOME: cache } });
+      { cwd: d, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', XDG_CACHE_HOME: cache } });
     return { out: r.stdout ?? '', cache };
   }
   it('each failed step has exactly one full-log line, first in its own section, naming that step\'s own log  [red if: the line moves, is shared, or names another step\'s file]', () => {

@@ -8,6 +8,8 @@ import { dbEnv } from './helpers/api';
 import { seedGrant } from './helpers/job';
 import { ID, importFixture, must, scratchEntity, seedAccount, seedConnection, seedRaw, seedBatch, type ImportFx } from './helpers/import';
 import { startTestParser, type TestParser } from './helpers/parser';
+import { gateFile, socketRefusal } from './helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only
 
 // The stand-in for the opener (it opens nothing): it hands out the seeded plaintext for a connection, after an optional hook (used to revoke between the schedule read and the entry).
 const W = vi.hoisted(() => ({ grants: new Map<string, Uint8Array>(), beforeOpen: null as null | ((connectionId: string) => void) }));
@@ -41,7 +43,7 @@ function target(entity: string) {
 }
 const poll = (t: { entityId: string; connectionId: string }, grant: Buffer) => dbm.withSystem('import_poll', t, new Uint8Array(grant), (tx: any) => ingest(tx, NEVER_OPEN, P.transport, t, RANGE));
 
-beforeAll(async () => {
+beforeAll(async () => { if (gate.skip) return;
   f = await importFixture();
   db = f.db;
   vi.resetModules();
@@ -54,9 +56,9 @@ beforeAll(async () => {
   refs = (await fakeAdapter(NEVER_OPEN).listAccounts(SEALED)).map((a: any) => ({ ref: a.ref, name: a.name }));
   P = await startTestParser({ env: true }); // the real importPoll below reads PARSER_SOCKET
 });
-afterAll(async () => { await P?.close(); await st?.close?.(); await f?.close(); });
+afterAll(async () => { if (gate.skip) return; await P?.close(); await st?.close?.(); await f?.close(); });
 
-describe('a poll under the real marker', () => {
+describe.skipIf(gate.skip)('a poll under the real marker', () => {
   it('first run inserts the fake source\'s rows for this connection only, closes its batch done with the counts, and writes the payloads [red if: the rows land under another scope, or the batch stays running]', async () => {
     const a = target(f.S.entity);
     const other = target(f.S.entity); // a second connection in the same entity must be untouched
@@ -148,7 +150,7 @@ describe('a poll under the real marker', () => {
 // POLY-64 item 7 amendment (security-review.md @ 3dd4959d, point 3 and the worker test): K11's error_name and sqlstate fields were never printed (the closed log schema
 // declares neither), and no test named import_poll.target. This runs the REAL importPoll with the REAL logger and the real database; only the opener is a stand-in
 // (it opens nothing: it hands out the seeded plaintext, after the test revokes the grant, which is the one race that reaches enter_job's refusal, since job_schedule lists live grants only).
-describe('K11: the worker\'s real import_poll.target line on a refused enter_job', () => {
+describe.skipIf(gate.skip)('K11: the worker\'s real import_poll.target line on a refused enter_job', () => {
   it('a grant revoked after the schedule read: one line with job, entity_id, connection_id and err exactly { type, code: 42501 }, no dropped, no grant or hash [red if: the error is not logged, or its fields are dropped by the schema]', async () => {
     const { createLogger } = await import('../../packages/config/src/log.ts');
     const { importPoll } = await import('../../apps/worker/src/jobs/import-poll.ts');
@@ -190,7 +192,7 @@ describe('K11: the worker\'s real import_poll.target line on a refused enter_job
 
 // Criterion 1 (POLY-64.md; the architect's build review, advisory): every row the fake source writes reaches its custodial account only through
 // provider_account's mapping, and an unmapped account's rows reach none. link -> map (as the manager, through withSession and the column grant) -> poll -> join.
-describe('criterion 1: raw rows resolve to their custodial account through the mapping alone', () => {
+describe.skipIf(gate.skip)('criterion 1: raw rows resolve to their custodial account through the mapping alone', () => {
   it('after mapping two of the fake\'s three accounts and polling, every row joins to its account\'s custodial account, and the unmapped account\'s rows join to none [red if: a row carries its own custodial link, or reaches one through a ledger account]', async () => {
     const a = target(f.S.entity);
     const { sessionWithHandle } = await import('./helpers/handle');

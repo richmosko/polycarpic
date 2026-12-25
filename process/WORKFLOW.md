@@ -401,13 +401,19 @@ Changed procedures and exceptions:
 
 - **Identity.** A `PostToolUse` hook on `EnterWorktree` (`.claude/hooks/worktree_identity.py`) writes the teammate's `user.name` and `user.email` outside the sandbox. The teammate reads them after `EnterWorktree`; if they are absent it sets them, and a refused set or a foreign value stops it (worktree protocol block).
 
-- **`pnpm install`.** The pnpm store and cache folders are writable (`filesystem.allowWrite`).
+- **`pnpm install`.** The pnpm store and cache folders are writable (`filesystem.allowWrite`). pnpm 12 keeps its store locks in `/tmp`, which the sandbox refuses: run every pnpm command that installs or runs a script through `scripts/sandbox/pnpm_run.py <pnpm args>`, which sets an owner-only `XDG_RUNTIME_DIR` under `$TMPDIR` for that one command.
+
+- **`pnpm pre-pr`.** The full run is a command for the Principal's own terminal until the clean-checkout follow-up issue lands, on a reviewed sha the lead names, with `TMPDIR="$PWD/temp/tmp" XDG_CACHE_HOME="$PWD/temp/xdg-cache"` (both made at 0700 first) so nothing lands in the shared sandbox temp folder; `process/cairn/reviews/POLY-224/pre-pr-checkout.md` holds the command. Its `git worktree add` into `.git/worktrees` is refused in every sandboxed shell. A sandboxed shell can run `pnpm pre-pr --plan [--keys …]` through `scripts/sandbox/pnpm_run.py`.
 
 - **`gh`.** Runs sandboxed; `enableWeakerNetworkIsolation` opens the TLS trust service it needs. No `excludedCommands` entry is ever added for `gh`, `ssh` or any command a teammate can steer.
 
 - **Staging reads over SSH.** The lead hands the Principal a complete `!` command; `ssh` and the key agent are blocked in the sandbox. HTTPS checks of staging stay sandboxed.
 
 - **Teardown.** A teammate removes its own worktree with `ExitWorktree` (`action: "remove"`) after the lead's pull and carry; the lead checks `git worktree list`; a worktree left behind is removed by the lead, or by one `!` command when that is refused (`/merge-pr` § 7).
+
+- **PDF export.** Runs in CI and needs no command outside the sandbox (`/export-doc`).
+
+- **Pulling `.claude/` changes into the main checkout.** The sandbox denies replacing files under `.claude/skills/`, `.claude/hooks/` and `.claude/settings.json`, so a `git pull` or branch switch that changes one stops halfway. Before pulling, the lead checks `git diff --name-only HEAD..origin/<branch> -- .claude`; if it lists any of these, the Principal runs `! git pull --ff-only origin <branch>`.
 
 - **Push.** `git push origin HEAD` and `gh pr create --head <branch>`, never `push -u`: it writes the shared `.git/config`.
 
@@ -417,7 +423,7 @@ Changed procedures and exceptions:
 
 - **Lead's `open docs/…`** needs Apple Events, which are blocked: the Principal opens the file.
 
-**Docker limit.** The Docker socket is allowed (`tests/db` and the e2e suite need it). Colima mounts the home folder read-write by default, so a command that starts a container can write anywhere under it, outside the sandbox, and container traffic does not pass the host list. The sandbox does not close this route.
+**Docker limit.** The Docker socket is allowed (`tests/db` and the e2e suite need it). Colima's shared folders exclude the home folder on this machine (only `/tmp/colima` is shared), so a container cannot write under it; no probe checks that list, so re-read the Colima config after reinstalling it. Container traffic does not pass the host list, and the sandbox does not close that route.
 
 ## Hand-off protocol & the `temp/` buffer
 

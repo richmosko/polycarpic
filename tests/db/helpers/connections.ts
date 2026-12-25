@@ -7,6 +7,7 @@ import { expect, vi } from 'vitest';
 import { cloneMigrated, dbEnv } from './api';
 import { publishKey } from './credential-keys';
 import { must } from './sql';
+import { dropSecretLooking } from './secret-env';
 
 export type WebApi = typeof import('./web-api');
 const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64url');
@@ -41,7 +42,7 @@ export function harness() {
         writeFileSync(p, o.line ?? `k1 ${b64(pair.publicKey)}\n`);
         process.env.CREDENTIAL_PUBLIC_KEY_FILE = p;
       }
-      delete process.env.CLAUDE_CODE_MESSAGING_TOKEN; // the agent's own session token must not trip the config's secret_in_env check
+      dropSecretLooking(process.env); // the agent's session token and a shell sandbox's proxy variables must not trip the config's secret_in_env check
       const live = appEnv === 'development' ? { PUBLIC_ORIGIN: 'http://localhost:5173' } : { PUBLIC_ORIGIN: 'https://app.qa.test', PLAID_ENV: appEnv === 'production' ? 'production' : 'sandbox' };
       delete process.env.PLAID_ENV;
       Object.assign(process.env, dbEnv('poly_app', db), { APP_ENV: appEnv, TLS_MODE: 'private-ca' }, live);

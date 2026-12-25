@@ -22,7 +22,7 @@ const ALL = 'node,layers,db,image,ci,e2e,backup,provision,deploy';
 const tmp = (p: string) => mkdtempSync(join(tmpdir(), `poly143-${p}-`));
 const exec = (args: string[], cwd = ROOT, env: Record<string, string> = {}) => {
   if (!existsSync(SCRIPT)) throw new Error('infra/ci/pre-pr.mjs does not exist');
-  const r = spawnSync('node', [SCRIPT, ...args], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env } });
+  const r = spawnSync('node', [SCRIPT, ...args], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', ...env } });
   return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
 };
 const plan = (args: string[] = []) => {
@@ -107,7 +107,7 @@ describe('pre-pr --plan: derived from ci.yml, never listed (P1 to P3)', () => {
       ['run github.token', { name: 'Token run', run: 'curl -H "Authorization: ${{ github.token }}" x' }],
     ] as const) {
       const f = fixture((w) => { w.jobs.lint!.steps!.push({ ...step }); });
-      const r = spawnSync('node', [SCRIPT, '--plan', '--keys', ALL, '--cairn-run', 'true', '--workflow', f], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', DEPLOY_KEY: 'LEAKED', GITHUB_TOKEN: 'LEAKED', GH_TOKEN: 'LEAKED' } });
+      const r = spawnSync('node', [SCRIPT, '--plan', '--keys', ALL, '--cairn-run', 'true', '--workflow', f], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '/tmp', DEPLOY_KEY: 'LEAKED', GITHUB_TOKEN: 'LEAKED', GH_TOKEN: 'LEAKED' } });
       expect([what, r.status]).toEqual([what, 2]);
       expect(r.stderr).toContain(step.name);
       expect(r.stdout + r.stderr).not.toContain('LEAKED');

@@ -93,7 +93,7 @@ fi
 
 # ── Temp state + cleanup ────────────────────────────────────────────────────
 SERVER_PID=""
-TMP_PROFILE="$(mktemp -d)"
+TMP_PROFILE="$(mktemp -d "${TMPDIR:-/tmp}/export-pdf.XXXXXX")"
 cleanup() {
   [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null || true
   rm -rf "$TMP_PROFILE"
@@ -131,7 +131,7 @@ for DOC in "${DOCS[@]}"; do
   OUT="docs/${DOC}/${DOC}.pdf"
   echo "Rendering ${DOC} → ${OUT}"
   rm -f "$OUT"
-  ERR="$(mktemp)"
+  ERR="$(mktemp "${TMPDIR:-/tmp}/export-pdf-err.XXXXXX")"
   if node scripts/print-pdf.mjs "$CHROME" "${BASE}/${DOC}/index.html" "$OUT" 2>"$ERR" && [ -s "$OUT" ]; then
     echo "  ✓ $(du -h "$OUT" | cut -f1)  ${OUT}"
   else

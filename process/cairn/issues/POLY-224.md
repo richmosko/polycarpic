@@ -1,16 +1,16 @@
 ---
 id: POLY-224
 title: Sandbox for teammate shells
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: []
 priority: P2
-pr: https://github.com/richmosko/polycarpic/pull/275
+pr: https://github.com/richmosko/polycarpic/pull/280
 created: 2026-12-14
-updated: 2026-12-20
+updated: 2026-12-24
 ---
 
 ## Why
@@ -32,14 +32,15 @@ Not run under the sandbox: `tests/db`, the e2e suite, `scripts/export-pdf.sh`.
 
 ## Acceptance criteria
 
-- [ ] A teammate's commits carry its role name with the sandbox on (for example identity through `GIT_AUTHOR_*` / `GIT_COMMITTER_*` in the worktree protocol), pinned by `tests/workflow/test_agent_git_identity.py`. — waits for the Principal's switch; probe id T1, T1b (hook and protocol text pinned now by N2, N3)
-- [ ] `pnpm install`, `gh`, `git push -u`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception. — waits for the Principal's switch; probe id L7, L7b, L8, L10, L10b, L11, T7 (text pinned now by N4, N4a, N5)
-- [ ] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on. — waits for the Principal's switch; probe id L9 (plus the manual suite runs)
-- [ ] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not. — waits for the Principal's switch; probe id MANUAL S10 (the block's `false` is pinned now by N1)
-- [ ] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test). — waits for the Principal's switch; probe id T2 (`scripts/sandbox/probe.py`; its sandbox-off behaviour pinned by N6)
-- [ ] A teammate's shell write to the main checkout's `.claude/agent-memory/` is refused, as its Write tool is (from POLY-254). — waits for the Principal's switch; probe id T3
-- [ ] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit. — waits for the Principal's switch; probe id L13 (the WORKFLOW half is pinned now by N4a)
+- [x] A teammate's commits carry its role name with the sandbox on (for example identity through `GIT_AUTHOR_*` / `GIT_COMMITTER_*` in the worktree protocol), pinned by `tests/workflow/test_agent_git_identity.py`. — T1, T1b PASS (teammate probe, `process/cairn/reviews/POLY-224/probe-04fd0e8b5.md`); `test_agent_git_identity.py` OK run in qa-224's sandboxed shell at 04fd0e8b5; qa-224's commits on the branch carry `qa-engineer`
+- [x] `pnpm install`, `gh`, `git push -u`, the staging SSH read and teardown (`ps`, `git worktree remove`) each work with the sandbox on, by an allowance or a named exception; seceng rules each exception. — both probe modes (`process/cairn/reviews/POLY-224/probe-04fd0e8b5.md`): allowances L7 `gh`, L8 pnpm via `pnpm_run.py` (Addendum 3) PASS; named exceptions, seceng's ruling: push drops `-u` (S9, L11 PASS, N4), staging SSH is a `!` command (S7, L10b PASS), teardown is `ExitWorktree` remove (S8, Addenda 3-4; L10 PASS, T7 recorded in the teammate run); L7b PASS
+- [x] `tests/db`, the e2e suite and `export-pdf.sh` run green with the sandbox on. — `tests/db` green with the sandbox on: the lead's whole-suite run on 2159fe7d2, web built first, 278 files passed, 7 skipped, 0 failed; 6144 tests passed, 119 skipped; 739.60 s. The 7 skipped files are the E1–E3 sites, which skip locally only on their own sandbox fault (Addendum 5). The e2e suite is CI-only in a sandboxed shell under E2's gate (Addenda 12–13; qa-224 measured the Mach refusal at launch on 2639b00d6; gate pinned in `tests/ci/e2e-chromium-gate.test.ts`). CI run 51159968281 on 2639b00d6 green in all 23 jobs; `git diff 2159fe7d2 2639b00d6` touches nothing under tests/db, packages, apps, infra/ci or .github (lead). Zero skips in every gated file in CI: met, read from the log of run 51192981510 on f259f44a7 (22 jobs green; `cairn` on a rerun). e2e 682 passed, 0 skipped. db 6262 passed, 1 skipped: the opt-in `POLY_MEASURE_S6` case in `web-server-limits.test.ts`, which is not a sandbox gate. The gated parser, import, Chrome and `ps` tests: none skipped. ops: 1 skipped, the macOS-only temp-folder case (review N3). `export-pdf.sh` is a named exception, not a green run: a `!` command from the main checkout on a sha the lead names (Addendum 3). L9 `docker ps` PASS in both probe modes (`process/cairn/reviews/POLY-224/probe-04fd0e8b5.md`).
+- [x] `sandbox.allowUnsandboxedCommands` is `false` for teammates, or seceng records why not. — `false` in `.claude/settings.json` (N1 OK at 04fd0e8b5); S10 from qa-224's teammate shell: `touch ~/sandbox-probe-qa224` with `dangerouslyDisableSandbox: true` refused (EPERM), no file
+- [x] A teammate's shell write to the main checkout is shown refused, and the check is repeatable (a script or a test). — T2 PASS (teammate probe, `process/cairn/reviews/POLY-224/probe-04fd0e8b5.md`); repeatable: `scripts/sandbox/probe.py teammate`, its live path and write checks pinned (`test_poly224_probe*.py`, ENOENT is no refusal)
+- [x] A teammate's shell write to the main checkout's `.claude/agent-memory/` is refused, as its Write tool is (from POLY-254). — T3 PASS (teammate probe, `process/cairn/reviews/POLY-224/probe-04fd0e8b5.md`; T3 aims at an existing folder since 2ebdcbf4d, so the PASS is a refusal, not ENOENT)
+- [x] The setting is in `.claude/settings.json` (the Principal's commit) and WORKFLOW names the sandbox, its exceptions and the Docker limit. — the block is in `.claude/settings.json` by the Principal's commit a0e3d8460; L13 `no widening settings` PASS in the lead-mode probe at 3b5505489 (19 PASS, 5 MANUAL, 0 FAIL, exit 0; `process/cairn/reviews/POLY-224/probe-lead-3b5505489.md`), after the Principal deleted `.claude/settings.local.json`; WORKFLOW half pinned by N4a (`test_poly224_skill_text.py` OK). The Principal chose host-list option A (Addendum 14) and added the CI log hosts (Addendum 15); L13 passes with them (the lead's lead-mode probe at 343ae1583, 2026-12-24: 19 PASS, 5 MANUAL, 0 FAIL).
 - [x] seceng records the residual risk in SECURITY: Colima mounts the home folder, so Docker access is a write route the sandbox does not close. — C-99's Docker limit, `docs/SECURITY/index.html` @ b3d598ecb (read; no test)
+- [x] Fewer steps need the Principal's own terminal, which a phone over Remote Control cannot reach. A trial shows that an approval prompt can gate a command leaving the sandbox: it prompts for the lead and for a teammate in auto mode, a No stops the command, no odd spelling runs unprompted, and the prompt can be answered from the phone; seceng records the results and rules on them. The PDF export runs in CI and needs no command outside the sandbox. The wrapper that would use such a prompt is POLY-271. (Added 2026-12-24 at the Principal's word.) — Trial: `process/cairn/reviews/POLY-224/phone-approvals-trial.md` § Results, ruled in Addendum 18. Prompts for the lead (step 3) and a teammate (step 7) in auto mode; a No stopped the command (step 2); the lead's prompt was answered Yes from the phone (step 8). Odd spellings, as seceng reads the gate: 5f and 5h ran with no prompt, but inside the sandbox, which refused them; no tested spelling of the `ask` command left the sandbox unprompted. Not proven, carried to POLY-271: the `timeout` spelling (5b), a No from the phone, a teammate's prompt on the phone, the six-minute wait. PDF export: `.github/workflows/pdf.yml` runs 51688383268 and 51690977432 succeeded; the lead fetched SECURITY.pdf from the second with `scripts/pdf-fetch.sh` in the sandbox and committed it in 12c3b6af8 (this replaces the `!` command that criterion 3 names). At 12c3b6af8: the PDF tests 95 of 95 green (60 in `tests/ci/pdf-workflow.test.ts`, 35 in `test_poly224_pdf_*.py`); teammate probe 27 PASS, 6 MANUAL, 0 FAIL (`process/cairn/reviews/POLY-224/probe-teammate-12c3b6af8.md`).
 
 ## Notes
 
@@ -137,3 +138,44 @@ Breaks:
 - `scripts/export-pdf.sh`: `mktemp` writes under `/var/folders/...`, refused; Chrome would fail after it. A PDF is a `!` command for the Principal.
 - `gh run view --log-failed` cannot write `~/.cache/gh`; it works with `XDG_CACHE_HOME` under `$TMPDIR`.
 - A teammate's download of a CI log was blocked by auto mode ("Unauthorized Access" from GitHub's log hosts).
+
+### @team-lead — 2026-12-22
+
+Stage 2 started. Branch: `feature/poly-224-sandbox-stage-2`. Under the Principal's POLY-D grant of 2026-12-20, confirmed 2026-12-22.
+
+Found at session start, after the restart (network list enforced):
+- `gh` and `git ls-remote` were refused: "host is not on the allow list" for `github.com` and `api.github.com`. The live sandbox held none of the four hosts in the project's `sandbox.network.allowedDomains`.
+- The Principal's user settings held only `sandbox.network.strictAllowlist: true` (P2). No managed settings file exists on this Mac.
+- The Principal added the four hosts to `~/.claude/settings.json`. Both commands then worked in the same session, with no restart.
+- Reading: with `strictAllowlist` on, hosts listed in project settings are not applied; only user-scope hosts count. The docs say host lists merge across scopes "with limits on project and local settings" and do not name this limit. Ruling S3 and SECURITY C-99 assume the project list applies; both need correcting. The project's `allowedDomains` block has no effect while `strictAllowlist` stays on.
+- Cost: user settings apply to every project on this Mac, so the four hosts, `staging.polycarpic.com` among them, are reachable from a sandboxed shell in any project.
+
+Plan: qa-engineer writes a red test of `scripts/sandbox/probe.py`'s live path; devops-engineer fixes the L8 crash; the lead runs `probe.py lead` and one throwaway teammate runs `probe.py teammate` (T1c must read refused); T7 and the pnpm lock failure are read; the three suites run; seceng corrects C-99 and moves the accepted limits to accepted risks. Exit test at the end, for the Principal: if teammates still cannot install and run the suites locally, choose between the sandbox as is, dropping `strictAllowlist`, or the file half only.
+
+### @team-lead — 2026-12-24
+
+Scope added 2026-12-24, at the Principal's word: phone approvals, in this loop.
+
+The Principal often drives the session from a phone over Remote Control. A `!` line sent from there reaches Claude as a message and does not run (Remote Control docs, Limitations), so every `!` or own-terminal step in this issue's rulings is blocked on a phone: the PDF export, the pull after a settings merge, the box install, staging SSH reads, leftover worktree removal.
+
+Docs read today (not yet measured here): with unsandboxed commands allowed, auto mode's classifier decides and the user is not prompted; an explicit `ask` rule still prompts in auto mode; Remote Control forwards permission prompts and they wait for an answer; teammates inherit the lead's settings.
+
+Design to rule and measure: a short named list of commands that may leave the sandbox, each paired with an `ask` rule, so every use waits for the Principal's approval. A ninth acceptance criterion records it. Also read today: `allowMachLookup` cannot start Chrome (it needs a Mach register rule; sandbox-runtime issue 210 and PR 598 are open), so the Chrome paths stay CI-only.
+
+Also done since the last comment: host-list option A (Addendum 14); CI log hosts on the user list (Addendum 15, applied 2026-12-24, 145 hosts); Python `::error` annotations in CI; zero-skips read from run 51192981510; probe passes in both modes at e7eb0b12c.
+
+### @team-lead — 2026-12-24
+
+Phone approvals, split at the Principal's word (2026-12-24): the trial runs in this loop, the PDF export moves to CI in this loop, and the wrapper waits as POLY-271. The ninth criterion is reworded to match.
+
+Trial run today by the lead with the Principal answering (raw table handed to seceng): the ask-gated command prompted on every run in auto mode; No stopped it; Yes ran it outside the sandbox; the prompt offers only Yes and No; of eight odd spellings, six prompted and two ran inside the sandbox and were refused there, none ran outside unprompted; a teammate's prompt came to the lead's pane; one prompt was answered from the phone after a push notification. Cut short at the Principal's word: the six-minute wait, a No from the phone, a teammate's prompt answered from the phone (carried to POLY-271). `/permissions` did not list the ask rule though it was in force.
+
+### @team-lead — 2026-12-24
+
+PR opened: https://github.com/richmosko/polycarpic/pull/280. Closes when it merges.
+
+Stage 2 closing notes. Full CI green on 15789d415 (run 51692026063, 22 of 22); seceng's verdict is pass at f556e092f. The Principal accepted the user-wide host list on 2026-12-25 (DECISIONS). Open limits stay listed in SECURITY C-99 as not accepted: Docker's network route, the shared pnpm store (POLY-267), the box install (POLY-269), the shared temp folder.
+
+For the record: in stage 2 a devops teammate pushed past a push-guard refusal once and disclosed it; the rule since is that a guard refusal means stop and report. A shell git cannot write `.claude/skills`, `.claude/hooks` or the settings files, so a pull of a commit touching them stops halfway in every existing checkout and worktree; the Principal pulls the main checkout and teammates continue from fresh worktrees (WORKFLOW). The same limit stops the lead's shell from committing in the metrics worktree.
+
+Follow-ups: POLY-271 (approval wrapper, with the trial steps not run), POLY-272 (mermaid 12, tools/pdf audit, PDF fonts), POLY-273 (drift checks, managed settings, a timing test, N6).

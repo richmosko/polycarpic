@@ -10,6 +10,8 @@ import { dbEnv } from './helpers/api';
 import { PERSONAS, generatePersonaRows } from '../../packages/import/src/personas/index.ts';
 import type { PersonaProfile } from '../../packages/import/src/personas/profile.ts';
 import { startTestParser, type TestParser } from './helpers/parser';
+import { gateFile, socketRefusal } from './helpers/sandbox-gate';
+const gate = gateFile(await socketRefusal()); // POLY-224 E1: a Unix socket bind refused by the shell sandbox skips locally only
 
 const H = harness();
 let w: WebApi;
@@ -25,11 +27,12 @@ const count = (sql: string) => Number(must(sql, H.db).rows[0]![0]);
 
 let P: TestParser;
 beforeAll(async () => {
+  if (gate.skip) return;
   await H.init();
   w = await H.web('staging');
   P = await startTestParser();
 }, 60_000);
-afterAll(async () => { await P?.close(); await H.close(); });
+afterAll(async () => { if (gate.skip) return; await P?.close(); await H.close(); });
 
 const create = async (who: Who, name: string, type: 'person' | 'household', taxClassification: string) => {
   const r = await w.api('POST', '/api/v1/entities', { handle: who.handle, body: { name, type, taxClassification } });
@@ -56,7 +59,7 @@ const linkAndMap = async (who: Who, entity: string, provider: string, feedStart:
   return r.body.connection.id as string;
 };
 
-describe('the staging steps, through the routes', () => {
+describe.skipIf(gate.skip)('the staging steps, through the routes', () => {
   it('two Persons, a Household with both seated, three links, one poll: each entity holds its own persona rows for the window [red if: a couple provider is not linkable or not served]', async () => {
     for (const id of Object.values(ids)) profile(id); // red today: not registered
     const ann = w.signedIn(H.db, { name: 'Ann Couple' });

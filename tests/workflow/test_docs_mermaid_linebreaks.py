@@ -22,6 +22,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 import workflow_helpers
@@ -42,6 +43,42 @@ def chrome_candidates() -> list:
 
 def find_chrome() -> str | None:
     return next((c for c in chrome_candidates() if c and os.path.exists(c)), None)
+
+
+_MACH_REFUSED: dict = {}
+
+
+def chrome_mach_refused(chrome: str) -> bool:
+    """POLY-224 E2: does this Chrome die at start on the sandbox's refused Mach rendezvous? One probe launch per binary; the answer is the
+    probe's own stderr (`bootstrap_check_in ... MachPortRendezvousServer ... Permission denied`), never a test's exit code."""
+    if chrome not in _MACH_REFUSED:
+        with tempfile.TemporaryDirectory(prefix="poly224-chrome-probe-") as profile:
+            try:
+                r = subprocess.run([chrome, "--headless", "--disable-gpu", f"--user-data-dir={profile}", "--dump-dom", "about:blank"],
+                                   capture_output=True, text=True, timeout=30)
+                err = r.stderr
+            except (OSError, subprocess.TimeoutExpired):
+                err = ""
+        _MACH_REFUSED[chrome] = "mach_port_rendezvous" in err or "bootstrap_check_in" in err
+    return _MACH_REFUSED[chrome]
+
+
+def chrome_gate(tc: unittest.TestCase, chrome: str) -> None:
+    """Skip only when the Mach refusal is seen, the shell sandbox is on and CI is unset; with CI set or no sandbox, the refusal fails the test."""
+    if not chrome_mach_refused(chrome):
+        return
+    from test_poly224_worktree_identity_hook import _sandboxed
+    if os.environ.get("CI") or not _sandboxed():
+        tc.fail("headless Chrome was refused at start (Mach rendezvous), and this is not a local sandboxed shell: the test would prove nothing")
+    tc.skipTest("headless Chrome is refused at start in a sandboxed shell (Mach rendezvous, POLY-224 E2)")
+
+
+def no_chrome(tc: unittest.TestCase) -> None:
+    """POLY-224 Addendum 11: with CI set, a missing Chrome is a failure, not a skip (the runner must have one)."""
+    msg = f"no headless Chrome found; tried: {tried_paths()}"
+    if os.environ.get("CI"):
+        tc.fail("SKIP CASE no-chrome is a failure in CI: " + msg)
+    tc.skipTest("SKIP CASE no-chrome: " + msg)
 
 
 def tried_paths() -> str:
@@ -74,7 +111,8 @@ class EveryDiagramParsesTests(unittest.TestCase):
     def test_no_doc_renders_a_mermaid_syntax_error(self):
         chrome = find_chrome()
         if not chrome:
-            self.skipTest(f"SKIP CASE no-chrome: no headless Chrome found; tried: {tried_paths()}")
+            no_chrome(self)
+        chrome_gate(self, chrome)
         for page in ("ARCH", "SECURITY", "DESIGN"):
             with self.subTest(page=page):
                 run, dom = dump_dom(chrome, page)
@@ -102,7 +140,8 @@ class MermaidLineBreakTests(unittest.TestCase):
     def test_arch_labels_break_onto_two_lines(self):
         chrome = find_chrome()
         if not chrome:
-            self.skipTest(f"SKIP CASE no-chrome: no headless Chrome found; tried: {tried_paths()}")
+            no_chrome(self)
+        chrome_gate(self, chrome)
         port = free_port()
         srv = start(port)
         try:

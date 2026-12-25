@@ -8,15 +8,22 @@
 // polls until every .mermaid element contains an <svg> (and webfonts are ready),
 // then prints — deterministic, no timing guesswork.
 //
-// Uses Node's built-in WebSocket + child_process (Node >= 22). No npm deps.
+// Uses Node's built-in WebSocket + child_process (Node >= 22). Diagrams need the locked mermaid-cli in tools/pdf
+// (`cd tools/pdf && npm ci --ignore-scripts`); CI renders the committed PDFs (.github/workflows/pdf.yml).
 //
 // Usage: node print-pdf.mjs <chrome-binary> <url> <out.pdf>
 
 import { spawn, execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { writeFileSync, readFileSync, rmSync, mkdtempSync } from "node:fs";
+import { writeFileSync, rmSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Run by path, never fetched: whatever the registry serves today must not end up in a committed PDF (POLY-224).
+const MMDC = join(dirname(fileURLToPath(import.meta.url)), "..", "tools", "pdf", "node_modules", ".bin", "mmdc");
+// Chrome's own sandbox is turned off on Linux only (CI runners lack the user namespaces it needs); elsewhere it stays on.
+const SANDBOX_ARGS = process.platform === "linux" ? ["--no-sandbox"] : [];
 
 const [, , chromePath, url, outPath] = process.argv;
 if (!chromePath || !url || !outPath) {
@@ -27,6 +34,7 @@ if (!chromePath || !url || !outPath) {
 const userDataDir = mkdtempSync(join(tmpdir(), "print-pdf-"));
 let chrome, ws;
 let servedPngs = []; // temp PNGs written into the served docs dir
+let mmdcDir; // scratch folder for the diagram sources
 
 // Chrome runs as the leader of its own process group, so its helper processes (zygote, GPU, network) can be stopped with it. Waiting for the
 // main process is not enough: a helper that outlives it writes into the profile after the delete and leaves the folder behind (POLY-264).
@@ -50,6 +58,7 @@ function cleanup() {
       try { ws && ws.close(); } catch {}
       await stopChrome();
       try { rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch {}
+      try { mmdcDir && rmSync(mmdcDir, { recursive: true, force: true }); } catch {}
       try { servedPngs.forEach((p) => rmSync(p, { force: true })); } catch {}
     })();
   }
@@ -62,7 +71,7 @@ for (const [sig, code] of [["SIGTERM", 143], ["SIGINT", 130]]) {
 
 // ── Launch headless Chrome with a debugging endpoint ────────────────────────
 chrome = spawn(chromePath, [
-  "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
+  "--headless=new", "--disable-gpu", ...SANDBOX_ARGS, "--no-first-run",
   "--no-default-browser-check", "--disable-background-networking",
   `--user-data-dir=${userDataDir}`, "--remote-debugging-port=0", "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"], detached: true });
@@ -125,14 +134,16 @@ try {
     "if(document.readyState!=='complete')return false;" +
     "var m=document.querySelectorAll('.mermaid');if(m.length===0)return true;" +
     "return !!window.__mermaidThemeVars&&[].every.call(m,function(e){return e.dataset.source!=null;});})()";
-  const deadline = Date.now() + 30000;
+  const READY_WAIT_MS = Number(process.env.PRINT_PDF_READY_WAIT_MS) || 30000;
+  const deadline = Date.now() + READY_WAIT_MS;
   let ready = false;
   while (Date.now() < deadline) {
     const r = await S("Runtime.evaluate", { expression: READY, returnByValue: true });
     if (r.result && r.result.value === true) { ready = true; break; }
     await sleep(150);
   }
-  if (!ready) console.error("warning: page-ready timeout; proceeding");
+  // Printing a half-loaded page gives a PDF that looks good, so this fails the export.
+  if (!ready) throw new Error(`page not ready after ${READY_WAIT_MS} ms`);
 
   // Chrome does not paint INLINE <svg> into printed PDFs (diagrams render on
   // screen but come out blank). Re-render each Mermaid diagram with mermaid-cli
@@ -147,15 +158,16 @@ try {
   });
   const { sources, theme } = JSON.parse(info.result.value || '{"sources":[]}');
   if (sources.length) {
+    if (!existsSync(MMDC)) throw new Error(`mermaid-cli is not installed (${MMDC}): run \`npm ci --ignore-scripts\` in tools/pdf`);
     // Tag hosts with a stable index — the injection removes the `mermaid` class
     // (so mermaid-init's re-render, which fires on print and resets .mermaid to
     // its source, can't wipe our image), which would otherwise shift a class query.
     await S("Runtime.evaluate", {
       expression: "[].forEach.call(document.querySelectorAll('.mermaid'),function(e,i){e.setAttribute('data-print-idx',i);});",
     });
-    const dir = mkdtempSync(join(tmpdir(), "mmdc-"));
+    const dir = (mmdcDir = mkdtempSync(join(tmpdir(), "mmdc-")));
     const outDir = dirname(outPath); // e.g. docs/DESIGN — served by the docs server
-    writeFileSync(join(dir, "pptr.json"), JSON.stringify({ args: ["--no-sandbox"] }));
+    writeFileSync(join(dir, "pptr.json"), JSON.stringify({ args: SANDBOX_ARGS }));
     writeFileSync(join(dir, "cfg.json"), JSON.stringify({
       theme: "base",
       themeVariables: theme || {},
@@ -169,24 +181,25 @@ try {
       const pngName = `.mmdprint-${i}.png`;
       const pngPath = join(outDir, pngName);
       writeFileSync(mmd, sources[i]);
+      // A diagram that fails, or leaves no image, fails the export: a PDF with a blank diagram looks good.
+      rmSync(pngPath, { force: true });
+      servedPngs.push(pngPath);
       try {
-        execFileSync("npx", ["-y", "@mermaid-js/mermaid-cli",
-          "-i", mmd, "-o", pngPath, "-c", join(dir, "cfg.json"), "-p", join(dir, "pptr.json"),
-          "-b", "white", "-s", "2"], { stdio: "ignore", timeout: 90000 });
-        servedPngs.push(pngPath);
-        await S("Runtime.evaluate", {
-          expression:
-            "(function(src){var host=document.querySelector('[data-print-idx=\"" + i + "\"]');" +
-            "if(!host)return;var img=new Image();img.src=src;img.style.maxWidth='100%';" +
-            "img.style.height='auto';host.innerHTML='';host.appendChild(img);" +
-            "host.classList.remove('mermaid');})(" +
-            JSON.stringify(pngName + "?t=" + msgId) + ")",
-        });
+        execFileSync(MMDC, ["-i", mmd, "-o", pngPath, "-c", join(dir, "cfg.json"), "-p", join(dir, "pptr.json"),
+          "-b", "white", "-s", "2"], { stdio: ["ignore", "ignore", "pipe"], timeout: 90000 });
       } catch (e) {
-        console.error("mmdc failed for diagram " + i + ": " + (e.message || e));
+        throw new Error(`mmdc failed for diagram ${i}: ${e.message || e}`);
       }
+      if (!existsSync(pngPath)) throw new Error(`mmdc wrote no image for diagram ${i}`);
+      await S("Runtime.evaluate", {
+        expression:
+          "(function(src){var host=document.querySelector('[data-print-idx=\"" + i + "\"]');" +
+          "if(!host)return;var img=new Image();img.src=src;img.style.maxWidth='100%';" +
+          "img.style.height='auto';host.innerHTML='';host.appendChild(img);" +
+          "host.classList.remove('mermaid');})(" +
+          JSON.stringify(pngName + "?t=" + msgId) + ")",
+      });
     }
-    rmSync(dir, { recursive: true, force: true });
   }
   // Let the PNG images decode and paint before capture.
   await S("Runtime.evaluate", {
@@ -198,7 +211,7 @@ try {
   const { data } = await S("Page.printToPDF", { printBackground: true, preferCSSPageSize: false });
   writeFileSync(outPath, Buffer.from(data, "base64"));
 } catch (e) {
-  await fail(`CDP error: ${e.message || e}`);
+  await fail(`export failed: ${e.message || e}`);
 }
 
 await cleanup();

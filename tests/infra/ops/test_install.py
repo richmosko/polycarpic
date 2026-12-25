@@ -18,6 +18,20 @@ BUNDLE_PATHS = ["infra/ops", "infra/provision.sh", "infra/provision-check.sh", "
                 "infra/operator/b2-capabilities.json", "infra/compose/prod.yml", "infra/compose/staging.yml", "infra/compose/edge.yml", "packages/db/sql/roles.sql", "infra/backup", "infra/postgres/archive-wal.sh", "infra/deploy/compose-allow.json", "infra/deploy/compose-version", "infra/deploy/systemd", "infra/postgres/pg_hba.prod.conf", "infra/postgres/pg_hba.staging.conf"]  # POLY-99: the runner and the scripts it starts
 BUNDLE_PATHS += [p for p in ("infra/deploy/gh-version", "infra/deploy/gh-sha256") if (REPO / p).exists()]  # POLY-104 F15 (test_deploy_gh pins that both exist and ship)
 REAL_GIT = shutil.which("git")
+GUARD_REFUSAL = "is under a sandbox temp area or the repo; run it with TMPDIR outside them"
+
+
+def _sandboxed() -> bool:
+    """The shell sandbox is on: a home write is refused with EPERM/EACCES (the probe's own test)."""
+    import errno
+    p = Path.home() / (".sandbox-probe-%d" % os.getpid())
+    try:
+        with open(p, "w"):
+            pass
+        p.unlink()
+        return False
+    except OSError as e:
+        return e.errno in (errno.EPERM, errno.EACCES)
 ENV_GIT = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
 
 
@@ -52,6 +66,12 @@ class Install(unittest.TestCase):
     def install(self, *args):
         env = dict(os.environ, **ENV_GIT, PATH="%s:%s" % (self.bin, os.environ["PATH"]), LOG=str(self.log))
         p = subprocess.run(["bash", "infra/ops/install.sh"] + (list(args) or ["polyops@box.example"]), cwd=str(self.repo), env=env, capture_output=True, text=True, timeout=60)
+        if p.returncode == 2 and GUARD_REFUSAL in p.stderr:
+            # POLY-224 Addendum 10: the temp-folder guard has no switch. Locally in the sandbox the session TMPDIR is a sandbox temp
+            # area, so these tests cannot get past it: skip only there, with CI unset; anywhere else the refusal fails the test.
+            if os.environ.get("CI") or not _sandboxed():
+                self.fail("install.sh's temp-folder guard refused this run, and this is not a local sandboxed shell: the test would prove nothing -- %s" % p.stderr.strip())
+            self.skipTest("install.sh's temp-folder guard refuses the sandbox's TMPDIR (POLY-224 Addendum 10); runs in CI")
         return p.returncode, p.stdout, p.stderr
 
     def ssh_calls(self):

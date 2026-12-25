@@ -1,0 +1,92 @@
+# Renders the doc PDFs (POLY-224, ruling Addendum 19): headless Chrome cannot start inside the sandbox on the dev Mac. Read-only token, no
+# secret, nothing is committed from here. The lead takes the artifact with scripts/pdf-fetch.sh <run-id> <DOC>...
+name: pdf
+
+on:
+  workflow_dispatch:
+    inputs:
+      docs:
+        description: "Space-separated doc names from: PRD ARCH SECURITY INFRA DESIGN"
+        required: true
+        type: string
+  push:
+    # branches: ['**'] keeps tag pushes out; GitHub does not apply path filters to tags.
+    branches: ['**']
+    # What the render reads. scripts/pdf-fetch.sh carries the same list (a test pins the two equal). No PDF is on it.
+    paths:
+      - 'docs/*/index.html'
+      - 'docs/_assets/**'
+      - 'docs/DESIGN/tokens.css'
+      - 'docs/DESIGN/styled-screens/thumbs/**'
+      - 'scripts/export-pdf.sh'
+      - 'scripts/print-pdf.mjs'
+      - 'scripts/serve-docs.py'
+      - 'tools/pdf/**'
+      - '.github/workflows/pdf.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pdf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pdf:
+    name: pdf
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Install mermaid-cli and puppeteer from the lockfile (lifecycle scripts blocked)
+        working-directory: tools/pdf
+        run: npm ci --ignore-scripts
+
+      - name: Install the browser the locked puppeteer names
+        working-directory: tools/pdf
+        timeout-minutes: 5
+        # One binary for both the page (CHROME) and the diagrams (PUPPETEER_EXECUTABLE_PATH). The last output line is "<name>@<build> <path>".
+        run: |
+          out="$(node_modules/.bin/puppeteer browsers install chrome-headless-shell)"
+          printf '%s\n' "$out"
+          bin="$(printf '%s\n' "$out" | tail -n 1 | cut -d' ' -f2-)"
+          test -x "$bin"
+          printf 'CHROME=%s\nPUPPETEER_EXECUTABLE_PATH=%s\n' "$bin" "$bin" >> "$GITHUB_ENV"
+
+      - name: Render and stage
+        env:
+          DOCS: ${{ inputs.docs }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = push ]; then DOCS="PRD ARCH SECURITY INFRA DESIGN"; fi
+          names=()
+          set -f
+          for n in $DOCS; do
+            case "$n" in
+              PRD | ARCH | SECURITY | INFRA | DESIGN) names+=("$n") ;;
+              *) echo "::error::refused: the names must be from PRD ARCH SECURITY INFRA DESIGN"; exit 1 ;;
+            esac
+          done
+          set +f
+          if [ ${#names[@]} -eq 0 ]; then echo "::error::refused: name at least one of PRD ARCH SECURITY INFRA DESIGN"; exit 1; fi
+          ./scripts/export-pdf.sh "${names[@]}"
+          mkdir -p "$RUNNER_TEMP/pdf"
+          for n in "${names[@]}"; do cp "docs/$n/$n.pdf" "$RUNNER_TEMP/pdf/"; done
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdf
+          path: ${{ runner.temp }}/pdf
+          if-no-files-found: error
+          retention-days: 7

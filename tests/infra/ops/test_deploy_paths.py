@@ -6,6 +6,7 @@ umask 077, real renders as uid 10020) is tests/infra/render-isolation.test.ts. W
 import os
 import shutil
 import stat
+from pathlib import Path
 
 from deploy_base import DeployTest
 import test_deploy_flow as fl
@@ -19,6 +20,20 @@ def last(r):
 
 def mode(path):
     return stat.S_IMODE(os.lstat(path).st_mode)
+
+
+
+def _sandboxed() -> bool:
+    """The shell sandbox is on: a home write is refused with EPERM/EACCES (the probe's own test)."""
+    import errno
+    p = Path.home() / f".sandbox-probe-{os.getpid()}"
+    try:
+        with open(p, "w"):
+            pass
+        p.unlink()
+        return False
+    except OSError as e:
+        return e.errno in (errno.EPERM, errno.EACCES)
 
 
 class Paths(DeployTest):
@@ -122,12 +137,16 @@ class Paths(DeployTest):
             self.assertEqual(oct(mode(self.p(d))), "0o755", "%s: %s" % (d, r.err))
 
     def test_a_mode_beyond_0755_is_refused_left_as_found_and_named_in_a_deploy_a_rollback_and_the_log(self):
+        unplantable = set()  # the shell sandbox (POLY-224) refuses setgid and drops it at chmod: the fault is then not there to refuse
         for bad in (0o777, 0o775, 0o1755, 0o2755):
             for d in SHARED[1:]:
                 self.setUp()
                 self.first()
                 real = self.p(d)
                 os.chmod(real, bad)
+                if mode(real) != bad:
+                    unplantable.add(oct(bad))
+                    continue
                 self.staging_candidate()
                 r = self.deploy("staging")
                 label = "%s %s" % (oct(bad), d)
@@ -136,6 +155,10 @@ class Paths(DeployTest):
                 self.assertIn(d, r.err, "%s: stderr names the path" % label)
                 self.assertIn(d, self.state("staging", "deploy.log") or "", "%s: deploy.log names the path" % label)
                 self.assertEqual([c for c in self.world.compose_log if c["cmd"] == "up"][-1:] and 0, 0)
+        if unplantable:
+            if os.environ.get("CI") or not _sandboxed():
+                self.fail("mode(s) %s could not be planted, and this is not a local sandboxed shell: the test would prove nothing" % sorted(unplantable))
+            self.skipTest("mode(s) %s cannot be planted here (sandboxed shell, POLY-224); the rest passed" % sorted(unplantable))
 
     def test_a_manual_rollback_over_a_mode_beyond_0755_refuses_before_any_up_and_names_the_path(self):
         self.first()

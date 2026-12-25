@@ -14,7 +14,7 @@ describe('CI wiring for POLY-98 (R11)', () => {
     const i = idx(/python3 -m unittest discover -s tests\/infra\/ops -t tests\/infra\/ops/);
     expect(i, 'the ops unittest step').toBeGreaterThan(-1);
     expect(prov()[i]!.name).toMatch(/polycarpic-ops/i);
-    expect(prov()[i]!.run!.trim()).toBe('python3 -m unittest discover -s tests/infra/ops -t tests/infra/ops');
+    expect(prov()[i]!.run!.trim()).toBe('PYTHONPATH=scripts/cairn/ci_hooks python3 -m unittest discover -s tests/infra/ops -t tests/infra/ops');
   });
   it('the ops step comes after the operator-tool step and before the vitest dry run', () => {
     const op = idx(/python3 -m unittest discover -s tests\/infra\/operator -t tests\/infra\/operator/);
