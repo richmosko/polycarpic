@@ -83,6 +83,20 @@ test.describe('G12: text from the bank and from users is drawn as text', () => {
     await expect(row).toBeVisible();
     expect(await row.evaluate((e) => e.textContent ?? '')).toContain(ids().bidiDescription);
   });
+  test('POLY-263 at 390: a deep-linked journal row is one tint across the row  [red if: only the cells are tinted, so the gaps between them show the card]', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const e = ids().entries.W26;
+    await chart(page, ids().entity, `&focus=${e.id}#${anchor(e.number)}`);
+    const row = page.locator(`#${anchor(e.number)}`);
+    await expect(row).toHaveClass(/is-focus/);
+    const c = await row.evaluate((tr) => ({ row: getComputedStyle(tr).backgroundColor, cells: [...tr.children].map((td) => getComputedStyle(td).backgroundColor), plain: getComputedStyle(tr.parentElement!.querySelector('tr.jl-row:not(.is-focus)') ?? tr.parentElement!).backgroundColor }));
+    expect(c.row, 'the row itself carries the tint').not.toBe('rgba(0, 0, 0, 0)');
+    expect(c.row).not.toBe(c.plain);
+    for (const cell of c.cells) expect([c.row, 'rgba(0, 0, 0, 0)'], cell).toContain(cell);
+    // Under the pointer the row keeps its tint: the table's hover colour would show in the gaps between the cells.
+    await row.hover({ position: { x: 4, y: 4 } });
+    expect(await row.evaluate((tr) => getComputedStyle(tr).backgroundColor), 'hovered').toBe(c.row);
+  });
 });
 
 test.describe('the contra account (POLY-215 criterion 6, the Principal\'s display pick)', () => {

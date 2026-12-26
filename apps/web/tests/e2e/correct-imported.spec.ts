@@ -93,6 +93,29 @@ test.describe('an owner', () => {
     expect(seen).toHaveLength(1);
   });
 
+  test('POLY-263: Quick category lists the current category with its check, and choosing it asks nothing  [red if: the current category is filtered out, or picking it opens the confirm]', async ({ page }) => {
+    const { enter } = ids();
+    await openPosted(page);
+    const seen = corrects(page);
+    const cell = rowOf(page, enter.entry).getByRole('button', { name: /^Category: .+\. Change category$/ });
+    const leaf = /^Category: (.+)\. Change category$/.exec((await cell.getAttribute('aria-label')) ?? (await cell.evaluate((e) => (e as HTMLElement).innerText)))?.[1] ?? '';
+    expect(leaf).not.toBe('');
+    await cell.click();
+    const esc = leaf.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // The chosen row, by its selected state: two accounts may share a leaf name, and only one is this line's.
+    const current = page.getByRole('tree', { name: 'Categories and accounts' }).getByRole('treeitem', { name: new RegExp(`^${esc}$`), selected: true });
+    // With nothing typed the tree opens at it.
+    await expect(current).toHaveCount(1);
+    await expect(current).toBeVisible();
+    await expect(current.locator('.pk-check')).toBeVisible();
+    // And a search still lists it, checked.
+    await typeToFind(page, leaf);
+    await expect(current).toHaveCount(1);
+    await expect(current.locator('.pk-check')).toBeVisible();
+    await current.click();
+    await expect(confirm(page)).toHaveCount(0);
+    expect(seen).toHaveLength(0);
+  });
   test('SC7 (seceng): Enter on a picker option, pressed again within 600 ms, sends no request; a later single Enter sends one  [red if: a held or repeated key posts]', async ({ page }) => {
     const { enter } = ids();
     await openPosted(page);

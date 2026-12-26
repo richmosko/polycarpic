@@ -356,20 +356,23 @@
       style:--step-phone="{PICKER_STEP.phone}px"
       use:fitInBox={!inline}
     >
-      <input
-        bind:this={search}
-        bind:value={query}
-        oninput={typedNow}
-        onkeydown={key}
-        type="search"
-        autocomplete="off"
-        aria-label={PICKER_COPY.search}
-        placeholder={searchHint}
-        aria-controls="{id}-list"
-        aria-describedby="{id}-keys"
-        aria-activedescendant={activeId}
-        class="border-border w-full shrink-0 border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
-      />
+      <div class="border-border relative shrink-0 border-b">
+        <span class="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center" data-testid="pk-search-icon" aria-hidden="true"><Icon name="search" class="size-4" /></span>
+        <input
+          bind:this={search}
+          bind:value={query}
+          oninput={typedNow}
+          onkeydown={key}
+          type="search"
+          autocomplete="off"
+          aria-label={PICKER_COPY.search}
+          placeholder={searchHint}
+          aria-controls="{id}-list"
+          aria-describedby="{id}-keys"
+          aria-activedescendant={activeId}
+          class="w-full bg-transparent py-2 pr-3 pl-9 text-sm focus-visible:outline-none"
+        />
+      </div>
       <span class="sr-only" id="{id}-keys">{keysHint}</span>
       <div class="combo-list relative flex min-h-0 flex-col" class:combo-list--more-below={below} class:combo-list--more-above={above} data-testid="combo-list">
         <ul bind:this={list} onscroll={measure} id="{id}-list" role="tree" aria-label={listLabel} class="pk-list max-h-80 min-h-0 p-1">
