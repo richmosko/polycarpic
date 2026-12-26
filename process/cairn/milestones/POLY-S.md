@@ -3,7 +3,7 @@ id: POLY-S
 name: Skills-based flow (research)
 kind: process
 major: POLY-V1
-status: planned
+status: in-progress
 target_tag: null
 ga: false
 ---
