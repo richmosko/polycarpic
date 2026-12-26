@@ -408,18 +408,15 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
   if (rows.rows.length === 0) throw new Error('chart tree: a member sees an entity with no accounts');
   // POLY-259: the treatments that fit this entity. One fits when the entity's template (its own, else its type's) holds a row carrying it, or one
   // of the entity's accounts already carries it (which covers the base rows every chart starts with). A template with no treatment rows (bare),
-  // or none at all (a type with no template), offers every one: there is nothing to go by. A help for the lists, not a boundary: createAccount still takes any treatment of the group.
+  // or none at all (a type with no template), offers every one: there is nothing to go by. The template's codes come from app.template_treatments,
+  // which looks the type and the template up by key, so this statement names no table it cannot filter by the entity (SECURITY C-97). A help for
+  // the lists, not a boundary: createAccount still takes any treatment of the group.
   const tags = await tx.execute<{ code: string; chart_group: string }>(sql`
-    WITH tpl AS (
-      SELECT coalesce(e.chart_template, ft.template_key) AS key
-        FROM public.entity e
-        LEFT JOIN public.entity_type et ON et.id = e.type_id
-        LEFT JOIN public.chart_template_for_type ft ON ft.system_key = et.system_key
-       WHERE e.id = ${entityId}::uuid)
+    WITH tpl AS (SELECT app.template_treatments(e.type_id, e.chart_template) AS codes FROM public.entity e WHERE e.id = ${entityId}::uuid)
     SELECT t.code, t.chart_group
       FROM public.tax_tag t
-     WHERE NOT EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag IS NOT NULL)
-        OR EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag = t.code)
+     WHERE cardinality((SELECT codes FROM tpl)) = 0
+        OR t.code = ANY ((SELECT codes FROM tpl)::text[])
         OR EXISTS (SELECT 1 FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.tax_tag = t.code)
      ORDER BY t.chart_group, t.code`);
   const postable = new Set((await postableAccounts(tx, entityId)).map((p) => p.id));

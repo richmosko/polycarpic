@@ -190,15 +190,12 @@ describe('the treatments a chart offers fit the entity (POLY-259)', () => {
   });
 });
 
-describe('the template\'s treatments are read by one member-checked function (POLY-259, SECURITY C-97)', () => {
-  const FN = 'app.entity_template_treatments(uuid)';
-  const call = (uid: string, e: string) => f.tenant(uid, (tx) => f.q(tx, `SELECT app.entity_template_treatments($1::uuid) AS codes`, [e]))
-    .then((r) => r[0].codes as string[], (x) => { const c = x?.cause ?? x; return { code: c.code as string, message: c.message as string }; });
-  const trust = () => f.tenant(O, async (tx) => {
-    const name = `qa-259-fn-${Math.random().toString(36).slice(2)}`;
-    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), $1, 'trust_grantor')`, [name]);
-    return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
-  });
+describe('a template\'s treatments are read by one function, by key (POLY-259, SECURITY C-97)', () => {
+  const FN = 'app.template_treatments(uuid,text)';
+  const call = (uid: string, type: string | null, template: string | null) =>
+    f.tenant(uid, (tx) => f.q(tx, `SELECT app.template_treatments($1::uuid, $2::text) AS codes`, [type, template])).then((r) => sorted(r[0].codes as string[]));
+  const typeId = (key: string) => must(`SELECT id FROM public.entity_type WHERE system_key = '${key}'`, f.db).rows[0]![0]!;
+  const want = (template: string) => sorted(must(`SELECT DISTINCT tax_tag FROM public.chart_template_account WHERE template_key = '${template}' AND tax_tag IS NOT NULL`, f.db).rows.map((r) => r[0]!));
 
   // Mutants: an invoker function (the type is read under the caller's policy again); a search_path left open; EXECUTE left with PUBLIC or given to a second role.
   it('it is poly_journal\'s definer, STABLE, search_path empty, and poly_app alone executes it', () => {
@@ -207,24 +204,27 @@ describe('the template\'s treatments are read by one member-checked function (PO
     expect(must(`SELECT r.rolname FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a LEFT JOIN pg_roles r ON r.oid = a.grantee
       WHERE p.oid = to_regprocedure('${FN}') AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner ORDER BY 1`, f.db).rows).toEqual([['poly_app']]);
   });
-  // Mutant: the member check dropped, so anyone who knows an entity's id learns which treatments its chart is offered.
-  it('a member is given the template\'s codes; a non-member and a missing entity are refused 42501 with the same words', async () => {
-    const e = await trust();
-    const got = await call(O, e);
-    expect(got).toContain('fiduciary_fee');
-    expect(got).not.toContain('advertising');
-    const missing = '00000000-0000-4000-8000-00000000dead';
-    expect(await call(ID.outsider, e)).toEqual({ code: '42501', message: `entity ${e} is not visible` });
-    expect(await call(ID.outsider, missing)).toEqual({ code: '42501', message: `entity ${missing} is not visible` });
-    expect(await call(O, missing)).toEqual({ code: '42501', message: `entity ${missing} is not visible` });
+  // Mutants: the named template ignored when a type is given; the type's template not followed when none is named.
+  it('the named template wins; with none named, the type\'s template is used', async () => {
+    expect(await call(O, typeId('trust'), null)).toEqual(want('trust'));
+    expect(await call(O, typeId('person'), 'trust')).toEqual(want('trust'));
+    expect(want('trust')).toContain('fiduciary_fee');
   });
-  // Mutant: the function answering NULL for a template with no treatment, which the page's "offer every one" test would read as "offer none".
-  it('a template with no treatment gives an empty array, never NULL', async () => {
-    const e = await f.tenant(O, async (tx) => {
-      await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-259-fn-bare', 'business_c_corp', 'bare')`);
-      return (await f.q(tx, `SELECT id FROM public.entity WHERE name = 'qa-259-fn-bare'`))[0].id as string;
+  // Mutant: the function answering NULL where there is nothing, which the page's "offer every one" test would read as "offer none".
+  it('a bare template, an unknown template, an unknown type and no type at all give an empty array, never NULL', async () => {
+    for (const [t, k] of [[typeId('business'), 'bare'], [typeId('trust'), 'no-such-template'], ['00000000-0000-4000-8000-00000000dead', null], [null, null]] as const)
+      expect(await call(O, t, k), `${t} ${k}`).toEqual([]);
+  });
+  // The reason the function needs no member check: its answer is the same for every caller and says nothing of a user's own type.
+  // Mutant: a lookup that follows a user's type to a template (by name, say), so a stranger holding the type's id learns something of it.
+  it('a user\'s own type answers as an unknown id does, to its owner and to a stranger alike', async () => {
+    const own = await f.tenant(O, async (tx) => {
+      await f.q(tx, `INSERT INTO public.entity_type (name, kind, owner_user_id) VALUES ('trust', 'base', $1)`, [O]);
+      return (await f.q(tx, `SELECT id FROM public.entity_type WHERE owner_user_id = $1 AND name = 'trust'`, [O]))[0].id as string;
     });
-    expect(await call(O, e)).toEqual([]);
+    expect(await call(O, own, null)).toEqual([]);
+    expect(await call(ID.outsider, own, null)).toEqual([]);
+    expect(await call(ID.outsider, typeId('trust'), null)).toEqual(want('trust'));
   });
 });
 
