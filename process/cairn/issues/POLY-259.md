@@ -66,3 +66,9 @@ Registered in `definers.json`, `gate-check.sql`, the pgtap grant list and the tw
 ### @team-lead — 2026-12-26
 
 PR opened: https://github.com/richmosko/polycarpic/pull/289. Closes when it merges. Two reviewer reads, no blocking finding (`reviews/POLY-259/review.md`); ten planted faults caught.
+
+### @team-lead — 2026-12-26
+
+Pilot record (POLY-280, issue 2, second half). Held 2026-12-26 09:20Z at the page-read guard; the Principal chose option A about 21:05Z; PR #289 open 21:44Z (about 40 minutes of work after the decision), merged 22:14Z as 717345a9d on the Principal's word (`high`); main build green. 20 commits, 2 CI runs, 2 reviewer reads (no blocking finding, 8 notes), 10 planted faults. Cost $26.12 for the whole issue, both halves (`cairn loop-stats POLY-259`). The Principal was asked twice: A, B or C, and the merge.
+
+What cost time: the hold itself (the guard was met after the first review, not before), and one CI run lost to a pinned list of `poly_journal` definers that no local run covered. The Gotchas line on migrations was already there and was missed; it now names the command and the grep. A third miss makes it a script.

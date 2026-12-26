@@ -30,7 +30,7 @@ Read only the checklists the change names.
 ## If you are the author
 
 1. Commit and push the work. The reviewer reads a sha, never a working tree.
-2. Start one reviewer in a fresh context: the `Plan` agent type, which has no edit tools. Give it `assets/reviewer-brief.md` with the blanks filled: the base and head sha, the issue's acceptance criteria, the surfaces. Give it nothing else: no summary of the approach, no list of what you checked, no statement that tests pass.
+2. Start one reviewer in a fresh context: the `Plan` agent type, which has no edit tools. Give it `assets/reviewer-brief.md` with the blanks filled: the base and head sha, the issue's acceptance criteria, the surfaces. Give it nothing else: no summary of the approach, no list of what you checked, no statement that tests pass. When the risk script answered `high`, start it with `model: "fable"`, whatever model the session runs on; for a `reviewed` change, name no model, so it keeps the session's model.
 3. Every finding that says a guard has no test of its own is planted before you answer it: a survivor means the reviewer is right. Every `blocking` finding is fixed or goes to the Principal. You do not rule a blocking finding out yourself. A fix is a new sha, and the reviewer reads the range from the sha it last read.
 4. Record the findings and what became of each in `process/cairn/reviews/<ID>/review.md`, and name the reviewed sha.
 

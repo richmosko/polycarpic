@@ -128,8 +128,10 @@ A loop costs what its ceremony costs, so the ceremony follows the risk of the ch
 | **Light** | A tidy-up: wording, lint and CI follow-ups, a refactor with no change in behaviour on a guarded path | one builder | The builder changes the tests with the code; CI is the check; the lead reads the diff |
 
 - **The one reviewer of a Standard loop** is the architect, or seceng when the diff touches auth, data flow, secrets or a third-party integration.
+- **A Full loop is reviewed on the most capable model.** The lead spawns `architect` and `seceng` with `model: "fable"` in a Full loop, whatever model the session runs on and whatever their agent files say; in a Standard or Light loop no model is named and each agent runs on its own file's model. No agent file is pinned to Fable.
 - **A mixed issue takes the highest tier of its parts**, or is split so that the Full part is its own sub-issue and the rest runs lighter.
 - **A tier rises mid-loop and never falls.** A teammate who finds the work reaching a Full path stops and tells the lead, and the lead brings the new tier to the Principal.
+- **A loop that rises to Full gets Full's reviewers.** The model is set at the spawn and cannot be changed after it, so an `architect` or `seceng` already running on another model does not review the Full path: the lead starts a fresh `architect` and `seceng` with `model: "fable"` for it, and each reads the range from the loop's base.
 - **Risk acceptances are the Principal's in every tier.** A tier decides who reviews; it never decides that a finding is accepted.
 - **Teammates settle details with each other** by `SendMessage`, in every tier: names, seams, paths, counts, test data, a failing test and its fix. The lead gets no copy and hears three things: done, blocked, or a decision that belongs to the lead or the Principal. Rulings, a change of scope, a crossed ruling, an accepted risk, security conditions and permissions pass through the lead.
 - **The spawn brief names the tier** and the gates that run. Where an agent definition describes four gates, the brief's tier decides which of them the loop has.
@@ -464,6 +466,7 @@ The `model` and `effort` defaults baked into each agent's frontmatter are starti
 | `sonnet` | Sonnet 4.6 (200k context) | **Default for almost everything** — implementation, dialogue, analysis on familiar patterns |
 | `opus` | Opus 4.7 (200k context) | Novel system design, multi-dimensional trade-off analysis where capability is the bottleneck |
 | `opus[1m]` | Opus 4.7 with **1M context** | Reasoning over a large existing codebase or many files simultaneously |
+| `fable` | Fable (the most capable model) | Named at the spawn only, for the review of a Full loop or a `high` change ([Loop tiers](#loop-tiers-sized-to-risk)); never in an agent file |
 | `inherit` | Inherits from the Lead session | When you want all teammates to match the Lead's tier without naming it |
 
 Override examples (in an agent's frontmatter):
@@ -499,9 +502,11 @@ export CLAUDE_CODE_SUBAGENT_MODEL=opus[1m]
 
 Useful for one-off "burn the budget" sessions — e.g. an end-of-milestone architectural audit pass. Unset when done.
 
+Leave it unset in a session that runs a Full loop or reviews a `high` change: the two rules that name Fable at the spawn must not be overridden by a session-wide setting.
+
 ### Current assignments
 
-The values in each agent's frontmatter under `.claude/agents/`; the frontmatter is the source of truth.
+The values in each agent's frontmatter under `.claude/agents/`; the frontmatter is the source of truth. One override: in a Full loop the lead names Fable for `architect` and `seceng` at the spawn ([Loop tiers](#loop-tiers-sized-to-risk)).
 
 | Agent | Model | Effort | Rationale |
 |---|---|---|---|

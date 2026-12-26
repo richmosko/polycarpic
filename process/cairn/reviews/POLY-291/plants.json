@@ -1,0 +1,86 @@
+[
+ {
+  "name": "every reviewer on Fable, the reviewed class too",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": "for a `reviewed` change, name no model, so it keeps the session's model.",
+  "replace": "for a `reviewed` change, do the same, ignoring the session's model.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "FAIL: test_the_pilot_reviewer_of_a_high_change"
+ },
+ {
+  "name": "start-feature: the other tiers lose their rule",
+  "file": ".claude/skills/start-feature/SKILL.md",
+  "find": " In every other tier name no model.",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "FAIL: test_a_full_roster_loop"
+ },
+ {
+  "name": "start-feature: the wrong agents",
+  "file": ".claude/skills/start-feature/SKILL.md",
+  "find": "spawn `architect` and `seceng` with `model: \"fable\"` (WORKFLOW",
+  "replace": "spawn `qa-engineer` with `model: \"fable\"` (WORKFLOW",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "FAIL: test_a_full_roster_loop"
+ },
+ {
+  "name": "WORKFLOW: Standard and Light on Fable too",
+  "file": "process/WORKFLOW.md",
+  "find": "in a Standard or Light loop no model is named and each agent runs on its own file's model",
+  "replace": "in a Standard or Light loop too",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "FAIL: test_a_full_roster_loop"
+ },
+ {
+  "name": "a risen loop keeps its Opus reviewer",
+  "file": "process/WORKFLOW.md",
+  "find": "does not review the Full path: the lead starts a fresh `architect` and `seceng` with `model: \"fable\"` for it",
+  "replace": "goes on to review the Full path",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "FAIL: test_a_loop_that_rises_to_full"
+ },
+ {
+  "name": "the override advice is dropped",
+  "file": "process/WORKFLOW.md",
+  "find": "Leave it unset in a session that runs a Full loop or reviews a `high` change",
+  "replace": "It may stay set in any session",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "FAIL: test_the_session_wide_override"
+ },
+ {
+  "name": "an agent file pinned to Fable, by its full id",
+  "file": ".claude/agents/seceng.md",
+  "find": "model: opus",
+  "replace": "model: claude-fable-5-2",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "FAIL: test_no_agent_file_is_pinned"
+ }
+]
