@@ -25,6 +25,51 @@ export class UnsupportedTransactionControl extends Error {
 const WAIT_MS = 5000;
 const PASS = /^(SAVEPOINT|RELEASE|ROLLBACK\s+TO)\b/i;
 const CONTROL = /^(BEGIN|START|COMMIT|END|ROLLBACK|ABORT|PREPARE\s+TRANSACTION|SET\s+TRANSACTION|SET\s+SESSION\s+CHARACTERISTICS)\b/i;
+// POLY-251. A command the first word does not show. LATER is read on the raw text: a transaction or savepoint word at a place that looks
+// like the start of a later statement, which is after a `;`, after the end of a block comment, or on the line after a `--` comment. It names
+// SET and PREPARE alone, since a comment can split the two-word forms.
+const LATER = /(?:;|\*\/|--[^\n\r]*[\n\r])\s*(?:BEGIN|START|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT|RELEASE|PREPARE|SET)\b/i;
+
+/**
+ * The text with each comment replaced by a space: `--` to the end of its line, and block comments, which nest. Exact up to the first quote
+ * in the text, and that is all the caller needs: no quote comes before the keywords of a transaction command.
+ */
+function withoutComments(sql: string): string {
+  let out = '';
+  for (let i = 0; i < sql.length; ) {
+    if (sql.startsWith('--', i)) {
+      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i++;
+      out += ' ';
+    } else if (sql.startsWith('/*', i)) {
+      let depth = 1;
+      for (i += 2; i < sql.length && depth > 0; ) {
+        if (sql.startsWith('/*', i)) { depth++; i += 2; }
+        else if (sql.startsWith('*/', i)) { depth--; i += 2; }
+        else i++;
+      }
+      out += ' ';
+    } else out += sql[i++];
+  }
+  return out;
+}
+
+/**
+ * True when the text holds a transaction or savepoint command that its first word does not show: behind or split by a comment, or after
+ * another statement. The check reads the raw text and refuses on doubt: it does not parse SQL, because a parser that disagrees with the
+ * server about one quote can be led past a command. So a text with a `;` in it and then such a word at a statement-like start is refused
+ * even when both sit inside a literal.
+ */
+function hidesControl(sql: string): boolean {
+  const raw = sql.trim();
+  // (1) the first statement: what it is once its comments are read differs from what its own first words say
+  if (kindOf(withoutComments(sql).trim()) !== kindOf(raw)) return true;
+  // (2) a later statement: only a text with a `;` before its end can hold one
+  return raw.replace(/;\s*$/, '').includes(';') && LATER.test(raw);
+}
+/** A savepoint command, a transaction command, or neither, by the first words. ROLLBACK TO is a savepoint command, so PASS is read first. */
+function kindOf(text: string): 'savepoint' | 'transaction' | null {
+  return PASS.test(text) ? 'savepoint' : CONTROL.test(text) ? 'transaction' : null;
+}
 
 interface Waiter {
   grant: () => void;
@@ -73,6 +118,7 @@ class RequestState {
 
   /** One statement in, the statements to send out. Throws on anything outside the closed grammar. */
   rewrite(sql: string): string[] {
+    if (hidesControl(sql)) throw new UnsupportedTransactionControl(sql);
     const bare = sql.trim().replace(/;\s*$/, '').trim();
     const word = bare.replace(/\s+/g, ' ').toUpperCase();
     if (PASS.test(bare)) return [sql];
@@ -113,7 +159,7 @@ function refuseObjectControl(q: unknown): void {
   const text = (q as { text?: unknown } | null)?.text;
   if (typeof text !== 'string') throw new UnsupportedTransactionControl('query config without a text');
   const bare = text.trim();
-  if (PASS.test(bare) || CONTROL.test(bare)) throw new UnsupportedTransactionControl(text);
+  if (PASS.test(bare) || CONTROL.test(bare) || hidesControl(text)) throw new UnsupportedTransactionControl(text);
 }
 
 class Lease {
