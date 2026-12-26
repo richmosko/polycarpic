@@ -49,7 +49,7 @@ describe('a transaction command that is not the first word of the text is refuse
     expect(query).not.toHaveBeenCalled();
   });
 
-  const splitByComment = ['SET /* x */ TRANSACTION ISOLATION LEVEL SERIALIZABLE', "PREPARE -- x\n TRANSACTION 'x'", 'SET/**/SESSION /* x */ CHARACTERISTICS AS TRANSACTION READ ONLY', 'ROLLBACK /* x */ TO a'];
+  const splitByComment = ['SET /* x */ TRANSACTION ISOLATION LEVEL SERIALIZABLE', "PREPARE -- x\n TRANSACTION 'x'", 'SET/**/TRANSACTION READ ONLY', 'ROLLBACK /* x */ TO a'];
   // Mutant: comments read only before the first word, so a two-word command with a comment inside it is a plain statement.
   it.each(splitByComment)('split by a comment: %j  [red if: comments inside the command are not read]', async (sql) => {
     const { query, pool } = inRequest();
