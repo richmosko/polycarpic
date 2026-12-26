@@ -1,14 +1,14 @@
 ---
 id: POLY-259
 title: Tax treatments offered across entity types
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/289
 created: 2026-12-19
 updated: 2026-12-26
 ---
@@ -16,7 +16,7 @@ updated: 2026-12-26
 Add account offers every tax treatment in a group's list whatever the entity type, so a Trust's investment expense group offers Corporation treatments such as Advertising. The list should offer only the treatments that fit the entity's type.
 
 ## Acceptance criteria
-- [x] Add account offers only the tax treatments that fit the entity's type. — tests/db/account-tree.test.ts: the treatments a chart offers fit the entity (POLY-259)
+- [x] Add account offers only the tax treatments that fit the entity's type. — tests/db/account-tree.test.ts: the treatments a chart offers fit the entity (POLY-259); a template's treatments are read by one function, by key (POLY-259, SECURITY C-97)
 
 ## Comments
 
@@ -62,3 +62,7 @@ The Principal chose option A (2026-12-26): the lookups move into a database func
 What was built differs from the option as worded in one way, to hold less privilege. The function is `app.template_treatments(type, template)` (migration 0068): a `poly_journal` definer, EXECUTE for `poly_app` alone, that looks up the type's template and the template's treatment codes by key. It has no member check, because it reads nothing of any entity: the page reads its own entity's type id and template under its own policy and passes them in. Its answer depends on system data alone (a user's own type has no `system_key`, so it answers as an unknown id does). A function taking the entity id would have needed a standing read of `entity` for `poly_journal`, which that role has never held. No grant and no policy changes.
 
 Registered in `definers.json`, `gate-check.sql`, the pgtap grant list and the two catalog tests; SECURITY 1.79.0 (C-97, Page reads) and ARCH 1.73.0 name it. Nine planted faults caught (`reviews/POLY-259/plants.md`).
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/289. Closes when it merges. Two reviewer reads, no blocking finding (`reviews/POLY-259/review.md`); ten planted faults caught.

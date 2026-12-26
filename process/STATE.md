@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Treatments offered by entity type
-- **Issue:** `POLY-259` (cairn), run with `/work-issue` as a POLY-280 pilot issue
-- **Milestone:** `POLY-M2b`
-- **Branch:** `feature/poly-259-treatments-and-screens`
-- **Started:** 2026-12-26
-- **Goal:** Add account offers only the tax treatments that fit the entity's type.
-- **Status:** Held for the Principal's decision on the page read (the issue's comment of 2026-12-26); POLY-263 merged from its own branch via PR [#288](https://github.com/richmosko/polycarpic/pull/288)
+_None. POLY-259 (Tax treatments offered across entity types) merged 2026-12-26 via PR [#289](https://github.com/richmosko/polycarpic/pull/289) — SECURITY 1.79.0, ARCH 1.73.0; POLY-263 merged the same day via PR [#288](https://github.com/richmosko/polycarpic/pull/288); follow-ups on POLY-289, POLY-290._
+
+- **Next:** POLY-251 (the POLY-280 pilot's third issue), then the pilot write-up; POLY-257 waits for the Principal's names per entity type.
 
 ## Releases
 
