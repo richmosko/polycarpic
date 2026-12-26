@@ -66,7 +66,6 @@ HIGH: list[tuple[str, str]] = [
     ("imports", "apps/worker/"),
     ("migrations", "packages/db/"),
     ("migrations", "apps/migrate/"),
-    ("tests", "tests/"),
     ("box", "infra/"),
     ("box", "scripts/"),
     ("box", "tools/"),
@@ -89,14 +88,20 @@ HIGH: list[tuple[str, str]] = [
     ("box", ".mcp.json"),
 ]
 # High wherever the file sits.
-HIGH_NAMES = ("package.json", "package-lock.json", "dockerfile", ".npmrc")
+HIGH_NAMES = ("package.json", "package-lock.json", ".npmrc", ".pnpmfile.cjs")
+# High wherever a file whose name starts this way sits.
+HIGH_NAME_STARTS = ("dockerfile", "docker-compose", "compose.", ".env")
+# Tests outside the high folders: a reviewer reads them against the guard each one proves.
+TEST_FOLDERS = ("tests/", "apps/web/tests/")
+TEST_NAME_PARTS = (".test.", ".spec.")
 # High wherever the folder or file sits: session instructions are read from any depth.
 GATE_ANYWHERE = (".claude", "claude.md")
+# Compared as written, not in lower case: only these exact spellings are low.
 LOW: list[str] = [
     "docs/",
     "process/cairn/",
-    "process/state.md",
-    "readme.md",
+    "process/STATE.md",
+    "README.md",
 ]
 # Styles and images under the web app, where no HIGH rule claims the folder. Markup is not here: a page carries script.
 LOW_WEB_SUFFIXES = (".css", ".jpeg", ".jpg", ".png", ".webp", ".ico")
@@ -117,17 +122,20 @@ def classify(raw: str) -> tuple[str, str]:
     parts = path.split("/")
     if not path or path.startswith("/") or ".." in parts or "." in parts or "" in parts or "\\" in path:
         return "high", "unreadable"
-    path = path.lower()
+    written, path = path, path.lower()
     for surface, rule in HIGH:
         if matches(rule, path):
             return "high", surface
     if any(part in GATE_ANYWHERE for part in path.split("/")):
         return "high", "gate"
-    if path.split("/")[-1] in HIGH_NAMES:
+    name = path.split("/")[-1]
+    if name in HIGH_NAMES or name.startswith(HIGH_NAME_STARTS):
         return "high", "box"
-    if any(matches(rule, path) for rule in LOW):
+    if path.startswith(TEST_FOLDERS) or any(part in name for part in TEST_NAME_PARTS):
+        return "reviewed", "tests"
+    if any(matches(rule, written) for rule in LOW):
         return "low", ""
-    if path.startswith(("apps/web/src/", "apps/web/static/")) and path.endswith(LOW_WEB_SUFFIXES):
+    if written.startswith(("apps/web/src/", "apps/web/static/")) and written.endswith(LOW_WEB_SUFFIXES):
         return "low", ""
     if path.startswith("apps/web/src/routes/"):
         return "reviewed", "tenancy"

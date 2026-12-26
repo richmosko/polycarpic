@@ -70,7 +70,7 @@
  {
   "name": "risk: package.json and Dockerfile names are not high",
   "file": ".claude/skills/work-issue/scripts/risk.py",
-  "find": "    if path.split(\"/\")[-1] in HIGH_NAMES:\n        return \"high\", \"box\"\n",
+  "find": "    if name in HIGH_NAMES or name.startswith(HIGH_NAME_STARTS):\n        return \"high\", \"box\"\n",
   "replace": "",
   "test": [
    "python3",
@@ -718,6 +718,57 @@
   "file": ".claude/skills/work-issue/scripts/risk.py",
   "find": ") and path.endswith(LOW_WEB_SUFFIXES):",
   "replace": ") and True:",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_each_path_on_no_list_is_reviewed_never_low"
+ },
+ {
+  "name": "risk: Dockerfile.web and .env files are not high",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": " or name.startswith(HIGH_NAME_STARTS)",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_each_high_path_is_high_and_names_its_surface"
+ },
+ {
+  "name": "risk: a test file under docs is low",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    if path.startswith(TEST_FOLDERS) or any(part in name for part in TEST_NAME_PARTS):\n        return \"reviewed\", \"tests\"\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_each_path_on_no_list_is_reviewed_never_low"
+ },
+ {
+  "name": "risk: the low list is matched in lower case",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    if any(matches(rule, written) for rule in LOW):",
+  "replace": "    if any(matches(rule.lower(), path) for rule in LOW):",
   "test": [
    "python3",
    "-m",

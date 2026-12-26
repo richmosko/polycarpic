@@ -61,7 +61,6 @@ PINNED_HIGH = [
     ("imports", "apps/worker/"),
     ("migrations", "packages/db/"),
     ("migrations", "apps/migrate/"),
-    ("tests", "tests/"),
     ("box", "infra/"),
     ("box", "scripts/"),
     ("box", "tools/"),
@@ -83,9 +82,12 @@ PINNED_HIGH = [
     ("box", ".gitattributes"),
     ("box", ".mcp.json"),
 ]
-PINNED_HIGH_NAMES = ("package.json", "package-lock.json", "dockerfile", ".npmrc")
+PINNED_HIGH_NAMES = ("package.json", "package-lock.json", ".npmrc", ".pnpmfile.cjs")
+PINNED_HIGH_NAME_STARTS = ("dockerfile", "docker-compose", "compose.", ".env")
+PINNED_TEST_FOLDERS = ("tests/", "apps/web/tests/")
+PINNED_TEST_NAME_PARTS = (".test.", ".spec.")
 PINNED_GATE_ANYWHERE = (".claude", "claude.md")
-PINNED_LOW = ["docs/", "process/cairn/", "process/state.md", "readme.md"]
+PINNED_LOW = ["docs/", "process/cairn/", "process/STATE.md", "README.md"]
 PINNED_LOW_WEB_SUFFIXES = (".css", ".jpeg", ".jpg", ".png", ".webp", ".ico")
 # Rules that name nothing in the tree today, each with its reason. Every other rule must match a tracked file.
 RULES_WITH_NO_FILE_YET = {
@@ -117,12 +119,6 @@ HIGH_PATHS = {
     "apps/worker/src/jobs/import.ts": "imports",
     "packages/db/migrations/0068_x.sql": "migrations",
     "packages/db/src/context.ts": "migrations",
-    "tests/db/rls-policy-pin.test.ts": "tests",
-    "tests/db/tenancy.test.ts": "tests",
-    "tests/ci/pins.test.ts": "tests",
-    "tests/infra/ops/test_install.py": "tests",
-    "tests/layers/poly-196-parser.test.ts": "tests",
-    "tests/db/vitest.config.ts": "tests",
     "tests/workflow/test_poly277_risk.py": "gate",
     "tests/workflow/workflow_helpers.py": "gate",
     "scripts/cairn/cairnlib/hooks_push.py": "box",
@@ -141,6 +137,14 @@ HIGH_PATHS = {
     "apps/web/Dockerfile": "box",
     ".npmrc": "box",
     "apps/web/.npmrc": "box",
+    "Dockerfile.web": "box",
+    "tests/db/docker/Dockerfile": "box",
+    "compose.yaml": "box",
+    "infra-x/docker-compose.override.yml": "box",
+    ".env": "box",
+    "apps/web/.env.production": "box",
+    ".pnpmfile.cjs": "box",
+    "packages/ledger/src/post.test.ts": "ledger",
     "apps/web/package.json": "box",
     "package.json": "box",
     "pnpm-lock.yaml": "box",
@@ -177,7 +181,20 @@ REVIEWED_PATHS = {
     "apps/web/src/lib/gl/rows.ts": "unlisted",
     "apps/web/src/lib/dashboard/sparkline.ts": "unlisted",
     "apps/web/src/app.html": "unlisted",
-    "apps/web/tests/e2e/gl.spec.ts": "unlisted",
+    "apps/web/tests/e2e/gl.spec.ts": "tests",
+    "apps/web/tests/e2e/gl-fixtures.ts": "tests",
+    "apps/web/src/web-boundary.test.ts": "tests",
+    "apps/web/src/routes/second-step-boundary.test.ts": "tests",
+    "packages/reports/src/index.test.ts": "tests",
+    "docs/x.spec.ts": "tests",
+    "tests/db/rls-policy-pin.test.ts": "tests",
+    "tests/db/tenancy.test.ts": "tests",
+    "tests/ci/pins.test.ts": "tests",
+    "tests/infra/ops/test_install.py": "tests",
+    "tests/db/vitest.config.ts": "tests",
+    "Docs/x.ts": "unlisted",
+    "readme.md": "unlisted",
+    "apps/web/vite.config.ts": "unlisted",
     "apps/web/svelte.config.js": "unlisted",
     "packages/reports/src/index.ts": "unlisted",
     "packages/ui/src/Button.svelte": "unlisted",
@@ -225,6 +242,9 @@ class TheLists(unittest.TestCase):
         mod = load_script()
         self.assertEqual(mod.HIGH, PINNED_HIGH)
         self.assertEqual(tuple(mod.HIGH_NAMES), PINNED_HIGH_NAMES)
+        self.assertEqual(tuple(mod.HIGH_NAME_STARTS), PINNED_HIGH_NAME_STARTS)
+        self.assertEqual(tuple(mod.TEST_FOLDERS), PINNED_TEST_FOLDERS)
+        self.assertEqual(tuple(mod.TEST_NAME_PARTS), PINNED_TEST_NAME_PARTS)
         self.assertEqual(mod.LOW, PINNED_LOW)
         self.assertEqual(tuple(mod.GATE_ANYWHERE), PINNED_GATE_ANYWHERE)
         self.assertEqual(tuple(mod.LOW_WEB_SUFFIXES), PINNED_LOW_WEB_SUFFIXES)
@@ -251,13 +271,13 @@ class TheLists(unittest.TestCase):
                 self.assertEqual(r.stdout.splitlines()[:2], ["high", f"high\t{surface}\t{path}"])
 
     def test_a_file_rule_matches_that_file_only_and_a_folder_rule_that_folder_only(self) -> None:
-        for path in ("turbo.json.bak", "layers.jsonx", "infra-old/x.sh", "packages/ledger-notes/x.md", "testsuite/x.ts"):
+        for path in ("turbo.json.bak", "layers.jsonx", "infra-old/x.sh", "packages/ledger-notes/x.md", "testsuite/x.ts", "docs-old/x.md"):
             with self.subTest(path):
                 self.assertEqual(first(run("--paths", path)), "reviewed")
 
     def test_a_bare_folder_name_is_high(self) -> None:
         """A submodule or a symlink shows up as the folder's own name, with no slash."""
-        for path in ("infra", "packages/auth", ".claude", "tests"):
+        for path in ("infra", "packages/auth", ".claude", "scripts"):
             with self.subTest(path):
                 self.assertEqual(first(run("--paths", path)), "high")
 
@@ -301,7 +321,7 @@ class ByPath(unittest.TestCase):
 
     def test_odd_spellings_of_a_high_path_are_high(self) -> None:
         for path in ("./infra/ops/install.sh", "././packages/auth/x.ts", "Infra/ops/install.sh", "PACKAGES/LEDGER/x.ts",
-                     "claude.md", "apps/web/PACKAGE.JSON"):
+                     "claude.md", "apps/web/PACKAGE.JSON", "Docs/Security/index.html", "PROCESS/decisions.MD"):
             with self.subTest(path):
                 self.assertEqual(first(run("--paths", path)), "high")
 

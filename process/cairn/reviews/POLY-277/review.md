@@ -9,7 +9,7 @@ The cause was one design choice: `risk.py` listed the risky paths and answered `
 | Finding | Fix | Proof |
 |---|---|---|
 | Auth and tenancy code outside the listed folders was low (`routes/settings/**`, `lib/auth/**`, `lib/api/**`, worker CLI, entry points) | Those folders are high; any other route or library code is `reviewed` | `test_each_high_path_is_high_and_names_its_surface`, `test_each_path_on_no_list_is_reviewed_never_low` |
-| The tests that prove the guards were low | `tests/` is high, as are the hook tests beside the web source | same tests; plant "a path on no list is low" |
+| The tests that prove the guards were low | Tests are `reviewed` (see the second read); the hook tests beside the web source and `tests/workflow/` are high | same tests; plant "a path on no list is low" |
 | Hook bodies, CI helpers and dependency config were low | `scripts/`, `tools/`, `.githooks/`, lock files, `Dockerfile` and `.npmrc` anywhere, root build config are high | same tests; plant "package.json and Dockerfile names are not high" |
 
 ## Notes
@@ -36,4 +36,28 @@ No tests were run by it; whether a project agent file named `Plan` shadows the b
 
 ## Second read
 
-The fixes changed the gate again, so a second fresh reviewer read `e993c6f0f..<head>`. Its result is appended below.
+A second fresh `Plan` agent read `e993c6f0f..baf555293`. It ran `risk.py --paths` over every tracked file and looked at what still answered `low`.
+
+Blocking, all fixed after `baf555293`:
+
+| Finding | Fix | Proof |
+|---|---|---|
+| `.svelte` was low, and a Svelte file carries script (the sign-out POST is in one) | Markup is no longer low: `reviewed` | `test_each_path_on_no_list_is_reviewed_never_low`; plant "page markup is low" |
+| `apps/web/static/theme.js` was low and loads on every page | Under static only styles and raster images are low | plant "script under static is low" |
+| `CLAUDE.md` and `.claude/` were high at the root only | High at any depth | plant "session instructions below the root are not high" |
+| `docs/SECURITY/` was low, so an accepted-risk entry could merge unread | `docs/SECURITY/` and `process/DECISIONS.md` are `gate`, high | plant "the SECURITY doc is low" |
+| The `reviewed` merge rested on `cairn gate --head`, which follows renames | It rests on `risk.py --base <reviewed sha>` printing `low`; that read has no rename detection | `test_an_uncommitted_move_out_of_a_high_folder_counts_under_its_old_name`, `test_a_committed_move_out_of_a_high_folder_counts_under_its_old_name` |
+
+Notes:
+
+| Note | Outcome |
+|---|---|
+| The first table overclaimed: tests outside `tests/`, and `Dockerfile.web`, `compose.yaml`, `.env` were `reviewed`, not high | Corrected here. Tests anywhere (`tests/`, `apps/web/tests/`, `*.test.*`, `*.spec.*`) are `reviewed` with surface `tests`, unless they sit in a high folder; they are not on the Principal's list of high paths (DECISIONS 2026-12-25), and a reviewer reads them. `tests/workflow/` stays `gate`. Names starting `Dockerfile`, `docker-compose`, `compose.`, `.env` are high anywhere |
+| `--expect-head` is required by prose only, and `--base` is free | Open: a check that refuses a merge belongs to POLY-281 |
+| `process/STATE.md` is low and is printed into every session | Left low: every closing commit edits it. Told to the Principal |
+| Lower-casing widened the low list (`Docs/x.ts`) | Fixed: the low list is matched as written |
+| Two same-size plants could share bytecode and report a false CAUGHT | Fixed: a plant's date comes from its text; `test_bytecode_of_one_fault_is_not_run_for_the_next` |
+
+The second reviewer's last two notes arrived cut off and are recorded below when received.
+
+Still low after both reads, by count at the head: `process/cairn/**`, `docs/**` other than SECURITY, ten `.css` files, `README.md`, `process/STATE.md`.
