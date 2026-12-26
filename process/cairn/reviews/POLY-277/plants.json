@@ -223,7 +223,7 @@
  {
   "name": "risk: only the end state of the branch is read",
   "file": ".claude/skills/work-issue/scripts/risk.py",
-  "find": "    paths.update(git_lines(top, \"log\", \"--no-renames\", \"--name-only\", \"--format=\", \"-z\", f\"{fork}..HEAD\"))\n",
+  "find": "    paths.update(git_lines(top, \"log\", \"--name-only\", \"--format=\", \"-z\", f\"{fork}..HEAD\"))\n",
   "replace": "",
   "test": [
    "python3",
